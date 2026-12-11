@@ -46,7 +46,6 @@ export function rewindBlock(j: any, vanilla = false, steps?: any[]): string {
   if (j.d3d9Dll) return 'd3d9Dll: not the bridge';
   if (j.callSites === true) return 'callSites: true';
   if (Number(j.ini?.['ProbeSnap.CallSites'])) return 'ProbeSnap.CallSites on (int3 sites)';
-  if (j.save === 'menu' && j.sweepRewind) return 'sweepRewind: the sweep holds its own per-lot rewind session';
   if (j.save === 'menu' && j.run?.repro && steps) return prefixKey(steps) ? '' : 'menu repro without a hard picker_play step before any clouded_sweep/delete_scratch: no in-world point to share';
   if (!j.save || j.save === 'menu') return 'no save to share';
   const p = j.run?.profile;
@@ -86,7 +85,8 @@ export function groupCut(lists: any[][]): number {
 //   S2  = S1 + in-world runtime steps (re-cloud every eligible lot); a repro step with "snapshot": "S2" ends them
 //   S2b = the born game's Play (main_menu + a load with the skip list; born state is only reachable by a load)
 // cut = steps 0..cut-1 make the state; 0 = the repro has no such point. A "snapshot": "<name>" step marks any level explicitly.
-export const SNAP_NAMES = ['S1', 'S2', 'S2b'] as const;
+//   Final = a shared save + reload at the end of a fold group (fold-queue.ts), marked by its load_save step's "snapshot": "Final"
+export const SNAP_NAMES = ['S1', 'S2', 'S2b', 'Final'] as const;
 export type SnapName = typeof SNAP_NAMES[number];
 export function snapCut(steps: any[], name: SnapName): number {
   const c = playCuts(steps), m = steps.findIndex(s => s?.snapshot === name);
@@ -99,13 +99,18 @@ export function snapCut(steps: any[], name: SnapName): number {
 // cut), 'derive' (rewind to the held one, run the in-world steps between the cuts, then a new snapshot: S1 -> S2), 'fresh' (anything
 // else: the game closes, the job starts fresh and runs its own prefix; S2b after S1 or S2, since a world reload inside a rewound
 // session was never run). One snapshot slot: the tool (rewind-spike serve) and the bridge server hold one snapshot each.
-export type Snap = { cut: number; steps: any[] };
+//         'leave' (want.leave, a fold group's shared final): rewind to the held one, DROP it, run the steps that save and reload, new snapshot.
+export type Snap = { cut: number; steps: any[]; leave?: boolean };
+// A snapshot must not be held over a menu quit, load or travel (bp-desimsave-save 12-11). True when a repro's own steps (after the
+// cut) do one, or hold a rewind session of their own (clouded_sweep): drop the snapshot first, and no later job rewinds past it.
+const LEAVES = /^(main_menu|load_world|load_save|travel_\w+|clouded_sweep|quit\w*)$/;
+export const leavesWorld = (steps: any[], cut: number) => steps.slice(cut).some(s => LEAVES.test(s?.cmd ?? ''));
 const NOT_IN_WORLD = /^(main_menu|load_world|load_save|save_game|picker_play|travel_\w+|clouded_sweep|delete_scratch)$/;
-export function snapPlan(held: Snap | undefined, want: Snap | undefined): 'rewind' | 'derive' | 'fresh' {
-  if (!held?.cut || !want?.cut || want.cut < held.cut) return 'fresh';
+export function snapPlan(held: Snap | undefined, want: Snap | undefined): 'rewind' | 'derive' | 'leave' | 'fresh' {
+  if (!held?.cut || leavesWorld(held.steps, held.cut) || !want?.cut || want.cut < held.cut) return 'fresh';
   if (!held.steps.slice(0, held.cut).every((s, i) => stepKey(s) === stepKey(want.steps[i]))) return 'fresh';
   if (want.cut === held.cut) return 'rewind';
-  return want.steps.slice(held.cut, want.cut).some(s => NOT_IN_WORLD.test(s?.cmd ?? '')) ? 'fresh' : 'derive';
+  return want.steps.slice(held.cut, want.cut).some(s => NOT_IN_WORLD.test(s?.cmd ?? '')) ? (want.leave ? 'leave' : 'fresh') : 'derive';
 }
 // repro.ts --steps a:b (either end may be empty) -> [from, to) within n steps
 export function stepRange(v: string | undefined, n: number): [number, number] {
@@ -314,11 +319,25 @@ async function selfCheck() {
   assert.equal(rewindBlock(MJ('m'), false, born('SV')), '', 'menu repro with a Play: may rewind');
   assert.match(rewindBlock(MJ('m')), /no save/, 'mutation: steps not given -> as before');
   assert.match(rewindBlock(MJ('m'), false, [load('SV')]), /picker_play/, 'no Play step');
-  assert.match(rewindBlock(MJ('m', { sweepRewind: true }), false, born('SV')), /sweepRewind/);
+  assert.equal(rewindBlock(MJ('m', { sweepRewind: true }), false, born('SV')), '', 'a sweep may join a group (it starts from the rewind, then drops the snapshot)');
+  { // no snapshot over a load (fold-tests-by-world): a job that leaves the world ends the chain of rewinds; 'leave' only for a marked final
+    const pre = born('SV').slice(0, groupCut([born('SV')])), c = pre.length, sv = { cmd: 'save_game' }, mm = { cmd: 'main_menu' }, ls = { cmd: 'load_save' };
+    for (const x of [mm, ls, { cmd: 'travel_vacation' }, { cmd: 'clouded_sweep' }]) {
+      assert.equal(leavesWorld([...pre, x], c), true, x.cmd);
+      assert.equal(snapPlan({ cut: c, steps: [...pre, x] }, { cut: c, steps: pre }), 'fresh', `mutation: rewind after ${x.cmd}`);
+    }
+    assert.equal(leavesWorld(pre, c), false, 'the loads of the prefix itself do not count');
+    assert.equal(leavesWorld([...pre, sv], c), false, 'a save alone stays in the world');
+    const fin = (t: string) => [...pre, sv, mm, { ...ls, snapshot: 'Final' }, bc(t)], fc = snapCut(fin('a'), 'Final');
+    assert.equal(fc, c + 3);
+    assert.equal(snapPlan({ cut: c, steps: pre }, { cut: fc, steps: fin('a'), leave: true }), 'leave');
+    assert.equal(snapPlan({ cut: c, steps: pre }, { cut: fc, steps: fin('a') }), 'fresh', 'not marked: as before');
+    assert.equal(snapPlan({ cut: fc, steps: fin('a'), leave: true }, { cut: fc, steps: fin('b'), leave: true }), 'rewind', 'the second final rewinds to after the reload');
+  }
   const mjs = [MJ('sv1'), MJ('sv2'), MJ('sv3'), MJ('bp1'), MJ('bp2'), MJ('dv1'), MJ('sv4', { sweepRewind: true })];
   const stepsOf: Record<string, any[]> = { sv1: born('SV'), sv2: recl('SV'), sv3: born('SV', bc('x')), bp1: born('BP'), bp2: born('BP', bc('y')), dv1: born('DV'), sv4: born('SV') };
   const mg = rewindGroups(mjs, () => true, j => rewindBlock(j, false, stepsOf[j.id]), j => prefixKey(stepsOf[j.id]));
-  assert.deepEqual(mjs.map(j => mg.get(j) ?? 0), [1, 1, 1, 2, 2, 0, 0], 'one group per world; a lone world and a sweep stay fresh');
+  assert.deepEqual(mjs.map(j => mg.get(j) ?? 0), [1, 1, 1, 2, 2, 0, 0], 'one group per world; a lone world stays fresh; sv4 is not beside its world');
   assert.equal(groupCut(mjs.filter(j => mg.get(j) === 1).map(j => stepsOf[j.id])), 4);
   assert.equal(groupCut(mjs.filter(j => mg.get(j) === 2).map(j => stepsOf[j.id])), 9);
   // two-level snapshots (docs/270 §43): S1 / S2 (marker) / S2b on the real shapes; plans between neighbours, each mutation fails
@@ -327,15 +346,16 @@ async function selfCheck() {
   assert.equal(snapCut([{ ...g1('SV')[0], snapshot: 'S2' }, ...g1('SV').slice(1)], 'S2'), 0, 'mutation: a marker before the first Play is no point');
   assert.equal(snapCut([...g1('SV'), bc('status'), { ...play, soft: true }], 'S2b'), 0, 'soft Play: no born point');
   const at = (st: any[], n: SnapName): Snap => ({ cut: snapCut(st, n), steps: st });
-  assert.equal(snapPlan(at(born('SV', bc('x')), 'S1'), at(recl('SV', bc('y')), 'S1')), 'rewind', 'S1 shared by born and recloud repros');
-  assert.equal(snapPlan(at(born('SV'), 'S1'), at(s2('SV'), 'S2')), 'derive', 'S1 -> S2: in-world steps only');
+  assert.equal(snapPlan(at([...g1('SV'), bc('x')], 'S1'), at(recl('SV', bc('y')), 'S1')), 'rewind', 'S1 shared by an in-world and a recloud repro');
+  assert.equal(snapPlan(at(born('SV', bc('x')), 'S1'), at(recl('SV', bc('y')), 'S1')), 'fresh', 'a born repro leaves S1 through the menu: no snapshot over it');
+  assert.equal(snapPlan(at(g1('SV'), 'S1'), at(s2('SV'), 'S2')), 'derive', 'S1 -> S2: in-world steps only');
   assert.equal(snapPlan(at(s2('SV', bc('a')), 'S2'), at(s2('SV', bc('b')), 'S2')), 'rewind');
   assert.equal(snapPlan(at(s2('SV'), 'S2'), at(born('SV'), 'S1')), 'fresh', 'back to S1 after S2: one slot, fresh');
-  assert.equal(snapPlan(at(born('SV'), 'S1'), at(born('SV'), 'S2b')), 'fresh', 'mutation: S1 -> S2b reloads the world: fresh, never derived');
+  assert.equal(snapPlan(at(g1('SV'), 'S1'), at(born('SV'), 'S2b')), 'fresh', 'mutation: S1 -> S2b reloads the world: fresh, never derived');
   assert.equal(snapPlan(at(s2('SV'), 'S2'), at(born('SV'), 'S2b')), 'fresh');
   assert.equal(snapPlan(at(born('SV'), 'S2b'), at(recl('SV'), 'S2b')), 'fresh', 'hold vs no hold: other born state');
   assert.equal(snapPlan(at(born('SV'), 'S2b'), at(born('SV', bc('z')), 'S2b')), 'rewind');
-  assert.equal(snapPlan(at(born('SV'), 'S1'), at(s2('BP'), 'S2')), 'fresh', 'mutation: other world');
+  assert.equal(snapPlan(at(g1('SV'), 'S1'), at(s2('BP'), 'S2')), 'fresh', 'mutation: other world');
   assert.equal(snapPlan(at([...g1('SV'), bc('other')], 'S1'), at([...g1('SV'), bc('status'), { ...bc('status'), snapshot: 'S2' }], 'S2')), 'derive', 'held own steps do not matter');
   assert.equal(snapPlan(at(born('SV'), 'S1'), { cut: 0, steps: [] }), 'fresh');
   assert.equal(snapPlan(undefined, at(born('SV'), 'S1')), 'fresh');
