@@ -353,7 +353,8 @@ static bool LsOpenLog(const wchar_t* path) {
 // optional hooks (Thumb=1 the thumbnail texture timer); ObjLogMs = objScene calls at least this slow go to the event file.
 static bool ApplyLotStream(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"LotStream", L"Enabled", 0, ini)) { Log("lot stream disabled (Enabled=0)"); return false; }
-    if (ApexStandsDown(AXF_LOT, "[LotStream]", "lot streaming sites")) return false;
+    // no Apex stand-down (docs/1007 §1): current Apex lot switches hook none of these sites; Apex's developer-mode frame profiler
+    // times 0xC6C290 / 0xAC20E0 and checks their bytes, so whichever installs second skips (ours: the prologue check below)
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_lsUsPerTick = 1e6 / (double)f.QuadPart;

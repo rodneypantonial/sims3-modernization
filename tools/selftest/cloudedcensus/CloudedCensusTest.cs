@@ -383,6 +383,13 @@ static class CloudedCensusTest
         Check(CloudedCore.AllReasons(null, false)[0] == CloudedCore.kUnknownFact, "null facts: unknown");
         Check(CloudedCore.AllReasons(Clear(), false).Count == 0, "clear lot: no reasons");
 
+        // docs/1007: camera-near ring from EA's live Lot LOD distance: vanilla 70 and no value keep exactly 250 m; Apex 300 covers
+        // the worst rectangle case (largest-axis 300 = 300 sqrt 2 Euclidean) plus the scan slack
+        Check(CloudedCore.CameraNearM(70) == 250f && CloudedCore.CameraNearM(0) == 250f && CloudedCore.CameraNearM(-1) == 250f, "ring vanilla 250");
+        Check(CloudedCore.CameraNearM(154) == 250f && CloudedCore.CameraNearM(155) > 250f, "ring crossover 154/155");
+        Check(CloudedCore.CameraNearM(300) > 300f * (float)Math.Sqrt(2) + 31f && CloudedCore.CameraNearM(300) < 300f * 1.5f + 32f, "ring Apex 300");
+        Check(CloudedCore.CameraNearM(200) > CloudedCore.CameraNearM(199), "ring grows with the distance");
+
         // lot rectangle distance: inside 0, edge distance, crossed corner order, rotated lot
         float[] xs = { 0, 20, 20, 0 }, zs = { 0, 0, 30, 30 };
         Check(CloudedCore.RectDist(xs, zs, 10, 10) == 0f, "rect inside");

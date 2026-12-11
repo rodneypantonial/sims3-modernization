@@ -414,6 +414,13 @@ namespace Ts3Fixes
         // Distance from (px, pz) to the rectangle of the lot's four corners (any order), 0 inside. Moved from Atlas
         // LotFootprint.RectDist (G-666): corners sorted by angle around their mean, so a crossed list still gives the
         // rectangle. Never farther than the centre distance, so near-lot refusals only get stricter.
+        // docs/1007: the camera-near ring for EA's live Lot LOD distance lodM (WorldManager+0xDC, 70 vanilla, up to 300 with
+        // Apex LotDetailRange). EA ranks by the squared largest-axis distance to the lot rectangle in lot space (or the centre),
+        // at most sqrt 2 below our rectangle distance, so a lot EA may detail is within 1.415 x lodM of RectDist; plus 32 m for
+        // camera travel between two one-second scans. Never below 250 m: vanilla 70 gives 131, so the ring stays exactly 250.
+        public const float kCamNearM = 250f, kLodRectFactor = 1.415f, kLodSlackM = 32f;
+        public static float CameraNearM(int lodM) { return Math.Max(kCamNearM, lodM > 0 ? lodM * kLodRectFactor + kLodSlackM : 0f); }
+
         public static float RectDist(float[] xs, float[] zs, float px, float pz)
         {
             double cx = (xs[0] + xs[1] + xs[2] + xs[3]) / 4.0, cz = (zs[0] + zs[1] + zs[2] + zs[3]) / 4.0;

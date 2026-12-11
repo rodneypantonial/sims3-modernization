@@ -335,6 +335,19 @@ static void TestClouded() {
         ClReserveImpl(0, 0, 0);
         assert(ClReserveImpl(3, 0, 0) == 0 && ClReserveImpl(13, 0, 0) == 0);
     }
+    {  // docs/1007: live Lot LOD distance (WorldManager +0xDC), whole metres rounded up, 0 when absent or implausible
+        float lwm[64] = {};
+        const DWORD at = (DWORD)(uintptr_t)lwm;
+        float* d = (float*)((u8*)lwm + 0xDC);
+        assert(ClLodDistAt(0) == 0);
+        *d = 70.f;     assert(ClLodDistAt(at) == 70);
+        *d = 299.2f;   assert(ClLodDistAt(at) == 300);
+        *d = 0.f;      assert(ClLodDistAt(at) == 0);
+        *d = -5.f;     assert(ClLodDistAt(at) == 0);
+        *d = 10001.f;  assert(ClLodDistAt(at) == 0);
+        *d = 10000.f;  assert(ClLodDistAt(at) == 10000);
+        *(DWORD*)d = 0x7FC00000;  assert(ClLodDistAt(at) == 0);  // NaN
+    }
     printf("clouded: PASS\n");
 #endif
 }
