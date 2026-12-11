@@ -108,6 +108,7 @@ namespace Ts3Fixes
                 if (sFpCore != null && Fp.Parked(id)) { Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id); }   // no T3 park left on the lot (docs/385 §4)
                 t.Car = s.GetReservedVehicle();
                 if (t.Car != null) s.SetReservedVehicle(null);   // FS-16 rule: EA's dispose would park or sell it (Ft4Demote)
+                DsNote(s);
                 UdKeepState(s);
                 try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
                 s.SetObjectToReset();   // as the stub's UdFade: EA reset, then fade-and-destroy (alarm, one sim-minute)

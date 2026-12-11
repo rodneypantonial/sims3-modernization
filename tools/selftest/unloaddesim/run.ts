@@ -89,6 +89,7 @@ const shape: [string, boolean][] = [
   ['reinstate log lines', /"desim: reinstate sim=" \+ d\.FullName \+ " lot=0x"/.test(ud) && /" why=load"/.test(ud) && /"desim: reinstate count made="/.test(ud)],
   ['reinstate reset per world (pending + retry list)', /sUdRsPending = false; sUdRsRetry\.Clear\(\); \}/.test(ud)],
   ['retry bounded by AfterTry, re-decided, only after the pass', /int next = UnloadDesimCore\.AfterTry\(s != null, tries\);\s*if \(next == UnloadDesimCore\.kRtRetry\) sUdRsRetry\.Add/.test(ud) && /if \(UdRsDecide\(e\.Key, e\.Value\) != UnloadDesimCore\.kRsYes\)/.test(ud) && /UdRsMake\(e\.Key, e\.Value, 2\)/.test(ud) && /sUdRsRetry\.Count > 0 && !sUdRsPending/.test(ud)],
+  ['save make: in SbRun before the barrier, both removal sites noted', /noSim = DsBeforeSave\(travel, kind\)/.test(readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8')) && /DsNote\(s\);/.test(ud) && /DsNote\(s\);/.test(ft)],
   ['retry count line', /"desim: reinstate retry made="/.test(ud)],
 ];
 let bad = 0;
@@ -96,6 +97,18 @@ for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); 
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string, 'core' | 'cloud'][] = [
+    ['save: second group skipped', 'if (!ids.Contains(id)) ids.Add(id);', '', 'core'],
+    ['save: household made', 'return Reinstate(hasSim, player, false, away', 'return Reinstate(hasSim, false, false, away', 'core'],
+    ['save: one try', 't <= kSaveTries && !ok', 't <= 1 && !ok', 'core'],
+    ['save: both lists twice', 'if (!ids.Contains(id)) ids.Add(id);', 'ids.Add(id);', 'core'],
+    ['save: no read-back', 'if (rule(id) == kRsYes) n.Left++;', '', 'core'],
+    ['save: travel refused', 'return left && !travel;', 'return left;', 'core'],
+    ['save: resume household', 'return ours && !player && !seen', 'return ours && !seen', 'core'],
+    ['save: resume seen', 'return ours && !player && !seen', 'return ours && !player', 'core'],
+    ['save: resume home in', '(wasFar || homeOut)', 'true', 'core'],
+    ['save: later mid page-in', 'return live && !pipeline && !checking;', 'return live && !checking;', 'core'],
+    ['save: later mid checks', 'return live && !pipeline && !checking;', 'return live && !pipeline;', 'core'],
+    ['save: later native off', 'return live && !pipeline', 'return !pipeline', 'core'],
     ['recover: stub off refuses', 'if (!stubOn || hasSim || player) return false;', 'if (hasSim || player) return false;', 'core'],
     ['recover: Sim present refuses', 'if (!stubOn || hasSim || player) return false;', 'if (!stubOn || player) return false;', 'core'],
     ['recover: household refused', 'if (!stubOn || hasSim || player) return false;', 'if (!stubOn || hasSim) return false;', 'core'],

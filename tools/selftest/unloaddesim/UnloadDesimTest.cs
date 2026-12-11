@@ -124,6 +124,25 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kHfOut, UnloadDesimCore.HomeForce(false, false, true, true, false), "homeforce: home already out");
         Eq(UnloadDesimCore.kHfTried, UnloadDesimCore.HomeForce(false, false, true, false, true), "homeforce: tried once");
 
+        // pre-save make (docs/handoff/desimsave-1211.md): 1 far, 2 stub-faded, 3 household, 4 both lists, 5 cannot be made
+        System.Collections.Generic.Dictionary<ulong, bool> has = new System.Collections.Generic.Dictionary<ulong, bool>();
+        List<ulong> tried = new List<ulong>(); int tries5 = 0;
+        UnloadDesimCore.SaveCount n = UnloadDesimCore.SaveMake(new ulong[] { 1, 3, 4 }, new ulong[] { 2, 4, 5 },
+            delegate (ulong id) { return UnloadDesimCore.SaveDecide(has.ContainsKey(id), id == 3, false, false, false); },
+            delegate (ulong id, int t) { tried.Add(id); if (id == 5) { tries5++; return false; } if (id == 2 && t == 1) return false; has[id] = true; return true; });
+        Eq(4, n.Held, "save: held (4 once, household not)"); Eq(3, n.Made, "save: made"); Eq(1, n.Refused, "save: refused"); Eq(1, n.Left, "save: read back");
+        Eq(true, has.ContainsKey(2), "save: second group made, on the retry"); Eq(false, tried.Contains(3), "save: household never touched"); Eq(3, tries5, "save: three tries");
+        Eq(1, n.Skip[UnloadDesimCore.kRsScope], "save: household counted as scope");
+        Eq(UnloadDesimCore.kRsAway, UnloadDesimCore.SaveDecide(false, false, true, false, false), "save: boarding school is EA's");
+        Eq(UnloadDesimCore.kRsDead, UnloadDesimCore.SaveDecide(false, false, false, true, false), "save: dead is EA's");
+        Eq(UnloadDesimCore.kRsOdd, UnloadDesimCore.SaveDecide(false, false, false, false, true), "save: pool / role is EA's");
+        Eq(true, UnloadDesimCore.SaveRefuses(false, true), "save: game save refused"); Eq(false, UnloadDesimCore.SaveRefuses(false, false), "save: fine"); Eq(false, UnloadDesimCore.SaveRefuses(true, true), "save: travel never refused");
+        Eq(true, UnloadDesimCore.SaveResume(true, false, false, true, false), "resume: far"); Eq(true, UnloadDesimCore.SaveResume(true, false, false, false, true), "resume: home out");
+        Eq(false, UnloadDesimCore.SaveResume(true, false, false, false, false), "resume: home in"); Eq(false, UnloadDesimCore.SaveResume(true, true, false, true, true), "resume: household");
+        Eq(false, UnloadDesimCore.SaveResume(true, false, true, true, true), "resume: seen"); Eq(false, UnloadDesimCore.SaveResume(false, false, false, true, true), "resume: not our Sim");
+        Eq(true, UnloadDesimCore.LaterReady(true, false, false), "later: ready"); Eq(false, UnloadDesimCore.LaterReady(false, false, false), "later: no native answer");
+        Eq(false, UnloadDesimCore.LaterReady(true, true, false), "later: sliced page-in"); Eq(false, UnloadDesimCore.LaterReady(true, false, true), "later: checks pending");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

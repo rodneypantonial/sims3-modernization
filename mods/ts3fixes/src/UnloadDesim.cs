@@ -182,6 +182,7 @@ namespace Ts3Fixes
             {
                 if (s.HasBeenDestroyed) return;
                 SimDescription d = s.SimDescription;
+                DsNote(s);
                 int st = UdKeepState(s);
                 sUdFades++; string kind = d == null ? "?" : d.Species + "/" + d.Age; int kn; sUdKinds.TryGetValue(kind, out kn); sUdKinds[kind] = kn + 1;
                 UdLog("clouded-desim: fade sim=" + s.FullName + " kind=" + kind + " stash=" + st);
@@ -367,7 +368,7 @@ namespace Ts3Fixes
         }
         static void UdReinstate()
         {
-            int made = 0, failed = 0;
+            int made = 0, failed = 0, wait = 0;
             int[] skip = new int[8];
             foreach (Household h in new List<Household>(Household.sHouseholdList))
             {
@@ -377,13 +378,16 @@ namespace Ts3Fixes
                 foreach (SimDescription d in new List<SimDescription>(h.AllSimDescriptions))
                 {
                     int r = UdRsDecide(d, home);
-                    if (r == UnloadDesimCore.kRsClouded) UdReinstateLater(d, home);
+                    if (r == UnloadDesimCore.kRsClouded) { UdReinstateLater(d, home); if (!sDs.ContainsKey(d.SimDescriptionId) && !sFt4.Has(d.SimDescriptionId)) wait++; }
                     if (r != UnloadDesimCore.kRsYes) { skip[r]++; continue; }
                     if (UdRsMake(d, home, 1)) made++; else failed++;
                 }
             }
             string c = "desim: reinstate count made=" + made + " failed=" + failed + " travel-return=" + sUdRsTravel;
             for (int r = UnloadDesimCore.kRsScope; r <= UnloadDesimCore.kRsOdd; r++) c += " " + UnloadDesimCore.RsName(r) + "=" + skip[r];
+            ShortcutLog(c); CbDiag(c);
+            // left without a Sim by the save itself (an earlier clouding build's): waiting = clouded home, made once it is in
+            c = "desimsave: load census simless-by-us " + (wait + failed) + " waiting=" + wait + " failed=" + failed;
             ShortcutLog(c); CbDiag(c);
         }
         static bool sUdRsTravel;   // this load came in as a travel load (return home); log only
@@ -402,6 +406,8 @@ namespace Ts3Fixes
                 KeyValuePair<SimDescription, Lot> e = sUdRsLater[i];
                 int r = UdRsDecide(e.Key, e.Value);
                 if (!UnloadDesimCore.LaterEnds(r)) continue;
+                ulong hid = e.Value.LotId;
+                if (!UnloadDesimCore.LaterReady(CbLive(), SpiPipeline(hid) || RcSlicing(hid), sCbChecks.Exists(k => k.Id == hid))) continue;
                 sUdRsLater.RemoveAt(i);
                 if (r == UnloadDesimCore.kRsYes) UdRsMake(e.Key, e.Value, 1);
             }
@@ -434,6 +440,7 @@ namespace Ts3Fixes
             if (sUdRsLater.Count > 0 && !sUdRsPending && GameStates.IsLiveState)
                 try { UdReinstateLaterTick(); } catch (Exception x) { sUdRsLater.Clear(); UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }
             UhTick();   // docs/385 far takes in flight
+            DsResumeTick();   // after a game save: the far takes resume (DesimSave.cs)
             FcTick();   // docs/406 §8.8 far-Sim career step (FarCareer.cs, farcareer)
             TgTick();   // docs/370 §136 far visits arrive
             if (sUdWalks.Count == 0) return;
@@ -462,7 +469,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); DsReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out
@@ -502,6 +509,7 @@ namespace Ts3Fixes
             {
                 try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
                 Sim s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate);
+                if (s != null) DsBuilt((SimDescription)(object)this);
                 if (s != null && sUdStash.Count > 0) UdRestore(s);
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
                 return s;

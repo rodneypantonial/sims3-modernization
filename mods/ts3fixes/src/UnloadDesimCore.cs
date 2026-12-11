@@ -110,6 +110,38 @@ namespace Ts3Fixes
             return kRsYes;
         }
 
+        // docs/handoff/desimsave-1211.md: before a save every NPC we made Sim-less gets its Sim (kRsYes); a clouded home is no reason
+        // to leave it out of the file. SaveMake: far = far-Sim's records, gone = every other Sim we removed.
+        public static int SaveDecide(bool hasSim, bool player, bool away, bool dead, bool odd) { return Reinstate(hasSim, player, false, away, dead, odd); }
+        public const int kSaveTries = 3;
+        public delegate int SaveRule(ulong id);
+        public delegate bool SaveTry(ulong id, int attempt);
+        public sealed class SaveCount { public int Held, Made, Refused, Left; public int[] Skip = new int[8]; }
+        public static SaveCount SaveMake(IEnumerable<ulong> far, IEnumerable<ulong> gone, SaveRule rule, SaveTry make)
+        {
+            SaveCount n = new SaveCount();
+            List<ulong> ids = new List<ulong>(far);
+            foreach (ulong id in gone) if (!ids.Contains(id)) ids.Add(id);
+            foreach (ulong id in ids)
+            {
+                int r = rule(id);
+                if (r != kRsYes) { n.Skip[r]++; continue; }
+                n.Held++;
+                bool ok = false;
+                for (int t = 1; t <= kSaveTries && !ok; t++) ok = make(id, t);
+                if (ok) n.Made++; else n.Refused++;
+            }
+            foreach (ulong id in ids) if (rule(id) == kRsYes) n.Left++;   // read back, not assumed
+            return n;
+        }
+        // EA's travel ignores the save's result and leaves the world: refusing there would lose the whole session
+        public static bool SaveRefuses(bool travel, bool left) { return left && !travel; }
+        // after a game save: ours, not a player's, unseen, and far before or its home still out
+        public static bool SaveResume(bool ours, bool player, bool seen, bool wasFar, bool homeOut) { return ours && !player && !seen && (wasFar || homeOut); }
+
+        // a later make waits for the whole page-in: live native answer, home in, not in the sliced pipeline, its checks done
+        public static bool LaterReady(bool live, bool pipeline, bool checking) { return live && !pipeline && !checking; }
+
         // a resident skipped at load for a clouded home waits while that holds; away (boarding school, a passport trip) waits too
         public static bool LaterEnds(int r) { return r != kRsClouded && r != kRsAway; }
 

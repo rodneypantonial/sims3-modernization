@@ -59,3 +59,24 @@ Make every Sim-less NPC (far takes AND stub fades, `sUdGone`) before each save, 
 2. Repro that fails without the fix: far-held NPC, home clouded; save, reload, page the home in, NPC must exist. Second: save + reload with job, visitor, party due.
 3. Queue desimsave-rerun1-1211 (rewind false) and `probe-out/queue/backlog/25-desimsave-rerun.sh.hold` (Write tool): NOT started. The NPC read-back (exists, household, home, job, relationships, household count) needs a new CloudedBornCheck op or agent command. No pre-take Wayne data was found or looked for.
 4. Harness (section 3) and the fargate census (section 4): NOT started. repro.ts:195 already calls untilMenuSettled; check that it covers this load_save.
+
+# Handoff 3 (2026-12-11, third agent; stopped at the context cap)
+Written: `mods/ts3fixes/src/DesimSave.cs` (pre-save make, career hand-back, refuse + dialog, resume tick), core rules in `UnloadDesimCore.cs` (SaveMake, SaveDecide, SaveRefuses, SaveResume, LaterReady), call in `SbRun`, load census line, later make waits for the page-in and its checks. unloaddesim and savebarrier selftests pass.
+- **In-flight fades are a second loss path** [verified]: `GameObject.FadeOut`'s destroy alarm is `AlwaysPersisted`, so a save mid-fade removes the Sim after the load. The make destroys and remakes them.
+- **Travel never refuses** [verified, GameStates]: EA ignores `SaveTravel`'s result and leaves the world, so a refusal would lose the session. It is written with a loud log line. Rodney to confirm.
+
+To do, in order:
+1. `node tools/setup/build-fixes.ts` in a worktree: NOT confirmed to compile (the last run printed nothing and `build/ts3fixes.package` kept its 23:03 time; its hash is the OLD build, do not register it).
+2. `node tools/selftest/unloaddesim/run.ts --mutate` crashes (a mutant does not compile, not found which); 12 new mutants are in, then record them with gate-check.
+3. Register `ts3fixes.package.clouded-desimsave-1211`, `builds.ts check`. docs/index, PLAN, ledger not updated.
+4. Read: does EA's AlarmManager skip a persisted alarm whose owner Sim is destroyed (leftover fade alarm)?
+
+Risks: a made NPC in the saved file walks home after the load and pages a clouded home in; a save mid-shift pays the far worker pro rata and the rest of that shift is unpaid; the census counts every NPC resident of a clouded home with no Sim, so EA's own could show; NPCs with no home are counted `odd` and left to EA.
+
+Live repros for the next agent:
+1. Far-held + stub-faded + mid-fade NPCs, homes clouded: save, reload: log `desimsave: held N made N refused 0 simless-by-us 0`, N > 0; then `load census simless-by-us 0`; each NPC exists, same household, home, job, funds; homes did not page in at the save; `resumed` > 0.
+2. Same save loaded without our mod: every NPC exists.
+3. Travel (out and back) with held NPCs: same lines, kind=travel save.
+4. Two saves in one shift: no double pay. Save As, autosave, save-and-quit: one line each.
+5. Forced make failure: dialog, no file change; next save works.
+6. Kept save `game-copy/evidence-1211/CloudedFar-bp.sims3`: Wayne Bumble: census, page his home in, he is made after the page-in ends.
