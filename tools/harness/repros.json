@@ -223342,7 +223342,7 @@
     "bug": "A room full of fire and furniture: Fire.PlanRouteToExtinguish's goals (0.5-2.5 m, the tile's room, footprints checked) are all covered, every plan ends FailedBecauseNoDestinationSpecified, ExtinguishBase.RemoveFire finds no tile and the put-out ends; the fire department stands by its truck and leaves after six 'can't reach', household Sims stand outside (docs/629)",
     "fix": "ts3fixes FireClip.cs: fireclip / firecliphh (default off), docs/629",
     "save": "any world with an active household on a home lot with a bedroom",
-    "note": "start_room_fire sets every tile of the first bedroom's room on fire and calls the fire department. Package built --on kFireClip,kFireClipHh (the hook goes in from ApplyTuned only then).",
+    "note": "start_room_fire pick \"fits\" sets every tile of the largest indoor room the 10-fire cap can fill (2..10 tiles) on fire; until-steps fail fast: room not full = hollow, off arm no case in 240 s = hollow, on arm no put-out after a fallback in 240 s and calls the fire department. Package built --on kFireClip,kFireClipHh (the hook goes in from ApplyTuned only then).",
     "expect": "off: FireClipCheck result 'cases' > 0 with 'would' = cases (no fallback). on: cases > 0, clip walks or normal places > 0, 'put out after' > 0, errors 0, snaps rare.",
     "steps": [
       {
@@ -223382,23 +223382,57 @@
       {
         "cmd": "start_room_fire",
         "args": {
-          "max": 34,
+          "max": 10,
           "radius": 6,
           "call": true,
           "force": true,
-          "doors": true,
           "outside": true,
-          "pick": "smallest"
+          "pick": "fits"
         },
         "waitS": 5,
-        "note": "a bedroom fully on fire, fire department called"
+        "note": "a small room fully on fire (fits the 10-fire cap), fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room never burned in full (fire cap or spread refused tiles): no put-out can fail"
+        },
+        "note": "every tile of the room burning"
       },
       {
         "cmd": "set_speed",
         "args": {
           "speed": "fast"
         },
-        "waitS": 140
+        "waitS": 5,
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "fireclip_cases",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240,
+          "hollow": "no put-out found no plan in the full room (fireclip_cases stayed 0)"
+        }
       },
       {
         "cmd": "set_speed",
@@ -223406,6 +223440,14 @@
           "speed": "normal"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims (firefighter came?)"
       },
       {
         "cmd": "reflect_call",
@@ -223461,23 +223503,56 @@
       {
         "cmd": "start_room_fire",
         "args": {
-          "max": 34,
+          "max": 10,
           "radius": 6,
           "call": true,
           "force": true,
-          "doors": true,
           "outside": true,
-          "pick": "smallest"
+          "pick": "fits"
         },
         "waitS": 5,
-        "note": "a bedroom fully on fire, fire department called"
+        "note": "a small room fully on fire (fits the 10-fire cap), fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room never burned in full (fire cap or spread refused tiles): no put-out can fail"
+        },
+        "note": "every tile of the room burning"
       },
       {
         "cmd": "set_speed",
         "args": {
           "speed": "fast"
         },
-        "waitS": 140
+        "waitS": 5,
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "fireclip_put_out",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "cmd": "set_speed",
@@ -223485,6 +223560,14 @@
           "speed": "normal"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims (firefighter came?)"
       },
       {
         "cmd": "reflect_call",
