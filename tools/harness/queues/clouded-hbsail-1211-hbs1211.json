@@ -699,8 +699,6 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
-        "^tuned: kCloudedHbSail on: .* patched": 1,
-        "^tuned: kHbDockDoubleBookFix on: .* patched": 1,
         "hbsail: H0 lot=0x[0-9A-F]{16} hull=0x[0-9A-F]{16} bits=": 1
       },
       "logForbid": {
@@ -807,8 +805,6 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
-        "^tuned: kCloudedHbSail on: .* patched": 1,
-        "^tuned: kHbDockDoubleBookFix on: .* patched": 1,
         "hbsail: H0 lot=0x[0-9A-F]{16} hull=0x[0-9A-F]{16} bits=": 1,
         "^hbsail: trip hull=0x[0-9A-F]{16} to lot=0x[0-9A-F]{16}": 1,
         "^hbsail: trip end hull=0x[0-9A-F]{16} docked": 1

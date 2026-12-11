@@ -42,7 +42,7 @@ must(/const int kept = keeps && before > 0 \? ClKeptOn\(lot, id\) : 0;/.test(nat
 must(/if \(g_clGate == 1 && !act && obj\) ClKeptAdd\(g_clGateLot, id\);/.test(native), 'born keep load records each kept object');
 must(/ClGateAct\(g_clGate, clouds, g_clGate == 2 && !clouds && \(g_clKeptFull \|\| ClKept\(g_clGateLot, id\) \|\| RkLive\(svc, id\)\)\)/.test(native), 'page-in twin rule by identity / live / full');
 must(/if \(op == 12\) return ClKept\(/.test(native) && /if \(op == 13\) return ClKeptOn\(ClFindLot\(id\), id\);/.test(native), 'Mark ops 12 / 13');
-must(/CL_IC_VERSION = 12,/.test(native) && /Version\(\) >= 12/.test(born), 'IC version 12 both sides');
+must(/CL_IC_VERSION = 13,/.test(native) && /Version\(\) >= 12/.test(born) && /if \(op == 14\)/.test(native), 'IC version 13 native; managed keep ops floor 12 (Mark op 14 is the hbsail H0 probe)');
 must(/ClKeptReset\(\);/.test(native) && /ClKeptReset\(\);/.test(ntest), 'identity reset at quit, asserted in the native selftest');
 must(/ClGateAct\(2, false, false\) == 0/.test(ntest) && /ClKeptLive\(lot, live, 5\)/.test(ntest), 'native selftest covers the gate and the live count');
 
