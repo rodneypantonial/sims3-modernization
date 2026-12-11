@@ -93,6 +93,20 @@ namespace Ts3Fixes
             return 1;
         }
 
+        // A wake-first may rebuild only a description EA still owns, in a world that stays (docs/handoff/desimsave-1211.md):
+        // SimDescription.Dispose clears IsValidDescription, then leaves every job and the household, which are wake sites.
+        public static bool WakeRebuilds(bool worldEnding, bool valid) { return valid && !worldEnding; }
+
+        // EA deletes the description, or the world goes: the record and our refs go, nothing is rebuilt, no conflict.
+        public int Dropped;
+        public bool Drop(ulong id, IOps ops)
+        {
+            if (!mPh.Remove(id)) return false;
+            Dropped++;
+            ops.Forget(id);
+            return true;
+        }
+
         // P4 (docs/349): some other path built the Sim (household switch, prom, moving, NRaas): the record and our placeholder
         // object go. True when the id was ours.
         public bool Built(ulong id, IOps ops)

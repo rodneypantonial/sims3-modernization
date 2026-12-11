@@ -34,6 +34,16 @@ static class FarSimT4Test
 
     static int Main()
     {
+        // wake first while EA deletes the description or the world ends: dropped, no rebuild, no conflict
+        Check(C.WakeRebuilds(false, true), "wake rebuilds");
+        Check(!C.WakeRebuilds(true, true), "no rebuild at a world end");
+        Check(!C.WakeRebuilds(false, false), "no rebuild of a deleted description");
+        {
+            C dt = new C(); Ops dop = new Ops();
+            Check(!dt.Drop(7, dop) && dt.Dropped == 0 && dop.Forgot.Count == 0, "drop of an unknown id does nothing");
+            dt.Held(7, 1);
+            Check(dt.Drop(7, dop) && !dt.Has(7) && dt.Dropped == 1 && dop.Forgot.Count == 1 && dop.Rebuilds == 0 && dt.Conflicts == 0, "drop forgets with no rebuild");
+        }
         // eligibility: the good case, then each reason alone
         C.Facts f = Good();
         Check(C.Eligible(f, false) == C.ROk, "eligible");

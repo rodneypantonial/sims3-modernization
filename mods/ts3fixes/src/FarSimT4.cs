@@ -120,7 +120,15 @@ namespace Ts3Fixes
             try
             {
                 if (!sFt4.Has(d.SimDescriptionId)) return;
+                if (!T4.WakeRebuilds(GameStates.IsGameShuttingDown || GameStates.IsWorldShuttingDown, d.IsValidDescription))
+                {
+                    sFt4.Drop(d.SimDescriptionId, sFt4Ops);
+                    if (sFt4Lines++ < kFt4LogCap) DiagLine("farsimt4: " + d.FullName + " is deleted by EA or the world ends; our record dropped, no rebuild before " + T4.kKName[kind]);
+                    Ft4Counters();
+                    return;
+                }
                 int r = sFt4.Wake(d.SimDescriptionId, kind, sFt4Ops);
+                if (r == 2) UdReinstateLater(d, d.LotHome);   // the record is gone: the bounded reinstate makes the Sim at home
                 if (r == 2 || (r == 1 && sFt4Lines++ < kFt4LogCap))
                 {   // ts3native.log too: bp-tpgate-far 1208k could not tell which rule woke a far take (ring only)
                     string l = "farsimt4: " + d.FullName + (r == 1 ? " rebuilt before " : " has no Sim after the rebuild before ") + T4.kKName[kind] + (r == 2 ? " (conflict, must be 0)" : "");

@@ -377,6 +377,7 @@ namespace Ts3Fixes
                 foreach (SimDescription d in new List<SimDescription>(h.AllSimDescriptions))
                 {
                     int r = UdRsDecide(d, home);
+                    if (r == UnloadDesimCore.kRsClouded) UdReinstateLater(d, home);
                     if (r != UnloadDesimCore.kRsYes) { skip[r]++; continue; }
                     if (UdRsMake(d, home, 1)) made++; else failed++;
                 }
@@ -386,6 +387,25 @@ namespace Ts3Fixes
             ShortcutLog(c); CbDiag(c);
         }
         static bool sUdRsTravel;   // this load came in as a travel load (return home); log only
+        // A resident with no Sim and no far record whose home was clouded at load: nothing else makes it when the home pages in, so
+        // it would stay out of the world (its SimDescription is in the save). Made by the same rules once the home is in.
+        static readonly List<KeyValuePair<SimDescription, Lot>> sUdRsLater = new List<KeyValuePair<SimDescription, Lot>>();
+        static void UdReinstateLater(SimDescription d, Lot home) { if (d != null && home != null) sUdRsLater.Add(new KeyValuePair<SimDescription, Lot>(d, home)); }
+        static long sUdRsLaterUs;   // last pass: once a second, CbIndex and the away test are not free
+        static void UdReinstateLaterTick()
+        {
+            long us = CbNowUs();
+            if (us - sUdRsLaterUs < 1000000) return;
+            sUdRsLaterUs = us;
+            for (int i = sUdRsLater.Count - 1; i >= 0; i--)
+            {
+                KeyValuePair<SimDescription, Lot> e = sUdRsLater[i];
+                int r = UdRsDecide(e.Key, e.Value);
+                if (!UnloadDesimCore.LaterEnds(r)) continue;
+                sUdRsLater.RemoveAt(i);
+                if (r == UnloadDesimCore.kRsYes) UdRsMake(e.Key, e.Value, 1);
+            }
+        }
         // the next frame after the pass: each failed make once more if still eligible, then one count line
         static void UdReinstateRetry()
         {
@@ -411,6 +431,8 @@ namespace Ts3Fixes
                 sUdRsPending = false;
                 try { UdReinstate(); } catch (Exception x) { UdLog("desim: reinstate threw " + x.GetType().Name + ": " + x.Message); }
             }
+            if (sUdRsLater.Count > 0 && !sUdRsPending && GameStates.IsLiveState)
+                try { UdReinstateLaterTick(); } catch (Exception x) { sUdRsLater.Clear(); UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }
             UhTick();   // docs/385 far takes in flight
             FcTick();   // docs/406 §8.8 far-Sim career step (FarCareer.cs, farcareer)
             TgTick();   // docs/370 §136 far visits arrive
@@ -440,7 +462,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out

@@ -85,6 +85,8 @@ static class UnloadDesimTest
         // docs/370 §42.4 reinstate at load
         Eq(UnloadDesimCore.kRsYes, UnloadDesimCore.Reinstate(false, false, false, false, false, false), "NPC resident, loaded home, no Sim: reinstate");
         Eq(UnloadDesimCore.kRsHasSim, UnloadDesimCore.Reinstate(true, true, true, true, true, true), "has a Sim: nothing to do");
+        for (int lr = UnloadDesimCore.kRsYes; lr <= UnloadDesimCore.kRsOdd; lr++)
+            Eq(lr == 3 || lr == 4 ? 0 : 1, UnloadDesimCore.LaterEnds(lr) ? 1 : 0, "later reinstate waits only for a clouded home or an away resident: " + lr);
         Eq(UnloadDesimCore.kRsScope, UnloadDesimCore.Reinstate(false, true, false, false, false, false), "household / selected / unknown scope: EA's");
         Eq(UnloadDesimCore.kRsScope, UnloadDesimCore.Reinstate(false, true, true, true, true, true), "scope wins over every other reason");
         Eq(UnloadDesimCore.kRsClouded, UnloadDesimCore.Reinstate(false, false, true, false, false, false), "clouded home: stays de-simmed");

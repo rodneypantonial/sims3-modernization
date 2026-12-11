@@ -30,3 +30,32 @@ Competing cause: EA menu reloads that never start without any rewind (commit ad7
 
 ## 5. 26-fargate-rerun.sh.hold (not located; edit with Read/Write only)
 Add: bp-desimsave-save with `"rewind": false`; a test load of the kept copy with the Wayne read-back; the item 4 jobs once fixed.
+
+# Handoff 2 (2026-12-11, second agent): release blocker for the clouding build
+
+## Answers
+1. **Wayne line at the quit** [inferred from EA's code order; no stack captured]: `SimDescription.Dispose` sets `mIsValidDescription=false`, then `CareerManager.LeaveAllJobs`. Our LeaveJob hook calls `FsnTouch` and `Ft4Wake`; `RebuildNow` refuses an invalid description, so it counts a conflict. The save had ended, so that save is not affected.
+2. **NPC missing from the world after a reload** [read in code, not run]: the flush keeps clouding takes held (`kUnloadDesimFarSave`), so the save has the description and no Sim; the stub fade leaves the same. At load `UdReinstate` skips a resident whose home is clouded, and no caller found makes it at the page-in. The record is in the save (no path found that drops it); the test load is still to run.
+3. **Does EA make the Sim?** Read so far: no general path. Special cases only: the household becomes active (Household.cs:4270), boarding school, playdate, school / rabbit-hole followers, coworker opportunity, apartment door. The career work-day end returns on a null `CreatedSim` (Career.cs:3165). Phone invite and party not fully read. So the NPC can be missing with no bound [inferred].
+4. **Save without our mod:** same as 3: no general EA repair found, so the save depends on us. NRaas Overwatch RecoverMissingSims would repair it (docs/370 §42.4).
+5. **Released builds:** not ON by default. v0.3.3 has no UnloadDesim / CloudedBorn. v0.3.4 has UnloadDesim.cs with kCloudedBorn and kCloudedDesimStub False (source and tuning XML at the tag) and no FarTake / FarSimT4; registered rc-v034 packages also false, ini `[Clouded] Born=0` in rc-v034-1211. This branch's tuning has kCloudedDesimStub, kUnloadDesimFar, kUnloadDesimFarSave True: unreleased.
+
+## Recommendation (decision needed, not built)
+Make every Sim-less NPC (far takes AND stub fades, `sUdGone`) before each save, travel save included; refuse the save's "kept" path. Make it on the world lot next to the home, not at its entry point, so `BeforeEnter` does not page the home in on the save frame (docs/410 §4.2 is why the keep exists) [inferred, needs a run]. Cheap interim: `kUnloadDesimFarSave` False, but that covers far takes only, not stub fades. Keep the reinstate-later fix for saves already made.
+
+## Done in this commit
+- `FarSimT4`: `WakeRebuilds` / `Drop`: no rebuild and no conflict when EA deletes the description or the world ends; a failed wake of a valid one goes to `UdReinstateLater`.
+- `UnloadDesim`: `sUdRsLater`: skipped-for-clouded residents are made once the home is in (once a second, live state, `UdRsDecide` re-decides, so household / selected / unknown scope stay EA's).
+- Selftests farsimt4, unloaddesim pass; mutants 6/6 and 3/3 killed, recorded. Mutants cover the Core rules only, not the game-side wiring. Compiles against the game DLLs (`build-fixes.ts` rc 0, build/ts3fixes.package). **Not registered, not staged, not run, selftest-all and gate-check not run.**
+- Worktree has a `game-copy` junction: remove it only with the cleanup tool.
+
+## Check before the build
+- `CbIndex < 0` may turn true early in a sliced page-in, and is -1 for all when `CbLive()` is false: the later pass could make a Sim on a half-loaded lot.
+- Failed wakes inside `FarSimT4Core.Flush` do not reach `UdReinstateLater`.
+- The junction build used this branch's source with the main checkout's game-copy.
+
+## Still to do
+1. The pre-save make above, after the decision; then build name, register, builds.ts check.
+2. Repro that fails without the fix: far-held NPC, home clouded; save, reload, page the home in, NPC must exist. Second: save + reload with job, visitor, party due.
+3. Queue desimsave-rerun1-1211 (rewind false) and `probe-out/queue/backlog/25-desimsave-rerun.sh.hold` (Write tool): NOT started. The NPC read-back (exists, household, home, job, relationships, household count) needs a new CloudedBornCheck op or agent command. No pre-take Wayne data was found or looked for.
+4. Harness (section 3) and the fargate census (section 4): NOT started. repro.ts:195 already calls untilMenuSettled; check that it covers this load_save.

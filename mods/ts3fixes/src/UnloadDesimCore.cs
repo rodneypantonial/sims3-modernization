@@ -110,6 +110,9 @@ namespace Ts3Fixes
             return kRsYes;
         }
 
+        // a resident skipped at load for a clouded home waits while that holds; away (boarding school, a passport trip) waits too
+        public static bool LaterEnds(int r) { return r != kRsClouded && r != kRsAway; }
+
         // docs/386 G2 (rerun-open-1209): NRaas RecoverMissingSimTask.Allowed (Overwatch's RecoverMissingSims alarm, ErrorTrap's
         // CheckRecovery 1 sim-minute after a load) rebuilds a resident with no Sim ON its home lot; on a clouded home that is a
         // Sim on a terrain-only lot. Refused only while the stub is on, for an NPC (scope Other; unknown = household) with no Sim
