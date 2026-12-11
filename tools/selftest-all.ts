@@ -377,6 +377,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 };
 
 const TIMEOUT_S: Record<string, number> = {
+  'tools/harness/queue-wiring-selftest.ts': 180, // two queue.ts --dry-run passes (~25 s each in parallel)
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once

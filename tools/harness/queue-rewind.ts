@@ -341,6 +341,8 @@ async function selfCheck() {
       assert.equal(snapPlan({ cut: c, steps: [...pre, x] }, { cut: c, steps: pre }), 'fresh', `mutation: rewind after ${x.cmd}`);
     }
     assert.equal(leavesWorld(pre, c), false, 'the loads of the prefix itself do not count');
+    assert.equal(snapPlan({ cut: c, steps: pre }, { cut: c - 1, steps: pre }), 'fresh', 'mutation: a want cut below the held one starts fresh, never derives backwards');
+    assert.equal(snapCut([{ cmd: 'x' }, { cmd: 'y', snapshot: 'S2' }, { cmd: 'picker_play', args: {} }, { cmd: 'z' }], 'S2'), 0, 'mutation: a marker before the first Play is no in-world point');
     assert.equal(leavesWorld([...pre, sv], c), false, 'a save alone stays in the world');
     const fin = (t: string) => [...pre, sv, mm, { ...ls, snapshot: 'Final' }, bc(t)], fc = snapCut(fin('a'), 'Final');
     assert.equal(fc, c + 3);
