@@ -380,6 +380,7 @@ logs and leaves the object out. **Pre-mortem:** (1) managed identity loads late,
 dropped (op 13 is read at world start, so the flag is set before any page-in); (2) an old build reads an `i` line: ignored; (3) a lot
 with more than 65536 * 3/4 ids total: refused, loads whole (vanilla); (4) a sliced page-in that spans two page-in starts: the
 drain happens at its Begin only, its pairs stay until the next Begin.
+**Gate rebuild (2026-12-12):** the lane merged `bugfix/clouded-1208z-fixes-1212` (3-way; queue.ts, selftest-all, ts3native.cpp version and selftest-pure taken from the target, registry rows deduped, repros by id with the sweep block last) and was rebuilt as set `clouded-reserve-ids-1212` (`ts3native.asi` 0.36.344-cc1208zf, fixes package, agent package, ini = source + TEST RecloudKeep=1). Queue `clouded-saveload-reserve-1211` repinned to it.
 
 ### 10.3 The page-in source of a save-loaded lot (2026-12-09, branch `feature/clouded-saveload-source-1209`, NOT RUN)
 
