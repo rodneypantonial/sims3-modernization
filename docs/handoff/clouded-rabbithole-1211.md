@@ -98,3 +98,10 @@ armed jig dies while the lot is out (`ClKeptOn`). Add a KeepPlan selftest row wi
    (RcObjectsRefusal, ObjectsInUse over untrimmed ids), so use `recloud:0x<id>` or add a pick kind "rabbithole". Check whether any
    non-harness path ever picks one: if not, the feature never starts in normal play.
 4. Then docs/1003, docs/51 §831, PLAN, fix ledger, docs/index.md, `selftest-all --changed`, gate-check to probe-out/gate-rhc.txt.
+
+### Door jigs, from the hbdock triage agent (reported to this lane, not re-checked here)
+A kept rabbit hole remakes its RabbitHoleDoorJigs with new ids at world load, so id checks (IsKept, §219 live ids) miss them and
+CbKeptNote files them as spawns. Match jigs by class, not by id. Here: RkBegin already picks kept objects by type from the live census,
+but `sRkKeep`, RkKeptRef and the native arm (RkArm, `ClKeptOn`) go by id: check them for a partial row that outlives a world load.
+Their planned fix (CloudedBorn.cs CbKeptNote, selftests identitykeep and epcensus) is theirs; expect a merge in CloudedBorn.cs.
+Details: docs/handoff/hbdock-doorjig-1211.md in the main checkout.
