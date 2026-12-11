@@ -168,3 +168,9 @@ Details: docs/handoff/hbdock-doorjig-1211.md in the main checkout.
   (repin.ts, version read-back `0.36.345-rh1212` + regexCases, RecloudKeep read-back), dry-run; selftest-all (low prio,
   background) -> gate-check vs bugfix/clouded-1208z-fixes-1212; then 34-rabbithole.sh.hold repin + release; push.
 - No background processes of mine alive.
+
+## 2026-12-12 build set clouded-rabbithole-1212 (built, registered, queue repinned)
+- Native: `cmd /c native\ts3native\build.cmd out-rh1212` (build.cmd is a .cmd: run it through cmd, not bash PATH lookup); selftest ok. ts3agent: `node tools/harness/build-agent.ts`; ts3fixes: `node tools/setup/build-fixes.ts --tag clouded-rabbithole-1212`.
+- Staged `game-copy/*.clouded-rabbithole-1212` (asi 0.36.345-rh1212 sha 4907da7d14c3, ini = 1208z-fix ini + `RabbitHoleCloud=1`, RecloudKeep=1, KeepObjects=1), all four in builds.json (commit a6d6b5124), `builds.ts check` OK.
+- Queue `clouded-rabbithole-1211` repinned (--include-pinned), both arms set `Clouded.RecloudKeep=1`, read-back `keep re-cloud RecloudKeep=1 ... ic version N` + `kCloudedRecloudKeep` with regexCases; dry-run rc 0. Hold file `34-rabbithole.sh` repinned after the gate.
+- FOR THE FOLD: this lane moved its native Mark op to 16 (op 14 = hbsail H0 in the 1208z/hbsail side) and raised the interface version CL_IC_VERSION to 14. The fold must check every other lane's ops (ts3agent/native op numbers and the ic version) for collisions; the log line text still says "ic version 12" in older builds, the queue regex accepts any number.
