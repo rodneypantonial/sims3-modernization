@@ -303566,5 +303566,1895 @@
       }
     ],
     "regexCases": {}
+  },
+  {
+    "id": "directsim-smoke-bp",
+    "bug": "direct-sim-save-1211 (docs/1004): a game save keeps far-held NPCs as one EA alarm each",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211.md",
+    "expect": "report only: held / direct / fallback / refused and why items= with >= 20 held NPCs; zero held = FAIL",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "\"directsimsave\":true": {
+        "match": [
+          "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ]
+      },
+      "\"directsimsave\":false": {
+        "match": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":true}}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-DirectSim1211"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectSmoke1211"
+        },
+        "max": 3000,
+        "note": "warm-up: first save of this game"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "fade",
+          "name": "direct-sim-save-1211",
+          "fade": 60
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "direct-sim-save-1211",
+          "minHeld": 20
+        },
+        "max": 3000,
+        "note": ">= 20 NPCs without a Sim: fewer = FAIL"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": true
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":true",
+        "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectSmoke1211"
+        },
+        "max": 3000,
+        "note": "direct save: ms, mem before / lowest / after"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      }
+    ]
+  },
+  {
+    "id": "directsim-make-bp",
+    "bug": "direct-sim-save-1211 (docs/1004): a game save keeps far-held NPCs as one EA alarm each",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211.md",
+    "expect": "direct save then the fallback save of the same held NPCs",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "\"directsimsave\":true": {
+        "match": [
+          "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ]
+      },
+      "\"directsimsave\":false": {
+        "match": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":true}}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-DirectSim1211"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectSim1211"
+        },
+        "max": 3000,
+        "note": "warm-up: first save of this game"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectSim1211"
+        },
+        "max": 3000,
+        "note": "A: save_ms with nobody faded by the test"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "fade",
+          "name": "direct-sim-save-1211",
+          "fade": 60
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "direct-sim-save-1211",
+          "minHeld": 20
+        },
+        "max": 3000,
+        "note": ">= 20 NPCs without a Sim: fewer = FAIL"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": true
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":true",
+        "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectSim1211"
+        },
+        "max": 3000,
+        "note": "direct save (kDirectSimSave on)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": false
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":false",
+        "note": "kDirectSimSave off, read back from the switch table"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectSimFb1211"
+        },
+        "max": 3000,
+        "note": "fallback save (switch off): same Sims, the Sims are made"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      }
+    ]
+  },
+  {
+    "id": "directsim-cloudon-bp",
+    "bug": "direct-sim-save-1211 (docs/1004): a game save keeps far-held NPCs as one EA alarm each",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211.md",
+    "expect": "load with clouding on: held NPCs far-held, none lost; a home paged in: the NPC there once",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "\"directsimsave\":true": {
+        "match": [
+          "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ]
+      },
+      "\"directsimsave\":false": {
+        "match": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":true}}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-DirectSim1211.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "fresh game start: the only load of this job"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": true
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":true",
+        "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "the alarms fire 2 to 32 sim-minutes after the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "check",
+          "name": "direct-sim-save-1211",
+          "skip": [
+            "sim"
+          ]
+        },
+        "max": 3000,
+        "note": "an NPC the clouding still holds counts as present"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "homes-in",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000,
+        "note": "page in the homes of the held NPCs"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "the alarms fire 2 to 32 sim-minutes after the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "check",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      }
+    ]
+  },
+  {
+    "id": "directsim-nocloud-bp",
+    "bug": "direct-sim-save-1211 (docs/1004): a game save keeps far-held NPCs as one EA alarm each",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211.md",
+    "expect": "the same save with clouding off: every NPC exists once after the alarms fire",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "\"directsimsave\":true": {
+        "match": [
+          "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ]
+      },
+      "\"directsimsave\":false": {
+        "match": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":true}}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-DirectSim1211.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "fresh game start: the only load of this job"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": true
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":true",
+        "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "the alarms fire 2 to 32 sim-minutes after the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "check",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      }
+    ]
+  },
+  {
+    "id": "directsim-nomod-bp",
+    "bug": "direct-sim-save-1211 (docs/1004): a game save keeps far-held NPCs as one EA alarm each",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211.md",
+    "expect": "the same save without ts3fixes (EA alarms only): every NPC exists once",
+    "regexCases": {},
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-DirectSim1211.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "fresh game start: the only load of this job"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "the alarms fire 2 to 32 sim-minutes after the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "check",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      }
+    ]
+  },
+  {
+    "id": "directsim-fbnocloud-bp",
+    "bug": "direct-sim-save-1211 (docs/1004): a game save keeps far-held NPCs as one EA alarm each",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211.md",
+    "expect": "the fallback save with clouding off: every NPC exists once",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "\"directsimsave\":true": {
+        "match": [
+          "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ]
+      },
+      "\"directsimsave\":false": {
+        "match": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":true}}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-DirectSimFb1211.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "fresh game start: the only load of this job"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": true
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":true",
+        "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "the alarms fire 2 to 32 sim-minutes after the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "check",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      }
+    ]
+  },
+  {
+    "id": "directsim-cost-bp",
+    "bug": "direct-sim-save-1211 (docs/1004): a game save keeps far-held NPCs as one EA alarm each",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211.md",
+    "expect": "report only: save ms, Sims built, free address space / largest block before / lowest / after, fallback vs direct, >= 20 held NPCs",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "\"directsimsave\":true": {
+        "match": [
+          "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ]
+      },
+      "\"directsimsave\":false": {
+        "match": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":true}}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-DirectSim1211"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectSim1211"
+        },
+        "max": 3000,
+        "note": "warm-up: first save of this game"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectSim1211"
+        },
+        "max": 3000,
+        "note": "A: save_ms with nobody faded by the test"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "direct-sim-save-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "fade",
+          "name": "direct-sim-save-1211",
+          "fade": 60
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "direct-sim-save-1211",
+          "minHeld": 20
+        },
+        "max": 3000,
+        "note": ">= 20 NPCs without a Sim: fewer = FAIL"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": false
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":false",
+        "note": "kDirectSimSave off, read back from the switch table"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectCostFb1211"
+        },
+        "max": 3000,
+        "note": "fallback first: the Sims are made"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "direct-sim-save-1211",
+          "minHeld": 20
+        },
+        "max": 3000,
+        "note": ">= 20 NPCs without a Sim: fewer = FAIL"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": true
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":true",
+        "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-save-1211",
+          "save": "Repro-DirectCost1211"
+        },
+        "max": 3000,
+        "note": "direct: needs >= 20 held again (fewer = FAIL)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      }
+    ]
   }
 ]
