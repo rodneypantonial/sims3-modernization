@@ -47,7 +47,8 @@
         "^ts3fixes: recloud: rhstatus on 1 day [0-9.]+ armed [1-9][0-9]* player-inside [1-9][0-9]* kept-other [0-9]+ inside-npc [0-9]+ kept-objects [1-9][0-9]* arm-failed 0 exit-pagein [0-9]+ errors 0 paged-in [1-9][0-9]* paged-in-sim [0-9]+$": 1
       },
       "logForbid": {
-        "^ts3fixes: recloud: rhdiff holes same [0-9]+ differs [1-9]|^ts3fixes: recloud: rhdiff .* jobs same [0-9]+ differs [1-9]": 0,
+        "^ts3fixes: recloud: rhdiff holes same [0-9]+ differs [1-9]": 0,
+        "^ts3fixes: recloud: rhdiff .* jobs same [0-9]+ differs [1-9]": 0,
         "^ts3fixes: recloud: rhstatus .* (arm-failed [1-9]|errors [1-9])": 0,
         "^ts3fixes: recloud:? .*(unresolved|Dangling|walk-incomplete|problem:)": 0,
         "^ts3fixes: recloud in lot=.*census=differs": 0,
@@ -224,9 +225,16 @@
         "ts3fixes: recloud: rhstatus on 1 day 3.20 armed 1 player-inside 1 kept-other 0 inside-npc 2 kept-objects 3 arm-failed 1 exit-pagein 0 errors 0 paged-in 1 paged-in-sim 1"
       ]
     },
-    "^ts3fixes: recloud: rhdiff holes same [0-9]+ differs [1-9]|^ts3fixes: recloud: rhdiff .* jobs same [0-9]+ differs [1-9]": {
+    "^ts3fixes: recloud: rhdiff holes same [0-9]+ differs [1-9]": {
       "match": [
-        "ts3fixes: recloud: rhdiff holes same 13 differs 1 jobs same 118 differs 0 gone 2",
+        "ts3fixes: recloud: rhdiff holes same 13 differs 1 jobs same 118 differs 0 gone 2"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: rhdiff holes same 14 differs 0 jobs same 118 differs 0 gone 2"
+      ]
+    },
+    "^ts3fixes: recloud: rhdiff .* jobs same [0-9]+ differs [1-9]": {
+      "match": [
         "ts3fixes: recloud: rhdiff holes same 14 differs 0 jobs same 100 differs 3 gone 0"
       ],
       "noMatch": [

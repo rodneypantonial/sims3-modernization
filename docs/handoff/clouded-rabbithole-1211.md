@@ -149,3 +149,8 @@ Details: docs/handoff/hbdock-doorjig-1211.md in the main checkout.
   (rhcloud run.ts, native selftest in the 1211d build), `registry.ts check --worktrees` for 9236-9247.
 - Jig overlap with bugfix/clouded-doorjig-1211 (CloudedBorn.cs CbKeptNote): this lane touches CloudedBorn.cs `CloudedIc.RhCloudOn / RhKeepArm` and CbScan (CbScanBody wrap), not
   CbKeptNote; sRkKeep / RkKeptRef / RkArm go by id (jigs by type in RkBegin): the same functions as the jig fix only if it edits CbScan.
+
+## Agent 7 (2026-12-11): finish
+- Native 1211d finished on final code, selftest ok (build/rhc-selftest-1211d.log); ts3fixes unchanged since its build. Both re-registered (asi 4622cbdfab72, ts3fixes bc1a769de8bd), `builds.ts check` OK, game-copy pins staged, queue dry-run OK (0 fail).
+- Queue: ON arm sets Clouded.KeepObjects=1 + RabbitHoleCloud=1 (native ini, born-line read-back) and requires `settings on: kCloudedRecloud` + `kCloudedKeepObjects` (ts3fixes defaults true). No `RecloudKeep` key exists in code: those two are the equivalents.
+- Docs 1003, docs/51 §831, PLAN, fix ledger, index done. Hold script `probe-out/queue/backlog/34-rabbithole.sh.hold` (main checkout). Left: selftest-all on head + gate-check (serial agent).
