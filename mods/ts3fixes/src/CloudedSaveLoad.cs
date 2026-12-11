@@ -508,12 +508,22 @@ namespace Ts3Fixes
 
         // harness gate (docs/370 §10.3): one deferred lot pages in on demand (not through a save) and equals the vanilla census
         // of the save it was deferred from; the household lots are never picked (they are never deferred)
-        static string CslPageOne()
+        // byAlarms (docs/418 §4.1, op saveload-pageone:alarms): the deferred lot with the most parked object alarms, so the
+        // catch-up has plants / food to replay; clouded-catchup: state then reads that lot (sCxPick)
+        static string CslPageOne(bool byAlarms)
         {
             if (!CslNative()) return "cloudedsaveload: pageone unavailable (ts3native without the save-load calls)";
             ulong id = 0;
+            int parked = 0;
+            if (byAlarms)
+            {
+                Dictionary<ulong, int> per = new Dictionary<ulong, int>();
+                foreach (CslAl a in sCslAl) if (a.Deferred && CslDeferred(a.Lot)) { int c; per.TryGetValue(a.Lot, out c); per[a.Lot] = c + 1; }
+                foreach (KeyValuePair<ulong, int> kv in per) if (kv.Value > parked) { parked = kv.Value; id = kv.Key; }
+            }
             for (int i = 0; i < CloudedIc.Count() && id == 0; i++) if (CslDeferred(CloudedIc.Id(i))) id = CloudedIc.Id(i);
             if (id == 0) return "cloudedsaveload: pageone none deferred";
+            sCxPick = id;
             bool ok = CbPageIn(id, "harness saveload-pageone");
             Lot lot = LotManager.GetLot(id);
             if (!ok || lot == null || CslDeferred(id)) return "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in no";
@@ -521,7 +531,7 @@ namespace Ts3Fixes
             CbLotState st = CbStateMk(lot, id, CbSpawned(), "pageone");
             bool eq = wantN != uint.MaxValue && st.Count == (int)wantN && st.Census == wantC;
             string r = "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in yes equal " + (eq ? "yes" : "no") + " objects " + st.Count + "/" +
-                       (wantN == uint.MaxValue ? "none" : wantN.ToString()) + " census " + st.Census.ToString("x8") + "/" + wantC.ToString("x8");
+                       (wantN == uint.MaxValue ? "none" : wantN.ToString()) + " census " + st.Census.ToString("x8") + "/" + wantC.ToString("x8") + (byAlarms ? " parked " + parked : "");
             DiagLine(r);
             return r;
         }
