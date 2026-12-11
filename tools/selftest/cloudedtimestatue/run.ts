@@ -28,8 +28,8 @@ if (!wt.includes('sCwtPick.Clear(); sCwtCeLots.Clear(); sCtsMark.Clear();')) fai
 if (!born.includes('ApplyCloudedTimeStatue();')) fail('hook not applied');
 if (!born.includes('CxThen after = delegate { CtsReplay(lot, id); SwPageIn(lot); }; CxCatchUp(lot, id, cf, after);')) fail('replay must run after the census check and the catch-up run (the sculpture is not world-file content; docs/370 §54.10 ordering)');
 if (!born.includes('CtsTick();  // docs/370 §61')) fail('holder-change tick missing from CbStep');
-const flush = born.slice(born.indexOf('static void CbSaveFlush('));
-if (!(flush.indexOf('CtsTick();') >= 0 && flush.indexOf('CtsTick();') < flush.indexOf('if (sCbChecks.Count == 0 || !CbLive()) return;'))) fail('save must run the holder check before its early return');
+const flush = born.slice(born.indexOf('static int CbSaveFlush('));
+if (!(flush.indexOf('CtsTick();') >= 0 && flush.indexOf('CtsTick();') < flush.indexOf('if (sCbChecks.Count == 0 || !CbLive()) return 0;'))) fail('save must run the holder check before its early return');
 if (!glue.includes('Patch(typeof(CauseEffectService), "BuildTimeStatues", null, typeof(CtsHook), "BuildHook", "BuildOrig")')) fail('BuildTimeStatues hook missing');
 const hook = glue.slice(glue.indexOf('public void BuildHook()'), glue.indexOf('public void BuildOrig()'));
 if (!(hook.indexOf('sCtsHolder[t] = CtsHolderNow(t)') < hook.indexOf('BuildOrig();', hook.indexOf('{ BuildOrig(); return; }') + 30))) fail('pass holders must be read before EA body');

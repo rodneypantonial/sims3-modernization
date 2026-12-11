@@ -215,6 +215,38 @@ static class CloudedIdentityTest
         for (int i = 0; same && i < all.Count; i++) same = ReferenceEquals(all[i], walked[i]);
         Check(same, "walk: same non-leaf children in the same order (" + all.Count + " / " + walked.Count + ")");
 
+        // §211 collision twins (France 0xB128002B8215A170 doors: original loaded by EA before the page-in, layer copy re-made)
+        float[] dp = new float[] { 997.5f, 34.7f, 954.5f }, dq = new float[] { 997.52f, 34.7f, 954.47f }, far = new float[] { 999.5f, 34.7f, 954.5f };
+        string door = "Sims3.Gameplay.Objects.Doors.DoorDoubleFranceCellar";
+        Check(CloudedIdentityCore.CollisionTwin(true, true, door, door, dp, dq, false), "twin: live original, same lot, class, spot = twin");
+        Check(!CloudedIdentityCore.CollisionTwin(false, false, null, door, null, dq, false), "twin: original gone = a plain remap, copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(false, true, door, door, dp, dq, false), "twin: original destroyed (stale class and spot) = copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(true, false, door, door, dp, dq, false), "twin: original on another lot = copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(true, true, "Sims3.Gameplay.Objects.Doors.DoorDoubleAsianGardenArch2x1", door, dp, dq, false), "twin: other class = copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(true, true, door, door, dp, far, false), "twin: other spot = copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(true, true, door, door, dp, dq, true), "twin: copy in use = copy stays");
+
+        // §220.1 career site: Bridgeport "Steve's Business Complex" 0xF59000345CBEA870, hidden Business piece reads the world lot
+        const ulong cLot = 0xF59000345CBEA870, cWorld = 0xFFFFFFFFFFFFFFFF, cOther = 0x1234, cPiece = 0x500, cCombo = 0x600;
+        Check(CloudedIdentityCore.CareerSite(cLot, cLot, 0x700, cLot, 0x700) == 0x700, "career: own building on the lot = the building");
+        Check(CloudedIdentityCore.CareerSite(cLot, cLot, 0x700, 0, 0) == 0x700, "career: own building, no proxy = the building");
+        Check(CloudedIdentityCore.CareerSite(cLot, cWorld, cPiece, cLot, cCombo) == cCombo, "career: hidden piece on the world lot, combo on the lot = the combo (refused for household)");
+        Check(CloudedIdentityCore.CareerSite(cLot, cLot, cPiece, cLot, cCombo) == cCombo, "career: hidden piece reading the combo lot = the combo (kept id)");
+        Check(CloudedIdentityCore.CareerSite(cLot, cWorld, cPiece, cOther, cCombo) == 0, "career: hidden piece of a combo elsewhere = not on the lot");
+        Check(CloudedIdentityCore.CareerSite(cLot, cOther, 0x700, cOther, 0x700) == 0, "career: building elsewhere = not on the lot");
+        Check(CloudedIdentityCore.CareerSite(cLot, 0, 0x700, 0, 0) == 0, "career: building with no lot = not on the lot");
+
+        // §220.1 careers compare key: Lala Angelista's Business piece read F590.. in load 1 and FFFF.. in load 2 (same combo)
+        string kBiz = "BusinessAndJournalismRabbitHole";
+        string k1 = CloudedIdentityCore.CareerOwnerKey(cLot, -20000f, -20000f, true, cLot, 512.4f, 300.6f, kBiz);
+        Check(k1 == CloudedIdentityCore.CareerOwnerKey(cWorld, -20000f, -20000f, true, cLot, 512.4f, 300.6f, kBiz), "career key: piece owner lot flip = equal");
+        Check(k1 != CloudedIdentityCore.CareerOwnerKey(cWorld, -20000f, -20000f, true, cOther, 900f, 100f, kBiz), "career key: piece of another combo building = differs");
+        Check(k1 != CloudedIdentityCore.CareerOwnerKey(cWorld, -20000f, -20000f, true, cLot, 900f, 100f, kBiz), "career key: other combo building on the same lot = differs");
+        Check(k1 != CloudedIdentityCore.CareerOwnerKey(cLot, -20000f, -20000f, true, cLot, 512.4f, 300.6f, "PoliceStation"), "career key: other piece of the same combo = differs");
+        Check(k1 != CloudedIdentityCore.CareerOwnerKey(cLot, 512.4f, 300.6f, false, 0, 0, 0, kBiz), "career key: piece -> stand-alone building = differs");
+        Check(CloudedIdentityCore.CareerOwnerKey(cLot, 10.4f, 20.6f, false, 0, 0, 0, kBiz) == "F59000345CBEA870/10,21", "career key: stand-alone building = lot/x,z as before");
+        Check(CloudedIdentityCore.CareerOwnerKey(cLot, 10.4f, 20.6f, false, 0, 0, 0, kBiz) != CloudedIdentityCore.CareerOwnerKey(cOther, 10.4f, 20.6f, false, 0, 0, 0, kBiz), "career key: stand-alone on another lot = differs");
+
         if (fails > 0) { Console.WriteLine(fails + " checks FAILED"); return 1; }
         Console.WriteLine("cloudedidentity: all checks ok");
         return 0;

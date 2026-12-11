@@ -19,7 +19,7 @@ namespace Ts3Fixes
         // 6 (2026-12-05): KeepBeside(retry): native-only objects stay beside the layer on a retry
         // 7 (2026-12-05): Houseboat + Gangway pins, CheckAfterReplay
         // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
-        // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
+        // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count); retired 2026-12-11 for IdLedger N rows
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
         // 12 (2026-12-05): Decide / AllReasons venuesLater (lever 1, §43): rule 14 lifted for tagged non-resort venues; Resort fact
         // 13 (2026-12-05): B3 stored venue type (kFlagVenueShift / CountedVenueType, docs/370 §60)
@@ -32,7 +32,10 @@ namespace Ts3Fixes
         // 19 (2026-12-05): root creation detector helpers (CreateVerdict, VectorVerdict, CreatorOf, CreateLine, CreateSummary, docs/370 §49)
         // 20 (2026-12-09): EpMarkKeep (B4 targets stay loaded on a new game, docs/370 §60)
         // 21 (2026-12-10): SpawnCandidate / BesideKept / KeptHint (keep identity, docs/370 §56.5)
-        public const int kApiVersion = 21;
+        // 22 (2026-12-11): IdLedger / NRowLeft (docs/1000 §4); CountNow takes the N rows left; HiddenNow, HiddenLeft, CarriedHidden gone
+        // 23 (2026-12-11, merge 1208z; 21 on stone-pin): StoneLot fact + kWeatherStoneLot rule, StonePinLot, StoneKeep / StoneDrops (docs/924 §4, docs/370 §212)
+        // 24 (2026-12-11, merge 1208z; 22 on stone-pin): KeepStone / StoneCalm / StoneKeptLift: the stone lot is born as a keep row (docs/414, docs/370 §215 rework)
+        public const int kApiVersion = 24;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -60,6 +63,9 @@ namespace Ts3Fixes
             public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
             public List<string> Pins;             // every distinct pin found (diagnostics only; Decide reads PinnedObject)
             public int ObjectsScanned = kUnknown; // kYes once every object was looked at
+            // docs/924 §4 (stone pin): kYes = the lot holds a live WeatherStone or is the pinned stone lot (sidecar / mark). Default kNo, not
+            // unknown: the pin only adds a keep-loaded reason (vanilla state); unknown here would make every lot must-load.
+            public int StoneLot = kNo;
         }
 
         // Must-load reasons, in rule order (the first that holds is reported). 0 = cloudable.
@@ -67,7 +73,7 @@ namespace Ts3Fixes
             kHouseholdProperty = 6, kHouseboat = 7, kSimsOn = 8, kHouseholdNear = 9, kCameraNear = 10, kSimRefers = 11,
             kFutureWorld = 12, kResidential = 13, kOccupied = 14, kPurchasable = 15, kTombOrShell = 16, kPinned = 17, kNoObjects = 18,
             kScriptRefers = 19, kUntaggedVenue = 20, kSelectedNear = 21, kObjectsInUse = 22, kOpenInteractions = 23, kPendingRoutes = 24,
-            kHomeUnknownHh = 25, kHouseholdHeld = 26, kChangedSinceMark = 27, kReasonCount = 28;   // docs/370 §167, §187
+            kHomeUnknownHh = 25, kHouseholdHeld = 26, kChangedSinceMark = 27, kWeatherStoneLot = 28, kReasonCount = 29;   // docs/370 §167, §187; 28 docs/924 §4
 
         static readonly string[] sNames = { "cloudable", "unknown fact", "world lot", "active household unknown", "active lot",
             "household home", "household property", "houseboat", "a Sim is on the lot", "near a household Sim", "near the camera",
@@ -76,7 +82,7 @@ namespace Ts3Fixes
             "a role, situation or service refers to the lot", "untagged venue type (counted from objects at world load)", "near the selected Sim", "an object on the lot is in use",
             "an interaction targets the lot or its objects", "a route ends on or crosses the lot",
             "home-capable lot, household unknown at the mark", "household Sims or household-owned objects on the lot",
-            "lot changed between the first and the second mark" };
+            "lot changed between the first and the second mark", "holds the world's WeatherStone (not kept: born whole; re-cloud: gap K3)" };
 
         public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
 
@@ -448,6 +454,7 @@ namespace Ts3Fixes
             // order: identity, household and Sims first (the household exemption), then world state, then the lot's contents
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
+            if (f.StoneLot == kYes) return kWeatherStoneLot;   // born: lifted by a keep row that keeps the stone (StoneKeptLift, docs/414)
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kUntaggedVenue, kTombOrShell };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell };
             for (int i = 0; i < rule.Length; i++)
@@ -490,6 +497,41 @@ namespace Ts3Fixes
             return !hasHousehold || (hhKnown && !isActiveHousehold && !isActiveLot);
         }
 
+        // docs/924 §4 stone pin. Source of the pinned lot, in order: the per-save sidecar (ts3native played store, written at save from
+        // WeatherStone.Instance.LotCurrent), then the first-visit mark ids. The native pre-skip row scan of docs/924 §4.1 is not built
+        // (no pre-skip row reader exists): no source = today's behaviour (EA may spawn a second stone; StoneDrops cleans it up).
+        public const int kStoneSrcNone = 0, kStoneSrcSidecar = 1, kStoneSrcMark = 2;
+        public static ulong StonePinLot(ulong sidecarLot, ulong markLot, out int src)
+        {
+            if (sidecarLot != 0) { src = kStoneSrcSidecar; return sidecarLot; }
+            if (markLot != 0) { src = kStoneSrcMark; return markLot; }
+            src = kStoneSrcNone; return 0;
+        }
+        // the StoneLot fact of one lot: it holds a live stone, or it is the pinned lot (its stone may still be born)
+        public static int StoneLotFact(bool holdsLiveStone, ulong lot, ulong pinnedLot)
+        {
+            return holdsLiveStone || (pinnedLot != 0 && lot == pinnedLot) ? kYes : kNo;
+        }
+        // docs/924 §4.4 old saves with two stones: which stone stays bound. bound = index of sInstance among the live stones
+        // (-1 none); else the first idle one; -1 = none can be bound (all busy): nothing is dropped then.
+        public static int StoneKeep(int bound, bool[] idle)
+        {
+            if (bound >= 0) return bound;
+            if (idle != null) for (int i = 0; i < idle.Length; i++) if (idle[i]) return i;
+            return -1;
+        }
+        // the stones to Destroy(): never the kept one, never a busy one (summoning, in use, a user), never one whose lot scope is
+        // not a known non-household lot (lotScope kNo; household, selected-Sim lot or unknown scope = anything else). No kept
+        // stone: none (a world never loses its last stone to this).
+        public static List<int> StoneDrops(int keep, bool[] idle, int[] lotScope)
+        {
+            List<int> r = new List<int>();
+            if (keep < 0 || idle == null || lotScope == null || idle.Length != lotScope.Length) return r;
+            for (int i = 0; i < idle.Length; i++)
+                if (i != keep && idle[i] && lotScope[i] == kNo) r.Add(i);
+            return r;
+        }
+
         // Re-cloud on demand (docs/370 §75, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
         // list: world lot, household lots (home, property, active lot, houseboat), near household or selected Sims, a Sim on it,
         // a Sim / role / situation / service referring to it (NPC homes: their residents refer to them), objects in use, open
@@ -501,6 +543,7 @@ namespace Ts3Fixes
             if (f == null) return kUnknownFact;
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
+            if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused until the native re-cloud keep set exists (gap K3, docs/414 sec. 3.5)
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
                 kObjectsInUse, kOpenInteractions, kPendingRoutes };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.Occupied, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
@@ -526,6 +569,7 @@ namespace Ts3Fixes
             if (f == null) { r.Add(kUnknownFact); return r; }
             if (f.WorldLot != kNo) { r.Add(f.WorldLot == kYes ? kWorldLot : kUnknownFact); return r; }
             if (f.HouseholdKnown != kYes) { r.Add(f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact); return r; }
+            if (f.StoneLot == kYes) r.Add(kWeatherStoneLot);
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kUntaggedVenue, kTombOrShell };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell };
             for (int i = 0; i < rule.Length; i++)
@@ -711,6 +755,17 @@ namespace Ts3Fixes
         }
         // kFlagKeeps (16, mark row: born with its kept objects, native CL_KEEPS): one definition, the §55 layout above
 
+        // docs/370 §219, docs/413 §4 live-id twin rule (mirror of native ClGateAct gate 2): at a keep-row page-in a record on the
+        // cloud list loads with its id (0); off the list it is a twin of a live kept object (2: id 0, flagged, EA's tail destroys it)
+        // only when its id is live, else it loads with its own id (0): what EA destroyed at world start comes back for the replay.
+        public static int KeepLiveAct(bool onCloudList, bool live) { return live ? 2 : 0; }  // §219.3: a live cloud-list id twins too
+        // §219: on a keep row an object whose id native found live at the page-in is a kept original (lot content), never a spawn
+        public static bool KeepLiveOriginal(uint rowFlags, bool live) { return (rowFlags & kFlagKeeps) != 0 && live; }
+        // docs/1000 §4 ledger roles: W = id read from the lot's stream (world file, page file, save), S = made while the lot was out
+        // (random id, a script maker), N = native-only (no proxy). A stream id with no proxy is still N: it is not a script object.
+        public const char kRoleW = 'W', kRoleS = 'S', kRoleN = 'N';
+        public static char IdRole(bool fromStream, bool hasProxy) { return !hasProxy ? kRoleN : fromStream ? kRoleW : kRoleS; }
+
         // The keep set of one lot, or null when the lot cannot be born with a keep set. Per object i: parent[i] = index of its
         // parent on the lot (-1 none, -2 parent off the lot or unknown), keptKind[i], pins[i] (the mark's hook pin). The set is the
         // kept-kind objects closed over parent and child links (a slotted child or a parent loads with the object, never split);
@@ -745,20 +800,158 @@ namespace Ts3Fixes
             return kept < n ? keep : null;
         }
 
-        // docs/370 §33: native-only objects kept at the page-in (§22) as the lot holds them now: native count minus every object
-        // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
-        // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
-        // appears after the page-in is counted (differs, fails closed); one that goes away was never lot content.
-        // docs/370 §193: the save's hidden count (native-only spawns hidden at the page-in, §22) for the page-in check after a reload: only after a
-        // reload (sCbHidden is cleared with the world, so this world's own page-in has the count already) and never below 0
-        public static int CarriedHidden(bool reloaded, int savedHidden) { return reloaded && savedHidden > 0 ? savedHidden : 0; }
+        // docs/1000 §4 id ledger of one born / re-clouded lot (docs/370 §219.1): role per id (W stream, S spawn, N native-only) and
+        // aliases (a W id -> the live survivor). Built once per lot at the mark / page-in, flat dictionaries, nothing per frame. It
+        // replaces the hidden counts (§33 HiddenNow, §193 CarriedHidden): an N row is subtracted only while its id is in the lot
+        // vector, still script-less to the lot query and not out by another rule; a reload carries the rows, not a number.
+        public sealed class IdLedger
+        {
+            public readonly Dictionary<ulong, char> Role = new Dictionary<ulong, char>();
+            public readonly Dictionary<ulong, ulong> Alias = new Dictionary<ulong, ulong>();
+            public void Set(ulong id, char role) { Role[id] = role; }
+            public bool Is(ulong id, char role) { char r; return Role.TryGetValue(id, out r) && r == role; }
+            public int Count(char role) { int n = 0; foreach (char r in Role.Values) if (r == role) n++; return n; }
+            public void Drop(char role) { foreach (ulong k in new List<ulong>(Role.Keys)) if (Role[k] == role) Role.Remove(k); }
+            // a carried ledger (save snap, sidecar) under this one: rows this world already has win
+            public void Under(IdLedger o) { if (o == null) return; foreach (KeyValuePair<ulong, char> e in o.Role) if (!Role.ContainsKey(e.Key)) Role[e.Key] = e.Value; foreach (KeyValuePair<ulong, ulong> e in o.Alias) if (!Alias.ContainsKey(e.Key)) Alias[e.Key] = e.Value; }
+        }
+        // one lot vector entry against the N rows: subtracted only when it is an N row, not listed by the lot query now (it became
+        // visible content) and not out by another rule (effect, vector Sim, spirit). A gone N row is simply absent from the vector.
+        public static bool NRowLeft(bool isN, bool listed, bool ruledOut) { return isN && !listed && !ruledOut; }
+        // docs/990 §3.3 / docs/370 §217 keep kind "vehicle" (kCloudedKeepVehicles): every vehicle on an NPC home is kept, its holder
+        // (ParkingSpace / BikeRack / BroomStand parent) follows through KeepPlan's parent closure. EA's away readers (GetVehicle via
+        // LotHome, preferred / reserved picks, boasts) then see the real car. Household, selected or unknown-scope homes never qualify
+        // (hhExempt: the active household lives there, or the active household is not known yet).
+        public static bool KeepVehicle(bool switchOn, bool isVehicle, bool residentHome, bool hhExempt)
+        {
+            return switchOn && isVehicle && residentHome && !hhExempt;
+        }
+        // a keep row of vehicles / urns only keeps the §42 de-sim lift of an NPC home (DesimClear stays); a row with a role giver
+        // drops it (Sims on or bound for it page it in, §56.2)
+        // docs/990 §3.2 / docs/370 §217.2 (kCloudedKeepRoleSets): the partner classes an M5 giver (KeepNeedsOthers) reads on its own
+        // lot, kept with it instead of refusing the row [V decompiled 1.67: Piano.PushRoleStartingInteraction room BandInstruments,
+        // BarAdvanced.GetReviewText the lot's bars, BarProfessional extenders, ShowStage.FindNearestShowFloor / its rig, VelvetRopes
+        // the lot's ropes]. null = not an M5 giver.
+        public static string[] KeepPartners(string typeName)
+        {
+            switch (typeName)
+            {
+                case "Piano": return new[] { "BandInstrument" };
+                case "BarAdvanced": case "BarProfessional": case "PoolBar": return new[] { "BarAdvanced", "BarExtender" };
+                case "ShowStage": return new[] { "ShowFloor", "ShowStageRig" };
+                case "VelvetRopes": return new[] { "VelvetRopes" };
+            }
+            return null;
+        }
+        public static void KeepAddPartners(string[] chain, List<string> into)
+        {
+            foreach (string t in chain) { string[] p = KeepPartners(t); if (p != null) foreach (string x in p) if (!into.Contains(x)) into.Add(x); }
+        }
+        // role kind of one object (chain = its type names, most derived first): a plain giver "role giver" (§56, unchanged); an M5
+        // giver or a partner of an M5 giver on the lot "role set" when the switch is on and the lot is not exempt; else null (an
+        // M5 giver then refuses the row, as before)
+        public static string KeepRoleKind(bool setsOn, bool isGiver, string[] chain, List<string> lotPartners, bool hhExempt)
+        {
+            bool m5 = false;
+            foreach (string t in chain) if (KeepNeedsOthers(t)) m5 = true;
+            if (isGiver && !m5) return "role giver";
+            if (!setsOn || hhExempt) return null;
+            if (isGiver) return "role set";
+            if (lotPartners != null) foreach (string t in chain) if (lotPartners.Contains(t)) return "role set";
+            return null;
+        }
+        // docs/990 §3.5 / docs/370 §217.1 keep kind "urnstone" (kCloudedKeepUrns): every urn on a lot that is not the household's (or any
+        // lot while the household is unknown) is kept; its world-file script half binds as at any load, so no park / transplant runs
+        public static bool KeepUrn(bool switchOn, bool isUrn, bool hhExempt)
+        {
+            return switchOn && isUrn && !hhExempt;
+        }
+        // docs/990 §3.4 / docs/370 §217.3 keep kind "gangway" (kCloudedKeepGangways): the Gangway of an empty port on Isla Paradiso is
+        // kept, so EA's away readers (Lot.GetGangway, IsUnoccupiedPortLot -> Helm.GetValidPortsForHousehold: NPC move, helm pick,
+        // change-port social) answer as vanilla [V decompiled 1.67 Lot.cs:9577-9605]. The docking slot is the gangway's own
+        // (Gangway.CreateAndDockHouseboat GetPositionOfSlot), so nothing else of the port is read. hullBound: a hull names the gangway
+        // (docked: the §174 unit rule; sailing back: it would move onto a clouded lot unseen), never kept. hhExempt also covers the
+        // household or the selected Sim on any houseboat (§172.2 gate 1).
+        public static bool KeepGangway(bool switchOn, bool isGangway, bool hullBound, bool portWorld, bool hhExempt)
+        {
+            return switchOn && isGangway && !hullBound && portWorld && !hhExempt;
+        }
+        // docs/990 §3.6 / docs/370 §217.4 named-warp step 1 (kCloudedNamedWarpTargets): a warp object (Warp: the world holds a named link
+        // of its kind) still holds its lot only when it can be a named target: its own name is set (EA's GetNamedWarpWell /
+        // GetNamedDestination match a source's link against the name of every DiveWell / IUnderwaterCaveDestination, any lot, random
+        // pick) [V decompiled 1.67 DiveWell.cs:1082-1101, UnderwaterCave.cs:1377-1396]. Any set name counts, not only names linked at
+        // the mark: a link set later in build mode can only name an object that has a name. Sources without a name and closest-type
+        // wells (lot-local) stop holding. hhExempt (the household's lot, or the household unknown): every warp object holds as before.
+        public static bool WarpHolds(bool narrowOn, bool warp, bool named, bool hhExempt)
+        {
+            return warp && (!narrowOn || named || hhExempt);
+        }
+        // urns keep the de-sim lift too (an NPC home's family graves; a ghost spawned by a kept urn is a Sim on the lot: page-in)
+        public static bool KeepDesim(string kinds)
+        {
+            if (string.IsNullOrEmpty(kinds)) return false;
+            foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone") return false;
+            return true;
+        }
+        // docs/370 §217.5 (a) / §217.6: the kinds a live keep re-cloud may keep (1 vehicle, 2 urnstone, 4 gangway); any other kind on the
+        // row (role giver, role set, stone) keeps the lot loaded as before
+        public static bool RecloudKeepKinds(string kinds)
+        {
+            if (string.IsNullOrEmpty(kinds)) return false;
+            foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone" && k != "gangway") return false;
+            return true;
+        }
+        // may this lot re-cloud with its keep set now: switch + native gate, household known, not the household's lot (home,
+        // property, held), no household / selected / unknown-scope Sim on it or living there, only kinds 1, 2, 4. Unknown counts as household.
+        public static bool RecloudKeepGate(bool switchOn, bool nativeOk, bool hhKnown, bool hhLot, bool exemptSimOn, string kinds)
+        {
+            return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);
+        }
+        // the drop list of a keep re-cloud: every vector id not kept (the kept objects stay live, never destroyed)
+        public static List<ulong> RecloudKeepDrop(List<ulong> vector, Dictionary<ulong, bool> kept)
+        {
+            List<ulong> r = new List<ulong>();
+            foreach (ulong id in vector) if (kept == null || !kept.ContainsKey(id)) r.Add(id);
+            return r;
+        }
+        // OutWrite's same word: bit 0 same (ignored, every re-cloud is a page row), bit 1 keep row (native §217.6)
+        public static int RecloudOutSame(bool same, bool keeps) { return (same ? 1 : 0) | (keeps ? 2 : 0); }
+        // what the §187 second pass does with a keep lot: feed the live keep re-cloud (this session) or nothing; never a list row
+        // (a persisted row is honoured at the next world-file load, where the household is unknown again)
+        public const int kKeepNone = 0, kKeepFeed = 1, kKeepRow = 2;
+        public static int SecondKeepAction(bool gateOk, int pass) { return gateOk && pass == 2 ? kKeepFeed : kKeepNone; }
+        // docs/414 §3.1 / docs/370 §215 keep kind "weather stone" (kCloudedKeepWeatherStone): the world's stone stays loaded in place,
+        // the rest of its lot clouds, so WeatherStone.sInstance stays bound and EA never spawns a second stone (docs/924 §1.5). Only a
+        // calm stone (StoneCalm) on a lot that is not exempt; else the StoneLot fact keeps the lot whole as before.
+        public static bool KeepStone(bool switchOn, bool isStone, bool calm, bool hhExempt)
+        {
+            return switchOn && isStone && calm && !hhExempt;
+        }
+        // calm = ReadyForSummoning or Resting with no fog emitters (they are other lot objects the stone destroys at Resting);
+        // fogEmitters < 0 = unread: busy (fails closed)
+        public static bool StoneCalm(bool readyOrResting, int fogEmitters)
+        {
+            return readyOrResting && fogEmitters == 0;
+        }
+        // the StoneLot fact after the keep plan: a row that keeps the stone lifts it (kNo); any other row leaves it
+        public static int StoneKeptLift(int stoneLot, string kinds)
+        {
+            if (string.IsNullOrEmpty(kinds)) return stoneLot;
+            foreach (string k in kinds.Split('+')) if (k == "weather stone") return kNo;
+            return stoneLot;
+        }
+        // one line per keep row at the mark (docs/990 performance rule: the set is decided once, no per-frame work)
+        public static string KeepKindLine(ulong lot, string kinds, int kept, int clouded)
+        {
+            return "keepkind: lot=0x" + lot.ToString("X16") + " kind=" + (string.IsNullOrEmpty(kinds) ? "-" : kinds) + " kept=" + kept + " clouded=" + clouded;
+        }
 
         // docs/370 §41.5: the lot's content count. Kept script spawns (§17) are left out whether lot queries still see them or not:
         // keptOff = kept spawns alive on the lot that GetObjects no longer returns (gapbc SV: the settle move of a WeatherStone left
-        // it in native's lot list only; the round trip then read 27/26). Both the page-in check and the round trip use this.
-        public static int CountNow(int native, int rand, int keptSeen, int keptOff, int hiddenAtPageIn, int visible)
+        // it in native's lot list only; the round trip then read 27/26). nLeft = the ledger's N rows still on the lot (NRowLeft).
+        public static int CountNow(int native, int rand, int keptSeen, int keptOff, int nLeft)
         {
-            return native - rand - keptSeen - keptOff - HiddenNow(hiddenAtPageIn, native, visible + keptOff);
+            return native - rand - keptSeen - keptOff - Math.Max(0, nLeft);
         }
 
         // docs/370 §43.6 G6: how often a daily alarm at hourOfDay fired in (t0, t1] (clock ticks, tph = ticks per hour; tick 0 is
@@ -1197,12 +1390,6 @@ namespace Ts3Fixes
             return native < 0 ? native : Math.Max(0, native - sims);
         }
 
-        public static int HiddenNow(int atPageIn, int native, int visible)
-        {
-            if (atPageIn <= 0 || native < 0 || visible < 0) return 0;
-            return Math.Min(atPageIn, Math.Max(0, native - visible));
-        }
-
         // docs/370 §58: a first-try -7 that is only a lag (script's view of the lot behind its native list, or EnsureLotObjects'
         // placeholders destroyed and not yet off the native list) is tried again on a later frame without counting a failure, up
         // to kSettleMaxTries; then the counted failure, backoff and forced retry run as before (the ceiling). rc1i / rerun19: all 14
@@ -1219,40 +1406,55 @@ namespace Ts3Fixes
         }
         public static string LagName(int lag) { return lag == kLagView ? "view" : lag == kLagDestroy ? "destroy" : lag == kLagHousehold ? "household" : "none"; }
 
-        // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):
-        // a create-if-missing spawn the layer now duplicates; the page-in reads `differs` (fails closed)
-        public static int SpawnTwins(List<string> lotClasses, List<string> keptClasses)
-        {
-            Dictionary<string, int> lot = new Dictionary<string, int>(), kept = new Dictionary<string, int>();
-            foreach (string s in lotClasses) { int n; lot.TryGetValue(s, out n); lot[s] = n + 1; }
-            foreach (string s in keptClasses) { int n; kept.TryGetValue(s, out n); kept[s] = n + 1; }
-            int twins = 0;
-            foreach (KeyValuePair<string, int> e in kept) { int n; lot.TryGetValue(e.Key, out n); if (n > e.Value) twins++; }
-            return twins;
-        }
-
-        // docs/370 §192: a kept spawn made by the tomb-treasure replay has a known id. It is a twin only when another lot object
-        // (not itself, not another kept id) of the same class stands at the same spot (0.05, the §31 arch-twin rule): a duplicate
-        // placed over it. A coin pile of the layer elsewhere (the China roundtrip `kept-settle twins=1`) is not one. layerPos[i] is null
-        // for a layer object of another class (not read). Positions are x, y, z.
+        // docs/1000 §4 twin rule (docs/370 §219.2; replaces §17 SpawnTwins by class count and §192 ReplayTwins by class + spot): a
+        // kept spawn (ledger S row) is a twin only when a lot object that is no S row has the same resource key, the same level and
+        // the same spot (SameSpot, 0.05). Each lot object pairs once, in S order. A same-class object of the layer elsewhere (the
+        // China roundtrip coin pile) is no twin. pair[i] = the lot id S row i paired with, 0 none. Positions x, y, z; a null
+        // position never pairs.
         public static bool SameSpot(float[] a, float[] b)
         {
             return a != null && b != null && Math.Abs(a[0] - b[0]) <= 0.05f && Math.Abs(a[1] - b[1]) <= 0.05f && Math.Abs(a[2] - b[2]) <= 0.05f;
         }
-        public static int ReplayTwins(List<ulong> keptIds, List<string> keptCls, List<float[]> keptPos, List<ulong> layerIds, List<string> layerCls, List<float[]> layerPos)
+        public static int SpotTwins(ulong[] sIds, string[] sKey, int[] sLv, float[][] sPos, ulong[] lIds, string[] lKey, int[] lLv, float[][] lPos, ulong[] pair)
         {
-            Dictionary<ulong, bool> kept = new Dictionary<ulong, bool>();
-            foreach (ulong k in keptIds) kept[k] = true;
+            Dictionary<ulong, bool> s = new Dictionary<ulong, bool>(), used = new Dictionary<ulong, bool>();
+            foreach (ulong k in sIds) s[k] = true;
             int twins = 0;
-            for (int i = 0; i < keptIds.Count; i++)
+            for (int i = 0; i < sIds.Length; i++)
             {
-                bool twin = false;
-                for (int j = 0; j < layerIds.Count && !twin; j++)
-                    twin = !kept.ContainsKey(layerIds[j]) && layerCls[j] == keptCls[i] && SameSpot(keptPos[i], layerPos[j]);
-                if (twin) twins++;
+                pair[i] = 0;
+                for (int j = 0; j < lIds.Length; j++)
+                {
+                    if (s.ContainsKey(lIds[j]) || used.ContainsKey(lIds[j]) || lKey[j] != sKey[i] || lLv[j] != sLv[i] || !SameSpot(sPos[i], lPos[j])) continue;
+                    used[lIds[j]] = true; pair[i] = lIds[j]; twins++; break;
+                }
             }
             return twins;
         }
+
+        // docs/370 §220.4: EA's MovieSet.UpdateVisualState destroys the piece in its containment slot and makes a new random theme piece
+        // (a kept spawn, §17), so the marked piece reads missing. A marked MovieSetPiece (m*) that is gone and not on the lot now pairs with
+        // one kept MovieSetPiece (k*) sitting in that slot of the same MovieSet (mPar == kPar). Returns per mark row the kept row or -1.
+        // Only this EA-replaced class: any other missing object, or a piece with no replacement in its own set, still counts (differs).
+        public const string kMovieSetPiece = "Sims3.Gameplay.Objects.Decorations.Mimics.MovieSetPiece";
+        public const uint kMovieSetSlot = 0xA820F8A6;   // EA's Slots.GetContainedObject(ObjectId, 2820733094u) in UpdateVisualState
+        public static int[] MovieSetPair(ulong[] mIds, ulong[] mPar, bool[] mGone, Dictionary<ulong, bool> now, ulong[] kIds, string[] kCls, ulong[] kPar, bool[] kSlotted)
+        {
+            int[] r = new int[mIds.Length];
+            bool[] used = new bool[kIds.Length];
+            for (int i = 0; i < mIds.Length; i++)
+            {
+                r[i] = -1;
+                if (mPar[i] == 0 || !mGone[i] || now.ContainsKey(mIds[i])) continue;
+                for (int j = 0; j < kIds.Length; j++)
+                {
+                    if (used[j] || kCls[j] != kMovieSetPiece || kPar[j] != mPar[i] || !kSlotted[j] || now.ContainsKey(kIds[j])) continue;
+                    used[j] = true; r[i] = j; break;
+                }
+            }
+            return r;
+        }
+        public static string MovieSetPairLine(ulong lot, ulong mark, ulong kept, ulong par) { return "cloudedborn: movieset-paired lot=0x" + lot.ToString("X16") + " mark=0x" + mark.ToString("X16") + " kept=0x" + kept.ToString("X16") + " set=0x" + par.ToString("X16"); }
 
         // ---- docs/370 §41: CloudedHooks, the lot-object classifier keyed on hooks (interfaces, world-start initializers,
         // overrides), not class names, so EP, store and CC types get the rule of the hook they carry (§36.0 table H1-H9).
@@ -1839,12 +2041,6 @@ namespace Ts3Fixes
             return n;
         }
         public static string LeftOutLine(ulong lot, string via, int fx, int spawn) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=" + via + " fx=" + fx + " spawn=" + spawn; }
-        // docs/370 §202: one tagged kept stone paired with one marked stone the page-in lacks
-        public static string StonePairedLine(ulong lot, ulong kept, ulong mark, bool markLive, float x, float y, float z)
-        {
-            return "cloudedborn: stone-paired lot=0x" + lot.ToString("X16") + " kept=0x" + kept.ToString("X16") + " mark=0x" + mark.ToString("X16") + " mark-live=" + (markLive ? 1 : 0)
-                + " pos=" + x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "," + y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "," + z.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-        }
         public static string TreeLeftOutLine(ulong lot, ulong id, ulong twin) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=treededupe id=0x" + id.ToString("X16") + " twin=0x" + twin.ToString("X16"); }
 
         // docs/370 §120: EA's save-time SpeedTree merge (0x95EC10, lot imposter build) destroys members 1..n of a same-model tree
@@ -1971,17 +2167,6 @@ namespace Ts3Fixes
             if (strays == null) return r;
             foreach (ulong id in strays) if (reloadIds == null || !reloadIds.Contains(id)) r.Add(id);
             return r;
-        }
-
-        // lever1c 1209 (ip Los Libros 349/350, census equal): the native-only objects hidden at the page-in (§22) by id; only the ones
-        // still in the lot vector are subtracted now (one made in play and gone before the check was still subtracted: native minus
-        // visible stays >= 1 on any lot with vanilla native-only entries). null ids = not recorded: the count bound alone (as before).
-        public static int HiddenLeft(int atPageIn, Dictionary<ulong, bool> ids, ulong[] vids, int vn)
-        {
-            if (ids == null || atPageIn <= 0) return atPageIn;
-            int n = 0;
-            for (int i = 0; i < vn && vids != null && i < vids.Length; i++) if (ids.ContainsKey(vids[i])) n++;
-            return Math.Min(atPageIn, n);
         }
 
         // bp-treedrop 1209 (Civic Plaza 0xF5900032D8AD2250 14/15, round trip 15/14, diff none): the hidden ids at a page-in are the

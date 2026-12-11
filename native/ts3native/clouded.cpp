@@ -69,10 +69,11 @@ typedef void* ClP;
 // docs/370 §120, or PageInCost on pc1207, docs/384 §7; 4 = both, merged at clouded-1207; 5 = PageInSlice + PageInSliced,
 // docs/384 §12.1 / §13 (on saveload-born-cloud-1208 alone: 5 = save-load Defer*/Bound/Census, docs/370 §10.1); 6 = ImposterGate,
 // docs/382 §8, merged at clouded-1207r2 (3 on clouded-imposter-veto-1206 only); 7 = DestroyRec + DestroyRecId, docs/384 §4.1 r2k;
-// 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
+// 12 = RcKeep, docs/370 §217.6; 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
 // joined at clouded-cost-1208 (present from 9 on in joined builds); the export struct stays CL_VERSION
-// 12 = Mark ops 12 / 13 (kept identity query / live kept count, docs/370 §56.5, bugfix/keep-rabbit-hole-1210); 11 = Prefetch, docs/395
-static const int CL_VERSION = 1, CL_IC_VERSION = 12, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// 12 = Mark ops 12 / 13 (kept identity query / live kept count, docs/370 §56.5, bugfix/keep-rabbit-hole-1210), and RcKeep with them from merge 1208z; 11 = Prefetch, docs/395
+// 13 = Mark op 14 (houseboat sailing H0 probe, read-only, docs/394 §15, feature/clouded-hb-sailing-1211)
+static const int CL_VERSION = 1, CL_IC_VERSION = 13, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -181,7 +182,7 @@ static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
 static int g_clBsOn, g_clBsN, g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
 static char g_clWorld[128];
-static LONG g_clWhy[14];  // 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
+static LONG g_clWhy[15];  // 14: a deferred keep row (docs/370 §218.1) loads from the save, its manifest row clouds the rest; 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
 static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
                                        "source not a DBPF file package", "not listed", "set full", "other world file", "fault", "lot type not listed",
                                        "source not a .world file (a save load: script state binds by save index, V-660-5)"};  // a save load with SaveLoad=1: 11 = not a .nhd, 6 = not on the defer list, 10 = not community
@@ -915,7 +916,7 @@ static int ClParseRh(const char* p, size_t n, ClRh* out, int cap) {  // pure: se
 static bool g_clKeepOn;           // [Clouded] KeepObjects=1 and the call site patched
 static int g_clGate;              // 0 off, 1 born keep load, 2 page-in of a keep lot
 static ClU64 g_clGateLot;
-static volatile LONG g_clKeepFlagged, g_clKeepTwins, g_clKeepLoaded;
+static volatile LONG g_clKeepFlagged, g_clKeepTwins, g_clKeepLoaded, g_clKeepDead;  // Dead: §219 off-list records loaded with their own id
 static const DWORD CL_CREATE_FN = TS3A(0x00939B60), CL_CREATE_SITE = TS3A(0x00C71067), CL_SCRIPT_COMP = TS3A(0x00741D50);
 static int ClParseCloud(const char* p, size_t n, ClCloud* out, int cap) {
     int k = 0;
@@ -970,8 +971,54 @@ template <class T> static int ClPairFind(ClPairIx& x, const T* a, int n, DWORD g
 }
 static ClPairIx g_clCloudIx;
 static DWORD g_clCloudGen;  // bumped whenever g_clCloud is parsed anew
-static bool ClClouds(ClU64 lot, ClU64 obj) { return ClPairFind(g_clCloudIx, g_clCloud, g_clCloudN, g_clCloudGen, lot, obj) >= 0; }
+// docs/370 §217.6 K3 ([Clouded] RecloudKeep=1, default 0): a live re-cloud with a keep set. ts3fixes names the dropped ids of the lot
+// (RcKeep op 2) and its kept count (op 4) before OutWrite; the page row then carries CL_KEEPS and its page-in runs the §56 twin
+// gate on these ids instead of the list file's: a record not on them is a kept object that stayed live (twin, destroyed in EA's
+// tail). Session only: never in the list file, cleared when the row leaves the set and at world quit.
+static const int CL_RCK_MAX = 4096, CL_RCK_LOTS = 64;
+static ClCloud g_clRck[CL_RCK_MAX];
+static int g_clRckN;
+static struct { ClU64 lot; int kept; } g_clRckKept[CL_RCK_LOTS];
+static int g_clRckKeptN;
+static bool g_clRckOn;  // [Clouded] RecloudKeep=1 and the keep gate site patched (g_clKeepOn)
+static int ClRckCount(ClU64 lot) {
+    int n = 0;
+    for (int i = 0; i < g_clRckN; i++) n += g_clRck[i].lot == lot;
+    return n;
+}
+static bool ClRckHas(ClU64 lot) {
+    for (int i = 0; i < g_clRckN; i++)
+        if (g_clRck[i].lot == lot) return true;
+    return false;
+}
+static int ClRckKept(ClU64 lot) {
+    for (int i = 0; i < g_clRckKeptN; i++)
+        if (g_clRckKept[i].lot == lot) return g_clRckKept[i].kept;
+    return -1;
+}
+static int ClRckClear(ClU64 lot) {  // pure on the tables: selftest
+    int w = 0, gone = 0;
+    for (int i = 0; i < g_clRckN; i++)
+        if (g_clRck[i].lot != lot) g_clRck[w++] = g_clRck[i];
+        else gone++;
+    g_clRckN = w, w = 0;
+    for (int i = 0; i < g_clRckKeptN; i++)
+        if (g_clRckKept[i].lot != lot) g_clRckKept[w++] = g_clRckKept[i];
+    g_clRckKeptN = w;
+    return gone;
+}
+// OutWrite's keep request (same bit 2): honoured only with the gate live, ids named and kept objects left; else the write refuses
+static bool ClRckOutOk(bool on, int dropped, int kept) { return on && dropped > 0 && kept > 0; }
+static bool ClClouds(ClU64 lot, ClU64 obj) {
+    if (ClRckHas(lot)) {  // §217.6: a live keep re-cloud's own ids replace the list file's for this lot
+        for (int i = 0; i < g_clRckN; i++)
+            if (g_clRck[i].lot == lot && g_clRck[i].obj == obj) return true;
+        return false;
+    }
+    return ClPairFind(g_clCloudIx, g_clCloud, g_clCloudN, g_clCloudGen, lot, obj) >= 0;
+}
 static int ClCloudCount(ClU64 lot) {
+    if (ClRckHas(lot)) return ClRckCount(lot);
     int n = 0;
     for (int i = 0; i < g_clCloudN; i++) n += g_clCloud[i].lot == lot;
     return n;
@@ -1051,10 +1098,34 @@ static int ClParseKeys(const char* p, size_t n, ClAdvKey* out, int cap) {
     return k;
 }
 // 1 = flag (destroy in EA's tail), 2 = twin (create with id 0 and flag), 0 = EA as is. Pure: selftest.
-// kept (gate 2): the record's id is a kept object of the born load (ClKept), live now, or the identity table is full. A record on
-// neither list and not live (a lot object the born load never created) loads as EA's own load would; a kept object the game
-// destroyed since stays destroyed (twin), as in vanilla.
-static int ClGateAct(int gate, bool clouds, bool kept) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (clouds ? 0 : kept ? 2 : 0) : 0; }
+// Page-in (gate 2), merged rule (1208z): a record whose id is live is a twin (docs/413 §4, docs/370 §219; a cloud-list record a
+// reader loaded before the page-in too, §219.3 France doors). Off the cloud list, a kept object of the born load (§56.5 ClKept, or
+// the identity table full) the game destroyed since stays destroyed (twin), as in vanilla: Steam keep identity wins over §219's
+// dead-id load. A record on neither list and not live loads with its own id (EA's own load).
+static int ClGateAct(int gate, bool clouds, bool live, bool kept) {
+    return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (live || (!clouds && kept) ? 2 : 0) : 0;
+}
+// the ids a keep-row page-in found live (the row's kept originals, docs/1000 role W kept): flat {lot, id} pairs, no allocation.
+// One lot's rows are dropped at its next keep page-in; managed reads them through Expect(6 / 0x100+).
+#define CL_KEEP_LIVE_MAX 4096
+static ClU64 g_clKeepLive[CL_KEEP_LIVE_MAX][2];
+static int g_clKeepLiveN;
+static void ClKeepLiveClear(ClU64 lot) {  // compact out this lot's rows (page-in start)
+    int w = 0;
+    for (int i = 0; i < g_clKeepLiveN; i++)
+        if (g_clKeepLive[i][0] != lot) g_clKeepLive[w][0] = g_clKeepLive[i][0], g_clKeepLive[w][1] = g_clKeepLive[i][1], w++;
+    g_clKeepLiveN = w;
+}
+static void ClKeepLiveAdd(ClU64 lot, ClU64 id) {
+    if (g_clKeepLiveN < CL_KEEP_LIVE_MAX) g_clKeepLive[g_clKeepLiveN][0] = lot, g_clKeepLive[g_clKeepLiveN][1] = id, g_clKeepLiveN++;
+}
+// i < 0: count of the lot's live ids; else the i-th id (0 when out of range)
+static ClU64 ClKeepLiveGet(ClU64 lot, int i) {
+    int n = 0;
+    for (int k = 0; k < g_clKeepLiveN; k++)
+        if (g_clKeepLive[k][0] == lot) { if (n == i) return g_clKeepLive[k][1]; n++; }
+    return i < 0 ? (ClU64)n : 0;
+}
 static void ClFlagObj(DWORD obj) {  // as EA's placeholder path 0x93A170..0x93A18B
     *(volatile DWORD*)(uintptr_t)(obj + 0x28) |= 0x400000;
     const DWORD comp = ((DWORD(__cdecl*)(DWORD))(uintptr_t)CL_SCRIPT_COMP)(obj);
@@ -1080,8 +1151,15 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     const ClU64 id = lo | (ClU64)hi << 32;
     int start = -1, rs = 0;
     if (g_rkMode && (rs = RkBefore(svc, a1, id, (u8*)(uintptr_t)a10, &start)) == 1) return 0;  // §57: stepped over, never created
-    const bool clouds = g_clGate && ClClouds(g_clGateLot, id);
-    int act = g_clGate ? ClGateAct(g_clGate, clouds, g_clGate == 2 && !clouds && (g_clKeptFull || ClKept(g_clGateLot, id) || RkLive(svc, id))) : 0;
+    int act = 0;
+    if (g_clGate) {
+        const bool clouds = ClClouds(g_clGateLot, id);
+        const bool live = g_clGate == 2 && RkLive(svc, id);  // one FindById per record, keep page-in only (§219.3: cloud-list records too)
+        const bool kept = g_clGate == 2 && !clouds && !live && (g_clKeptFull || ClKept(g_clGateLot, id));  // §56.5 keep identity
+        act = ClGateAct(g_clGate, clouds, live, kept);
+        if (live) ClKeepLiveAdd(g_clGateLot, id);
+        else if (g_clGate == 2 && !clouds && !kept) InterlockedIncrement(&g_clKeepDead);
+    }
     if (rs == 2) act = 2;  // §57 page-in: a record that cannot be stepped over loads as a twin and is destroyed in EA's tail
     if (act == 2) lo = hi = 0;
     const DWORD obj = ea(svc, 0, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
@@ -1134,6 +1212,12 @@ static void ClStemKey(const wchar_t* src, char* out, size_t cap) {
     if (h >= 3 && h <= 18 && !_strnicmp(x, "_0x", 3) && strspn(x + 3, "0123456789abcdefABCDEF") == h - 2) *x = 0;
     ClKey(n, out, cap);
 }
+// docs/370 §218.1: a defer row carries the vacant bit and the keep bit (CL_KEEPS: a born keep lot of this session, kept objects
+// live, the rest out). Before, the stage, the defer file and the load each kept only CL_VACANT, so a keep lot listed at a save was
+// skipped whole at the reload and paged in whole from the save (kept objects only). A keep row is never deferred: it loads from the
+// save (its kept objects) and its manifest row clouds the rest (why 14). A defer file without the bit (older build) defers as before.
+static DWORD ClDeferRowFlags(DWORD flags) { return flags & (CL_VACANT | CL_KEEPS); }
+static int ClDeferKeepWhy(DWORD rowFlags) { return (rowFlags & CL_KEEPS) ? 14 : 0; }
 // 0 = defer; else the refusal (kClWhy). Household guard: community only, never the active lot, only listed lots.
 // A residential lot only when its staged row says vacant (CloudedCore.VacantRow; household never), as the world-file born rule.
 static int ClDeferDecide(bool on, bool nhd, DWORD type, bool active, bool listed, bool vacant) {
@@ -1251,6 +1335,7 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* 
         const int dk = ClFind(g_clDefList, g_clDefListN, *id);
         const int why = ClDeferDecide(true, ClNhdFile(src), type, false, dk >= 0, dk >= 0 && (g_clDefList[dk].flags & CL_VACANT));
         if (why) return why;
+        if (const int kw = ClDeferKeepWhy(g_clDefList[dk].flags)) return kw;  // listed (dk >= 0: ClDeferDecide refuses 6 otherwise)
         if (g_clSetN >= CL_MAX) return 7;
         if (g_clDefN && _wcsicmp(src, g_clDefSrc)) return 8;
         return *defer = true, 0;
@@ -1489,6 +1574,7 @@ static bool ClBeforeOk(int before, DWORD allowed) { return before == 0 || (befor
 // CbClearEnsure: native LotCount minus placeholders), while the check above compares the count beside the kept ones: the hint
 // loses the kept count. Fewer hinted than kept: no hint (fail closed, -7 unless the lot holds only its kept objects).
 static DWORD ClHintBeside(DWORD pre, int kept) { return kept <= 0 ? pre : pre > (DWORD)kept ? pre - (DWORD)kept : 0; }
+// docs/370 §210 (EA ClKeptOf = count - cloud, floored at 0) is superseded in the Steam line by §56.5 ClKeptOn: kept = kept ids live on the lot, 0 <= kept by construction.
 // -7 diag: the first refusal per lot per world (a lot flagged foreign by the manifest never logs its ClDoneImpl line). Bounded:
 // CL_B7_MAX distinct lots a world, the rest silent
 static const int CL_B7_MAX = 64;
@@ -1531,6 +1617,7 @@ static bool ClLayerPre(ClLayerState& s, bool sliced) {
     g_clCost[0] = ClUs(ClQpc() - s.t0);
     EnterCriticalSection((CRITICAL_SECTION*)(uintptr_t)(s.lot + 0xD0)), s.locked = true;  // as Lot_FinishLoad
     g_clStep = "lot object load (vtable +0x24)";
+    if (s.keepGate == 2) ClKeepLiveClear(s.id);
     g_clGate = s.keepGate, g_clGateLot = s.keepGate ? s.id : 0, g_rkMode = s.rsMode, g_rkLot = s.rsMode ? s.id : 0;
     s.tLoad = ClQpc();
     return true;
@@ -1541,6 +1628,7 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
     const LONGLONG tTail = ClQpc();
     if (s.swapped) s.ea1 = *(const unsigned __int64*)(uintptr_t)(s.swapped + 0x50), g_clCost[7] = CL_RD(s.swapped + 0x58);
     g_clGate = 0, g_clGateLot = 0, g_rkMode = 0, g_rkLot = 0;
+    if (s.keepGate == 2 && g_clVerbose) Log("clouded: keep-live lot=0x%016I64X live=%d dead=%ld", s.id, (int)ClKeepLiveGet(s.id, -1), g_clKeepDead);
     s.ctxOk = g_clIo.ctx[0x14];
     if (s.flag && s.rsMode == 2) g_clStep = "transform fix-up (created only)", RkFixupMade(lot);  // §57: 0xAB5130 is not idempotent on live objects (V-660-41)
     else if (s.flag) g_clStep = "transform fix-up", CL_T0(CL_FIXUP, lot);  // as EA's world load at 0xACE1B2
@@ -1677,8 +1765,9 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const DWORD lot = ClFindLot(id);
     if (!lot || !CL_RD(lot + 0x2D0)) return -5;
     const bool keeps = (g_clSet[k].flags & CL_KEEPS) != 0;
+    const int rck = keeps && paged ? ClRckKept(id) : -1;  // §217.6: a keep re-cloud names its kept count (the census count skips no-content objects)
     const int before = ClLotObjects(lot);
-    const int kept = keeps && before > 0 ? ClKeptOn(lot, id) : 0;  // §56.5: identity count, never row count minus cloud list
+    const int kept = keeps && before > 0 ? (rck >= 0 ? rck : ClKeptOn(lot, id)) : 0;  // §56.5: identity count, never row count minus cloud list; §217.6 re-cloud: its own kept count (merge 1208z)
     if (before < kept || !ClBeforeOk(before - kept, ClHintBeside(pre, kept))) {  // objects of another source on the lot: stays born, flagged foreign
         if (ClB7First(id)) Log("clouded: born before-objects lot=0x%016I64X before=%d kept=%d hint=%lu foreign=%d: -7", id, before, kept, pre, (g_clSet[k].flags & CL_FOREIGN) ? 1 : 0);
         return -7;
@@ -1757,7 +1846,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     }
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     if ((rc == 0 || now != 0) && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--;
-    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++;
+    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
     ClImpDone(id, !(rc == 0 || now != 0));
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
@@ -1878,6 +1967,12 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     const ClU64 id = g_clOut.id;
     const DWORD lot = g_clOut.lot;
     if (ClFindLotWalk(id) != lot) return ClOutAbortImpl(), -25;  // the lot left the world tree since OutBegin (a walk, never the memo)
+    const bool keeps = (same & 2) != 0;  // §217.6: a keep re-cloud (RcKeep ids named)
+    if (keeps && !ClRckOutOk(g_clRckOn && g_clKeepOn, ClRckCount(id), ClRckKept(id))) {
+        Log("clouded: recloud keep refused lot=0x%016I64X gate %d ids %d kept %d (lot untouched)", id, g_clRckOn ? 1 : 0, ClRckCount(id), ClRckKept(id));
+        return ClOutAbortImpl(), -26;
+    }
+    same &= 1;
     const u8 had75 = CL_RB(lot + 0x75);
     DWORD r = 0;
     u8 ctxOk = 0;
@@ -1941,7 +2036,8 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
     ClLot& row = g_clSet[g_clSetN++];
     g_clGen++;
-    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = CL_PAGED, row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
+    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = CL_PAGED | (keeps ? CL_KEEPS : 0), row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
+    if (keeps) Log("clouded: recloud keep row lot=0x%016I64X dropped=%d kept=%d (session only)", id, ClRckCount(id), ClRckKept(id));
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
         sameOk ? " same" : "", (long)g_clPagesW, (long)g_clPagesR, g_clSetN);
@@ -1963,11 +2059,13 @@ static int ClImposterImpl(ClU64 id, int op) {  // op 0 note lot+0xBA, 1 put it b
 
 static ClU64 g_clHeld[CL_MAX];
 static int g_clHeldN;
+static LONG g_clSbNet;  // docs/412 §3.2.4: ClSavePre's nets that did work (a save-barrier bug); read as PageInCost(100), always on
 static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for the save (no empty imposter baked), 1 again after
     if (!g_clLive) return;
     CoDrain("native save"), CoSummary("save");  // docs/395: the snapshot copy reads the .nhd the save rewrites; the last prune is done
     __try {
-        if (ClSlFlush("native save")) Log("sliced-pagein: flush at native save");  // docs/384 §13: the last net (ts3fixes flushes first)
+        // docs/412 §3.2.4: the save barrier settles every slice before EA's write; work here is a barrier bug, logged and counted
+        if (ClSlFlush("native save")) Log("save-barrier: native net fired (sliced page-in flushed at native save)"), InterlockedIncrement(&g_clSbNet);
     } __except (ClFault(GetExceptionInformation())) {
     }
     __try {
@@ -1976,7 +2074,7 @@ static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for 
     }
     g_clHeldN = 0;
     __try {
-        if (g_clOut.pkg) Log("clouded: recloud page-out still open at save: aborted"), ClOutAbortImpl();  // EA's save opens its own script save cycle
+        if (g_clOut.pkg) Log("save-barrier: native net fired (recloud page-out still open at save: aborted)"), ClOutAbortImpl(), InterlockedIncrement(&g_clSbNet);  // EA's save opens its own script save cycle
         for (int i = 0; i < g_clSetN; i++) {
             const DWORD lot = ClFindLot(g_clSet[i].id);
             if (lot && CL_RB(lot + 0xBA)) CL_RB(lot + 0xBA) = 0, g_clHeld[g_clHeldN++] = g_clSet[i].id;
@@ -2035,9 +2133,9 @@ static ClLot g_clStage[CL_MAX];
 static int g_clStageN = -1;  // -1 nothing staged
 static wchar_t g_clStageSrc[MAX_PATH];
 static int ClDeferFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, const ClLot* l, int n) {
-    int k = _snprintf_s(out, cap, _TRUNCATE, "# clouded defer 1 guid=%016I64x ticks=%016I64x\n# lot id, objects at save, class census, worth, flags (2 = vacant home)\n", guid, ticks);
+    int k = _snprintf_s(out, cap, _TRUNCATE, "# clouded defer 1 guid=%016I64x ticks=%016I64x\n# lot id, objects at save, class census, worth, flags (2 = vacant home, 16 = keep row)\n", guid, ticks);
     for (int i = 0; i < n && k > 0; i++) {
-        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", l[i].id, l[i].count, l[i].census, l[i].worth, l[i].flags & CL_VACANT);
+        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", l[i].id, l[i].count, l[i].census, l[i].worth, ClDeferRowFlags(l[i].flags));
         k = m < 0 ? -1 : k + m;
     }
     return k;
@@ -2148,6 +2246,10 @@ static int ClOpenImpl() {
         else gone++;
     }
     InterlockedIncrement(&ts3native_clouded.manifestsRead);
+    int keeps = 0;  // §218.1: a keep row's page-in counts its kept objects from the world file's cloud lines (the save load never read the list)
+    for (int i = 0; i < g_clSetN; i++) keeps += (g_clSet[i].flags & CL_KEEPS) != 0;
+    if (keeps) ClReadList(src);
+    if (keeps || g_clWhy[14]) Log("clouded: saveload keep-rows manifest=%d deferred-refused=%ld cloud=%d (keep row + clouded rest, docs/370 §218.1)", keeps, g_clWhy[14], g_clCloudN);
     for (int i = 0; i < g_clSetN; i++)  // docs/395: each page file read and checked on the worker before its page-in
         if (g_clSet[i].flags & CL_PAGED) CoPostCheck(g_clSet[i].id, g_clSet[i].gen, false);
     Log("clouded: born manifest-read lots=%d of %d (not empty %d, not found %d)%s%s %S", g_clSetN, k, notEmpty, gone, exact ? "" : " nearest earlier",
@@ -2155,10 +2257,11 @@ static int ClOpenImpl() {
     return g_clSetN;
 }
 static void ClSnapDrop();  // docs/370 §10.3
+static void ClSlQuitCancel();  // clouded-sliced-ops.inl
 static int ClQuitImpl() {
     CoDrain("world quit");  // docs/395
     CoQuit();
-    ClSlCancel("quit");  // docs/384 §16: dropped, not finished (no creates during teardown)
+    ClSlQuitCancel();  // docs/384 §16: dropped, not finished (no creates during teardown); always logged (docs/67 §44.2)
     ClSlQuitReset();
     RkQuit();
     ClImpQuit();
@@ -2166,6 +2269,7 @@ static int ClQuitImpl() {
     ClJnQuit();  // docs/389 N2: before ClDrQuit closes the world gate
     ClDrQuit();
     if (g_clOut.pkg) ClOutAbortImpl();
+    g_clRckN = 0, g_clRckKeptN = 0;  // §217.6: session only
     const int n = g_clSetN;
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
@@ -2222,6 +2326,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
     if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
     if (op == 11) return ClHbvLive(id, count | (ClU64)census << 32);  // docs/370 §174: a unit re-cloud's live capture (no mark needed)
+    if (op == 14) return ClHbH0(id, count | (ClU64)census << 32);  // docs/394 §15 H0: born deck lot id, live hull = count (lo), census (hi); read-only
     if (!g_clMarkFor[0]) return -1;
     if (op == 10) return ClHbvMark(id, count | (ClU64)census << 32);  // docs/394 §14: hull = count (lo), census (hi)
     if (op == 6) {  // §56: object (count = lo, census = hi) of lot id clouds on a keep lot
@@ -2335,8 +2440,30 @@ static int __cdecl ClIcPrefetch(DWORD lo, DWORD hi) {
     if (k < 0 || !(g_clSet[k].flags & CL_PAGED) || (g_clSet[k].defer & CL_SLDEF)) return 0;
     return CoVerHas(g_clSet[k].id, g_clSet[k].gen) || CoPostCheck(g_clSet[k].id, g_clSet[k].gen, true) ? 1 : 0;  // cached: read once per generation
 }
+// docs/370 §217.6 (ic version 12): 0 probe (1 = keep re-cloud live), 1 clear the lot, 2 add a dropped id, 3 count, 4 set the kept count
+static int __cdecl ClIcRcKeep(int op, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) {
+    if (!g_clLive) return -1;
+    const ClU64 lot = ClU(lo, hi);
+    if (op == 0) return g_clRckOn && g_clKeepOn ? 1 : 0;
+    if (op == 1) return ClRckClear(lot);
+    if (op == 3) return ClRckCount(lot);
+    if (!g_clRckOn || g_clOut.pkg || ClFind(g_clSet, g_clSetN, lot) >= 0) return -3;  // never while a page-out is open or the lot is a row
+    if (op == 2) {
+        if (g_clRckN >= CL_RCK_MAX) return -2;
+        g_clRck[g_clRckN].lot = lot, g_clRck[g_clRckN].obj = ClU(oLo, oHi), g_clRckN++;
+        return ClRckCount(lot);
+    }
+    if (op == 4) {
+        for (int i = 0; i < g_clRckKeptN; i++)
+            if (g_clRckKept[i].lot == lot) return g_clRckKept[i].kept = (int)oLo;
+        if (g_clRckKeptN >= CL_RCK_LOTS) return -2;
+        g_clRckKept[g_clRckKeptN].lot = lot, g_clRckKept[g_clRckKeptN].kept = (int)oLo, g_clRckKeptN++;
+        return (int)oLo;
+    }
+    return -4;
+}
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
-static DWORD __cdecl ClIcPageInCost(int what) { return g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
+static DWORD __cdecl ClIcPageInCost(int what) { return what == 100 ? (DWORD)g_clSbNet : g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
 static int __cdecl ClIcCount() { return g_clLive ? g_clSetN : -1; }
 static ClU64 __cdecl ClIcId(int i) { return i >= 0 && i < g_clSetN ? g_clSet[i].id : 0; }
 // docs/389 N1 (a), ic version 8: the row of a lot in one call (what ts3fixes' Count + Id(i) loop answered: the first row
@@ -2424,6 +2551,8 @@ static DWORD __cdecl ClIcExpect(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     if (what == 4) return (k < 0 ? 0 : g_clSet[k].defer) | (g_clDefer ? 0x80000000u : 0);  // §41.7: deferred creators; top bit = gates on
     if (what == 5) return k < 0 ? 0 : g_clSet[k].ext;  // §55 ext word (4 is the defer bits)
+    if (what == 6) return (DWORD)ClKeepLiveGet(ClU(lo, hi), -1);  // §219: live originals of the last keep page-in
+    if (what >= 0x100) { const ClU64 v = ClKeepLiveGet(ClU(lo, hi), (what - 0x100) >> 1); return (what & 1) ? (DWORD)(v >> 32) : (DWORD)v; }
     return k < 0 ? 0 : what == 3 ? g_clSet[k].flags : what == 2 ? g_clSet[k].worth : what ? g_clSet[k].census : g_clSet[k].count;
 }
 // the world file's skip-list row of a lot (round-trip check: content equals the vanilla first-visit load); ~0 = no row
@@ -2817,6 +2946,8 @@ static int __cdecl ClIcDeferStage(int op, DWORD lo, DWORD hi, DWORD count, DWORD
     memset(&g_clStage[g_clStageN], 0, sizeof g_clStage[0]);
     g_clStage[g_clStageN].id = ClU(lo, hi), g_clStage[g_clStageN].count = count, g_clStage[g_clStageN].census = census;
     g_clStage[g_clStageN].worth = worth, g_clStage[g_clStageN].flags = op == 4 ? CL_VACANT : 0;  // op 4: a vacant home (CloudedCore.VacantRow)
+    const int sk = ClFind(g_clSet, g_clSetN, g_clStage[g_clStageN].id);  // §218.1: a born keep row of this session keeps its keep bit
+    if (sk >= 0 && !(g_clSet[sk].defer & CL_SLDEF)) g_clStage[g_clStageN].flags |= g_clSet[sk].flags & CL_KEEPS;
     return ++g_clStageN;
 }
 // 1 = the defer list the load used names this game and clock time; 0 = not (ts3fixes then pages every deferred lot in at once)
@@ -2968,6 +3099,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::LotObjects", (const void*)ClIcLotObjects},
         {"Ts3Fixes.CloudedNative::CallerFrames", (const void*)ClIcCallerFrames},  // docs/370 §159.3 (ic version >= 10)
         {"Ts3Fixes.CloudedNative::Prefetch", (const void*)ClIcPrefetch},  // docs/395 (ic version 11)
+        {"Ts3Fixes.CloudedNative::RcKeep", (const void*)ClIcRcKeep},  // docs/370 §217.6 (ic version 12)
 };
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
@@ -3026,6 +3158,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     // §56 per-object keep: only with [Clouded] KeepObjects=1 (default 0); without it a keep row is an ordinary born lot
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepObjects", 0, ini) == 1)
         g_clKeepOn = PatchCalls("clouded: born keep objects (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+    // §217.6 keep re-cloud: only with [Clouded] RecloudKeep=1 (default 0) and the keep gate live
+    if (g_clKeepOn && GetPrivateProfileIntW(L"Clouded", L"RecloudKeep", 0, ini) == 1) g_clRckOn = true, Log("OK   clouded: keep re-cloud RecloudKeep=1 (page rows with CL_KEEPS, session-only drop ids, ic version 12)");
     // §57 record skip: only with [Clouded] RecordSkip=1 (default 0); shares the 0xC71067 site with the keep gate (one patch)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"RecordSkip", 0, ini) == 1)
         g_rkOn = g_clKeepOn || PatchCalls("clouded: record skip (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);

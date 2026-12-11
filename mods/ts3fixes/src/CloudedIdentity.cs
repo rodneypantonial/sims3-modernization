@@ -167,7 +167,7 @@ namespace Ts3Fixes
         // world load (born = the native born list is open) and quit: the native set starts empty; born lots' mark ids go in
         static void CiResWorld(bool born)
         {
-            sCiRes.Clear(); sCiResLive = -1; sCiResAdded = sCiResFull = sCiRemaps = 0;
+            sCiRes.Clear(); sCiTwinDropped.Clear(); sCiResLive = -1; sCiResAdded = sCiResFull = sCiRemaps = 0;
             if (!CiResOn()) return;
             try
             {
@@ -194,6 +194,32 @@ namespace Ts3Fixes
             }
         }
 
+        // docs/370 §211: after a page-in, before the check. A collision pair (old -> new) whose old id is still a live object of the
+        // same class at the same spot on this lot: EA loaded that original before the page-in (France 0xB128002B8215A170 doors,
+        // `before-objects before=4 kept=2`, `differs .. extra DoorDoubleFranceCellar`), so the layer copy is a twin and is destroyed.
+        // Born lots without a household only (a household lot is never touched: the twin stays and the check reads differs).
+        static readonly Dictionary<ulong, bool> sCiTwinDropped = new Dictionary<ulong, bool>();   // copies dropped, until CiResPageIn reads the pair
+        static void CiDropCollisionTwins(Lot lot, ulong id, List<ObjectGuid> dropped)
+        {
+            if (!CiResOn() || lot == null || lot.Household != null) return;
+            int n = 0, twins = 0;
+            try { n = CloudedIc.Reserve(5, 0, 0); } catch (Exception) { return; }
+            for (int k = 0; k < n; k++)
+            {
+                ulong o = CloudedIdentityCore.U64(CloudedIc.Reserve(6, (uint)k, 0), CloudedIc.Reserve(7, (uint)k, 0));
+                ulong nu = CloudedIdentityCore.U64(CloudedIc.Reserve(8, (uint)k, 0), CloudedIc.Reserve(9, (uint)k, 0));
+                GameObject og = GameObject.GetObject<GameObject>(new ObjectGuid(o)), ng = GameObject.GetObject<GameObject>(new ObjectGuid(nu));
+                if (ng == null || ng.HasBeenDestroyed || ng.LotCurrent != lot) continue;
+                bool alive = og != null && !og.HasBeenDestroyed;
+                Vector3 op = alive ? og.Position : Vector3.Empty, np = ng.Position;
+                if (!CloudedIdentityCore.CollisionTwin(alive, alive && og.LotCurrent == lot, alive ? og.GetType().FullName : null, ng.GetType().FullName,
+                    new float[] { op.x, op.y, op.z }, new float[] { np.x, np.y, np.z }, ng.ActorsUsingMe != null && ng.ActorsUsingMe.Count > 0)) continue;
+                try { ng.Destroy(); } catch (Exception) { continue; }
+                sCiTwinDropped[nu] = true; dropped.Add(ng.ObjectId); twins++;
+                CbDiag("clouded-ids: collision twin lot=0x" + id.ToString("X16") + " kept=0x" + o.ToString("X16") + " dropped=0x" + nu.ToString("X16") + " class " + ng.GetType().Name);
+            }
+        }
+
         // page-in: the lot's ids leave the set; every native pair (any lot: ids are unique) rewrites released refs and held urns
         static void CiResPageIn(ulong lot)
         {
@@ -207,6 +233,7 @@ namespace Ts3Fixes
                 {
                     ulong o = CloudedIdentityCore.U64(CloudedIc.Reserve(6, (uint)k, 0), CloudedIc.Reserve(7, (uint)k, 0));
                     ulong nu = CloudedIdentityCore.U64(CloudedIc.Reserve(8, (uint)k, 0), CloudedIc.Reserve(9, (uint)k, 0));
+                    if (sCiTwinDropped.Remove(nu)) continue;   // §211: the copy was dropped, the holders keep the original
                     int h = 0;
                     foreach (List<CloudedIdentityCore.Ref> refs in sCiOut.Values) h += CloudedIdentityCore.Remap(refs, o, nu);
                     foreach (List<CiUrn> urns in sCiUrns.Values) foreach (CiUrn e in urns) if (e.UrnId == o) { e.UrnId = nu; h++; }
@@ -559,20 +586,30 @@ namespace Ts3Fixes
         static readonly FieldInfo sCiCareerLoc = typeof(Career).GetField("mCareerLoc", BindingFlags.Instance | BindingFlags.NonPublic);
         const string kCiCareer = "Career.mCareerLoc";
 
-        // descriptor Career.mCareerLoc: every job / school whose building is on the lot. A player description or a live Sim holds
-        // the lot (refuse): household untouched, and a live Sim may read CareerLoc on any frame.
+        // descriptor Career.mCareerLoc: every job / school (current, retired, graduated) whose building is on the lot, a hidden combo
+        // piece by its visible combo building (docs/370 §220.1). A player description or a live Sim holds the lot (refuse): household
+        // untouched, and a live Sim may read CareerLoc on any frame.
+        static Career[] CiJobs(CareerManager cm)
+        {
+            return new Career[] { cm.Occupation as Career, cm.School, cm.RetiredCareer as Career, cm.GraduatedSchool };
+        }
+        static ulong CiLotId(GameObject g) { Lot l = g == null ? null : g.LotCurrent; return l == null ? 0 : l.LotId; }
         static string CiCareersOf(Lot lot, List<CloudedIdentityCore.Ref> refs, List<Career> careers)
         {
             if (sCiCareerLoc == null) return "Career.mCareerLoc field not found";
             foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
             {
                 if (d == null || d.CareerManager == null) continue;
-                foreach (Career c in new Career[] { d.CareerManager.Occupation as Career, d.CareerManager.School })
+                foreach (Career c in CiJobs(d.CareerManager))
                 {
-                    if (c == null || c.CareerLoc == null || c.CareerLoc.Owner == null || c.CareerLoc.Owner.LotCurrent != lot) continue;
+                    RabbitHole o = c == null || c.CareerLoc == null ? null : c.CareerLoc.Owner;
+                    if (o == null) continue;
+                    RabbitHole px = o.RabbitHoleProxy;
+                    ulong site = CloudedIdentityCore.CareerSite(lot.LotId, CiLotId(o), o.ObjectId.Value, CiLotId(px), px == null ? 0 : px.ObjectId.Value);
+                    if (site == 0) continue;
                     if (IsPlayerDesc(d)) return "household or unknown Sim works here";
                     if (d.CreatedSim != null) return "a live Sim works here";
-                    refs.Add(new CloudedIdentityCore.Ref(kCiCareer, d.SimDescriptionId, c.CareerLoc.Owner.ObjectId.Value));
+                    refs.Add(new CloudedIdentityCore.Ref(kCiCareer, d.SimDescriptionId, site));
                     careers.Add(c);
                 }
             }
@@ -593,6 +630,18 @@ namespace Ts3Fixes
             CbDiag("clouded-ids: reattached lot=0x" + lot.ToString("X16") + " refs=" + done + " dangling=" + dangling.Count + " left=" + refs.Count);
         }
 
+        // the building's location for this career; a combo building's own pieces (re-made with it) hold their careers (docs/370 §220.1)
+        static bool CiLoc(RabbitHole rh, ulong guid, out CareerLocation loc)
+        {
+            loc = null;
+            if (rh.CareerLocations != null && rh.CareerLocations.TryGetValue(guid, out loc)) return true;
+            ComboRabbitHole combo = rh as ComboRabbitHole;
+            if (combo != null && combo.ContainedRabbitholes != null)
+                foreach (RabbitHole p in combo.ContainedRabbitholes.Keys)
+                    if (p != null && p.CareerLocations != null && p.CareerLocations.TryGetValue(guid, out loc)) return true;
+            return false;
+        }
+
         // the same binding EA's Career.OnLoadFixup makes from mCareerLocOwnerGuid: the building's location for this career, worker added
         static bool CiAttach(CloudedIdentityCore.Ref r)
         {
@@ -601,11 +650,11 @@ namespace Ts3Fixes
             {
                 SimDescription d = SimDescription.Find(r.Holder);
                 RabbitHole rh = GameObject.GetObject<RabbitHole>(new ObjectGuid(r.Id));
-                if (d == null || d.CareerManager == null || rh == null || rh.CareerLocations == null) return false;
-                foreach (Career c in new Career[] { d.CareerManager.Occupation as Career, d.CareerManager.School })
+                if (d == null || d.CareerManager == null || rh == null) return false;
+                foreach (Career c in CiJobs(d.CareerManager))
                 {
                     CareerLocation loc;
-                    if (c == null || c.CareerLoc != null || !rh.CareerLocations.TryGetValue((ulong)c.Guid, out loc)) continue;
+                    if (c == null || c.CareerLoc != null || !CiLoc(rh, (ulong)c.Guid, out loc)) continue;
                     c.CareerLoc = loc;
                     if (!loc.Workers.Contains(d)) loc.Workers.Add(d);
                     return true;

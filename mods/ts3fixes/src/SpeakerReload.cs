@@ -16,11 +16,11 @@ namespace Ts3Fixes
     //   Fix (kSpeakerReloadFix, default off, independent of clouding): at World.OnWorldLoadFinished every lot with a wall speaker gets the
     //   §166 re-push (MrpPushLot: EA's own AddPeripheralStereoSpeaker; a broken speaker only its list + effect steps).
     // Household lots included on purpose (docs/370 §173.2): an EA bug fix that only restores EA's own pre-save state with EA's own call
-    // (no teleport, fake, skip or cut), so no household / unknown-scope exemption; 6116 counts the household lots it reached.
-    // Memory only, nothing in a save. Counters 6113-6116.
+    // (no teleport, fake, skip or cut), so no household / unknown-scope exemption; 6512 counts the household lots it reached.
+    // Memory only, nothing in a save. Counters 6509-6512.
     public static partial class Fixes
     {
-        const int kSrlPushed = 6113, kSrlListFx = 6114, kSrlNoMaster = 6115, kSrlHousehold = 6116;
+        const int kSrlPushed = 6509, kSrlListFx = 6510, kSrlNoMaster = 6511, kSrlHousehold = 6512;
 
         internal static void SpeakerReloadWorldLoad()
         {

@@ -67,6 +67,31 @@ namespace Ts3Fixes
             return false;
         }
 
+        // ClearArea's per-Sim action (shared with UdKeepers)
+        static int UdAction(Sim s, Lot lot, bool clouded, Dictionary<Sim, bool> carriers)
+        {
+            bool onLot, resident, heading, player;
+            try { onLot = s.LotCurrent == lot; resident = s.LotHome == lot; heading = !onLot && UdHeading(s, lot); bool p = UdPlayer(s); player = UnloadDesimCore.KeepScope(p, onLot, heading, !p && (onLot || heading) && UdOdd(s, carriers)); }
+            catch (Exception) { onLot = true; resident = heading = false; player = true; }
+            bool seen = onLot || heading ? !TownieUnseen(s, null) : false;
+            return UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);
+        }
+
+        // read-only: a Sim ClearArea would keep on the lot (household, selected, unknown scope, odd) = the lot cannot cloud now (hbdock pick)
+        static bool UdKeepers(Lot lot, out string refs)
+        {
+            refs = "";
+            Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            Dictionary<Sim, bool> carriers = new Dictionary<Sim, bool>();
+            foreach (Sim s in all) { try { Sim p = s == null ? null : s.Parent as Sim; if (p != null) carriers[p] = true; } catch (Exception) { } }
+            foreach (Sim s in all)
+            {
+                if (s == null || s.HasBeenDestroyed) continue;
+                if (UdAction(s, lot, false, carriers) == UnloadDesimCore.kKeep) refs += "keep " + s.FullName + "; ";
+            }
+            return refs.Length > 0;
+        }
+
         // Clear one lot's Sims for an unload. clouded = the lot is already out (born, re-clouded): a Sim heading to it then
         // needs a page-in. Returns true = the lot may stay / go out now; false = keep it loaded (refs says why).
         static bool ClearArea(Lot lot, string reason, bool clouded, out string refs)
@@ -82,11 +107,7 @@ namespace Ts3Fixes
             foreach (Sim s in all)
             {
                 if (s == null || s.HasBeenDestroyed) continue;
-                bool onLot, resident, heading, player;
-                try { onLot = s.LotCurrent == lot; resident = s.LotHome == lot; heading = !onLot && UdHeading(s, lot); bool p = UdPlayer(s); player = UnloadDesimCore.KeepScope(p, onLot, heading, !p && (onLot || heading) && UdOdd(s, carriers)); }
-                catch (Exception) { onLot = true; resident = heading = false; player = true; }
-                bool seen = onLot || heading ? !TownieUnseen(s, null) : false;
-                int a = UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);
+                int a = UdAction(s, lot, clouded, carriers);
                 if (a == UnloadDesimCore.kIgnore) continue;
                 acts.Add(a);
                 if (a == UnloadDesimCore.kKeep) { keep++; if (keep <= 3) refs += "keep " + s.FullName + "; "; }

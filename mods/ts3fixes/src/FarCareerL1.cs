@@ -27,11 +27,11 @@ namespace Ts3Fixes
     //   the reattach falls inside that window (the re-armed day alarm only covers the next work day). Each re-arm first
     //   removes a still-armed handle of its kind: no double alarm.
     // Not restored: the ProSports boo broadcaster (not saved; a loaded save has none either).
-    // Counters [6224-6231] (docs/registry.md): stripped, game days re-armed, demotion re-armed, go-to-work re-armed,
+    // Counters [6490-6497] (docs/registry.md): stripped, game days re-armed, demotion re-armed, go-to-work re-armed,
     // carpools removed, not re-armed (no Sim / job gone), must-be-0 (a player Sim reached a strip or a double was seen), errors.
     public static partial class Fixes
     {
-        const int kL1 = 6224;
+        const int kL1 = 6490;
         const int L1Stripped = 0, L1GameDay = 1, L1Demotion = 2, L1GoToWork = 3, L1Carpool = 4, L1NotRearmed = 5, L1Must0 = 6, L1Errors = 7, kL1N = 8;
         static readonly int[] sL1N = new int[kL1N];
         static readonly Dictionary<ulong, int> sFcL1 = new Dictionary<ulong, int>();      // far id -> stripped kinds

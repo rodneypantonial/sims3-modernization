@@ -7,14 +7,24 @@
 //   node tools/selftest/cloudinggates/run.ts            tests + every mutation (prints killed/total)
 //   node tools/selftest/cloudinggates/run.ts --quick    tests + shape only
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
-const out = join(ROOT, 'build', 'selftest');
+// 2026-12-10: flaked in selftest-all, fine alone. Own folder per process (two runs of one tree shared the .exe names; a locked exe broke csc /out) and
+// retries of the two steps a busy machine fails without meaning anything: csc writing or the OS starting a fresh .exe (virus scanner, load:
+// status null / ENOENT / EBUSY / EPERM). A real compile error or a non-zero exit of the test (status set) is never retried.
+const out = join(ROOT, 'build', 'selftest', `cloudinggates-${process.pid}`);
 mkdirSync(out, { recursive: true });
-const rd = (f: string) => readFileSync(join(SRC, f), 'latin1');
+process.on('exit', () => { try { rmSync(out, { recursive: true, force: true }); } catch { /* a scanner still holds a file: build/ is ignored */ } });
+const transient = (e: any) => e?.status == null || /CS0016|being used by another process|cannot access the file/i.test(String(e?.stderr ?? '') + String(e?.stdout ?? ''));
+function retrying<T>(f: () => T, tries = 4, wait: (ms: number) => void = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)): T {
+  for (let i = 1; ; i++) {
+    try { return f(); } catch (e) { if (i >= tries || !transient(e)) throw e; wait(500 * i); }
+  }
+}
+const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r?\n/g, '\r\n');
 
 const hasCsl = rd('CloudedCore.cs').includes('public static bool HoldObject(');
 const AREAS: Record<string, string[]> = {
@@ -37,12 +47,22 @@ function run(area: string, tag: string, swap?: [string, string]): boolean {
   });
   const exe = join(out, `cloudinggates-${area}${tag ? '-' + tag : ''}.exe`);
   const quiet = !!swap;
-  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/define:${area}`, `/out:${exe}`,
-    join(import.meta.dirname, 'GatesTest.cs'), ...files], { stdio: quiet ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: quiet ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  retrying(() => execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/define:${area}`, `/out:${exe}`,
+    join(import.meta.dirname, 'GatesTest.cs'), ...files], { stdio: quiet ? 'pipe' : 'inherit' }));
+  try { retrying(() => execFileSync(exe, [], { stdio: quiet ? 'pipe' : 'inherit' })); return true; } catch { return false; }
 }
 
 let bad = 0;
+{ // retrying: a spawn failure (no status) is retried, a real non-zero exit or compile error (status set) is not
+  let n = 0;
+  const spawnFail = Object.assign(new Error('spawn EBUSY'), { status: null });
+  if (retrying(() => { if (++n < 3) throw spawnFail; return 7; }, 4, () => {}) !== 7 || n !== 3) bad++, console.log('FAIL retrying: spawn failure not retried');
+  n = 0;
+  try { retrying(() => { n++; throw Object.assign(new Error('exit 1'), { status: 1, stderr: 'error CS1002' }); }, 4, () => {}); bad++; } catch { /* expected */ }
+  if (n !== 1) bad++, console.log('FAIL retrying: a real failure was retried');
+  n = 0;
+  if (retrying(() => { if (++n < 2) throw Object.assign(new Error('x'), { status: 1, stderr: 'fatal error CS0016: Could not write to output file' }); return 1; }, 4, () => {}) !== 1) bad++;
+}
 const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 for (const a of Object.keys(AREAS)) if (!run(a, '')) fail(`area ${a}`);
 if (!hasCsl) console.log('note: CSL area skipped (CloudedCore.HoldObject not in this tree; it comes with docs/389 S4)');
@@ -324,13 +344,13 @@ const MUTS: [string, string, string, string, string][] = [
   ['SLICED', 'CloudedSlicedCore.cs', 'wait: no hard cap', 'if (waitedMs >= kHardCapMs) return 3;', ''],
   ['SLICED', 'CloudedSlicedCore.cs', 'wait: no 5 s cap', 'return waitedMs >= kEdgeCapMs ? 2 : 1;', 'return 1;'],
   ['SLICED', 'CloudedSlicedCore.cs', 'route wait: uncapped', 'return leftMs > etaMs && waitedMs < kEdgeCapMs; }', 'return leftMs > etaMs; }'],
-  ['LOT', 'CloudedCore.cs', 'decide: household unknown lifted', 'if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;\r\n            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn', 'int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn'],
+  ['LOT', 'CloudedCore.cs', 'decide: household unknown lifted', 'if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;\r\n            if (f.StoneLot == kYes) return kWeatherStoneLot;   // born: lifted by a keep row that keeps the stone (StoneKeptLift, docs/414)\r\n            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn', 'if (f.StoneLot == kYes) return kWeatherStoneLot;   // born: lifted by a keep row that keeps the stone (StoneKeptLift, docs/414)\r\n            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn'],
   ['LOT', 'CloudedCore.cs', 'decide: unknown fact = no', 'if (val[i] == kYes) return rule[i];\r\n                if (val[i] != kNo) return kUnknownFact;\r\n            }\r\n            if (f.ObjectsScanned != kYes || f.Objects < 0) return kUnknownFact;\r\n            if (f.PinnedObject', 'if (val[i] == kYes) return rule[i];\r\n            }\r\n            if (f.ObjectsScanned != kYes || f.Objects < 0) return kUnknownFact;\r\n            if (f.PinnedObject'],
   ['LOT', 'CloudedCore.cs', 'decide: near-household skipped', 'continue;  // vacant home: later', 'continue;  // vacant home: later\r\n                if (rule[i] == kHouseholdNear) continue;'],
   ['LOT', 'UnloadDesimCore.cs', 'de-sim lifts household home', 'return reason == CloudedCore.kSimsOn ||', 'return reason == CloudedCore.kHome || reason == CloudedCore.kHouseholdProperty || reason == CloudedCore.kHouseholdNear || reason == CloudedCore.kSimsOn ||'],
   ['LOT', 'CloudedCore.cs', 'decide: unknown resort lifted', 'f.Resort == kNo) continue;   // venue: page-in', 'f.Resort != kYes) continue;   // venue: page-in'],
   ['LOT', 'CloudedCore.cs', 're-cloud: selected-near dropped', 'f.HouseholdNear, f.SelectedNear', 'f.HouseholdNear, kNo'],
-  ['LOT', 'CloudedCore.cs', 're-cloud: household unknown lifted', 'if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;\r\n            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied', 'int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied'],
+  ['LOT', 'CloudedCore.cs', 're-cloud: household unknown lifted', 'if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;\r\n            if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused until the native re-cloud keep set exists (gap K3, docs/414 sec. 3.5)\r\n            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied', 'if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused until the native re-cloud keep set exists (gap K3, docs/414 §3.5)\r\n            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied'],
   ['LOT', 'CloudedCore.cs', 're-cloud: unknown fact = no', '(D10): ClearArea clears the NPC Sims\r\n                if (val[i] == kYes) return rule[i];\r\n                if (val[i] != kNo) return kUnknownFact;', '(D10): ClearArea clears the NPC Sims\r\n                if (val[i] == kYes) return rule[i];'],
   ['LOT', 'CloudedCore.cs', 'vacant row: household unknown', 'f.DesimClear == kYes && f.HouseholdKnown == kYes && f.HouseholdHome == kNo', 'f.DesimClear == kYes && f.HouseholdHome == kNo'],
   ['LOT', 'CloudedCore.cs', 'vacant row: home', '&& f.HouseholdHome == kNo\r\n', '\r\n'],
@@ -339,6 +359,24 @@ const MUTS: [string, string, string, string, string][] = [
   ['LOT', 'CloudedCore.cs', 'born page-in: unknown state', 'return !hasHousehold || (hhKnown && !isActiveHousehold && !isActiveLot);', 'return !hasHousehold || (!isActiveHousehold && !isActiveLot);'],
   ['LOT', 'CloudedCore.cs', 'born page-in: active household', 'return !hasHousehold || (hhKnown && !isActiveHousehold && !isActiveLot);', 'return !hasHousehold || (hhKnown && !isActiveLot);'],
   ['LOT', 'CloudedCore.cs', 'born page-in: active lot', 'return !hasHousehold || (hhKnown && !isActiveHousehold && !isActiveLot);', 'return !hasHousehold || (hhKnown && !isActiveHousehold);'],
+  ['LOT', 'CloudedCore.cs', 'stone pin: born skip ignores the stone lot', 'if (f.StoneLot == kYes) return kWeatherStoneLot;   // born: lifted by a keep row that keeps the stone (StoneKeptLift, docs/414)\r\n            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn', 'int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn'],
+  ['LOT', 'CloudedCore.cs', 'stone pin: re-cloud ignores the stone lot', 'if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused until the native re-cloud keep set exists (gap K3, docs/414 sec. 3.5)\r\n            int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied', 'int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied'],
+  ['LOT', 'CloudedCore.cs', 'stone pin: pin lot needs a live stone', 'holdsLiveStone || (pinnedLot != 0 && lot == pinnedLot)', 'holdsLiveStone'],
+  ['LOT', 'CloudedCore.cs', 'stone pin: lot 0 matches no pin', 'holdsLiveStone || (pinnedLot != 0 && lot == pinnedLot)', 'holdsLiveStone || lot == pinnedLot'],
+  ['LOT', 'CloudedCore.cs', 'stone source: mark before sidecar', 'if (sidecarLot != 0) { src = kStoneSrcSidecar; return sidecarLot; }\r\n            if (markLot != 0) { src = kStoneSrcMark; return markLot; }', 'if (markLot != 0) { src = kStoneSrcMark; return markLot; }\r\n            if (sidecarLot != 0) { src = kStoneSrcSidecar; return sidecarLot; }'],
+  ['LOT', 'CloudedCore.cs', 'stone keep: unbound binds a busy stone', 'for (int i = 0; i < idle.Length; i++) if (idle[i]) return i;', 'if (idle.Length > 0) return 0;'],
+  ['LOT', 'CloudedCore.cs', 'stone drops: the kept one too', 'if (i != keep && idle[i] && lotScope[i] == kNo) r.Add(i);', 'if (idle[i] && lotScope[i] == kNo) r.Add(i);'],
+  ['LOT', 'CloudedCore.cs', 'stone drops: busy stones', 'if (i != keep && idle[i] && lotScope[i] == kNo) r.Add(i);', 'if (i != keep && lotScope[i] == kNo) r.Add(i);'],
+  ['LOT', 'CloudedCore.cs', 'stone drops: unknown scope', 'if (i != keep && idle[i] && lotScope[i] == kNo) r.Add(i);', 'if (i != keep && idle[i] && lotScope[i] != kYes) r.Add(i);'],
+  ['LOT', 'CloudedCore.cs', 'stone drops: household lots', 'if (i != keep && idle[i] && lotScope[i] == kNo) r.Add(i);', 'if (i != keep && idle[i]) r.Add(i);'],
+  ['LOT', 'CloudedCore.cs', 'stone drops: with no kept stone', 'if (keep < 0 || idle == null', 'if (idle == null'],
+  ['LOT', 'CloudedCore.cs', 'stone keep: lift ignores the kinds', 'foreach (string k in kinds.Split(\'+\')) if (k == "weather stone") return kNo;', 'return kNo;'],
+  ['LOT', 'CloudedCore.cs', 'stone keep: no row lifts', 'if (string.IsNullOrEmpty(kinds)) return stoneLot;', 'if (string.IsNullOrEmpty(kinds)) return kNo;'],
+  ['LOT', 'CloudedCore.cs', 'stone keep: busy stone kept', 'return switchOn && isStone && calm && !hhExempt;', 'return switchOn && isStone && !hhExempt;'],
+  ['LOT', 'CloudedCore.cs', 'stone keep: household lot kept', 'return switchOn && isStone && calm && !hhExempt;', 'return switchOn && isStone && calm;'],
+  ['LOT', 'CloudedCore.cs', 'stone keep: ignores the switch', 'return switchOn && isStone && calm && !hhExempt;', 'return isStone && calm && !hhExempt;'],
+  ['LOT', 'CloudedCore.cs', 'stone calm: fog ignored', 'return readyOrResting && fogEmitters == 0;', 'return readyOrResting;'],
+  ['LOT', 'CloudedCore.cs', 'stone calm: unread fog calm', 'return readyOrResting && fogEmitters == 0;', 'return readyOrResting && fogEmitters <= 0;'],
   ['LOT', 'CloudedCore.cs', 'check: no ceiling (strands)', 'return passes >= kCheckMaxPasses || (passes >= 2 && visible >= native);', 'return passes >= 2 && visible >= native;'],
   ['LOT', 'CloudedCore.cs', 'replay check: no ceiling', 'return dataObjectsLeft <= 0 || passes >= kWbdMaxPasses;', 'return dataObjectsLeft <= 0;'],
   ['LOT', 'CloudedCore.cs', 'save drain: no ceiling', 'return !travel && pending > 0 && frames < kSaveDrainFrames;', 'return !travel && pending > 0;'],

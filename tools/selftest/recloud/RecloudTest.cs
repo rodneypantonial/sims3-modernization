@@ -287,6 +287,23 @@ static class RecloudTest
         Chk(RecloudCore.FxFate(false, false) == RecloudCore.kFxOrphanDrop, "effect fate: no slot parent drops with the lot");
         Chk(RecloudCore.FxFate(true, true) == RecloudCore.kFxOwned, "effect fate: owner on the lot remakes it");
         Chk(RecloudCore.FxFate(true, false) == RecloudCore.kFxOwnerOffLot, "effect fate: owner off the lot refuses");
+        // §217.7 Egypt Temple tomb doors: native-only effect D1E6729E slotted to a door comes back live, same id, no slot parent
+        Chk(RecloudCore.FxSlotRecord(true, 0x10) && !RecloudCore.FxSlotRecord(true, 0) && !RecloudCore.FxSlotRecord(false, 0x10), "fx re-slot: only a slotted effect is recorded");
+        {
+            Dictionary<ulong, RecloudCore.FxSlot> rec = new Dictionary<ulong, RecloudCore.FxSlot>();
+            foreach (ulong[] e in new ulong[][] { new ulong[] { 0x500, 0xD1 }, new ulong[] { 0x540, 0xD2 }, new ulong[] { 0x550, 0xD3 }, new ulong[] { 0x560, 0xD4 }, new ulong[] { 0x580, 0xD5 } })
+            { RecloudCore.FxSlot f = new RecloudCore.FxSlot(); f.Parent = e[1]; f.Slot = 0x318A282C; rec[e[0]] = f; }
+            // 0x500 live unslotted (re-slot to D1), 0x540 live slotted elsewhere (left), 0x550 dead (left), 0x560 parent gone, 0x580 live unslotted (D5)
+            Dictionary<ulong, bool> liveSet = new Dictionary<ulong, bool> { { 0x500, true }, { 0x540, true }, { 0x560, true }, { 0x580, true }, { 0xD1, true }, { 0xD2, true }, { 0xD3, true }, { 0xD5, true } };
+            Dictionary<ulong, ulong> par = new Dictionary<ulong, ulong> { { 0x540, 0x99 } };
+            int gone;
+            List<KeyValuePair<ulong, ulong>> plan = RecloudCore.FxReslotPlan(rec, delegate (ulong v) { return liveSet.ContainsKey(v); }, delegate (ulong v) { ulong q; return par.TryGetValue(v, out q) ? q : 0; }, out gone);
+            Dictionary<ulong, ulong> to = new Dictionary<ulong, ulong>(); foreach (KeyValuePair<ulong, ulong> kv in plan) to[kv.Key] = kv.Value;
+            Chk(to.Count == 2 && to.ContainsKey(0x500) && to[0x500] == 0xD1 && to.ContainsKey(0x580) && to[0x580] == 0xD5, "fx re-slot: each live unslotted recorded effect goes back to its own recorded parent");
+            Chk(!to.ContainsKey(0x540) && !to.ContainsKey(0x550), "fx re-slot: a slotted or dead effect is left alone");
+            Chk(gone == 1 && !to.ContainsKey(0x560), "fx re-slot: a parent not live is skipped and counted");
+            int g2; Chk(RecloudCore.FxReslotPlan(null, delegate (ulong v) { return true; }, delegate (ulong v) { return 0; }, out g2).Count == 0 && g2 == 0, "fx re-slot: no record, nothing re-slotted");
+        }
         // 1209f: the pins a re-cloud refuses (the catch-up pick skips them)
         Chk(RecloudCore.PinReason(true, false, true) == "pinned: rabbit hole", "pin: a rabbit hole always pins");
         Chk(RecloudCore.PinReason(false, true, false) == "pinned: urnstone" && RecloudCore.PinReason(false, true, true) == null, "pin: an urnstone pins only without stable ids");

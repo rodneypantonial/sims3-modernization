@@ -370,6 +370,7 @@ namespace Ts3Fixes
         {
             f.WorldLot = CldB(lot.IsWorldLot);
             if (f.WorldLot == CloudedCore.kYes) return;
+            f.StoneLot = CbStoneLotFact(lot);   // docs/924 §4: the stone lot is never born
             f.HouseholdKnown = CldB(hh != null);
             // no household (a new game before Play): the household facts stay unknown (Decide stops at rule 2 first); the
             // lot facts below are still filled for cloudedborn's mark, which re-decides the household facts live
@@ -394,7 +395,7 @@ namespace Ts3Fixes
             f.PurchasableVenue = CloudedCensusCore.Purchasable(lot.IsCommunityLot, RealEstateData.IsPurchasableType(lot.CommercialLotSubType));
             // docs/370 §43.4: Lot.PostWorldLoad gives an untagged non-residential lot its venue type from an object count; born it
             // counts 0 objects (wrong type, never recounted), so it stays must-load
-            f.Resort = CldB(lot.CommercialLotSubType == CommercialLotSubType.kEP10_Resort);
+            f.Resort = RzResortFact(lot);   // docs/415 §2: kCloudedResorts lets a quiet resort through rule 14 (CloudedResort.cs)
             f.UntaggedVenue = CloudedCensusCore.Untagged(lot.LotType == LotType.Residential, lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);
             // tomb rooms = TombRoomMarker objects (EA's own test, TombRoomManager.CreateOrRemoveTombRoomManagerFromLotAsNecessary).
             // Not TombRoomManager != null: a save load gives every lot with saved data an empty manager (Lot ObjectGroupsPostLoad)

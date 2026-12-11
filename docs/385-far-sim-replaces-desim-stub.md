@@ -221,3 +221,50 @@ retry adds wall time only to a normal save that would otherwise be refused. FarS
 - `farfirst` read before tuning applies: farsim/t3/t4/farhold/oneinst are read at world load / per switch gen [verified read, I-815-4].
 - A lot that still fails after 10 s: the save is refused, the player sees EA's message and can save again; no loss [I-815-6].
 - The retry spins the main thread for up to 10 s during the save (the save blocks anyway) [inferred].
+## 9. Far-stack step 3: FO-6 as a check-only oracle for the page-in catch-up (2026-12-11, `feature/far-fo6-oracle-1211`, NOT RUN)
+
+docs/410 far-stack-reuse §7 item 3 / §6 L2 (that study lives on dev `docs/far-clouding-merge-1210`; its number clashes with
+docs/410 clouded-test-speed on this line). Credit: the models are **Dalexlol's** FO-6 named object models (FarObjClasses.cs,
+public PR #977) and the row readers his FO-7 `FaModelRow` (FarApply.cs). We only call them; no far-stack file changed.
+
+What it does. Switch `fo6oracle` (`kFarFo6Oracle`, debug, default OFF in source, tuning XML and every set; on per test job
+through `fixesOn`). In `CxRun`, after the household / unknown-scope exits and before the replay, `Fo6Pre` walks the lot's
+object timers once. A timer whose callback class has an FO-6 closed form that the oracle can read back (PreparedFood
+spoilage, ServingContainer dirt, TrashPile age; LitterPile, plants, spawners, fishing spots, trees left out) gives a model
+row through `FaModelRow` with its due tick; `Fo6OracleCore.Far` advances a copy to the page-in clock. In `CxEnd`, after
+the replay, `Fo6Post` reads EA's state (food quality stage 0-4, `IsDirty`, `TrashPileAge`) and logs
+`fo6-oracle: lot=0x.. class=C obj=0x.. ours=N far=M diff=N-M` for each object that differs and one
+`fo6-oracle: lot=0x.. rows= equal= differ= refused=` per lot. An object the catch-up destroyed or that cannot be read
+counts as refused.
+
+Check only [verified, code + selftest wiring]: no alarm, field or object is written; the FO-6 edge trace
+(`FarObjClasses.Hash` / `Edges`) is put back after each model call. Household rule: it never runs on the active household's
+lot or with no active household (`CxRun` returns first), and an object held by a player Sim (`GcHeldByPlayer`) is skipped
+as refused. `HouseholdToo` is not read.
+
+What a diff means. Not a bug by itself. The catch-up's policies differ from EA's full timeline on purpose: GC-9 once-fire
+gives one spoil stage where FO-6 gives two or more, the docs/403 end-state items set a damped state, the 3:00 venue cleanup
+(G6) throws food and dishes out (refused, not differ). The oracle makes those deltas visible per class so the G2/G3 lanes can
+judge them against EA's model instead of hand-written numbers. docs/410 §6 L2 planned this as "selftest only" against the
+G2 decay lane; G2 is not built and its classes (terrarium, fountain, ice cream, egg, vomit, crystal plant) have no FO-6
+model, so the oracle compares with what is built: `CxRun`'s results at page-in.
+
+Counters: none. The maintainer counter blocks are full (`registry.ts reserve fixes 4`: "0-1999, 6000-6999 are full"); the
+summary line carries the counts. A block is Rodney's decision.
+
+Offline proof: `tools/selftest/fo6oracle` (unit cases: agree, the once-fire delta `ours=1 far=2 diff=-1`, dish left clean,
+trash Old / Ancient boundary, litter and unchecked classes refused, trace restored; wiring: switch off, XML False, hook
+after the scope exits and before the replay, post in `CxEnd`, the runtime file contains no write; 8 core mutants killed).
+
+Queue `ea-fo6-oracle-1211` (correctness, EA laptop, NOT RUN, NOT ARMED): Moonlight Falls full clouded sweep
+(`clouded-sweep-mf`, an EA-half world) on the EA set `far-fo6-oracle-1211-ea169` with `fixesOn: fo6oracle`; requires the
+fo6oracle summary line at least once and the version read-back, forbids `fo6-oracle: ... pre threw` and the household /
+script-error lines of the base sweep. `scriptErrorsMax: 0`. Diff lines are logged, not forbidden.
+
+Shortcut: a sweep's page-ins follow short clouded spans, so few timers are overdue; a long-dt job (sleep a sim day with
+lots clouded) is the upgrade once the first run shows rows > 0.
+
+EA set `far-fo6-oracle-1211-ea169` (built against the EA 1.69 assemblies, registered in docs/data/builds.json): asi
+e0b76451ffde (ts3native 0.36.341-cc1208y, native unchanged from 1208y), ts3fixes 53dac0bbfa16 (fo6oracle off), ts3fixes
+`-fo6on` dfbd9833bf23 (kFarFo6Oracle on, test job only), ini b422624a6bba, agent f9d40b51958b (`fo6oracle` in the patch
+names list).

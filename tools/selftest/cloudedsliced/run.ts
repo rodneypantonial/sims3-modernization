@@ -40,7 +40,8 @@ if (!between(born, 'static void CbFinish(CbCheck k, Lot lot)', 'if (lot != null)
 const pin = between(born, 'static bool CbPageIn(ulong id, string why)', 'static void CbWbdNote(');
 if (!pin.startsWith('static bool CbPageIn(ulong id, string why)\n        {') || pin.indexOf('SpiBeforeSync(id);') < 0 || pin.indexOf('SpiBeforeSync(id);') > pin.indexOf('CloudedIc.PageIn(')) fail('CbPageIn: the flight finishes before any native call');
 if (!pin.includes('if (spi) rc = spiRc;') || !pin.includes('if (!spi && sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(')) fail('CbPageIn: a sliced rc replaces the native call, its data-object note was taken at the start');
-if (!between(born, 'static void CbSaveFlush(bool travel)', 'CtsTick();').includes('SpiFlushAll(travel ? "travel" : "save")')) fail('save / travel flush every loading lot first');
+// docs/412 §3.2.2: the barrier's settle pass flushes every loading lot (sliced page-ins) first, before the page-ins and the check drain
+if (!between(src('CloudedSaveBarrier.cs'), 'static bool SbPass(', 'CslPageInDeferred(').includes('SpiFlushAll(travel ? "travel" : "save")')) fail('save / travel flush every loading lot first');
 if (!between(born, 'static void CbStep(double tickMs)', 'ScStep();').includes('SpiModeGate();')) fail('CbStep: mode gate first');
 const step = between(born, 'static void CbStep(double tickMs)', 'class CbTask');
 // §13.2 paused page-in: a player pause slices (idle budget); the lot stays hidden until the first unpaused frame
@@ -54,10 +55,10 @@ if (!fs.includes('if (no != null) { SpiFloorWhole(id, step, no); CbPageIn(id, wh
 if (!step.includes('SpiFloorStart(best, "fill", "fill", tickMs, bestD); return; }') || !src('CloudedPageInSeam.cs').includes('SpiFloorStart(best.Id, best.Reason, "preload", tickMs, 0); return true; }')) fail('fill and P4 seam floor starts go through SpiFloorStart');
 if (!between(sl, 'static bool SpiStep(double tickMs, bool paused)', 'static bool SpiStart(').includes('if (!paused && w.Floor != null && w.Preload) b = CloudedCore.FloorSliceMs(b);')) fail('a floor lot slices at any tick time');
 const pp = between(sl, 'static bool SpiPlayerPaused()', 'static bool SpiPark(');
-for (const t of ['SpiPaused()', '!Sims3.Gameplay.Gameflow.GameSpeedLocked', 'GameStates.IsLiveState', '!GameStates.IsTravelling', '!sCbSaving'])
+for (const t of ['SpiPaused()', '!Sims3.Gameplay.Gameflow.GameSpeedLocked', 'GameStates.IsLiveState', '!GameStates.IsTravelling', '!sSaveBarrier'])
   if (!pp.includes(t)) fail('player pause must test ' + t + ' (Build/Buy, CAS, menus, save lock the speed)');
 const park = between(sl, 'static bool SpiPark(CbCheck k)', 'static void SpiRevealAtUnpause()');
-if (!park.includes('if (sCbSaving || !SpiPaused() || !sSpiLoading.TryGetValue(k.Id, out f)) return false;') || !park.includes('PatchCounters()[6064]++;')) fail('park: only a Loading lot, only in a pause, never in a save drain; counter 6064');
+if (!park.includes('if (sSaveBarrier || !SpiPaused() || !sSpiLoading.TryGetValue(k.Id, out f)) return false;') || !park.includes('PatchCounters()[6064]++;')) fail('park: only a Loading lot, only in a pause, never in a save drain; counter 6064');
 const rv = between(sl, 'static void SpiRevealAtUnpause()', 'static bool SpiPipeline(');
 if (!rv.includes('if (SpiPaused()) return;') || !rv.includes('PatchCounters()[6065] += parked.Count;') || !rv.includes('CloudedSlicedCore.RevealAppendOrder(keys)')) fail('reveal: unpaused only, counter 6065, household-first order');
 if (!between(step, 'PcFrame(tickMs);', 'long mt0').includes('SpiRevealAtUnpause();')) fail('CbStep: reveal before the checks run');
@@ -98,7 +99,7 @@ if (!/sCbChecks\.Add\(k\);\s+SpiCancel\(id\);[^\n]*\n\s+return true;/.test(pin))
 {
   const hb = src('CloudedHouseboats.cs');
   if (!between(hb, 'static bool HbPageUnit(', 'static void HbSplitCheck()').includes('CbPageIn(ids[i], why')) fail('HbPageUnit pages every member through CbPageIn (the cancel point)');
-  const early = born.indexOf('static void CbStep(double tickMs)'), sp = born.indexOf('SpiPurgeStale();', early), ret = born.indexOf('if (n <= 0 || sCbSaving) return;', early);
+  const early = born.indexOf('static void CbStep(double tickMs)'), sp = born.indexOf('SpiPurgeStale();', early), ret = born.indexOf('if (n <= 0 || sSaveBarrier) return;', early);
   if (sp < 0 || sp > ret) fail('CbStep: SpiPurgeStale before the early return');
   if (!between(sl, 'static bool SpiStep(double tickMs, bool paused)', 'static bool SpiStart(').includes('SpiPurgeStale();')) fail('SpiStep purges stale entries');
 }

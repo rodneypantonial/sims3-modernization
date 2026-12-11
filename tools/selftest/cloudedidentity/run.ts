@@ -23,6 +23,11 @@ const need: [string, string, string][] = [
   [glue, 'if (!CiOn()) return null;', 'off: page-out unchanged'],
   [glue, 'if (IsPlayerDesc(d)) return "household or unknown Sim works here";', 'household / selected / unknown never released'],
   [glue, 'if (d.CreatedSim != null) return "a live Sim works here";', 'live Sim never released'],
+  [glue, 'ulong site = CloudedIdentityCore.CareerSite(lot.LotId, CiLotId(o), o.ObjectId.Value, CiLotId(px), px == null ? 0 : px.ObjectId.Value);', 'hidden combo piece matched by its combo building (§220.1)'],
+  [glue, 'return new Career[] { cm.Occupation as Career, cm.School, cm.RetiredCareer as Career, cm.GraduatedSchool };', 'every career link scanned (§220.1)'],
+  [glue, 'foreach (Career c in CiJobs(d.CareerManager))', 'release and reattach scan the same careers'],
+  [src('CloudedProxy.cs'), 'bool piece = px != null && px != owner && px.LotCurrent != null;', 'careers compare keys a hidden piece by its combo building (§220.1)'],
+  [glue, 'foreach (RabbitHole p in combo.ContainedRabbitholes.Keys)', 'reattach finds the piece through its combo building'],
   [glue, 'foreach (Career c in careers) sCiCareerLoc.SetValue(c, null);', 'release after the plan passed (all or nothing)'],
   [born, 'CiMark(lot.LotId, st.Ids);', 'ids recorded at the mark'],
   [glue, 'else if (when == "op" && CiOpChurn(id, want, ids, classes, d)) sCiEqual++;', 'only the harness op tolerates live play; page-in and round trip stay exact'],
@@ -38,7 +43,7 @@ const need: [string, string, string][] = [
   [born, 'CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");', 'ids checked in the round trip'],
   [born, 's.Ids.Add(g.ObjectId.Value);', 'ids counted as the check counts objects'],
   [inst, 'public static bool kCloudedBornUrns = true;', 'born urns switch default on'],
-  [bu, 'static bool BuOn() { return CiOn() && Instantiator.kCloudedBornUrns; }', 'born urns need stable ids'],
+  [bu, 'static bool BuOn() { return CiOn() && Instantiator.kCloudedBornUrns && !CbKeepUrnOn(); }', 'born urns need stable ids'],
   [bu, 'u.DeadSimsDescription = null;                         // the script tick', 'description detached before the destroy'],
   [bu, 'if (wb != null && wb.ClaimedGrave.Value == p.Guid)', 'claimed grave never parked'],
   [bu, 'CloudedIdentityCore.BornHold(', 'duplicate guard used'],
@@ -76,7 +81,15 @@ need.push(
   [glue, 'CiResPageIn(id);   // §58.8', 'page-in: ids leave the set, pairs remap'],
   [glue, 'h += CloudedIdentityCore.Remap(refs, o, nu);', 'pairs feed Remap'],
   [glue, 'if (n > 0) CloudedIc.Reserve(10, 0, 0);', 'pairs dropped once read'],
+  // §211 collision twins
+  [born, 'if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins(lot, id, dropped);   // §211', 'twin drop runs in CbDropArchTwins (before the check, both paths; keep rows: §219)'],
+  [glue, 'if (!CiResOn() || lot == null || lot.Household != null) return;', 'twin drop: reserve switch gate, household lots untouched'],
+  [glue, 'if (sCiTwinDropped.Remove(nu)) continue;', 'dropped copy: holders keep the original (no remap)'],
 );
+{
+  const d = born.indexOf('CiDropCollisionTwins(lot, id, dropped);'), e = born.indexOf('if (!sCbArch.TryGetValue(id, out ids))', born.indexOf('static List<ObjectGuid> CbDropArchTwins('));
+  if (d < 0 || e < d) { console.log('FAIL §211: twin drop must run before the arch early return'); process.exit(1); }
+}
 {
   const pin = glue.indexOf('CiResPageIn(id);   // §58.8'), att = glue.indexOf('CiReattach(id);', pin);
   if (pin < 0 || att < 0) { console.log('FAIL reserve: remap must run before the reattach'); process.exit(1); }
@@ -129,6 +142,11 @@ console.log(`glue shape ok (${need.length + 1})`);
 // mutations: each must turn the selftest red
 const core = readFileSync(coreFile, 'utf8');
 const mutants: [string, string, string][] = [
+  ['§211 twin without live original', 'return oldAlive && sameLot && !newBusy', 'return sameLot && !newBusy'],
+  ['§211 twin on any lot', 'return oldAlive && sameLot && !newBusy', 'return oldAlive && !newBusy'],
+  ['§211 twin of any class', '&& oldCls == newCls &&', '&&'],
+  ['§211 twin at any spot', '&& Math.Abs(oldPos[0] - newPos[0]) <= 0.05f', '&& true'],
+  ['§211 busy copy dropped', 'return oldAlive && sameLot && !newBusy', 'return oldAlive && sameLot'],
   ['unknown holder allowed', 'bool ok = h != null && (', 'bool ok = h == null || ('],
   ['custom holder always allowed', '(h.Kind != kCustom || (liveCustom', '(true || (liveCustom'],
   ['no walk allowed', 'if (hits == null) return "no reference walk";', 'if (hits == null) return null;'],
@@ -188,6 +206,13 @@ const mutants: [string, string, string][] = [
   ['S3 delegate fields walked', 'return typeof(Delegate).IsAssignableFrom(ft) ||', 'return false &&'],
   ['deadrel held alarms ignored', 'int lost = reference - liveAlarms - heldAlarms;', 'int lost = reference - liveAlarms;'],
   ['deadrel lost goes negative', 'return lost > 0 ? lost : 0;', 'return lost;'],
+  ['§220.1 hidden combo piece ignored', 'if (ownerLot == lot || (piece && proxyLot == lot)) return', 'if (ownerLot == lot) return'],
+  ['§220.1 piece keyed by its own id', 'return piece ? proxyId : ownerId;', 'return ownerId;'],
+  ['§220.1 key: piece type dropped', '+ "," + (int)Math.Round(pz) + "#" + pieceType;', '+ "," + (int)Math.Round(pz);'],
+  ['§220.1 key: piece by its owner lot', 'if (piece) return proxyLot.ToString("X16")', 'if (piece) return ownerLot.ToString("X16")'],
+  ['§220.1 key: combo position dropped', 'return proxyLot.ToString("X16") + "/" + (int)Math.Round(px) + "," + (int)Math.Round(pz) + "#"', 'return proxyLot.ToString("X16") + "#"'],
+  ['§220.1 key: lot dropped', 'return ownerLot.ToString("X16") + "/" + (int)Math.Round(ox)', 'return "/" + (int)Math.Round(ox)'],
+  ['§220.1 any combo counts', 'if (ownerLot == lot || (piece && proxyLot == lot)) return', 'if (ownerLot == lot || piece) return'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

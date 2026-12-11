@@ -31,20 +31,20 @@ must(/int nk = CloudedCore\.BesideKept\(n, CloudedIc\.KeptOn\(id\)\);/.test(born
 must(/CloudedCore\.KeptHint\(sp\.Count, CloudedIc\.KeptOn\(id\), CloudedIc\.LotCount/.test(born), 'CbSpawnHint counts kept objects in the hint');
 must(/if \(CbKeptIdAssert\(id, g\.ObjectId, "late"\)\) return false;/.test(born), 'late spawn guard');
 must(/!CbKeptIdAssert\(id, o, "settle"\)/.test(born), 'kept-settle never moves a kept object');
-must(/spKept\.FindAll\(g => !CbKeptIdAssert\(id, g\.ObjectId, "note"\)\)/.test(born), 'kept note guard');
+must(/spKept\.FindAll\(g => !jigs\.ContainsKey\(g\.ObjectId\.Value\) && !CbKeptIdAssert\(id, g\.ObjectId, "note"\)\)/.test(born), 'kept note guard');
 must(/PatchCounters\(\)\[6246\]\+\+;/.test(born) && /PatchCounters\(\)\[6245\]\+\+;/.test(born), 'counters 6245 / 6246');
 must(!/" kept=" \+ \(st\.Count - ok\)/.test(born), 'mark diag no longer prints census count minus cloud list');
 // every kept kind: the rabbit hole is a kept kind again (both bugs fixed at the source)
-must(/if \(!CbKeepOn\(\) \|\| !\(g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig \|\| g is Sims3\.Gameplay\.Interfaces\.IRoleGiver\)\) return false;/.test(born), 'rabbit hole and role giver are kept kinds');
+must(/if \(g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig\)/.test(born) && /return "rabbit hole";/.test(born) && /KeepRoleKind\(CbKeepSetsOn\(\), g is Sims3\.Gameplay\.Interfaces\.IRoleGiver/.test(born), 'rabbit hole and role giver are kept kinds');   // merge 1208z: CbKeepKind returns the kind name
 // native sites
 must(!/\(int\)g_clSet\[k\]\.count - ClCloudCount\(id\)/.test(native), 'page-in no longer derives kept from row count minus cloud list');
-must(/const int kept = keeps && before > 0 \? ClKeptOn\(lot, id\) : 0;/.test(native), 'page-in kept = identity count live on the lot');
+must(/const int kept = keeps && before > 0 \? \(rck >= 0 \? rck : ClKeptOn\(lot, id\)\) : 0;/.test(native), 'page-in kept = identity count live on the lot');   // merge 1208z: a §217.6 keep re-cloud names its own count
 must(/if \(g_clGate == 1 && !act && obj\) ClKeptAdd\(g_clGateLot, id\);/.test(native), 'born keep load records each kept object');
-must(/ClGateAct\(g_clGate, clouds, g_clGate == 2 && !clouds && \(g_clKeptFull \|\| ClKept\(g_clGateLot, id\) \|\| RkLive\(svc, id\)\)\)/.test(native), 'page-in twin rule by identity / live / full');
+must(/const bool kept = g_clGate == 2 && !clouds && !live && \(g_clKeptFull \|\| ClKept\(g_clGateLot, id\)\);/.test(native) && /act = ClGateAct\(g_clGate, clouds, live, kept\);/.test(native), 'page-in twin rule by identity / live / full');   // merge 1208z: 4-arg gate (§219.3)
 must(/if \(op == 12\) return ClKept\(/.test(native) && /if \(op == 13\) return ClKeptOn\(ClFindLot\(id\), id\);/.test(native), 'Mark ops 12 / 13');
-must(/CL_IC_VERSION = 12,/.test(native) && /Version\(\) >= 12/.test(born), 'IC version 12 both sides');
+must(/CL_IC_VERSION = 13,/.test(native) && /Version\(\) >= 12/.test(born) && /if \(op == 14\)/.test(native), 'IC version 13 native; managed keep ops floor 12 (Mark op 14 is the hbsail H0 probe)');
 must(/ClKeptReset\(\);/.test(native) && /ClKeptReset\(\);/.test(ntest), 'identity reset at quit, asserted in the native selftest');
-must(/ClGateAct\(2, false, false\) == 0/.test(ntest) && /ClKeptLive\(lot, live, 5\)/.test(ntest), 'native selftest covers the gate and the live count');
+must(/ClGateAct\(2, true, false, false\) == 0/.test(ntest) && /ClKeptLive\(lot, live, 5\)/.test(ntest), 'native selftest covers the gate and the live count');
 
 const core = readFileSync(corePath, 'utf8');
 const mutants: [string, string, string][] = [

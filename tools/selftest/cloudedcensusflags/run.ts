@@ -14,7 +14,8 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
-const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
+const lf = (t: string) => t.split('\r\n').join('\n');   // shape anchors match LF and CRLF checkouts alike
+const rd = (f: string) => lf(readFileSync(join(SRC, f), 'utf8'));
 
 const LOT = ['CloudedCore.cs', 'UnloadDesimCore.cs'];
 const AREAS: Record<string, string[]> = {
@@ -121,7 +122,6 @@ const SHAPES: Shape[] = [
 ];
 const src: Record<string, string> = {};
 let shapeKilled = 0;
-const lf = (x: string) => x.split('\r\n').join('\n');   // CRLF and LF trees both: the anchors are written CRLF
 for (const [name, file, need0, [a0, b0]] of SHAPES) {
   const need = lf(need0), a = lf(a0), b = lf(b0);
   const s = src[file] ??= lf(rd(file));

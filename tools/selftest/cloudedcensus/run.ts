@@ -88,43 +88,55 @@ console.log('check waits for data objects after the replay ok');
 const clear = body('static int CbClearEnsure(');
 const drop = checks.indexOf('CbDropArchTwins('), replay2 = checks.indexOf('CbWorldStartReplay(');
 if (!(drop >= 0 && drop < replay2) || !checks.includes('CbStillOnLot(lot, k.Dropped)')) { console.log('FAIL CbRunChecks: drop architecture twins before the replay, wait until they left'); process.exit(1); }
-if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !(clear.includes('CbKeptNote(id, spKept, hidden)') && body('static void CbKeptNote(').includes('sCbKept[id] = keep;'))) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
+if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !(clear.includes('CbKeptNote(id, spKept, hidIds, rowFlags, live)') && body('static void CbKeptNote(').includes('sCbKept[id] = keep;'))) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
 console.log('architecture twins dropped before the replay ok');
 
-// docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (HiddenNow),
+// docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (docs/1000 N rows by id),
 // never the page-in snapshot alone (rerun19: hidden 2 then 1 read objects 15/16 with the census equal).
 const state = body('static CbLotState CbState(');
-if (!state.includes('s.Raw = CloudedCore.CountNow(native - s.Fx - spiritOut, s.Rand, kept, keptOff, CloudedCore.HiddenLeft(hidden, hidIds, vids, vn), visible);') || !state.includes('s.Count = CloudedEpCensusCore.LotCount(s.Raw, s.SimHeldVec);') || !state.includes('if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }') || !state.includes('s.NoScript.Add(key);') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot') || !state.includes('if (g is Sim) { sims++; continue; }') || !state.includes('CloudedCore.NativeLessSims(vn, vecSims)') || !state.includes('if (GameObject.GetObject<Sim>(o) != null) vecSims++;')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
+if (!state.includes('s.Raw = CloudedCore.CountNow(native - s.Fx - spiritOut, s.Rand, kept, keptOff, nLeft);') || !state.includes('if (CloudedCore.NRowLeft(isN, false, false)) nLeft++;   // docs/1000') || !state.includes('{ spiritOut++; randValue += u.Value; } else if (CloudedCore.NRowLeft(isN, false, false)) nLeft++;') || !state.includes('s.Count = CloudedEpCensusCore.LotCount(s.Raw, s.SimHeldVec);') || !state.includes('if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }') || !state.includes('s.NoScript.Add(key);') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot') || !state.includes('if (g is Sim) { sims++; continue; }') || !state.includes('CloudedCore.NativeLessSims(vn, vecSims)') || !state.includes('if (GameObject.GetObject<Sim>(o) != null) vecSims++;')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
 console.log('hidden objects counted as they are now ok');
-// docs/370 §188: the reload snap gets the save snap's hidden count (CbWorldQuit clears sCbHidden); each piece is checked on the source, and
-// a mutant with the carry dropped must fail the same check.
-{
-  const carryOk = (src: string) => /public int (Late, )?Hidden;/.test(src) && src.includes('static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, int carriedHidden)')
-    && src.includes('hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;') && src.includes('CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);')
-    && src.includes('return CbState(lot, id, null, 0); }') && src.includes('return CbState(lot, id, carried, 0); }');
-  if (!carryOk(born)) { console.log('FAIL §188: reload snap must carry the save snap hidden count'); process.exit(1); }
-  if (carryOk(born.replace('hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;', 's.Hidden = hidden;')) || carryOk(born.replace('e.Value.Kept, e.Value.Hidden);', 'e.Value.Kept, 0);'))) { console.log('FAIL §188 mutant survived'); process.exit(1); }
-  console.log('§188 hidden carry wired, 2 mutants killed');
-}
-// docs/370 §192: the replay's kept ids reach the twin check (three CbKeepLate callers of the tomb replay) and the settle splits them from the plain kept.
-{
-  const sp = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSpecial.cs'), 'utf8');
-  const wiredOk = (b: string, c: string) => (c.match(/CbKeepLate\([a-z]+, [a-zA-Z.]+, (atCheck|false), true\)/g) ?? []).length === 3
-    && b.includes('rk[g.ObjectId] = true;') && b.includes('if (lot != null && replay.Count > 0) twins += CbReplayTwins(replay, objs, lotIds, lotClasses);')
-    && b.includes('CloudedCore.ReplayTwins(kIds, kCls, kPos, lIds, lCls, lPos)') && b.includes('sCbReplayKept.Clear();');
-  if (!wiredOk(born, sp)) { console.log('FAIL §192: replay-kept ids must reach the by-id twin check'); process.exit(1); }
-  if (wiredOk(born.replace('twins += CbReplayTwins(replay, objs, lotIds, lotClasses);', 'twins += 0;'), sp) || wiredOk(born, sp.replace('CbKeepLate(t, lotId, atCheck, true)', 'CbKeepLate(t, lotId, atCheck)'))) { console.log('FAIL §192 wiring mutant survived'); process.exit(1); }
-  console.log('§192 replay twins by id wired, 2 mutants killed');
-}
-// docs/370 §193: the page-in check reads the save's hidden count; the save snap records it for live and born lots.
+// docs/370 §188 / §193 -> docs/1000 §4 (§219.1): the reload snap and the page-in compare carry the save's ledger (N rows by id), never a count;
+// each piece is checked on the source, and a mutant with the carry dropped must fail the same check.
 {
   const wt = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypes.cs'), 'utf8');
-  const carryOk = (b: string, w: string) => b.includes('CbLotState st = CbStateMk(lot, id, null, "pagein", CbCarryHidden(id));') && b.includes('CloudedCore.CarriedHidden(sCbReloaded, sCbSaveHidden.TryGetValue(id, out h) ? h : 0)')
-    && b.includes('sCbSaveHidden[lot.LotId] = hb;') && b.includes('if (ss.Hidden > 0) sCbSaveHidden[lot.LotId] = ss.Hidden;') && b.includes('sCbSaveHidden.Clear(); sCbSaveSnap.Clear();')
-    && w.includes('CbState(lot, id, null, carriedHidden);');
-  if (!carryOk(born, wt)) { console.log('FAIL §193: the page-in compare must carry the save hidden count'); process.exit(1); }
-  if (carryOk(born.replace('CbStateMk(lot, id, null, "pagein", CbCarryHidden(id))', 'CbStateMk(lot, id, null, "pagein")'), wt) || carryOk(born, wt.replace('CbState(lot, id, null, carriedHidden);', 'CbState(lot, id, null, 0);'))) { console.log('FAIL §193 wiring mutant survived'); process.exit(1); }
-  console.log('§193 page-in hidden carry wired, 2 mutants killed');
+  const carryOk = (b: string, w: string) => b.includes('public CloudedCore.IdLedger N;') && b.includes('static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, CloudedCore.IdLedger carriedN)')
+    && b.includes('CloudedCore.IdLedger nl = CbLedgerOf(id, carriedN); s.N = nl;') && b.includes('CbState(lot, e.Key, e.Value.Kept, e.Value.N);')
+    && b.includes('CbStateMk(lot, id, null, "pagein", CbCarryLedger(id));') && b.includes('if (ss.N != null) sCbSaveLedger[lot.LotId] = ss.N;')
+    && b.includes('if (sCbLedger.TryGetValue(lot.LotId, out lb)) sCbSaveLedger[lot.LotId] = lb;') && b.includes('sCbSaveLedger.Clear(); sCbSaveSnap.Clear();')
+    && b.includes('foreach (ulong h in hidIds.Keys) l.Set(h, CloudedCore.kRoleN);') && w.includes('CbState(lot, id, null, carriedN);');
+  if (!carryOk(born, wt)) { console.log('FAIL §188/§193: the reload must carry the save ledger N rows'); process.exit(1); }
+  const muts: [string, string, boolean][] = [
+    ['CbState(lot, e.Key, e.Value.Kept, e.Value.N);', 'CbState(lot, e.Key, e.Value.Kept, null);', true],
+    ['CbStateMk(lot, id, null, "pagein", CbCarryLedger(id));', 'CbStateMk(lot, id, null, "pagein", null);', true],
+    ['foreach (ulong h in hidIds.Keys) l.Set(h, CloudedCore.kRoleN);', '', true],
+    ['CbState(lot, id, null, carriedN);', 'CbState(lot, id, null, null);', false],
+  ];
+  for (const [f, t, inBorn] of muts) if (carryOk(inBorn ? born.replace(f, t) : born, inBorn ? wt : wt.replace(f, t))) { console.log('FAIL ledger carry mutant survived: ' + f); process.exit(1); }
+  console.log('§188/§193 ledger carry wired, ' + muts.length + ' mutants killed');
+}
+// retired count rules stay gone (docs/1000 §4 "Goes away")
+for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidden', 'sCbHiddenIds', 'SpawnTwins(', 'ReplayTwins(']) if ((born + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8')).includes(gone)) { console.log('FAIL retired rule back: ' + gone); process.exit(1); }
+// docs/1000 §4 (§219.2): every kept spawn goes through the one spot rule (no class count, no replay-only path); a pair is a ledger alias.
+{
+  const wiredOk = (b: string) => b.includes('int twins = lot != null ? CbSpotTwins(id, objs, lotIds) : 0;') && b.includes('int twins = CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);')
+    && b.includes('led.Alias[pair[i]] = sI[i];') && !b.includes('SpawnTwins(') && !b.includes('ReplayTwins(');
+  if (!wiredOk(born)) { console.log('FAIL §219.2: kept spawns must reach the one spot rule'); process.exit(1); }
+  if (wiredOk(born.replace('CbSpotTwins(id, objs, lotIds)', '0')) || wiredOk(born.replace('led.Alias[pair[i]] = sI[i];', ''))) { console.log('FAIL §219.2 wiring mutant survived'); process.exit(1); }
+  console.log('§219.2 spot twin rule wired, 2 mutants killed');
+}
+// docs/370 §220.4: the mark records each piece's set, the page-in pairs after the spot twin rule and before the count is read
+{
+  const msOk = (b: string) => {
+    const fin = b.slice(b.indexOf('static void CbFinish('));
+    const s = fin.indexOf('int twins = CbSettleKept('), p = fin.indexOf('CbPageInMovieSetPaired(id, st);'), c = fin.indexOf('int count = st.Count;');
+    return b.includes('CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);') && s >= 0 && s < p && p < c
+      && b.includes('int[] pair = CloudedCore.MovieSetPair(mI, mP, mG, now, kI, kC, kP, kS);') && b.includes('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);');
+  };
+  if (!msOk(born)) { console.log('FAIL §220.4: MovieSet pairing not wired'); process.exit(1); }
+  const msMut = [born.replace(' CbMovieSetMark(lot.LotId, st.Ids, st.Classes);', ''), born.replace('            CbPageInMovieSetPaired(id, st);', ''), born.replace('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);', '')];
+  if (msMut.some(msOk)) { console.log('FAIL §220.4 wiring mutant survived'); process.exit(1); }
+  console.log('§220.4 MovieSet pairing wired, ' + msMut.length + ' mutants killed');
 }
 // docs/408 season settings live: the season log keeps each transition's previous season (EA skips disabled seasons) and the
 // plant catch-up passes it to SeasonAt; mutants with either piece dropped must fail the same check.
@@ -215,21 +227,6 @@ console.log('round trip names differing classes ok');
   if (pimMut === pim || pimMut.includes('st.Ids.Add(merged[t])')) { console.log('FAIL CbPageInTreeMerged mutant (id add dropped) not detectable'); process.exit(1); }
   console.log('page-in tree merge ok');
 }
-// docs/370 §202: the kept harness / tagged stone stands in for the marked stone; wired after the tree merge, before the settle, and in the round trip
-{
-  const sp = born.slice(born.indexOf('static int CbPageInStonePaired('), born.indexOf('static int CbPageInStonePaired(') + 3200);
-  const fin = born.slice(born.indexOf('static void CbFinish('), born.indexOf('static void CbFinish(') + 6000);
-  if (!/CbPageInTreeMerged\(id, st\);[^\n]*\n\s*List<string> stonePaired[^\n]*CbPageInStonePaired\(id, st, stonePaired\);/.test(fin) || !fin.includes('CbSettleKept(lot, id, settleCls, st.Ids)')) { console.log('FAIL CbFinish: stone pairing must follow CbPageInTreeMerged and feed CbSettleKept'); process.exit(1); }
-  if (!/"roundtrip"\);[^\n]*\n\s*CbPageInStonePaired\(lot\.LotId, st, null\);/.test(born)) { console.log('FAIL CbRoundTrip: CbPageInStonePaired must follow CbStateMk'); process.exit(1); }
-  if (!born.includes('sCbHarnessStones[o.ObjectId.Value] = true')) { console.log('FAIL CbForceSpawn must fill sCbHarnessStones'); process.exit(1); }
-  const need = ['lot.Household != null', 'sCbHarnessStones.ContainsKey(o.Value) && !sWsTags.ContainsKey(o.Value)', 'CloudedEpCensusCore.StonePair(missing.Count, tagged.Count)', '.EndsWith(".WeatherStone")', 'st.Ids.Add(mark[i]); st.Count++'];
-  for (const n of need) {
-    if (!sp.includes(n)) { console.log('FAIL CbPageInStonePaired lost: ' + n); process.exit(1); }
-    // mutants: each guard dropped must change the text (the selftest then names it)
-    if (sp.replace(n, '') === sp) { console.log('FAIL CbPageInStonePaired mutant not detectable: ' + n); process.exit(1); }
-  }
-  console.log('stone pairing ok');
-}
 function fs2(n: string) { return readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8'); }
 
 
@@ -267,7 +264,7 @@ if (gh.indexOf('CbWildflowerPick(') < 0 || gh.indexOf('CbWildflowerPick(') > gh.
 console.log('wildflower spring pick pages in first ok');
 
 // mutations: each must turn the selftest red (proves the tests see the rule)
-const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
+const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8').replace(/\r?\n/g, '\r\n');
 // docs/370 §54: the catch-up skips the household lot and an unknown scope before it fires anything, fires object alarms only,
 // removes a one-shot before its callback (as AlarmManager.Simulate), never replays a yielding alarm, and is switch-gated.
 const cu = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs'), 'utf8');
@@ -290,6 +287,13 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  // docs/370 §220.4 MovieSetPiece pairing
+  ['movieset: any set pairs', 'kPar[j] != mPar[i] || !kSlotted[j]', '!kSlotted[j]'],
+  ['movieset: any class pairs', 'kCls[j] != kMovieSetPiece || ', ''],
+  ['movieset: off-slot pairs', 'kPar[j] != mPar[i] || !kSlotted[j]', 'kPar[j] != mPar[i]'],
+  ['movieset: missing always pairs', 'used[j] = true; r[i] = j; break;', 'used[j] = true; r[i] = j; break;\n                }\n                if (r[i] < 0) r[i] = 0;\n                {'],
+  ['movieset: alive mark pairs', 'if (mPar[i] == 0 || !mGone[i] || now.ContainsKey(mIds[i])) continue;', 'if (mPar[i] == 0 || now.ContainsKey(mIds[i])) continue;'],
+  ['movieset: one spawn pairs twice', 'used[j] = true; r[i] = j; break;', 'r[i] = j; break;'],
   // docs/370 §54.6 catch-up items
   ['catch-up item matches the item name', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 0; i < row.Length; i++) if (row[i] == key) return row[0];'],
   ['catch-up item skips its first callback', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 2; i < row.Length; i++) if (row[i] == key) return row[0];'],
@@ -348,14 +352,16 @@ const mutants: [string, string, string][] = [
   ['household lag uncapped', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', 'if (lag == kLagHousehold) return true;'],
   ['household lag counted', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', ''],
   ['settle odd tries wait', 'if (tries < 0) return false;', ''],
-  ['replay twin: any class at the spot (§192)', 'layerCls[j] == keptCls[i] && SameSpot(', 'SameSpot('],
-  ['replay twin: kept ids count as layer (§192)', 'twin = !kept.ContainsKey(layerIds[j]) && ', 'twin = '],
-  ['replay twin: spot not compared (class heuristic, §192)', ' && SameSpot(keptPos[i], layerPos[j]);', ';'],
-  ['replay twin: spot tolerance 5 m (§192)', 'Math.Abs(a[0] - b[0]) <= 0.05f', 'Math.Abs(a[0] - b[0]) <= 5f'],
-  ['page-in carry ignores the reload flag (§193)', 'return reloaded && savedHidden > 0 ? savedHidden : 0;', 'return savedHidden > 0 ? savedHidden : 0;'],
-  ['page-in carry takes a bad saved value (§193)', 'return reloaded && savedHidden > 0 ? savedHidden : 0;', 'return reloaded ? savedHidden : 0;'],
-  ['page-in carry dropped (§193)', 'return reloaded && savedHidden > 0 ? savedHidden : 0;', 'return 0;'],
-  ['hidden count not subtracted (carried hidden would be moot, §188)', '- HiddenNow(hiddenAtPageIn, native, visible + keptOff);', '- 0;'],
+  ['spot twin: any key at the spot', 'lKey[j] != sKey[i] || ', ''],
+  ['spot twin: level not compared', 'lLv[j] != sLv[i] || ', ''],
+  ['spot twin: S rows count as lot objects', 'if (s.ContainsKey(lIds[j]) || used', 'if (used'],
+  ['spot twin: a lot object pairs twice', 'used.ContainsKey(lIds[j]) || ', ''],
+  ['spot twin: spot not compared', ' || !SameSpot(sPos[i], lPos[j])) continue;', ') continue;'],
+  ['spot twin: spot tolerance 5 m', 'Math.Abs(a[0] - b[0]) <= 0.05f', 'Math.Abs(a[0] - b[0]) <= 5f'],
+  ['N rows left not subtracted (docs/1000, §188)', '- Math.Max(0, nLeft);', '- 0;'],
+  ['N row listed again still subtracted', 'return isN && !listed && !ruledOut;', 'return isN && !ruledOut;'],
+  ['N row ruled out still subtracted', 'return isN && !listed && !ruledOut;', 'return isN && !listed;'],
+  ['carried ledger overrides this world', 'if (!Role.ContainsKey(e.Key)) Role[e.Key] = e.Value;', 'Role[e.Key] = e.Value;'],
   ['apt slots ignore the NPC door / elevator gate', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom;'],
   ['apt slots need both NPC door and elevator', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom && npcDoor && elevator;'],
   ['apt slots on community lots', 'return residential && publicRoom && (npcDoor || elevator);', 'return publicRoom && (npcDoor || elevator);'],
@@ -700,8 +706,8 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 // docs/370 §54.10 catch-up cost: the run over frames and the timer-list cache are wired where a parked alarm can never be saved or
 // paged out, household / unknown scope cancels, the kill switch reaches native q 17, and the cache hit still checks liveness.
 {
-  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8');
-  const srcs = { cx: rd('mods/ts3fixes/src/CloudedCatchUp.cs'), born: rd('mods/ts3fixes/src/CloudedBorn.cs'), fpo: rd('mods/ts3fixes/src/CloudedFrozenPageOut.cs'),
+  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
+  const srcs = { cx: rd('mods/ts3fixes/src/CloudedCatchUp.cs'), born: rd('mods/ts3fixes/src/CloudedBorn.cs'), sb: rd('mods/ts3fixes/src/CloudedSaveBarrier.cs'), fpo: rd('mods/ts3fixes/src/CloudedFrozenPageOut.cs'),
     inst: rd('mods/ts3fixes/src/Instantiator.cs'), xml: rd('tools/setup/build-fixes.ts'), nat: rd('native/ts3native/ts3native.cpp') };
   type S = typeof srcs;
   const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }', i)); };
@@ -711,7 +717,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     const iU = slice.indexOf('CxUnpark(j);'), iS = slice.indexOf('CloudedCore.CatchUpStep('), iP = slice.indexOf('if (!done) { CxPark(j, eH); return null; }');
     if (iU < 0 || iS < 0 || iP < 0 || iU > iS || iP < iS) bad.push('CxSlice: unpark before the step, park only an unfinished run');
     if (!slice.includes('bool sync = !j.Cost || CxSyncNow() || CloudedCore.CatchUpMustDrain(eH);') || !slice.includes('if (!sync) more = delegate { return CbNowUs() < end; };')) bad.push('CxSlice: budget only when the cost switch is on and nothing forces a finish');
-    if (!fn(s.cx, 'static bool CxSyncNow()').includes('!sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState')) bad.push('CxSyncNow: a save, travel or non-live state must finish the run now');
+    if (!fn(s.cx, 'static bool CxSyncNow()').includes('!sCbSaveHooked || sSaveBarrier || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState')) bad.push('CxSyncNow: a save, travel or non-live state must finish the run now');
     const pump = fn(s.cx, 'static void CxPump()');
     if (!pump.includes('Household.ActiveHousehold == null ? "unknown-scope"') || !pump.includes('j.Lot.Household == Household.ActiveHousehold ? "household"') || !pump.includes('"lot-gone"')) bad.push('CxPump: household / unknown scope / lot gone must cancel');
     const iCan = pump.indexOf('if (cancel != null)'), iSl = pump.indexOf('CxSlice(j, false)');
@@ -726,11 +732,12 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     const step = fn(s.born, 'static void CbStep(');
     if (!step.includes('CxPump();')) bad.push('CbStep: no pump');
     if (!fn(s.born, 'static void CbWorldQuit(').includes('CxJobsReset();')) bad.push('world quit: open runs not dropped');
-    const iD = s.born.indexOf('CxDrainAll(travel ? "travel" : "save");'), iW = s.born.indexOf('uint r = SaveGameOrig(info, bIsTravelling);');
-    if (iD < 0 || iW < 0 || iD > iW || !s.born.includes('CxDrainAll("travel"); uint r = SaveTravelOrig();')) bad.push('save / travel: open runs drained before the write');
+    // docs/412 §3.2.2d: the barrier's settle pass drains the open runs (game and travel saves alike), and the settle runs before the write
+    const iD = s.sb.indexOf('CxDrainAll(travel ? "travel" : "save");'), iPs = s.sb.indexOf('return SbPass(travel, paged);'), iW = s.sb.indexOf('write,', s.sb.indexOf('SaveBarrierCore.Run(travel'));
+    if (iD < 0 || iPs < 0 || iW < 0 || iPs > iW || iD < s.sb.indexOf('static bool SbPass(') || !/if \(sCxJobs\.Count > 0\) \{ work \+= sCxJobs\.Count; CxDrainAll\(/.test(s.sb)) bad.push('save / travel: open runs drained before the write');
     if (!fn(s.fpo, 'static string RcOut(ulong id, bool sliced)').includes('CxDrain(id, "recloud");')) bad.push('RcOut: open run drained before the page-out');
     if (!s.inst.includes('[Tunable] public static bool kCloudedCatchUpCost = true;') || !s.xml.includes('<kCloudedCatchUpCost value="True" />') || !s.inst.includes('[Tunable] public static int kCloudedCatchUpFrameUs = 2000;') || !s.xml.includes('<kCloudedCatchUpFrameUs value="2000" />')) bad.push('switch: kCloudedCatchUpCost ON, 2000 us a frame, in source and tuning XML');
-    if (!fn(s.cx, 'static string CxCostTail(').includes('" cache-leak=" + c.Leak') || !fn(s.cx, 'static string CxCostTail(').includes('if (c.Leak > 0) k[6197]++;')) bad.push('log: cache size and leak in the catch-up line');
+    if (!fn(s.cx, 'static string CxCostTail(').includes('" cache-leak=" + c.Leak') || !fn(s.cx, 'static string CxCostTail(').includes('if (c.Leak > 0) k[6484]++;')) bad.push('log: cache size and leak in the catch-up line');
     return bad;
   };
   const base = costCheck(srcs);
@@ -739,12 +746,12 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['park before the step', 'cx', 'if (!done) { CxPark(j, eH); return null; }', 'if (!done) { return null; }'],
     ['no unpark on cancel', 'cx', 'sCxJobs.RemoveAt(0);\r\n                CxUnpark(j);', 'sCxJobs.RemoveAt(0);'],
     ['household cancel dropped', 'cx', 'j.Lot.Household == Household.ActiveHousehold ? "household"', 'false ? "household"'],
-    ['save drain dropped', 'born', 'CxDrainAll(travel ? "travel" : "save");', ''],
-    ['travel drain dropped', 'born', 'CxDrainAll("travel"); uint r = SaveTravelOrig();', 'uint r = SaveTravelOrig();'],
+    ['save drain dropped', 'sb', 'CxDrainAll(travel ? "travel" : "save");', ''],
+    ['settle pass never run', 'sb', 'return SbPass(travel, paged);', 'return false;'],
     ['page-out drain dropped', 'fpo', 'CxDrain(id, "recloud");', ''],
     ['no pump', 'born', 'CxPump();', ''],
     ['kill switch ignored', 'cx', 'HcWould(sYieldProbe, 17)', 'false'],
-    ['budget while saving', 'cx', '!sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState', '!sCbSaveHooked || GameStates.IsTravelling || !GameStates.IsLiveState'],
+    ['budget while saving', 'cx', '!sCbSaveHooked || sSaveBarrier || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState', '!sCbSaveHooked || GameStates.IsTravelling || !GameStates.IsLiveState'],
     ['cache hit ignores a destroyed owner', 'cx', 'if (co == null || co.Proxy == null) continue;', 'if (co == null) continue;'],
     ['cache always on', 'cx', 'job.Cache = new CloudedCore.CatchUpCache(job.Cost);', 'job.Cache = new CloudedCore.CatchUpCache(true);'],
     ['switch default off', 'inst', '[Tunable] public static bool kCloudedCatchUpCost = true;', '[Tunable] public static bool kCloudedCatchUpCost = false;'],
@@ -762,7 +769,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 // catch-ups, the re-cloud day replay) wait for the run's end: a pending run owns them, they run once after the failure verdict
 // (later slice, drain at save / travel / page-out, household / unknown-scope cancel), never for a lot gone, never twice.
 {
-  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8');
+  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
   const srcs = { cx: rd('CloudedCatchUp.cs'), born: rd('CloudedBorn.cs'), rc: rd('CloudedRecloud.cs') };
   type S = typeof srcs;
   const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }', i)); };
@@ -859,17 +866,17 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const hb = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboats.cs'), 'utf8');
   const cwt = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypes.cs'), 'utf8');
   const need: [string, string][] = [
-    [born, 'CbStateMk(lot, lot.LotId, markSp, "mark")'], [born, 'CbStateMk(lot, id, null, "pagein", CbCarryHidden(id))'], [born, 'CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip")'],
+    [born, 'CbStateMk(lot, lot.LotId, markSp, "mark")'], [born, 'CbStateMk(lot, id, null, "pagein", CbCarryLedger(id))'], [born, 'CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip")'],
     [born, 'CbStateMk(lot, k.Id, null, null).Count'], [ident, 'CbStateMk(lot, lot.LotId, sp ?? (sp = CbSpawned()), null)'],
     [born, 'sCbMarkNoScript[lot.LotId] = st.NoScript;'], [hb, 'sCbMarkNoScript[id] = r.St.NoScript;'], [born, 'if (sCbMarkNoScript.TryGetValue(id, out mns)) CloudedCore.AddNoScript(ma, mns);'],
     // §104.10 (bp-treedrop 1209): the hidden ids at a born page-in leave out effects and vector Sims (taken out as Fx / NativeLessSims)
-    [born, 'hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);'], [born, 'hidden = Math.Min(hidden, hidIds.Count);'],
+    [born, 'hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);'], [born, 'foreach (ulong h in hidIds.Keys) l.Set(h, CloudedCore.kRoleN);'],
     [born, 'if (CloudedCore.NativeOnlyOut(kt) || (Simulator.GetProxy(o) != null && GameObject.GetObject<Sim>(o) != null)) ruled[hv[i]] = true;'],
     [born, 'CloudedCore.AddNoScript(l, s.NoScript);'], [cwt, 'foreach (ObjectSpawner s in Queries.GetObjects<ObjectSpawner>())'], [cwt, 'spawned.ContainsKey(g.ObjectId.Value)) continue;'],
   ];
   for (const [s, n] of need) if (!s.includes(n)) { console.log(`FAIL §104: missing ${n}`); process.exit(1); }
   // never loosened: no class-level skip beyond the effect type, no CbStateMk at the save / reload snaps
-  if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
+  if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.N);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
   console.log('§104 R1/R2/R3 wiring ok');
 }
 // docs/clouded-mutations-seasons: kCloudedSeasonReplay default on and wired (re-cloud day replay M16, festival lights M3)
@@ -908,7 +915,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 
 // docs/370 §54.6 catch-up items: each switch ON in source and TUNING_XML, gated in CxAllowed after the §54 lists, CxRun's exits unchanged
 {
-  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8');
+  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
   const cu = rd('mods/ts3fixes/src/CloudedCatchUp.cs');
   const need: [string, string][] = [
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFishingSpots = true;'],
@@ -930,22 +937,21 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (pc >= a.Steps) return;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'a.Once = once; a.Steps = endSteps; a.Owner = owner;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', '+ " fires=" + fires + CeState(lot);'],
-    ['mods/ts3fixes/src/CloudedCatchUpCoop.cs', 'const int kCeBatches = 6198, kCeCoops = 6199, kCeExempt = 6200;'],
+    ['mods/ts3fixes/src/CloudedCatchUpCoop.cs', 'const int kCeBatches = 6498, kCeCoops = 6499, kCeExempt = 6500;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (owner == null || owner is Sim) { cache.Put(e.Key, t, null); continue; }'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpPlausible = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFireDamp = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpStaleOnce = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedProtestPage = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedHolidayLights = true;'],
-    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kWeatherStoneBind = true;'],
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedStoneCleanup = true;'],
     ['tools/setup/build-fixes.ts', '<kCloudedCatchUpStaleOnce value="True" />'],
     ['tools/setup/build-fixes.ts', '<kCloudedProtestPage value="True" />'],
     ['tools/setup/build-fixes.ts', '<kCloudedHolidayLights value="True" />'],
-    ['tools/setup/build-fixes.ts', '<kWeatherStoneBind value="True" />'],
+    ['tools/setup/build-fixes.ts', '<kCloudedStoneCleanup value="True" />'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (once && Instantiator.kCloudedCatchUpStaleOnce) a.SpanH = CloudedCore.OnceSpanH(ApKey(cb));'],
-    ['mods/ts3fixes/src/Fixes.cs', 'case "weatherstonebind": return Instantiator.kWeatherStoneBind;'],
+    ['mods/ts3fixes/src/Fixes.cs', 'case "cloudedstonecleanup": return Instantiator.kCloudedStoneCleanup;'],
     ['mods/ts3fixes/src/CloudedBorn.cs', 'ApplyCatchupTimed();'],
-    ['mods/ts3fixes/src/Fixes.cs', 'ApplyStoneBind();'],
     ['mods/ts3fixes/src/CloudedRecloud.cs', 'try { TlLightsOut(lot); } catch (Exception) { }'],
     ['mods/ts3fixes/src/CloudedSpawnerSweep.cs', 'try { TlLightsIn(lot); }'],
     ['tools/setup/build-fixes.ts', '<kCloudedCatchUpPlausible value="True" />'],
@@ -973,14 +979,38 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   if (!/f\.Set\(name, a\.LeftH, \(AlarmTimerCallback\)cb\);\s*a\.Allowed = false;/.test(cu)) { console.log('FAIL catch-up: fishing alarms still replayed'); process.exit(1); }
   console.log(`catch-up items wiring ok (${items.length})`);
 }
-// docs/370 §206: a re-clouded lot (sRcLots out, sRcSaved paged in at this save) is never staged on the save-load defer list; the
+// docs/370 §208: a re-clouded lot (sRcLots out, sRcSaved paged in at this save) is never staged on the save-load defer list; the
 // check sits after DeferListable and before the stage call. Mutants: the check dropped, or only one of the two sets read.
 {
   const csl = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveLoad.cs'), 'utf8');
   const guard = 'if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }';
   const ok = (s: string) => { const iL = s.indexOf('if (!npc && !CloudedCore.DeferListable(d, community, owned, vac))'), iG = s.indexOf(guard), iS = s.indexOf('CloudedIc.DeferStage(vac || npc ? 4 : 1,'); return iL > 0 && iG > iL && iS > iG && s.includes('"re-clouded " + reclouded'); };
-  if (!ok(csl)) { console.log('FAIL §206 CslStage: re-clouded lots not kept off the defer list'); process.exit(1); }
+  if (!ok(csl)) { console.log('FAIL §208 CslStage: re-clouded lots not kept off the defer list'); process.exit(1); }
   const muts = [csl.replace(guard, ''), csl.replace(guard, guard.replace('sRcLots.ContainsKey(lot.LotId) || ', '')), csl.replace(guard, guard.replace(' || sRcSaved.ContainsKey(lot.LotId)', ''))];
-  if (muts.some(ok)) { console.log('FAIL §206 mutant survived'); process.exit(1); }
-  console.log('§206 re-clouded lots off the defer list, 3 mutants killed');
+  if (muts.some(ok)) { console.log('FAIL §208 mutant survived'); process.exit(1); }
+  console.log('§208 re-clouded lots off the defer list, 3 mutants killed');
+}
+// docs/415 §2 (kCloudedResorts): the resort's DoUpdate is skipped only while the lot is out and a known active household does not own it, it
+// runs once at page-in; a resort stays loaded for any check-in, an owning household or no known active household. Each piece is checked on the
+// source; every mutant (a guard dropped) must fail the same check.
+{
+  const dir = join(ROOT, 'mods', 'ts3fixes', 'src');
+  const rz = readFileSync(join(dir, 'CloudedResort.cs'), 'utf8'), dr = readFileSync(join(dir, 'CloudedDayReplay.cs'), 'utf8'), cb = readFileSync(join(dir, 'CloudedBorn.cs'), 'utf8'), cc = readFileSync(join(dir, 'CloudedCensus.cs'), 'utf8');
+  const skipLine = 'return RzOn() && lot != null && hh != null && hh.RealEstateManager != null && hh.RealEstateManager.FindVenueProperty(lot) == null && CbOut(lot);';
+  const factGuard = 'if (hh == null || hh.RealEstateManager == null || hh.RealEstateManager.FindVenueProperty(lot) != null) { sRzMarkKept++; return CloudedCore.kYes; }';
+  const ok = (s: string) => s.includes(skipLine) && s.includes(factGuard) && s.includes('bool born = checkins == 0;') && s.includes('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }')
+    && s.includes('try { lot = sRzOwner.GetValue(rm) as Lot; skip = RzSkip(lot); }') && s.includes('catch (Exception) { skip = false; }') && s.includes('if (!skip) { DoUpdateOrig(); return; }')
+    && s.includes('if (lot.CommercialLotSubType != CommercialLotSubType.kEP10_Resort) return CloudedCore.kNo;') && s.includes('if (!RzOn()) return CloudedCore.kYes;')
+    && s.indexOf('sRzMissed.Remove(id);') > 0 && s.indexOf('sRzMissed.Remove(id);') < s.indexOf('Bind(typeof(RzVoidFn), rm, sRzDoUpdate)');
+  if (!ok(rz) || !dr.includes('RzCatchUp(lot, id);') || !cb.includes('RzReset();') || !cc.includes('f.Resort = RzResortFact(lot);')) { console.log('FAIL docs/415 resort wiring'); process.exit(1); }
+  const muts = [
+    rz.replace(' && hh != null', ''), rz.replace(' && hh.RealEstateManager.FindVenueProperty(lot) == null', ''), rz.replace(' && CbOut(lot);', ';'), rz.replace('return RzOn() && ', 'return '),
+    rz.replace('hh == null || ', ''), rz.replace(' || hh.RealEstateManager.FindVenueProperty(lot) != null', ''), rz.replace('bool born = checkins == 0;', 'bool born = true;'),
+    rz.replace('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }', ''), rz.replace('catch (Exception) { skip = false; }', 'catch (Exception) { skip = true; }'),
+    rz.replace('if (!RzOn()) return CloudedCore.kYes;', ''), rz.replace('sRzMissed.Remove(id);', ''),
+  ];
+  const surv = muts.findIndex(ok);
+  if (surv >= 0) { console.log('FAIL docs/415 resort mutant ' + surv + ' survived'); process.exit(1); }
+  if (ok(rz.replace('sRzMissed.Remove(id);', '').replace('((RzVoidFn)Bind(typeof(RzVoidFn), rm, sRzDoUpdate))();', 'sRzMissed.Remove(id); ((RzVoidFn)Bind(typeof(RzVoidFn), rm, sRzDoUpdate))();')) !== true) { console.log('FAIL docs/415 order check too strict'); process.exit(1); }
+  console.log('docs/415 resort skip + catch-up + stay-loaded wired, ' + muts.length + ' mutants killed');
 }

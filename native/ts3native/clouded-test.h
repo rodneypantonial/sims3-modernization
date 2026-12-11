@@ -38,6 +38,15 @@ static void TestCloudedSaveLoad() {
     assert(k > 0 && ClDeferHead(buf, k, &g, &t) && g == 0x1122334455667788ull && t == 0x42);
     assert(ClParseList(buf, k, back, 3) == 2 && back[0].id == 0x4F3A21 && back[0].count == 12 && back[0].census == 0xABCD && back[1].id == 0x99);
     assert(back[0].flags == 0 && back[1].flags == CL_VACANT);
+    {   // docs/370 §218.1: the keep bit survives the defer file (it was dropped: the reload skipped the keep lot whole)
+        ClLot kl[2] = {{0x77, 4, 1, 0, CL_KEEPS | CL_FOREIGN | CL_PAGED}, {0x78, 5, 1, 0, CL_VACANT}};
+        ClLot kb[2];
+        const int kk = ClDeferFormat(buf, sizeof buf, 1, 2, kl, 2);
+        assert(kk > 0 && ClParseList(buf, kk, kb, 2) == 2 && kb[0].flags == CL_KEEPS && kb[1].flags == CL_VACANT);
+        assert(ClDeferKeepWhy(kb[0].flags) == 14 && ClDeferKeepWhy(kb[1].flags) == 0);  // a keep row is never deferred
+        const char* old = "# clouded defer 1 guid=0000000000000001 ticks=0000000000000002\n0000000000000077 4 00000001 0 0\n";  // an older file: no keep bit
+        assert(ClParseList(old, strlen(old), kb, 2) == 1 && ClDeferKeepWhy(kb[0].flags) == 0);  // deferred as before
+    }
     assert(!ClDeferHead("# clouded born-skip 1 size=1 time=2\n", 34, &g, &t));
     assert(ClDeferMatchPure(7, 9, 7, 9) == 1 && !ClDeferMatchPure(7, 9, 7, 8) && !ClDeferMatchPure(7, 9, 6, 9) && !ClDeferMatchPure(0, 0, 0, 0));  // no list: never
     // rows: id 0 ok + stack 4, 1 bind fails, 2 component +0x20 (skipped), 3 component +0x22 (bound, flagged), 5 gone, 6 no component
@@ -239,10 +248,11 @@ static void TestClouded() {
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, CL_CLOUD_MAX) == 2 && g_clCloud[0].obj == 0xA1 && g_clCloud[1].obj == 0xA2);
         g_clCloudN = 2;
         assert(ClClouds(7, 0xA1) && !ClClouds(7, 0xA3) && !ClClouds(8, 0xA1) && ClCloudCount(7) == 2 && ClCloudCount(8) == 0);
-        assert(ClGateAct(1, true, false) == 1 && ClGateAct(1, false, false) == 0);   // born: cloud ids flagged, kept load
-        assert(ClGateAct(2, false, true) == 2 && ClGateAct(2, true, true) == 0 && ClGateAct(2, true, false) == 0);   // page-in: kept records twin, cloud records load
-        assert(ClGateAct(2, false, false) == 0);   // §56.5: a record on neither list, not live, loads (EA's own load)
-        assert(ClGateAct(0, true, true) == 0 && ClGateAct(0, false, false) == 0);   // off: EA as is
+        assert(ClGateAct(1, true, false, false) == 1 && ClGateAct(1, false, false, false) == 0 && ClGateAct(1, false, true, true) == 0);   // born: cloud ids flagged, kept load
+        // page-in, merged rule: live twins (§219, cloud-list too §219.3); a kept id destroyed since twins (§56.5); neither list, dead: loads
+        assert(ClGateAct(2, false, true, false) == 2 && ClGateAct(2, true, true, false) == 2 && ClGateAct(2, false, false, true) == 2);
+        assert(ClGateAct(2, true, false, true) == 0 && ClGateAct(2, true, false, false) == 0 && ClGateAct(2, false, false, false) == 0);
+        assert(ClGateAct(0, true, true, true) == 0 && ClGateAct(0, false, false, false) == 0);   // off: EA as is
         // §56.5 keep identity: the kept count is the kept ids live on the lot, never row count minus cloud list. China diner 1210:
         // census count 5 (a spawn set and effects left out), cloud list 13 -> old formula 5 - 13 = -8 kept, the lot never paged in.
         // Three kept kinds: rabbit hole 0xB1 (+ its slotted child 0xB2), role giver 0xB3, a generic object the lot query missed 0xB4.
@@ -266,6 +276,32 @@ static void TestClouded() {
             assert(g_clKeptFull && g_clKeepAssert == asserts + 1 && g_clKeptN == CL_CLOUD_MAX);
             ClKeptReset();
             assert(g_clKeptN == 0 && !g_clKeptFull && !ClKept(lot, 0xB1));
+        }
+        {   // §219 live table: per-lot rows, clear compacts only that lot, read-back by index, cap holds
+            g_clKeepLiveN = 0;
+            ClKeepLiveAdd(1, 0x10), ClKeepLiveAdd(2, 0x20), ClKeepLiveAdd(1, 0x11);
+            assert(ClKeepLiveGet(1, -1) == 2 && ClKeepLiveGet(1, 0) == 0x10 && ClKeepLiveGet(1, 1) == 0x11 && ClKeepLiveGet(1, 2) == 0);
+            ClKeepLiveClear(1);
+            assert(ClKeepLiveGet(1, -1) == 0 && ClKeepLiveGet(2, -1) == 1 && ClKeepLiveGet(2, 0) == 0x20);
+            for (int i = 0; i < CL_KEEP_LIVE_MAX + 5; i++) ClKeepLiveAdd(3, i + 1);
+            assert(g_clKeepLiveN == CL_KEEP_LIVE_MAX);
+            assert(ClIcExpect(0, 0, 6) == 0);   // no lot rows: 0
+            g_clKeepLiveN = 0, ClKeepLiveAdd(0x500000001ULL, 0x0000000A0000000BULL);
+            assert(ClIcExpect(1, 5, 6) == 1 && ClIcExpect(1, 5, 0x100) == 0xB && ClIcExpect(1, 5, 0x101) == 0xA && ClIcExpect(1, 5, 0x102) == 0);
+            g_clKeepLiveN = 0;
+        }
+        {   // docs/370 §217.6 K3: a keep re-cloud's own ids replace the list file's for its lot, cleared with the row
+            const ClU64 L = 0x1111, M = 0x2222;
+            g_clRckN = 0, g_clRckKeptN = 0;
+            g_clRck[g_clRckN].lot = L, g_clRck[g_clRckN].obj = 7, g_clRckN++;
+            g_clRck[g_clRckN].lot = L, g_clRck[g_clRckN].obj = 8, g_clRckN++;
+            g_clRck[g_clRckN].lot = M, g_clRck[g_clRckN].obj = 9, g_clRckN++;
+            g_clRckKept[0].lot = L, g_clRckKept[0].kept = 3, g_clRckKeptN = 1;
+            assert(ClClouds(L, 7) && ClClouds(L, 8) && !ClClouds(L, 9) && ClCloudCount(L) == 2 && ClRckKept(L) == 3);
+            assert(ClGateAct(2, ClClouds(L, 5), true, false) == 2);   // a live kept object's record twins at the page-in
+            assert(ClRckClear(L) == 2 && !ClRckHas(L) && ClRckKept(L) == -1 && ClRckHas(M) && ClRckCount(M) == 1);
+            assert(ClRckOutOk(true, 2, 1) && !ClRckOutOk(false, 2, 1) && !ClRckOutOk(true, 0, 1) && !ClRckOutOk(true, 2, 0));
+            g_clRckN = 0, g_clRckKeptN = 0;
         }
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped
         g_clCloudN = 0;

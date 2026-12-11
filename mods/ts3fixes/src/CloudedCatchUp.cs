@@ -131,7 +131,7 @@ namespace Ts3Fixes
             CxJob j = null;
             try { r = CxRun(lot, id, t0, path, late, out j); }
             catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; CxUnpark(j); }
-            if (r == null) { j.Then = then; sCxJobs.Add(j); PatchCounters()[6190]++; return "pending"; }
+            if (r == null) { j.Then = then; sCxJobs.Add(j); PatchCounters()[6477]++; return "pending"; }
             CbDiag("clouded-catchup: lot=0x" + id.ToString("X16") + " " + r + (path != null ? " path=" + path : ""));
             return r;
         }
@@ -148,7 +148,7 @@ namespace Ts3Fixes
         // CloudedCore.kParkWithinH are parked (UpdateAlarmTime +kParkH) so the lot's own AlarmManager cannot fire them in between,
         // and CxPump (CbStep, one run a frame) goes on. Saves, travel, re-cloud page-outs and non-live states finish a run at once
         // (CxDrain); a lot gone, the lot now the active household's or no active household cancels it (alarms unparked, no move).
-        // Counters 6190-6197 (docs/registry.md fixes-6190): runs deferred, slices, cache hits, cache reads, cache evicts, drains,
+        // Counters 6477-6484 (docs/registry.md fixes-6477): runs deferred, slices, cache hits, cache reads, cache evicts, drains,
         // cancels, cache leaks.
         public delegate void CxFail();
         public delegate void CxThen();
@@ -165,6 +165,7 @@ namespace Ts3Fixes
             public bool Sj, Cost;
             public int NeverSkip, Threw, SjSkip, SjGrow, SjUpd, ObjsIn, FiresOut, FishFires, Stale, Timers, ParkMax;
             public readonly List<object> Parked = new List<object>();
+            public List<object[]> Fo6; public int Fo6Refused;   // docs/385 §9 FO-6 oracle (FarFo6Oracle.cs): rows read before the replay
         }
         static readonly List<CxJob> sCxJobs = new List<CxJob>();
         static int sCxCostKill = -1;   // ts3native [Clouded] CatchUpCost=0 (q 17), asked once a session; an older ts3native answers 0
@@ -175,7 +176,7 @@ namespace Ts3Fixes
             return sCxCostKill == 0;
         }
         // a run that must end in this call: no save hook to drain it, a save or travel under way, not live mode (Edit Town, CAS)
-        static bool CxSyncNow() { return !sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState; }
+        static bool CxSyncNow() { return !sCbSaveHooked || sSaveBarrier || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState; }
 
         // null = the run goes on in a later frame (j set); else the line (exits as before, or the end of a one-slice run)
         static string CxRun(Lot lot, ulong id, long t0, string path, CxFail late, out CxJob j)
@@ -198,6 +199,7 @@ namespace Ts3Fixes
             job.Cost = CxCostOn();
             job.Cache = new CloudedCore.CatchUpCache(job.Cost);
             job.ObjsIn = objs.Length;
+            Fo6Pre(job, mgr, now);   // docs/385 §9: check-only oracle, debug switch fo6oracle (off); after the scope exits, before the replay
             job.FiresOut = Instantiator.kCloudedCatchUpFireDamp ? CxFireDamp(lot) : 0;   // §54.7: before the replay, so no fire alarm once-fires
             Dictionary<object, AlarmTimerCallback> cbs = new Dictionary<object, AlarmTimerCallback>();
             Dictionary<string, int> fired = job.Fired;
@@ -342,7 +344,7 @@ namespace Ts3Fixes
             bool done;
             try { done = CloudedCore.CatchUpStep(j.St, j.Snap, j.Fire, more, eH); }
             finally { j.Stale += CloudedCore.StaleSkips; CloudedCore.StaleSkips = stale0 + CloudedCore.StaleSkips; }
-            if (!first) PatchCounters()[6191]++;
+            if (!first) PatchCounters()[6478]++;
             if (!done) { CxPark(j, eH); return null; }
             return CxEnd(j);
         }
@@ -374,6 +376,7 @@ namespace Ts3Fixes
             foreach (KeyValuePair<string, int> f in j.Fired) mech.Add(f.Key + ":" + f.Value);
             mech.Sort(StringComparer.Ordinal);
             int fires = j.St.Fires + j.FishFires;
+            Fo6Post(j);   // docs/385 §9: compares the state after the replay with FO-6's prediction, log only
             return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + j.Head + " fires=" + fires + " moved=" + shifts.Count
                 + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + j.ObjsIn + "->" + objsNow + " lost=" + Math.Max(0, j.ObjsIn - objsNow)
                 + (j.Sj ? " season-skip=" + j.SjSkip + " season-grow=" + j.SjGrow + " season-upd=" + j.SjUpd : "") + (j.FiresOut > 0 ? " fires-out=" + j.FiresOut : "") + (j.NeverSkip > 0 ? " never-skip=" + j.NeverSkip : "") + (j.Stale > 0 ? " stale-skipped=" + j.Stale : "") + (j.St.Capped ? " capped" : "") + (j.Threw > 0 ? " threw=" + j.Threw : "") + CeTail(j.Coops.Count, j.Fired)
@@ -385,8 +388,8 @@ namespace Ts3Fixes
         {
             CloudedCore.CatchUpCache c = j.Cache;
             int[] k = PatchCounters();
-            k[6192] += c.Hits; k[6193] += c.Reads; k[6194] += c.Evicts;
-            if (c.Leak > 0) k[6197]++;
+            k[6479] += c.Hits; k[6480] += c.Reads; k[6481] += c.Evicts;
+            if (c.Leak > 0) k[6484]++;
             if (!j.Cost) return " cost=off";
             return " slices=" + j.St.Slices + (j.ParkMax > 0 ? " parked=" + j.ParkMax : "") + " cache=hit:" + c.Hits + ",read:" + c.Reads + ",evict:" + c.Evicts + ",size:" + c.Count + "/" + j.Timers + " cache-leak=" + c.Leak;
         }
@@ -409,7 +412,7 @@ namespace Ts3Fixes
             {
                 sCxJobs.RemoveAt(0);
                 CxUnpark(j);
-                PatchCounters()[6196]++;
+                PatchCounters()[6483]++;
                 CbDiag("clouded-catchup: lot=0x" + j.Id.ToString("X16") + " mechanisms=none " + j.Head + " cancelled=" + cancel + " fires=" + j.St.Fires + " slices=" + j.St.Slices + (j.Path != null ? " path=" + j.Path : ""));
                 if (cancel != "lot-gone") CxThenRun(j);   // household / unknown scope: the steps still run, as after a sync "none" run
                 return;
@@ -434,7 +437,7 @@ namespace Ts3Fixes
         }
         static void CxFinishNow(CxJob j, string why)
         {
-            PatchCounters()[6195]++;
+            PatchCounters()[6482]++;
             string r;
             try
             {

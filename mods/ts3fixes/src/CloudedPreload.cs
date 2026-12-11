@@ -60,7 +60,7 @@ namespace Ts3Fixes
 
         static bool PlGated()
         {
-            return (!PlPlayerPaused() && SimFrozenOrNotLive()) || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState || sCbSaving;
+            return (!PlPlayerPaused() && SimFrozenOrNotLive()) || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState || sSaveBarrier;
         }
 
         // CbStep, before the background fill; true = a page-in started this frame

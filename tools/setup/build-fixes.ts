@@ -288,6 +288,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedBorn value="True" />
     <kCloudedVacant value="True" />
     <kCloudedVenues value="True" />
+    <kCloudedResorts value="True" />
     <kCloudedWorldTypes value="True" />
     <kCloudedTimeStatue value="True" />
     <kCloudedAlarmCarry value="True" />
@@ -326,7 +327,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCatchUpCost value="True" />
     <kCloudedCatchUpFrameUs value="2000" />
     <kCloudedGenericCatchUp value="True" />
-    <kWeatherStoneBind value="True" />
+    <kCloudedStoneCleanup value="True" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />
@@ -335,8 +336,18 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnloadDesimFarBlock value="False" />
     <kCloudedSaveLoadNpc value="True" />
     <kCloudedHouseboats value="True" />
+    <kCloudedHbSail value="True" />
+    <kHbDockDoubleBookFix value="True" />
     <kCloudedOwnables value="True" />
     <kCloudedKeepObjects value="True" />
+    <kCloudedKeepVehicles value="True" />
+    <kCloudedKeepUrns value="True" />
+    <kCloudedKeepRoleSets value="True" />
+    <kCloudedKeepGangways value="True" />
+    <kCloudedRecloudKeep value="True" />
+    <kCloudedKeepWeatherStone value="True" />
+    <kCloudedNamedWarpTargets value="True" />
+    <kCloudedReslotFx value="True" />
     <kCloudedReaderProxy value="True" />
     <kCloudedRabbitHoleHold value="True" />
     <kCloudedCreateDetect value="True" />
@@ -344,6 +355,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedStableIds value="True" />
     <kCloudedPinUnderRe value="False" />
     <kCloudedSecondMark value="True" />
+    <kCloudedHomesAtLoad value="False" />
     <kCloudedSpawnGate value="True" />
     <kCloudedBornIdentity value="True" />
     <kCloudedPageInCost value="False" />
@@ -375,8 +387,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSaveLoad value="True" />
     <kCloudedFrozenPageOut value="True" />
     <kCloudedModGuardLog value="True" />
-    <kCloudedModGuardG1 value="False" />
-    <kCloudedModGuardG2 value="False" />
+    <kCloudedModGuardG1 value="True" />
+    <kCloudedModGuardG2 value="True" />
     <kCloudedCensus value="True" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
@@ -526,6 +538,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarObjLot value="False" />
     <kFarObjLotShadow value="False" />
     <kFarObjApply value="False" />
+    <kFarFo6Oracle value="False" />
     <kFarObjFire value="False" />
     <kFarObjPulseProbe value="False" />
     <kDeadRefConvo value="True" />
