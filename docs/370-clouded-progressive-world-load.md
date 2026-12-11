@@ -9122,6 +9122,79 @@ second stone; the alarm, the listener, the map tags and the EP11 `InWorld` gate 
   born with stone + effect, rest clouded, 3 live-mode entries n == 1, busy / household / switch-off lots whole) + 4 mutants killed.
 - Repro `stone-keep` and queue `ea-stone-keep-1211` (dry-run, not armed); set `clouded-stone-keep-1211-ea169`.
 
+## 216. Empty homes born at load, paged in before use (2026-12-11, `feature/clouded-homes-at-load-1211`, built EA ts3fixes, NOT RUN)
+
+(§215 left free for a parallel lane; renumber at merge if unused.)
+
+**Why.** §167 keeps every home-capable lot loaded while the household is unknown at the mark: 19-61 lots per world on the EA logs
+(Sunset Valley 61, of which §187 re-clouds only the 25 empty ones later; China 30, France 44, never clouded, §187 does not run on travel
+worlds, deferred=0 there) [verified, EA ts3native.log of the fix2 census jobs, numbers as reported in the lane brief].
+
+**Switch.** `kCloudedHomesAtLoad` (Instantiator tuning, default **off**: it widens clouding; tuning XML in `tools/setup/build-fixes.ts`).
+Needs cloudedborn live. Off = §167 unchanged (`CloudedHomesCore.MarkGate` calls `MarkHomeGate`).
+
+**Rule at the mark (on).** `CbHomeGate` calls `CloudedHomesCore.MarkGate(r, on, householdKnown, homeCapable, travelHome, householdLot, inhabited)`:
+- a known household's home or property refuses (`kHome`);
+- a home-capable lot (residential, houseboat, base camp, dorm, apartment, WA vacation home, any residential lot on a travel world) is born
+  only when **nobody lives there** (`lot.Household == null`); inhabited or unknown stays loaded (`kHomeUnknownHh`, so §187 can still
+  offer NPC homes on home worlds);
+- then the §167 hard check `HeldGate(CldHeld)` as before: household / selected / unknown-scope Sim, `Suitcase`, household car (any
+  household's car while the household is unknown) refuse. Unknown counts as held.
+Every earlier rule (Decide, keep rows §56 / §214, reader proxies §52, EP venue targets, houseboat units) runs before and is unchanged.
+
+**Needed objects.** No new keep class. A home lot holding objects the world needs while clouded goes through the existing keep-row
+path (`CbKeepCloud`, §214 data-object snapshot) exactly like any other lot, because keep rows are decided before the home gate. Homes
+were never keep-row candidates before (deferred), so the queue's per-world census (roundtrip + page-in census) is the coverage for
+any keep class that now appears on a home lot; a France-style keep failure on a home shows as `census=differs` / roundtrip differs.
+
+**Page in before use.** Every EA path that puts a household on a lot, and what pages it in first [verified in the decompiled
+Sims3GameplaySystems, docs/51 §801]:
+
+| Path | EA code | Hook (synchronous, before the orig) |
+|---|---|---|
+| Any move-in (player move, NPC move-in, travel, SU, roommate) | `Lot.MoveIn(Household)` -> `MoveIn(Household,bool)`; `MoveSelectableIntoRoommateLot` calls it | `CbLotHook.MoveInHook`: on = `HlPageSync` (3 whole tries, `unfinished` line), off = `CbFirst` as before |
+| `Household.SetLot` (sets `LotHome`) | only from `Lot.MoveIn` and `EditTownModel` placement | MoveIn hook; Edit Town pages every born lot |
+| WA / future arrival home pick | `TravelUtil.ProcessDeedsAndMoveInHousehold` -> `ChooseHomeLot` (picker lists base camp + owned vacation homes) -> `MoveIn` | `CbHomesHooks.DeedsHook`: candidates (base camp, `kEP1_PlayerOwnable`, owned in this world, current home) page in |
+| SU arrival pick | `TravelUtil.MoveIntoUniversityHousehold`: filters coed dorms + residential lots without household and `!IsLotEmptyFromObjects` (a born lot reads empty) | `CbHomesHooks.UniHook`: every dorm, apartment, residential lot without a household pages in before EA's filter |
+| Travel arrival, any world | `InWorldState`: `ImportTravellingHousehold` -> PostWorldInitializers (our world start) -> `PostTravelingFixUp` -> `LiveModeState` -> `OnArrivalAtVacationWorld` -> `LocateHomeAndPlaceSimsAtVacationWorld` -> `PlaceSimsOnSafeSpots` (on `LotHome`, after MoveIn) | `HlArrivalWorldStart` in `WbCompleteHook` (travelling only): the arrival candidates page in before EA's fix-ups and placement |
+| Play Flow / new game family | `PlayFlowModel` | existing: every vacant born lot |
+| NPC move-in | `LotManager.SelectRandomLotForNPCMoveIn` | existing `NpcPickHook` |
+| Real estate / move dialog | `RealEstateManager.ChooseLot`, `MovingDialog.Show` | existing |
+| Return home | no MoveIn; the saved home is inhabited, never born | - |
+| `PlumbBob.ForceSelectActor` | selects, places nothing | - |
+
+No `CreateHouseholdOnLot` / `HouseholdArrival` exists in the decompiled code (grep). Fallback: a lot still born after the tries runs
+the orig on the clouded lot (no half-loaded lot: `CbPageIn` either finishes whole or leaves the row untouched) and logs
+`cloudedborn: homes-at-load unfinished lot=0x.. why=.. scope=household|npc`; the queue forbids `scope=household`.
+
+**Household rule.** The page-in before a placement is unconditional with the switch on. Scope of the placed household:
+`CloudedHomesCore.Required(actors, exempt, playerScope)` over its actors with `Fixes.HouseholdExempt` and `IsPlayerSim` (no actor = unknown
+= household). `[Experimental] HouseholdToo` never lifts it (destroy + recreate path): the `IsPlayerSim` count keeps it required.
+Live, a born lot that becomes the household's home or holds household / selected / unknown-scope Sims pages in through the existing
+must-load scan (`CbScan`: household home / property, `HeldGate`), so it never stays clouded.
+
+**Read-back.** `cloudedborn: homes-at-load arrival why=<arrival world-start|arrival home pick|arrival university pick> candidates= born= left=`,
+`... unfinished ...`, plus the §167 mark line.
+
+**Tests (offline).** householdexempt: 33 new cases (MarkGate 14 incl. held order, ArrivalCandidate 10, Required 4, ordering glue 4:
+both candidates whole when the orig runs, a lagging page-in retried, a lot left born reported with the orig run once, switch off no
+page-in), 15 new mutants all killed (switch ignored twice, inhabited / unknown inhabitant born, known home born, page-in dropped,
+page-in after the orig, one try only, unfinished not reported, unknown scope / HouseholdToo lift, SU empty house / base camp / owned /
+current home not a candidate), 16 wiring shapes (gate call, inhabited fact, MoveIn order, both arrival hooks + their switch gates,
+world-start call), 5 new sweep sites. Run: 79/79 mutants killed.
+
+**Build.** EA set `clouded-homes-1211-ea169`: fold asi / ini / agent (`clouded-1208w-ea169-fold`) + ts3fixes from this branch against
+assemblies-ea169 with `--on kCloudedHomesAtLoad`. No native change. The Steam side builds its own set from the branch.
+
+**Queue.** `ea-homes-at-load-1211` (correctness, not armed, after the v0.3.4 RC): `homes-sv-ea169`, `homes-china-ea169`,
+`homes-france-ea169`, `homes-su-ea169` (EA laptop has SU: `clouded-census-su-ep-ea` ran there). Repros `homes-at-load-sv|china|france|su`.
+
+**Unproven.** (1) Egypt's 4 foreign objects (§167, I-748-5): if the travelling Sims are placed on the base camp during
+`ImportTravellingHousehold` (before our world start), the world-start page-in still meets them (rc -7 path) [inferred, docs/51 §801].
+(2) Player move-in to a clouded home and real-estate purchase: no harness op; covered by the existing pre-hooks, static only.
+(3) A page-in deferred by a sliced flush (`pagein-after-flush`) answers on a later frame; three tries in one call may not cover it.
+(4) Keep classes on home lots: no census yet.
+
 ## 217. Keep kinds from docs/990: resident vehicles (2026-12-11, `feature/clouded-pins-keep-1211`, built ts3fixes only, NOT RUN)
 
 docs/990 §3.3 / §4 rank 1 (155 lots held, 116 sole, all worlds). An NPC home pinned only by its resident vehicles becomes a §56 keep

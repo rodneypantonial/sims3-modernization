@@ -350,6 +350,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedStableIds value="True" />
     <kCloudedPinUnderRe value="False" />
     <kCloudedSecondMark value="True" />
+    <kCloudedHomesAtLoad value="False" />
     <kCloudedSpawnGate value="True" />
     <kCloudedBornIdentity value="True" />
     <kCloudedPageInCost value="False" />
