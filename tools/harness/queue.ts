@@ -72,6 +72,8 @@
 // repro end; a miss stops the job (FAIL early). checkAt: "end" | { "<regex>": "end" } keeps rules for the end check only.
 // expectFail: true: a FAIL row is a PASS as expected, a PASS row a FAIL (expectedFail). agentPackage (queue or job): the
 // ts3agent package copied into build/ts3agent.package before the game starts, put back at the end (night-plan.ts, 2026-11-24).
+// recloudAuto: true keeps the in-play re-cloud trigger (switch cloudedrecloudauto, docs/416) on in this job; every other job (no
+//   recloud-auto: repro step either) sets it off after the counter gate and after each mid-job reload, read back
 // probeTestSqueeze: true starts ts3probe with --test-squeeze, the only switch that allows its TEST-ONLY address-space squeeze
 // (docs/51 §635, Atlas docs/040 §8 T1b); every other job's probe refuses it.
 // logForbid: { "<regex>": max lines } over the same copy (0 = the line must not appear, e.g. a replay audit MISMATCH); more turns the row FAIL.
@@ -433,7 +435,7 @@ type Job = { id: string; note?: string; asi: string; atlasSet?: AtlasSet; extraA
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; lotTypePair?: { eaMissing?: string[] }; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   needs?: string[];
-  saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; agentPackage?: string; probeTestSqueeze?: true };
+  saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; agentPackage?: string; probeTestSqueeze?: true; recloudAuto?: true };
 
 function checkRegexCases(cases: Record<string, { match?: unknown; noMatch?: unknown }>, res: string[], at: string, requireAll = true) {
   if (requireAll) for (const re of res) if (!cases[re]) throw new Error(`${at}: regexCases has no case for /${re}/`);
@@ -472,7 +474,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'needs', 'lotTypePair', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
+const JOB_KEYS = new Set(['id', 'needs', 'lotTypePair', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'recloudAuto']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -482,6 +484,13 @@ export const mdCell = (x: string, max = 400) => {
   const head = t.slice(0, max), at = Math.max(head.lastIndexOf(', '), head.lastIndexOf('; '), head.lastIndexOf('<br>'));
   return `${at > 0 ? head.slice(0, at) : head} [cut: full row in the jsonl]`;
 };
+// docs/416: the in-play re-cloud trigger re-clouds lots on its own; a job that does not test it runs with it off (job key
+// recloudAuto: true or a "recloud-auto:" harness step anywhere in the job's run turns it on). null = no ts3fixes in the job
+export function recloudAutoFor(j: { recloudAuto?: true; run?: unknown }, noOurs: boolean): boolean | null {
+  if (noOurs) return null;
+  return j.recloudAuto === true || JSON.stringify(j.run ?? {}).includes('recloud-auto:');
+}
+
 export const VANILLA_NA = ['asi build check', 'ts3fixes build check', 'ts3native.log version gate', 'ts3native.ini features', 'hook FAIL lines and route hook state', 'counter gate and /native counters', 'ts3fixes activity'];
 // "ourMods": false: a plain profile window or one repro (queue repros run --no-load, so no restart; its steps must not need ts3fixes); anything
 // that needs ts3native or ts3fixes, or restarts the game inside the job (cycle.ts would reinstall ts3fixes), is refused. Also the quit-cycle
@@ -741,6 +750,7 @@ export function parseQueue(json: unknown): Job[] {
     checkCheckAt(j.checkAt, j.logRequire, at);
     if (j.expectFail !== undefined && typeof j.expectFail !== 'boolean') throw new Error(`${at}: expectFail must be true or false`);
     if (j.probeTestSqueeze !== undefined && j.probeTestSqueeze !== true) throw new Error(`${at}: probeTestSqueeze must be true (or left out)`);
+    if (j.recloudAuto !== undefined && j.recloudAuto !== true) throw new Error(`${at}: recloudAuto must be true (or left out)`);
     if (j.agentPackage === undefined && !Array.isArray(json) && (json as any).agentPackage !== undefined) j.agentPackage = (json as any).agentPackage; // queue-level default
     if (j.agentPackage !== undefined && !(typeof j.agentPackage === 'string' && /ts3agent\.package/.test(j.agentPackage) && !j.agentPackage.includes('..'))) throw new Error(`${at}: agentPackage must be a ts3agent package path (e.g. game-copy/ts3agent.package.<tag>)`);
     if (j.regexCases !== undefined) checkRegexCases(j.regexCases, jobRegexKeys(j), at);
@@ -2986,6 +2996,13 @@ assert.throws(() => parseQueue([{ id: 'r', asi: 'x', save: 'menu', run: { repro:
     assert.throws(() => pj({ checkAt: 'later' }), /checkAt must be/);
     assert.throws(() => pj({ expectFail: 'yes' }), /expectFail/);
     assert.throws(() => pj({ probeTestSqueeze: 1 }), /probeTestSqueeze/); assert.equal(pj({ probeTestSqueeze: true }).probeTestSqueeze, true);
+    assert.throws(() => pj({ recloudAuto: false }), /recloudAuto must be true/); assert.equal(pj({ recloudAuto: true }).recloudAuto, true);
+    // docs/416: trigger off by default, on for recloudAuto or a recloud-auto: step, nothing without our mods
+    assert.equal(recloudAutoFor({ run: { repro: { steps: [{ op: 'recloud:0x1' }] } } }, false), false, 'a plain re-cloud job: trigger off');
+    assert.equal(recloudAutoFor({}, false), false, 'no run: off');
+    assert.equal(recloudAutoFor({ recloudAuto: true }, false), true, 'queue key: on');
+    assert.equal(recloudAutoFor({ run: { repro: { steps: [{ op: 'recloud-auto:now' }] } } }, false), true, 'a recloud-auto: step: on');
+    assert.equal(recloudAutoFor({ recloudAuto: true, run: { x: 'recloud-auto:status' } }, true), null, 'vanilla / ourMods false: untouched');
     assert.throws(() => pj({ agentPackage: 'game-copy/x.asi' }), /agentPackage/);
     const adb = [{ name: 'ts3agent.package.t1', kind: 'ts3agent', sha256: 'ab'.repeat(32), created: '' }] as Build[];
     assert.deepEqual(agentDbProblem(adb, 'game-copy/ts3agent.package.t1', 'ab'.repeat(32)), { text: '', refuse: false });
@@ -4443,6 +4460,15 @@ for (const [n, j] of jobs.entries()) {
     const c0 = await get(resetMax ? 'native?vfresetmax=1' : 'native'); // read first, then the [Verify] maxima start again
     const gate = counterGate(c0, j.minCounters);
     if (gate) throw new Error(`${gate}; refused, nothing run`);
+    // docs/416: the re-cloud trigger off unless this job tests it (a fresh game start reads the tuning default), read back
+    const rcAuto = recloudAutoFor(j, noOurs(j));
+    const setRecloudAuto = async () => {
+      if (rcAuto === null) return;
+      const res = (await agent('patches', { cloudedrecloudauto: rcAuto }).catch(() => null))?.result, got = res?.cloudedrecloudauto ?? res?.unlisted?.cloudedrecloudauto; // an unlisted switch reads back under unlisted
+      row.recloudAuto = got ?? null; log(`${j.id}: cloudedrecloudauto ${rcAuto ? 'on' : 'off'} (read back ${got ?? 'none'})`);
+      if (rcAuto && got !== true) throw new Error(`cloudedrecloudauto on not read back (${got ?? 'none'}); refused, nothing run`);
+    };
+    await setRecloudAuto();
     // a reload mid-job (repro windows, rewind games) starts a new game: fresh /native counters and a rewritten ts3native.log.
     // nativeRequire adds up each game's own delta; the final log copy starts at the new load (ruleLogs reads the slices before)
     const nSegs: Record<string, number>[] = [];
@@ -4450,6 +4476,7 @@ for (const [n, j] of jobs.entries()) {
     const reloadJob = async (why: string) => {
       if (j.nativeRequire) { const n = await get('native'); if (!n) row.nativeSegLost = true; nSegs.push(flatDelta(nFrom, n)); }
       await reloadGame(j, logFile, deadline, why);
+      await setRecloudAuto();
       if (j.nativeRequire) nFrom = await get('native');
       jobLogOff = sess!.logOff;
       if (rwOffs) rwOffs.sh = 0; // ts3native-shadow.jsonl is made anew at each game start (p4.cpp CREATE_ALWAYS); autshadow appends
