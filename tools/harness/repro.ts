@@ -242,7 +242,8 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "failOn": "<path>": a truthy value there is a FAIL at once (the wrong outcome is already known, e.g. compat_visit_status failed)
   if (s.until) {
     const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
-    const ok = (res: any) => res?.ok && u.all.every((c: any) => condMet(c, get(res.result, c.path)));
+    const base: Record<string, number> = {}; // cond.delta: atLeast counts from the first answer (sim minutes since this step, world-liveness)
+    const ok = (res: any) => res?.ok && u.all.every((c: any) => condMet(c.delta ? { ...c, atLeast: c.atLeast + (base[c.path] ??= get(res.result, c.path)) } : c, get(res.result, c.path)));
     let last: any = null, met = true;
     const seenModal: { title?: string; since?: number } = {}, seenSame: { v?: string; since?: number } = {};
     let unknownLogged = false;

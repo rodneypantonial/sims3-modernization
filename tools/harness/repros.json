@@ -300346,5 +300346,63 @@
         "note": "I-812-1: our helm hand-off label equals EA's own name per entry (the line logs both; differ=0 or the labels fell back)"
       }
     ]
+  },
+  {
+    "id": "world-liveness-bp",
+    "bug": "docs/1002 sec. 4: does clouding + far-sim thin out the live world (NPCs near the camera, on streets, arrivals, visits, venue crowds)?",
+    "fix": "none: test-only, observes only; ts3fixes livecensus (default off) logs the census, tools/harness/liveness-ratio.ts judges ON/OFF",
+    "save": "Baseline-BP",
+    "note": "Natural play: camera parked on the household lot (no venue tour: no repro step moves the camera to a named venue without paging clouded lots in), autopilot at ultra for 2 sim days (time.minutes_total delta 2880). Spawns nobody, commands no Sim. The census samples every community lot itself (L5/L6).",
+    "expect": "2 sim days pass at ultra (the profile window then runs on at ultra to its cap); livecensus hour/end lines in ts3native.log",
+    "steps": [
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1,
+        "note": "start clock"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 3,
+        "note": "camera target on the household lot for the whole run (L1/L2 radius is around the camera target)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "time",
+          "all": [
+            {
+              "path": "minutes_total",
+              "atLeast": 2880,
+              "delta": true
+            }
+          ],
+          "everyS": 20,
+          "maxS": 3300
+        },
+        "note": "2 sim days from this step (until.delta: relative to the first answer)"
+      }
+    ]
   }
 ]
