@@ -3712,7 +3712,7 @@ process.on('exit', () => { // a throw outside the job's try, a signal: with the 
 });
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(sig, () => process.exit(130));
 // tail/grep watchers of this queue's logs that outlived their Monitor (87 piled up 2026-11-29): reaped by pid on exit, count logged (watch.ts is the way to follow logs)
-if (!values['dry-run']) process.on('exit', () => { try { const o = execFileSync(process.execPath, [join(import.meta.dirname, 'track.ts'), 'reap-watchers', '--log', queueName], { windowsHide: true, encoding: 'utf8', timeout: 40000 }).trim(); if (!/killed 0 /.test(o)) log(o); } catch { /* best effort */ } });
+if (!values['dry-run']) process.on('exit', () => { try { const o = execFileSync(process.execPath, [join(import.meta.dirname, 'track.ts'), 'reap-watchers', '--log', queueName], { windowsHide: true, encoding: 'utf8', timeout: 40000 }).trim(); if (!/killed 0 /.test(o)) log(o); } catch { /* best effort */ } try { const r = execFileSync(process.execPath, [join(import.meta.dirname, 'reap-watchers.ts'), '--runs', '--kill'], { windowsHide: true, encoding: 'utf8', timeout: 60000 }).trim(); if (!/ 0 stale run/.test(r)) log(r); } catch { /* best effort */ } });
 mkdirSync(BEFORE, { recursive: true });
 // a d3d9Dll job of a killed queue left the proxy in Bin: the DXVK dll is in d3d9.dll.dxvk-bak, put it back before anything starts
 if (!values['dry-run'] && existsSync(D3D9_BAK)) {

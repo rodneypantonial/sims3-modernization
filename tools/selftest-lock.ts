@@ -22,6 +22,7 @@ export const releaseAll = () => { for (const r of [...held]) r(); };
 
 // shared dir in the MAIN checkout (git common dir's parent), so every worktree sees the same lock
 export function sharedDir(root: string): string {
+  if (process.env.SELFTEST_SHARED_DIR) return process.env.SELFTEST_SHARED_DIR; // tests only: a private lock dir
   let d = join(root, 'probe-out');
   try {
     const common = execFileSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
@@ -51,7 +52,7 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
   const mine: LockInfo = { pid, worktree: o.worktree, start: new Date().toISOString(), ...(o.check ? { check: o.check } : {}) };
   // a live pid older than maxAge (default 2 h) is a recycled pid or a hung holder: not a real run
   const stale = (h: LockInfo | undefined, f: string) => h ? (!alive(h.pid) || Date.now() - Date.parse(h.start) > maxAge) : (existsSync(f) && Date.now() - statSync(f).mtimeMs > 10_000);
-  let ticket = '';
+  let ticket = '', ahead: LockInfo | undefined; // ahead: the live ticket we queue behind (named in the note and the timeout)
   const drop = () => { if (ticket) rmSync(ticket, { force: true }); held.delete(drop); };
   if (queueDir) { mkdirSync(queueDir, { recursive: true }); ticket = join(queueDir, `${String(Date.now()).padStart(15, '0')}-${pid}-${++seq}`); writeFileSync(ticket, JSON.stringify(mine)); held.add(drop); }
   const atHead = () => {
@@ -60,7 +61,7 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
       const p = join(queueDir, n);
       if (p === ticket) return true;
       const t = readLock(p);
-      if (t ? !stale(t, p) : !stale(undefined, p)) return false;
+      if (t ? !stale(t, p) : !stale(undefined, p)) { ahead = t; return false; }
       rmSync(p, { force: true }); log(`selftest lock: dropped stale ticket ${n}`);
     }
     return true; // own ticket gone: go
@@ -83,7 +84,7 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
           retry = true; break;
         }
         h = c;
-      } else h = readLock(files[0]);
+      } else h = readLock(files[0]) ?? ahead;
       if (retry) continue; // taken over: retry at once
       if (h && !h.check) t0 = Date.now(); // old-style holder: wait it out
       if (Date.now() - t0 >= o.timeoutMs) throw new Error(`selftest lock timeout after ${Math.round(o.timeoutMs / 1000)} s (held by ${h?.worktree} pid ${h?.pid} since ${h?.start})`);
@@ -207,6 +208,22 @@ export async function runPhases(o: { files: string[]; classOf: (f: string) => Cl
   await Promise.all([pool(s.filter(o.heavy), 1, slow), pool(s.filter(f => !o.heavy(f)), Math.max(1, o.slowN - 1), slow), pool(by('TIMING'), 1, timing)]);
 }
 
+// Wall-clock guard for a long run (selftest-all, gate-check): runs outliving their agents burned CPU for hours (2026-12-11). hours 0 = off.
+// On expiry: a clear TIMEOUT line, locks released, the whole process tree killed (Windows taskkill /T; elsewhere our children die with the exit), exit 3.
+export function armMaxHours(label: string, hours: number, o: { ms?: number; exit?: (code: number) => void; log?: (s: string) => void } = {}): NodeJS.Timeout | undefined {
+  if (!(hours > 0)) return undefined;
+  const t = setTimeout(() => {
+    (o.log ?? console.error)(`TIMEOUT: ${label} ran longer than --max-hours ${hours} (${new Date().toISOString().slice(0, 19)}Z); stopping, exit 3`);
+    if (o.exit) return o.exit(3);
+    releaseAll();
+    if (process.platform === 'win32') try { execFileSync('taskkill', ['/T', '/F', '/PID', String(process.pid)], { windowsHide: true, stdio: 'ignore' }); } catch { /* fall through */ }
+    process.exit(3);
+  }, o.ms ?? hours * 3600_000);
+  t.unref();
+  return t;
+}
+export const parseMaxHours = (v: string | undefined, def = 3) => { const n = v === undefined ? def : Number(v); return Number.isFinite(n) && n >= 0 ? n : def; };
+
 function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
   const tmp = mkdtempSync(join(tmpdir(), 'selftest-lock-')), tmp2 = mkdtempSync(join(tmpdir(), 'selftest-lock2-'));
@@ -260,6 +277,10 @@ function selfCheck() {
     const lg: string[] = [];
     const rq = await acquireLock({ file: qf, queueDir: qd, worktree: 'h', check: 'x', timeoutMs: 1000, pollMs: 5, pid: 803, alive: p => p !== 4242, log: s => lg.push(s) });
     ok(/dropped stale ticket 000000000000001-4242-1/.test(lg.join()), `stale ticket dropped: ${lg}`); rq();
+    // a live ticket ahead and no lock file (that run is between checks): the timeout names the ticket's run, not "undefined"
+    writeFileSync(join(qd, '000000000000002-4343-1'), JSON.stringify({ pid: 4343, worktree: 'ahead', start: 's', check: 'k' })); err = '';
+    try { await acquireLock({ file: qf, queueDir: qd, worktree: 'i', check: 'y', timeoutMs: 60, pollMs: 5, pid: 805, alive: () => true, log: none }); } catch (e: any) { err = e.message; }
+    ok(/held by ahead pid 4343/.test(err), `timeout names the ticket ahead: ${err}`); rmSync(join(qd, '000000000000002-4343-1'));
     // old-style holder (no check: a pre-12-11 run holding the lock for its whole TIMING phase) excludes us, and waiting it out does not time out
     writeFileSync(qf, JSON.stringify({ pid: 804, worktree: 'oldrun', start: new Date().toISOString() }));
     setTimeout(() => rmSync(qf), 150);
@@ -285,6 +306,19 @@ function selfCheck() {
       runPure: async fs => { seen.push(...fs.map(f => `pure:${f}`)); },
       check: async f => { seen.push(`${f}:${readLock(join(rpd, 'lock'))?.check ?? '-'}:${readLock(join(rpd, 'slow', 'slot-0'))?.check ?? '-'}`); } });
     ok(seen[0] === 'pure:p' && seen.some(x => /^t:t:/.test(x)) && seen.some(x => /^s:.*:s$/.test(x)), `runPhases: ${seen}`);
+    // the per-check clock (selftest-all run()) starts inside check(), i.e. after the slot is held: with 1 slot, 3 SLOW checks never overlap,
+    // so a check's own timer never includes the wait for another (mutant: check() called before the slot is taken -> overlap)
+    const win: [number, number][] = [];
+    await runPhases({ files: ['a', 'b', 'c'], classOf: () => 'SLOW', heavy: () => false, slowN: 1, lock: { file: join(tmp, 'rp2', 'lock'), worktree: 'rp2', timeoutMs: 5000, pollMs: 5, log: none },
+      runPure: async () => {}, check: async () => { const t = Date.now(); await sleep(40); win.push([t, Date.now()]); } });
+    win.sort((x, y) => x[0] - y[0]);
+    ok(win.length === 3 && win[1][0] >= win[0][1] && win[2][0] >= win[1][1], `timeout clock starts after the slot: ${JSON.stringify(win)}`);
+    // max-hours: 0 = off; a positive value fires once with a TIMEOUT line and exit 3; junk falls back to the default
+    ok(armMaxHours('x', 0) === undefined && parseMaxHours(undefined) === 3 && parseMaxHours('0') === 0 && parseMaxHours('1.5') === 1.5 && parseMaxHours('abc') === 3 && parseMaxHours('-1') === 3, 'max-hours parse');
+    const got: string[] = []; let code = -1;
+    armMaxHours('selftest-all', 3, { ms: 20, exit: c => { code = c; }, log: l => got.push(l) });
+    await sleep(120);
+    ok(code === 3 && /^TIMEOUT: selftest-all ran longer than --max-hours 3 /.test(got[0] ?? ''), `max-hours fires: ${got}`);
     // classes: listed, bare = PURE, unlisted = TIMING, unverified claims = TIMING
     writeFileSync(join(tmp2, 'cls.txt'), '# c\ntools/a.ts\ntools/b.ts SLOW\ntools/c.ts TIMING\ntools/d.ts PURE\n');
     const cm = loadClasses(join(tmp2, 'cls.txt'));
