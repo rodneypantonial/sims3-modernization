@@ -23,15 +23,31 @@ cancel, `FinishWorking()` still runs (pays the hours worked), then `kWorkCancele
   (`node tools/selftest/rhcloud/run.ts`; likely CloudedCore.cs needs more sources, copy the source list of a selftest that compiles
   CloudedCore.cs, e.g. grep `CloudedCore.cs` in tools/selftest/*/run.ts).
 
-## Next
-1. Fix the selftest compile; `--mutate`, record with gate-check; register in tools/selftest-all.ts (CSC map like farrhl1).
-2. Compile ts3fixes (tools/setup/build-fixes.ts) and native (`native/ts3native/build.cmd <out>`, low priority), native selftest.
-3. Counter slots: reserve a block in 9000+ (`tools/registry.ts reserve`; 9200-9227 taken by liveness; check dev master and
-   merge/v034-1211). Optional: counters for rh-keep armed / refused / inside-npc (today: DiagLine `recloud rh-keep` only).
-4. Queue `clouded-rabbithole-1211` (SV): household Sim at work keeps the lot; NPC careers unchanged after page-out/in (level, pay,
-   hours); rabbit hole survives (same id); no duplicate objects (twin count, census equal); liveness (workers, students appear);
-   switch read-back regex `RabbitHoleCloud=1` + regexCases; `gateBranch`; dry-run, no chain.
-5. docs/1003 (design, static review, pre-mortem), docs/51 §831, PLAN.md, fix ledger, builds.json, gate-check.
+## Done (agent 3, 2026-12-11)
+- rhcloud selftest compiles (needed UnloadDesimCore.cs): shape 14/14, rules 19/19, mutation 11/11 killed (recorded with
+  gate-check for CloudedRhCloudCore.cs); registered in tools/selftest-all.ts (CSC).
+- Counters 9236-9243 (`fixes-9236`, reserved with the liveness branch's registry.ts, which has the 9200-9999 maintainer block;
+  9200-9231 liveness, 9232-9235 nraas): [9236] keep sets armed / [9237] kept whole, household/selected/unknown-scope inside /
+  [9238] kept whole, unknown scope / map tag / no keep set / [9239] NPCs left inside / [9240] objects kept live / [9241] native
+  keep arm failed / [9242] spare / [9243] errors. `kCounterSlots` 7000 -> 10000 (same value as liveness-g; merger: take one).
+  This branch's tools/registry.ts lacks [9200, 9999] in MAINT_FIXES: it comes with world-liveness-g.
+- Household commute [verified in source, not run]: no new trigger. `CldSimRefs` (CloudedCensus.cs) pins the lot of every queued
+  interaction target; the kept rabbit hole stays live, so a queued work trip pages the lot in before departure. Route-through
+  `HpMust` (kCloudedHouseholdPlan, ships True) is the second net. Re-cloud rows are in CbIndex, so CbScan walks them.
+- ts3fixes + native compiled (native selftest passed inside build.cmd); logs build/rhc-*.log. `cmd start /low /wait` returns 0 even on
+  failure: read the log (`selftest ok`, `built`), never its exit code.
+
+## Next (agent 4)
+0. LIKELY DESIGN GAP [inferred], settle before the queue: CbScan passes the unfiltered Sims to `CldFacts`, so an NPC working
+   inside gives SimsOn / SimRefers, and a `keeps` row skips `UdLive` (CloudedBorn.cs CbScan). A lot paged out with NPCs inside
+   would page in again at the next scan (safe, but flaps and gains nothing). RcOut filters them with RkSims; the live scan does
+   not. Any fix must still page in for household, selected and unknown-scope Sims.
+1. Queue `clouded-rabbithole-1211` (SV), `gateBranch`, dry-run, no chain: household Sim at work keeps the lot; household commute
+   to a partial row pages it in before arrival (log `clouded-household: pagein lot=.. why=route`); NPC careers unchanged after
+   page-out/in (level, pay, hours); rabbit hole survives (same id); no duplicate objects; liveness; read-back regex
+   `RabbitHoleCloud=1`, counter regexes for 9236 (>0) / 9241 (=0) / 9243 (=0), each with regexCases.
+2. docs/1003 (design, static review, pre-mortem, counters), docs/51 §831, PLAN.md, fix ledger, docs/registry.md row text.
+3. selftest-all on the head, gate-check `--branch feature/clouded-rabbithole-1211 --json`.
 
 ## Pre-mortem / risks [inferred]
 - Sims inside a rabbit hole may be in the native lot vector: RcObjectsRefusal "a Sim" then refuses (lot stays, safe).

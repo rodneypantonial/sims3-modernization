@@ -293,6 +293,11 @@ namespace Ts3Fixes
         static Dictionary<ulong, bool> sRkKeep;   // kept ids of the lot paged out now (null: the whole-lot rules)
         static Dictionary<Sim, bool> sRkInside;   // NPCs inside the kept rabbit holes
         static ulong sRkLot;
+        // Counters (registry fixes-9236): [9236] keep sets armed / [9237] kept whole: household, selected or unknown-scope Sim inside /
+        // [9238] kept whole: unknown scope, map tag or no keep set / [9239] NPCs left inside / [9240] objects kept live /
+        // [9241] native keep arm failed / [9242] spare / [9243] errors. Household commute to a partial row: CbScan HpMust route-through
+        // (CloudedHousehold.cs, every native row incl. re-cloud page rows) and AcMust (active careers), no extra trigger.
+        const int kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkErrors = 9243;
 
         // null = go on (keep set armed, or no rabbit hole / switch off: whole-lot rules); else the refusal (the lot stays whole)
         static string RkBegin(Lot lot, ulong id, List<ulong> vector)
@@ -337,13 +342,16 @@ namespace Ts3Fixes
                             }
                 }
             }
-            catch (Exception) { known = false; }
+            catch (Exception) { known = false; PatchCounters()[kRkErrors]++; }
             int carry = 0;
             try { if (MtRecloudRefusal(lot) != null) carry++; } catch (Exception) { known = false; }
             int d = CloudedRhCloudCore.Decide(true, known, player, carry, keep.Count);
+            int[] c = PatchCounters();
+            if (d != CloudedRhCloudCore.kCloud) c[known && player > 0 ? kRkPlayerInside : kRkKeptOther]++;
             if (d != CloudedRhCloudCore.kCloud)
                 return "rabbit-hole cloud kept: " + (!known ? "unknown scope" : player > 0 ? player + " household, selected or unknown-scope Sim(s) inside" : carry > 0 ? "map tag" : "no keep set");
             sRkKeep = keep; sRkInside = inside;
+            c[kRkArmed]++; c[kRkInsideNpc] += inside.Count; c[kRkKeptObjects] += keep.Count;
             CloudedRhCloudCore.Trim(vector, keep);
             DiagLine("recloud rh-keep lot=0x" + id.ToString("X16") + " kept=" + keep.Count + " inside-npc=" + inside.Count);
             return null;
@@ -363,7 +371,7 @@ namespace Ts3Fixes
         static string RkArm(ulong id)
         {
             if (!RkOn(id)) return null;
-            foreach (ulong k in sRkKeep.Keys) { int r = CloudedIc.RhKeepArm(id, k); if (r < 0) return "rabbit-hole cloud: native keep arm " + r + " for " + k.ToString("X16"); }
+            foreach (ulong k in sRkKeep.Keys) { int r = CloudedIc.RhKeepArm(id, k); if (r < 0) { PatchCounters()[kRkArmFailed]++; return "rabbit-hole cloud: native keep arm " + r + " for " + k.ToString("X16"); } }
             return null;
         }
 

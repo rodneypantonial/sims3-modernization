@@ -18,7 +18,7 @@ function run(src: string, tag: string): boolean {
   const c = join(OUT, `rhcloud-core${tag}.cs`), exe = join(OUT, `rhcloud-test${tag}.exe`);
   writeFileSync(c, src);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
-    join(import.meta.dirname, 'RhCloudTest.cs'), c, join(SRC, 'CloudedCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
+    join(import.meta.dirname, 'RhCloudTest.cs'), c, join(SRC, 'CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
   try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
 }
 
@@ -59,6 +59,9 @@ function shape(): [string, boolean][] {
     ['drop left check counts live kept objects', /CloudedRhCloudCore\.Left\(CloudedIc\.LotCount\(lo, hi\), s\.RkKept \? CloudedIc\.KeptOn\(id\) : 0\)/.test(rc)],
     ['identity walk: kept objects are no holders', /if \(on && RkKeptRef\(g, cl\)\) on = false;/.test(ci)],
     ['native: page row carries CL_KEEPS only when armed for this lot', /row\.flags = ClPageRowFlags\(keeps\)/.test(cl) && /const bool keeps = g_clOutKeep != 0 && g_clOutKeep == g_clOut\.id;/.test(cl) && /g_clOutKeep = 0;  \/\/ docs\/1003: an arm belongs to one cycle/.test(cl)],
+    ['counters 9236-9243 (registry fixes-9236) inside kCounterSlots', /kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkErrors = 9243;/.test(rh)
+      && /c\[kRkArmed\]\+\+;/.test(rh) && /\[kRkArmFailed\]\+\+;/.test(rh)
+      && Number((readFileSync(join(SRC, 'Fixes.cs'), 'utf8').match(/const int kCounterSlots = (\d+);/) ?? [])[1]) > 9243],
     ['no save path of ours (no mod data in the .sims3)', !/SaveGame|Persistable|ISaveable/.test(core)],
   ];
 }
