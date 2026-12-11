@@ -64,7 +64,6 @@ static inline int ClCarryRes(const u8* pkg, size_t n, DWORD type, ClU64 inst, u8
     return ClCarryUnpack(pkg + loc[0], sz, loc, out, cap);
 }
 
-static ClU64 ClCarryRd64(const u8* p) { return (DWORD)ClCarryRd(p) | (ClU64)(DWORD)ClCarryRd(p + 4) << 32; }
 enum { CL_CARRY_SCRIPT_TYPE = 0x23177498 };  // the script component's type id (V-827-5)
 // every component type seen in real lot records (docs/51 V-827-11); an object with any other type is not recognised: the lot is refused
 static const DWORD kClCarryTypes[16] = {0x54cb7ebb, 0x2954e734, 0xee17c6ad, CL_CARRY_SCRIPT_TYPE, 0x1a8feb14, 0x2ef1e401, 0xda6c50fd, 0x50b3d17c,
@@ -194,6 +193,7 @@ static int ClCarryWritePlan(bool marked, bool prepared, bool emitOk, int patchRc
     if (!marked || !prepared) return 1;
     return emitOk && patchRc == 0 ? 0 : 2;
 }
+#ifndef CL_CARRY_PURE  // carry-records.cpp (tools/carry-records.ts) compiles only the pure part above
 // MonoMethod name (Mono 2.x layout: u16 flags, u16 iflags, u32 token, klass, signature, name at +0x10) equals want
 static bool ClCarryMethodIs(DWORD m, const char* want) {
     if (!m || !Readable((const void*)(uintptr_t)m, 0x14)) return false;
@@ -409,3 +409,4 @@ static int ClCarryImpl(int op, ClU64 id) {
     return -1;
 }
 static int __cdecl ClIcCarry(int op, DWORD lo, DWORD hi) { return ClCarryImpl(op, lo | (ClU64)hi << 32); }
+#endif  // CL_CARRY_PURE

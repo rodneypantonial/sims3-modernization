@@ -1,51 +1,96 @@
 // TestClCarry (docs/1001 [Clouded] CarrySave pure part, clouded-carry.inl). Included by clouded-test.h.
 static void TcPut(u8* r, int o, int v) { ClCarryWr(r + o, v); }
 static void TcPut64(u8* r, int o, ClU64 v) { ClCarryWr(r + o, (int)(DWORD)v), ClCarryWr(r + o + 4, (int)(DWORD)(v >> 32)); }
-// one object: u64 id, u32 0xA, filler, script chain (6, len, len bytes, u8, script idx, stack idx), filler; returns the end
-static int TcObj(u8* r, int o, ClU64 id, int fill, int len, int idx, int stack) {
-    TcPut64(r, o, id), TcPut(r, o + 8, 0xA), o += 12;
-    memset(r + o, 0x11, fill), o += fill;
-    TcPut(r, o, 6), TcPut(r, o + 4, len), memset(r + o + 8, 0x22, len), r[o + 8 + len] = 1, o += 9 + len;
-    TcPut(r, o, idx), TcPut(r, o + 4, stack), o += 8;
+// a lot record in the layout of real saves (docs/51 V-827-11). One object: header {id, 0xA, nComp types, 3 u16}, filler, script part
+// {6, len, class name, u8, script idx, stack idx} when name != NULL, filler; returns the end
+static const DWORD kTcPlain = 0x54cb7ebb;  // a known component type that is not the script
+static int TcObj(u8* r, int o, ClU64 id, const char* name, int idx, int stack, bool script = true) {
+    TcPut64(r, o, id), TcPut(r, o + 8, 0xA), TcPut(r, o + 12, 2), TcPut(r, o + 16, (int)kTcPlain), TcPut(r, o + 20, script ? CL_CARRY_SCRIPT_TYPE : (int)0xc602cd31);
+    memset(r + o + 24, 0, 6), o += 30;
+    memset(r + o, 0x11, 3), o += 3;
+    if (name) {
+        const int len = (int)strlen(name);
+        TcPut(r, o, 6), TcPut(r, o + 4, len), memcpy(r + o + 8, name, len), r[o + 8 + len] = 1, o += 9 + len;
+        TcPut(r, o, idx), TcPut(r, o + 4, stack), o += 8;
+    }
     memset(r + o, 0x33, 5);
     return o + 5;
 }
+// head with one key in the first table: group index at 52, section span at 56, count at 60, objects from 64
+enum { TC_GROUP = 4 + 4 + 8 + 12 + 4 + 16 + 8, TC_OBJS = TC_GROUP + 12 };
+static int TcHead(u8* r, int group) {
+    memset(r, 0x44, TC_OBJS);
+    TcPut(r, 0, 20), TcPut(r, 4, 1), TcPut(r, 12, 1), TcPut(r, 28, 0);
+    TcPut(r, TC_GROUP - 8, 0), TcPut(r, TC_GROUP - 4, 0), TcPut(r, TC_GROUP, group);
+    return TC_OBJS;
+}
+static DWORD TcTail(u8* r, int e, int count) {  // span, count, two shared sections; the record's size
+    TcPut(r, TC_GROUP + 4, e - (TC_GROUP + 8)), TcPut(r, TC_GROUP + 8, count);
+    TcPut(r, e, 0x00020101), TcPut(r, e + 4, 0x77), TcPut(r, e + 8, 3), memset(r + e + 12, 0x66, 3), TcPut(r, e + 15, 0x78), TcPut(r, e + 19, 0);
+    return (DWORD)e + 23;
+}
 static void TestClCarryBuild() {
-    static u8 rec[512], keep[512];
+    static u8 rec[1024], keep[1024];
     static ClCarryTab t;
-    ClU64 tid[4];
-    const ClU64 ids[2] = {0x1111222233334444ull, 0x5555666677778888ull};
-    memset(rec, 0x44, sizeof rec);
-    TcPut(rec, 0, 0x14);
-    // header filler 0..39, group index at 40, section size at 44, count at 48, objects from 52
-    TcPut(rec, 40, 9), TcPut(rec, 48, 2);
-    int e = TcObj(rec, 52, ids[1], 12, 10, 4, -1);   // record order need not follow id order
-    e = TcObj(rec, e, ids[0], 3, 0, 5, -1);
-    TcPut(rec, 44, e - 48);
-    const DWORD size = (DWORD)e + 20;
-    assert(ClCarryBuild(rec, size, ids, 2, &t, tid) == 0 && t.n == 2 && t.groupOff == 40);
-    assert(tid[0] == ids[1] && tid[1] == ids[0] && ClCarryRd(rec + t.off[0]) == 4 && ClCarryRd(rec + t.off[1]) == 5);
-    assert(ClCarryRd(rec + t.off[0] + 4) == -1);
-    {   // built table feeds the patch: old 4 -> 40, 5 -> 50, group 9 -> 70
+    int e = TcHead(rec, 9);
+    const int o1 = e;
+    e = TcObj(rec, e, 0x5555666677778888ull, "Sims3.A", 4, 2);
+    const int o2 = e;
+    e = TcObj(rec, e, 0x1111222233334444ull, NULL, 0, 0, false);  // no script component: no script part, no entry
+    const int o3 = e;
+    e = TcObj(rec, e, 0x1111222233335555ull, "", -1, -1);         // its script was gone at the save: both -1, no entry
+    const int o4 = e;
+    e = TcObj(rec, e, 0x1111222233336666ull, "Sims3.B+C`1", 5, 7);
+    const DWORD size = TcTail(rec, e, 4);
+    memcpy(keep, rec, sizeof rec);
+    assert(ClCarryBuild(rec, size, &t) == 0 && t.n == 2 && t.groupOff == TC_GROUP && ClCarryRd(rec + t.groupOff) == 9);
+    assert(ClCarryRd(rec + t.off[0]) == 4 && ClCarryRd(rec + t.off[0] + 4) == 2 && ClCarryRd(rec + t.off[1]) == 5 && ClCarryRd(rec + t.off[1] + 4) == 7);
+    assert(t.nameLen[0] == 7 && t.nameLen[1] == 11 && ClCarryNameHash(rec, &t, 0) != ClCarryNameHash(rec, &t, 1));
+    {   // FNV-1a of "a" is a published value; managed (CloudedCarryCore.NameHash) tests the same one
+        static ClCarryTab ta;
+        u8 one[3] = {'a', 0, 0};
+        ta.off[0] = 2, ta.nameLen[0] = 1, ta.n = 1;
+        assert((DWORD)ClCarryNameHash(one, &ta, 0) == 0xE40C292Cu);
+    }
+    {   // built table feeds the patch; the -1 object keeps its -1s; both stack fields get the shared entry
         const int o[2] = {4, 5}, nw[2] = {40, 50};
-        memcpy(keep, rec, sizeof rec);
-        assert(ClCarryPatch(rec, size, &t, 70, o, nw, 2) == 0 && ClCarryRd(rec + 40) == 70 && ClCarryRd(rec + t.off[0]) == 40 && ClCarryRd(rec + t.off[1]) == 50);
+        assert(ClCarryPatch(rec, size, &t, 70, 3, o, nw, 2) == 0 && ClCarryRd(rec + TC_GROUP) == 70);
+        assert(ClCarryRd(rec + t.off[0]) == 40 && ClCarryRd(rec + t.off[1]) == 50 && ClCarryRd(rec + t.off[0] + 4) == 3 && ClCarryRd(rec + t.off[1] + 4) == 3);
+        int diff = 0;
+        for (DWORD i = 0; i < size; i++) diff += rec[i] != keep[i];
+        assert(diff == 1 + 4);  // one byte in each changed field: group, two scripts, two stacks
+        assert(!memcmp(rec + o3, keep + o3, o4 - o3));
         memcpy(rec, keep, sizeof rec);
     }
-    assert(ClCarryBuild(rec, size, ids, 1, &t, tid) == -2);                    // count field 2 != 1 held: no section
-    const ClU64 bad[2] = {ids[1], ids[0]};
-    assert(ClCarryBuild(rec, size, bad, 2, &t, tid) == -1);                    // ids not ascending
-    TcPut(rec, 44, e - 48 - 30);                                               // section ends inside object 2
-    assert(ClCarryBuild(rec, size, ids, 2, &t, tid) == -3);
-    TcPut(rec, 44, e - 48);
-    memcpy(keep, rec, sizeof rec);
-    TcPut(rec, 52 + 12, 6), TcPut(rec, 52 + 16, 0);                            // a second chain inside object 1's filler
-    assert(ClCarryBuild(rec, size, ids, 2, &t, tid) == -4);
-    memcpy(rec, keep, sizeof rec);
-    TcPut(rec, 52 + 12 + 12, 7);                                             // object 1's chain broken: none left
-    assert(ClCarryBuild(rec, size, ids, 2, &t, tid) == -4);
-    memcpy(rec, keep, sizeof rec);
-    assert(ClCarryBuild(rec, 23, ids, 2, &t, tid) == -1 && ClCarryBuild(NULL, size, ids, 2, &t, tid) == -1);
+#define TC_BAD(edit, rc) (edit, assert(ClCarryBuild(rec, size, &t) == (rc)), memcpy(rec, keep, sizeof rec))
+    TC_BAD(TcPut(rec, TC_GROUP + 8, 3), -3), TC_BAD(TcPut(rec, TC_GROUP + 8, 5), -3);       // count and headers differ
+    TC_BAD(TcPut(rec, o2 + 8, 0xB), -3);                                                       // a header not recognised
+    TC_BAD(TcPut(rec, o2 + 16, 0x12345678), -3);                                               // a component type never seen
+    TC_BAD(TcPut(rec, o1 + 8, 0xB), -3);                                                       // the first object does not start the section
+    TC_BAD(TcPut(rec, o2 + 12, 17), -3), TC_BAD(TcPut(rec, o2 + 12, 0), -3);
+    TC_BAD(TcPut(rec, o1 + 33, 7), -4);                                                        // script component, its script part missing
+    TC_BAD(TcPut(rec, o1 + 16, CL_CARRY_SCRIPT_TYPE), -4);                                     // script type twice
+    TC_BAD((TcPut(rec, o1 + 33 + 24, 6), TcPut(rec, o4 + 8, 0xA)), 0);                         // a lone 6 in the filler is no script part
+    TC_BAD(rec[o1 + 33 + 8] = ' ', -4);                                                        // class name not printable
+    TC_BAD(TcPut(rec, o3 + 33 + 9, 8), -4);                                                    // empty name with an index: not recognised
+    TC_BAD(TcPut(rec, 0, 19), -2), TC_BAD(TcPut(rec, 4, 0x7FFFFFFF), -2), TC_BAD(TcPut(rec, 12, -1), -2);
+    TC_BAD(TcPut(rec, TC_GROUP - 8, 1), -2), TC_BAD(TcPut(rec, TC_GROUP - 4, 1), -2);          // an embedded script stream
+    TC_BAD(TcPut(rec, TC_GROUP + 4, 0x7FFFFFFF), -2), TC_BAD(TcPut(rec, TC_GROUP + 4, 3), -2);
+    TC_BAD(rec[e] = 2, -5), TC_BAD(TcPut(rec, e + 8, 4), -5), TC_BAD(rec[e + 2] = 3, -5), TC_BAD(rec[e + 2] = 1, -5);
+#undef TC_BAD
+    assert(ClCarryBuild(rec, size - 1, &t) == -5 && ClCarryBuild(rec, size + 1, &t) == -5 && ClCarryBuild(rec, 7, &t) == -2);
+    assert(ClCarryBuild(NULL, size, &t) == -1 && ClCarryBuild(rec, size, NULL) == -1);
+    {   // two script parts in one scripted object: refused
+        static u8 r2[512];
+        int x = TcHead(r2, 1);
+        x = TcObj(r2, x, 1, "Sims3.A", 4, 2);
+        x -= 5, TcPut(r2, x, 6), TcPut(r2, x + 4, 1), r2[x + 8] = 'A', r2[x + 9] = 1, TcPut(r2, x + 10, 5), TcPut(r2, x + 14, 1), x += 18;
+        assert(ClCarryBuild(r2, TcTail(r2, x, 1), &t) == -4);
+        x = TcHead(r2, 1);
+        assert(ClCarryBuild(r2, TcTail(r2, x, 0), &t) == -6);                                  // no objects
+        x = TcObj(r2, x, 1, NULL, 0, 0, false);
+        assert(ClCarryBuild(r2, TcTail(r2, x, 1), &t) == -6);                                  // nothing scripted
+    }
     // key table: handles out of order map back by handle; twice / out of range refused
     static u8 kt[128];
     static DWORD keys[16];
@@ -78,42 +123,7 @@ static void TestClCarryBuild() {
     q[8] = 0x10005, assert(ClCarryRes(pk, 156, CL_T_OBJECTS, 0x31, outb, 16) == -3);   // unknown packing
     q[8] = 0x1FFFF, assert(ClCarryRes(pk, 156, CL_T_OBJECTS, 0x31, outb, 16) == -3);   // RefPack flag on plain bytes
 }
-// a record with real object headers (V-827-5): u64 id, 0xA, nComp, type ids, 3 u16 handles, then the bodies (script chain inside)
-static int TcObjH(u8* r, int o, ClU64 id, int idx, bool script = true) {
-    TcPut64(r, o, id), TcPut(r, o + 8, 0xA), TcPut(r, o + 12, 2), TcPut(r, o + 16, 0x11111111), TcPut(r, o + 20, script ? 0x23177498 : 0x22222222);
-    memset(r + o + 24, 0, 6), o += 30;
-    memset(r + o, 0x11, 3), o += 3;
-    TcPut(r, o, 6), TcPut(r, o + 4, 4), memset(r + o + 8, 0x22, 4), r[o + 12] = 1, o += 13;
-    TcPut(r, o, idx), TcPut(r, o + 4, -1);
-    return o + 8;
-}
 static void TestClCarryWriter() {
-    static u8 rec[400];
-    static ClU64 ids[8], tid[8];
-    static ClCarryTab t;
-    const ClU64 A = 0x00000077000000AAull, B = 0x0000007700000055ull;
-    memset(rec, 0x44, sizeof rec), TcPut(rec, 0, 0x14);
-    int e = TcObjH(rec, 60, A, 300);
-    e = TcObjH(rec, e, B, 301);
-    TcPut(rec, 48, 0), TcPut(rec, 52, e - 56), TcPut(rec, 56, 2);  // group index 0 at 48, section size at 52, count at 56, objects from 60
-    assert(ClCarryIds(rec, e + 8, ids, 8) == 2 && ids[0] == B && ids[1] == A);          // ascending
-    assert(ClCarryBuild(rec, e + 8, ids, 2, &t, tid) == 0 && t.groupOff == 48 && tid[0] == A && ClCarryRd(rec + t.off[0]) == 300 && ClCarryRd(rec + t.off[1]) == 301);
-    assert(ClCarryIds(rec, e + 8, ids, 1) == -3 && ClCarryIds(NULL, 99, ids, 8) == -1 && ClCarryIds(rec, 23, ids, 8) == -1 && ClCarryIds(rec, e + 8, ids, 0) == -1);
-    TcPut(rec, 56, 3), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);   // count says 3, two headers
-    TcPut(rec, 56, 1), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);   // a third (header-looking) run: refused
-    TcPut(rec, 56, 0), assert(ClCarryIds(rec, e + 8, ids, 8) == -2);   // count 0: no section
-    TcPut(rec, 56, 2), TcPut(rec, 52, e - 56 + 400), assert(ClCarryIds(rec, e + 8, ids, 8) == -2);  // section past the end
-    TcPut(rec, 52, e - 56);
-    {   // the second object without the script type, or nComp out of range: no header there
-        u8 keep[400];
-        memcpy(keep, rec, sizeof keep);
-        TcPut(rec, 60 + 54 + 20, 0x22222222), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);
-        memcpy(rec, keep, sizeof keep), TcPut(rec, 60 + 54 + 12, 65), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);
-        memcpy(rec, keep, sizeof keep), TcPut(rec, 60 + 54 + 20, 0x23177498), TcPut(rec, 60 + 54 + 16, 0x23177498), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);  // script type twice
-        memcpy(rec, keep, sizeof keep), TcPut(rec, 60 + 54 + 12, 1), TcPut(rec, 60 + 54 + 16, 0x23177498), assert(ClCarryIds(rec, e + 8, ids, 8) == 2);           // nComp 1 is a header
-        memcpy(rec, keep, sizeof keep), TcPut64(rec, 60 + 54, A), assert(ClCarryIds(rec, e + 8, ids, 8) == -4);                                                  // an id twice
-        memcpy(rec, keep, sizeof keep);
-    }
     // the thunk's plan: not marked or not prepared = EA's write; a failure after the pick = EA's write and the save marked failed
     assert(ClCarryWritePlan(false, true, true, 0) == 1 && ClCarryWritePlan(true, false, true, 0) == 1 && ClCarryWritePlan(true, true, true, 0) == 0);
     assert(ClCarryWritePlan(true, true, false, 0) == 2 && ClCarryWritePlan(true, true, true, -5) == 2 && ClCarryWritePlan(false, false, false, -1) == 1);
@@ -122,6 +132,7 @@ static void TestClCarryWriter() {
         int idx[4] = {300, -1, 0, 0};
         memset(&c, 0, sizeof c), c.tab.n = 2, c.oldIdx = idx, c.newIdx = idx + 2, c.oldGroup = 7, c.newGroup = -1;
         assert(ClCarryOld(&c, 0, false) == 300 && ClCarryOld(&c, 1, false) == -1 && ClCarryOld(&c, 2, false) == CL_CARRY_END && ClCarryOld(&c, -1, false) == CL_CARRY_END);
+        c.newStack = -1, assert(ClCarrySetNew(&c, 0x7FFFFFFE, 4) == 1 && c.newStack == 4 && ClCarryStack(NULL, 0) == CL_CARRY_END && ClCarryStack(&c, 2) == CL_CARRY_END && ClCarryClass(&c, -1) == 0);
         assert(ClCarryOld(&c, 5, true) == 7 && ClCarryOld(NULL, 0, false) == CL_CARRY_END);
         assert(ClCarrySetNew(&c, 1, 0) == 1 && idx[3] == 0 && ClCarrySetNew(&c, 0x7FFFFFFF, 0) == 1 && c.newGroup == 0);
         assert(ClCarrySetNew(&c, 2, 5) == 0 && ClCarrySetNew(&c, 0, -1) == 0 && ClCarrySetNew(NULL, 0, 1) == 0 && idx[2] == 0);
@@ -210,11 +221,11 @@ static void TestClCarry() {
         static ClCarryTab t0;
         u8 r[8] = {1, 0, 0, 0, 0, 0, 0, 0};
         t0.groupOff = 0, t0.n = 0;
-        assert(ClCarryPatch(r, 8, &t0, 0, NULL, NULL, 0) == 0 && ClCarryRd(r) == 0);
-        u8 r2[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF};  // group 0; object script index 0, stack -1
+        assert(ClCarryPatch(r, 8, &t0, 0, 0, NULL, NULL, 0) == 0 && ClCarryRd(r) == 0);
+        u8 r2[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};  // group 0; object script index 0, stack 0
         const int o0[1] = {0}, n0[1] = {5};
         t0.n = 1, t0.off[0] = 4;
-        assert(ClCarryPatch(r2, 12, &t0, 0, o0, n0, 1) == 0 && ClCarryRd(r2 + 4) == 5);  // old script index 0 is patched too
+        assert(ClCarryPatch(r2, 12, &t0, 0, 6, o0, n0, 1) == 0 && ClCarryRd(r2 + 8) == 6 && ClCarryRd(r2 + 4) == 5);  // old script index 0 is patched too
         t0.n = 0;
     }
     static ClCarryTab t;
@@ -223,32 +234,36 @@ static void TestClCarry() {
     memset(rec, 0xAB, sizeof rec);
     t.groupOff = 4, t.n = 3, t.off[0] = 16, t.off[1] = 30, t.off[2] = 50;
     TcPut(rec, 4, 33);
-    TcPut(rec, 16, 9), TcPut(rec, 20, -1), TcPut(rec, 30, 7), TcPut(rec, 34, -1), TcPut(rec, 50, -1), TcPut(rec, 54, -1);
+    TcPut(rec, 16, 9), TcPut(rec, 20, 1), TcPut(rec, 30, 7), TcPut(rec, 34, 2), TcPut(rec, 50, 12), TcPut(rec, 54, 0);
     memcpy(keep, rec, sizeof rec);
-    assert(ClCarryPatch(rec, sizeof rec, &t, 77, oldI, newI, 3) == 0);
-    assert(ClCarryRd(rec + 4) == 77 && ClCarryRd(rec + 16) == 102 && ClCarryRd(rec + 30) == 101);
-    assert(ClCarryRd(rec + 50) == -1);                                  // no script object: stays -1
-    assert(ClCarryRd(rec + 20) == -1 && ClCarryRd(rec + 34) == -1);     // stack indexes unchanged
+    assert(ClCarryPatch(rec, sizeof rec, &t, 77, 55, oldI, newI, 3) == 0);
+    assert(ClCarryRd(rec + 4) == 77 && ClCarryRd(rec + 16) == 102 && ClCarryRd(rec + 30) == 101 && ClCarryRd(rec + 50) == 103);
+    assert(ClCarryRd(rec + 20) == 55 && ClCarryRd(rec + 34) == 55 && ClCarryRd(rec + 54) == 55);  // every stack index = the shared entry
     for (int i = 0; i < 64; i++) if (i < 4 || (i >= 8 && i < 16) || (i >= 24 && i < 30) || (i >= 38 && i < 50) || i >= 58) assert(rec[i] == keep[i]);  // nothing else moves
     // refusals leave the record untouched
-    memcpy(rec, keep, sizeof rec), TcPut(rec, 34, 5), memcpy(keep, rec, sizeof rec);
-    assert(ClCarryPatch(rec, sizeof rec, &t, 77, oldI, newI, 3) == -4 && !memcmp(rec, keep, sizeof rec));  // a task stack: page in
-    TcPut(rec, 34, -1), memcpy(keep, rec, sizeof rec);
+    for (int at = 30; at <= 34; at += 4) {  // a script or stack index below 0
+        memcpy(rec, keep, sizeof rec), TcPut(rec, at, -1);
+        u8 was[64];
+        memcpy(was, rec, sizeof was);
+        assert(ClCarryPatch(rec, sizeof rec, &t, 77, 55, oldI, newI, 3) == -4 && !memcmp(rec, was, sizeof rec));
+    }
+    memcpy(rec, keep, sizeof rec);
+    assert(ClCarryPatch(rec, sizeof rec, &t, 77, -1, oldI, newI, 3) == -7 && !memcmp(rec, keep, sizeof rec));  // no "not sleeping" entry
     TcPut(rec, 16, 12), memcpy(keep, rec, sizeof rec);
-    assert(ClCarryPatch(rec, sizeof rec, &t, 77, oldI, newI, 2) == -5 && !memcmp(rec, keep, sizeof rec));  // an old index not re-emitted
-    assert(ClCarryPatch(rec, sizeof rec, &t, -1, oldI, newI, 3) == -6 && !memcmp(rec, keep, sizeof rec));  // no new group index
-    assert(ClCarryPatch(rec, 57, &t, 77, oldI, newI, 3) == -2 && !memcmp(rec, keep, sizeof rec));          // last pair past the end
-    assert(ClCarryPatch(rec, 58, &t, 77, oldI, newI, 3) == 0);                                              // exactly fits
+    assert(ClCarryPatch(rec, sizeof rec, &t, 77, 55, oldI, newI, 2) == -5 && !memcmp(rec, keep, sizeof rec));  // an old index not re-emitted
+    assert(ClCarryPatch(rec, sizeof rec, &t, -1, 55, oldI, newI, 3) == -6 && !memcmp(rec, keep, sizeof rec));  // no new group index
+    assert(ClCarryPatch(rec, 57, &t, 77, 55, oldI, newI, 3) == -2 && !memcmp(rec, keep, sizeof rec));          // last pair past the end
+    assert(ClCarryPatch(rec, 58, &t, 77, 55, oldI, newI, 3) == 0);                                              // exactly fits
     memcpy(rec, keep, sizeof rec), t.off[1] = 20;
-    assert(ClCarryPatch(rec, sizeof rec, &t, 77, oldI, newI, 3) == -3 && !memcmp(rec, keep, sizeof rec));  // pairs overlap
+    assert(ClCarryPatch(rec, sizeof rec, &t, 77, 55, oldI, newI, 3) == -3 && !memcmp(rec, keep, sizeof rec));  // pairs overlap
     t.off[1] = 30, t.off[0] = 2;
-    assert(ClCarryPatch(rec, sizeof rec, &t, 77, oldI, newI, 3) == -3);                                     // overlaps the group field
+    assert(ClCarryPatch(rec, sizeof rec, &t, 77, 55, oldI, newI, 3) == -3);                                     // overlaps the group field
     t.off[0] = 16, t.groupOff = 61;
-    assert(ClCarryPatch(rec, sizeof rec, &t, 77, oldI, newI, 3) == -2);                                     // group past the end
+    assert(ClCarryPatch(rec, sizeof rec, &t, 77, 55, oldI, newI, 3) == -2);                                     // group past the end
     t.groupOff = 4, t.n = CL_CARRY_MAXOBJ + 1;
-    assert(ClCarryPatch(rec, sizeof rec, &t, 77, oldI, newI, 3) == -1 && ClCarryPatch(NULL, 64, &t, 77, oldI, newI, 3) == -1);
+    assert(ClCarryPatch(rec, sizeof rec, &t, 77, 55, oldI, newI, 3) == -1 && ClCarryPatch(NULL, 64, &t, 77, 55, oldI, newI, 3) == -1);
     t.n = 0;
-    assert(ClCarryPatch(rec, sizeof rec, &t, 5, oldI, newI, 0) == 0 && ClCarryRd(rec + 4) == 5);           // a lot with no script objects
+    assert(ClCarryPatch(rec, sizeof rec, &t, 5, 55, oldI, newI, 0) == 0 && ClCarryRd(rec + 4) == 5);           // a lot with no script objects
     assert(ClCarryFind(oldI, newI, 3, 12) == 103 && ClCarryFind(oldI, newI, 3, 8) == -1);
     assert(ClCarryRowT0(true, 0x1234) == 0x1234 && ClCarryRowT0(false, 0x1234) == 0);
     {   // the defer row's t0 column: written only for a carried row, read back exact; a row without it reads 0 (the load's clock)
