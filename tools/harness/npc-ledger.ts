@@ -13,6 +13,11 @@
 //                                     save in the same step; both kinds go in the ledger as held; none of either = FAIL
 //   {action:"timed-save", save} / {action:"fade", fade}   one half of it: save_ms, or NPCs faded out (the cost job);
 //                                     timed-save also reads the address space every 200 ms: mem = before / lowest during / after the save
+//   {action:"items-base", name, min}  items per NPC household by type (agent npc_items), only households with no Sim in the world now:
+//                                     the items of a Sim that is there come and go with its starter set. Fewer than min (default 5) with items = FAIL
+//   {action:"items-check", name}      the same count later (after a load and a fade): any type lower = lost, higher = doubled or a starter set
+//                                     gained, household gone = lost; under half of the base households comparable = FAIL (hollow)
+//   {action:"items-live", name, min}  at least min NPCs are in the world now, with items on them (the save that can show the starter-set growth)
 // Needs are only reported (a held Sim's needs move as it lives on).
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -79,6 +84,32 @@ export function memLine(m: Mem[]): string {
 }
 const readMem = async (): Promise<Mem | null> => fetch('http://127.0.0.1:47891/memory', { signal: AbortSignal.timeout(8000) }).then(r => r.json() as Promise<any>).then(m => ({ freeMB: m.freeMB, largestFreeMB: m.largestFreeMB })).catch(() => null);
 
+export type Items = { id: string | number; name: string; live: number; sim_items: number; in_use: number; items: Record<string, number> };
+const total = (r: Items) => Object.values(r.items).reduce((a, b) => a + b, 0);
+// the households a count can be judged on: none of their Sims in the world
+export function itemsBase(rows: Items[], min: number): { base: Items[]; why: string } {
+  const base = rows.filter(r => r.live === 0), n = base.filter(r => total(r) > 0).length;
+  return { base, why: n < Math.max(1, min) ? `FAIL: hollow: ${n} household(s) with items and no Sim in the world, want ${Math.max(1, min)}` : '' };
+}
+export function itemsCheck(base: Items[], rows: Items[]): { fails: string[]; compared: number } {
+  const now = new Map(rows.map(r => [String(r.id), r])), fails: string[] = [], gained: Record<string, number> = {};
+  let compared = 0;
+  for (const b of base) {
+    const a = now.get(String(b.id));
+    if (!a) { if (total(b) > 0) fails.push(`${b.name}: household gone with ${total(b)} item(s)`); continue; }
+    if (a.live) continue;
+    compared++;
+    for (const t of new Set([...Object.keys(b.items), ...Object.keys(a.items)])) {
+      const n0 = b.items[t] ?? 0, n = a.items[t] ?? 0, short = t.split('.').pop()!;
+      if (n < n0) fails.push(`${b.name}: lost ${n0 - n} ${short} (${n0} -> ${n})`);
+      if (n > n0) { fails.push(`${b.name}: ${n - n0} more ${short} (${n0} -> ${n})`); gained[short] = (gained[short] ?? 0) + n - n0; }
+    }
+  }
+  if (Object.keys(gained).length) fails.unshift(`gained: ${Object.entries(gained).map(([t, n]) => `${t} +${n}`).join(', ')}`);
+  if (!base.length || compared * 2 < base.length) fails.unshift(`hollow: ${compared} of ${base.length} household(s) without a Sim to compare`);
+  return { fails, compared };
+}
+
 type Ag = (cmd: string, args?: any) => Promise<any>;
 async function desimSave(ag: Ag, a: any, everyMs = 2000): Promise<any> {
   let r = await ag('desim_save', { fade: a.fade ?? 0, doom: a.doom ?? 0, ...(a.save ? { name: a.save } : {}) });
@@ -89,11 +120,11 @@ async function desimSave(ag: Ag, a: any, everyMs = 2000): Promise<any> {
   }
   return r.result;
 }
-async function readRows(ag: Ag): Promise<Row[]> {
-  const rows: Row[] = [];
+async function readRows<T = Row>(ag: Ag, cmd = 'npc_records'): Promise<T[]> {
+  const rows: T[] = [];
   for (;;) {
-    const a = await ag('npc_records', { from: rows.length, count: 25 });
-    if (!a?.ok) throw new Error(`npc_records: ${a?.error}`);
+    const a = await ag(cmd, { from: rows.length, count: 25 });
+    if (!a?.ok) throw new Error(`${cmd}: ${a?.error}`);
     rows.push(...a.result.rows);
     if (!a.result.rows.length || rows.length >= a.result.total) return rows;
   }
@@ -119,7 +150,25 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
   try {
     if (!/^[\w-]+$/.test(args?.name ?? '')) throw new Error('npc_ledger needs a name');
     const f = join(dir, `${args.name}.json`);
-    if (args.action === 'clear') { rmSync(f, { force: true }); return { ok: true, result: 'cleared' }; }
+    const fi = join(dir, `${args.name}-items.json`);
+    if (args.action === 'clear') { rmSync(f, { force: true }); rmSync(fi, { force: true }); return { ok: true, result: 'cleared' }; }
+    if (['items-base', 'items-check', 'items-live'].includes(args.action)) {
+      const rows = await readRows<Items>(ag, 'npc_items'), live = rows.reduce((a, r) => a + r.live, 0), of = (x: Items[]) => `${x.length} household(s), ${x.reduce((a, r) => a + total(r), 0)} item(s)`;
+      if (args.action === 'items-live') {
+        const n = rows.reduce((a, r) => a + r.sim_items, 0), min = Math.max(1, args.min ?? 1);
+        return live < min || !n ? { ok: false, error: `FAIL: hollow: ${live} NPC(s) in the world with ${n} item(s) on them, want ${min}` } : { ok: true, result: `items-live: ${live} NPCs in the world, ${n} items on them` };
+      }
+      if (args.action === 'items-base') {
+        const { base, why } = itemsBase(rows, args.min ?? 5);
+        if (why) return { ok: false, error: why };
+        mkdirSync(dirname(fi), { recursive: true });
+        writeFileSync(fi, JSON.stringify(base));
+        return { ok: true, result: `items-base: ${of(base)}, ${rows.length - base.length} household(s) with a Sim in the world left out` };
+      }
+      if (!existsSync(fi)) throw new Error(`hollow: no item count ${args.name} (the job that makes the save did not get that far)`);
+      const base: Items[] = JSON.parse(readFileSync(fi, 'utf8')), { fails, compared } = itemsCheck(base, rows);
+      return fails.length ? { ok: false, error: `FAIL: ${fails.length} item difference(s): ${fails.join('; ')}`.slice(0, 3000) } : { ok: true, result: `items-check: same, ${compared} of ${base.length} household(s) compared; base ${of(base)}` };
+    }
     if (args.who) {
       const rows = await readRows(ag), e = whoFails(rows, args.action === 'who' ? args : { who: args.who });
       if (e.length || !args.who.length) return { ok: false, error: e.join('; ') || 'hollow: nobody named' };
@@ -204,6 +253,38 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'u.json'), 'utf8')).held, ['a'], 'a faded NPC still has a Sim at the save and is judged as held');
     for (const [o, re] of [[{ mid: 0 }, /no Sim mid-fade/], [{ doomed: 0, remade: 0 }, /no Sim destroyed/], [{ remade: 0 }, /1 destroyed Sim\(s\) not remade/], [{ saved: false }, /did not save/], [{ error: 'X' }, /FAIL: X/], [{ ids: ['q'] }, /no resident/]] as [any, RegExp][]) assert.match((await fs(o)).error!, re);
     assert.equal(fadeFails({ doomed: 0, remade: 0, mid: 0, saved: true }, { fade: 0, doom: 0, save: 'x' }), '');
+    rmSync(dir, { recursive: true, force: true });
+  }
+  { // items: the round job's count
+    const I = (id: string, items: Record<string, number>, x: Partial<Items> = {}): Items => ({ id, name: id, live: 0, sim_items: 0, in_use: 0, items, ...x });
+    const base = [I('a', { 'S.Phone': 1, 'S.Book': 2 }), I('b', { 'S.Phone': 1 })], f = (rows: Items[], b = base) => itemsCheck(b, rows).fails;
+    assert.deepEqual(itemsCheck(base, base), { fails: [], compared: 2 });
+    assert.deepEqual(f([I('a', { 'S.Phone': 1, 'S.Book': 1 }), base[1]]), ['a: lost 1 Book (2 -> 1)']);
+    assert.deepEqual(f([I('a', { 'S.Phone': 1 }), base[1]]), ['a: lost 2 Book (2 -> 0)']);
+    assert.deepEqual(f([I('a', { 'S.Phone': 1, 'S.Book': 2, 'S.Guitar': 1 }), base[1]]), ['gained: Guitar +1', 'a: 1 more Guitar (0 -> 1)']);
+    assert.deepEqual(f([I('a', { 'S.Phone': 2, 'S.Book': 2 }), I('b', { 'S.Phone': 2 })]), ['gained: Phone +2', 'a: 1 more Phone (1 -> 2)', 'b: 1 more Phone (1 -> 2)'], 'the starter-set growth');
+    assert.deepEqual(f([I('a', { 'S.Phone': 1, 'S.Book': 3 }), I('b', {})]).length, 3, 'a swap with the same total is seen');
+    assert.deepEqual(f([base[0]]), ['b: household gone with 1 item(s)']);
+    assert.deepEqual(itemsCheck(base, [I('a', { 'S.Phone': 9 }, { live: 1 }), base[1]]), { fails: [], compared: 1 }, 'a household with a Sim in the world is not judged');
+    assert.match(f([I('a', {}, { live: 1 }), I('b', {}, { live: 2 })])[0], /hollow: 0 of 2/);
+    assert.match(f([], [])[0], /hollow/);
+    assert.match(itemsBase([I('a', { x: 1 }, { live: 1 }), I('b', {})], 1).why, /hollow: 0/);
+    assert.equal(itemsBase(base, 2).why, ''); assert.match(itemsBase(base, 3).why, /hollow: 2/); assert.deepEqual(itemsBase([base[0], I('c', { x: 1 }, { live: 1 })], 1).base, [base[0]]);
+    const { mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), dir = mkdtempSync(join(tmpdir(), 'npci-'));
+    let rows = base;
+    const st = (action: string, x = {}) => npcLedger({ action, name: 't', ...x }, async (c, a) => c === 'npc_items' ? { ok: true, result: { total: rows.length, rows: rows.slice(a.from, a.from + 1) } } : { ok: false, error: c }, dir);
+    assert.match((await st('items-check')).error!, /hollow: no item count/);
+    assert.match((await st('items-base')).error!, /hollow: 2/);
+    assert.match((await st('items-base', { min: 2 })).result, /^items-base: 2 household\(s\), 4 item\(s\), 0 /);
+    assert.match((await st('items-check')).result, /^items-check: same, 2 of 2/);
+    assert.match((await st('items-live')).error!, /hollow: 0 NPC/);
+    rows = [base[0], I('b', { 'S.Phone': 1 }, { live: 2, sim_items: 1 })];
+    assert.match((await st('items-live', { min: 3 })).error!, /hollow: 2 NPC.*want 3/); assert.match((await st('items-live', { min: 2 })).result, /^items-live: 2 NPCs/);
+    rows = [base[0], I('b', { 'S.Phone': 1 }, { live: 2 })];
+    assert.match((await st('items-live')).error!, /with 0 item/);
+    rows = [base[0], I('b', { 'S.Phone': 2 })];
+    assert.match((await st('items-check')).error!, /^FAIL: 2 item difference\(s\): gained: Phone \+1; b: 1 more Phone/);
+    await st('clear'); assert.match((await st('items-check')).error!, /no item count/);
     rmSync(dir, { recursive: true, force: true });
   }
   assert.deepEqual(check(led(), ok.slice(1)).length, 2, 'lost record: count and name');
