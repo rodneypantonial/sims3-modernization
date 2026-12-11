@@ -99,7 +99,7 @@ tools/selftest/caspropagateoutfits/run.ts
 tools/selftest/castintreset/run.ts
 tools/selftest/cleandefer/run.ts
 tools/selftest/cloudedhouseboats/run.ts
-tools/selftest/cloudedidentity/run.ts
+tools/selftest/cloudedidentity/run.ts SLOW
 tools/selftest/cloudedtimestatue/run.ts
 tools/selftest/cloudedworldtypes/run.ts
 tools/selftest/commodmapfast/run.ts
@@ -174,9 +174,9 @@ tools/selftest/reactoverlay/run.ts
 tools/selftest/readwalk/run.ts
 tools/selftest/replandefer/run.ts
 tools/selftest/rhexitshare/run.ts
-tools/selftest/rhhousehold/run.ts
-tools/selftest/rhlive/run.ts
-tools/selftest/rhquery/run.ts
+tools/selftest/rhhousehold/run.ts SLOW
+tools/selftest/rhlive/run.ts SLOW
+tools/selftest/rhquery/run.ts SLOW
 tools/selftest/routerelax/run.ts
 tools/selftest/savecleanup/run.ts
 tools/selftest/savercount/run.ts
@@ -205,7 +205,7 @@ tools/selftest/switchcache/run.ts
 tools/selftest/termlenguard/run.ts
 tools/selftest/trashoutsidefallback/run.ts
 tools/selftest/tripstage/run.ts
-tools/selftest/typecache/run.ts
+tools/selftest/typecache/run.ts SLOW
 tools/selftest/uniformbackup/run.ts
 tools/selftest/unseenboatwide/run.ts
 tools/selftest/unseenskip/run.ts

@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { armMaxHours, parseMaxHours } from '../selftest-lock.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
 type Row = { check: string; status: Status; detail: string[] };
@@ -158,7 +159,7 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
   // one git process for all queue texts (1200+ separate git show calls cost ~1 min)
   let qt: Map<string, string> | undefined;
   const qtext = () => qt ??= (() => {
-    const m = new Map<string, string>(); const buf = execFileSync('git', ['-C', root, 'cat-file', '--batch'], { input: allQ.map(q => `${branch}:${q}`).join('\n') + '\n', maxBuffer: 1 << 30, windowsHide: true }); let o = 0;
+    const m = new Map<string, string>(); const buf = execFileSync('git', ['-C', root, 'cat-file', '--batch'], { windowsHide: true, input: allQ.map(q => `${branch}:${q}`).join('\n') + '\n', maxBuffer: 1 << 30 }); let o = 0;
     for (const q of allQ) { const nl = buf.indexOf(10, o), n = +buf.toString('latin1', o, nl).split(' ')[2]; m.set(q, buf.toString('latin1', nl + 1, nl + 1 + n)); o = nl + 1 + n + 1; }
     return m;
   })();
@@ -248,8 +249,9 @@ function selfCheck() {
 
 // ---------------------------------------------------------------- main
 async function main() {
-  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
   if (v['self-check']) return selfCheck();
+  armMaxHours('gate-check', parseMaxHours(v['max-hours']));   // default 3 h wall clock, 0 = off
   const root = process.cwd();
   if (v['record-mutation']) {
     const p = v['record-mutation'], blob = git(root, 'hash-object', p).trim(), dir = join(mainRoot(root), 'probe-out', 'mutation');
@@ -258,7 +260,7 @@ async function main() {
     console.log(`mutation record for ${p} (${blob.slice(0, 10)}): killed ${v.killed ?? 0}, survived ${v.survived ?? 0}`);
     return;
   }
-  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
+  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] | --max-hours H (default 3, 0 = off) | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
   const base = v.base ?? 'master';
   const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
   await c.prefetch!(c.queuesToRun!());
