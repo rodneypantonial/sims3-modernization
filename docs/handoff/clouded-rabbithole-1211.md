@@ -105,3 +105,24 @@ CbKeptNote files them as spawns. Match jigs by class, not by id. Here: RkBegin a
 but `sRkKeep`, RkKeptRef and the native arm (RkArm, `ClKeptOn`) go by id: check them for a partial row that outlives a world load.
 Their planned fix (CloudedBorn.cs CbKeptNote, selftests identitykeep and epcensus) is theirs; expect a merge in CloudedBorn.cs.
 Details: docs/handoff/hbdock-doorjig-1211.md in the main checkout.
+
+## Agent 5 (2026-12-11): picks, identity, churn counter. START HERE; this replaces every "Next" list above
+- Normal play [verified in source]: the only non-harness re-cloud entries are ScStep (CloudedSaveAll.cs, after a game save) and Cb2FeedStep
+  (CloudedSecondMark.cs). Both name the lot and RcOut decides, so a rabbit-hole lot is accepted with RabbitHoleCloud=1. Nothing re-clouds a
+  lot that a must-load scan paged in until the next save: expect at most one out/in pair per save, not per shift.
+- Harness picks now use RcPickOk (RkBegin trims first): `recloud`, `recloud-npc`, `recloud-kind:rabbithole` accept such a lot when the
+  switch is on, refuse it off. RcMove's own check is unchanged (it only refuses more).
+- Kept jig that dies while the lot is out [verified in source, selftest]: ClKeptOn counts live ids only, the page-in runs, the dead jig's
+  page record is twinned and destroyed by EA's tail (never restored). The census line then says `differs` ([kRcInDiffer]), expected.
+- Native gaps found and fixed: stale kept ids of a lot (an earlier load or page-out) twinned objects that were really paged (role givers,
+  unslotted objects), so ClRhKeepArm starts the lot's identity over each page-out; a full identity table now refuses BEFORE the twin-all rule;
+  a kept id on the mark's cloud list is twinned on page-in (it would have desynced the stream).
+- World load: rows (g_clSetN = 0) and the native identity are cleared at world quit, so no partial row outlives a load; managed sRkKeep /
+  sRkInside / sRkScan / sRkLot are now cleared at load and quit (RkWorldReset). Selftest rows added. The hbdock fix in CbKeptNote stays theirs.
+- Counters (registry fixes-9246): [9246] partial lots paged in again, any cause; [9247] of those, for a Sim on the lot or on its way (NPC work
+  trips, household commutes included; the `recloud in-why` line names the cause). Churn = [9247] against [9236] per sim day.
+- Build command: `TS3_REF_DIR=C:/.../game-copy/assemblies node tools/setup/build-fixes.ts` (this worktree has no game-copy junction).
+
+### Next (agent 6)
+1. If builds.json still has the bf7d4eba8 hashes: rebuild / re-register both (see the commit log), `builds.ts check`.
+2. Queue, docs/1003, docs/51 §831, PLAN, fix ledger, docs/index.md, selftest-all, gate-check (agent 4's items 3-4).
