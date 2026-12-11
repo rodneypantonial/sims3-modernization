@@ -32,3 +32,12 @@ Reserved: docs/415 (doc-415), docs/51 §810 (ledger-810). No counter slots neede
   after load; logRequire settings on kCloudedResorts; independentJobs true; reach dry-run.
 - Chain probe-out/queue/backlog/26-cloud-venues.sh (waits for chain-clouded-1208y END, then no chain/job); PowerShell BelowNormal.
 - docs/415 + docs/51 §810 + PLAN.md line.
+
+## Status 2026-12-11 late (second handoff)
+Done + pushed to dev: game-copy junction, build ts3fixes.package.cloud-venues-1211 (builds.json, check OK), CloudedResort.cs (Rz prefix; RzSkip, RzOwn op `resort-own`, rating before/after log), selftest block in cloudedcensus/run.ts (11 mutants), 3 repros + queue clouded-venues-resort-1211 (independentJobs, reach 0 errors; generator docs/handoff/cloud-venues-resort-1211-gen.cjs), scan/matrix live-only, docs/415, docs/51 §810, PLAN, index. Chain 26-cloud-venues.sh ARMED (main probe-out/queue/backlog, log chain-clouded-venues-1211-sh.log; waits for 1208y END).
+TODO (selftest-all --changed still FAILs, rerun after fixing; full locked run not yet done):
+1. tools/selftest/swapinvoke: `CloudedResort.cs:109 sRzDoUpdate.Invoke on swapped DoUpdate` -> the catch-up Invoke of a patched method; fix per that selftest's rule (call the original via the hook's Orig path or list as allowed).
+2. tools/selftest/householdexempt sites.json: list the new scope site `CloudedResort.cs: Household hh = Household.ActiveHousehold` (RzSkip/RzResortFact/RzOwn) after review.
+3. tools/swap-stack-audit.ts --self-check FAIL: check whether CloudedResort.cs related.
+4. interaction-sweep-report self-check FAIL: probably pre-existing (verify on master).
+If code changes: rebuild (BelowNormal), re-register build (builds.json entry replace, restore valid JSON), rerun dry-run, push.
