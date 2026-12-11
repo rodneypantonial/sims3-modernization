@@ -396,6 +396,8 @@ const TIMEOUT_S: Record<string, number> = {
 };
 
 // args that run the self-check, or undefined when the script has none
+// priority: explicit, logged queue jump (selftest-lock.ts)
+export const mkLockOpts = (root: string, timeoutMin: string | undefined, env: NodeJS.ProcessEnv) => ({ file: join(sharedDir(root), 'lock'), worktree: root.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(timeoutMin ?? 60) * 60_000, priority: env.TS3_SELFTEST_PRIORITY === '1' });
 export function selfCheckArgs(rel: string, src: string): string[] | undefined {
   if (NO_SELF_CHECK[rel]) return undefined;
   if (ARGS[rel]) return ARGS[rel];
@@ -471,6 +473,7 @@ const tail = (s: string, n = 15) => s.trimEnd().split(/\r?\n/).slice(-n).map(l =
 
 async function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
+  ok(mkLockOpts(ROOT, undefined, { TS3_SELFTEST_PRIORITY: '1' }).priority && !mkLockOpts(ROOT, '5', {}).priority && !mkLockOpts(ROOT, '5', { TS3_SELFTEST_PRIORITY: '0' }).priority && mkLockOpts(ROOT, '5', {}).timeoutMs === 300000, 'TS3_SELFTEST_PRIORITY=1 passes through to the lock options, unset/0 does not');
   ok(selfCheckArgs('tools/a.ts', "parseArgs({ options: { 'self-check': { type: 'boolean' } } })")?.[0] === '--self-check', 'parseArgs key');
   ok(selfCheckArgs('tools/a.ts', "if (process.argv.includes('--self-test')) t();")?.[0] === '--self-test', 'argv literal');
   ok(!selfCheckArgs('tools/a.ts', "// node tools/b.ts --self-check\n// 'self-check'\nx();"), 'comment only');
@@ -615,7 +618,7 @@ async function main() {
     if (st !== 'PASS') console.log(tail(r.out));
   };
   const heavy = (f: string) => !!TIMEOUT_S[f];
-  const lockOpts = { file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000, priority: process.env.TS3_SELFTEST_PRIORITY === '1' }; // priority: explicit, logged queue jump (selftest-lock.ts)
+  const lockOpts = mkLockOpts(ROOT, values['lock-timeout'] as string | undefined, process.env);
   const tPure = Date.now(); let pureS = 0;
   const slowN = Math.max(1, Math.floor(availableParallelism() / 4));
   try {
