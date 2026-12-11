@@ -15,13 +15,14 @@
 //    Runs from any checkout: everything is read from <b>, the dry-runs run in the worktree that has <b> checked out, with its own queue.ts.
 //    A lane built on an unmerged fold passes --base <fold head>: against master every queue of the fold counts as changed.
 //  5 household  WARN only: added line with cap/skip/throttle/teleport/defer in .cs/.cpp, no HhExempt / HouseholdExempt within 30 lines
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { constants, setPriority, tmpdir } from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { armMaxHours, parseMaxHours } from '../selftest-lock.ts';
+import { acquireHeavy, armMaxHours, parseMaxHours, releaseAll } from '../selftest-lock.ts';
+import { guardExit, killTree, track } from '../proctree.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
 type Row = { check: string; status: Status; detail: string[] };
@@ -107,15 +108,18 @@ export async function runPool<T>(items: T[], jobs: number, one: (x: T) => Promis
   let i = 0; await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs || MAX_JOBS, MAX_JOBS, items.length)) }, async () => { while (i < items.length) await one(items[i++]); }));
 }
 
-export function dryRunner(wt: string, memo: string, timeoutMs = DRY_TIMEOUT_MS, script = 'tools/harness/queue.ts') {
-  return (q: string) => new Promise<{ ok: boolean; out: string }>(res => {
-    const p = spawn(process.execPath, ['--import', pathToFileURL(join(import.meta.dirname, 'dryrun-memo.ts')).href, script, q, '--dry-run'], { cwd: wt, windowsHide: true, env: { ...process.env, TS3_DRYRUN_MEMO: memo } });
+// slot: a machine-wide heavy slot (selftest-lock.ts acquireHeavy) held around each worker; a worker's whole tree dies on timeout, exit and signals
+export function dryRunner(wt: string, memo: string, timeoutMs = DRY_TIMEOUT_MS, script = 'tools/harness/queue.ts', slot?: () => Promise<() => void>) {
+  guardExit(releaseAll);
+  const one = (q: string) => new Promise<{ ok: boolean; out: string }>(res => {
+    const p = track(spawn(process.execPath, ['--import', pathToFileURL(join(import.meta.dirname, 'dryrun-memo.ts')).href, script, q, '--dry-run'], { cwd: wt, windowsHide: true, env: { ...process.env, TS3_DRYRUN_MEMO: memo } }));
     try { if (p.pid) setPriority(p.pid, constants.priority.PRIORITY_LOW); } catch { /* best effort */ }
     let out = '', late = false; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
-    const t = setTimeout(() => { late = true; p.kill(); }, timeoutMs);
+    const t = setTimeout(() => { late = true; killTree(p.pid!); }, timeoutMs);
     p.on('close', code => { clearTimeout(t); res({ ok: code === 0 && !late, out: late ? `${out}\ndry-run killed after ${timeoutMs / 1000} s` : out }); });
     p.on('error', e => { clearTimeout(t); res({ ok: false, out: String(e) }); });
   });
+  return async (q: string) => { const rel = slot ? await slot() : () => {}; try { return await one(q); } finally { rel(); } };
 }
 
 export function checkBuild(c: Ctx): Row {
@@ -208,7 +212,7 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
     prefetch: async qs => {
       const wt = worktreeOf(root, branch);
       if (!wt) { for (const q of qs) dry.set(q, { ok: false, out: `no worktree has ${branch} checked out: cannot dry-run ${q}` }); return; }
-      const run = dryRunner(wt, join(main, 'probe-out', 'gate-memo'));
+      const run = dryRunner(wt, join(main, 'probe-out', 'gate-memo'), DRY_TIMEOUT_MS, 'tools/harness/queue.ts', () => acquireHeavy(main, `gate-check ${slugOf(branch)}`));
       await runPool(qs, jobs, async q => { const t0 = Date.now(), r = await run(q); dry.set(q, r); if (Date.now() - t0 > 60_000) console.error(`slow dry-run ${Math.round((Date.now() - t0) / 1000)} s: ${q}`); });
     },
     selftestText: () => st ??= git(root, 'grep', '-h', '-I', '', branch, '--', 'tools/selftest') ,
@@ -278,6 +282,20 @@ async function selfCheck() {
     const row = checkBuild(mk({ queuesToRun: () => names, dryRun: q => got.get(q)! }));
     ok(row.status === 'FAIL' && row.detail.length === 2 && row.detail[0].startsWith('bad1:') && row.detail[1].startsWith('bad2:'), 'the two failing dry-runs, and only they, fail the row');
     const hung = await dryRunner(d, join(d, 'memo'), 1500, 'q.ts')('hang'); ok(!hung.ok && hung.out.includes('killed after'), 'a hung dry-run fails');
+    // machine-wide cap: a slot of a dead pid is reclaimed, at most n workers at once whatever runs them, none left holding a slot
+    mkdirSync(join(d, 'heavy'), { recursive: true }); writeFileSync(join(d, 'heavy', 'slot-0'), JSON.stringify({ pid: spawnSync(process.execPath, ['-e', '0'], { windowsHide: true }).pid, worktree: 'dead', start: new Date().toISOString() }));
+    let n2 = 0, peak2 = 0; const capped = dryRunner(d, join(d, 'memo'), 60_000, 'q.ts', async () => { const rel = await acquireHeavy(d, 'sc', 20_000, { file: join(d, 'heavy'), n: 2, pollMs: 50 }); peak2 = Math.max(peak2, ++n2); return () => { n2--; rel(); }; });
+    await runPool(['a', 'b', 'c', 'd', 'e'], 5, async q => { ok((await capped(q)).ok, 'capped run ok'); });
+    ok(readdirSync(join(d, 'heavy')).filter(f => /^slot-\d+$/.test(f)).length === 0, 'every slot released after the runs: ' + readdirSync(join(d, 'heavy')).join());
+    const live = await Promise.all([0, 1].map(() => acquireHeavy(d, 'sc', 2000, { file: join(d, 'heavy'), n: 2, pollMs: 20 })));
+    const t0 = Date.now(); let denied = false; try { await acquireHeavy(d, 'sc', 300, { file: join(d, 'heavy'), n: 2, pollMs: 20, log: () => {} }); } catch (e: any) { denied = /lock timeout/.test(e.message); }
+    ok(denied && Date.now() - t0 >= 250, 'a third worker waits for a slot (n = 2), then times out'); live.forEach(r => r());
+    // a timed-out dry-run takes its whole tree: the worker's own child must be gone too
+    writeFileSync(join(d, 'gc.ts'), 'setInterval(() => {}, 1000);'); writeFileSync(join(d, 'tree.ts'), "import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs'; writeFileSync(process.argv[2], String(spawn(process.execPath, [process.argv[1].replace('tree.ts', 'gc.ts')], { stdio: 'ignore' }).pid)); setInterval(() => {}, 1000);");
+    const gcp = join(d, 'gc.pid'); await dryRunner(d, join(d, 'memo'), 2500, 'tree.ts')(gcp);
+    let gp = 0; try { gp = +readFileSync(gcp, 'utf8'); } catch { /* not written */ }
+    await new Promise(r => setTimeout(r, 500)); let up = false; try { process.kill(gp, 0); up = true; } catch { /* gone */ }
+    ok(gp > 0 && !up, `a timed-out dry-run takes its grandchild along (pid ${gp} ${up ? 'alive' : 'gone'})`); ok(peak2 === 2, 'cap n=2: peak ' + peak2);
   } finally { rmSync(d, { recursive: true, force: true }); }
   ok(checkTip('a', 'b', []).status === 'FAIL' && checkTip('a', 'a', []).status === 'PASS' && checkTip('a', 'a', [' M x']).status === 'WARN', 'tip row');
   // 5 household

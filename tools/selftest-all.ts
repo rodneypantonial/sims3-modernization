@@ -28,6 +28,7 @@ import { availableParallelism, constants as osc, setPriority, tmpdir } from 'nod
 import { pathToFileURL } from 'node:url';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { guardExit, killTree, track } from './proctree.ts';
 import { armMaxHours, parseMaxHours, changedFiles, classOf, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp } from './selftest-lock.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
@@ -423,7 +424,6 @@ const PURE_FILE = join(import.meta.dirname, 'selftest-pure.txt');
 const CHILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_NO_WARNINGS: '1' };
 for (const k of Object.keys(CHILD_ENV)) if (/^(TS3_(EXE|LAUNCH|MACHINE|BIN)|PSModulePath)$/i.test(k)) delete CHILD_ENV[k];
 const RUNNING = new Set<number>();   // running check pids, killed when the run stops early (lock timeout)
-const killTree = (pid: number) => { if (process.platform === 'win32') spawn('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore' }); else try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } };
 // A lock or slot wait past --lock-timeout (selftest-lock.ts take): one FAIL line naming the holder; undefined for any other error.
 function lockFail(e: unknown): string | undefined {
   const m = e instanceof Error ? e.message : String(e);
@@ -441,7 +441,7 @@ function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: bool
     const t = setTimeout(() => {
       timedOut = true;
       // kill the tree (a self-check may start csc or a test exe)
-      if (process.platform === 'win32') spawn('taskkill', ['/T', '/F', '/PID', String(c.pid)], { windowsHide: true, stdio: 'ignore' }); else c.kill('SIGKILL');
+      killTree(c.pid!);
     }, timeoutS * 1000);
     c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); res({ code, out, timedOut, ms: Date.now() - t0 }); });
   });
@@ -504,11 +504,12 @@ async function selfCheck() {
       }
     } finally { rmSync(fx, { recursive: true, force: true }); }
   } finally { rmSync(TMP, { recursive: true, force: true }); }
+  guardExit();
   // end-to-end: a held lock is waited out and the run still ends with a summary; a lock timeout, a silent exit(0) and a 0-script selection all end non-zero
   const lk = mkdtempSync(join(tmpdir(), 'selftest-all-lk-'));
   try {
     const me = (extra: string[], env: Record<string, string>, only = 'tools/registry.ts') => new Promise<{ code: number | null; out: string }>(res => {
-      const c = spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', ...extra], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } });
+      const c = track(spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', ...extra], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } }));   // tracked: a failing ok() exits, the exit handler kills the tree
       let out = ''; c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out }));
     });
     const holder = JSON.stringify({ pid: process.pid, worktree: 'selfcheck-holder', check: 'x', start: new Date().toISOString() });
@@ -566,8 +567,8 @@ async function main() {
   // The run must end with a summary whatever stopped it (silent deaths 2026-12-11: no summary, exit 0 or 1). SIGHUP/SIGBREAK (console or
   // parent closed, Windows) were unhandled: node died with no line. The exit net prints and forces a non-zero code if the summary did not.
   const st = { done: false, ran: () => 0, want: 0 };
-  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const) try { process.on(s, () => { console.log(`NO SUMMARY: run stopped by ${s} (${st.ran()} of ${st.want} checks ran)`); releaseAll(); process.exit(130); }); } catch { /* signal not on this platform */ }
-  process.on('exit', code => { releaseAll(); if (!st.done) { console.log(`NO SUMMARY: run ended early (${st.ran()} of ${st.want} checks ran, exit ${code}); treating as FAIL`); if (!code) process.exitCode = 1; } });
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const) try { process.on(s, () => { console.log(`NO SUMMARY: run stopped by ${s} (${st.ran()} of ${st.want} checks ran)`); releaseAll(); for (const pid of RUNNING) killTree(pid); process.exit(130); }); } catch { /* signal not on this platform */ }
+  process.on('exit', code => { releaseAll(); for (const pid of RUNNING) killTree(pid); if (!st.done) { console.log(`NO SUMMARY: run ended early (${st.ran()} of ${st.want} checks ran, exit ${code}); treating as FAIL`); if (!code) process.exitCode = 1; } });
   if (process.env.SELFTEST_ALL_DIE_MS) setTimeout(() => process.exit(0), Number(process.env.SELFTEST_ALL_DIE_MS)).unref();   // tests only: simulates a silent death
   if (!sel.length) { console.log('FAIL: 0 scripts selected (check --only / --changed); nothing ran'); st.done = true; process.exit(1); }
   // PURE = listed + not heavy + verified by the static clock scan (a violation is RED and the script runs as TIMING);

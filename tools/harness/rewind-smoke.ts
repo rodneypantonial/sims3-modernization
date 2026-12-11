@@ -21,6 +21,7 @@
 // Verdict: FAIL when the tool ended the game (exit 3), the game is gone, or it no longer answers; a refusal is a result.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { killUnder } from '../proctree.ts';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -155,6 +156,7 @@ async function selfCheck() {
     catch (e: any) {
       console.error(String(e.stdout ?? '').split('\n').filter((l: string) => /FAIL|error|result/.test(l)).join('\n'));
       if (attempt >= 2 || !busy) throw new Error(`toy selftest failed: ${e.message.split('\n')[0]}`);
+      killUnder(tmp);   // a timed-out selftest leaves its toys behind (execFileSync kills only the selftest exe)
       console.error('WARN rewind-smoke: toy selftest failed with a game running (loaded machine), one more attempt');
     }
   }
@@ -171,7 +173,7 @@ async function selfCheck() {
     assert.equal(await s.quit(), 0);
   } finally { toy.kill(); }
   console.log(`rewind-smoke self-check: toy selftest PASS (${oks} checks), serve protocol ok`);
-  } finally { await sleep(500); try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch (e) { console.log(`rewind-smoke self-check: WARN temp build ${tmp} not removed (${(e as Error).message.split(/\r?\n/)[0]})`); } } // AV can hold the fresh exe
+  } finally { killUnder(tmp); await sleep(500); try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch (e) { console.log(`rewind-smoke self-check: WARN temp build ${tmp} not removed (${(e as Error).message.split(/\r?\n/)[0]})`); } } // AV can hold the fresh exe
 }
 
 async function main() {

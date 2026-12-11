@@ -2097,6 +2097,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+- 2026-12-12 (branch `bugfix/process-leaks-1212`, harness only, NOT merged: merge between game runs): **process leaks** (docs/1006): `tools/proctree.ts` tree kills + exit/signal guards in gate-check, selftest-all, rewind-smoke; machine-wide heavy slots (4) around gate-check dry-run workers; reaper kills orphaned test workers and removes dead-pid `job-running` markers; `track.ts status` prints `job: -` for a dead marker (the backlog `busy` loop hang). Node already kills children on parent death on Windows (libuv job object).
+
 - 2026-12-11 (v0.3.4 published, public tag v0.3.4 = 2a54c62ea): **TODO when Lenovo posts the EA 1.69 zip** (asked in public comment 7612823739): register its asi in docs/data/builds.json as `ts3native.asi.rel034` (EA row with zip/asi/ini/ts3fixes sha256) and attach the zip to the v0.3.4 release. Release branches release/v034-prep, release/v034-rc and bugfix/rc-final-1211 merged back into master on 2026-12-11 past gate-check (release-merge exemption per Rodney, RC gate passed; fix-ledger row).
 
 - 2026-12-12 (branch `bugfix/gate-check-speed-1212`, harness only, NOT merged: merge between game runs): **gate-check speed** (docs/407 Speed): `dryrun-memo.ts` caches the log-regex verdicts by content (a dry-run 61 s to 3 s once cached), queues identical to the base tip are dropped, works from any checkout; lanes on an unmerged fold pass `--base <fold head>`.
