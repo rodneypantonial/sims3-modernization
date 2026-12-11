@@ -11,7 +11,7 @@
 // Turn budget: main's Bash/PowerShell/Read calls per user turn (input `prompt_id`), above BUDGET all tools but memory writes deny.
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, win32 } from 'node:path';
 
 const BUDGET = 8;
 const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates)';
@@ -128,7 +128,7 @@ export function shellOk(cmd: string): boolean {
 
 export function writePathOk(file: string, ctx: Pick<Ctx, 'home' | 'tmp'>): boolean {
   if (!file) return false;
-  const p = norm(resolve(file));
+  const p = norm(win32.resolve(file));  // Windows paths on any host (public CI runs on Linux)
   const home = norm(ctx.home);
   const tmp = norm(ctx.tmp);
   if (new RegExp('^' + home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/\\.claude/projects/[^/]+/memory/', 'i').test(p)) return true;
