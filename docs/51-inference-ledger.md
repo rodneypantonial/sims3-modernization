@@ -9611,3 +9611,19 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `CbPageInStonePaired` pairs only a `.WeatherStone` id from the lot's first-visit mark; no China world file holds a stone (docs/370 §202, static census).
 - [inferred] The marked stone in the §202 45/44 case was EA's world-start / live spawn standing on the lot when `CbMark` ran. Check: `stone-force` logs `cloudedborn: findclass WeatherStone [0x.. lot=0x..]` right after the China mark; a lot id there (not `none`) confirms a mark can hold one.
+
+## 805. Save barrier: EA yields before every save, our steps can run there (2026-12-11, docs/412 §1, §3; static, nothing run)
+
+- [verified, decompiled Steam 1.67] `OptionsModel.SaveGameSynchronous` calls `Simulator.Sleep(0)` before the second gate and the `LoadSaveManager.SaveGame` forwarder (OptionsModel.cs:1053, :1109); `GameStates.SwitchWorlds` calls `Sleep(0)` right before each `SaveTravel` (GameStates.cs:1642, :1677), `EditOtherTownSwitchWorlds` likewise (:1782). The forwarder's `bIsTravelling` is `HasTravelData || MovingWorldName != null`.
+- [verified, our code] Today the clouding save work is spread over `DisposeSaveHook` (OptionsModel prefix), `CbSaveHook.SaveGameHook` / `SaveTravelHook` (seven calls in a fixed order) and native `ClSavePre` / `ClSavePost`.
+- [inferred] Not every clouding step that can start work during those yields reads a save flag (`sCbSaving` / `sRcSaving` cover born page-in and re-cloud; sliced page-in starts, deferred-lot steps and catch-up scheduling were not checked one by one). Check: grep each step's start condition, or a harness save with `save-barrier: native net fired` counting.
+
+## 806. A referenced managed object of a clouded lot is written as a free record (2026-12-11, docs/412 §1.1 G12, open question 1)
+
+- [verified, decompiled ScriptCore] `PersistWriter.End` serializes roots and every object first reached through a field (`GetObjectIndex` appends on a miss); there is no check for a live script proxy; group affinity only skips objects whose group is not in the save, and in a full save every lot group is added (docs/26 §1.3).
+- [inferred] An object destroyed by a page-out but still referenced from a saved object (Sim, role, alarm) is therefore written as an ordinary record with no native object, and comes back at the save load as a managed object with no proxy. Check: save a world with re-clouded lots, reload, and look for script objects of those lots' classes with no `ObjectId` (harness object diff `kind=orphan` or a read-only finder op).
+
+## 807. End-of-vacation resets can send non-household Sims toward clouded home lots before the travel save (2026-12-11, docs/412 §1.2 T2)
+
+- [verified, decompiled] At travel end `SwitchWorlds` calls `SetToResetAndSendHome` on every Sim living in the world whose `LotHome != LotCurrent` (GameStates.cs:1670-1675), then `Sleep(0)` and `SaveTravel`.
+- [inferred] A non-household Sim whose home is born or re-clouded (NPC home with de-sim) may be reset onto that lot during the yield, i.e. onto an empty lot, and saved there. Household Sims are exported first and their home is never clouded. Check: travel-end repro with an NPC away from a re-clouded home; log the Sim's lot at the save.
