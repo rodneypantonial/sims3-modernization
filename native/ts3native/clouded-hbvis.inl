@@ -148,7 +148,10 @@ static void ClHbvShow(DWORD r, ClHbv& h) {
     CL_T2(CL_HBV_LINK_SET, link, c, r + 0x2B0);
     for (DWORD g = 0x264; g <= 0x26C; g += 4)
         if (CL_RD(r + g)) CL_T1(CL_HBV_GROUP_LINK, CL_RD(r + g), link);
-    CL_T1(CL_VT(c, 0x20), c, h.cm);  // the deck: EA's link pose captured at the mark
+    // 0x6FCF50 copies the pose with movaps: pass a 16-byte aligned copy (ClHbv rows are 168 bytes, odd rows sit 8 off; T0 12-11)
+    alignas(16) DWORD mx[16];
+    memcpy(mx, h.cm, sizeof mx);
+    CL_T1(CL_VT(c, 0x20), c, mx);  // the deck: EA's link pose captured at the mark
     // the hull: one EA scene model object, as 0xAD9F80 makes the imposter models
     const DWORD res = ((DWORD(__cdecl*)())(uintptr_t)CL_HBV_RESMGR)();
     if (!res || !CL_T1(CL_VT(res, 0x44), res, h.key)) {
@@ -161,7 +164,8 @@ static void ClHbvShow(DWORD r, ClHbv& h) {
     CL_T2(CL_HBV_MODEL_CTOR, m, 0, 0), CL_T0(CL_VT(m, 0), m);  // our one ref
     CL_T4(CL_HBV_MODEL_KEY, m, h.key, 1, 0, 0), CL_T1(CL_HBV_MODEL_FLAG, m, 0);
     CL_T2(CL_VT(m, 0x34), m, 0x7FFFF000, 0x2000), CL_T2(CL_VT(m, 0x34), m, 2, 0xFFFFFFFF);
-    CL_T1(CL_VT(m, 0x20), m, h.hm);
+    memcpy(mx, h.hm, sizeof mx);
+    CL_T1(CL_VT(m, 0x20), m, mx);
     CL_T2(CL_HBV_SCENE_ADD, CL_RD(CL_HBV_SCENE), m, 0);
     CL_T2(CL_VT(m, 0x34), m, 1, 0xFFFFFFFF);
     h.obj = m, h.state = 1;

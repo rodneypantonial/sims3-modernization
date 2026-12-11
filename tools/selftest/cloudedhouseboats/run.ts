@@ -17,6 +17,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 // page-in from CbPageIn, the split check from CbStep, and the pin skip only while the mark's unit set is filled
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').split('\r\n').join('\n');
 const glue = src('CloudedHouseboats.cs'), born = src('CloudedBorn.cs'), cen = src('CloudedCensus.cs');
+const hbv = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-hbvis.inl'), 'utf8').split('\r\n').join('\n');
 const unit = src('CloudedRecloudUnit.cs'), rc = src('CloudedRecloud.cs');
 const need: [string, string, string][] = [
   [glue, 'Instantiator.kCloudedHouseboats', 'switch gate'],
@@ -48,6 +49,10 @@ const need: [string, string, string][] = [
   [glue, 'HbMember(lot, f, vacant, r, true)', 'live scan: de-sim as static NPC homes'],
   [unit, 'CloudedIc.Mark(11, Lo(hbId), Hi(hbId), (uint)hId.Value, (uint)(hId.Value >> 32), 0, 0)', 'unit re-cloud captures the live hull for the visual (op 11)'],
   [glue, 'public static string CloudedHouseboatCheck(string op)', 'harness check entry (pairing, ports, depart-soon)'],
+  // 0x6FCF50 copies the pose with movaps: the hbvis visual passes 16-byte aligned copies (ClHbv rows sit 8 off; docs/394 T0)
+  [hbv, 'alignas(16) DWORD mx[16];', 'aligned pose copy'],
+  [hbv, 'CL_T1(CL_VT(c, 0x20), c, mx);', 'deck pose from the aligned copy'],
+  [hbv, 'CL_T1(CL_VT(m, 0x20), m, mx);', 'hull pose from the aligned copy'],
   // docs/370 §78.2 unit re-cloud glue
   [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats', 'unit re-cloud switch gate (needs cloudedrecloud + kCloudedHouseboats, docs/370 §174)'],
   [unit, 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));', 'unit re-cloud: unknown scope counts as household (HullHousehold unit-tested in householdexempt)'],
