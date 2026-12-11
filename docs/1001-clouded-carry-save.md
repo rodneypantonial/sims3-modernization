@@ -123,6 +123,10 @@ rows whose t0 lies after this load's save clock (`CloudedCarryCore.RowT0Bad`, 2 
 owed (`CloudedCarryCore.Days`); checked after the reload (rows >= 1, bad 0) and after the six clock jumps (mindays >= 2: six
 jumps give 70-76 h depending on the start hour).
 
+Record layout, offline (2026-12-12): `tools/carry-records.ts` runs the native reader, the `carry_diff` port and an independent reader over real
+records: 467 lots, 0 differences, 403 accepted, byte-equal round trip (numbers: `docs/handoff/carry-layout-1212.md` C). Static review: the
+port follows `ClCarryBuild` check by check; `carry_diff` now also fails a save whose stack numbers are not all one entry.
+
 ## 8. v2 design: carry born and re-clouded lots (cached script blobs)
 
 Idea (main 2026-12-11): cache each object's serialized script blob at page-out (what `0x94F280` / `PersistWriter` wrote) and at
