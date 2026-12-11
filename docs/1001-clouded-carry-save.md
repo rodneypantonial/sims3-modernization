@@ -16,7 +16,7 @@ index fields patched. Catch-up waits for the next page-in after a load, from the
 | Born (world file) | stays out as a manifest row | unchanged (no managed objects to re-emit: `AddObject` needs the held object) |
 | Re-clouded, unchanged | stays out as a keep row | unchanged |
 | Re-clouded, changed | paged in (D3) | unchanged (objects disposed at page-out, no managed objects) |
-| Household home, selected Sim's lot, unknown scope | never clouded | never carried (`Fixes.HouseholdExempt` checked again) |
+| Household home, selected Sim's lot, unknown scope | never clouded | never carried (`CarryExempt` checked again) |
 
 Born and re-clouded lots have no managed objects while out, so `PersistWriter.AddObject` cannot give them fresh indexes
 [verified: docs/418 §9.4 needs the held object]. Carrying them needs a byte-level re-emit of their script blobs; out of v1.
@@ -38,7 +38,7 @@ Born and re-clouded lots have no managed objects while out, so `PersistWriter.Ad
 5. **Fallback.** No cache, a bad patch table, a held task stack, a live object on the lot (touched), a travel save, household or
    unknown scope: the lot pages in in the barrier's settle as today; retried each pass (`kRetries` 2), then refuse
    (`CloudedCarryCore.Refuse`; the refusal itself is `CloudedCore.SaveRefuse` of feature/far-sim-takeover-1211, wired at merge).
-6. **Household.** F lots are never household (`DeferListable`); the carry checks `Fixes.HouseholdExempt` again.
+6. **Household.** F lots are never household (`DeferListable`); the carry checks again (`CarryExempt`).
 7. **Switch.** `[Clouded] CarrySave=1` (ts3native.ini) and `kCloudedCarrySave` (ts3fixes, shortcut `cloudedcarrysave`), ON with
    clouding all ON; the off arm for A/B is `cloudedcarrysave` off.
 
@@ -103,7 +103,7 @@ cleans 3 stack args (`ret 0xC`, EA pushes ecx, edx, edi = ioset, keytab, ctx); k
 from the table's {type, group, instLo, instHi} (V-827-6); 0x4DDAB0's result taken from al (`(u8)`) and ANDed into ctx+0x14;
 handles checked == index (I-827-4). Post-pick failure = EA's write + ctx+0x14 = 0 (plan 2, `TestClCarryFail`), verified abort
 (I-827-5). Arm gate: `[Clouded] CarrySaveArmed=1` (default 0 in every ini; queues set it) installs the thunk and lets op 0 answer
-1; `CarryFailTest=1` (test only) fails every emit after the pick. Exemption: `CarryExempt` uses `Fixes.HouseholdExempt`, household
+1; `CarryFailTest=1` (test only) fails every emit after the pick. Exemption: `CarryExempt` uses `IsPlayerSim` (a save change: `HouseholdToo` never lifts it), `CldHeld` (household-owned objects), properties the household bought, household
 home and unknown scope fail closed. Counters: 6285 carried, 6286 fallback page-in, 6287 refuse, 6288 carried KB (op 9).
 SaveRefuse (far-sim-takeover) not merged: it refuses before the write only (V-827-9); the in-loop abort is ctx+0x14.
 

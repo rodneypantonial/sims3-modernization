@@ -12,7 +12,7 @@ typedef unsigned __int64 ClU64;
 #define CL_CARRY_PURE
 #include CARRY_INL
 
-enum { CAP = 64 << 20, STACK = 0x123457, GROUP = 0x654321, SHIFT = 1000003 };
+enum { CAP = 64 << 20, STACK = 0x123457, GROUP = 0x54321, SHIFT = 1000003 };
 static u8 *rec, *keep;
 static ClCarryTab t;
 static int oldIdx[CL_CARRY_MAXOBJ], newIdx[CL_CARRY_MAXOBJ];

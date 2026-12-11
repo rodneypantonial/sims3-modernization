@@ -16,7 +16,7 @@ import { patchFields, recDiff, T_REC } from './harness/carry-diff.ts';
 
 const NATIVE = resolve(import.meta.dirname, '../native/ts3native'), INL = join(NATIVE, 'clouded-carry.inl');
 const DIFF = join(import.meta.dirname, 'harness/carry-diff.ts');
-const GROUP = 0x654321, STACK = 0x123457, SHIFT = 1000003;  // = carry-records.cpp
+const GROUP = 0x54321, STACK = 0x123457, SHIFT = 1000003;  // = carry-records.cpp
 type Row = { inst: string; len: number; rc: number; groupOff: number; offs: number[]; lens: number[]; hashes: number[]; refuses: number; patch: number; undo: number };
 
 const MUTANTS: { name: string; file: string; from: string; to: string }[] = [

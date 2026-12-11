@@ -22,13 +22,19 @@ namespace Ts3Fixes
         static bool sCarryRedo;   // the second write of a failed save runs: nothing is carried
         static bool CarryOn() { return !sCarryRedo && Instantiator.kCloudedCarrySave && ShortcutOn("cloudedcarrysave") && CslNative() && CloudedCarryCore.IcOk(CloudedIc.Version()); }
 
-        // household home, a household / selected Sim on the lot, or unknown scope (no active household): never carried
+        // household home or property (bought while the lot was out), a household / selected Sim or a household-owned object on the lot,
+        // or unknown scope (no active household): never carried. A save change: HouseholdToo never lifts it, so not HouseholdExempt.
         static bool CarryExempt(Lot lot)
         {
-            if (lot == null || Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold) return true;
-            try { foreach (Sim s in lot.GetObjects<Sim>()) if (s == null || HouseholdExempt(s)) return true; }
+            try
+            {
+                Household hh = Household.ActiveHousehold;
+                if (lot == null || hh == null || lot.Household == hh || hh.LotHome == lot) return true;
+                foreach (Sim s in lot.GetObjects<Sim>()) if (IsPlayerSim(s)) return true;
+                foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) return true;
+                return CldHeld(lot, hh) != CloudedCore.kNo;
+            }
             catch (Exception) { return true; }
-            return false;
         }
 
         // a live object on a deferred lot: something reached it while held, its carried bytes would drop it

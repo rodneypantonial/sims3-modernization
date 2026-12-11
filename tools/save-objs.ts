@@ -1,6 +1,7 @@
 // Reads the script state (OBJS, type 0x06B981ED) of a save COPY record by record (docs/1005 section 8) and reports how many lots parse.
 //   node tools/save-objs.ts <folder-or-.nhd> [...]      reads only
 // A record parses when its bytes are consumed exactly up to the next record's start and every index in it is in range.
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { readIndex, refpack } from './extract-assemblies.ts';
@@ -177,7 +178,27 @@ export function nhdObjs(path: string): Buffer {
   const pkg = readFileSync(path), e = readIndex(pkg).find(x => x.type === T_OBJS); if (!e) throw new Error('no OBJS');
   const raw = pkg.subarray(e.offset, e.offset + e.fileSize); return e.compressed === 0xffff ? refpack(raw) : raw;
 }
-if (process.argv[1]?.endsWith('save-objs.ts')) {
+// one class A { f : code } and one record of it, its 4-byte field = v
+function selfCheck(): void {
+  const objs = (code: number, v: number) => {
+    const b = Buffer.alloc(56); // header 28, record 28..37, offset table 37, class table 41, key table 52
+    [1280, 0x534a424f, 1, 1, 41, 37, 52].forEach((x, i) => b.writeInt32LE(x, 4 * i));
+    b[28] = TAG.Object; b.writeInt32LE(0, 29); b.writeInt32LE(v, 33); b.writeInt32LE(28, 37);
+    b.set([0, 4, 65, 65, 65, 65, 1, 2, 102, 102, code], 41); // type byte, name, field count, field name, code
+    return openObjs(b);
+  };
+  const S = objs(TAG.I32, 7);
+  assert.equal(S.classes[0].name, 'AAAA');
+  assert.deepEqual(parseRecord(S, 0), [{ at: 29, kind: 'cls', v: 0 }]);
+  assert.deepEqual(parseRecord(objs(TAG.Ref, 1), 0), [{ at: 29, kind: 'cls', v: 0 }, { at: 33, kind: 'ref', v: 1 }]);
+  assert.throws(() => parseRecord(objs(TAG.Ref, 2), 0), /ref range/);
+  assert.throws(() => parseRecord(objs(TAG.Double, 7), 0), /overrun/);
+  assert.throws(() => parseRecord(objs(TAG.Bool, 7), 0), /length/);
+  assert.throws(() => openObjs(Buffer.alloc(56)), /not OBJS/);
+  console.log('save-objs self-check ok');
+}
+if (process.argv.includes('--self-check') && process.argv[1]?.endsWith('save-objs.ts')) selfCheck();
+else if (process.argv[1]?.endsWith('save-objs.ts')) {
   let lots = 0, badLots = 0, fails = 0; const all = new Map<string, number>();
   for (const a of process.argv.slice(2)) for (const f of statSync(a).isDirectory() ? readdirSync(a).filter(x => x.endsWith('.nhd')).map(x => join(a, x)) : [a]) try {
     const r = coverage(openObjs(nhdObjs(f))); lots += r.lots; badLots += r.badLots;

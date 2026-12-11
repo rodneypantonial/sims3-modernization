@@ -68,11 +68,14 @@ console.log(`mutants killed ${killed}/${mutants.length}`);
 
 // source shape: household home, household / selected Sim on the lot and unknown scope (no active household) never carried
 const c = readFileSync(join(SRC, 'CloudedCarry.cs'), 'utf8');
-if (!c.includes('Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold) return true;')) fail('CarryExempt must exempt unknown scope and the household home');
-if (!c.includes('HouseholdExempt(s)) return true;')) fail('CarryExempt must use the shared HouseholdExempt predicate');
+if (/HouseholdExempt\(/.test(c)) fail('CarryExempt must not use HouseholdExempt: HouseholdToo lifts it, a save change is never lifted');
 if (!c.includes('catch (Exception) { return true; }')) fail('CarryExempt must fail closed');
 // re-emit (docs/1001 §7 item 2): the map is checked before the pick, the emitter mirrors SaveObjectGroup (event, PreSave, AddObject)
 const shape: [string, string][] = [
+  ['if (lot == null || hh == null || lot.Household == hh || hh.LotHome == lot) return true;', 'CarryExempt must exempt unknown scope and the household home'],
+  ['if (IsPlayerSim(s)) return true;', 'CarryExempt must refuse a household, selected or unknown-scope Sim on the lot'],
+  ['if (p.LotId == lot.LotId) return true;', 'CarryExempt must refuse a property the household bought'],
+  ['return CldHeld(lot, hh) != CloudedCore.kNo;', 'CarryExempt must refuse household-owned objects on the lot'],
   ['bool exempt = on && CarryExempt(lot);', 'the household exemption must be asked before the pick'],
   ['bool go = on && !exempt && !travel;', 'an exempt lot must not reach native'],
   ['int record = cache ? CarryRecord() : 0;', 'the record must be checked before the pick'],

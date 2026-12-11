@@ -1,5 +1,6 @@
 // Reads every per-lot object record (0x4D1A5589) of a save COPY and checks the layout in docs/handoff/save-merge-core-1211.md.
 //   node tools/save-lot-records.ts <copy.nhd> [...]      reads only; exit 1 when a lot does not fit
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readIndex, refpack } from './extract-assemblies.ts';
 import { openObjs, T_OBJS, TAG } from './save-objs.ts';
@@ -34,7 +35,25 @@ export function readLot(r: Buffer, className: (i: number) => string): Lot {
   if (e !== r.length) throw new Error('bytes after the shared sections');
   return { group, end, objs };
 }
-if (process.argv[1]?.endsWith('save-lot-records.ts')) {
+// a lot record with one object that has no script part
+function selfCheck(): void {
+  const rec = (count: number) => {
+    const b = Buffer.alloc(78);
+    b.writeUInt32LE(20, 0); b.writeUInt32LE(9, 36); b.writeUInt32LE(30, 40); b.writeUInt32LE(count, 44); // version, group, span, count
+    b.writeBigUInt64LE(5n, 48); b.writeUInt32LE(10, 56); b.writeUInt32LE(1, 60); b.writeUInt32LE(0x54cb7ebb, 64); // object at 48
+    b.writeUInt16LE(0x101, 74); // no shared sections
+    return b;
+  };
+  const L = readLot(rec(1), () => '');
+  assert.equal(L.group, 9); assert.equal(L.end, 74); assert.equal(L.objs.length, 1); assert.equal(L.objs[0].at, 48); assert.equal(L.objs[0].script, null);
+  assert.throws(() => readLot(rec(2), () => ''), /1 objects of 2/);
+  assert.throws(() => readLot(Buffer.concat([rec(1), Buffer.alloc(1)]), () => ''), /bytes after/);
+  const old = rec(1); old.writeUInt32LE(19, 0);
+  assert.throws(() => readLot(old, () => ''), /version/);
+  console.log('save-lot-records self-check ok');
+}
+if (process.argv.includes('--self-check') && process.argv[1]?.endsWith('save-lot-records.ts')) selfCheck();
+else if (process.argv[1]?.endsWith('save-lot-records.ts')) {
   let bad = 0;
   for (const f of process.argv.slice(2)) {
     const pkg = readFileSync(f), ix = readIndex(pkg), get = (e: (typeof ix)[number]) => { const raw = pkg.subarray(e.offset, e.offset + e.fileSize); return Buffer.from(e.compressed ? refpack(raw) : raw); };
