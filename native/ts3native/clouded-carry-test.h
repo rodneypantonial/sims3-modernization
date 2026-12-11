@@ -162,8 +162,35 @@ static void TestClCarryFail() {  // a post-pick failure: EA's own write runs onc
     assert(g_clCarryFakeWrites == 2 && (ctx[0x14 / 4] & 0xFF) == 1);
     g_clCarryMarkN = markN, g_clCarryLotN = lotN, g_clCarryFailTest = ft, g_clCarryCur = NULL;
 }
+static void TestClCarryFile() {  // ClCarryFileRes: header + index + the one resource read from saveload-source.nhd (temp root)
+    wchar_t keep[MAX_PATH], tmp[MAX_PATH], path[MAX_PATH];
+    wcscpy_s(keep, g_clRoot);
+    if (!GetTempPathW(MAX_PATH, tmp)) return;
+    _snwprintf_s(g_clRoot, MAX_PATH, _TRUNCATE, L"%sts3n-carry-%lu\\", tmp, GetCurrentProcessId());
+    CreateDirectoryW(g_clRoot, NULL);
+    static u8 f[200];
+    memset(f, 0, sizeof f), memcpy(f, "DBPF", 4);
+    DWORD* dw = (DWORD*)f;
+    dw[1] = 2, dw[9] = 1, dw[16] = 101;
+    memcpy(f + 96, "abcde", 5);
+    DWORD* q = (DWORD*)(f + 101);
+    *q++ = 0, *q++ = 0x4D1A5589, *q++ = 0, *q++ = 0x12, *q++ = 0x34, *q++ = 96, *q++ = 5 | 0x80000000, *q++ = 5, *q++ = 0x10000;
+    dw[11] = 36;
+    assert(ClSnapPath(path));
+    HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    DWORD put = 0;
+    assert(h != INVALID_HANDLE_VALUE && WriteFile(h, f, 137, &put, NULL) && put == 137), CloseHandle(h);
+    DWORD len = 0;
+    u8* r = ClCarryFileRes(0x4D1A5589, 0x0000001200000034ull, &len);
+    assert(r && len == 5 && !memcmp(r, "abcde", 5)), free(r);
+    assert(!ClCarryFileRes(0x05ED1226, 0x0000001200000034ull, &len) && len == 0);  // absent resource
+    DeleteFileW(path), RemoveDirectoryW(g_clRoot);
+    assert(!ClCarryFileRes(0x4D1A5589, 0x0000001200000034ull, &len));  // no file
+    wcscpy_s(g_clRoot, keep);
+}
 static void TestClCarry() {
     TestClCarryBuild();
+    TestClCarryFile();
     TestClCarryFail();
     TestClCarryWriter();
     {   // Carry icall gate: needs both CarrySave and SaveLoad; mark / clear when on
@@ -178,6 +205,11 @@ static void TestClCarry() {
         u8 r[8] = {1, 0, 0, 0, 0, 0, 0, 0};
         t0.groupOff = 0, t0.n = 0;
         assert(ClCarryPatch(r, 8, &t0, 0, NULL, NULL, 0) == 0 && ClCarryRd(r) == 0);
+        u8 r2[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF};  // group 0; object script index 0, stack -1
+        const int o0[1] = {0}, n0[1] = {5};
+        t0.n = 1, t0.off[0] = 4;
+        assert(ClCarryPatch(r2, 12, &t0, 0, o0, n0, 1) == 0 && ClCarryRd(r2 + 4) == 5);  // old script index 0 is patched too
+        t0.n = 0;
     }
     static ClCarryTab t;
     u8 rec[64], keep[64];
