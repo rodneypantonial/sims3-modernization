@@ -1,0 +1,112 @@
+# 1002. World liveness with clouding and far-sim ON: EA's sources, our gaps, fixes, measurement (2026-12-11)
+
+Static audit only, nothing built or run. Ledger §829. Requirement (Rodney 2026-12-11): with clouding and far-sim ON the
+world must look as lively as vanilla, by ratio, not exactly: Sims still visit the household, walk between lots, and fill
+venues, parks and streets. Household exemption unchanged (CLAUDE.md, docs/271).
+
+Managed paths are under `game-copy/decompiled/Sims3GameplaySystems/` (local only). Takeover-lane paths are on
+`feature/far-sim-takeover-1211` (dev, worktree `.claude/worktrees/far-sim-takeover-1211`).
+
+## 1. EA's liveness sources and what their pickers need
+
+Key fact: everything that makes a Sim *do* something on its own (meta autonomy: go to a venue, a park, visit a lot) is
+run by `Sim.Autonomy` (`Sims3.Gameplay.Actors/Sim.cs:46289`), a component of the instantiated `Sim` [verified]. A
+`SimDescription` with `CreatedSim == null` never runs autonomy. Pickers that take a `SimDescription` and call
+`SimDescription.Instantiate` themselves stay open to far Sims (the instantiate is the go-live, FarTake.cs header
+`:20-24` on the takeover lane) [verified].
+
+| # | Source | Picker / file:line | Pool | Far Sims eligible today? |
+|---|---|---|---|---|
+| S1 | Autonomous visits to the household (`VisitLot` meta interaction, `VisitSituation.Create` at arrival from `Sim.LotChanged`) | `Core/VisitLot.cs:24` (`MetaInteractionScoredByVenue`), `Actors/Sim.cs:53996`, `Situations/VisitSituation.cs:1522`; rate limits docs/347 §2 | instantiated only (autonomy) [verified] | **no** |
+| S2 | Venue, park and community-lot population | `Autonomy/Autonomy.cs:2400-2409` `GetDesiredNumSimsForMetaObject`: desired count x `min(1, LotManager.Actors.Count / GetTotalSimsRequired(h))`; total = sum of desired over `Autonomy.PublicMetaObjects` (`Autonomy/MetaAutonomyManager.cs:995-1036`, hourly alarm `Autonomy.cs:716`); occupancy read `Core/Lot.cs:1128` `NumSimsGoingToOrAtThisLot` | instantiated only; **the target itself shrinks with the live actor count** [verified] | **no**, and the remaining live Sims are also sent less |
+| S3 | EA's venue filler (retired service Sims hang around community lots / parks) | `Services/FakeMetaAutonomy.cs:263-285` (pool from service pools), `:293-330` `FindAssignment` (community lots with meta rabbit holes, parks; `kMaxNumAssignedSims` = 1, `:58`) | service pool `SimDescription`s, built by the service | yes (own pool) [verified]; lot list from `LotManager.AllLots`, clouded venue handled by H5 (docs/370 §43, row at docs/370:1566) |
+| S4 | Street pedestrians / walkbys | no walkby or pedestrian manager class exists (grep of Systems + Objects for WalkBy / Pedestrian / Stroll managers: only stroller objects) [verified]; street life = live NPCs routing between lots (S1, S2, S3), services, roles, cars (`TrafficManager`, docs/584 row 5) | instantiated only | **no** (a far Sim never walks a street) |
+| S5 | Household-thrown party guests | `Situations/HouseParty.cs:308-313` (`CreatedSim`, else `Instantiate(Parent.Lot)`) | `SimDescription` | yes [verified] |
+| S6 | NPC party invites to the household | host: `Situations/NpcParty.cs:1170-1192` (`host = host2.CreatedSim; if null return false`, `:1187-1190`); candidate hosts from the household's relationships `:1195-1233`; guests instantiated at the host home `:2534-2538` | host instantiated only, guests any | **host no** [verified], guests yes |
+| S7 | Play dates | `ChildAndTeenUpdates/PlayDateManager.cs:240-243`, `:256` | `SimDescription` | yes [verified] |
+| S8 | Role Sims (venue staff, explorers, servobots) | `Roles/RoleManagerTask.cs:454-466` (`Role.IsSimValidForAnyRole` / `IsSimGoodForRole` over descriptions), `:434`, `:441` instantiate | `SimDescription` | yes [verified]; role start instantiates (docs/324:397) |
+| S9 | Phone invites, social worker and other services | `Objects.Electronics/Phone.cs` (10 instantiate sites), `Services/SocialWorker*Situation.cs` (2 each); far read sites docs/342 | `SimDescription` / service pool | yes [verified for the instantiate sites; the far-read UI rows are docs/342] |
+| S10 | EA story progression | `StoryProgression/*.cs` (CreatedSim read in 10 files, 1-3 each, for move/kill side effects) | households and descriptions | yes, not instantiation-driven [verified by grep]; NRaas SP overrides: docs/347 §3 |
+
+## 2. Our features that shrink the pools
+
+The mechanism is one: a Sim that is far, de-sim'd or held is out of `LotManager.Actors`. That removes it from S1, S2,
+S4 and S6-host, **and** lowers S2's target for every venue in proportion (`Autonomy.cs:2407`). Nothing re-adds it
+when a picker would have wanted it: T4 records go live on camera approach, scope, age, wake-first, save or switch-off
+(FarTake.cs `:20-24`), or when EA itself calls `SimDescription.Instantiate` (S5-S9), never for S1/S2/S4/S6-host
+[verified on the takeover lane: no picker trigger in FarTake.cs / FarSimT4.cs; FarSimShadow.cs is compare-only].
+
+| Feature | Effect on liveness | Shrinks pool | Blocks a visit | Delays go-live |
+|---|---|---|---|---|
+| Far-sim T3/T4 (docs/324, FS-16; `farhold`, `farsimt4`) | far NPCs never run autonomy: no autonomous visits, no venue trips, no street walks; S2 target drops by live/total | yes (S1, S2, S4, S6) | yes (S1: autonomous visits by far friends never start) | yes (only camera approach wakes) |
+| `unloaddesim` stub / far take (docs/385) | Sims on an unloading lot walk off and fade or are taken far | yes | no | n/a |
+| Clouded NPC homes + held at load (`cloudedsaveloadnpc`, `UhHoldAtLoad`, takeover lane) | residents of out homes start far: from load on, `Actors.Count` is low | yes, largest at load [inferred, size per world unmeasured] | yes (as far-sim) | yes |
+| S4 `unloaddesimfarblock` (FarTake.cs `:199-206`, `UnloadDesimCore.cs:94`) | a visitor taken while its visited lot clouds out is held far at its home entry, not at its spot | yes (it joins the far pool) | **not a household visit**: `HoldAtHome` needs home != visited lot and clouded lots are never the household's [verified `:94`; the "never household lot" part is the clouded mark rule, docs/370]; it **ends an NPC-lot visit early**: after a page-in of that lot the visitor is gone, vanilla keeps it for the rest of the stay (min stay 1 h, `VisitSituation.cs:838`) | the Sim's go-live moves to its home edge |
+| Clouded venues (`kCloudedVenues`, docs/370 §43) | a paged-out venue drops from the meta-object set until a destination hook (H1-H10) pages it in [inferred] | lowers `GetTotalSimsRequired`, which partly offsets the actor drop | no (H hooks page in at pick) [inferred] | page-in latency |
+| Throttles: `autliveguard` (registry 538-541), docs/144 unseen throttle (OFF), go-live unseen-only (docs/222) | fewer or later autonomy searches for unseen Sims | no | can delay S1/S2 picks [inferred] | yes |
+
+S4 verdict: not a household-visit block; it is one more path into the far pool and it cuts NPC-lot visits short. It ships
+ON only after the §4 ratio holds with S4 ON vs S4 OFF (note for the takeover lane, §5).
+
+## 3. Fixes (worst gap first)
+
+All keep household, selected and unknown-scope Sims untouched (they are never far: FarTake.cs header). Every go-live
+below uses the exact path (`SimDescription.Instantiate(Vector3)` at an unseen edge, docs/222, docs/355), so a picked far
+Sim is a real Sim from then on.
+
+1. **G1 S2 venue / park population and S4 streets (worst: world-wide, every hour).** Far model `FarVenue` blocks
+   (docs/345 state 7, switch `farsimvenue`, today shadow-only in FarSimShadow.cs) go live when the venue is within the
+   clouding radius of the camera or a household Sim: enqueue go-live at the venue lot edge, unseen, and push EA's own
+   venue meta interaction. `FarTransit` blocks whose straight line crosses the camera radius go live at the radius edge
+   and walk the rest (street life). Budget: docs/325 (one instantiation per 3 sim frames). Stand-in if the budget is
+   exceeded: none needed for the ratio, because the S2 scaling (`Autonomy.cs:2407`) already redistributes the live
+   actors; the go-live count per hour is set so that live NPCs within the radius match vanilla's ratio (calibrate from
+   §4 OFF runs).
+2. **G2 S1 autonomous visits to the household.** Make the far model's `VisitProposed` live: rows T14/T16
+   (FarSimModel.cs rows 14 and 16, switch `farsimvisit`), draw with EA's own limits (docs/347 §2.5: 3 days per visitor,
+   24 h per household lot, `VisitPlayer` curve, `Lot.CommonVisitTest` as `ea_ok`), go live at the household lot's
+   street edge unseen `PrebuildHours` before, then push `VisitLot`; EA creates the `VisitSituation` on arrival
+   (docs/347 §2.1). Rate check against the arrivals counter (§4 L3).
+3. **G3 S6 NPC party hosts.** Pre-hook on `NpcParty.GetAllParticipants` (`NpcParty.cs:1170`): when the chosen host is
+   far, go live at its home first (the party pages that lot in anyway), then let EA continue. Small; parties are rare.
+4. **G4 S4 `unloaddesimfarblock`.** Hold the taken visitor at the visited lot's spot until its EA leave time (visit
+   start + min stay, `VisitSituation.cs:838`), then move the record to home. A page-in inside that window finds the
+   visitor where vanilla would. Until built, ship S4 OFF unless §4's S4 pair passes.
+5. **G5 Held at load.** Covered by G1/G2 once those exist; until then cap the share of held residents so the live
+   NPC count stays at >= 0.9 of vanilla's at load (needs the L7 baseline).
+6. **Throttles.** No change; measured by the same queue (they are in the ON arm).
+
+## 4. Measurement
+
+Existing counters: only `FarSimShadow.cs` `kFsEaVisits` (in the fixes-1780 block, NPC arrivals on the household home lot,
+`:449`) and 1898 (arrival list size), both inside `farsimshadow` (default off, docs/354). No live-NPC-near-camera,
+street or venue-occupancy counter exists (registry grep 2026-12-11) [verified].
+
+New diagnostic switch `livecensus` (default off, read-only, household not touched), one sample per sim-10 min,
+counters reserved at build time with `node tools/registry.ts reserve fixes 10`:
+
+| Slot | Metric |
+|---|---|
+| L0 | samples |
+| L1 | sum of live non-household NPCs within 60 m of the camera target |
+| L2 | of L1, those on no lot or the world lot (street) |
+| L3 | NPC arrivals on the household home lot (first `LotChanged` per visit; logic of FarSimShadow.cs `:449`) |
+| L4 | `VisitSituation` starts with the household lot as host |
+| L5 | Sims on community lots, sampled 12:00-14:00 and 18:00-20:00 |
+| L6 | L5 samples |
+| L7 | sum of `LotManager.Actors.Count` minus household |
+| L8 | sum of far-held records (T3/T4) |
+
+Queue `world-liveness-abba-1211` (not written, needs the `livecensus` build): Bridgeport, player baseline save, ABBA
+OFF / ON / ON / OFF, 2 sim days per job, camera parked on the household lot with a scripted tour of the 3 nearest
+venues at 12:00 and 19:00. ON = all clouding switches + far stack (`farfirst`, ts3native `[Far] Surface=1`) + S4;
+OFF = all clouding and far switches off. Pass: per metric, mean(ON) / mean(OFF) >= 0.9 for L1, L2, L3 per sim-day,
+L5 / L6. Follow-up pair `world-liveness-s4-1211` (ON with S4 on vs off) gates S4. Smoke first (queue.ts). Estimate:
+4 game runs, about 40-60 min each.
+
+## 5. Open
+
+- Share of NPCs held at load per world (L8 at t=0) is unmeasured; it sets how bad G5 is.
+- Whether clouded venues really leave `Autonomy.PublicMetaObjects` (§2 row) is not read in code.
+- The takeover lane was active during this audit (uncommitted edits 14:51-14:52), so no handoff note was committed
+  there: the S4 liveness gate is stated here and in the report.
