@@ -9611,3 +9611,14 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `CbPageInStonePaired` pairs only a `.WeatherStone` id from the lot's first-visit mark; no China world file holds a stone (docs/370 §202, static census).
 - [inferred] The marked stone in the §202 45/44 case was EA's world-start / live spawn standing on the lot when `CbMark` ran. Check: `stone-force` logs `cloudedborn: findclass WeatherStone [0x.. lot=0x..]` right after the China mark; a lot id there (not `none`) confirms a mark can hold one.
+
+## 801. Homes at load: EA household placement paths (2026-12-11, docs/370 §216, `feature/clouded-homes-at-load-1211`, built, not run)
+
+| ID | Doc | Claim | Evidence | Test | Confirms | Refutes | Status |
+|---|---|---|---|---|---|---|---|
+| V-801-1 | 370 §216 | `Household.SetLot` (sets `LotHome`) is called only from `Lot.MoveIn` and `EditTownModel`; `MoveSelectableIntoRoommateLot` and the travel / SU picks go through `Lot.MoveIn` | decompiled Sims3GameplaySystems grep (`.SetLot(`, `MoveIn(`) | - | - | - | **verified** (decompiled) |
+| V-801-2 | 370 §216 | `MoveIntoUniversityHousehold` filters candidates on `!IsLotEmptyFromObjects()`, so a born lot is never picked unless paged in first | decompiled TravelUtil | - | - | - | **verified** (decompiled) |
+| V-801-3 | 370 §216 | `ImportTravellingHousehold` runs before PostWorldInitializers (our world start) and `PostTravelingFixUp` after | decompiled InWorldState.Startup | - | - | - | **verified** (decompiled) |
+| I-801-4 | 370 §216 | The travelling Sims are not yet on the base camp at our world start, so the world-start page-in meets no foreign objects | Egypt rc -7 at MoveIn (§167) but no placement before `PlaceSimsOnSafeSpots` in managed code | homes-china / homes-france | `arrival ... left=0` and no `foreign-objects` on the base camp | `born foreign-objects` on a base camp | inferred |
+| I-801-5 | 370 §216 | No home lot needs a new keep class: keep rows (§56 / §214) cover home lots like any lot | keep decided before the home gate in `CbMark` | the queue's roundtrip + page-in census on 4 worlds | `census=equal`, roundtrip differs 0 | a home-lot `census=differs` | inferred |
+| I-801-6 | 370 §216 | Three synchronous tries are enough for an arrival page-in (no sliced flush in flight at arrival) | `CbPageIn` defers only on flush / native-event | homes-* | no `unfinished` line | `unfinished ... scope=household` | inferred |

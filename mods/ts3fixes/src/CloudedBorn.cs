@@ -323,6 +323,7 @@ namespace Ts3Fixes
             ApplyCloudedSpawnerSweep();   // docs/380 S5 S6 S9 S21 S24 (CloudedSpawnerSweep.cs), inert while its sub-switches are off
             ApplyCatchupTimed();          // docs/404 ranks 1 2 4 (CatchupTimed.cs), inert while their switches are off
             ApplyCloudedShell();          // docs/370 §63
+            ApplyCloudedHomesAtLoad();    // docs/370 §216 arrival pre-hooks (CloudedHomesAtLoad.cs), inert while kCloudedHomesAtLoad is off
             ApplyCloudedEpCensus();       // docs/370 §165 A/D: origin records only
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
             Patch(typeof(Lot), "UpdateVirtualResidentialSlots", typeof(CbAptHooks), "SlotsHook", "SlotsOrig");   // docs/370 B2 (section 48)
@@ -659,7 +660,8 @@ namespace Ts3Fixes
                 bool homeCapable = travelHome || lot.IsResidentialLot || lot.IsHouseboatLot();
                 bool hhLot = hh != null && (lot.Household == hh || hh.LotHome == lot);
                 if (hh != null && !hhLot) foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) hhLot = true;
-                g = CloudedCore.MarkHomeGate(r, hh != null, homeCapable, travelHome, hhLot);
+                int inhabited = lot.Household != null ? CloudedCore.kYes : CloudedCore.kNo;   // §216: only an empty home may be born
+                g = CloudedHomesCore.MarkGate(r, Instantiator.kCloudedHomesAtLoad, hh != null, homeCapable, travelHome, hhLot, inhabited);
                 if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));
             }
             catch (Exception) { g = CloudedCore.kUnknownFact; }
@@ -2612,7 +2614,8 @@ namespace Ts3Fixes
             public void MoveInHook(Household household, bool bOnLoad)
             {
                 if (!bOnLoad) MgLot(ModGuardCore.kE10, (Lot)(object)this);   // docs/402 G1: F cancel / D flush (CbFirst below pages it in)
-                if (!bOnLoad) CbFirst((Lot)(object)this, "move-in");   // before EA reads the lot (beds, bills, worth)
+                if (!bOnLoad && HlOn()) HlPageSync((Lot)(object)this, "move-in", household);   // docs/370 sec. 216: whole, retried, logged if still born
+                else if (!bOnLoad) CbFirst((Lot)(object)this, "move-in");   // before EA reads the lot (beds, bills, worth)
                 MoveInOrig(household, bOnLoad);
             }
             public void MoveInOrig(Household household, bool bOnLoad) { } // receives Lot.MoveIn(Household,bool)'s original body
@@ -2679,6 +2682,7 @@ namespace Ts3Fixes
                 CiTreeWatchLog("world-start");   // docs/370 s118 diag: after EA's post-world initializers (CleanupObjectsNotOnLot included)
                 try { if (ShortcutOn("cloudedborn")) CbLoadSnapTake(); } catch (Exception) { }   // §82: the reloaded lots before any sim time
                 try { UdReinstateArm(); } catch (Exception) { }   // docs/370 §42.4: de-simmed NPC residents of loaded homes, after the snapshot
+                try { if (ShortcutOn("cloudedborn")) HlArrivalWorldStart(); } catch (Exception x) { ShortcutLog("cloudedborn: homes-at-load world-start threw " + x.GetType().Name); }   // §216
                 // last post-world initializer done: the mark sees EA's whole world-start state, the one a page-in replay rebuilds
                 if (!sCbMarkPending) return;
                 sCbMarkPending = false;
