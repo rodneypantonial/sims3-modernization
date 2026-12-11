@@ -54,6 +54,7 @@ namespace Ts3Fixes
             if (lot.LotType == LotType.Residential) return;
             bool untagged = lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined;
             lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects();   // public meta add is idempotent
+            RsCatchUp(lot, id);   // docs/415 §2.3: the resort's daily update it missed while out, once
             if (untagged && lot.IsCommunityLot)
             {
                 CommercialLotSubType s = Lot.GetCommercialLotSubTypeFromMetaAutonomyType(lot.GetMetaAutonomyType);
