@@ -3213,8 +3213,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     }
     g_clCarryOn = g_clSaveLoad && GetPrivateProfileIntW(L"Clouded", L"CarrySave", 0, ini) == 1 ? 1 : 0;  // docs/1001, needs SaveLoad; default 0 (shipped ini 1)
     g_clCarryArmed = g_clCarryOn && GetPrivateProfileIntW(L"Clouded", L"CarrySaveArmed", 0, ini) == 1 ? 1 : 0;  // docs/1001 §6: default 0 in every ini
-    g_clCarryFailTest = g_clCarryArmed && GetPrivateProfileIntW(L"Clouded", L"CarryFailTest", 0, ini) == 1 ? 1 : 0;  // test only: drives the post-pick abort
-    if (g_clCarryFailTest) Log("OK   clouded: carry-save CarryFailTest=1 (TEST: every carried lot fails after the pick, the save must abort)");
+    { const int ft = g_clCarryArmed ? (int)GetPrivateProfileIntW(L"Clouded", L"CarryFailTest", 0, ini) : 0; g_clCarryFailTest = ft == 1 || ft == 2 ? ft : 0; }  // test only: 1 = the first carried write fails (the save is then written again), 2 = the second write fails too
+    if (g_clCarryFailTest) Log("OK   clouded: carry-save CarryFailTest=%d (TEST: every carried lot fails after the pick%s)", g_clCarryFailTest, g_clCarryFailTest == 2 ? ", and the write after it fails too" : ", the save is written again");
     if (!g_clCarryArmed && g_clCarryOn) Log("SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 (thunk not installed, every deferred lot pages in at a save)");
     if (g_clCarryArmed) {  // docs/1001 §7: the per-lot write thunk; without it ready (op 0) answers 0 and every deferred lot pages in
         const char* cw = ClCarryInstall();

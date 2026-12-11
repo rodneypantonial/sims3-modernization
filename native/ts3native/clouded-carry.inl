@@ -370,6 +370,10 @@ static void __fastcall ClCarryWrite(DWORD lot, DWORD, DWORD ctx, DWORD keytab, D
         return;
     }
     ((Orig)(uintptr_t)CL_RD(CL_RD(lot) + 0x28))(lot, 0, ctx, keytab, ioset);
+    if (g_clCarryFailTest == 2 && g_clCarryBroken && plan != 2) {  // TEST ONLY (CarryFailTest=2): the write after the failed carry fails as well, the old save must stay
+        CL_RB(ctx + 0x14) = 0;
+        Log("FAIL clouded: carry write lot=0x%016I64X test: second write failed on purpose (CarryFailTest=2)", id);
+    }
     if (plan == 2) {
         CL_RB(ctx + 0x14) = 0, g_clCarryBroken = 1;
         Log("FAIL clouded: carry write lot=0x%016I64X emit=%d patch=%d: EA wrote the live (empty) lot, save marked failed, the next save pages every lot in", id, emit ? 1 : 0, rc);
