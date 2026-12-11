@@ -51,7 +51,7 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
   const mine: LockInfo = { pid, worktree: o.worktree, start: new Date().toISOString(), ...(o.check ? { check: o.check } : {}) };
   // a live pid older than maxAge (default 2 h) is a recycled pid or a hung holder: not a real run
   const stale = (h: LockInfo | undefined, f: string) => h ? (!alive(h.pid) || Date.now() - Date.parse(h.start) > maxAge) : (existsSync(f) && Date.now() - statSync(f).mtimeMs > 10_000);
-  let ticket = '';
+  let ticket = '', ahead: LockInfo | undefined; // ahead: the live ticket we queue behind (named in the note and the timeout)
   const drop = () => { if (ticket) rmSync(ticket, { force: true }); held.delete(drop); };
   if (queueDir) { mkdirSync(queueDir, { recursive: true }); ticket = join(queueDir, `${String(Date.now()).padStart(15, '0')}-${pid}-${++seq}`); writeFileSync(ticket, JSON.stringify(mine)); held.add(drop); }
   const atHead = () => {
@@ -60,7 +60,7 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
       const p = join(queueDir, n);
       if (p === ticket) return true;
       const t = readLock(p);
-      if (t ? !stale(t, p) : !stale(undefined, p)) return false;
+      if (t ? !stale(t, p) : !stale(undefined, p)) { ahead = t; return false; }
       rmSync(p, { force: true }); log(`selftest lock: dropped stale ticket ${n}`);
     }
     return true; // own ticket gone: go
@@ -83,7 +83,7 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
           retry = true; break;
         }
         h = c;
-      } else h = readLock(files[0]);
+      } else h = readLock(files[0]) ?? ahead;
       if (retry) continue; // taken over: retry at once
       if (h && !h.check) t0 = Date.now(); // old-style holder: wait it out
       if (Date.now() - t0 >= o.timeoutMs) throw new Error(`selftest lock timeout after ${Math.round(o.timeoutMs / 1000)} s (held by ${h?.worktree} pid ${h?.pid} since ${h?.start})`);
@@ -276,6 +276,10 @@ function selfCheck() {
     const lg: string[] = [];
     const rq = await acquireLock({ file: qf, queueDir: qd, worktree: 'h', check: 'x', timeoutMs: 1000, pollMs: 5, pid: 803, alive: p => p !== 4242, log: s => lg.push(s) });
     ok(/dropped stale ticket 000000000000001-4242-1/.test(lg.join()), `stale ticket dropped: ${lg}`); rq();
+    // a live ticket ahead and no lock file (that run is between checks): the timeout names the ticket's run, not "undefined"
+    writeFileSync(join(qd, '000000000000002-4343-1'), JSON.stringify({ pid: 4343, worktree: 'ahead', start: 's', check: 'k' })); err = '';
+    try { await acquireLock({ file: qf, queueDir: qd, worktree: 'i', check: 'y', timeoutMs: 60, pollMs: 5, pid: 805, alive: () => true, log: none }); } catch (e: any) { err = e.message; }
+    ok(/held by ahead pid 4343/.test(err), `timeout names the ticket ahead: ${err}`); rmSync(join(qd, '000000000000002-4343-1'));
     // old-style holder (no check: a pre-12-11 run holding the lock for its whole TIMING phase) excludes us, and waiting it out does not time out
     writeFileSync(qf, JSON.stringify({ pid: 804, worktree: 'oldrun', start: new Date().toISOString() }));
     setTimeout(() => rmSync(qf), 150);

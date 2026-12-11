@@ -381,11 +381,19 @@ const TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-clock-trap.mjs'))
 const PURE_FILE = join(import.meta.dirname, 'selftest-pure.txt');
 const CHILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_NO_WARNINGS: '1' };
 for (const k of Object.keys(CHILD_ENV)) if (/^(TS3_(EXE|LAUNCH|MACHINE|BIN)|PSModulePath)$/i.test(k)) delete CHILD_ENV[k];
+const RUNNING = new Set<number>();   // running check pids, killed when the run stops early (lock timeout)
+const killTree = (pid: number) => { if (process.platform === 'win32') spawn('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore' }); else try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } };
+// A lock or slot wait past --lock-timeout (selftest-lock.ts take): one FAIL line naming the holder; undefined for any other error.
+function lockFail(e: unknown): string | undefined {
+  const m = e instanceof Error ? e.message : String(e);
+  return /^selftest lock timeout after /.test(m) ? `FAIL ${m.split('\n')[0]}: another run holds the lock; wait for it, or rerun with --lock-timeout <min>` : undefined;
+}
 function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: boolean } = {}): Promise<Res> {
   return new Promise(res => {
     const t0 = Date.now();
     if (opt.trap) args = ['--import', TRAP, ...args];
     const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: CHILD_ENV });
+    if (c.pid) RUNNING.add(c.pid);
     if (opt.low && c.pid) try { setPriority(c.pid, osc.priority.PRIORITY_BELOW_NORMAL); } catch { /* best effort */ }
     let out = '', timedOut = false;
     c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d);
@@ -394,7 +402,7 @@ function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: bool
       // kill the tree (a self-check may start csc or a test exe)
       if (process.platform === 'win32') spawn('taskkill', ['/T', '/F', '/PID', String(c.pid)], { windowsHide: true, stdio: 'ignore' }); else c.kill('SIGKILL');
     }, timeoutS * 1000);
-    c.on('close', code => { clearTimeout(t); res({ code, out, timedOut, ms: Date.now() - t0 }); });
+    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); res({ code, out, timedOut, ms: Date.now() - t0 }); });
   });
 }
 
@@ -433,6 +441,9 @@ async function selfCheck() {
   ok(threw, 'strip rejects a syntax error');
   threw = false; try { strip('enum E { A }'); } catch { threw = true; }
   ok(threw, 'strip rejects enum');
+  const lf = lockFail(new Error('selftest lock timeout after 3600 s (held by wt-a pid 42 since 2026-12-11T00:00:00Z)\n    at take'));
+  ok(!!lf && lf.startsWith('FAIL selftest lock timeout after 3600 s (held by wt-a pid 42') && !lf.includes(' at take'), `lock timeout FAIL line: ${lf}`);
+  ok(lockFail(new Error('EEXIST: other')) === undefined && lockFail('x') === undefined, 'other errors are not lock failures');
   const all = [...Object.keys(ARGS), ...Object.keys(LOCAL_ONLY), ...Object.keys(NO_SELF_CHECK), ...Object.keys(TIMEOUT_S)];
   // internal tools stay out of the public repo (.gitattributes export-ignore), so their entries may be missing there
   for (const k of all) ok(existsSync(join(ROOT, k)) || INTERNAL.some(p => k.startsWith(p)), `listed file exists: ${k}`);
@@ -538,8 +549,17 @@ async function main() {
   process.on('exit', releaseAll);
   const tPure = Date.now(); let pureS = 0;
   const slowN = Math.max(1, Math.floor(availableParallelism() / 4));
-  await runPhases({ files: checks, classOf: cls, check, heavy, lock: lockOpts, slowN, noLock: !!values['no-lock'],
-    runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); } });
+  try {
+    await runPhases({ files: checks, classOf: cls, check, heavy, lock: lockOpts, slowN, noLock: !!values['no-lock'],
+      runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); } });
+  } catch (e) {
+    const line = lockFail(e);
+    if (!line) throw e;
+    console.log(line);
+    console.log(`self-checks so far: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT (run stopped, no stamp)`);
+    for (const pid of RUNNING) killTree(pid);
+    process.exit(1);   // the 'exit' handler releases our lock, slots and tickets
+  }
   const nPure = checks.filter(isPure).length, nSlow = checks.filter(f => cls(f) === 'SLOW').length;
   console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${nSlow} SLOW (${slowN} slots per machine), ${checks.length - nPure - nSlow} TIMING (exclusive lock per check)`);
   const none = sel.filter(f => NO_SELF_CHECK[f]);
