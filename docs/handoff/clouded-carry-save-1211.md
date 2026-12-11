@@ -24,11 +24,10 @@ RE: docs/51 §827. Reserved: doc 1001, §827, fixes 6285-6288. CL_IC_VERSION 14.
 - Counter 6288 = carried KB (op 9) in CarryPick.
 - Native mutation: 7 killed / 1 equivalent (recorded). Managed CloudedCarryCore 14/14 (earlier).
 - Reserve-ids lane NOT merged: its gate-check did not finish within 400 s (no verdict); rerun it, merge only on PASS.
-- Builds: native out `native/ts3native/out-carry1211` (first run hit the rwait-test timing flake at BelowNormal; rerun),
-  `build/ts3fixes.package` (tag fixes.clouded-carry-save-1211), `build/ts3agent.package`. Registration: see the commit after this
-  handoff; if missing: copy each to `game-copy/<name>` and `node tools/builds.ts add game-copy/<name> --name <name>` for
-  ts3native.asi.clouded-carry-save-1211, ts3native.ini.clouded-carry-save-1211, ts3fixes.package.clouded-carry-save-1211,
-  ts3agent.package.clouded-carry-save-1211, then fix the queue pins to these names.
+- Builds registered in docs/data/builds.json and parked in game-copy/ (sha256 prefix): ts3native.asi.clouded-carry-save-1211
+  67282f041f30 (version 0.36.343-cc1208z; first build hit the rwait-test timing flake at BelowNormal, rerun green),
+  ts3native.ini.clouded-carry-save-1211 e681ffd35e07, ts3fixes.package.clouded-carry-save-1211 a109a3a24f0d (tuning a62a3f38db6d),
+  ts3agent.package.clouded-carry-save-1211 d44a71350dd7. Queue pins use these names; asi version regex 0.36.343-cc1208z.
 
 ## Left
 1. Queues `tools/harness/queues/clouded-carrysave-{a..e}-1211.json` (uncommitted harness work by the queue agent:
