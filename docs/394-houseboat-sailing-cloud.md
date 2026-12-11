@@ -482,3 +482,20 @@ fail.** C1 dropped.
   world load per born deck: line `hbsail: H0 lot=... bits=N` (bits per §15 Session 2 handoff, I-812-2).
 - **Not built:** keep kind 4 (H0 and the sail jobs pick a live, unclouded port; `census=differs` at the old dock is allowed in those
   jobs only); household-target waits other than the helm hand-off (the existing page-in on target path covers them).
+
+### 15.7 Live sailing test (branch `feature/clouded-hbsail-live-1211`, queue `clouded-hbsail-live-1211`, NOT RUN)
+- **Jobs:** `ip-hbsail-live-h0` (repro `clouded-hbsail-live-h0`), `ip-hbsail-live-save` (`clouded-hbsail-live-save`). Throwaway new-game Isla
+  Paradiso; only the second job saves (harness save `Recloud-hbsail`, mid-trip, then a reload). Both need `clouded-hbdock-live-1211` PASS.
+- **Pass:** pairs `hulls=10 ok=10 bad=0` before, with the deck out, after the trip and after the page-in (or the reload); three h0 polls
+  some seconds apart with `docked=0 moved>=20 deckout=1 follows=1`; native H0 lines `dist=0.x` at least 3, never 20 m or more.
+- **Not hollow:** no kept hull with its deck out in 1500 s, no trip in 180 s, or under 20 m sailed = FAIL; the save job also needs `savesnap>=1`.
+- [verified, code] `follows=1` needs bit 16: imposter link within 0.05 m of the hull, after 20 m or more. [verified, code] RecloudKeep exists
+  on this base (native and the 1208z test ini, =1); the queue reads it, KeepObjects, kCloudedHbSail and kCloudedHbSailLive back.
+- The docked queue's born-load requires (born list, marked, pagein ...) are left out: a first visit has no born load to prove them.
+
+Pre-mortem:
+- The renderer may update the imposter one frame after the hull: bit 16 then never reads true at 0.05 m, `dist` shows a few tenths to metres
+  ([inferred], the H0 poll would fail with the positions in the log).
+- The forced trip takes the first NPC hull with a clouded deck; with several out it may be another one than the h0 line names first
+  (every kept hull is in the line, so a follow still shows).
+- A short hop between ports could end before the third h0 poll: fails as not following, read the positions before blaming the link.
