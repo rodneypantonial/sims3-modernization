@@ -21,7 +21,7 @@ export const FAMILY: Record<string, [string, string, string]> = {
   Houseboat: ['houseboat hull', 'H7', 'lever 2 (houseboats, §44)'], Gangway: ['gangway (dock)', 'H7', 'lever 2 (houseboats, §44)'], MooringPost: ['mooring post (dock)', 'H7', 'lever 2 (houseboats, §44)'],
   'purchasable venue type': ['purchasable venue type (rule 14)', '-', 'lever 1 (venues, §43)'],
   'untagged venue type': ['untagged venue type (kCommercialUndefined)', '-', NONE + ' (lever 1 §43.4 leaves it: EA counts objects)'],
-  'community: venue type not in this record version': ['no venue type field in record v32 (verified: tail dump of 24 Sunset Valley community lots; the game marks 3, refuses 21)', '-', 'lever 1 (venues, §43) needs a game-side type read; offline unknowable'],
+  'community: venue type not in this record version': ['no venue type field in record v32 (verified: tail dump of 24 Sunset Valley community lots; the game marks 3, refuses 21 on 12-06; since B3 live 12-09: 26 of 28 marked, docs/415 §1)', '-', 'lifted in game (B3 + lever 1); live-only, offline unknowable'],
   'future world': ['future world (rule 12)', 'H8', 'lever 3b (Oasis Landing, §45)'],
   'future world: descendant home pick': ['future world residential: descendant home pick', 'H8', 'lever 3b (Oasis Landing, §45)'],
   'rabbit hole': ['rabbit hole', 'H7', 'native per-object skip (planned)'], 'role giver': ['role giver (IRoleGiver)', 'H7', 'native per-object skip (planned)'],
@@ -52,7 +52,7 @@ export const tokens = (reason: string): string[] => reason === '' ? [] : reason.
 export const NEVER: [string, (t: string) => boolean, string][] = [
   ['empty lot (no objects)', t => t === 'no objects', 'not a holder: nothing to load or unload'],
   ['untagged venue type (EA counts objects at world load)', t => t === 'community: venue type not in this record version' || t === 'untagged venue type' || t.startsWith('community: purchasable not known'),
-    'OPEN: the mark refuses (rule 20, seen live 12-06: lot 0x090800218A79BDF0 Sunset Valley); the EA object-count rule is mirrored in CloudedCore.CountedVenueType, so an exact mark-time fix looks possible [inferred], not built'],
+    'LIVE-ONLY: lifted in game (B3 CloudedVenueType + lever 1, docs/415 §1: live 12-09 26 of 28 Sunset Valley lots marked, the 10 untagged equal=yes); the offline record v32 has no sub type, so this row is not a real hold [verified, counted]. Was: the mark refused (rule 20, seen live 12-06: lot 0x090800218A79BDF0 Sunset Valley); the EA object-count rule is mirrored in CloudedCore.CountedVenueType, so an exact mark-time fix looks possible [inferred], not built'],
   ['resort / purchasable venue type kept by rule 14', t => t === 'purchasable venue type', 'OPEN: ResortManager reads resort objects hourly; no fix designed'],
   ['household home (player household)', t => t === 'household lives here' || t === 'household home', 'by rule, never cloudable (household exemption); the world files cannot list player homes, so 0 rows here'],
   ['time statue (future world)', t => t === 'time statue', 'fix built (kCloudedTimeStatue, §72) and counted as lifted when --time-statue is on'],
