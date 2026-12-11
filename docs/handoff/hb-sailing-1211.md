@@ -103,3 +103,13 @@ Stopped at the context cap before writing code. Everything below is read [verifi
   hold the fill with `CloudedBornCheck("hold")` right after Play of game 2 so units stay born. Counters 6251-6264 plan: trips,
   refused, arrived, failed, save snaps, hh waits, hh snaps, rolls fired, double-book refusals, dispose page-ins, hand-offs pushed,
   hand-offs dropped, H0 probes, sail units kept.
+
+## Session 4 handoff (12-11): FIRST STEP for the next session (coordinator decision, no code written yet)
+Lenovo's pins kind 4 (dev `feature/clouded-pins-keep-1211` @02870d6d3) also hooks `Houseboat.SetPortGangway`; Lenovo OWNS that hook.
+Our double-book guard (`kHbDockDoubleBookFix`, `HsHullHook.SetPortGangwayHook` in CloudedHbSail.cs, patched in `ApplyHbSail`) must become a
+call inside their hook, NOT a second swap of the same method. Do this before any merge of the two branches: drop our `Patch(typeof(Houseboat),
+"SetPortGangway", ...)`, expose the guard as an internal static (hull, gangway) -> bool, and call it from their hook when `kHbDockDoubleBookFix`.
+Done this session: tuning-gate fix (ApplyHbSail in ApplyTuned), builds registered (ts3fixes/native .clouded-hb-sailing-1211, 0.36.342-hbs1211),
+HbSailCheck test entry (status/sail/helm), repros clouded-hbsail + clouded-hbsail-h0, queue clouded-hbsail-1211-hbs1211 (H0 first; dry-run 0 reach errors),
+keepidentity selftest at IC 13, backlog script probe-out/queue/backlog/29-hb-sailing.sh (watchdog starts it; setsid is absent in this shell).
+Open: the first-world-load fallback of ApplyTuned adds HsWorldLoaded after that load fired (app-startup path is the normal one).
