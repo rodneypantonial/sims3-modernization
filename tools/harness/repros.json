@@ -303616,6 +303616,32 @@
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":true}}"
         ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false",
+          "\"true\""
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true",
+          "null"
+        ]
+      },
+      "\"directsimitems\":false": {
+        "match": [
+          "{\"unlisted\":{\"directsimitems\":false}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimitems\":true}}"
+        ]
       }
     },
     "steps": [
@@ -303651,6 +303677,15 @@
           "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimitems": false
+        },
+        "waitS": 1,
+        "mustMatch": "\"directsimitems\":false",
+        "note": "kDirectSimItems off before any world loads: starter items are noted when a Sim is made"
       },
       {
         "cmd": "dialog_expect",
@@ -303942,6 +303977,30 @@
         "note": "kDirectSimSave on, read back from the switch table"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimsave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^false$",
+        "note": "the mod's own answer: directsimitems off"
+      },
+      {
         "cmd": "npc_ledger",
         "args": {
           "action": "timed-save",
@@ -304022,6 +304081,32 @@
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":true}}"
         ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false",
+          "\"true\""
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true",
+          "null"
+        ]
+      },
+      "\"directsimitems\":true": {
+        "match": [
+          "{\"unlisted\":{\"directsimitems\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimitems\":false}}"
+        ]
       }
     },
     "steps": [
@@ -304057,6 +304142,15 @@
           "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimitems": true
+        },
+        "waitS": 1,
+        "mustMatch": "\"directsimitems\":true",
+        "note": "kDirectSimItems on before any world loads: starter items are noted when a Sim is made"
       },
       {
         "cmd": "dialog_expect",
@@ -304378,6 +304472,30 @@
         "note": "kDirectSimSave on, read back from the switch table"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimsave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
+      },
+      {
         "cmd": "npc_ledger",
         "args": {
           "action": "timed-save",
@@ -304415,6 +304533,30 @@
         "waitS": 2,
         "mustMatch": "\"directsimsave\":false",
         "note": "kDirectSimSave off, read back from the switch table"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^false$",
+        "note": "the mod's own answer: directsimsave off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
       },
       {
         "cmd": "npc_ledger",
@@ -304497,6 +304639,23 @@
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":true}}"
         ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false",
+          "\"true\""
+        ]
+      },
+      "\"directsimitems\":true": {
+        "match": [
+          "{\"unlisted\":{\"directsimitems\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimitems\":false}}"
+        ]
       }
     },
     "steps": [
@@ -304516,6 +304675,15 @@
           "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimitems": true
+        },
+        "waitS": 1,
+        "mustMatch": "\"directsimitems\":true",
+        "note": "kDirectSimItems on before any world loads: starter items are noted when a Sim is made"
       },
       {
         "cmd": "dialog_expect",
@@ -304557,6 +304725,30 @@
         "waitS": 2,
         "mustMatch": "\"directsimsave\":true",
         "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimsave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
       },
       {
         "cmd": "set_speed",
@@ -304668,6 +304860,23 @@
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":true}}"
         ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false",
+          "\"true\""
+        ]
+      },
+      "\"directsimitems\":true": {
+        "match": [
+          "{\"unlisted\":{\"directsimitems\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimitems\":false}}"
+        ]
       }
     },
     "steps": [
@@ -304687,6 +304896,15 @@
           "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimitems": true
+        },
+        "waitS": 1,
+        "mustMatch": "\"directsimitems\":true",
+        "note": "kDirectSimItems on before any world loads: starter items are noted when a Sim is made"
       },
       {
         "cmd": "dialog_expect",
@@ -304728,6 +304946,30 @@
         "waitS": 2,
         "mustMatch": "\"directsimsave\":true",
         "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimsave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
       },
       {
         "cmd": "set_speed",
@@ -304886,6 +305128,23 @@
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":true}}"
         ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false",
+          "\"true\""
+        ]
+      },
+      "\"directsimitems\":true": {
+        "match": [
+          "{\"unlisted\":{\"directsimitems\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimitems\":false}}"
+        ]
       }
     },
     "steps": [
@@ -304905,6 +305164,15 @@
           "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimitems": true
+        },
+        "waitS": 1,
+        "mustMatch": "\"directsimitems\":true",
+        "note": "kDirectSimItems on before any world loads: starter items are noted when a Sim is made"
       },
       {
         "cmd": "dialog_expect",
@@ -304946,6 +305214,30 @@
         "waitS": 2,
         "mustMatch": "\"directsimsave\":true",
         "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimsave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
       },
       {
         "cmd": "set_speed",
@@ -305021,6 +305313,32 @@
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":true}}"
         ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false",
+          "\"true\""
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true",
+          "null"
+        ]
+      },
+      "\"directsimitems\":true": {
+        "match": [
+          "{\"unlisted\":{\"directsimitems\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimitems\":false}}"
+        ]
       }
     },
     "steps": [
@@ -305056,6 +305374,15 @@
           "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimitems": true
+        },
+        "waitS": 1,
+        "mustMatch": "\"directsimitems\":true",
+        "note": "kDirectSimItems on before any world loads: starter items are noted when a Sim is made"
       },
       {
         "cmd": "dialog_expect",
@@ -305377,6 +305704,30 @@
         "note": "kDirectSimSave off, read back from the switch table"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^false$",
+        "note": "the mod's own answer: directsimsave off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
+      },
+      {
         "cmd": "npc_ledger",
         "args": {
           "action": "timed-save",
@@ -305426,6 +305777,30 @@
         "note": "kDirectSimSave on, read back from the switch table"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimsave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
+      },
+      {
         "cmd": "npc_ledger",
         "args": {
           "action": "timed-save",
@@ -305454,6 +305829,1062 @@
           "maxS": 300
         },
         "note": "no save and no dialog left open"
+      }
+    ]
+  },
+  {
+    "id": "directsim-smoke-items-bp",
+    "bug": "direct-sim-save-1211 (docs/1004): a game save keeps far-held NPCs as one EA alarm each",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211.md",
+    "expect": "as directsim-smoke-bp with kDirectSimItems on; the first item count and the save of the round job",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "\"directsimsave\":true": {
+        "match": [
+          "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ]
+      },
+      "\"directsimsave\":false": {
+        "match": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":true}}"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false",
+          "\"true\""
+        ]
+      },
+      "\"directsimitems\":true": {
+        "match": [
+          "{\"unlisted\":{\"directsimitems\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimitems\":false}}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "direct-sim-items-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-DirectItems1211"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimitems": true
+        },
+        "waitS": 1,
+        "mustMatch": "\"directsimitems\":true",
+        "note": "kDirectSimItems on before any world loads: starter items are noted when a Sim is made"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-items-1211",
+          "save": "Repro-DirectItems1211"
+        },
+        "max": 3000,
+        "note": "warm-up: first save of this game"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "direct-sim-items-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "fade",
+          "name": "direct-sim-items-1211",
+          "fade": 60
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "items-base",
+          "name": "direct-sim-items-1211"
+        },
+        "max": 3000,
+        "note": "items per NPC household with no Sim in the world; fewer than 5 = FAIL"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "direct-sim-items-1211",
+          "minHeld": 20
+        },
+        "max": 3000,
+        "note": ">= 20 NPCs without a Sim: fewer = FAIL"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": true
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":true",
+        "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimsave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-items-1211",
+          "save": "Repro-DirectItems1211"
+        },
+        "max": 3000,
+        "note": "direct save: ms, mem before / lowest / after"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      }
+    ]
+  },
+  {
+    "id": "directsim-items-held-bp",
+    "bug": "direct-sim-save-1211 (docs/1004 items): items of an NPC over save-load rounds",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211b.md",
+    "expect": "a round: load, NPCs made and faded out, saved as held, item count as at the start",
+    "regexCases": {
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "\"directsimsave\":true": {
+        "match": [
+          "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false",
+          "\"true\""
+        ]
+      },
+      "\"directsimitems\":true": {
+        "match": [
+          "{\"unlisted\":{\"directsimitems\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimitems\":false}}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimitems": true
+        },
+        "waitS": 1,
+        "mustMatch": "\"directsimitems\":true",
+        "note": "kDirectSimItems on before any world loads: starter items are noted when a Sim is made"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-DirectItems1211.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "fresh game start: the only load of this job"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": true
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":true",
+        "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimsave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "homes-in",
+          "name": "direct-sim-items-1211"
+        },
+        "max": 3000,
+        "note": "page in the homes of the held NPCs: EA makes them, with a starter set"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "items-live",
+          "name": "direct-sim-items-1211",
+          "min": 5
+        },
+        "max": 3000,
+        "note": "NPCs in the world with items on them: fewer = FAIL"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "direct-sim-items-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "fade",
+          "name": "direct-sim-items-1211",
+          "fade": 60
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "direct-sim-items-1211",
+          "minHeld": 10
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-items-1211",
+          "save": "Repro-DirectItems1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "items-check",
+          "name": "direct-sim-items-1211"
+        },
+        "max": 3000,
+        "note": "no item lost, none doubled, no starter set gained since the first count"
+      }
+    ]
+  },
+  {
+    "id": "directsim-items-present-bp",
+    "bug": "direct-sim-save-1211 (docs/1004 items): items of an NPC over save-load rounds",
+    "fix": "direct-sim-save-1211",
+    "save": "menu",
+    "note": "docs/handoff/direct-sim-save-1211b.md",
+    "expect": "a round: load, saved with the NPCs in the world, then faded: item count as at the start (the next round shows a starter set gained)",
+    "regexCases": {
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "\"directsimsave\":true": {
+        "match": [
+          "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimsave\":false}}"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false",
+          "\"true\""
+        ]
+      },
+      "\"directsimitems\":true": {
+        "match": [
+          "{\"unlisted\":{\"directsimitems\":true}}"
+        ],
+        "noMatch": [
+          "{\"unlisted\":{\"directsimitems\":false}}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimitems": true
+        },
+        "waitS": 1,
+        "mustMatch": "\"directsimitems\":true",
+        "note": "kDirectSimItems on before any world loads: starter items are noted when a Sim is made"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-DirectItems1211.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "fresh game start: the only load of this job"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "directsimsave": true
+        },
+        "waitS": 2,
+        "mustMatch": "\"directsimsave\":true",
+        "note": "kDirectSimSave on, read back from the switch table"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimsave"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimsave on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "directsimitems"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "the mod's own answer: directsimitems on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "homes-in",
+          "name": "direct-sim-items-1211"
+        },
+        "max": 3000,
+        "note": "page in the homes of the held NPCs: EA makes them, with a starter set"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "items-live",
+          "name": "direct-sim-items-1211",
+          "min": 5
+        },
+        "max": 3000,
+        "note": "NPCs in the world with items on them: fewer = FAIL"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "timed-save",
+          "name": "direct-sim-items-1211",
+          "save": "Repro-DirectItems1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "no save and no dialog left open"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "direct-sim-items-1211"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "fade",
+          "name": "direct-sim-items-1211",
+          "fade": 60
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "items-check",
+          "name": "direct-sim-items-1211"
+        },
+        "max": 3000,
+        "note": "no item lost, none doubled, no starter set gained since the first count"
       }
     ]
   }
