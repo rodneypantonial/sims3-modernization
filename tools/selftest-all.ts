@@ -622,18 +622,4 @@ function stampResult(r: Record<string, unknown>) {
   } catch (e) { console.log(`selftest stamp not written: ${(e as Error).message.split('\n')[0]}`); }
 }
 
-// tools/harness/gate-check.ts reads probe-out/selftest/<tree sha>.json in the main checkout: the tree of the working copy (index + untracked,
-// via a temp index), so the stamp still matches after the agent commits exactly this content. Best effort: never fails the run.
-function stampResult(r: Record<string, unknown>) {
-  try {
-    const g = (a: string[], env?: Record<string, string>) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true }).trim();
-    const idx = join(tmpdir(), `selftest-idx-${process.pid}`);
-    g(['read-tree', 'HEAD'], { GIT_INDEX_FILE: idx }); g(['add', '-A'], { GIT_INDEX_FILE: idx });
-    const tree = g(['write-tree'], { GIT_INDEX_FILE: idx }); rmSync(idx, { force: true });
-    const main = dirname(resolve(ROOT, g(['rev-parse', '--git-common-dir'])));
-    mkdirSync(join(main, 'probe-out', 'selftest'), { recursive: true });
-    writeFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), JSON.stringify({ ...r, tree, head: g(['rev-parse', 'HEAD']), at: new Date().toISOString() }));
-  } catch (e) { console.log(`selftest stamp not written: ${(e as Error).message.split('\n')[0]}`); }
-}
-
 await main();
