@@ -158,7 +158,10 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   const bad = switches.filter(s => s.kind !== 'PASS');
   if (bad.length) return mk(bad.some(s => s.kind === 'FAIL') ? 'FAIL' : 'HOLLOW', bad.map(s => `${s.sw}: ${s.why || s.kind}`).join('; '), { switches, unclear: bad.some(s => s.unclear) });
   const vals = names.map(n => [n, proofValue(n, row)] as const);
-  const missing = vals.filter(([n, v]) => v === undefined && !(natChecked && nat.includes(n))).map(([n]) => n);
+  // the row's fixActivity is a census subset (bookcarry_ended, dancefloorguard_calls absent in release-verify-v034-rc1211): profile-world's own
+  // "PASS: fixes counters <rule>" line (job log or row) already checked the counter change, so it proves the names it lists
+  const fixesOk = new Set([...lines, ...(log ?? '').split('\n')].flatMap(l => /PASS: fixes counters (.*)$/.exec(l)?.[1].split(/[,;]\s*/).map(t => t.replace(/\s*(>=|>|=>|<|<=|=).*$/, '').trim()) ?? []));
+  const missing = vals.filter(([n, v]) => v === undefined && !(natChecked && nat.includes(n)) && !fixesOk.has(n)).map(([n]) => n);
   if (missing.length) return mk('HOLLOW', `proof counters missing from the row: ${missing.join(', ')}`, { switches, unclear: true });
   const still0 = vals.filter(([, v]) => v !== undefined && !(v > 0)).map(([n]) => n); // every proof term must move, not only one
   if (still0.length) return mk('HOLLOW', `proof counters did not move: ${still0.join(', ')}`, { switches });
@@ -288,6 +291,11 @@ function selfTest() {
   assert.equal(J(zero, prof({ fixesRequire: 'doormirror_builds>=1' })).kind, 'HOLLOW');
   assert.equal(J(zero, prof({ fixesRequire: 'other_x>=1,doormirror_builds>=1' })).kind, 'HOLLOW'); // the named family doormirror never worked, even though other_x moved
   assert.equal(J(zero, prof({ fixesRequire: 'other_x<5000' })).kind, 'PASS'); // upper bound only: not a proof counter
+  // proof counter absent from the row's fixActivity, but profile-world printed its PASS line (bookcarry-crowd-check-rc1119, 12-11)
+  const bc = { verdict: ['PASS: profile 12 min', 'PASS: repro events fired'] }, bcJob = prof({ repro: 'book-carry-check', fixesRequire: 'bookcarry_ended>=1' });
+  assert.equal(J(bc, bcJob, '01:35:15 PASS: fixes counters bookcarry_ended>=1\n').kind, 'PASS');
+  assert.equal(J(bc, bcJob, '01:35:15 PASS: fixes counters other_x>=1\n').kind, 'HOLLOW'); // a PASS line for another counter proves nothing
+  assert.equal(J(bc, bcJob).kind, 'HOLLOW');
   assert.equal(J({ verdict: ['PASS: profile'] }, prof({ repro: 'doorfast' })).kind, 'HOLLOW');
   assert.equal(J({ verdict: ['PASS: profile', 'PASS: repro events fired'] }, prof({ repro: 'doorfast' })).kind, 'PASS');
   // switch families of the job: all-zero work counters (errors do not count) = HOLLOW, even when the queue said PASS
