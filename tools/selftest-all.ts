@@ -284,6 +284,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 // Paths kept out of the public repo by .gitattributes export-ignore (maintainer-only tools).
 const INTERNAL = ['tools/mts-helper/'];
 const NO_SELF_CHECK: Record<string, string> = {
+  'tools/harness/gen/recloud-trigger-1211.mjs': 'queue and repro generator (writes the recloud-trigger queues; refuses to re-append existing repro ids); its output is checked by the queue dry-run',
   'tools/selftest/cloudedcache/native-mutate.ts': 'manual mutation runner: builds selftest.exe per native mutant with MSVC (~25 s each); its cases run in selftest.exe --clouded',
   'tools/selftest/unloaddesim/covmut.ts': 'manual coverage + mutation runner for the de-sim reinstate rules (csc build per mutant); unloaddesim/run.ts runs its cases',
   'tools/selftest/festivalcloud/covmut.ts': 'manual coverage + mutation runner for the festival-lot clouding rules (csc build per mutant); festivalcloud/run.ts runs its cases',

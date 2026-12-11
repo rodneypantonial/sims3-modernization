@@ -285967,6 +285967,610 @@
     ]
   },
   {
+    "id": "recloud-auto-out-sv",
+    "save": "menu",
+    "bug": "docs/416 in-play re-cloud trigger (kCloudedRecloudAuto): idle far unseen lots re-cloud on their own; household / selected / unknown scope never",
+    "fix": "ts3fixes.recloud-trigger-1211 (RecloudTriggerCore + CloudedRecloudTrigger + sliced job walk with refusal-input stale stamp, docs/416 §5)",
+    "note": "NOT RUN (2026-12-11). New game Sunset Valley (every lot loads), Play; the trigger (on for this job: queue key recloudAuto) is asked for a scan now; it must re-cloud at least one far idle unseen lot through the frozen sliced page-out, never a household-scope lot (hh-out=0); save (the save pages the auto-out lots in), reload, re-cloud status differs 0.",
+    "expect": "status on=1, outs >= 1, hh-out=0 before and after the reload, recloud status differs 0 pending 0 damaged 0",
+    "regexCases": {
+      "^recloud-auto: on=1 ": {
+        "match": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ],
+        "noMatch": [
+          "recloud-auto: on=0 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ]
+      },
+      "^recloud-auto: on=1 .* outs=[1-9]": {
+        "match": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=2 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ],
+        "noMatch": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=0 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ]
+      },
+      "^recloud-auto: on=1 .* hh-out=0 last ": {
+        "match": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ],
+        "noMatch": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=1 last lot=0x0908001F397A8970 out answer=recloud: ok",
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=-1 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ]
+      },
+      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
+        "match": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0",
+          "recloud: status out 0 reload equal 1 differs 0 pending 0 damaged 1"
+        ]
+      },
+      "^recloud-auto: now asked$": {
+        "match": [
+          "recloud-auto: now asked"
+        ],
+        "noMatch": [
+          "recloud-auto: REFUSED unknown op nowx"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "live, normal speed: the trigger scans every 10 s real time"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:status"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on=1 ",
+        "note": "switch read back in game: the trigger is on in this job"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        },
+        "mustMatch": "^recloud-auto: now asked$",
+        "note": "one scan now (idle and harness quiet time waived; every other rule stays)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: on=1 .* outs=[1-9]"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600,
+          "hollow": "no auto re-cloud in 600 s (the status line names the last answer)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:status"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
+        "note": "no household-scope lot (home, active, selected Sim lot, household Sim on it) is out"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Rtauto-out"
+        },
+        "waitS": 60,
+        "note": "the save pages every changed out lot in (docs/370 §67)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Rtauto-out.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0",
+        "note": "every re-clouded lot reloads equal to the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:status"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
+        "note": "after the reload: no household-scope lot out"
+      }
+    ]
+  },
+  {
+    "id": "recloud-auto-hh-sv",
+    "save": "menu",
+    "bug": "docs/416 in-play re-cloud trigger (kCloudedRecloudAuto): idle far unseen lots re-cloud on their own; household / selected / unknown scope never",
+    "fix": "ts3fixes.recloud-trigger-1211 (RecloudTriggerCore + CloudedRecloudTrigger + sliced job walk with refusal-input stale stamp, docs/416 §5)",
+    "note": "NOT RUN (2026-12-11). New game Sunset Valley, Play at fast speed for up to 15 min while the trigger runs on its own (no now): at least 3 starts; no household-scope lot ever out (hh-out=0), no household-touched de-sim line, no household-rule refusal inside a triggered job (the pre-check uses the same rules first).",
+    "expect": "starts >= 3, hh-out=0",
+    "regexCases": {
+      "^recloud-auto: on=1 scans=[0-9]+ starts=([3-9]|[1-9][0-9]+) ": {
+        "match": [
+          "recloud-auto: on=1 scans=4 starts=3 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok",
+          "recloud-auto: on=1 scans=4 starts=12 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ],
+        "noMatch": [
+          "recloud-auto: on=1 scans=4 starts=2 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok",
+          "recloud-auto: on=1 scans=4 starts=0 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ]
+      },
+      "^recloud-auto: on=1 .* hh-out=0 last ": {
+        "match": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ],
+        "noMatch": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=1 last lot=0x0908001F397A8970 out answer=recloud: ok",
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=-1 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "live, normal speed: the trigger scans every 10 s real time"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:status"
+          ]
+        },
+        "note": "natural trigger rounds (120 s idle)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: on=1 scans=[0-9]+ starts=([3-9]|[1-9][0-9]+) "
+            }
+          ],
+          "everyS": 15,
+          "maxS": 900,
+          "hollow": "fewer than 3 trigger starts in 15 min (status names the last answer)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:status"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
+        "note": "household untouched: no household-scope lot out"
+      }
+    ]
+  },
+  {
+    "id": "recloud-auto-stale-sv",
+    "save": "menu",
+    "bug": "docs/416 in-play re-cloud trigger (kCloudedRecloudAuto): idle far unseen lots re-cloud on their own; household / selected / unknown scope never",
+    "fix": "ts3fixes.recloud-trigger-1211 (RecloudTriggerCore + CloudedRecloudTrigger + sliced job walk with refusal-input stale stamp, docs/416 §5)",
+    "note": "NOT RUN (2026-12-11). New game Sunset Valley, Play; stale-probe asks a scan and, once a triggered job is pending, moves the camera onto its lot during the sliced walk: the camera band flips, the job must refuse \"walk stale ... (retry)\" (stale >= 1) and never page the lot out under the camera. cam-home, then the status: hh-out=0; job-max-step-us under 2 ms is reported (soft: the refs read, census, seed+write and one Destroy are not sliced).",
+    "expect": "stale >= 1, the walk-stale refusal line, hh-out=0",
+    "regexCases": {
+      "^recloud-auto: on=1 .* stale=[1-9]": {
+        "match": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=1 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ],
+        "noMatch": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ]
+      },
+      "^recloud-auto: on=1 .* hh-out=0 last ": {
+        "match": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ],
+        "noMatch": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=1 last lot=0x0908001F397A8970 out answer=recloud: ok",
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=-1 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ]
+      },
+      "^recloud-auto: on=1 .* job-max-step-us=1?[0-9]{1,3} ": {
+        "match": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1999 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok",
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=7 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ],
+        "noMatch": [
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=2000 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok",
+          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=25000 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
+        ]
+      },
+      "^recloud-auto: cam-home$": {
+        "match": [
+          "recloud-auto: cam-home"
+        ],
+        "noMatch": [
+          "recloud-auto: cam-home no selected Sim"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "live, normal speed: the trigger scans every 10 s real time"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:stale-probe"
+          ]
+        },
+        "note": "drive a triggered job and move the camera onto its lot while its walk runs",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:stale-probe"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: on=1 .* stale=[1-9]"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 600,
+          "hollow": "no stale abort in 600 s (camera move landed before or after every walk)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:cam-home"
+          ]
+        },
+        "mustMatch": "^recloud-auto: cam-home$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:status"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
+        "note": "household untouched"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:status"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on=1 .* job-max-step-us=1?[0-9]{1,3} ",
+        "note": "docs/416 §5 target: a triggered job step under 2 ms (soft, unsliceable steps remain)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -289151,609 +289755,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "recloud-auto-out-sv",
-    "save": "menu",
-    "bug": "docs/416 in-play re-cloud trigger (kCloudedRecloudAuto): idle far unseen lots re-cloud on their own; household / selected / unknown scope never",
-    "fix": "ts3fixes.recloud-trigger-1211 (RecloudTriggerCore + CloudedRecloudTrigger + sliced job walk with refusal-input stale stamp, docs/416 §5)",
-    "note": "NOT RUN (2026-12-11). New game Sunset Valley (every lot loads), Play; the trigger (on for this job: queue key recloudAuto) is asked for a scan now; it must re-cloud at least one far idle unseen lot through the frozen sliced page-out, never a household-scope lot (hh-out=0); save (the save pages the auto-out lots in), reload, re-cloud status differs 0.",
-    "expect": "status on=1, outs >= 1, hh-out=0 before and after the reload, recloud status differs 0 pending 0 damaged 0",
-    "regexCases": {
-      "^recloud-auto: on=1 ": {
-        "match": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ],
-        "noMatch": [
-          "recloud-auto: on=0 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ]
-      },
-      "^recloud-auto: on=1 .* outs=[1-9]": {
-        "match": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=2 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ],
-        "noMatch": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=0 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ]
-      },
-      "^recloud-auto: on=1 .* hh-out=0 last ": {
-        "match": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ],
-        "noMatch": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=1 last lot=0x0908001F397A8970 out answer=recloud: ok",
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=-1 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ]
-      },
-      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
-        "match": [
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0"
-        ],
-        "noMatch": [
-          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0",
-          "recloud: status out 0 reload equal 1 differs 0 pending 0 damaged 1"
-        ]
-      },
-      "^recloud-auto: now asked$": {
-        "match": [
-          "recloud-auto: now asked"
-        ],
-        "noMatch": [
-          "recloud-auto: REFUSED unknown op nowx"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 10,
-        "note": "live, normal speed: the trigger scans every 10 s real time"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:status"
-          ]
-        },
-        "mustMatch": "^recloud-auto: on=1 ",
-        "note": "switch read back in game: the trigger is on in this job"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:now"
-          ]
-        },
-        "mustMatch": "^recloud-auto: now asked$",
-        "note": "one scan now (idle and harness quiet time waived; every other rule stays)",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-auto:status"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud-auto: on=1 .* outs=[1-9]"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 600,
-          "hollow": "no auto re-cloud in 600 s (the status line names the last answer)"
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:status"
-          ]
-        },
-        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
-        "note": "no household-scope lot (home, active, selected Sim lot, household Sim on it) is out"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Rtauto-out"
-        },
-        "waitS": 60,
-        "note": "the save pages every changed out lot in (docs/370 §67)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Rtauto-out.sims3"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        },
-        "note": "reload the save"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-status"
-          ]
-        },
-        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0",
-        "note": "every re-clouded lot reloads equal to the save"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:status"
-          ]
-        },
-        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
-        "note": "after the reload: no household-scope lot out"
-      }
-    ]
-  },
-  {
-    "id": "recloud-auto-hh-sv",
-    "save": "menu",
-    "bug": "docs/416 in-play re-cloud trigger (kCloudedRecloudAuto): idle far unseen lots re-cloud on their own; household / selected / unknown scope never",
-    "fix": "ts3fixes.recloud-trigger-1211 (RecloudTriggerCore + CloudedRecloudTrigger + sliced job walk with refusal-input stale stamp, docs/416 §5)",
-    "note": "NOT RUN (2026-12-11). New game Sunset Valley, Play at fast speed for up to 15 min while the trigger runs on its own (no now): at least 3 starts; no household-scope lot ever out (hh-out=0), no household-touched de-sim line, no household-rule refusal inside a triggered job (the pre-check uses the same rules first).",
-    "expect": "starts >= 3, hh-out=0",
-    "regexCases": {
-      "^recloud-auto: on=1 scans=[0-9]+ starts=([3-9]|[1-9][0-9]+) ": {
-        "match": [
-          "recloud-auto: on=1 scans=4 starts=3 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok",
-          "recloud-auto: on=1 scans=4 starts=12 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ],
-        "noMatch": [
-          "recloud-auto: on=1 scans=4 starts=2 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok",
-          "recloud-auto: on=1 scans=4 starts=0 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ]
-      },
-      "^recloud-auto: on=1 .* hh-out=0 last ": {
-        "match": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ],
-        "noMatch": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=1 last lot=0x0908001F397A8970 out answer=recloud: ok",
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=-1 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 10,
-        "note": "live, normal speed: the trigger scans every 10 s real time"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "fast"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:status"
-          ]
-        },
-        "note": "natural trigger rounds (120 s idle)",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-auto:status"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud-auto: on=1 scans=[0-9]+ starts=([3-9]|[1-9][0-9]+) "
-            }
-          ],
-          "everyS": 15,
-          "maxS": 900,
-          "hollow": "fewer than 3 trigger starts in 15 min (status names the last answer)"
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:status"
-          ]
-        },
-        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
-        "note": "household untouched: no household-scope lot out"
-      }
-    ]
-  },
-  {
-    "id": "recloud-auto-stale-sv",
-    "save": "menu",
-    "bug": "docs/416 in-play re-cloud trigger (kCloudedRecloudAuto): idle far unseen lots re-cloud on their own; household / selected / unknown scope never",
-    "fix": "ts3fixes.recloud-trigger-1211 (RecloudTriggerCore + CloudedRecloudTrigger + sliced job walk with refusal-input stale stamp, docs/416 §5)",
-    "note": "NOT RUN (2026-12-11). New game Sunset Valley, Play; stale-probe asks a scan and, once a triggered job is pending, moves the camera onto its lot during the sliced walk: the camera band flips, the job must refuse \"walk stale ... (retry)\" (stale >= 1) and never page the lot out under the camera. cam-home, then the status: hh-out=0; job-max-step-us under 2 ms is reported (soft: the refs read, census, seed+write and one Destroy are not sliced).",
-    "expect": "stale >= 1, the walk-stale refusal line, hh-out=0",
-    "regexCases": {
-      "^recloud-auto: on=1 .* stale=[1-9]": {
-        "match": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=1 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ],
-        "noMatch": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ]
-      },
-      "^recloud-auto: on=1 .* hh-out=0 last ": {
-        "match": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ],
-        "noMatch": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=1 last lot=0x0908001F397A8970 out answer=recloud: ok",
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=-1 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ]
-      },
-      "^recloud-auto: on=1 .* job-max-step-us=1?[0-9]{1,3} ": {
-        "match": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1999 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok",
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=7 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ],
-        "noMatch": [
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=2000 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok",
-          "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=25000 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
-        ]
-      },
-      "^recloud-auto: cam-home$": {
-        "match": [
-          "recloud-auto: cam-home"
-        ],
-        "noMatch": [
-          "recloud-auto: cam-home no selected Sim"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 10,
-        "note": "live, normal speed: the trigger scans every 10 s real time"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:stale-probe"
-          ]
-        },
-        "note": "drive a triggered job and move the camera onto its lot while its walk runs",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-auto:stale-probe"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud-auto: on=1 .* stale=[1-9]"
-            }
-          ],
-          "everyS": 1,
-          "maxS": 600,
-          "hollow": "no stale abort in 600 s (camera move landed before or after every walk)"
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:cam-home"
-          ]
-        },
-        "mustMatch": "^recloud-auto: cam-home$"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:status"
-          ]
-        },
-        "waitS": 5,
-        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
-        "note": "household untouched"
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:status"
-          ]
-        },
-        "mustMatch": "^recloud-auto: on=1 .* job-max-step-us=1?[0-9]{1,3} ",
-        "note": "docs/416 §5 target: a triggered job step under 2 ms (soft, unsliceable steps remain)"
-      }
-    ]
   }
 ]
