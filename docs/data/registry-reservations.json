@@ -12322,6 +12322,76 @@
       "what": "coop eggs catch-up (docs/403): coops paged in, egg batches set (was 6198-6200, overlapped BathTwin 6190-6199, moved at the v0.3.4 merge-back)",
       "at": "2026-12-11T10:02:45.366Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\registry-v034-1211"
+    },
+    {
+      "id": "fixes-6501",
+      "kind": "fixes",
+      "from": 6501,
+      "to": 6506,
+      "by": "clouded-festival-1209",
+      "what": "festival lots clouding (kCloudedFestivalLots, docs/370) (was 6100-6105, moved off FglFamily 6100-6139 at the 1208z fold)",
+      "at": "2026-12-11T10:25:37.083Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\clouded-festival-1209"
+    },
+    {
+      "id": "fixes-6507",
+      "kind": "fixes",
+      "from": 6507,
+      "to": 6508,
+      "by": "festival-followups-1209",
+      "what": "festival followups: 1 deferred kick (not yielding), 2 lead widened by game speed (was 6111-6112, moved off FglFamily 6100-6139 at the 1208z fold)",
+      "at": "2026-12-11T10:25:37.083Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\festival-followups-1209"
+    },
+    {
+      "id": "fixes-6509",
+      "kind": "fixes",
+      "from": 6509,
+      "to": 6512,
+      "by": "speaker-reload-fix-1209",
+      "what": "kSpeakerReloadFix (SpeakerReload.cs, docs/370 §173): pushed, list-fx, no-master, household lots (was 6113-6116 under the stale frozen-s1 6113-6124 hold, moved off FglFamily 6100-6139 at the 1208z fold)",
+      "at": "2026-12-11T10:25:37.083Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\frozen-s1-1209"
+    },
+    {
+      "id": "fixes-6513",
+      "kind": "fixes",
+      "from": 6513,
+      "to": 6532,
+      "by": "frozen-s2-1209",
+      "what": "FrozenPageOut S1 (12, renumbered from 6113) + S2 (8) counters, docs/399 (was 6125-6144, moved off FglFamily 6100-6139 at the 1208z fold)",
+      "at": "2026-12-11T10:25:37.083Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\frozen-s2-1209"
+    },
+    {
+      "id": "fixes-6533",
+      "kind": "fixes",
+      "from": 6533,
+      "to": 6540,
+      "by": "frozen-s3-1209",
+      "what": "frozen page-out S3 (docs/399 sec. 13) (was 6145-6152, moved off FglFamily 6100-6139 at the 1208z fold)",
+      "at": "2026-12-11T10:25:37.083Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\frozen-s3-1209"
+    },
+    {
+      "id": "fixes-6541",
+      "kind": "fixes",
+      "from": 6541,
+      "to": 6544,
+      "by": "frozen-s4-1210",
+      "what": "frozen page-out S4: game-destroyed census ids, end-check lines, arrive-during-F harness op (was 6153-6156, moved off FglFamily 6100-6139 at the 1208z fold)",
+      "at": "2026-12-11T10:25:37.083Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\frozen-s4-1210"
+    },
+    {
+      "id": "fixes-6545",
+      "kind": "fixes",
+      "from": 6545,
+      "to": 6549,
+      "by": "frozen-s5-1210",
+      "what": "frozen page-out S5: dirty marks (arrival, interaction, build/buy), clean path, dirty-forced (was 6157-6161, moved off FglFamily 6100-6139 at the 1208z fold)",
+      "at": "2026-12-11T10:25:37.083Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\frozen-s5-1210"
     }
   ]
 }

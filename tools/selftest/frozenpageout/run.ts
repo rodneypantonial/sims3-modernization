@@ -106,9 +106,9 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(rc.includes('FpoReset(); sRcLots.Clear();'), 'world reset ends the freeze');
   need(fp.slice(fp.indexOf('static void FpoRelease(ulong id, bool dropped)'), fp.indexOf('static void FpoCancel(')).includes('lot.AlarmManager.UpdateAlarmTime((AlarmHandle)h, SimClock.ConvertFromTicks(hd, TimeUnit.Minutes), TimeUnit.Minutes)') && /static void FpoRelease\(ulong id, bool dropped\)\s*\{\s*if \(!FpoFrozen\(id\)\) return;/.test(fp), 'release shifts the lot timers by the frozen time');
   need(/FpoEnd\(RcSlice s, int left\)[\s\S]*?EndCheck\(id, census, remain, game\)[\s\S]*?FpoRelease\(id, true\)/.test(fp), 'FpoEnd: end check then release');
-  // counters stay inside the reserved block 6113-6124
+  // counters stay inside the reserved block 6513-6549 (was 6125-6161)
   const offs = [...fp.matchAll(/\[kFpo \+ ([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/\d+/g)].map((d) => +d[0]));
-  need(fp.includes('const int kFpo = 6125;') && offs.length >= 8 && offs.every((n) => n <= 36), 'counters inside 6125-6161');
+  need(fp.includes('const int kFpo = 6513;') && offs.length >= 8 && offs.every((n) => n <= 36), 'counters inside 6513-6549');
   // ---- S2 ----
   const fo = s['FarObj.cs'], sg = s['CloudedSpawnGate.cs'];
   const iter = rc.slice(rc.indexOf('static IEnumerator<bool> RcOutIter'), rc.indexOf('// ---- sliced drop (docs/370'));
