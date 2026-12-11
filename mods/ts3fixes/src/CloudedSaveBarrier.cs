@@ -110,7 +110,7 @@ namespace Ts3Fixes
             try
             {
                 r = SaveBarrierCore.Run(travel,
-                    delegate { SaveFreeze(kind); if (travel) sSbTravel = true; sSbPassN = 0; if (CbLive()) RcSaveBegin(); },
+                    delegate { SaveFreeze(kind); if (travel) sSbTravel = true; sSbPassN = 0; if (CbLive()) { RcSaveBegin(); SmmSave(travel); } },
                     delegate
                     {
                         if (!CbLive()) return false;
@@ -118,7 +118,7 @@ namespace Ts3Fixes
                         catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name); return false; }   // never block a save
                     },
                     delegate { SbNotSettled(sSbPassN); },
-                    delegate { ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SbSnapshot(travel, kind, paged); net0 = SbNet(); },
+                    delegate { ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SmmCost(0, null); SbSnapshot(travel, kind, paged); net0 = SbNet(); },
                     write,
                     delegate
                     {

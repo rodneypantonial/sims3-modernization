@@ -379,6 +379,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSpawnGate value="True" />
     <kCloudedBornIdentity value="True" />
     <kCloudedPageInCost value="False" />
+    <kCloudedSaveMergeMeasure value="False" />
     <kCloudedModPlaced value="True" />
     <kCloudedSlicedPageIn value="True" />
     <kCloudedPageInEta value="True" />

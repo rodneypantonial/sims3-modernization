@@ -1464,7 +1464,7 @@ namespace Ts3Fixes
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
-            if (sSaveBarrier) SbPagedNote(id, why);
+            if (sSaveBarrier) { SbPagedNote(id, why); SmmCost(id, why); }
             CbCheck k = new CbCheck();
             k.Id = id; k.Why = why;
             // §168: the origin record for CbWbdLateKill (sliced: taken at its start; missing = origin unknown, the strict count rule)
