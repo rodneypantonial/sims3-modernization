@@ -522,6 +522,7 @@ namespace Ts3Fixes
             CbReplayStep(id, "Vehicle", ref fail, delegate
             {
             MethodInfo fog = typeof(Vehicle).GetMethod("OnStartupFogSnow", kCbAny), hover = typeof(Vehicle).GetMethod("CreateHoverEffectHelper", kCbAny);
+            FieldInfo hoverHelper = typeof(Vehicle).GetField("mHoverEffectHelper", kCbAny);   // docs/990 §3.3: a kept vehicle already has its helper
             bool ep8 = GameUtils.IsInstalled(ProductVersion.EP8), ep11 = GameUtils.IsInstalled(ProductVersion.EP11);
             foreach (Vehicle v in Queries.GetObjects<Vehicle>())
             {
@@ -537,7 +538,7 @@ namespace Ts3Fixes
                 }
                 // bound delegates, not Invoke: ts3fixes swaps CreateHoverEffectHelper (Batch582), and Invoke on a swapped method throws
                 if (ep8) ((CbVoidFn)Bind(typeof(CbVoidFn), v, fog))();
-                if (ep11 && v.InUse) ((CbVoidFn)Bind(typeof(CbVoidFn), v, hover))();
+                if (ep11 && v.InUse && (hoverHelper == null || hoverHelper.GetValue(v) == null)) ((CbVoidFn)Bind(typeof(CbVoidFn), v, hover))();
             }
             });
             // BikeRack.PostWorldLoadFixup: each bike slot's contained bicycle becomes the reserved one

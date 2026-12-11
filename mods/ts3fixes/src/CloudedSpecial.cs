@@ -32,6 +32,7 @@ namespace Ts3Fixes
 
         static readonly FieldInfo sSpCaveLink = typeof(UnderwaterCave).GetField("mLinkedDestinationName", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
         static readonly FieldInfo sSpWellLink = typeof(DiveWell).GetField("mLinkedDiveWellName", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        static readonly FieldInfo sSpWellName = typeof(DiveWell).GetField("mDiveWellName", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
         static bool sSpCaveLinks, sSpWellLinks;   // this mark's world holds a named cave / well link (a missing field counts as yes)
         static readonly Dictionary<ObjectGuid, List<string>> sSpKeyed = new Dictionary<ObjectGuid, List<string>>();   // AdventureKeys at the mark, by target
         static int sSpKeyTotal;   // keys recorded this mark (native cap CloudedCore.kAdvKeysMax)
@@ -50,12 +51,48 @@ namespace Ts3Fixes
                 if (c != null && CloudedSpecialCore.LinkNamed(sSpCaveLink == null, sSpCaveLink == null ? null : sSpCaveLink.GetValue(c) as string)) sSpCaveLinks = true;
             foreach (DiveWell w in Sims3.Gameplay.Queries.GetObjects<DiveWell>())
                 if (w != null && CloudedSpecialCore.LinkNamed(sSpWellLink == null, sSpWellLink == null ? null : sSpWellLink.GetValue(w) as string)) sSpWellLinks = true;
+            try { CbWarpLines(); } catch (Exception x) { CbDiag("cloudedborn: warp lines threw " + x.GetType().Name); }   // diagnostics only, never the mark
+        }
+
+        // docs/990 §3.6 named-warp step 1 (own off switch kCloudedNamedWarpTargets): only possible named targets hold their lot
+        static bool CbWarpNarrowOn() { return CbKeepOn() && Instantiator.kCloudedNamedWarpTargets; }
+        // a possible named target: its own name is set (an unreadable name field counts as set)
+        static bool CbWarpNamed(GameObject g)
+        {
+            if (g is DiveWell) return sSpWellName == null || !string.IsNullOrEmpty(sSpWellName.GetValue(g) as string);
+            IUnderwaterCaveDestination d = g as IUnderwaterCaveDestination;
+            return d != null && !string.IsNullOrEmpty(d.Name);
+        }
+        static bool CbWarpExempt(Lot lot) { return Household.ActiveHousehold == null || (lot != null && lot.Household == Household.ActiveHousehold); }
+        static bool CbWarpHolds(GameObject g)
+        {
+            bool warp = CloudedSpecialCore.Warp(sSpCaveLinks, g is UnderwaterCave || g is IUnderwaterCaveDestination, sSpWellLinks, g is DiveWell);
+            return CloudedCore.WarpHolds(CbWarpNarrowOn(), warp, warp && CbWarpNamed(g), CbWarpExempt(g.LotCurrent));
+        }
+        // mark: one keepkind line per lot holding warp objects (kept = possible named targets that still hold, clouded = warp objects
+        // that no longer hold); none while the switch is off or the world has no named link
+        static void CbWarpLines()
+        {
+            if (!CbWarpNarrowOn() || (!sSpCaveLinks && !sSpWellLinks)) return;
+            Dictionary<ulong, int[]> per = new Dictionary<ulong, int[]>();
+            List<GameObject> objs = new List<GameObject>();
+            foreach (DiveWell w in Sims3.Gameplay.Queries.GetObjects<DiveWell>()) objs.Add(w);
+            foreach (IUnderwaterCaveDestination d in Sims3.Gameplay.Queries.GetObjects<IUnderwaterCaveDestination>()) if (d is GameObject) objs.Add((GameObject)d);
+            foreach (GameObject g in objs)
+            {
+                if (g == null || g.LotCurrent == null || g.LotCurrent.IsWorldLot) continue;
+                if (!CloudedSpecialCore.Warp(sSpCaveLinks, g is UnderwaterCave || g is IUnderwaterCaveDestination, sSpWellLinks, g is DiveWell)) continue;
+                int[] c;
+                if (!per.TryGetValue(g.LotCurrent.LotId, out c)) per[g.LotCurrent.LotId] = c = new int[2];
+                c[CbWarpHolds(g) ? 0 : 1]++;
+            }
+            foreach (KeyValuePair<ulong, int[]> e in per) CbDiag(CloudedCore.KeepKindLine(e.Key, "named warp", e.Value[0], e.Value[1]));
         }
 
         // the mark's hold for one object; f = its lot's facts (rule 16 inputs already set)
         static string CbSpecialHold(GameObject g, CloudedCore.LotFacts f)
         {
-            bool warp = CloudedSpecialCore.Warp(sSpCaveLinks, g is UnderwaterCave || g is IUnderwaterCaveDestination, sSpWellLinks, g is DiveWell);
+            bool warp = CbWarpHolds(g);
             bool tombLot = CloudedSpecialCore.TombLot(f.TombOrShell, f.ApartmentUnit);
             bool treasure = tombLot && (g is TreasureChest || g is TreasureSpawnPoint || g.TreasureComponent != null);
             bool keyed = tombLot && sSpKeyed.ContainsKey(g.ObjectId);

@@ -285181,25 +285181,8 @@
             "spawn"
           ]
         },
-        "note": "FORCED (stress): place the harness WeatherStone (CbForceSpawn, tagged sCbHarnessStones; sWsTags too while a lot is out, §194) on the re-clouded lot after its page-out",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "spawn"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^cloudedborn: spawn lot=0x[0-9A-F]{16} class WeatherStone left 1$"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 180
-        },
-        "hollow": "harness stone not placed on the re-clouded lot in 180 s (the answer names each lot's skip reason; class CarServiceSedan = WeatherStone not created, Seasons missing)"
+        "note": "FORCED (stress): place the harness WeatherStone (CbForceSpawn, tagged sCbHarnessStones; sWsTags too while a lot is out, §194) on the re-clouded lot after its page-out. One call, no until: spawn is synchronous and not idempotent (a re-sent spawn answers \"existing\" for the stone it just placed, ea-stone-force-1211 00:49:25)",
+        "mustMatch": "^cloudedborn: spawn lot=0x[0-9A-F]{16} class WeatherStone left 1$"
       },
       {
         "cmd": "reflect_call",

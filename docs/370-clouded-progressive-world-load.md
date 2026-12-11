@@ -9062,3 +9062,136 @@ Builds docs/924 §4. Static only; no game run.
 - **Builds**: `ts3fixes.package.clouded-stone-pin-1211-ea169` (against assemblies-ea169) and `ts3native.asi.clouded-stone-pin-1211-ea169`
   (portable MSVC `build.cmd`), both parked in game-copy and listed in builds.json.
 - Repros (repros.json) `stone-pin` (China game 2, one stone, forced re-cloud, save + reload), `stone-first` (first spawn, save + reload) and `stone-legacy` (static note, no steps: no two-stone save known); `stone-force` and `clouded-timed-stone` (weatherstonebind) marked SUPERSEDED. No agent op exists for buy-mode toggles or a debug delete of the stone, so the pin / refusal / sidecar lines are checked by queue logRequire (regexes with regexCases in the queue). Queue `tools/harness/queues/ea-stone-pin-1211.json`: stone-pin, stone-first, 10 min BP; dry-run ok, NOT ARMED. `clouded-catchup-timed-1210*.json` still name `weatherstonebind` and carry a note (valid only against their older pinned builds). Builds registered in builds.json (commit c4de5b063).
+## 217. Keep kinds from docs/990: resident vehicles (2026-12-11, `feature/clouded-pins-keep-1211`, built ts3fixes only, NOT RUN)
+
+docs/990 §3.3 / §4 rank 1 (155 lots held, 116 sole, all worlds). An NPC home pinned only by its resident vehicles becomes a §56 keep
+row: each vehicle and the holder it is parented to (`ParkingSpace`, `BikeRack`, `BroomStand`, closed by `KeepPlan`'s parent link)
+stay loaded, the rest of the home clouds. EA's away readers (`Sim.GetOwnedAndUsableVehicle` via `LotHome`, preferred / reserved
+picks, `SocialTest` boasts, `Vehicle.IsOwnershipMeaningful`) see the real objects, so every answer equals vanilla [inferred, ledger
+§810; glue scenarios below].
+
+- **Mark only, no per-frame work.** `CbKeepKind(g, lot, hhExempt)` returns `"vehicle"` through `CloudedCore.KeepVehicle(switch,
+  isVehicle, residentHome, hhExempt)`; the keep plan's pins now include the §50 `OwnableHold` of a lifted vehicle (a vehicle the kind
+  does not keep still refuses the row). One line per keep row: `keepkind: lot=0x.. kind=vehicle kept=N clouded=M`.
+- **De-sim lift kept.** A vehicle-only row (`CloudedCore.KeepDesim`) keeps the §42 `DesimClear` of an NPC home; role-giver rows still
+  drop it (§56.2). A resident instantiated on or bound for the home pages the rest in (destination rule); the kept car is already live.
+- **Household.** The active household's home, and every home while the active household is not known, never gets the kind
+  (`hhExempt`); `CbHomeGate` (§167) still runs after the keep decision. A household car's lot stays loaded as today.
+- **Replay.** `CbOwnablesReplay` no longer builds a second EP11 hover helper on a vehicle that has one (a kept vehicle in use at
+  the page-in); fog / snow, map tags and bike-rack slots were already idempotent [verified, decompiled 1.67 `Vehicle.OnStartupFogSnow`,
+  `CreateHoverEffectHelper`].
+- **Switch.** `kCloudedKeepVehicles` (ts3fixes, default **on** with clouding, needs `kCloudedKeepObjects`); off = the §52 reader
+  proxy / pin as before. Native unchanged (mark op 6, `CL_KEEPS`).
+- **Offline proof.** `tools/selftest/cloudedcensus` (KeepVehicle, KeepDesim, KeepKindLine, car + space plan); `tools/selftest/keepkinds`
+  (glue scenarios: world-wide `GetObjects<Vehicle>`, `GetMostExpensiveUsableParkedVehicle(LotHome)`, boast, holder query equal on the
+  clouded world; household / unknown homes full; 3 core mutants die: no parent closure, kind never applies, switch ignored).
+- **Build / queue.** ts3fixes `clouded-pins-keep-1211-ea169` against assemblies-ea169 (refs-resolve-check 0/0/0); queue
+  `ea-pins-keep-1211` (SV + TB §77 sweeps with roundtrip census, `keepkind ... kind=vehicle` required, household-born forbidden),
+  correctness only, dry-run clean, not armed; runs after the v0.3.4 RC.
+- **Not built (next, docs/990 §4 order):** see the last subsection below (`probe-out/HANDOFF-pins-keep.md`). Rabbit holes:
+  `CbKeepKind` still excludes `RabbitHole` (careers-settle 1210 triage), so the §201 tier is not on this path.
+
+### 217.1 Kind 2: urnstones (docs/990 §3.5, rank 4: 39 lots held, 12 sole, TB 8, AP 6)
+
+- **Kind.** `CloudedCore.KeepUrn(switch, isUrn, hhExempt)`: every `Urnstone` on a lot that is not the active household's home (and on no
+  lot while the active household is unknown) is a kept kind; the urn pin stays (`UrnLift` off), so a lot pinned only by urns (and
+  vehicles) is born with its urns loaded and the rest clouded. Line `keepkind: lot=0x.. kind=urnstone kept=N clouded=M` (`+` joins
+  kinds on one row, e.g. `vehicle+urnstone` on an NPC home with family graves).
+- **Replaces the §71.4 born-urn path.** With the kind on, `BuOn()` is false: no mark-time `BuMarkHold`, no world-load park /
+  transplant, no held description set, no save re-attach for born lots. The urn's world-file script half binds to its live native
+  object as at any load, so every world-wide reader of docs/990 §2 (18 `GetObjects<Urnstone>` sites: resurrection / ghost pickers,
+  `SimDescription` lookups, purge, travel) sees the dead Sim [inferred, ledger §812]. The §71.4 code stays as the switch-off path; it
+  is deleted once the TB job below passes (decision for Rodney). Re-cloud urns (§65.7, `kCloudedStableIds`) are untouched (identity
+  lane).
+- **De-sim.** `KeepDesim` keeps the §42 lift on rows of vehicles and urns only; any role giver on the row drops it.
+- **Household.** Same `hhExempt` as kind 1; per-Sim urn rules (§65.9 `descPlayer`, `relPlayer`, `hauntsPlayer`) are not needed because no
+  answer changes (the urn is live). A ghost spawned by a kept urn is a Sim on the lot and pages it in [inferred, ledger §812].
+- **Switch.** `kCloudedKeepUrns` (default **on** with clouding, needs `kCloudedKeepObjects`); off = `kCloudedBornUrns` as before.
+- **Offline proof.** `cloudedcensus` (KeepUrn, KeepDesim rows); `keepkinds` glue: world-wide urn list and dead-Sim lookups equal with
+  the cemetery and homes clouded, cemetery decor clouds, household home whole, switch off = urn lots whole; 3 new mutants die (kind
+  never applies, switch ignored, household rule ignored); hook shape (switch, tuning XML, `BuOn` off with the kind).
+- **Queue.** `ea-pins-keep-1211` TB job requires `keepkind ... kind=(..+)urnstone` and `settings on: kCloudedKeepUrns`.
+
+### 217.2 Kind 3: role-giver M5 sets (docs/990 §3.2, rank 3: 63 lots held, 25 sole, OL 22, BP 15, SS 10)
+
+- **Kind.** Plain role givers stay the §56 kind `role giver` (unchanged). An M5 giver (`KeepNeedsOthers`: Piano, BarAdvanced /
+  BarProfessional / PoolBar, ShowStage, VelvetRopes) was refused (whole lot); now it is kept with its partner classes on its own lot:
+  `CloudedCore.KeepPartners` = Piano -> `BandInstrument`; bars -> `BarAdvanced`, `BarExtender`; ShowStage -> `ShowFloor`,
+  `ShowStageRig`; VelvetRopes -> `VelvetRopes` [verified, decompiled 1.67: `Piano.PushRoleStartingInteraction` room instruments,
+  `BarAdvanced.GetReviewText` the lot's bars, `BarProfessional : IExtendableObject`, `ShowStage.FindNearestShowFloor`, `VelvetRopes`
+  lot ropes]. `KeepRoleKind` returns `role set` for the M5 giver and every partner on the lot; `KeepPlan` closes parent / child links.
+- **Not kept (inferred safe).** Reads that only run while a Sim uses the giver (bar room surfaces / `CounterIsland`, show lights,
+  jukebox / DJ) run on a paged-in lot: the role Sim bound for the giver pages it in (§56.2) [inferred, ledger §813].
+- **Household.** Community lots only (the role-giver pin rule), never on an exempt lot (household home, household unknown); role-set
+  rows drop the §42 de-sim lift like every role-giver row.
+- **Switch.** `kCloudedKeepRoleSets` (default **on** with clouding, needs `kCloudedKeepObjects`); off = M5 lots whole as before.
+- **Offline proof.** `cloudedcensus` (KeepPartners, KeepRoleKind cases); `keepkinds` glue: `FillRoleGiverObjects` giver list and the
+  M5 own-lot reads (bars, extenders, instruments, show floor, rig) equal with bar / piano / stage lots clouded, decor clouds, switch off
+  = M5 lots whole; 3 more mutants die (partners never kept, switch ignored, M5 giver never kept); hook shape.
+- **Queue.** `ea-pins-keep-1211` jobs `ol-pins-keep-roleset-ea169`, `bp-pins-keep-roleset-ea169` (sweeps, roundtrip census) require
+  `keepkind ... kind=(..+)role set` and `settings on: kCloudedKeepRoleSets`. Risk (docs/990 §3.2): a role Sim on its way when the giver
+  lot re-clouds (§56.4 K3).
+
+### 217.3 Kind 4: empty-port gangways + the hull-to-port trigger (docs/990 §3.4, rank 5: Isla Paradiso ports)
+
+- **Kind.** `CloudedCore.KeepGangway(switch, isGangway, hullBound, portWorld, hhExempt)`: on Isla Paradiso, the `Gangway` of a port no
+  hull is bound to (`Gangway.GetHouseboat() == null`) is kept, the rest of the port lot clouds. EA's away readers (`Lot.GetGangway`,
+  `IsUnoccupiedPortLot` -> `Helm.GetValidPortsForHousehold`: the NPC daily move, the helm port pick, the change-port social) see the
+  live gangway, so every port list equals vanilla and the docs/990 §3.4 change-port gap closes. Line `keepkind: lot=0x.. kind=gangway
+  kept=N clouded=M`.
+- **Keep set = the gangway alone** [verified, decompiled 1.67 `Gangway.CreateAndDockHouseboat`: the hull is placed at
+  `GetPositionOfSlot(info.DockingSlot)` of the gangway itself; `MooringPost` serves small boats (`Boat`, `Sim.cs:51543`), not hulls].
+  Answers docs/990 §6 Q2.
+- **Houseboat units untouched.** A gangway with a hull bound (docked: the §174 whole-unit rule; sailing away and coming back: it would
+  move onto a clouded lot unseen) is never kept; a unit member lot never reaches the keep path (`hbUnit == 0`), so §172-§174 marks,
+  §204 sliced entries, §205 quit / save flushes, §206 hull rebinds and the §207 pose compare see no new row type.
+- **Trigger (§174 page-in for a non-Sim).** `Houseboat.SetPortGangway(Gangway)` (patched, `CbPortHook.PortHook`) pages the gangway's lot
+  in through `CbFirst` before EA binds the hull: every route that sends a hull to a port goes through it (`Helm.MoveToPort.Run`, so the
+  helm pick, `PushSimToMoveHouseboatToPort` from the NPC move and the change-port social; `Gangway.CreateAndDockHouseboat`). Live only
+  (`sCbWorldStarted`): before world start only EA's world-builder docking binds hulls, the same ones the mark saw. The hull sails for
+  seconds after the bind, so the port is in before it arrives [inferred, ledger §817].
+- **Household.** Never on the active household's port, never while the active household is unknown, and never while the household or
+  the selected Sim lives on or stands on any houseboat (`HbHouseholdSails`, §172.2 gate 1): those ports stay whole as before. Gangway
+  rows drop the §42 de-sim lift (`KeepDesim`).
+- **Switch.** `kCloudedKeepGangways` (default **on** with clouding, needs `kCloudedKeepObjects`); off = the gangway pins the port whole
+  and the trigger does nothing.
+- **Offline proof.** `cloudedcensus` (KeepGangway: switch, hull bound, world, household / houseboat scope); `keepkinds` glue: port list
+  (`IsUnoccupiedPortLot`) equal with the empty port clouded, a port with a sailing or docked hull whole, switch off / household on a
+  houseboat / unknown household / not Isla Paradiso = ports whole; 5 more mutants die (kind never applies, switch ignored, bound
+  gangway kept, household rule ignored, world ignored); hook shape (switch, gate, trigger patch, live-only page-in, unit lots off the
+  keep path).
+- **Queue.** `ea-pins-keep-1211` job `ip-pins-keep-gangway-ea169` (IP sweep, roundtrip census) requires `keepkind ... kind=(..+)gangway`
+  and `settings on: kCloudedKeepGangways`. Risk: the first family of the IP save lives on a houseboat (`HbHouseholdSails`), then no
+  port is a keep row and the require FAILs loudly (not hollow), same picker caveat as §172.6. The trigger itself needs a forced
+  hull-to-port repro (not in this queue).
+
+### 217.4 Kind 5: named-warp step 1 (docs/990 §3.6, rank 6: tomb / dive worlds, not counted)
+
+- **Rule.** The §70 `named warp` hold (every lot with a `DiveWell` / `UnderwaterCave` / `IUnderwaterCaveDestination` once the world
+  holds any named link of that kind) now holds a lot only for a **possible named target**: a well or destination whose own name is set
+  (`CloudedCore.WarpHolds(switch, warp, named, hhExempt)`, `CbWarpNamed`: `DiveWell.mDiveWellName`, `IUnderwaterCaveDestination.Name`;
+  an unreadable name field counts as set). Link-only sources and closest-type wells (`LotCurrent.GetObjects<DiveWell>`, lot-local) stop
+  holding. EA's `GetNamedWarpWell` / `GetNamedDestination` match a link against every object's name world-wide and pick at random, so
+  with every named object live the pick list equals vanilla [verified, decompiled 1.67 `DiveWell.cs:1082-1101`,
+  `UnderwaterCave.cs:1377-1396`].
+- **Any set name, not only linked names.** docs/990 §3.6 says "name matched by some source link"; a link can be set later in build
+  mode (`DiveWell` / `UnderwaterCave` set-link interactions are build-buy interactions on the active, loaded lot), and it can only
+  match an object that has a name, so holding every named object stays exact under such edits; holding only the names linked at the
+  mark would not [inferred, ledger §818]. Step 2 (keep row with the targets + page-in when a dive starts) is not built: divers are
+  mostly household Sims in tombs (docs/990 §3.6).
+- **Line.** One per lot with warp objects at the mark: `keepkind: lot=0x.. kind=named warp kept=<named, still holding>
+  clouded=<warp objects no longer holding>` (not a keep row: a held lot stays whole, a freed lot clouds by the other rules).
+- **Household.** On the active household's lot, and on every lot while the household is unknown (`CbWarpExempt`), every warp object
+  holds as before. Results for every Sim are unchanged (the narrowing only drops holds no EA path reads).
+- **Switch.** `kCloudedNamedWarpTargets` (default **on** with clouding, needs `kCloudedKeepObjects`); off = §70 hold as before.
+- **Offline proof.** `cloudedcensus` (WarpHolds cases); `keepkinds` glue: named-target lists equal for every link and every name (a
+  later build-mode link), sources / closest wells cloud, switch off and unknown household = warp lots whole; 3 more mutants die (names
+  ignored, switch ignored, household rule ignored); hook shape (switch, `WarpHolds` with the household gate, mark lines).
+- **Queue.** `ea-pins-keep-1211` job `egypt-pins-keep-warp-ea169` (Al Simhara sweep, roundtrip census) requires `keepkind ... kind=named
+  warp` and `settings on: kCloudedNamedWarpTargets`. No line = Al Simhara holds no named link (I-660-S03, docs/990 §6 Q4): a FAIL that
+  answers the census question, not a code fault.
+
+### 217.9 Not built yet
+
+Named-warp step 2 (keep row with the targets + page-in on dive start; docs/990 §3.6) and the WeatherStone keep row (docs/990 §3.7, other
+lane).

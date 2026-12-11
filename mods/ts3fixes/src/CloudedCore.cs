@@ -776,6 +776,87 @@ namespace Ts3Fixes
             return kept < n ? keep : null;
         }
 
+        // docs/990 §3.3 / docs/370 §217 keep kind "vehicle" (kCloudedKeepVehicles): every vehicle on an NPC home is kept, its holder
+        // (ParkingSpace / BikeRack / BroomStand parent) follows through KeepPlan's parent closure. EA's away readers (GetVehicle via
+        // LotHome, preferred / reserved picks, boasts) then see the real car. Household, selected or unknown-scope homes never qualify
+        // (hhExempt: the active household lives there, or the active household is not known yet).
+        public static bool KeepVehicle(bool switchOn, bool isVehicle, bool residentHome, bool hhExempt)
+        {
+            return switchOn && isVehicle && residentHome && !hhExempt;
+        }
+        // a keep row of vehicles / urns only keeps the §42 de-sim lift of an NPC home (DesimClear stays); a row with a role giver
+        // drops it (Sims on or bound for it page it in, §56.2)
+        // docs/990 §3.2 / docs/370 §217.2 (kCloudedKeepRoleSets): the partner classes an M5 giver (KeepNeedsOthers) reads on its own
+        // lot, kept with it instead of refusing the row [V decompiled 1.67: Piano.PushRoleStartingInteraction room BandInstruments,
+        // BarAdvanced.GetReviewText the lot's bars, BarProfessional extenders, ShowStage.FindNearestShowFloor / its rig, VelvetRopes
+        // the lot's ropes]. null = not an M5 giver.
+        public static string[] KeepPartners(string typeName)
+        {
+            switch (typeName)
+            {
+                case "Piano": return new[] { "BandInstrument" };
+                case "BarAdvanced": case "BarProfessional": case "PoolBar": return new[] { "BarAdvanced", "BarExtender" };
+                case "ShowStage": return new[] { "ShowFloor", "ShowStageRig" };
+                case "VelvetRopes": return new[] { "VelvetRopes" };
+            }
+            return null;
+        }
+        public static void KeepAddPartners(string[] chain, List<string> into)
+        {
+            foreach (string t in chain) { string[] p = KeepPartners(t); if (p != null) foreach (string x in p) if (!into.Contains(x)) into.Add(x); }
+        }
+        // role kind of one object (chain = its type names, most derived first): a plain giver "role giver" (§56, unchanged); an M5
+        // giver or a partner of an M5 giver on the lot "role set" when the switch is on and the lot is not exempt; else null (an
+        // M5 giver then refuses the row, as before)
+        public static string KeepRoleKind(bool setsOn, bool isGiver, string[] chain, List<string> lotPartners, bool hhExempt)
+        {
+            bool m5 = false;
+            foreach (string t in chain) if (KeepNeedsOthers(t)) m5 = true;
+            if (isGiver && !m5) return "role giver";
+            if (!setsOn || hhExempt) return null;
+            if (isGiver) return "role set";
+            if (lotPartners != null) foreach (string t in chain) if (lotPartners.Contains(t)) return "role set";
+            return null;
+        }
+        // docs/990 §3.5 / docs/370 §217.1 keep kind "urnstone" (kCloudedKeepUrns): every urn on a lot that is not the household's (or any
+        // lot while the household is unknown) is kept; its world-file script half binds as at any load, so no park / transplant runs
+        public static bool KeepUrn(bool switchOn, bool isUrn, bool hhExempt)
+        {
+            return switchOn && isUrn && !hhExempt;
+        }
+        // docs/990 §3.4 / docs/370 §217.3 keep kind "gangway" (kCloudedKeepGangways): the Gangway of an empty port on Isla Paradiso is
+        // kept, so EA's away readers (Lot.GetGangway, IsUnoccupiedPortLot -> Helm.GetValidPortsForHousehold: NPC move, helm pick,
+        // change-port social) answer as vanilla [V decompiled 1.67 Lot.cs:9577-9605]. The docking slot is the gangway's own
+        // (Gangway.CreateAndDockHouseboat GetPositionOfSlot), so nothing else of the port is read. hullBound: a hull names the gangway
+        // (docked: the §174 unit rule; sailing back: it would move onto a clouded lot unseen), never kept. hhExempt also covers the
+        // household or the selected Sim on any houseboat (§172.2 gate 1).
+        public static bool KeepGangway(bool switchOn, bool isGangway, bool hullBound, bool portWorld, bool hhExempt)
+        {
+            return switchOn && isGangway && !hullBound && portWorld && !hhExempt;
+        }
+        // docs/990 §3.6 / docs/370 §217.4 named-warp step 1 (kCloudedNamedWarpTargets): a warp object (Warp: the world holds a named link
+        // of its kind) still holds its lot only when it can be a named target: its own name is set (EA's GetNamedWarpWell /
+        // GetNamedDestination match a source's link against the name of every DiveWell / IUnderwaterCaveDestination, any lot, random
+        // pick) [V decompiled 1.67 DiveWell.cs:1082-1101, UnderwaterCave.cs:1377-1396]. Any set name counts, not only names linked at
+        // the mark: a link set later in build mode can only name an object that has a name. Sources without a name and closest-type
+        // wells (lot-local) stop holding. hhExempt (the household's lot, or the household unknown): every warp object holds as before.
+        public static bool WarpHolds(bool narrowOn, bool warp, bool named, bool hhExempt)
+        {
+            return warp && (!narrowOn || named || hhExempt);
+        }
+        // urns keep the de-sim lift too (an NPC home's family graves; a ghost spawned by a kept urn is a Sim on the lot: page-in)
+        public static bool KeepDesim(string kinds)
+        {
+            if (string.IsNullOrEmpty(kinds)) return false;
+            foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone") return false;
+            return true;
+        }
+        // one line per keep row at the mark (docs/990 performance rule: the set is decided once, no per-frame work)
+        public static string KeepKindLine(ulong lot, string kinds, int kept, int clouded)
+        {
+            return "keepkind: lot=0x" + lot.ToString("X16") + " kind=" + (string.IsNullOrEmpty(kinds) ? "-" : kinds) + " kept=" + kept + " clouded=" + clouded;
+        }
+
         // docs/370 §33: native-only objects kept at the page-in (§22) as the lot holds them now: native count minus every object
         // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
         // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
