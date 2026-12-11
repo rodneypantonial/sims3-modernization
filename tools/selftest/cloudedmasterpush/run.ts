@@ -67,7 +67,7 @@ function rules(s: Src, tuning: string): string[] {
   if (!s.fp.includes('static void FpClear() { MrpBornClear();')) e.push('born marks are cleared with the mark (FpClear), not at a world load');
   if (/static void MrpWorldReset\(\) \{[^}]*sMrpBorn/.test(s.mp)) e.push('a world load must not drop the born marks (game 1 marks, game 2 pages in)');
   const fin = between(s.born, 'static void CbFinish(CbCheck k, Lot lot)', 'PcFinish(k, pf0, pf1, pf2, CbNowUs());');
-  const mp = fin.indexOf('k.ReplayFail += MrpPageIn(lot, id);'), post = fin.indexOf('CbVenueReplay(lot, id);'), rcp = fin.indexOf('if (RcIsOut(id))'), st = fin.indexOf('CbStateMk(lot, id, null, "pagein", CbCarryHidden(id))');
+  const mp = fin.indexOf('k.ReplayFail += MrpPageIn(lot, id);'), post = fin.indexOf('CbVenueReplay(lot, id);'), rcp = fin.indexOf('if (RcIsOut(id))'), st = fin.indexOf('CbStateMk(lot, id, null, "pagein", CbCarryLedger(id))');
   if (!(mp > 0 && post > 0 && post < mp && mp < rcp && mp < st)) e.push("CbFinish: MrpPageIn after EA's post-load step, before the re-cloud check and the born census");
   if (!between(s.fp, 'static void FpMark(Lot lot, ulong id, Dictionary<ulong, bool> spawned)', 'if (!FpOn()) return;').includes('MrpMark(lot, id, false);')) e.push('FpMark: MrpMark before the identity switch (every born mark site)');
   const det = s.rc.indexOf('try { detached = RcDetach(kept); }'), mk = s.rc.indexOf('MrpMark(lot, id, true);'), drop = s.rc.indexOf('RcSlice sl = new RcSlice();');

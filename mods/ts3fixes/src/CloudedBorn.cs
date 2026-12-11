@@ -241,24 +241,6 @@ namespace Ts3Fixes
 
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
         // Objects the lot query does not return (combo rabbit-hole parts, world-file door jigs) are on no list: they load.
-        static int sCbKeepWbd;   // §213: data objects the last CbKeepCloud added off the lot query
-        // §214: this load's world-builder data objects as EA's StartupComplete found them, before its destroy: {id, lot (0 = none or
-        // the world lot), lot at its position (0 = none)}
-        static readonly List<ulong[]> sCbWbdSnap = new List<ulong[]>();
-        static void CbWbdSnapTake()
-        {
-            sCbWbdSnap.Clear();
-            int off = 0;
-            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
-            {
-                if (o == null || o.HasBeenDestroyed) continue;
-                ulong cur = o.LotCurrent == null || o.LotCurrent.IsWorldLot ? 0UL : o.LotCurrent.LotId;
-                Lot at = cur == 0 ? LotManager.GetLotAtPoint(o.Position) : null;
-                if (cur == 0) off++;
-                sCbWbdSnap.Add(new ulong[] { o.ObjectId.Value, cur, at == null ? 0UL : at.LotId });
-            }
-            CbDiag("cloudedborn: wbd-snap objects=" + sCbWbdSnap.Count + " off-lot=" + off);
-        }
         static List<ObjectGuid> CbKeepCloud(Lot lot, bool wbKnown, bool spawnerQuiet)
         {
             List<GameObject> objs = new List<GameObject>();
@@ -285,17 +267,7 @@ namespace Ts3Fixes
             if (keep == null) return null;
             List<ObjectGuid> cloud = new List<ObjectGuid>();
             for (int i = 0; i < n; i++) if (!keep[i]) cloud.Add(objs[i].ObjectId);
-            // docs/370 §213: the lot's world-builder data object off any lot (§41.11) is not in the lot query; on no list its record
-            // counted as kept at the page-in and the copy went (France Nectary: data-keyed readers objects=0, tomb made=0 of 70).
-            // §214: the mark runs after EA's StartupComplete destroyed every data object, so the live query found none (wbd=0 on
-            // every keep row); the ids come from the snapshot taken before EA's destroy (CbWbdSnapTake).
-            sCbKeepWbd = 0;
-            foreach (ulong[] w in sCbWbdSnap)
-            {
-                ObjectGuid id = new ObjectGuid(w[0]);
-                if (cloud.Contains(id)) continue;
-                if (CloudedCore.KeepCloudWbd(w[1] == lot.LotId, w[1] == 0, w[1] == 0 && w[2] == lot.LotId)) { cloud.Add(id); sCbKeepWbd++; }
-            }
+            // docs/370 §219 (docs/413 §4): no data-object ids here; the keep page-in loads every off-list record whose id is dead
             return cloud;
         }
 
@@ -464,7 +436,7 @@ namespace Ts3Fixes
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbHidden.Clear(); sCbHiddenIds.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -488,7 +460,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkKeepNat.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear();
+            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbKeepLive.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
@@ -618,7 +590,6 @@ namespace Ts3Fixes
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot);
-                        if (cloudIds != null) { Dictionary<ulong, bool> kn = new Dictionary<ulong, bool>(); foreach (ulong v in st.NatIds) kn[v] = true; sCbMarkKeepNat[lot.LotId] = kn; }   // §209: keep rows only
                         FpMark(lot, lot.LotId, markSp);   // docs/370 §145 (kCloudedBornIdentity; nothing when off)
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
@@ -772,12 +743,12 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Late, Hidden; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Raw, Foreign; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(); }
-        static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null, 0); }
-        static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried) { return CbState(lot, id, carried, 0); }
+        class CbLotState { public int Late; public CloudedCore.IdLedger N; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Raw, Foreign; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(); }
+        static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null, null); }
+        static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried) { return CbState(lot, id, carried, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
-        // carriedHidden: the save snap's hidden count (§188): CbWorldQuit clears sCbHidden, so the reload snap would count the page-in's native-only spawn (save 19, load 20)
-        static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, int carriedHidden)
+        // carriedN: the save snap's ledger N rows (§188 / §193 -> docs/1000 §4, §219.1): CbWorldQuit clears sCbLedger, so the reload snap would count the page-in's native-only spawn (save 19, load 20)
+        static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, CloudedCore.IdLedger carriedN)
         {
             CbLotState s = new CbLotState();
             int randValue = 0, keptValue = 0, kept = 0, visible = 0, sims = 0, spiritOut = 0;
@@ -859,9 +830,8 @@ namespace Ts3Fixes
                     if (!listed.ContainsKey(g)) { keptOff++; keptValue += g.Value; }
                 }
             }
-            int hidden;
-            sCbHidden.TryGetValue(id, out hidden);   // native-only objects kept at the page-in (§22)
-            hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;
+            CloudedCore.IdLedger nl = CbLedgerOf(id, carriedN); s.N = nl;   // native-only objects kept at the page-in (§22) as ledger N rows
+            int nLeft = 0;
             // lot.GetObjects walks the same lot vector (docs/121), so a Sim script sees there is one native entry
             // §59 only for Sims in the native vector: a Sim the query lists through the global manager (residents at a load-time
             // venue arrival, c1207 fxjig 0x6C11001B1FD9D1B0 61/64, census and worth equal) is not in the count, so it is not subtracted
@@ -872,7 +842,7 @@ namespace Ts3Fixes
                 ObjectGuid o = new ObjectGuid(vids[i]);
                 string key; uint kt = 0;
                 try { ResourceKey k = World.ObjectGetProductKey(o); kt = k.TypeId; key = k.ToString(); } catch (Exception x) { key = x.GetType().Name; }
-                bool px = Simulator.GetProxy(o) != null;
+                bool px = Simulator.GetProxy(o) != null, isN = nl != null && nl.Is(o.Value, CloudedCore.kRoleN);
                 s.NatIds.Add(o.Value); s.NatKeys.Add(key); s.NatPx.Add(px);   // §110 diag: every vector entry by id (roundtrip-native lines)
                 if (px)
                 {
@@ -881,7 +851,7 @@ namespace Ts3Fixes
                     {
                         GameObject u = GameObject.GetObject<GameObject>(o);
                         // §171: an unlisted, unparented Spirit is no lot content at any end (count and worth)
-                        if (u != null && CloudedEpCensusCore.UnlistedSpiritOut(u is Sims3.Gameplay.Objects.Spawners.Spirit, u.Parent != null)) { spiritOut++; randValue += u.Value; }
+                        if (u != null && CloudedEpCensusCore.UnlistedSpiritOut(u is Sims3.Gameplay.Objects.Spawners.Spirit, u.Parent != null)) { spiritOut++; randValue += u.Value; } else if (CloudedCore.NRowLeft(isN, false, false)) nLeft++;
                         if (s.Unlisted.Count < 8) s.Unlisted.Add("0x" + o.Value.ToString("X16") + ":" + (u == null ? "none" : u.GetType().Name + " v=" + u.Value + " parent=" + (u.Parent == null ? "none" : u.Parent.GetType().Name)) + " key=" + key);
                     }
                     continue;
@@ -889,16 +859,15 @@ namespace Ts3Fixes
                 // §104 R1 (replaces §102's owner-less-only test): every native-only effect, slotted or not, is an owner's VisualEffect or a saved
                 // copy of one, made again at each owner startup and freed by GC timing; out of the count at every end. Its owner still counts.
                 if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }
+                if (CloudedCore.NRowLeft(isN, false, false)) nLeft++;   // docs/1000 N row still on the lot (an effect never: ruled out above)
                 if (CbTransientNative(o.Value)) continue;   // §165 A: a recorded spawner Spirit, out of the key list (count as before)
                 s.NoScript.Add(key);   // §104 R3: all of them (the mark stores them, the page-in diffs them by key)
                 if (s.Odd.Count < 16) s.Odd.Add("<no script> " + key);
             }
             int native = CloudedCore.NativeLessSims(vn, vecSims);
             s.Sims = sims; s.Native = native;
-            // hidden as the lot holds them now, never more (§33)
-            Dictionary<ulong, bool> hidIds;
-            sCbHiddenIds.TryGetValue(id, out hidIds);
-            s.Raw = CloudedCore.CountNow(native - s.Fx - spiritOut, s.Rand, kept, keptOff, CloudedCore.HiddenLeft(hidden, hidIds, vids, vn), visible);
+            // N rows as the lot holds them now, by id (§33 -> docs/1000 §4)
+            s.Raw = CloudedCore.CountNow(native - s.Fx - spiritOut, s.Rand, kept, keptOff, nLeft);
             // §170: Sim content in this lot's vector (§84: out of census and classes) leaves the count too, at the mark, page-in and
             // round trip alike (replaces §143's page-in-only subtraction; the mark counted it, so a Sim there at the mark only read N+1)
             s.Count = CloudedEpCensusCore.LotCount(s.Raw, s.SimHeldVec);
@@ -972,7 +941,6 @@ namespace Ts3Fixes
         // each marked lot's classes (diag only: names what a differing page-in or round trip lacks); bounded by one world's marked
         // lots, kept for the session (the round trip after a reload reads them, docs/370 §35), cleared at the next mark
         static readonly Dictionary<ulong, List<string>> sCbMarkClasses = new Dictionary<ulong, List<string>>();
-        static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCbMarkKeepNat = new Dictionary<ulong, Dictionary<ulong, bool>>();   // §209: a keep row's native vector ids at the mark (native-only kept originals)
         static readonly Dictionary<ulong, List<ulong>> sCbMarkIds = new Dictionary<ulong, List<ulong>>();   // the same mark's ids (CbPageInTreeMerged)
         // §104 R3: each marked lot's native-only keys (all of them, effects excluded as R1 counts them), same lifetime as sCbMarkClasses
         static readonly Dictionary<ulong, List<string>> sCbMarkNoScript = new Dictionary<ulong, List<string>>();
@@ -991,9 +959,19 @@ namespace Ts3Fixes
         // script spawns kept on a born lot through its page-in (docs/370 §17), per lot for this world session (the check and the
         // round trip both leave them out, §22); bounded by the born lots, cleared at world load
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbKept = new Dictionary<ulong, List<ObjectGuid>>();
-        static readonly Dictionary<ulong, int> sCbHidden = new Dictionary<ulong, int>();
-        static readonly Dictionary<ulong, Dictionary<ObjectGuid, bool>> sCbReplayKept = new Dictionary<ulong, Dictionary<ObjectGuid, bool>>();   // §192: kept ids the tomb-treasure replay made (twins by id); cleared with sCbKept
-        static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCbHiddenIds = new Dictionary<ulong, Dictionary<ulong, bool>>();   // same lots, cleared with sCbHidden
+        // docs/1000 §4 (docs/370 §219.1): one id ledger per born / re-clouded lot (roles W / S / N, aliases); cleared with the world
+        static readonly Dictionary<ulong, CloudedCore.IdLedger> sCbLedger = new Dictionary<ulong, CloudedCore.IdLedger>();
+        static CloudedCore.IdLedger CbLedger(ulong id) { CloudedCore.IdLedger l; if (!sCbLedger.TryGetValue(id, out l)) sCbLedger[id] = l = new CloudedCore.IdLedger(); return l; }
+        static int CbLedgerN(ulong id) { CloudedCore.IdLedger l; return sCbLedger.TryGetValue(id, out l) ? l.Count(CloudedCore.kRoleN) : 0; }
+        // this world's rows over a carried ledger (save snap after a reload); null when neither exists
+        static CloudedCore.IdLedger CbLedgerOf(ulong id, CloudedCore.IdLedger carried)
+        {
+            CloudedCore.IdLedger l;
+            if (!sCbLedger.TryGetValue(id, out l)) return carried;
+            l.Under(carried);
+            return l;
+        }
+        static readonly Dictionary<ulong, Dictionary<ObjectGuid, bool>> sCbReplayKept = new Dictionary<ulong, Dictionary<ObjectGuid, bool>>();   // §192 / §195: kept ids the tomb-treasure replay made (CbPairRemade); cleared with sCbKept
         // architecture objects (Stairs, Pool) the lot load's build managers made on a born lot before its page-in (docs/370 §31):
         // lot content, not spawns; the layer's copy at the same spot is dropped after the page-in. Bounded by the born lots.
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbArch = new Dictionary<ulong, List<ObjectGuid>>();
@@ -1029,23 +1007,40 @@ namespace Ts3Fixes
             return true;
         }
 
-        // §209: rowFlags = the row's flags read before the page-in; on a §56 keep row the mark's own objects still on the lot are the
-        // row's kept originals (lot content the mark counted), never kept spawns. No mark ids (after a reload): all kept, as before.
-        // shortcut: mark ids are lost at a world load, so a keep row born again after a reload still reads its originals as spawns; upgrade with a native cloud-list query
-        static void CbKeptNote(ulong id, List<GameObject> spKept, int hidden, uint rowFlags)
+        // docs/370 §219 (docs/413 §4, docs/1000 role W kept): the ids the native keep page-in found live (FindById at each off-list
+        // record) are this row's kept originals. Built once per keep page-in from native's flat list; one dictionary per lot, reused.
+        // shortcut: each id is one Expect call that scans native's list (O(n^2) over a row's kept ids, tens per lot); add a bulk icall if a row passes ~200
+        static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCbKeepLive = new Dictionary<ulong, Dictionary<ulong, bool>>();
+        static Dictionary<ulong, bool> CbKeepLiveRead(ulong id)
         {
-            spKept = spKept.FindAll(g => !CbKeptIdAssert(id, g.ObjectId, "note"));   // §56.5 identity first, then the §209 mark-id split
-            List<ulong> markIds; Dictionary<ulong, bool> inMark = new Dictionary<ulong, bool>();
-            if (sCbMarkIds.TryGetValue(id, out markIds) && markIds != null) foreach (ulong v in markIds) inMark[v] = true;
+            long t0 = CbNowUs();
+            Dictionary<ulong, bool> d;
+            if (!sCbKeepLive.TryGetValue(id, out d)) sCbKeepLive[id] = d = new Dictionary<ulong, bool>();
+            d.Clear();
+            int n = (int)CloudedIc.Expect(Lo(id), Hi(id), 6);
+            for (int i = 0; i < n; i++) d[CloudedIc.Expect(Lo(id), Hi(id), 0x100 + 2 * i) | (ulong)CloudedIc.Expect(Lo(id), Hi(id), 0x101 + 2 * i) << 32] = true;
+            CbDiag("idledger: lot=0x" + id.ToString("X16") + " n=" + n + " us=" + (CbNowUs() - t0));
+            return d;
+        }
+        // §209 / §219: rowFlags = the row's flags read before the page-in; on a §56 keep row the objects native found live at the
+        // page-in are the row's kept originals (lot content), never kept spawns; exact in every session (no mark ids needed).
+        // hidIds = the page-in's native-only ids (docs/1000 N rows); the kept spawns become S rows of the same ledger.
+        static void CbKeptNote(ulong id, List<GameObject> spKept, Dictionary<ulong, bool> hidIds, uint rowFlags, Dictionary<ulong, bool> live)
+        {
+            spKept = spKept.FindAll(g => !CbKeptIdAssert(id, g.ObjectId, "note"));   // §56.5 identity first, then the §219 live-original split
             List<GameObject> spawns = new List<GameObject>();
-            foreach (GameObject g in spKept) if (!CloudedEpCensusCore.KeepRowOriginal(rowFlags, inMark.ContainsKey(g.ObjectId.Value))) spawns.Add(g);
+            foreach (GameObject g in spKept) if (!CloudedCore.KeepLiveOriginal(rowFlags, live != null && live.ContainsKey(g.ObjectId.Value))) spawns.Add(g);
             if (spawns.Count < spKept.Count) CbDiag("cloudedborn: keep-row lot=0x" + id.ToString("X16") + " originals=" + (spKept.Count - spawns.Count) + " spawns=" + spawns.Count + " (lot content, not kept)");
             spKept = spawns;
+            int hidden = hidIds != null ? hidIds.Count : 0;
             if (spKept.Count + hidden <= 0) return;
             List<ObjectGuid> keep = new List<ObjectGuid>();
             foreach (GameObject g in spKept) keep.Add(g.ObjectId);
             sCbKept[id] = keep;
-            sCbHidden[id] = hidden;
+            CloudedCore.IdLedger l = CbLedger(id);
+            l.Drop(CloudedCore.kRoleN);
+            if (hidIds != null) foreach (ulong h in hidIds.Keys) l.Set(h, CloudedCore.kRoleN);
+            foreach (ObjectGuid o in keep) l.Set(o.Value, CloudedCore.kRoleS);
             sCbSumKept += keep.Count; sCbSumHidden += hidden;
             CbDiag("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " hidden=" + hidden + " classes " + CloudedCore.ClassList(CbClassesOf(spKept)));
         }
@@ -1140,16 +1135,22 @@ namespace Ts3Fixes
                     // the check's own rules for these (CbStateMk): effects leave as Fx, vector Sims through NativeLessSims
                     if (CloudedCore.NativeOnlyOut(kt) || (Simulator.GetProxy(o) != null && GameObject.GetObject<Sim>(o) != null)) ruled[hv[i]] = true;
                 }
-                hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);
-                // §209: a keep row's native-only objects that were in the mark's vector are kept originals (lot content), not hidden spawns
-                Dictionary<ulong, bool> kn; int was = hidIds.Count;
-                if (sCbMarkKeepNat.TryGetValue(id, out kn) && kn != null)
-                    foreach (ulong v in new List<ulong>(hidIds.Keys)) if (CloudedEpCensusCore.KeepRowOriginal(rowFlags, kn.ContainsKey(v))) hidIds.Remove(v);
-                if (hidIds.Count < was) CbDiag("cloudedborn: keep-row lot=0x" + id.ToString("X16") + " hidden-originals=" + (was - hidIds.Count) + " hidden=" + hidIds.Count + " (lot content, not kept)");
-                hidden = Math.Min(hidden, hidIds.Count);
+                hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);   // docs/1000 N rows (exact ids; the count above only gates the read)
             }
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
-            if (rc == 0 || rc == -21) { CbKeptNote(id, spKept, hidden, rowFlags); if (hidIds != null) sCbHiddenIds[id] = hidIds; else sCbHiddenIds.Remove(id); }
+            if (rc == 0 || rc == -21)
+            {
+                // docs/370 §219: on a keep row the ids native found live at this page-in are kept originals (lot content), not hidden spawns
+                Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;
+                if (live != null) { CloudedCore.IdLedger lw = CbLedger(id); foreach (ulong v in live.Keys) lw.Set(v, CloudedCore.kRoleW); }   // docs/1000 W rows: the keep row's live originals
+                if (live != null && hidIds != null)
+                {
+                    int was = hidIds.Count;
+                    foreach (ulong v in new List<ulong>(hidIds.Keys)) if (CloudedCore.KeepLiveOriginal(rowFlags, live.ContainsKey(v))) hidIds.Remove(v);
+                    if (hidIds.Count < was) CbDiag("cloudedborn: keep-row lot=0x" + id.ToString("X16") + " hidden-originals=" + (was - hidIds.Count) + " hidden=" + hidIds.Count + " (lot content, not kept)");
+                }
+                CbKeptNote(id, spKept, hidIds, rowFlags, live);
+            }
             if ((rc == 0 || rc == -21) && arch.Count > 0)
             {
                 sCbArch[id] = arch;
@@ -1185,8 +1186,8 @@ namespace Ts3Fixes
             if (keep.Contains(g.ObjectId)) return true;
             keep.Add(g.ObjectId);
             sCbSumKept++;
-            int hidden; sCbHidden.TryGetValue(id, out hidden);
-            CbDiag("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " hidden=" + hidden + " classes " + CloudedCore.ClassList(CbClassesOf(new List<GameObject> { g })) + (atCheck ? " check" : " late"));
+            CbLedger(id).Set(g.ObjectId.Value, CloudedCore.kRoleS);
+            CbDiag("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " hidden=" + CbLedgerN(id) + " classes " + CloudedCore.ClassList(CbClassesOf(new List<GameObject> { g })) + (atCheck ? " check" : " late"));
             return true;
         }
 
@@ -1199,7 +1200,8 @@ namespace Ts3Fixes
 
         // after a page-in: the kept spawns were placed on an empty lot, so one the layer now overlaps is moved to the nearest
         // spot EA's FindGoodLocation accepts (its SamePosition pass tests the current spot first, so a free one stays put); a
-        // spawn in use, slotted, a vehicle or no longer in the world is left. Returns the twins (SpawnTwins against the lot's classes).
+        // spawn in use, slotted, a vehicle or no longer in the world is left. Returns the twins (docs/1000 spot rule, CbSpotTwins).
+        // lotClasses: unused since §219.2; the call stays as the stone-pin lane's CbPageInStonePaired feeds it (merge by hand)
         static int CbSettleKept(Lot lot, ulong id, List<string> lotClasses, List<ulong> lotIds)
         {
             List<ObjectGuid> keep;
@@ -1219,43 +1221,39 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { stuck++; }
             }
-            // §192: a spawn the tomb-treasure replay made is judged by id and spot, the others by class as before
-            Dictionary<ObjectGuid, bool> rk; sCbReplayKept.TryGetValue(id, out rk);
-            List<GameObject> plain = new List<GameObject>(), replay = new List<GameObject>();
-            foreach (GameObject g in objs) (rk != null && rk.ContainsKey(g.ObjectId) ? replay : plain).Add(g);
-            List<string> keptClasses = CbClassesOf(plain), all = new List<string>(lotClasses);
-            all.AddRange(keptClasses);
-            int twins = lot != null ? CloudedCore.SpawnTwins(all, keptClasses) : 0;
-            if (lot != null && replay.Count > 0) twins += CbReplayTwins(replay, objs, lotIds, lotClasses);
+            int twins = lot != null ? CbSpotTwins(id, objs, lotIds) : 0;   // docs/1000 §4 one spot rule for every kept spawn (§17 class rule, §192 replay rule gone)
             sCbSumTwins += twins;
             if (moved + stuck + twins > 0)
                 CbDiag("cloudedborn: kept-settle lot=0x" + id.ToString("X16") + " moved=" + moved + " stuck=" + stuck + " twins=" + twins);
             return twins;
         }
 
-        // §192: replay-kept spawns that have a same-class lot object at their spot (CloudedCore.ReplayTwins); layer positions are read
-        // only for the lot objects of a kept class
-        static int CbReplayTwins(List<GameObject> replay, List<GameObject> allKept, List<ulong> lotIds, List<string> lotClasses)
+        // docs/1000 §4 twin rule on the kept spawns (S rows) against the lot (CloudedCore.SpotTwins); a lot object is read (key, level,
+        // spot) only when its key is a kept key. A pair is an alias in the ledger (the layer id -> the kept spawn), diag only: the
+        // check still reads differs (fails closed), nothing is destroyed here. Once per page-in, flat arrays.
+        static int CbSpotTwins(ulong id, List<GameObject> kept, List<ulong> lotIds)
         {
-            List<ulong> kIds = new List<ulong>(), lIds = new List<ulong>(allKept.Count + lotIds.Count);
-            List<string> kCls = new List<string>(), lCls = new List<string>();
-            List<float[]> kPos = new List<float[]>(), lPos = new List<float[]>();
+            int n = kept.Count;
+            if (n == 0) return 0;
+            ulong[] sI = new ulong[n]; string[] sK = new string[n]; int[] sL = new int[n]; float[][] sP = new float[n][];
             Dictionary<string, bool> want = new Dictionary<string, bool>();
-            foreach (GameObject g in replay) { kIds.Add(g.ObjectId.Value); string c = g.GetType().FullName; kCls.Add(c); want[c] = true; Vector3 p = g.Position; kPos.Add(new float[] { p.x, p.y, p.z }); }
-            foreach (GameObject g in allKept) if (!kIds.Contains(g.ObjectId.Value)) { lIds.Add(g.ObjectId.Value); lCls.Add(""); lPos.Add(null); }   // plain kept ones are not a layer object
-            for (int i = 0; i < lotIds.Count && i < lotClasses.Count; i++)
+            for (int i = 0; i < n; i++) { GameObject g = kept[i]; sI[i] = g.ObjectId.Value; sK[i] = CbKeyOf(sI[i]); sL[i] = g.Level; Vector3 p = g.Position; sP[i] = new float[] { p.x, p.y, p.z }; if (sK[i] != null) want[sK[i]] = true; }
+            int m = lotIds.Count;
+            ulong[] lI = lotIds.ToArray(); string[] lK = new string[m]; int[] lL = new int[m]; float[][] lP = new float[m][];
+            for (int j = 0; j < m; j++)
             {
-                float[] pos = null;
-                if (want.ContainsKey(lotClasses[i]))
-                {
-                    GameObject l = null;
-                    try { l = GameObject.GetObject<GameObject>(new ObjectGuid(lotIds[i])); } catch (Exception) { }
-                    if (l != null && !l.HasBeenDestroyed) { Vector3 p = l.Position; pos = new float[] { p.x, p.y, p.z }; }
-                }
-                lIds.Add(lotIds[i]); lCls.Add(lotClasses[i]); lPos.Add(pos);
+                lK[j] = CbKeyOf(lI[j]);
+                if (lK[j] == null || !want.ContainsKey(lK[j])) continue;
+                GameObject l = null;
+                try { l = GameObject.GetObject<GameObject>(new ObjectGuid(lI[j])); } catch (Exception) { }
+                if (l != null && !l.HasBeenDestroyed) { lL[j] = l.Level; Vector3 p = l.Position; lP[j] = new float[] { p.x, p.y, p.z }; }
             }
-            return CloudedCore.ReplayTwins(kIds, kCls, kPos, lIds, lCls, lPos);
+            ulong[] pair = new ulong[n];
+            int twins = CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);
+            if (twins > 0) { CloudedCore.IdLedger led = CbLedger(id); for (int i = 0; i < n; i++) if (pair[i] != 0) led.Alias[pair[i]] = sI[i]; }
+            return twins;
         }
+        static string CbKeyOf(ulong o) { try { return World.ObjectGetProductKey(new ObjectGuid(o)).ToString(); } catch (Exception) { return null; } }
 
         // docs/370 §31: for each architecture object that was on the born lot before its page-in (the build managers' own,
         // [inferred] the instance their records point to), the layer's copy of the same class at the same spot is destroyed, so the
@@ -1269,7 +1267,7 @@ namespace Ts3Fixes
             // §41.11: which pairing ran. defer = the native gates were written (Expect(id, 4) top bit) and the lot had no pre-existing
             // helper, so each record adopted its layer copy by id; position = pre-existing helpers paired by class + spot (fallback)
             uint bits = 0; try { bits = CloudedIc.Expect(Lo(id), Hi(id), 4); } catch (Exception) { }
-            CiDropCollisionTwins(lot, id, dropped);   // §211: a layer copy of an original EA already loaded (identity collision pair)
+            if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins(lot, id, dropped);   // §211 plain rows only; keep rows: §219 live-id rule never re-creates a live id
             if (!sCbArch.TryGetValue(id, out ids))
             {
                 CbDiag("cloudedborn: pairing lot=0x" + id.ToString("X16") + " path=" + ((bits & 0x80000000u) != 0 ? "defer" : "none") + " defer=0x" + (bits & 0x7FFFFFFFu).ToString("X"));
@@ -1428,7 +1426,7 @@ namespace Ts3Fixes
                     List<GameObject> hint = spi ? null : CbSpawnHint(id);
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
                     if (rc == -7) rc = CbClearEnsure(id, out lag, why == "savecomplete");   // its second native page-in binds too
-                    else if (hint != null && (rc == 0 || rc == -21)) CbKeptNote(id, hint, 0, k.Flags);
+                    else if (hint != null && (rc == 0 || rc == -21)) CbKeptNote(id, hint, null, k.Flags, (k.Flags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null);
                 }
                 finally { CslAfter(csl); }   // the bound objects post-load, the load statics parked again
                 // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState). -21 is a lot that is
@@ -1748,7 +1746,7 @@ namespace Ts3Fixes
             if (lot != null)
                 try { CbTreasureCheck(lot, id); }   // §170: a spawn point's first roll this session (ours or EA's TravelComplete) is kept, not content
                 catch (Exception x) { DiagLine("cloudedborn: treasure-check lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
-            CbLotState st = CbStateMk(lot, id, null, "pagein", CbCarryHidden(id));   // §104 R1 + R2, as the mark
+            CbLotState st = CbStateMk(lot, id, null, "pagein", CbCarryLedger(id));   // §104 R1 + R2, as the mark
             List<CloudedCore.FpRec> fpMark, fpNow = FpPageIn(lot, id, out fpMark);   // docs/370 §145: null unless kCloudedBornIdentity and a mark set
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
@@ -2330,9 +2328,10 @@ namespace Ts3Fixes
         // at the save against its state right after the reload (world start, before any sim time). A lot born at the save: its
         // page-in check after the reload. The world-file row only without a save in this session: live play on a paged-in lot
         // (cars driven away, social jigs, Sims' native objects; c1205c4 18 of 19 diffs) is EA churn, not the round trip.
-        // §193: the hidden count of each lot at the save (live: its snap's, born: its earlier page-in's), carried into the page-in compare after the reload
-        static readonly Dictionary<ulong, int> sCbSaveHidden = new Dictionary<ulong, int>();
-        static int CbCarryHidden(ulong id) { int h; return CloudedCore.CarriedHidden(sCbReloaded, sCbSaveHidden.TryGetValue(id, out h) ? h : 0); }
+        // §193 -> docs/1000 §4 (§219.1): the ledger of each lot at the save (live: its snap's N rows, born: its earlier page-in's), carried
+        // into the page-in compare after the reload (rows by id, not a count); null before a reload
+        static readonly Dictionary<ulong, CloudedCore.IdLedger> sCbSaveLedger = new Dictionary<ulong, CloudedCore.IdLedger>();
+        static CloudedCore.IdLedger CbCarryLedger(ulong id) { CloudedCore.IdLedger l; return sCbReloaded && sCbSaveLedger.TryGetValue(id, out l) ? l : null; }
         static readonly Dictionary<ulong, CbLotState> sCbSaveSnap = new Dictionary<ulong, CbLotState>(), sCbLoadSnap = new Dictionary<ulong, CbLotState>();
         static readonly List<ulong> sCbSaveBorn = new List<ulong>();
         static readonly Dictionary<ulong, bool> sCbReloadIn = new Dictionary<ulong, bool>();
@@ -2342,7 +2341,7 @@ namespace Ts3Fixes
         static ulong sCbSaveGuid;
         static bool sCbReloaded;
 
-        static void CbSnapClear() { sCbSaveHidden.Clear(); sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
+        static void CbSnapClear() { sCbSaveLedger.Clear(); sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
 
         static void CbSaveSnapTake()
         {
@@ -2351,8 +2350,8 @@ namespace Ts3Fixes
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || CloudedIc.ListRow(Lo(lot.LotId), Hi(lot.LotId), 0) == uint.MaxValue) continue;
-                if (CbIndex(lot.LotId) >= 0) { sCbSaveBorn.Add(lot.LotId); int hb; if (sCbHidden.TryGetValue(lot.LotId, out hb) && hb > 0) sCbSaveHidden[lot.LotId] = hb; }
-                else { CbLotState ss = CbState(lot, lot.LotId); ss.Recs = CbRecs(lot, ss); sCbSaveSnap[lot.LotId] = ss; if (ss.Hidden > 0) sCbSaveHidden[lot.LotId] = ss.Hidden; }
+                if (CbIndex(lot.LotId) >= 0) { sCbSaveBorn.Add(lot.LotId); CloudedCore.IdLedger lb; if (sCbLedger.TryGetValue(lot.LotId, out lb)) sCbSaveLedger[lot.LotId] = lb; }
+                else { CbLotState ss = CbState(lot, lot.LotId); ss.Recs = CbRecs(lot, ss); sCbSaveSnap[lot.LotId] = ss; if (ss.N != null) sCbSaveLedger[lot.LotId] = ss.N; }
             }
             CbDiag("cloudedborn: save-snap live " + sCbSaveSnap.Count + " born " + sCbSaveBorn.Count + " guid " + (sCbSaveGuid != 0 ? "set" : "none"));
         }
@@ -2371,7 +2370,7 @@ namespace Ts3Fixes
                 // §91: sCbKept starts empty each world load, so a spawn kept at the save (left out of the save snap) would count
                 // as lot content now (sv-smoke c1205c13 0xF57B0023FE0B9190: kept-late WeatherStone, native 4/4, objects 4/3).
                 // Matched by id only: a new object of the same class is not in the list and still differs.
-                CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);
+                CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.N);
                 sCbLoadSnap[e.Key] = b;
                 if (e.Value.Kept != null && e.Value.Kept.Count > 0)
                 {
@@ -2672,7 +2671,6 @@ namespace Ts3Fixes
             public static void WbCompleteHook()
             {
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
-                try { if (ShortcutOn("cloudedborn")) CbWbdSnapTake(); } catch (Exception) { sCbWbdSnap.Clear(); }   // §214: before EA's destroy
                 WbCompleteOrig();
                 sCbWorldStarted = true;
                 try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }

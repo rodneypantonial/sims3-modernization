@@ -88,43 +88,42 @@ console.log('check waits for data objects after the replay ok');
 const clear = body('static int CbClearEnsure(');
 const drop = checks.indexOf('CbDropArchTwins('), replay2 = checks.indexOf('CbWorldStartReplay(');
 if (!(drop >= 0 && drop < replay2) || !checks.includes('CbStillOnLot(lot, k.Dropped)')) { console.log('FAIL CbRunChecks: drop architecture twins before the replay, wait until they left'); process.exit(1); }
-if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !(clear.includes('CbKeptNote(id, spKept, hidden, rowFlags)') && body('static void CbKeptNote(').includes('sCbKept[id] = keep;'))) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
+if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !(clear.includes('CbKeptNote(id, spKept, hidIds, rowFlags, live)') && body('static void CbKeptNote(').includes('sCbKept[id] = keep;'))) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
 console.log('architecture twins dropped before the replay ok');
 
-// docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (HiddenNow),
+// docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (docs/1000 N rows by id),
 // never the page-in snapshot alone (rerun19: hidden 2 then 1 read objects 15/16 with the census equal).
 const state = body('static CbLotState CbState(');
-if (!state.includes('s.Raw = CloudedCore.CountNow(native - s.Fx - spiritOut, s.Rand, kept, keptOff, CloudedCore.HiddenLeft(hidden, hidIds, vids, vn), visible);') || !state.includes('s.Count = CloudedEpCensusCore.LotCount(s.Raw, s.SimHeldVec);') || !state.includes('if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }') || !state.includes('s.NoScript.Add(key);') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot') || !state.includes('if (g is Sim) { sims++; continue; }') || !state.includes('CloudedCore.NativeLessSims(vn, vecSims)') || !state.includes('if (GameObject.GetObject<Sim>(o) != null) vecSims++;')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
+if (!state.includes('s.Raw = CloudedCore.CountNow(native - s.Fx - spiritOut, s.Rand, kept, keptOff, nLeft);') || !state.includes('if (CloudedCore.NRowLeft(isN, false, false)) nLeft++;   // docs/1000') || !state.includes('{ spiritOut++; randValue += u.Value; } else if (CloudedCore.NRowLeft(isN, false, false)) nLeft++;') || !state.includes('s.Count = CloudedEpCensusCore.LotCount(s.Raw, s.SimHeldVec);') || !state.includes('if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }') || !state.includes('s.NoScript.Add(key);') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot') || !state.includes('if (g is Sim) { sims++; continue; }') || !state.includes('CloudedCore.NativeLessSims(vn, vecSims)') || !state.includes('if (GameObject.GetObject<Sim>(o) != null) vecSims++;')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
 console.log('hidden objects counted as they are now ok');
-// docs/370 §188: the reload snap gets the save snap's hidden count (CbWorldQuit clears sCbHidden); each piece is checked on the source, and
-// a mutant with the carry dropped must fail the same check.
-{
-  const carryOk = (src: string) => /public int (Late, )?Hidden;/.test(src) && src.includes('static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, int carriedHidden)')
-    && src.includes('hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;') && src.includes('CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);')
-    && src.includes('return CbState(lot, id, null, 0); }') && src.includes('return CbState(lot, id, carried, 0); }');
-  if (!carryOk(born)) { console.log('FAIL §188: reload snap must carry the save snap hidden count'); process.exit(1); }
-  if (carryOk(born.replace('hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;', 's.Hidden = hidden;')) || carryOk(born.replace('e.Value.Kept, e.Value.Hidden);', 'e.Value.Kept, 0);'))) { console.log('FAIL §188 mutant survived'); process.exit(1); }
-  console.log('§188 hidden carry wired, 2 mutants killed');
-}
-// docs/370 §192: the replay's kept ids reach the twin check (three CbKeepLate callers of the tomb replay) and the settle splits them from the plain kept.
-{
-  const sp = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSpecial.cs'), 'utf8');
-  const wiredOk = (b: string, c: string) => (c.match(/CbKeepLate\([a-z]+, [a-zA-Z.]+, (atCheck|false), true\)/g) ?? []).length === 3
-    && b.includes('rk[g.ObjectId] = true;') && b.includes('if (lot != null && replay.Count > 0) twins += CbReplayTwins(replay, objs, lotIds, lotClasses);')
-    && b.includes('CloudedCore.ReplayTwins(kIds, kCls, kPos, lIds, lCls, lPos)') && b.includes('sCbReplayKept.Clear();');
-  if (!wiredOk(born, sp)) { console.log('FAIL §192: replay-kept ids must reach the by-id twin check'); process.exit(1); }
-  if (wiredOk(born.replace('twins += CbReplayTwins(replay, objs, lotIds, lotClasses);', 'twins += 0;'), sp) || wiredOk(born, sp.replace('CbKeepLate(t, lotId, atCheck, true)', 'CbKeepLate(t, lotId, atCheck)'))) { console.log('FAIL §192 wiring mutant survived'); process.exit(1); }
-  console.log('§192 replay twins by id wired, 2 mutants killed');
-}
-// docs/370 §193: the page-in check reads the save's hidden count; the save snap records it for live and born lots.
+// docs/370 §188 / §193 -> docs/1000 §4 (§219.1): the reload snap and the page-in compare carry the save's ledger (N rows by id), never a count;
+// each piece is checked on the source, and a mutant with the carry dropped must fail the same check.
 {
   const wt = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypes.cs'), 'utf8');
-  const carryOk = (b: string, w: string) => b.includes('CbLotState st = CbStateMk(lot, id, null, "pagein", CbCarryHidden(id));') && b.includes('CloudedCore.CarriedHidden(sCbReloaded, sCbSaveHidden.TryGetValue(id, out h) ? h : 0)')
-    && b.includes('sCbSaveHidden[lot.LotId] = hb;') && b.includes('if (ss.Hidden > 0) sCbSaveHidden[lot.LotId] = ss.Hidden;') && b.includes('sCbSaveHidden.Clear(); sCbSaveSnap.Clear();')
-    && w.includes('CbState(lot, id, null, carriedHidden);');
-  if (!carryOk(born, wt)) { console.log('FAIL §193: the page-in compare must carry the save hidden count'); process.exit(1); }
-  if (carryOk(born.replace('CbStateMk(lot, id, null, "pagein", CbCarryHidden(id))', 'CbStateMk(lot, id, null, "pagein")'), wt) || carryOk(born, wt.replace('CbState(lot, id, null, carriedHidden);', 'CbState(lot, id, null, 0);'))) { console.log('FAIL §193 wiring mutant survived'); process.exit(1); }
-  console.log('§193 page-in hidden carry wired, 2 mutants killed');
+  const carryOk = (b: string, w: string) => b.includes('public CloudedCore.IdLedger N;') && b.includes('static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, CloudedCore.IdLedger carriedN)')
+    && b.includes('CloudedCore.IdLedger nl = CbLedgerOf(id, carriedN); s.N = nl;') && b.includes('CbState(lot, e.Key, e.Value.Kept, e.Value.N);')
+    && b.includes('CbStateMk(lot, id, null, "pagein", CbCarryLedger(id));') && b.includes('if (ss.N != null) sCbSaveLedger[lot.LotId] = ss.N;')
+    && b.includes('if (sCbLedger.TryGetValue(lot.LotId, out lb)) sCbSaveLedger[lot.LotId] = lb;') && b.includes('sCbSaveLedger.Clear(); sCbSaveSnap.Clear();')
+    && b.includes('foreach (ulong h in hidIds.Keys) l.Set(h, CloudedCore.kRoleN);') && w.includes('CbState(lot, id, null, carriedN);');
+  if (!carryOk(born, wt)) { console.log('FAIL §188/§193: the reload must carry the save ledger N rows'); process.exit(1); }
+  const muts: [string, string, boolean][] = [
+    ['CbState(lot, e.Key, e.Value.Kept, e.Value.N);', 'CbState(lot, e.Key, e.Value.Kept, null);', true],
+    ['CbStateMk(lot, id, null, "pagein", CbCarryLedger(id));', 'CbStateMk(lot, id, null, "pagein", null);', true],
+    ['foreach (ulong h in hidIds.Keys) l.Set(h, CloudedCore.kRoleN);', '', true],
+    ['CbState(lot, id, null, carriedN);', 'CbState(lot, id, null, null);', false],
+  ];
+  for (const [f, t, inBorn] of muts) if (carryOk(inBorn ? born.replace(f, t) : born, inBorn ? wt : wt.replace(f, t))) { console.log('FAIL ledger carry mutant survived: ' + f); process.exit(1); }
+  console.log('§188/§193 ledger carry wired, ' + muts.length + ' mutants killed');
+}
+// retired count rules stay gone (docs/1000 §4 "Goes away")
+for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidden', 'sCbHiddenIds', 'SpawnTwins(', 'ReplayTwins(']) if ((born + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8')).includes(gone)) { console.log('FAIL retired rule back: ' + gone); process.exit(1); }
+// docs/1000 §4 (§219.2): every kept spawn goes through the one spot rule (no class count, no replay-only path); a pair is a ledger alias.
+{
+  const wiredOk = (b: string) => b.includes('int twins = lot != null ? CbSpotTwins(id, objs, lotIds) : 0;') && b.includes('int twins = CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);')
+    && b.includes('led.Alias[pair[i]] = sI[i];') && !b.includes('SpawnTwins(') && !b.includes('ReplayTwins(');
+  if (!wiredOk(born)) { console.log('FAIL §219.2: kept spawns must reach the one spot rule'); process.exit(1); }
+  if (wiredOk(born.replace('CbSpotTwins(id, objs, lotIds)', '0')) || wiredOk(born.replace('led.Alias[pair[i]] = sI[i];', ''))) { console.log('FAIL §219.2 wiring mutant survived'); process.exit(1); }
+  console.log('§219.2 spot twin rule wired, 2 mutants killed');
 }
 // docs/408 season settings live: the season log keeps each transition's previous season (EA skips disabled seasons) and the
 // plant catch-up passes it to SeasonAt; mutants with either piece dropped must fail the same check.
@@ -348,14 +347,16 @@ const mutants: [string, string, string][] = [
   ['household lag uncapped', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', 'if (lag == kLagHousehold) return true;'],
   ['household lag counted', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', ''],
   ['settle odd tries wait', 'if (tries < 0) return false;', ''],
-  ['replay twin: any class at the spot (§192)', 'layerCls[j] == keptCls[i] && SameSpot(', 'SameSpot('],
-  ['replay twin: kept ids count as layer (§192)', 'twin = !kept.ContainsKey(layerIds[j]) && ', 'twin = '],
-  ['replay twin: spot not compared (class heuristic, §192)', ' && SameSpot(keptPos[i], layerPos[j]);', ';'],
-  ['replay twin: spot tolerance 5 m (§192)', 'Math.Abs(a[0] - b[0]) <= 0.05f', 'Math.Abs(a[0] - b[0]) <= 5f'],
-  ['page-in carry ignores the reload flag (§193)', 'return reloaded && savedHidden > 0 ? savedHidden : 0;', 'return savedHidden > 0 ? savedHidden : 0;'],
-  ['page-in carry takes a bad saved value (§193)', 'return reloaded && savedHidden > 0 ? savedHidden : 0;', 'return reloaded ? savedHidden : 0;'],
-  ['page-in carry dropped (§193)', 'return reloaded && savedHidden > 0 ? savedHidden : 0;', 'return 0;'],
-  ['hidden count not subtracted (carried hidden would be moot, §188)', '- HiddenNow(hiddenAtPageIn, native, visible + keptOff);', '- 0;'],
+  ['spot twin: any key at the spot', 'lKey[j] != sKey[i] || ', ''],
+  ['spot twin: level not compared', 'lLv[j] != sLv[i] || ', ''],
+  ['spot twin: S rows count as lot objects', 'if (s.ContainsKey(lIds[j]) || used', 'if (used'],
+  ['spot twin: a lot object pairs twice', 'used.ContainsKey(lIds[j]) || ', ''],
+  ['spot twin: spot not compared', ' || !SameSpot(sPos[i], lPos[j])) continue;', ') continue;'],
+  ['spot twin: spot tolerance 5 m', 'Math.Abs(a[0] - b[0]) <= 0.05f', 'Math.Abs(a[0] - b[0]) <= 5f'],
+  ['N rows left not subtracted (docs/1000, §188)', '- Math.Max(0, nLeft);', '- 0;'],
+  ['N row listed again still subtracted', 'return isN && !listed && !ruledOut;', 'return isN && !ruledOut;'],
+  ['N row ruled out still subtracted', 'return isN && !listed && !ruledOut;', 'return isN && !listed;'],
+  ['carried ledger overrides this world', 'if (!Role.ContainsKey(e.Key)) Role[e.Key] = e.Value;', 'Role[e.Key] = e.Value;'],
   ['apt slots ignore the NPC door / elevator gate', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom;'],
   ['apt slots need both NPC door and elevator', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom && npcDoor && elevator;'],
   ['apt slots on community lots', 'return residential && publicRoom && (npcDoor || elevator);', 'return publicRoom && (npcDoor || elevator);'],
@@ -860,17 +861,17 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const hb = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboats.cs'), 'utf8');
   const cwt = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypes.cs'), 'utf8');
   const need: [string, string][] = [
-    [born, 'CbStateMk(lot, lot.LotId, markSp, "mark")'], [born, 'CbStateMk(lot, id, null, "pagein", CbCarryHidden(id))'], [born, 'CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip")'],
+    [born, 'CbStateMk(lot, lot.LotId, markSp, "mark")'], [born, 'CbStateMk(lot, id, null, "pagein", CbCarryLedger(id))'], [born, 'CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip")'],
     [born, 'CbStateMk(lot, k.Id, null, null).Count'], [ident, 'CbStateMk(lot, lot.LotId, sp ?? (sp = CbSpawned()), null)'],
     [born, 'sCbMarkNoScript[lot.LotId] = st.NoScript;'], [hb, 'sCbMarkNoScript[id] = r.St.NoScript;'], [born, 'if (sCbMarkNoScript.TryGetValue(id, out mns)) CloudedCore.AddNoScript(ma, mns);'],
     // §104.10 (bp-treedrop 1209): the hidden ids at a born page-in leave out effects and vector Sims (taken out as Fx / NativeLessSims)
-    [born, 'hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);'], [born, 'hidden = Math.Min(hidden, hidIds.Count);'],
+    [born, 'hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);'], [born, 'foreach (ulong h in hidIds.Keys) l.Set(h, CloudedCore.kRoleN);'],
     [born, 'if (CloudedCore.NativeOnlyOut(kt) || (Simulator.GetProxy(o) != null && GameObject.GetObject<Sim>(o) != null)) ruled[hv[i]] = true;'],
     [born, 'CloudedCore.AddNoScript(l, s.NoScript);'], [cwt, 'foreach (ObjectSpawner s in Queries.GetObjects<ObjectSpawner>())'], [cwt, 'spawned.ContainsKey(g.ObjectId.Value)) continue;'],
   ];
   for (const [s, n] of need) if (!s.includes(n)) { console.log(`FAIL §104: missing ${n}`); process.exit(1); }
   // never loosened: no class-level skip beyond the effect type, no CbStateMk at the save / reload snaps
-  if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
+  if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.N);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
   console.log('§104 R1/R2/R3 wiring ok');
 }
 // docs/clouded-mutations-seasons: kCloudedSeasonReplay default on and wired (re-cloud day replay M16, festival lights M3)
