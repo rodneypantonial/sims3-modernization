@@ -223058,11 +223058,37 @@
         "args": {
           "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
           "args": [
-            "push Ada Reachtwo"
+            "state Ada Reachtwo"
           ]
         },
-        "note": "order: Fridge_Have (a player's click) on the closed fridge",
         "max": 600,
+        "waitS": 1,
+        "note": "order: Fridge_Have (a player's click) on the closed fridge; retried until EA's random recipe passes Test (rc1211: refused FruitPunch left 2 arms hollow)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+            "args": [
+              "push Ada Reachtwo"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^queued "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 40,
+          "hollow": "every Fridge_Have order refused (random recipe failed Test): no fridge case"
+        }
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-order-queued"
+        },
+        "note": "order queued; the meal runs 30 s",
         "waitS": 30
       },
       {
@@ -223134,11 +223160,37 @@
         "args": {
           "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
           "args": [
-            "push Ada Reachtwo"
+            "state Ada Reachtwo"
           ]
         },
-        "note": "order: Fridge_Have (a player's click) on the closed fridge",
         "max": 600,
+        "waitS": 1,
+        "note": "order: Fridge_Have (a player's click) on the closed fridge; retried until EA's random recipe passes Test (rc1211: refused FruitPunch left 2 arms hollow)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+            "args": [
+              "push Ada Reachtwo"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^queued "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 40,
+          "hollow": "every Fridge_Have order refused (random recipe failed Test): no fridge case"
+        }
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-order-queued"
+        },
+        "note": "order queued; the meal runs 30 s",
         "waitS": 30
       },
       {
@@ -223163,7 +223215,9 @@
         },
         "note": "on1 at 45 s",
         "max": 2500,
-        "waitS": 2
+        "waitS": 2,
+        "mustMatch": "hand-overs [1-9]",
+        "hollow": "on arm: no fridge hand-over (reachuse2 never took the blocked fridge case)"
       },
       {
         "cmd": "cancel_interactions",
@@ -223210,11 +223264,37 @@
         "args": {
           "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
           "args": [
-            "push Ada Reachtwo"
+            "state Ada Reachtwo"
           ]
         },
-        "note": "order: Fridge_Have (a player's click) on the closed fridge",
         "max": 600,
+        "waitS": 1,
+        "note": "order: Fridge_Have (a player's click) on the closed fridge; retried until EA's random recipe passes Test (rc1211: refused FruitPunch left 2 arms hollow)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+            "args": [
+              "push Ada Reachtwo"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^queued "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 40,
+          "hollow": "every Fridge_Have order refused (random recipe failed Test): no fridge case"
+        }
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-order-queued"
+        },
+        "note": "order queued; the meal runs 30 s",
         "waitS": 30
       },
       {
@@ -223239,7 +223319,9 @@
         },
         "note": "on2 at 45 s",
         "max": 2500,
-        "waitS": 2
+        "waitS": 2,
+        "mustMatch": "hand-overs ([2-9]|\\d\\d)",
+        "hollow": "on arm: no fridge hand-over (reachuse2 never took the blocked fridge case)"
       },
       {
         "cmd": "cancel_interactions",
@@ -223286,11 +223368,37 @@
         "args": {
           "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
           "args": [
-            "push Ada Reachtwo"
+            "state Ada Reachtwo"
           ]
         },
-        "note": "order: Fridge_Have (a player's click) on the closed fridge",
         "max": 600,
+        "waitS": 1,
+        "note": "order: Fridge_Have (a player's click) on the closed fridge; retried until EA's random recipe passes Test (rc1211: refused FruitPunch left 2 arms hollow)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+            "args": [
+              "push Ada Reachtwo"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^queued "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 40,
+          "hollow": "every Fridge_Have order refused (random recipe failed Test): no fridge case"
+        }
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-order-queued"
+        },
+        "note": "order queued; the meal runs 30 s",
         "waitS": 30
       },
       {
@@ -223546,13 +223654,22 @@
           "cmd": "patches",
           "all": [
             {
-              "path": "fireclip_put_out",
-              "atLeast": 1
+              "path": "fireclip_cases",
+              "atLeast": 2
             }
           ],
           "everyS": 10,
-          "maxS": 240
+          "maxS": 240,
+          "hollow": "on arm: no put-out found no plan in the full room (fireclip_cases stayed below 2)"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 45,
+        "note": "on: time for the fallback put-out after the case"
       },
       {
         "cmd": "set_speed",
@@ -223577,7 +223694,10 @@
             "result"
           ]
         },
-        "max": 4000
+        "max": 4000,
+        "mustMatch": "(put out after [1-9]|react plans repaired [1-9]).*errors 0;",
+        "note": "on: the case resolved by the plan repair or the fallback put-out, errors 0",
+        "hollow": "on arm: the fire case was neither repaired nor put out"
       },
       {
         "cmd": "start_room_fire",
@@ -225142,7 +225262,7 @@
     "bug": "Near stairs (docs/876): plans to objects whose routing slot lies in a stair landing's keep-clear area fail (stairadj); stairs whose every lane end is obstructed by an object fail every route at the foot of the stairs although EA's lane search keeps an obstructed fallback lane (stairobjpass); a stair walk on deleted or hidden stairs never wakes and a reset mid-walk leaves the camera in stair mode (stairreset)",
     "fix": "ts3fixes StairNear.cs: stairadj, stairobjpass, stairreset (NPCs, default off) with hh variants (household and selected Sims, default on, act only with the base switch), docs/876",
     "save": "any lot with stairs (the user's own lots for 'lot'); in-game repro: docs/876 test steps (object on a landing, counter by a landing, stairs deleted under a walking Sim)",
-    "note": "StairNearCheck 'run' evaluates the rules (read-only); 'lot' scans the active lot's stairs: lane ends obstructed, objects at each end, objects with a routing slot within 1.5 m of a lane end; 'result' shows counters 7760-7779 and the last stairnear: line.",
+    "note": "StairNearCheck 'run' evaluates the rules (read-only); 'lot' scans the active lot's stairs: lane ends obstructed, objects at each end, objects with a routing slot within 1.5 m of a lane end; 'result' shows counters 7760-7779 and the last stairnear: line. Forced case (2026-12-11 rc-final, UNVERIFIED in game): the active Sim is reset mid-walk on the stairs in each arm (stairreset camera case: off 7776 would, on 7775 camera off); stairadj/stairobjpass are not forced.",
     "expect": "'stairnear rules PASS' in both arms; 'lot' lists every staircase. No 'stairnear: error' line.",
     "cleanup": [
       {
@@ -225196,6 +225316,59 @@
         "waitS": 2
       },
       {
+        "cmd": "go_here",
+        "args": {
+          "target": "@type:Mailbox"
+        },
+        "note": "off: active Sim to the ground floor",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.Level"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 90
+        }
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@upstairs"
+        },
+        "note": "off: up the stairs; poll until the Sim sleeps in a straight stair walk",
+        "waitS": 0,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@type:Stairs.PortalComponent.mSleepingTasks.Count"
+          },
+          "all": [
+            {
+              "path": "",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 0.25,
+          "maxS": 90,
+          "hollow": "the active Sim never entered a straight stair walk (off arm)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@sim.SetObjectToReset"
+        },
+        "note": "off: reset mid-walk (EA leaves the camera in stair mode; counts camera would)",
+        "waitS": 6
+      },
+      {
         "cmd": "patches",
         "args": {
           "stairadj": true,
@@ -225219,6 +225392,59 @@
         "note": "on: rules",
         "max": 4000,
         "waitS": 2
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@type:Mailbox"
+        },
+        "note": "on: active Sim to the ground floor",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.Level"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 90
+        }
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@upstairs"
+        },
+        "note": "on: up the stairs; poll until the Sim sleeps in a straight stair walk",
+        "waitS": 0,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@type:Stairs.PortalComponent.mSleepingTasks.Count"
+          },
+          "all": [
+            {
+              "path": "",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 0.25,
+          "maxS": 90,
+          "hollow": "the active Sim never entered a straight stair walk (on arm)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@sim.SetObjectToReset"
+        },
+        "note": "on: reset mid-walk (stairreset turns the camera's stair mode off; counts camera stair mode off)",
+        "waitS": 6
       },
       {
         "cmd": "reflect_call",
