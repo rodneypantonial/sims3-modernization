@@ -2,7 +2,7 @@
 //   node tools/selftest-lock.ts --self-check
 // Lock: <main checkout>/probe-out/selftest/lock (JSON: pid, worktree, start). A holder whose pid is dead is stale and is taken over.
 // Stamp: <main checkout>/probe-out/selftest/<sha>.json (the gate-check lane had no stamp format yet; reuse this one).
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, openSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -79,8 +79,53 @@ export function selectChanged(files: string[], changed: string[], src: (f: strin
   return [...out].sort();
 }
 
-export type Stamp = { sha: string; branch: string; worktree: string; mode: 'full' | 'changed' | 'only'; base?: string; dirty: boolean; ci: boolean; pass: number; fail: number; timeout: number; skip: number; failed: string[]; durationS: number; at: string; selected: number };
+export type Stamp = { sha: string; branch: string; worktree: string; mode: 'full' | 'changed' | 'only'; base?: string; dirty: boolean; ci: boolean; pass: number; fail: number; timeout: number; skip: number; failed: string[]; durationS: number; at: string; selected: number; pureViolations?: number; pureN?: number; timingN?: number };
 export function writeStamp(dir: string, s: Stamp) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `${s.sha}.json`), JSON.stringify(s, null, 1)); }
+
+// ---- TIMING / PURE classification (2026-12-11) ----
+// Only TIMING self-checks take the machine-wide lock. A script is PURE only when listed in tools/selftest-pure.txt AND verified:
+// static scan of its sources for clock APIs (clockHits) and a runtime trap (tools/selftest-clock-trap.mjs) for node tests.
+// Unlisted = TIMING, so a missing line costs speed, never a flake.
+export const CLOCK: [string, RegExp][] = [
+  ['Date.now', /\bDate\.now\s*\(/], ['performance.now', /\bperformance\.now\s*\(/], ['hrtime', /\bhrtime\b/],
+  ['sleep', /\bsleep\s*\(|Thread\.Sleep|\bsleepSync\b/i], ['Atomics.wait', /\bAtomics\.wait/], ['Stopwatch', /\bStopwatch\b/],
+  ['DateTime.Now', /\bDateTime\.(Utc)?Now\b/], ['Environment.TickCount', /\bEnvironment\.TickCount/], ['Task.Delay', /\bTask\.Delay/],
+  ['timeout option', /\btimeout\s*:\s*[^\s,}]/],
+];
+// shortcut: setTimeout/setInterval are judged per line (a call split over lines with the delay on the next one is missed; the runtime trap catches it for node tests)
+export function clockHits(text: string): { line: number; api: string }[] {
+  const out: { line: number; api: string }[] = [];
+  text.split(/\r?\n/).forEach((l, i) => {
+    if (/selftest-pure-ok:\s*\S/.test(l) || /^\s*(\/\/|\*|\/\*)/.test(l)) return;
+    for (const [api, re] of CLOCK) if (re.test(l)) out.push({ line: i + 1, api });
+    if (/\b(setTimeout|setInterval)\s*\(/.test(l) && !/,\s*0\s*\)/.test(l)) out.push({ line: i + 1, api: 'setTimeout/setInterval' });
+  });
+  return out;
+}
+export const loadPure = (file: string): Set<string> => { try { return new Set(readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'))); } catch { return new Set(); } };
+
+// sources a PURE claim covers: the script, or for tools/selftest/<n>/run.ts its whole dir, plus every .cs/.ts path the text names that exists
+export function pureSources(root: string, f: string): { file: string; text: string }[] {
+  const rd = (p: string) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return undefined; } };
+  const m = /^(tools\/selftest\/[^/]+)\/run\.ts$/.exec(f), seen = new Map<string, string>();
+  const add = (p: string) => { const t = seen.has(p) ? undefined : rd(p); if (t !== undefined) seen.set(p, t); };
+  if (m) { try { for (const n of readdirSync(join(root, m[1]))) add(`${m[1]}/${n}`); } catch { /* none */ } } else add(f);
+  for (const t of [...seen.values()]) for (const r of t.matchAll(/[\w./-]+\.(?:cs|ts)\b/g)) if (/^(native|mods|tools)\//.test(r[0])) add(r[0]);
+  return [...seen].map(([file, text]) => ({ file, text }));
+}
+// Static verification of one PURE claim: the hits (empty = ok)
+export const pureViolations = (root: string, f: string) => pureSources(root, f).flatMap(s => clockHits(s.text).map(h => `${s.file}:${h.line} ${h.api}`));
+
+export type Classify = (f: string) => boolean; // true = PURE
+export function splitPhases(files: string[], isPure: Classify) { return { pure: files.filter(isPure), timing: files.filter(f => !isPure(f)) }; }
+// Pure phase without the lock, then the lock for the timing phase only.
+export async function runPhases(o: { files: string[]; isPure: Classify; runPure: (fs: string[]) => Promise<void>; runTiming: (fs: string[]) => Promise<void>; lock: AcquireOpts; noLock?: boolean; onLock?: (release: () => void) => void }) {
+  const { pure, timing } = splitPhases(o.files, o.isPure);
+  await o.runPure(pure);
+  if (!timing.length) return;
+  const release = o.noLock ? () => {} : await acquireLock(o.lock); o.onLock?.(release);
+  try { await o.runTiming(timing); } finally { release(); }
+}
 
 function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
