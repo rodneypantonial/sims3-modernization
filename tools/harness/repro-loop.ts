@@ -91,6 +91,13 @@ export function modalStuck(seen: { title?: string; since?: number }, res: any, n
   if (t !== seen.title) { seen.title = t; seen.since = now; return ''; }
   return now - seen.since! > maxS * 1000 ? `dialog up ${Math.round((now - seen.since!) / 1000)} s: ${t}` : '';
 }
+// a load_save that drops back to the menu (desimsave-1211: the agent answered "not in a world" for 900 s): while EA loads, the agent
+// does not answer, so an unbroken run of such answers fails the wait. No answer or an in-world answer restarts the clock.
+export function menuDrop(seen: { since?: number }, res: any, now: number, maxS = MODAL_MAX_S): string {
+  if (!res?.ok || res.result?.in_world !== false) { seen.since = undefined; return ''; }
+  seen.since ??= now;
+  return now - seen.since > maxS * 1000 ? `no load: the agent answers from outside a world for ${Math.round((now - seen.since) / 1000)} s${res.result.modal_title ? ` (${res.result.modal_title})` : ''}` : '';
+}
 // fail-fast on an answer that stops moving (docs/370 §210: France born lot left 1 for the whole 1200 s CloudedBornLeft wait, every
 // retry -7): "sameMaxS" on an until fails the wait once the polled value at all[0].path has stayed the same for that long. A changed
 // value restarts the clock. Returns the FAIL text or ''.
@@ -600,6 +607,13 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
       modalStuck(ch, st(true, 'A: one'), 0); assert.equal(modalStuck(ch, st(true, 'A: two'), 61_000), '', 'mutation: a new title restarts the clock');
       modalStuck(ch, st(false), 62_000); assert.equal(modalStuck(ch, st(true, 'A: two'), 70_000), '', 'mutation: a closed dialog resets');
       assert.equal(modalStuck({ title: 'x', since: 0 }, st(true), 999_000), '', 'old agent (no modal_title): never fails');
+    }
+    {
+      const at = { ok: true, result: { in_world: false, modal: true, modal_title: 'M: x' } }, s1: { since?: number } = {};
+      assert.equal(menuDrop(s1, at, 0), '');
+      assert.equal(menuDrop(s1, at, 59_000), '', 'under 60 s is no FAIL');
+      assert.match(menuDrop(s1, at, 61_000), /^no load: .* 61 s \(M: x\)$/);
+      for (const r of [{ ok: false }, null, { ok: true, result: { in_world: true } }, { ok: true, result: {} }]) { const s2: { since?: number } = {}; menuDrop(s2, at, 0); assert.equal(menuDrop(s2, r, 30_000), ''); assert.equal(menuDrop(s2, at, 61_000), '', 'the clock restarts'); }
     }
     // sameStuck: the 1208w EA France wait (CloudedBornLeft 1 from 13:49:38 to 14:09:51)
     {
