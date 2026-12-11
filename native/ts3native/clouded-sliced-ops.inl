@@ -260,7 +260,7 @@ static int ClSlBeginImpl(ClU64 id, DWORD budgetUs) {
     if (g_clSlBad) return ClSlRefused(id, "a fault in an earlier sliced page-in"), ClPageInImpl(id);
     const LONGLONG t = ClQpc();
     memset(&L, 0, sizeof L);
-    g_clInPageIn = id, g_clRemapFailN = 0;
+    g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
     int rc = ClPageInPrep(id, L.p);
     if (rc) return g_clInPageIn = 0, rc;
     ClLayerState& s = L.ls;

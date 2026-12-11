@@ -764,6 +764,21 @@ static void TestClouded() {
         ClRow br2[1] = {{0x4, 0x50000000, 20, -1}};
         assert(ClRemapBindRows(br2, 1) == 1 && br2[0].hi == 0x90000000);
         g_clRemapN = 0, g_clRemapFailN = 0;
+        {  // no managed identity: 300 page-ins x 1 collision each (the pairs never read) leave nothing unbound; with it the pairs stay for ts3fixes
+            const bool mg = g_clRemapMgr;
+            g_clRemapMgr = false;
+            int lost = 0;
+            for (int q = 0; q < 300; q++) {
+                ClRemapDrainNative();  // page-in start
+                if (g_clRemapN < CL_REMAP_MAX) g_clRemapOld[g_clRemapN] = 1000 + q, g_clRemapNew[g_clRemapN++] = 5000 + q;
+                else lost++;
+            }
+            assert(lost == 0 && g_clRemapN == 1);
+            g_clRemapMgr = true, g_clRemapN = 2;
+            ClRemapDrainNative();
+            assert(g_clRemapN == 2);
+            g_clRemapMgr = mg, g_clRemapN = 0;
+        }
         g_clDefListN = saveListN, g_clSetN = saveSetN, g_clDefIdV = saveV, g_clReserveLive = saveLive;
         for (int i = 0; i < CL_MAX; i++) g_clDefCnt[i] = -1;
         printf("clouded saveload reserve: PASS\n");

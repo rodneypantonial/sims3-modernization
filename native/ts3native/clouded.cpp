@@ -2820,8 +2820,8 @@ static int g_clRemapN;
 static ClU64 g_clRemapFail[CL_REMAP_MAX];  // saved ids whose remap failed (object stayed out), this page-in (cleared at its start)
 static int g_clRemapFailN;
 static ClU64 g_clInPageIn;  // the lot of the clouded page-in in progress, 0 outside
-static LONG g_clRedraws, g_clRemapFails;
-static bool g_clReserveLive;
+static LONG g_clRedraws, g_clRemapFails, g_clCollisions;  // g_clCollisions: stream creates whose saved id was live (expected 0 with the reserve)
+static bool g_clReserveLive, g_clRemapMgr;  // g_clRemapMgr: ts3fixes asked for the pairs (ops 5, 10, 13), so it drains them
 static DWORD ClResSlot(ClU64 v) { return (DWORD)((v * 0x9E3779B97F4A7C15ULL) >> 50) & (CL_RES_CAP - 1); }
 static bool ClResHas(ClU64 v) {
     if (v < 2 || !g_clResN) return false;
@@ -2856,6 +2856,7 @@ typedef ClU64(__fastcall* ClReserveFn)(void* svc, void* edx, DWORD lo, DWORD hi)
 static ClReserveFn g_clReserve = (ClReserveFn)(uintptr_t)CL_RESERVE;
 static ClU64 ClReserveRetry(void* svc, ClU64 r, DWORD lo, DWORD hi) {
     if (r || !(lo | hi) || !g_clInPageIn) return r;
+    InterlockedIncrement(&g_clCollisions);
     const ClU64 old = lo | (ClU64)hi << 32, nu = g_clReserve(svc, NULL, 0, 0);  // a fresh draw (0x939680, through ClDrawHook)
     if (!nu || g_clRemapN >= CL_REMAP_MAX) {
         InterlockedIncrement(&g_clRemapFails);
@@ -2884,6 +2885,13 @@ static int ClRemapRowsIn(ClRow* r, int n, const ClU64* old, const ClU64* nu, int
         if (to != v) r[i].lo = (DWORD)to, r[i].hi = (DWORD)(to >> 32), k++;
     }
     return k;
+}
+// No managed identity: nobody drains the pairs, and after CL_REMAP_MAX collisions a remap would fail (object stays out). The binds of
+// earlier page-ins are done when the next one starts, so the pairs are dropped there (docs/418 §9.1, no object is ever lost to a full table).
+static void ClRemapDrainNative() {
+    if (g_clRemapMgr || !g_clRemapN) return;
+    Log("clouded: identity remap drain pairs=%d (no managed identity)", g_clRemapN);
+    g_clRemapN = 0;
 }
 static int ClRemapBindRows(ClRow* r, int n) {
     const int k = ClRemapRowsIn(r, n, g_clRemapOld, g_clRemapNew, g_clRemapN, g_clRemapFail, g_clRemapFailN);
@@ -2914,7 +2922,7 @@ static ClU64 __fastcall ClReserveHook(void* svc, void*, DWORD lo, DWORD hi) { re
 static const CallSite kClReserveSites[] = {
     {CL_IDGEN_SITE1, CL_IDGEN, (void*)ClDrawHook}, {CL_IDGEN_SITE2, CL_IDGEN, (void*)ClDrawHook}, {CL_RESERVE_SITE, CL_RESERVE, (void*)ClReserveHook}};
 // ts3fixes: op 0 clear set + pairs, 1 add id, 2 remove id, 3 set size, 4 has id, 5 pair count, 6..9 pair k (lo = k): old lo, old
-// hi, new lo, new hi; 10 drop the pairs read, 11 redraws, 12 remap fails, 13 live (hooks in)
+// hi, new lo, new hi; 10 drop the pairs read, 11 redraws, 12 remap fails, 13 live (hooks in), 14 collisions seen (expected 0)
 static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
     const ClU64 v = lo | (ClU64)hi << 32;
     switch (op) {
@@ -2923,11 +2931,12 @@ static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
     case 2: return ClResDel(v);
     case 3: return g_clResN;
     case 4: return ClResHas(v) ? 1 : 0;
-    case 5: return g_clRemapN;
-    case 10: g_clRemapN = 0; return 0;
+    case 5: g_clRemapMgr = true; return g_clRemapN;
+    case 10: g_clRemapMgr = true, g_clRemapN = 0; return 0;
     case 11: return (int)g_clRedraws;
     case 12: return (int)g_clRemapFails;
-    case 13: return g_clReserveLive ? 1 : 0;
+    case 14: return (int)g_clCollisions;
+    case 13: g_clRemapMgr = true; return g_clReserveLive ? 1 : 0;
     }
     if (op >= 6 && op <= 9 && lo < (DWORD)g_clRemapN) {
         const ClU64 p = op < 8 ? g_clRemapOld[lo] : g_clRemapNew[lo];
@@ -2938,8 +2947,9 @@ static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
 static int __cdecl ClIcReserve(int op, DWORD lo, DWORD hi) { CL_GUARDED(ClReserveImpl(op, lo, hi)) }
 static int ClPageInBody(ClU64 id);
 static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until the next page-in (the fault is logForbid)
-    g_clInPageIn = id, g_clRemapFailN = 0;
+    g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
     const int r = ClPageInBody(id);
+    Log("clouded: identity collisions=%ld fails=%ld (page-in lot=0x%016I64X; expected 0)", g_clCollisions, g_clRemapFails, id);
     g_clInPageIn = 0;
     return r;
 }
