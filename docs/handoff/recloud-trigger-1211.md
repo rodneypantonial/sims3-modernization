@@ -27,3 +27,15 @@ Left:
    `gate-check.ts --branch feature/clouded-recloud-trigger-1211 --json`.
 4. `node tools/selftest-all.ts --changed`, then the full locked run in the background, no cap, not piped into tail.
 5. Push: `git -c credential.helper= -c 'credential.helper=!f(){ echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' push dev HEAD:feature/clouded-recloud-trigger-1211`.
+
+## Handoff 5 (12-11, 5th agent at 164k)
+Done since handoff 4: 4 queues dry-run (c1/c2/c3 0 reach errors; hitch has 4 only because `Baseline-BP-Spring.sims3` is not in Saves/ on this
+machine: copy it back before arming); `-pc` fixes package (BornIdentity off) and agent package `recloud-trigger-1211` built, staged, registered;
+docs/416, docs/51 I-813-3/4, PLAN, fix-ledger; selftest pins fixed (householdexempt sites, recloud wiring, repro order, fix-repro-check);
+master merged in (lock split; rerere dropped `no-compile`, restored in 32aea8f7f). Head pushed to dev: 32aea8f7f.
+Running (DO NOT KILL, holds the lock): `node tools/selftest-all.ts` -> `C:\Users\rodne\AppData\Local\Temp\rtpc\full.log` (no-compile fix landed after it started: rerun selftest-all.ts alone if it flags it).
+Left:
+1. Read full.log: `grep -E "^NOT PASS|UNLISTED|self-checks:" full.log`; rerun each FAIL alone (flake vs real), fix real ones.
+2. `gate-check.ts --record-mutation tools/selftest/recloudtrigger/run.ts --killed 74` (and frozenpageout 299), then `gate-check.ts --branch feature/clouded-recloud-trigger-1211 --json`.
+3. Harness-only merge to master right after a single game job ends (Rodney's rule; `node tools/harness/track.ts status`): scratch worktree off master, cherry-pick ONLY tools/harness commits (queue.ts `cloudedrecloudauto` off by default + self-check + stale-probe/cam-home/hh-out ops are in mods/ts3fixes, NOT harness: do not take them), selftest-all, fast-forward master in one command, push dev, one-line note on dev PR #3. No game code on master.
+4. Never arm a chain; hitch queue needs a quiet machine and the BP save.
