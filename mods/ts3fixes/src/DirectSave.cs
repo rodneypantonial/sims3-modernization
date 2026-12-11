@@ -50,20 +50,28 @@ namespace Ts3Fixes
         // docs/1004 §8, kDirectSimItems (default off). A held NPC's items are in its household's family inventory (UdKeepState), in the
         // file too. sUdStash, this session only, says whose they are; after a load they stay in the family inventory. What EA grants
         // a Sim it makes is noted here, so it never joins them: the count stays flat. Nothing of ours is in the file.
-        static readonly Dictionary<ulong, List<IGameObject>> sDvGranted = new Dictionary<ulong, List<IGameObject>>();
+        static readonly Dictionary<ulong, List<InventoryItem>> sDvGranted = new Dictionary<ulong, List<InventoryItem>>();
         static bool DvItemsOn() { return ShortcutOn("directsimitems"); }
         static Inventory DvFamily(SimDescription d)
         {
             return d == null || d.Household == null || d.Household.SharedFamilyInventory == null ? null : d.Household.SharedFamilyInventory.Inventory;
         }
-        static bool DvGranted(ulong id, IGameObject o) { List<IGameObject> l; return sDvGranted.TryGetValue(id, out l) && l.Contains(o); }
+        // EA makes a new inventory entry each time an item goes in, and its interactions take an item out (or mark it in use) to use
+        // it: the same entry still there, not in use = never used. Anything else counts as the Sim's own
+        static bool DvGranted(Inventory inv, ulong id, IGameObject o)
+        {
+            List<InventoryItem> l;
+            if (!sDvGranted.TryGetValue(id, out l)) return false;
+            foreach (InventoryItem it in inv.FindItemListNotInUse(o.GetType(), null, null)) if (it.Object == o) return l.Contains(it);
+            return false;
+        }
         // right after EA made the Sim (it had none), before its own items come back
         static void DvGrant(SimDescription d, Sim s)
         {
             try
             {
                 sDvGranted.Remove(d.SimDescriptionId);
-                if (DvItemsOn() && !IsPlayerDesc(d) && s.Inventory != null) sDvGranted[d.SimDescriptionId] = s.Inventory.FindAll<IGameObject>(false);
+                if (DvItemsOn() && !IsPlayerDesc(d) && s.Inventory != null) sDvGranted[d.SimDescriptionId] = s.Inventory.FindItemListNotInUse(typeof(Sims3.Gameplay.Abstracts.GameObject), null, null);
             }
             catch (Exception) { }   // not noted = kept
         }

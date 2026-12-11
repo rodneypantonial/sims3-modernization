@@ -48,8 +48,8 @@ const shape: [string, boolean][] = [
   // §42.1 gap closures (2026-12-05)
   ['D2/D13 EA reset before the fade (DaycareSituation pattern), state kept first', /int st = UdKeepState\(s\);[^]{0,500}?s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ud)],
   ['D2 bed owner released (EA RelinquishOwnership)', /b\.RelinquishOwnership\(s, s\.Household\)/.test(ud)],
-  ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) moved\.Add\(o\)/.test(ud) && /if \(s != null && sUdStash\.Count > 0\) UdRestore\(s\);/.test(ud)],
-  ['items: purgeable one stays in the family inventory, before any copy is dropped', (() => { const r = ud.slice(ud.indexOf('static void UdRestore(')), i = r.indexOf('if (!UnloadDesimCore.ItemBack(s.IsNPC, o is INonPurgeableFromNPCInventory)) continue;'); return i > 0 && i < r.indexOf('FindAllOfType') && i < r.indexOf('fam.TryToRemove(o)'); })()],
+  ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) moved\.Add\(o\)/.test(ud) && /if \(s != null && !had && sUdStash\.Count > 0\) UdRestore\(s\);/.test(ud)],
+  ['items: purgeable one stays in the family inventory, before any copy is dropped', (() => { const r = ud.slice(ud.indexOf('static void UdRestore(')), i = r.indexOf('if (!DvItemsOn() && !UnloadDesimCore.ItemBack(s.IsNPC, o is INonPurgeableFromNPCInventory)) continue;'); return i > 0 && i < r.indexOf('FindAllOfType') && i < r.indexOf('fam.TryToRemove(o)'); })()],
   ['items: past the cap still moved, only not noted', /if \(fam != null && inv != null\)\s*\{/.test(ud) && /if \(moved\.Count > 0 && UnloadDesimCore\.StashNoted\(sUdStash\.Count\)\) sUdStash\[/.test(ud)],
   ['items: a failed move never ends in the NPC purge', /else inv\.TryToAddTemporary\(o\);/.test(ud)],
   ['area held until the touched Sims are gone (fade alarm)', /refs \+= "desim in flight " \+ held; return false;/.test(ud) && /if \(w\.Fade\) \{ if \(alive\) continue;/.test(ud)],

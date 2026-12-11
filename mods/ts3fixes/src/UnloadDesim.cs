@@ -225,7 +225,7 @@ namespace Ts3Fixes
                     List<IGameObject> moved = new List<IGameObject>();
                     foreach (IGameObject o in inv.FindAll<IGameObject>(false))
                     {
-                        if (!DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(s.SimDescription.SimDescriptionId, o))) continue;   // EA's starter copy
+                        if (!DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(inv, s.SimDescription.SimDescriptionId, o))) continue;   // EA's starter copy, unused
                         if (!inv.TryToRemove(o)) continue;
                         if (fam.TryToAdd(o)) moved.Add(o); else inv.TryToAddTemporary(o);   // not TryToAdd: EA destroys it there
                     }
@@ -251,9 +251,9 @@ namespace Ts3Fixes
                 {
                     GameObject g = o as GameObject;
                     if (g == null || g.HasBeenDestroyed || !fam.Contains(o)) continue;   // the household used or sold it meanwhile
-                    if (!UnloadDesimCore.ItemBack(s.IsNPC, o is INonPurgeableFromNPCInventory)) continue;
+                    if (!DvItemsOn() && !UnloadDesimCore.ItemBack(s.IsNPC, o is INonPurgeableFromNPCInventory)) continue;
                     foreach (IGameObject x in s.Inventory.FindAllOfType(o.GetType()))
-                        if (DirectSaveCore.ItemDropCopy(DvItemsOn(), DvGranted(s.SimDescription.SimDescriptionId, x), items.Contains(x))) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
+                        if (DirectSaveCore.ItemDropCopy(DvItemsOn(), DvGranted(s.Inventory, s.SimDescription.SimDescriptionId, x), items.Contains(x))) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
                     if (fam.TryToRemove(o)) { if (DvItemsOn() ? s.Inventory.TryToAddTemporary(o) : s.Inventory.TryToAdd(o)) sUdRestored++; else fam.TryToAdd(o); }
                 }
             }
@@ -517,7 +517,7 @@ namespace Ts3Fixes
                 Sim s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate);
                 if (s != null) DsBuilt((SimDescription)(object)this);
                 if (s != null && !had) DvGrant((SimDescription)(object)this, s);
-                if (s != null && sUdStash.Count > 0) UdRestore(s);
+                if (s != null && !had && sUdStash.Count > 0) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
                 return s;
             }
