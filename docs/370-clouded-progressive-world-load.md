@@ -9631,7 +9631,7 @@ Done: 220.2 (commit, pushed); 220.4 on `bugfix/clouded-movieset-1212`. Open: 220
 
 ## 221. Far gate read-back and open-venue trip pick (2026-12-12, `bugfix/fargate-1211`, gate pass)
 - Cause [verified, queue clouded-far-gate-1208z, 3 of 3 FAIL]: the `far gate open|closed` line went through `ShortcutLog` (40-line in-memory ring), never ts3native.log, so no queue regex could match it: now `CbLogBoth`. The harness-only trip pick (`TeleportGateCheck`) took the first clouded community lot, a closed venue, so the visit was refused (`queued=False`): it now asks EA `VisitCommunityLot.SharedVisitVenueTests` first. No game rule changes; the gate itself is untouched.
-- Rerun: `clouded-far-gate-1208z-rerun1-1211` (script 26-fargate-rerun.sh.hold).
+- Rerun: `clouded-far-gate-1208z-rerun1-1211` (script 26-fargate-rerun.sh.hold), repinned 2026-12-12 after merging `bugfix/clouded-1208z-fixes-1212` (@15175b83e; section renumbered 220 to 221, 220 is the 1208z fixes): asi/ini/agent `clouded-1208z-fix-1212`, fixes `ts3fixes.package.clouded-fargate-1212` (default tuning, built from the merge, source change is managed only); `gateBranch` set.
 - Pre-mortem: a lot whose venue test throws would abort the pick (harness check only, not the game); every clouded community lot closed leaves the old fallback (`any`), the trip then fails as before and reads `queued=False`; the log is capped at 20 lines per world as before.
 - Static review: diff read against this section: 2 one-line code changes plus the queue. No household path touched (harness pick uses the test Sim, the read-back is a log line); source-shape pins in tools/selftest/unloaddesim cover both lines.
 

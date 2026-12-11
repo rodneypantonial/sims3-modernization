@@ -1,8 +1,9 @@
 {
-  "note": "Rerun of clouded-far-gate-1208z (closed, open-tpgate) on ts3fixes.package.clouded-fargate-1211: far gate line now logged, trip picks an open venue. open-desimfar is not rerun: its only miss was the unlogged line.",
+  "note": "Rerun of clouded-far-gate-1208z (closed, open-tpgate) on ts3fixes.package.clouded-fargate-1212: far gate line now logged, trip picks an open venue. open-desimfar is not rerun: its only miss was the unlogged line.",
+  "gateBranch": "bugfix/fargate-1211",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
       "match": [
@@ -779,9 +780,9 @@
         "ts3fixes: settings on: kCloudedBornUrns"
       ]
     },
-    "^ts3native 0[.]36[.]343-cc1208z ": {
+    "^ts3native 0[.]36[.]344-cc1208zf ": {
       "match": [
-        "ts3native 0.36.343-cc1208z 2026-12-11 10:00:00"
+        "ts3native 0.36.344-cc1208zf 2026-12-11 10:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.340-cc1208x3 2026-12-10 22:45:42"
@@ -861,10 +862,10 @@
     {
       "id": "bp-fargate-closed",
       "note": "docs/410 S1 gate truth, far off (RC defaults): teleport gate refuses, gate line says closed and names the first missing input [clouded-cost-1208y]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-fargate-1211",
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-fargate-1212",
+      "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -888,7 +889,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]343-cc1208z ": 1,
+        "^ts3native 0[.]36[.]344-cc1208zf ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -981,10 +982,10 @@
     {
       "id": "bp-fargate-open-tpgate",
       "note": "docs/410 S1 gate truth, far-first arm on (farsimoneinst + farsimnraas set by the repro): gate open, trip-start far take [clouded-cost-1208y]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-fargate-1211",
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-fargate-1212",
+      "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1009,7 +1010,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]343-cc1208z ": 1,
+        "^ts3native 0[.]36[.]344-cc1208zf ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
