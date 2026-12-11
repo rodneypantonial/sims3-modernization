@@ -58,3 +58,5 @@ when `model && dtH > 0`. Selftest: N=1..5 steps for plant/spoil/honey/nectar, th
 - Repro cannot force an unsettled save (the barrier settles every lot): the re-park is proven by the selftest wiring and mutants, the repro
   checks that a settled save leaves nothing parked and that the N steps stay caught up 24 sim h after the save.
 - Hang/cost: one list walk, no allocation beyond the restored list.
+
+**Gate rebuild (2026-12-12):** the lane merged `bugfix/clouded-1208z-fixes-1212` (3-way; queue.ts, selftest-all, selftest-pure and savebarrier taken from the target, registry rows from the target plus the lane slot rows, repros by id with the sweep block last). Managed source only, so only a fixes package was rebuilt: `ts3fixes.package.clouded-deferred-catchup-1212` (build-fixes default tuning); asi, ini and agent are the registered `clouded-1208z-fix-1212` set. Queue `clouded-deferred-catchup-1211` repinned to it, dry-run ok.
