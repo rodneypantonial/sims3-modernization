@@ -2231,6 +2231,7 @@ namespace Ts3Fixes
             if (op == "censusdump") return CslCensusDump();   // docs/370 §10.2 save-load born: vanilla census of every lot
             if (op == "saveload-roundtrip") return CslRoundTrip();   // docs/370 §10.2: deferred lots equal the vanilla census
             if (op == "carry-touch" || op == "carry-touchcheck") return CarryTouchOp(op);   // docs/1001 §5 harness: touched lot pages in and keeps the change (queue d)
+            if (op == "carry-held") return CarryHeldOp();   // docs/1001 §5 harness: carried lots page in, no object lost or reset
             if (op == "carry-t0") return CarryT0Op();   // docs/1001 §5 harness (queue c): T0 read-back of the deferred lots
             if (op == "saveload-hh") return CslHouseholdCheck();   // docs/370 §10.2: no household lot deferred
             if (op == "saveload-pageone" || op == "saveload-pageone:alarms") return CslPageOne(op.EndsWith(":alarms"));   // docs/370 §10.3: one deferred lot in on demand, equal to the saved census

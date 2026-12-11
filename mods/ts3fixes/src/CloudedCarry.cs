@@ -19,7 +19,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, long> sCarry = new Dictionary<ulong, long>();   // carried in this save: lot -> its T0
         static readonly Dictionary<ulong, int> sCarryTries = new Dictionary<ulong, int>();   // fallback page-ins tried in this save
 
-        static bool CarryOn() { return Instantiator.kCloudedCarrySave && ShortcutOn("cloudedcarrysave") && CslNative() && CloudedIc.Version() >= 14; }
+        static bool CarryOn() { return Instantiator.kCloudedCarrySave && ShortcutOn("cloudedcarrysave") && CslNative() && CloudedCarryCore.IcOk(CloudedIc.Version()); }
 
         // household home, a household / selected Sim on the lot, or unknown scope (no active household): never carried
         static bool CarryExempt(Lot lot)
@@ -37,7 +37,7 @@ namespace Ts3Fixes
         }
 
         // ---- docs/1001 §7 item 2: re-emit of a carried lot's held objects inside EA's script save session ----
-        static FieldInfo sCarryWriterF, sCarryGroupEvF, sCarryInstF;
+        static FieldInfo sCarryWriterF, sCarryGroupEvF, sCarryInstF, sCarryEntriesF;
         static MethodInfo sCarryPreSave;
         static bool sCarryBound;
 
@@ -52,29 +52,77 @@ namespace Ts3Fixes
             sCarryInstF = lsm.GetField("sInstance", BindingFlags.NonPublic | BindingFlags.Static);
             sCarryGroupEvF = lsm.GetField("ObjectGroupSaving", BindingFlags.NonPublic | BindingFlags.Instance);
             sCarryPreSave = grp.GetMethod("PreSave", BindingFlags.Public | BindingFlags.Instance);
-            MethodInfo emit = typeof(Fixes).GetMethod("CarryEmit", BindingFlags.NonPublic | BindingFlags.Static);
-            if (sCarryWriterF == null || sCarryInstF == null || sCarryPreSave == null || emit == null) return false;
+            sCarryEntriesF = typeof(ScriptCore.TaskStateCollection).GetField("mSavedTaskContexts", BindingFlags.NonPublic | BindingFlags.Instance);
+            MethodInfo emit = typeof(Fixes).GetMethod("CarryEmit15", BindingFlags.NonPublic | BindingFlags.Static);
+            if (sCarryWriterF == null || sCarryInstF == null || sCarryPreSave == null || emit == null || sCslTasksF == null || sCarryEntriesF == null) return false;
             long h = emit.MethodHandle.Value.ToInt64();
             sCarryBound = CloudedIc.Carry(6, (uint)h, (uint)(h >> 32)) > 0;
             return sCarryBound;
         }
 
-        // before the pick: every old index of the lot's record (native op 7, set by op 0) is a held object of this load, the group
-        // index a held group; native answers int.MinValue past the last object. Anything else: not carried (page-in).
-        static bool CarryMapOk()
+        // before the pick: why the current lot's record (native op 0 set it) cannot be carried, 0 = it can
+        static Array CarryEntries() { return sCslTasks is ScriptCore.TaskStateCollection ? sCarryEntriesF.GetValue(sCslTasks) as Array : null; }
+        static int CarryAt(int what, int i) { return what == CloudedCarryCore.kAtGroup ? CloudedIc.Carry(7, 0, 1) : CloudedIc.Carry(what, (uint)i, 0); }
+        static int CarryHeldAs(int old, out string cls)
         {
-            return CloudedCarryCore.MapOk(delegate(int k) { return sCslHeld.ContainsKey(k) && CslAt(k) != null; }, delegate(int k) { return CslAt(k) is IScriptObjectGroup; },
-                delegate(int i, bool g) { return CloudedIc.Carry(7, (uint)i, g ? 1u : 0u); });
+            object o = sCslHeld.ContainsKey(old) ? CslAt(old) : null;
+            cls = o == null ? null : o.GetType().FullName;
+            return o == null ? CloudedCarryCore.kNotHeld : o is Sim ? CloudedCarryCore.kHeldSim : CloudedCarryCore.kHeld;
+        }
+        static int CarryRecord()
+        {
+            return CloudedCarryCore.Record(delegate(int k) { return CslAt(k) is IScriptObjectGroup; }, CarryAt, CarryHeldAs, CarryEntries());
         }
 
+        // a live object that is not asleep: the save's task entry of its id reads "not sleeping", which every carried object points at.
+        // Never a held object's id: it has no task, EA saves that as failed and resets the object on load (docs/51 V-827-12).
+        static ulong sCarryAwake;         // of this save (checked again before use), 0 = none
+        static object sCarryStackOf;      // the save's task collection that holds sCarryStack
+        static int sCarryStack;
+
+        static bool CarryAwake(ulong id)
+        {
+            GameObject o = GameObject.GetObject(new ObjectGuid(id));
+            ScriptCore.TaskContext c = new ScriptCore.TaskContext();
+            bool dead = o == null || o.HasBeenDestroyed || o.Proxy == null;
+            bool read = !dead && !(o is Sim) && ScriptCore.TaskControl.GetTaskContext(id, false, out c);
+            if (read && c.mNativeYieldCall != 0) using (new ScriptCore.NativeYieldingCall(c.mNativeYieldCall)) { }   // as EA's WriteTask
+            return CloudedCarryCore.AwakeOk(dead, o is Sim, read, c.mFrames != null);
+        }
+
+        static ulong CarryFindAwake()
+        {
+            if (sCarryAwake != 0 && CarryAwake(sCarryAwake)) return sCarryAwake;
+            sCarryAwake = 0;
+            foreach (GameObject o in Sims3.Gameplay.Queries.GetObjects<GameObject>())
+                if (o != null && CarryAwake(o.ObjectId.Value)) return sCarryAwake = o.ObjectId.Value;
+            return 0;
+        }
+
+        // the shared entry's index in this save's collection (one per save), -1 = none
+        static int CarryStackEntry()
+        {
+            ScriptCore.TaskStateCollection tc = sCslTasksF.GetValue(null) as ScriptCore.TaskStateCollection;
+            if (tc == null) return -1;
+            if (ReferenceEquals(tc, sCarryStackOf)) return sCarryStack;
+            ulong id = CarryFindAwake();
+            if (id == 0) return -1;
+            sCarryStack = tc.AddTaskState(id);
+            sCarryStackOf = tc;
+            return sCarryStack;
+        }
+
+        // its name is the handshake: native ic 15 takes only a method of this name (op 6), so an older ts3fixes never carries
         // native, from the 0xAB4A06 thunk (sim thread, between BeginSaveObjects and EndSaveObjects): group then objects through
         // EA's writer (as SaveObjectGroup / SaveObject do), new indexes back by op 8. 1 = all mapped, else 0 (native logs, counts).
-        static int CarryEmit(int lo, int hi)
+        static int CarryEmit15(int lo, int hi)
         {
             try
             {
                 ScriptCore.PersistWriter w = sCarryWriterF.GetValue(null) as ScriptCore.PersistWriter;
                 if (w == null) return 0;
+                int stack = CarryStackEntry();
+                if (stack < 0 || CloudedIc.Carry(8, 0x7FFFFFFE, (uint)stack) <= 0) return 0;   // i = 0x7FFFFFFE: the shared entry
                 int og = CloudedIc.Carry(7, 0, 1);
                 object g = og >= 0 ? CslAt(og) : null;
                 if (g == null) return 0;
@@ -88,8 +136,7 @@ namespace Ts3Fixes
                 {
                     int old = CloudedIc.Carry(7, (uint)i, 0);
                     if (old == int.MinValue) break;
-                    if (old < 0) continue;
-                    object o = CslAt(old);
+                    object o = old >= 0 ? CslAt(old) : null;
                     if (o == null || CloudedIc.Carry(8, (uint)i, (uint)w.AddObject(o)) <= 0) return 0;
                 }
                 return 1;
@@ -103,20 +150,77 @@ namespace Ts3Fixes
 
         static bool CarryPick(ulong id, bool travel)
         {
-            Lot lot = null;
-            try { lot = LotManager.GetLot(id); } catch (Exception) { }
             bool on = CarryOn();
-            bool exempt = !on || CarryExempt(lot);
-            bool cache = on && !exempt && CarryBind() && CloudedIc.Carry(0, Lo(id), Hi(id)) > 0 && CarryMapOk();   // native: record + patch table ready; managed: old -> held map complete
-            int why = CloudedCarryCore.Why(on, exempt, cache, on && !exempt && CarryTouched(lot), on && cache && CloudedIc.Carry(1, Lo(id), Hi(id)) > 0, travel);
+            int why;
+            try { why = CarryWhy(id, on, travel); }
+            catch (Exception x) { why = CloudedCarryCore.kWhyError; ShortcutLog("clouded carry: pick lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+            if (why == 0 && CloudedIc.Carry(2, Lo(id), Hi(id)) <= 0) why = CloudedCarryCore.kWhyMark;
             if (CloudedCarryCore.Plan(why) == CloudedCarryCore.kCarry)
             {
-                if (!sCarry.ContainsKey(id)) { sCarry[id] = CslLotT0(id); CloudedIc.Carry(2, Lo(id), Hi(id)); PatchCounters()[6285]++; PatchCounters()[6288] += Math.Max(0, CloudedIc.Carry(9, Lo(id), Hi(id))); }
+                if (!sCarry.ContainsKey(id)) { sCarry[id] = CslLotT0(id); PatchCounters()[6285]++; PatchCounters()[6288] += Math.Max(0, CloudedIc.Carry(9, Lo(id), Hi(id))); }
                 return true;
             }
+            sCarry.Remove(id);
             sCarryWhy[id] = CloudedCarryCore.Name(why);
-            if (on) { int t; sCarryTries.TryGetValue(id, out t); sCarryTries[id] = t + 1; PatchCounters()[6286]++; CbDiag("clouded carry: page in lot=0x" + id.ToString("X16") + " why=" + CloudedCarryCore.Name(why) + " try=" + (t + 1)); }
+            if (on)
+            {
+                int t; sCarryTries.TryGetValue(id, out t); sCarryTries[id] = t + 1; PatchCounters()[6286]++;
+                if (t == 0) { int n; sCarryRefused.TryGetValue(why, out n); sCarryRefused[why] = n + 1; }
+                CbDiag("clouded carry: page in lot=0x" + id.ToString("X16") + " why=" + CloudedCarryCore.Name(why) + " try=" + (t + 1));
+            }
             return false;
+        }
+
+        static int CarryWhy(ulong id, bool on, bool travel)
+        {
+            Lot lot = on ? LotManager.GetLot(id) : null;
+            bool exempt = on && CarryExempt(lot);
+            bool go = on && !exempt && !travel;
+            bool cache = go && CarryBind() && CloudedIc.Carry(0, Lo(id), Hi(id)) > 0;   // native: record + patch table ready
+            int record = cache ? CarryRecord() : 0;
+            if (cache && record == 0 && CarryFindAwake() == 0) record = CloudedCarryCore.kWhyNoAwake;
+            return CloudedCarryCore.Why(on, exempt, cache, cache && CarryTouched(lot), record, travel);
+        }
+
+        // one line per save: lots carried, lots refused by reason (then CarryReset)
+        static readonly Dictionary<int, int> sCarryRefused = new Dictionary<int, int>();
+        static void CarryTotals()
+        {
+            if (sCarry.Count == 0 && sCarryRefused.Count == 0) return;
+            string l = "clouded carry: save total carried=" + sCarry.Count + " refused=" + sCarryTries.Count;
+            foreach (KeyValuePair<int, int> e in sCarryRefused) l += " " + CloudedCarryCore.Name(e.Key) + "=" + e.Value;
+            ShortcutLog(l); DiagLine(l);
+        }
+
+        // carry-held (queues, docs/1001 §5): pages in every lot that a save carried (a defer row with a t0) and reads back each object of
+        // its record: lost = not bound to a live object after the page-in, reset = its saved task entry would make EA reset it. Test only.
+        static string CarryHeldOp()
+        {
+            if (!CarryOn() || !CarryBind()) return "clouded-carry: held unavailable";
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id) && CslRowT0(id) > 0) ids.Add(id); }
+            int lots = 0, objects = 0, lost = 0, reset = 0, bad = 0;
+            foreach (ulong id in ids)
+            {
+                Lot lot = LotManager.GetLot(id);
+                if (CarryExempt(lot)) continue;
+                List<object> objs = new List<object>();
+                if (CloudedIc.Carry(0, Lo(id), Hi(id)) <= 0) { bad++; continue; }
+                for (int i = 0; ; i++)
+                {
+                    int old = CarryAt(CloudedCarryCore.kAtOld, i);
+                    if (old == int.MinValue) break;
+                    objs.Add(old >= 0 ? CslAt(old) : null);
+                    if (CloudedCarryCore.Sleep(CarryEntries(), CarryAt(CloudedCarryCore.kAtStack, i)) != CloudedCarryCore.kAwake) reset++;
+                }
+                CloudedIc.Carry(3, 0, 0);
+                if (!CbPageIn(id, "harness carry-held")) { bad++; continue; }
+                lots++; objects += objs.Count;
+                foreach (object o in objs) if (o == null || CslBound(o) != CloudedCore.kYes) lost++;
+            }
+            string r = "clouded-carry: held lots=" + lots + " objects=" + objects + " lost=" + lost + " reset=" + reset + " bad=" + bad;
+            DiagLine(r);
+            return r;
         }
 
         // SbNotSettled: lots still out after the retries (memory save-retry-then-refuse); the refusal is CloudedCore.SaveRefuse of
@@ -218,6 +322,11 @@ namespace Ts3Fixes
             return r;
         }
 
-        static void CarryReset() { sCarry.Clear(); sCarryTries.Clear(); try { if (CslNative() && CloudedIc.Version() >= 14) CloudedIc.Carry(3, 0, 0); } catch (Exception) { } }
+        static void CarryReset()
+        {
+            CarryTotals();
+            sCarry.Clear(); sCarryTries.Clear(); sCarryRefused.Clear(); sCarryAwake = 0; sCarryStackOf = null;
+            try { if (CslNative() && CloudedIc.Version() >= 14) CloudedIc.Carry(3, 0, 0); } catch (Exception) { }
+        }
     }
 }
