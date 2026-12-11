@@ -155,3 +155,16 @@ Details: docs/handoff/hbdock-doorjig-1211.md in the main checkout.
 - Queue: ON arm sets Clouded.KeepObjects=1 + RabbitHoleCloud=1 (native ini, born-line read-back) and requires `settings on: kCloudedRecloud` + `kCloudedKeepObjects` (ts3fixes defaults true). No `RecloudKeep` key exists in code: those two are the equivalents.
 - Docs 1003, docs/51 §831, PLAN, fix ledger, index done. Hold script `probe-out/queue/backlog/34-rabbithole.sh.hold` (main checkout). Left: selftest-all on head + gate-check (serial agent).
 - Fold note (coordinator): `[Clouded] RecloudKeep` exists on the 1208z line but not on this branch base (Lane C), so at the fold the queue must also set it to 1 and read it back. Queue armed as 34-rabbithole.sh (waits only for no chain/game job; stops on a failed build check).
+
+## 2026-12-12 merge of bugfix/clouded-1208z-fixes-1212 (agent stopped at the context cap)
+- DONE: merge commit a6d6b5124 (all conflicts resolved 3-way, see its message; not pushed). ts3fixes compiles
+  (`node tools/setup/build-fixes.ts --tag clouded-rabbithole-1212` OK, build/ts3fixes.package). Selftests passing after
+  the merge: rhcloud, keepidentity, savebarrier, savecomplete, householdexempt, cloudedcensus.
+- Version: ts3native 0.36.345-rh1212 (ts3native.cpp:21). Lane Mark op 14 -> 16 (op 14 = hbsail H0), CL_IC_VERSION 14.
+- NEXT: native build failed to start (`build.cmd` not found from cmd in native/ts3native: check the script's real
+  path/name, e.g. `ls native/ts3native/*.cmd`), then build ts3agent (`tools/harness/build-agent.ts`), stage to
+  game-copy/*.clouded-rabbithole-1212, ini = clouded-1208z-fix-1212 ini (has [Clouded] RecloudKeep=1) + lane lines
+  KeepObjects=1, RabbitHoleCloud=1; `builds.ts add` all four with --commit a6d6b5124, `builds.ts check`; repin queue
+  (repin.ts, version read-back `0.36.345-rh1212` + regexCases, RecloudKeep read-back), dry-run; selftest-all (low prio,
+  background) -> gate-check vs bugfix/clouded-1208z-fixes-1212; then 34-rabbithole.sh.hold repin + release; push.
+- No background processes of mine alive.
