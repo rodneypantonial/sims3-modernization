@@ -508,6 +508,36 @@ namespace Ts3Fixes
 
         // harness gate (docs/370 §10.3): one deferred lot pages in on demand (not through a save) and equals the vanilla census
         // of the save it was deferred from; the household lots are never picked (they are never deferred)
+        // harness (docs/418 §4.1, op saveload-parked): our parked list and every lot-manager timer due over kCslFarH sim hours from
+        // now (a parked alarm sits 438000 h out; EA sets none that far). After a save, and on a load with cloudedsaveload off, both 0.
+        const double kCslFarH = 100000;
+        static string CslParkedCheck()
+        {
+            int far = 0, timers = 0, mgrN = 0;
+            if (!CxReflect()) return "cloudedsaveload: parked " + sCslAl.Count + " far reflect-failed";
+            long now = SimClock.CurrentTicks, lim = now + (long)(kCslFarH * SimClock.ConvertToTicks(1f, TimeUnit.Hours));
+            Dictionary<object, bool> mgrs = new Dictionary<object, bool>(new CslRefEq());
+            foreach (Lot l in LotManager.AllLots)
+            {
+                AlarmManager m;
+                try { m = l == null ? null : l.AlarmManager; } catch (Exception) { continue; }
+                if (m == null || ReferenceEquals(m, AlarmManager.Global) || mgrs.ContainsKey(m)) continue;
+                mgrs[m] = true; mgrN++;
+                IDictionary ts = sCxTimers.GetValue(m) as IDictionary;
+                if (ts == null) continue;
+                foreach (DictionaryEntry e in ts)
+                {
+                    IList tl = e.Value as IList;
+                    if (tl == null || tl.Count == 0) continue;
+                    timers++;
+                    if (((DateAndTime)sCxTicks.GetValue(tl[0])).Ticks > lim) far++;
+                }
+            }
+            string r = "cloudedsaveload: parked " + sCslAl.Count + " far " + far + " timers " + timers + " managers " + mgrN;
+            DiagLine(r);
+            return r;
+        }
+
         // byAlarms (docs/418 §4.1, op saveload-pageone:alarms): the deferred lot with the most parked object alarms, so the
         // catch-up has plants / food to replay; clouded-catchup: state then reads that lot (sCxPick)
         static string CslPageOne(bool byAlarms)
