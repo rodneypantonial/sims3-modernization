@@ -98,3 +98,11 @@ mods/ts3fixes/src/CloudedCore.cs --killed 3`; (4) docs from the previous Left li
 refuses a normal save; op-4 NPC homes), docs/51 §815 I-815-5 (no EA path reads a deferred NPC home's objects before a page-in,
 besides MoveIn/MoveOut which page in [inferred]); (5) selftest-all --changed (was running) + full run; gate-check; (6) PR #977 post.
 Decision for Rodney: refusing a normal save on a failed page-in replaces "never refused" in docs/370 §10.2.
+
+## Update 2026-12-11 (fourth agent)
+Rodney 12-11 "retry, then refuse" built: `CloudedCore.SaveRetry` + retry loop in `CslBeforeSave` (wait on the native clock, no
+Thread in the game's mscorlib; 10 s ceiling); refuse only after a failed retry, one log line naming the lots; travel unchanged.
+householdexempt 72/72 mutants (recorded for CloudedCore.cs, killed 8). ts3fixes re-registered (1f6d5e32) and staged; agent
+unchanged (95c49eb8). Queues dry-run: far-gate and desim-save green; savematrix has one environmental ERROR
+(`bp-sm-oldsave-fst`: Baseline-BP not in Saves/ on this machine). Docs 385 §9, 370 §10.2, 51 §815, registry 6275-6278, index,
+PLAN, fix-ledger done. FarSimT4.cs diff posted on PR #977. Left: selftest full run stamp + gate-check (see final report).

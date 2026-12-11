@@ -181,3 +181,43 @@ order-bad 0, timeouts 0, must0 0, errors 0. logRequire: `kUnloadDesimFar` on, fa
 far-confirm, `recloud out lot=`, `far surface v2 on`; logForbid: household-touched, far-order-bad, far surface error,
 farsimt4 must-be-0. `scriptErrorsMax: 0`. The `farstack-pr-1206` queue pins `far surface v1` read-backs: repin it to
 v2 if it ever runs on a build with this branch.
+
+## 9. Takeover S3/S4/S6 + NPC homes built (2026-12-11, branch `feature/far-sim-takeover-1211`, NOT RUN)
+
+Design docs/410 far-stack-reuse §4.1, §4.4, §6 S3/S4/S6. Counters 6275-6278, ledger docs/51 §815. Builds
+`ts3fixes.package.far-sim-takeover-1211` (sha 1f6d5e32), `ts3agent.package.far-sim-takeover-1211` (95c49eb8), native
+`clouded-cost-1208y-hb1`.
+
+- **S3 wake radius** (`unloaddesimfarwake`, ON, inert while the far gate is closed): `UnloadDesimCore.WakeCm` wakes a held
+  no-placeholder take on the clouding radius (`kCldFarM` 250 m) instead of R_far; used by `UhHoldStays`, `TgHoldStays`, the
+  re-cloud far NPC pick and `Ft4Frame` (FarSimT4.cs, Dalexlol's FS-16 file, 4 lines, for his review). Counter 6275.
+- **S4 visitors held at home** (`unloaddesimfarblock`, ON): `HoldAtHome` holds a taken visitor at `LotHome.EntryPoint()`;
+  a later TG visit moves the hold to `TgVisit.Dest`. Counter 6276.
+- **NPC homes on save** (`cloudedsaveloadnpc`, ON, needs `unloaddesim` + the far gate): `NpcHomeLift` lists an NPC home as an
+  op-4 row in the defer sidecar (household home / property / active lot never; any unknown fact refuses). Counter 6277; mark
+  line `; npc-homes=N` at the end. At load `UdReinstate` sends clouded-home residents to `UhHoldAtLoad` (T4 record, no
+  placeholder, at home); count line ` far-held=N`. Counter 6278.
+- **S6 `farfirst`** (OFF): defaults farsim, farsimt3, farsimt4, farhold, farsimoneinst ON; still needs ts3native `[Far] Surface=1`,
+  Dalexlol's RX-9 sign-off and the S5 runs.
+- **Save barrier** (docs/370 §10.2): retry, then refuse. A normal save retries a lot that did not page in synchronously
+  (`CloudedCore.SaveRetry`, 10 s ceiling) and is refused (EA's save-failed message, old file kept, one log line naming the lots)
+  only if it is still out; travel saves unchanged.
+
+Household: every new rule goes through `HhExempt` / `Fixes.HouseholdExempt`; household, selected and unknown-scope Sims are
+never taken, held or listed; household homes are never on the NPC-home list.
+
+Tests: unloaddesim selftest 58/58 mutants killed; householdexempt 72/72 (save retry: retry succeeds -> saved, retry fails ->
+refused, travel -> saved). Queues (dry-run, not armed): `clouded-far-gate-fst1211`, `clouded-desim-save-fst1211`,
+`clouded-savematrix-fst1211` (8 jobs; `sm-{bp,sv}-saveload-npc-equal-fst` and the `farfirst` variant need RX-9 sign-off;
+`bp-sm-oldsave-fst` needs the `Baseline-BP` harness save back in Saves/ on this machine).
+
+**Static review** (diff vs docs/410 §6): S3 radius only shortens the wake distance for no-placeholder holds (placeholders keep
+R_far); S4 changes only flush / story wakes; NPC-home rows ride the existing op-4 sidecar path (no save-format change); save
+retry adds wall time only to a normal save that would otherwise be refused. FarSimT4Core.cs unchanged.
+
+**Pre-mortem:**
+- More takes accepted at 250 m: the held Sim rebuilt at 250 m pages its lot in at the clouding radius (no extra churn) [inferred, I-815-1].
+- A deferred NPC home not in the born index at the reinstate pass: residents stay de-simmed as today [verified read, I-815-3].
+- `farfirst` read before tuning applies: farsim/t3/t4/farhold/oneinst are read at world load / per switch gen [verified read, I-815-4].
+- A lot that still fails after 10 s: the save is refused, the player sees EA's message and can save again; no loss [I-815-6].
+- The retry spins the main thread for up to 10 s during the save (the save blocks anyway) [inferred].
