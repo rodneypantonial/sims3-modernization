@@ -336,6 +336,7 @@ static void ClSlApply(const wchar_t* ini) {
     const bool create = g_clKeepOn || g_rkOn || PatchCalls("clouded: sliced page-in create (0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
     const bool sites = create && PatchCalls("clouded: sliced page-in progress 0xC5FB60 at 0xC7112C, destroy 0x939420 at 0xC7122A (pass-through off the fiber)", kClSlSites, 2);
     g_clSlOn = create && sites;
+    g_clTwinHook = g_clSlOn;
     g_clSlGcStress = g_clSlOn && GetPrivateProfileIntW(L"Clouded", L"SlicedGcStress", 0, ini) != 0;  // diagnostic (docs/384 §14.2)
     const int mt = (int)GetPrivateProfileIntW(L"MonoThread", L"Enabled", 0, ini), mode = (int)GetPrivateProfileIntW(L"MonoThread", L"Mode", 0, ini);
     if (g_clSlOn && mt == 1 && mode >= 1)
