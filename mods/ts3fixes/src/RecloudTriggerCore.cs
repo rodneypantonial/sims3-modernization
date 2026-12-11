@@ -15,11 +15,14 @@ namespace Ts3Fixes
     //   from that scan, so nothing re-clouds in the first kIdleS after a world load or a page-in.
     //   Memory tight (native op 7, HpTight): the idle time drops to kIdleTightS; distance and every other rule stay.
     //   Refused / failed: the lot waits kCooldownS before it is asked again (each ask walks the Sims' references on the sim thread).
+    //   Stutter (docs/416 §5): one round = scan, household walks, pre-check, each sliced to kSliceUs of sim-thread time per step; the
+    //   ready lots are pre-checked farthest first with the page-out's own refusal rules (read-only) before one is queued.
     public static class RecloudTriggerCore
     {
         public const double kScanS = 10;            // one scan, and at most one start, per 10 s real time
         public const double kIdleS = PreloadCore.kDwellS;   // 120 s: the preload ring's release hold
-        public const double kIdleTightS = 30;       // memory tight: relief sooner [inferred, no measurement yet]
+        public const double kIdleTightS = 30;       // memory tight: relief sooner [inferred, docs/51 §813; counters 6282 / 6283 measure it]
+        public const long kSliceUs = 1000;          // sim-thread budget per step of a trigger round (target: under 2 ms per step)
         public const double kCooldownS = 600;       // a refused lot is asked again after 10 min
         public const double kHarnessQuietS = 120;   // a harness re-cloud op in the last 2 min: the trigger waits (repros own the job)
         public const int kSkip = 0, kBusy = 1, kWait = 2, kReady = 3;
@@ -52,13 +55,16 @@ namespace Ts3Fixes
         // after = SaveAllCore.After of the job's answer (1 stays in, 2 "(retry)"): how long the lot waits before it is asked again
         public static double CooldownS(int after) { return after == 2 ? 3 * kScanS : kCooldownS; }
 
-        // the ready lot farthest from every anchor first (least likely to be wanted back); ties: lower index. -1 = none
-        public static int Pick(IList<int> verdicts, IList<float> dAnchor)
+        // the ready lots, farthest from every anchor first (least likely to be wanted back); ties: lower index first
+        public static List<int> Rank(IList<int> verdicts, IList<float> dAnchor)
         {
-            int best = -1;
-            for (int i = 0; i < verdicts.Count; i++)
-                if (verdicts[i] == kReady && (best < 0 || dAnchor[i] > dAnchor[best])) best = i;
-            return best;
+            List<int> r = new List<int>();
+            for (int i = 0; i < verdicts.Count; i++) if (verdicts[i] == kReady) r.Add(i);
+            r.Sort(delegate(int a, int b) { int c = dAnchor[b].CompareTo(dAnchor[a]); return c != 0 ? c : a.CompareTo(b); });
+            return r;
         }
+
+        // a start that only the memory-tight idle made ready (counter 6282): how often the [inferred] 30 s rule acts
+        public static bool TightEarly(bool tight, bool force, double idleS) { return tight && !force && idleS < kIdleS; }
     }
 }

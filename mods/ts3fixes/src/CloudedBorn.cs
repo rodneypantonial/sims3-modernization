@@ -1973,7 +1973,9 @@ namespace Ts3Fixes
             MrpLaterStep();   // docs/370 §166: unknown-scope page-ins re-pushed once there is an active household
             ScStep();   // docs/370 §67: the save-complete re-cloud hands its next lot to the re-cloud job
             BuSaveDetach();   // docs/370 §71.4: parked urns leave the groups again once the save is written
+            long rt0 = sRtPending != 0 ? CbNowUs() : 0;   // docs/416 §5: a triggered job's cost per step (counter 6280)
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
+            if (rt0 != 0) RtJobCost(CbNowUs() - rt0);
             RtStep();   // docs/416: the in-play re-cloud trigger reads its ended job, else may queue the next one
             if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sRcSaving || SaveInProgress())) CiStaticStep();   // triage 1209: the deferred static scan, 10 ms a step
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in

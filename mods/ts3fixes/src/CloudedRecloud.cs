@@ -480,43 +480,62 @@ namespace Ts3Fixes
         // Atlas Reach: the lots reached from roots (bounded); a game object that is not a root is noted with its lot, not walked
         static bool RcReach(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots)
         {
-            Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
-            Queue<KeyValuePair<object, int>> q = new Queue<KeyValuePair<object, int>>();
-            foreach (object r in roots) if (r != null && !seen.ContainsKey(r)) { seen[r] = true; q.Enqueue(new KeyValuePair<object, int>(r, 0)); }
-            List<object> kids = new List<object>();
-            int nodes = 0;
-            sRcReachNodes = 0;
-            while (q.Count > 0)
+            RcReacher r = new RcReacher(roots, maxDepth, cap, lotObjects, lots);
+            int s = r.Step(long.MaxValue);
+            sRcReachNodes = r.Count;
+            return s == 1;
+        }
+
+        // RcReach as a resumable walk (docs/416 §5: the in-play trigger's pre-check walks it in slices). Step(untilUs) walks until the
+        // deadline (read every 64 nodes; long.MaxValue = to the end): 1 = done, 0 = past the cap (incomplete), -1 = more to walk.
+        sealed class RcReacher
+        {
+            readonly int maxDepth, cap; readonly bool lotObjects; readonly Dictionary<object, bool> lots;
+            readonly Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
+            readonly Queue<KeyValuePair<object, int>> q = new Queue<KeyValuePair<object, int>>();
+            readonly List<object> kids = new List<object>();
+            int nodes;
+            public int Count;   // as sRcReachNodes: nodes dequeued, the one past the cap included
+            public RcReacher(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots)
             {
-                sRcReachNodes = nodes + 1;
-                if (++nodes > cap) return false;
-                KeyValuePair<object, int> e = q.Dequeue();
-                if (e.Key is Lot && e.Value > 0) { if (lotObjects) lots[e.Key] = true; continue; }
-                if (e.Value > 0)
-                {
-                    GameObject g = e.Key as GameObject;
-                    if (g != null)
-                    {
-                        Lot l = null;
-                        try { if (!g.HasBeenDestroyed) l = g.LotCurrent; } catch (Exception) { }
-                        if (l != null) lots[l] = true;
-                        continue;
-                    }
-                    if (e.Key is SimDescription || e.Key is Household) continue;
-                }
-                if (e.Value >= maxDepth) continue;
-                if (!RecloudCore.Children(e.Key, kids, cap - nodes - q.Count)) return false;
-                foreach (object v in kids)
-                {
-                    if (v.GetType().IsValueType) { q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1)); continue; }
-                    if (seen.ContainsKey(v)) continue;
-                    seen[v] = true;
-                    q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1));
-                }
-                // every queued node is dequeued and counted: past the cap now = past it at the end (same answer, sooner)
-                if (nodes + q.Count > cap) return false;
+                this.maxDepth = maxDepth; this.cap = cap; this.lotObjects = lotObjects; this.lots = lots;
+                foreach (object r in roots) if (r != null && !seen.ContainsKey(r)) { seen[r] = true; q.Enqueue(new KeyValuePair<object, int>(r, 0)); }
             }
-            return true;
+            public int Step(long untilUs)
+            {
+                while (q.Count > 0)
+                {
+                    if (untilUs != long.MaxValue && (nodes & 63) == 0 && CbNowUs() >= untilUs) return -1;
+                    Count = nodes + 1;
+                    if (++nodes > cap) return 0;
+                    KeyValuePair<object, int> e = q.Dequeue();
+                    if (e.Key is Lot && e.Value > 0) { if (lotObjects) lots[e.Key] = true; continue; }
+                    if (e.Value > 0)
+                    {
+                        GameObject g = e.Key as GameObject;
+                        if (g != null)
+                        {
+                            Lot l = null;
+                            try { if (!g.HasBeenDestroyed) l = g.LotCurrent; } catch (Exception) { }
+                            if (l != null) lots[l] = true;
+                            continue;
+                        }
+                        if (e.Key is SimDescription || e.Key is Household) continue;
+                    }
+                    if (e.Value >= maxDepth) continue;
+                    if (!RecloudCore.Children(e.Key, kids, cap - nodes - q.Count)) return 0;
+                    foreach (object v in kids)
+                    {
+                        if (v.GetType().IsValueType) { q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1)); continue; }
+                        if (seen.ContainsKey(v)) continue;
+                        seen[v] = true;
+                        q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1));
+                    }
+                    // every queued node is dequeued and counted: past the cap now = past it at the end (same answer, sooner)
+                    if (nodes + q.Count > cap) return 0;
+                }
+                return 1;
+            }
         }
 
         // everything reachable from the household: owned vehicles, placed and carried objects, career and opportunity targets
