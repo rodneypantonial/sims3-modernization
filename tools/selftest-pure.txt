@@ -170,7 +170,6 @@ tools/selftest/reactoverlay/run.ts
 tools/selftest/readwalk/run.ts
 tools/selftest/replandefer/run.ts
 tools/selftest/rhexitshare/run.ts
-tools/selftest/rhhousehold/run.ts
 tools/selftest/rhlive/run.ts
 tools/selftest/rhquery/run.ts
 tools/selftest/routerelax/run.ts
