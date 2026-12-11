@@ -29,9 +29,10 @@ namespace Ts3Fixes
         static readonly FieldInfo sRzOwner = typeof(ResortManager).GetField("mOwnerLot", BindingFlags.Instance | BindingFlags.NonPublic);
         static readonly MethodInfo sRzDoUpdate = typeof(ResortManager).GetMethod("DoUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
         static readonly Dictionary<ulong, int> sRzMissed = new Dictionary<ulong, int>();   // lot -> DoUpdate calls skipped while out
+        static readonly Dictionary<ulong, string> sRzRating = new Dictionary<ulong, string>();   // lot -> rating when the first DoUpdate was skipped
         static int sRzMarkYes, sRzMarkKept, sRzSkipped, sRzCaught, sRzCatchFail;            // session counts, harness op "resort"
 
-        static void RzReset() { sRzMissed.Clear(); sRzMarkYes = sRzMarkKept = sRzSkipped = sRzCaught = sRzCatchFail = 0; }
+        static void RzReset() { sRzMissed.Clear(); sRzRating.Clear(); sRzMarkYes = sRzMarkKept = sRzSkipped = sRzCaught = sRzCatchFail = 0; }
 
         // the mark's Resort fact: yes = keep (rule 14). No only with the switch on, a known active household that does not own the
         // venue, and no check-in at the resort; anything unread keeps it (unknown counts as household).
@@ -59,6 +60,35 @@ namespace Ts3Fixes
             catch (Exception x) { DiagLine("cloudedresort: mark lot=0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (kept)"); sRzMarkKept++; return CloudedCore.kYes; }
         }
 
+        // DoUpdate skips only for a lot that is out, with a known active household that does not own it; household / no household /
+        // unknown: EA's body runs.
+        static bool RzSkip(Lot lot)
+        {
+            Household hh = Household.ActiveHousehold;
+            return RzOn() && lot != null && hh != null && hh.RealEstateManager != null && hh.RealEstateManager.FindVenueProperty(lot) == null && CbOut(lot);
+        }
+
+        // harness op "resort-own" (test world only): the active household buys the first resort lot, then the mark fact and the skip
+        // predicate read it: both must keep the resort loaded.
+        static string RzOwn()
+        {
+            try
+            {
+                Household hh = Household.ActiveHousehold;
+                if (hh == null || hh.RealEstateManager == null) return "cloudedresort: own no household";
+                Lot target = null;
+                foreach (object o in LotManager.AllLots) { Lot l = o as Lot; if (l != null && l.CommercialLotSubType == CommercialLotSubType.kEP10_Resort) { target = l; break; } }
+                if (target == null) return "cloudedresort: own no resort lot";
+                RzReset();
+                hh.RealEstateManager.AddToProperties(new PropertyData.Venue(target, hh.RealEstateManager));
+                int fact = RzResortFact(target);
+                string v = "cloudedresort: own lot=0x" + target.LotId.ToString("X16") + " fact=" + (fact == CloudedCore.kYes ? "keep" : "born") + " skip=" + RzSkip(target) + " mark yes " + sRzMarkYes + " kept " + sRzMarkKept;
+                DiagLine(v);
+                return v;
+            }
+            catch (Exception x) { string v = "cloudedresort: own threw " + x.GetType().Name; DiagLine(v); return v; }
+        }
+
         static void ApplyCloudedResort()
         {
             if (sRzDoUpdate == null || sRzOwner == null) { DiagLine("cloudedresort: ResortManager.DoUpdate / mOwnerLot not found, hook off"); return; }
@@ -73,11 +103,12 @@ namespace Ts3Fixes
             sRzMissed.Remove(id);
             ResortManager rm = lot.ResortManager;
             if (rm == null || lot.CommercialLotSubType != CommercialLotSubType.kEP10_Resort) return;
+            string before; if (!sRzRating.TryGetValue(id, out before)) before = "?"; sRzRating.Remove(id);
             try
             {
                 sRzDoUpdate.Invoke(rm, null);   // CbOut is false now: the hook runs EA's body
                 sRzCaught++;
-                CbDiag("cloudedresort: catch-up lot=0x" + id.ToString("X16") + " missed=" + n + " closed=" + rm.Closed + " rating=" + rm.GetResortData().Rating);
+                CbDiag("cloudedresort: catch-up lot=0x" + id.ToString("X16") + " missed=" + n + " closed=" + rm.Closed + " rating-before=" + before + " rating=" + rm.GetResortData().Rating + " same=" + (before == rm.GetResortData().Rating.ToString()));
             }
             catch (Exception x) { sRzCatchFail++; DiagLine("cloudedresort: catch-up lot=0x" + id.ToString("X16") + " threw " + (x.InnerException ?? x).GetType().Name); }
         }
@@ -106,18 +137,13 @@ namespace Ts3Fixes
                 ResortManager rm = (ResortManager)(object)this;
                 Lot lot = null;
                 bool skip = false;
-                try
-                {
-                    lot = sRzOwner.GetValue(rm) as Lot;
-                    Household hh = Household.ActiveHousehold;
-                    // household / unknown scope: EA's body always
-                    skip = RzOn() && lot != null && hh != null && hh.RealEstateManager != null && hh.RealEstateManager.FindVenueProperty(lot) == null && CbOut(lot);
-                }
+                try { lot = sRzOwner.GetValue(rm) as Lot; skip = RzSkip(lot); }
                 catch (Exception) { skip = false; }
                 if (!skip) { DoUpdateOrig(); return; }
                 int n;
                 sRzMissed.TryGetValue(lot.LotId, out n);
                 sRzMissed[lot.LotId] = n + 1;
+                if (n == 0) { try { sRzRating[lot.LotId] = rm.GetResortData().Rating.ToString(); } catch (Exception) { } }
                 sRzSkipped++;
                 if (sRzSkipped <= 20) CbDiag("cloudedresort: daily skipped lot=0x" + lot.LotId.ToString("X16") + " missed=" + (n + 1) + " (lot out)");
             }

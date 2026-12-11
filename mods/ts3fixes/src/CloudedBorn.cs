@@ -2153,6 +2153,7 @@ namespace Ts3Fixes
             }
             if (op == "resort") return RzCheck();   // docs/415 §2
             if (op == "resort-daily") return RzDaily();
+            if (op == "resort-own") return RzOwn();
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
             if (op == "arrive hh" || op == "arrive npc" || op == "arrive-poll") return CaHarness(op);   // docs/391 MP-1
