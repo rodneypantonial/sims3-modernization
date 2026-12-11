@@ -9667,3 +9667,12 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, decompiled 1.67] `DiveWell.GetNamedWarpWell` and `UnderwaterCave.GetNamedDestination` return a random object whose own name (`mDiveWellName`, `IUnderwaterCaveDestination.Name`) equals the source link, over the whole world; closest-type wells read `LotCurrent` only; link and name are set by build-buy interactions (`AddBuildBuyInteractions`).
 - [inferred] Holding every object with a set name (not only names linked at the mark) keeps every named pick equal to vanilla, also after a build-mode link edit, and no other away path reads a link-only source or an unnamed well. Check: `egypt-pins-keep-warp-ea169` (named-warp lines, census differs 0), then a named dive on a world with links (target found, same pick list).
+
+## 821. Kept record in a keep re-cloud page stream: the twin binds no second script instance (2026-12-11, docs/370 §217.6)
+
+- [verified, code] `OutWrite` writes EA's whole-lot save, kept objects included; at page-in `ClClouds` reads the lot's session-only `g_clRck` ids, so a record not on them is created with id 0, flagged and destroyed in EA's tail (`clouded-test.h` twin case).
+- [inferred] The kept object's script half in the page stream lands on that flagged placeholder only, so no second script instance binds to the live kept object (same path as born keep page-ins from world files). Check: `ea-pins-recloud-1211` (keepkind ... recloud, page-in census equal, no `FAIL keep set lost`, script errors 0).
+
+## 822. Paged objects that referenced a kept object get the page copy of the reference (2026-12-11, docs/370 §217.6)
+
+- [inferred] A paged-out object that held a reference to a kept (live) object reads, after page-in, the page stream's copy of that reference, not the live object. Harmless only if no such reference exists on the kinds 1, 2, 4 lots (vehicle holder, urn, gangway) or the dangling-ref walk repairs it. Check: `ea-pins-recloud-1211` page-in census, dangling-ref walk and roundtrip census after the save + reload.

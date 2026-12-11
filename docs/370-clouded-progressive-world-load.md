@@ -9235,10 +9235,11 @@ with `KeepObjects=1` and the 0xC71067 keep gate patched). ic version 12, new cal
 - **Lifetime.** The ids are cleared when the row leaves the set (`ClDoneImpl`), on any managed failure (op 1) and at world quit. The
   save pages every page row in first (§75 D3), so no keep row reaches a save.
 - **Selftest** (`clouded-test.h`): override and clear of the ids, twin decision for a kept record, the OutWrite keep rule.
-- **[inferred, ledger]** The kept object's script half in the page stream: the twin is a flagged placeholder, so no second script
+- **[inferred, ledger docs/51 §821-§822]** The kept object's script half in the page stream: the twin is a flagged placeholder, so no second script
   instance binds (same path as born keep page-ins from world files). Paged objects that referenced a kept object get the page's copy
   of the reference, not the live object. The page-in census, dangling-ref walk and roundtrip census must show it. Proof is the queue
   below.
+- **Set and queue (2026-12-11).** `clouded-pins-recloud-1211-ea169`: ts3native 0.36.337-cc1208wfoldrck (fold `clouded-1208w-ea169-fold` + K3; the fold commit and its ts3fixes fixes are ancestors of this branch) and ts3fixes on assemblies-ea169. Queue `ea-pins-recloud-1211` (SV vehicle, TB urnstone, IP gangway), repros `clouded-recloudkeep-{sv,tb,ip}`; dry-run 0 fail, not armed.
 
 ### 217.9 Not built yet
 
