@@ -21,6 +21,14 @@ namespace Ts3Fixes
             return midFade ? kMidFade : items ? kItems : special ? kSpecial : homeGone ? kHome : car ? kCar : careerPending ? kCareer : kDirect;
         }
 
+        // an NPC's items (docs/1004 §8). granted = seen this session as EA's starter set of a Sim just made; mine = in the NPC's own list
+        // true = the NPC is made before the save instead
+        public static bool ItemsBlock(bool stash, bool on, bool family) { return stash && !(on && family); }
+        // the Sim goes: true = into the family inventory; a starter copy goes with the Sim, EA grants the next one
+        public static bool ItemStash(bool on, bool granted) { return !(on && granted); }
+        // the Sim is back with its own item: true = a same-type copy may go
+        public static bool ItemDropCopy(bool on, bool granted, bool mine) { return !mine && (!on || granted); }
+
         // an alarm of ours found after a load with the clouding on; kTake = held, never built here
         public const int kLeave = 0, kDrop = 1, kTake = 2;
         // player = household, selected or unknown scope: EA's alarm still makes a missing Sim; one already there is not sent home

@@ -225,6 +225,7 @@ namespace Ts3Fixes
                     List<IGameObject> moved = new List<IGameObject>();
                     foreach (IGameObject o in inv.FindAll<IGameObject>(false))
                     {
+                        if (!DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(s.SimDescription.SimDescriptionId, o))) continue;   // EA's starter copy
                         if (!inv.TryToRemove(o)) continue;
                         if (fam.TryToAdd(o)) moved.Add(o); else inv.TryToAdd(o);
                     }
@@ -251,8 +252,8 @@ namespace Ts3Fixes
                     GameObject g = o as GameObject;
                     if (g == null || g.HasBeenDestroyed || !fam.Contains(o)) continue;   // the household used or sold it meanwhile
                     foreach (IGameObject x in s.Inventory.FindAllOfType(o.GetType()))
-                        if (!items.Contains(x)) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
-                    if (fam.TryToRemove(o)) { if (s.Inventory.TryToAdd(o)) sUdRestored++; else fam.TryToAdd(o); }
+                        if (DirectSaveCore.ItemDropCopy(DvItemsOn(), DvGranted(s.SimDescription.SimDescriptionId, x), items.Contains(x))) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
+                    if (fam.TryToRemove(o)) { if (DvItemsOn() ? s.Inventory.TryToAddTemporary(o) : s.Inventory.TryToAdd(o)) sUdRestored++; else fam.TryToAdd(o); }
                 }
             }
             catch (Exception) { }
@@ -472,7 +473,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); DsReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); DsReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out
@@ -511,8 +512,10 @@ namespace Ts3Fixes
             public Sim PosHook(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate)
             {
                 try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                bool had = ((SimDescription)(object)this).CreatedSim != null;
                 Sim s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate);
                 if (s != null) DsBuilt((SimDescription)(object)this);
+                if (s != null && !had) DvGrant((SimDescription)(object)this, s);
                 if (s != null && sUdStash.Count > 0) UdRestore(s);
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
                 return s;

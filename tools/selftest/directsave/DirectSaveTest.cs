@@ -58,6 +58,37 @@ static class DirectSaveTest
         Is(D.HoldRule(U.kRsYes, false, true, false), D.kHoldLater, "far-Sim cannot hold it"); Is(D.HoldRule(U.kRsAway, true, true, false), D.kHoldLater, "away");
         Is(D.HoldRule(U.kRsScope, true, true, false), D.kHoldEa, "hold household"); Is(D.HoldRule(U.kRsHasSim, true, true, false), D.kHoldDone, "hold has a Sim");
         Is(D.HoldRule(U.kRsDead, true, true, false), D.kHoldDone, "hold dead"); Is(D.HoldRule(U.kRsOdd, true, true, false), D.kHoldDone, "hold odd");
+
+        // items: fallback unless the switch is on and the household has a family inventory
+        Is(D.ItemsBlock(false, false, false), false, "no items"); Is(D.ItemsBlock(true, true, true), false, "items direct");
+        Is(D.ItemsBlock(true, false, true), true, "items, switch off"); Is(D.ItemsBlock(true, true, false), true, "no family inventory");
+        Is(D.ItemStash(false, true), true, "switch off stashes all"); Is(D.ItemDropCopy(false, false, false), true, "switch off swaps any copy");
+        // 5 save-load rounds: makes two Sims per session (load, then taken and made again). a, b = own; g* = EA's starter copy of type a
+        List<string> fam = new List<string>(), sim = new List<string>(new string[] { "a", "b" }), granted = new List<string>(), own = new List<string>();
+        for (int round = 0; round < 5; round++)
+        {
+            if (round > 0) own.Clear();   // the load: the list is gone
+            for (int k = 0; k < 2; k++)
+            {
+                foreach (string o in sim) if (D.ItemStash(true, granted.Contains(o))) { fam.Add(o); own.Add(o); }
+                sim.Clear(); granted.Clear();
+                sim.Add("g" + round + k); granted.Add("g" + round + k);
+                if (k == 0 && round > 0) sim.Add("n" + round);   // the Sim picked one up
+                foreach (string o in own)
+                {
+                    if (!fam.Remove(o)) continue;
+                    if (o == "a") foreach (string x in sim.ToArray()) if (D.ItemDropCopy(true, granted.Contains(x), own.Contains(x))) { sim.Remove(x); break; }
+                    sim.Add(o);
+                }
+            }
+            foreach (string o in sim) if (D.ItemStash(true, granted.Contains(o))) { fam.Add(o); own.Add(o); }
+            sim.Clear(); granted.Clear();
+            fam.Sort();
+            List<string> want = new List<string>(new string[] { "a", "b" });
+            for (int n = 1; n <= round; n++) want.Add("n" + n);
+            Is(string.Join(",", fam.ToArray()), string.Join(",", want.ToArray()), "items after round " + (round + 1));
+        }
+        Is(D.ItemDropCopy(true, false, false), false, "an item not just granted stays"); Is(D.ItemDropCopy(true, true, true), false, "own item stays");
         Console.WriteLine(bad == 0 ? "directsave: all cases pass" : "directsave: " + bad + " FAIL");
         return bad == 0 ? 0 : 1;
     }
