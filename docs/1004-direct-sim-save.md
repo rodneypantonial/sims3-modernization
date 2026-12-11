@@ -114,7 +114,7 @@ check runs after `SaveTravel` returns and a failure makes the Sims and calls it 
 | 20 | Class layout change between our versions | none of our classes in the file | no-mod-data check (existing) | - | existing check |
 | 21 | Save size, memory | about five small records per NPC; no captures | size in the log | - | save-diff |
 | 22 | Career pay and alarms | hand-back before the write; pending level change = Make | existing `must0` counters | Make | save mid-shift, load, no double pay |
-| 23 | NPC's carried items | `UdKeepState` puts them in the family inventory, so they are in the file and not lost. Items EA grants again would pile up by one set per save-load | count per save | NPC with other items = Make | 5 save-load rounds: item count flat |
+| 23 | NPC's carried items | `UdKeepState` puts them in the family inventory, so they are in the file and not lost. Items EA grants again would pile up by one set per save-load | count per save | `kDirectSimItems` (§8): the unused starter copy is not kept. With it off: NPC with other items = Make | 5 save-load rounds (`bp-dsave-items-r1..r5`): item count flat, not run |
 | 24 | Reserved car held by our record | given back to EA's pool state before the write only if the record is made; else NPC = Make | car count | Make | NPC with a car, save, load |
 | 25 | The alarm's `Instantiate` fails in a game without us | **not solved:** EA drops the alarm and the NPC stays away. Same exposure as EA's own move-in code | none | NRaas Overwatch repairs it | - |
 | 26 | Player quits without playing, or plays paused | the alarm is saved again by the next save | - | - | load without mod, save paused, load |
@@ -141,3 +141,32 @@ Default OFF until stages 1-4 pass; stage 3 before any ON. Stages 2 and 3 can be 
 - The load pass reads private alarm fields by reflection; check the names on 1.69.
 - How EA's error path leaves the game for a second write in the same session: not read; stage 3 tests it.
 - Whether the far take can adopt an NPC that never had a Sim this session (then no Sim is made after a load either): later, not needed.
+
+## 8. Items (kDirectSimItems, default off; built, not run)
+
+An NPC that leaves the world puts its items in its household's family inventory, which is in the save. EA gives a Sim it makes a
+starter set again, so a plain return would add one set per save and load.
+- With the switch on, what EA grants is noted when the Sim is made. An entry that is still the same and not in use never joins the
+  family inventory. Anything else counts as the Sim's own. With it off, an NPC with stashed items is made before the save.
+- Fixed on the way, switch or not: a purgeable item was destroyed on the way back; past 512 NPCs the items died with the Sim; an item
+  in use died with the Sim (EA's `TryToRemove` refuses it; now `RemoveByForce`, the Sim is reset right after).
+
+Test: queue `direct-sim-save-1211` on build 1211c. `npc_items` counts items per NPC household by type (read only; the active household and
+any with a selectable Sim left out). Only households with no Sim in the world are compared, against the count after the first fade.
+Rounds 1 and 5 save the NPCs as held. Rounds 2 to 4 save them in the world, then fade them: the round after shows a gained set. Any type
+lower, higher, or too few households compared = FAIL.
+
+Known limits:
+- Growth [inferred]: a Sim in the world at a save comes back with its starter set as its own. Fading it later moves the set to the family
+  inventory, and the next make grants another. Rounds 3 to 5 are there to FAIL on it.
+- A starter item in use at the fade counts as own and is kept, so it can add one copy per load.
+- With the switch off, a purgeable item stays in the family inventory, and a same-type copy in a Sim just made is still swapped.
+- Still lost: an item the family inventory refuses. An item taken out of the inventory (in the hand) is not seen.
+- A change made to a starter item in place, without taking it out or marking it in use, is not seen.
+
+Static review: household, selected and unknown-scope Sims never reach `UdKeepState` (`UdPlayer` in the fade, `TakeRule` scope plus `UdPlayer`
+in the far take). The forced removal runs only after EA's own removal refused.
+
+Pre-mortem: (1) an interaction that still uses the moved item throws while the reset ends it (queue: `scriptErrorsMax: 0`); (2) NPCs that
+pick up or use up an item during a round fail the exact count (the message names the type and household); (3) a household another mod
+gives items to fails the same way.

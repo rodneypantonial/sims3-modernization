@@ -9962,3 +9962,12 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   `SaveTravel`, GameStates.cs:1642). Test: mid-fade save repro logs `desimsave: ... refused 0 simless-by-us 0`, N > 0.
 - I-836-2 [inferred] `Objects.IsValid` is false right after `Destroy` (native map only, V-660-60c) and true for every live Sim.
   Test: no `save REFUSED` line in the same repro.
+
+## 838. Direct Sim items (2026-12-12, docs/1004 §8; built, not run)
+
+- V-838-1 [verified, decompiled Inventory.RemoveInternal] `TryToRemove` returns false for an item or stack in use; `RemoveByForce` takes it
+  out the same way without that test. So an in-use item stayed on the fading Sim and `Inventory.Dispose` destroyed it.
+- I-838-1 [inferred] An NPC in the world at a save gains one starter set once it fades in a later session. Test: rounds 3 to 5 of
+  `direct-sim-save-1211` (`items-check` FAIL with `gained:`).
+- I-838-2 [inferred] An interaction whose item was taken by force ends without a script error when the Sim is reset in the same step.
+  Test: `scriptErrorsMax: 0` in the smoke and the rounds (no step forces an item in use).

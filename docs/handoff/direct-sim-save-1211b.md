@@ -1,4 +1,4 @@
-# Handoff: direct-sim-save-1211b (items fold; steps 3 and 4 left)
+# Handoff: direct-sim-save-1211b (DONE: queue and docs, see docs/1004 section 8; nothing run)
 
 Done and pushed on `feature/direct-sim-save-1211`:
 - dev `feature/direct-sim-items-1211` @7522e3830 merged.
