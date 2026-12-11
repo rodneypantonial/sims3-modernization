@@ -2,6 +2,8 @@
 //   node tools/selftest-all.ts                 everything (local-only checks run when their data is there)
 //   node tools/selftest-all.ts --ci            skip LOCAL_ONLY self-checks (printed as local-only), as CI does
 //   node tools/selftest-all.ts --only '<glob>'  only matching paths (repo-relative, e.g. 'tools/harness/*.ts'); repeatable
+//   node tools/selftest-all.ts --no-compile   skip the compile gate (default on: ts3fixes via build-fixes.ts and ts3native.cpp are compiled into a temp dir first;
+//                                              a compiler error fails the run before any self-check; never registers a build; skipped with --ci)
 //   node tools/selftest-all.ts --list          print each script's self-check (args, local-only, none) and exit
 //   node tools/selftest-all.ts --self-check    check this runner's own helpers and lists
 //   node tools/selftest-all.ts --changed --base <ref>  only the core set + self-checks whose script or sources/targets changed vs <ref> (default master); full run stays the default for merges/folds
@@ -45,6 +47,7 @@ const ARGS: Record<string, string[]> = {
   'tools/github/create-issues.ts': ['--dry-run'], // validates labels/milestones/issues.json, no gh call
   'tools/harness/fixes-require.ts': [],
   'tools/harness/hitch-tasks.ts': [],
+  'tools/imposter-count.ts': ['--self-check'],
   'tools/harness/machine-load.ts': [],         // samples the machine for 15 s (5 s gives no sample)
   'tools/harness/repro-loop.ts': [],           // also validates every loop in repros.json
   'tools/harness/session-reuse.ts': [],
@@ -75,15 +78,14 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/kitbench/run.ts': { why: 'Windows .NET Framework csc + Windows PowerShell (kit benchmark runner)' },
   'tools/selftest/boatroamcap/run.ts': CSC,
   'tools/selftest/doorshare/run.ts': CSC,
-  'tools/selftest/farcareer/run.ts': CSC,
-  'tools/selftest/farrhl1/run.ts': CSC,
-  'tools/selftest/keepidentity/run.ts': CSC,
   'tools/selftest/houseboatgangwayrescue/run.ts': CSC,
   'tools/selftest/houseboatlegmemo/run.ts': CSC,
   'tools/selftest/householdtoo/run.ts': CSC,
   'tools/selftest/hhaudit/run.ts': CSC,
   'tools/selftest/instprobe/run.ts': CSC,
   'tools/selftest/farsim/run.ts': CSC,
+  'tools/selftest/farsurface/run.ts': CSC,
+  'tools/selftest/farreplay/run.ts': CSC,
   'tools/selftest/autoffload/run.ts': CSC,
 'tools/selftest/autshadow/run.ts': CSC,
   'tools/selftest/doormirror/run.ts': CSC,
@@ -139,6 +141,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/farhold/run.ts': CSC,
   'tools/selftest/farhub/run.ts': CSC,
   'tools/selftest/farobj/run.ts': CSC,
+  'tools/selftest/farsidecar/run.ts': CSC,
   'tools/selftest/lanea/run.ts': CSC,
   'tools/selftest/commodmapfast/run.ts': CSC,
   'tools/selftest/kitarm/run.ts': CSC,
@@ -159,16 +162,34 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/actdelay/run.ts': CSC,
   'tools/selftest/ageupabort/run.ts': CSC,
   'tools/selftest/cloudedcensus/run.ts': CSC,
+  'tools/selftest/epcensus/run.ts': CSC,
   'tools/selftest/cloudedworldtypes/run.ts': CSC,
   'tools/selftest/cloudedtimestatue/run.ts': CSC,
   'tools/selftest/rhlive/run.ts': CSC,
+  'tools/selftest/careerssettle/run.ts': CSC,
+  'tools/selftest/keepidentity/run.ts': CSC,
   'tools/selftest/rhquery/run.ts': CSC,
   'tools/selftest/maptag/run.ts': CSC,
   'tools/selftest/rhhousehold/run.ts': CSC,
   'tools/selftest/unloaddesim/run.ts': CSC,
+  'tools/selftest/farcareer/run.ts': CSC,
+  'tools/selftest/farrhl1/run.ts': CSC,
+  'tools/selftest/tpgate/run.ts': CSC,
+  'tools/selftest/cloudinggates/run.ts': CSC,
+  'tools/selftest/cloudedcensusflags/run.ts': CSC,
+  'tools/selftest/farsimshells/run.ts': CSC,
+  'tools/selftest/cloudedhousehold/run.ts': CSC,
+  'tools/selftest/cloudedpreload/run.ts': CSC,
+  'tools/selftest/cloudedlotjournal/run.ts': CSC,
+  'tools/selftest/cloudedindex/run.ts': CSC,
+  'tools/selftest/cloudeds2/run.ts': CSC,
+  'tools/selftest/cloudedcache/run.ts': CSC,
   'tools/selftest/cloudedhouseboats/run.ts': CSC,
   'tools/selftest/cloudedidentity/run.ts': CSC,
+  'tools/selftest/cloudedarrive/run.ts': CSC,
+  'tools/selftest/cloudedmodplaced/run.ts': CSC,
   'tools/selftest/recloud/run.ts': CSC,
+  'tools/selftest/householdexempt/run.ts': CSC,
   'tools/selftest/savecomplete/run.ts': CSC,
   'tools/selftest/boatgetoutdiag/run.ts': CSC,
   'tools/selftest/reftable/run.ts': { why: 'Windows csc + game ScriptCore.dll', needs: 'game-copy/assemblies/ScriptCore.dll' },
@@ -268,13 +289,18 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 // Paths kept out of the public repo by .gitattributes export-ignore (maintainer-only tools).
 const INTERNAL = ['tools/mts-helper/'];
 const NO_SELF_CHECK: Record<string, string> = {
+  'tools/selftest/cloudedcache/native-mutate.ts': 'manual mutation runner: builds selftest.exe per native mutant with MSVC (~25 s each); its cases run in selftest.exe --clouded',
+  'tools/selftest/unloaddesim/covmut.ts': 'manual coverage + mutation runner for the de-sim reinstate rules (csc build per mutant); unloaddesim/run.ts runs its cases',
+  'tools/selftest/festivalcloud/covmut.ts': 'manual coverage + mutation runner for the festival-lot clouding rules (csc build per mutant); festivalcloud/run.ts runs its cases',
+  'tools/selftest/cloudwarm/covmut.ts': 'manual mutation runner for [MonoJit] CloudWarm (a native selftest build per mutant, docs/396 §5); the native selftest runs its cases',
+  'tools/mutate-clouding-native.ts': 'runs the native build for each mutant (minutes); its mutant generator is checked by mutate-clouding.ts --self-check',
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
   'tools/local-re/prep.ts': 'one-off pilot data prep (docs/871); needs game copy + packets',
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
+  'tools/selftest/householdexempt/sweep.ts': 'library imported by householdexempt/run.ts (its inventory part runs it)',
   'tools/selftest/csc-shim.ts': 'library imported by the C# self-check runners (they exercise it); no entry point',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
-  'tools/imposter-count.ts': 'read-only report over the installed game .world files (docs/382); needs the game install',
   'tools/ai-usage.ts': 'appends the local Claude usage file to docs/ai-usage.md; no logic to test',
   'tools/autonomy-virtual-closure.ts': ONE_OFF,
   'tools/autshadow-cha-lists.ts': ONE_OFF,
@@ -335,15 +361,26 @@ const NO_SELF_CHECK: Record<string, string> = {
 };
 
 const TIMEOUT_S: Record<string, number> = {
+  'tools/selftest/cloudedcensusflags/run.ts': 420, // csc per core mutant: 117 mutants over 6 areas (~3-4 min alone, docs/393 gap 4)
+  'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load
+  'tools/selftest/farsimshells/run.ts': 600, // csc per core mutant: 204 mutants over 8 areas, ~4 min alone (docs/393 gap 9), slower under load
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   'tools/offload3-closure.ts': 180,
   'tools/autonomy-tier2.ts': 180,
   'tools/tier2-blockers.ts': 180,
-  'tools/harness/cleanup.ts': 180, // ~16 s alone: temp git repos and worktrees, 61 s under load
+  'tools/harness/cleanup.ts': 300, // ~16 s alone: temp git repos and worktrees, 61 s under load, past 180 s (TIMEOUT) beside a game job and 2 more selftest-all runs (2026-12-07)
+  // ~12-22 s alone (propagate 22, repro-gif 14, p5-lock-model 12, pr-preflight 12), past 60 s (TIMEOUT)
+  // in the 3 light workers beside a game job and 2 more selftest-all runs (2026-12-07): heavy lane, one at a time
+  'tools/harness/repro-gif.ts': 180,
+  'tools/model/p5-lock-model.ts': 180,
+  'tools/pr-preflight.ts': 180,
   'tools/worktree-clean.ts': 120, // ~5 s alone: temp repo + junctions
   'tools/harness/propagate.ts': 240, // temp git repos: 73 s alone with chains running
-  'tools/selftest/cloudedcensus/run.ts': 240, // csc build + 69 mutations: 76 s alone with chains running
+  'tools/selftest/recloud/run.ts': 900, // csc per mutant: 102 mutants + 28 wiring, ~9 min beside a game job (2026-12-08, test audit C2)
+  'tools/selftest/cloudedcensus/run.ts': 300,   // 193 s alone after the C2 random test (2026-12-08); csc build + mutations
+  'tools/selftest/epcensus/run.ts': 360,   // csc per mutant: 29 core mutants + coverage build (docs/370 §165)
+  'tools/selftest/householdexempt/run.ts': 300, // csc per core mutant: 42 mutants + behaviour + inventory (2026-12-08)
   'tools/selftest/deadrefs/run.ts': 360, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
 };
 
@@ -440,10 +477,48 @@ function selfCheck() {
   console.log('selftest-all self-check ok');
 }
 
+// Compile gate (docs/393): a selftest over a source copy (TripStageCore.cs) can pass while the full DLL does not compile
+// (lane S1b: CS1503 in TripStage.cs). Compile-only into a temp dir; nothing is registered in builds.json.
+function compileGate(): boolean {
+  const tmp = mkdtempSync(join(tmpdir(), 'compile-gate-'));
+  let ok = true;
+  const step = (name: string, f: () => void) => {
+    const t = Date.now();
+    try { f(); console.log(`compile gate: ${name} ok (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    catch (e: any) { ok = false; console.log(`compile gate: ${name} FAILED
+${tail(String(e.stdout ?? '') + String(e.stderr ?? '') + String(e.message ?? ''), 40)}`); }
+  };
+  if (!existsSync(join(ROOT, 'game-copy', 'assemblies', 'mscorlib.dll'))) console.log('compile gate: ts3fixes SKIP (no game-copy/assemblies)');
+  else step('ts3fixes (build-fixes.ts)', () => execFileSync(process.execPath, [join(ROOT, 'tools', 'setup', 'build-fixes.ts')],
+    { env: { ...process.env, TS3_BUILD_DIR: join(tmp, 'fixes') }, windowsHide: true, stdio: 'pipe', encoding: 'utf8', maxBuffer: 1 << 26 }));
+  const vsw = join(process.env['ProgramFiles(x86)'] ?? '', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+  if (!existsSync(vsw)) console.log('compile gate: ts3native SKIP (no Visual Studio C++ tools)');
+  else step('ts3native (cl /c ts3native.cpp)', () => {
+    const vsdir = execFileSync(vsw, ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
+    if (!vsdir) throw new Error('Visual Studio with the C++ tools not found');
+    const cmd = join(tmp, 'n.cmd');
+    // same compiler flags as native/ts3native/build.cmd, compile only (/c), /O1 for speed
+    writeFileSync(cmd, [
+      '@echo off',
+      // vswhere in node: a literal `(x86)` inside cmd's for /f (...) closes the parenthesis early
+      'call "' + join(vsdir, 'VC', 'Auxiliary', 'Build', 'vcvars32.bat') + '" >nul || exit /b 1',
+      `cd /d "${join(ROOT, 'native', 'ts3native')}"`,
+      `cl /nologo /c /O1 /MT /W4 /WX /Fo${join(tmp, 'n')}\ ts3native.cpp || exit /b 1`, // tmp path has no spaces
+      // selftest.cpp holds the native tests (clouded-test.h ...): the S2 merge dropped a `}` there and nothing compiled it
+      `cl /nologo /c /O1 /MT /W4 /WX /wd4505 /Fo${join(tmp, 'n')}\\s.obj selftest.cpp || exit /b 1`,
+    ].join('\r\n') + '\r\n');
+    mkdirSync(join(tmp, 'n'), { recursive: true });
+    execFileSync('cmd.exe', ['/c', cmd], { windowsHide: true, stdio: 'pipe', encoding: 'utf8', maxBuffer: 1 << 26 });
+  });
+  rmSync(tmp, { recursive: true, force: true });
+  return ok;
+}
+
 async function main() {
-  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, 'no-compile': { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' } } });
   if (values['self-check']) return selfCheck();
   const t0 = Date.now();
+  if (!values.list && !values.ci && !values['no-compile'] && !compileGate()) { console.log('compile gate FAILED: no self-check ran (--no-compile skips the gate)'); process.exit(1); }
   const files: string[] = [];
   for (const d of SCAN) walk(join(ROOT, d), files);
   files.sort();
@@ -531,6 +606,20 @@ async function main() {
   } catch { /* no git: no stamp */ }
   stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci, pureViolations: clockUse, pure: nPure, timing: checks.length - nPure });
   if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length || clockUse) process.exit(1);
+}
+
+// tools/harness/gate-check.ts reads probe-out/selftest/<tree sha>.json in the main checkout: the tree of the working copy (index + untracked,
+// via a temp index), so the stamp still matches after the agent commits exactly this content. Best effort: never fails the run.
+function stampResult(r: Record<string, unknown>) {
+  try {
+    const g = (a: string[], env?: Record<string, string>) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true }).trim();
+    const idx = join(tmpdir(), `selftest-idx-${process.pid}`);
+    g(['read-tree', 'HEAD'], { GIT_INDEX_FILE: idx }); g(['add', '-A'], { GIT_INDEX_FILE: idx });
+    const tree = g(['write-tree'], { GIT_INDEX_FILE: idx }); rmSync(idx, { force: true });
+    const main = dirname(resolve(ROOT, g(['rev-parse', '--git-common-dir'])));
+    mkdirSync(join(main, 'probe-out', 'selftest'), { recursive: true });
+    writeFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), JSON.stringify({ ...r, tree, head: g(['rev-parse', 'HEAD']), at: new Date().toISOString() }));
+  } catch (e) { console.log(`selftest stamp not written: ${(e as Error).message.split('\n')[0]}`); }
 }
 
 // tools/harness/gate-check.ts reads probe-out/selftest/<tree sha>.json in the main checkout: the tree of the working copy (index + untracked,

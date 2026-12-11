@@ -93,6 +93,13 @@ export function flatDelta(a: any, b: any): Record<string, number> {
   return out;
 }
 
+// a job that reloaded the game mid-run: each game's flatDelta, added up; `@` and `*Ready` keys are after values, the last game's
+export function sumDeltas(ds: Record<string, number>[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const d of ds) for (const [k, v] of Object.entries(d)) out[k] = k.startsWith('@') || /Ready$/.test(k) ? v : (out[k] ?? 0) + v;
+  return out;
+}
+
 // Repro steps native_mark / native_check {name?, require, untilS?} (docs/202 §6): the /native delta over a window inside one repro, e.g.
 // only while Build/Buy runs (whole-job nativeRequire also counts the live-mode minutes). A failed rule fails the step, so
 // profile-world.ts fails the job. Marks are per name ('' when none is given). untilS: poll once a second until the rules hold,
@@ -121,6 +128,13 @@ export function mustMatchFail(s: { cmd: string; mustMatch?: string; hollow?: str
   return new RegExp(s.mustMatch).test(text) ? null : `${s.hollow ? `hollow repro: ${s.hollow}; ` : ''}repro step ${s.cmd} answer does not match /${s.mustMatch}/: ${String(text).slice(0, 300)}`;
 }
 
+// A step whose "until" polls the step's own command (same cmd + args) checks its mustMatch on the polled answer that met the
+// until, not on the first one (r1f 2026-12-08 sv-clouded-hhplan: "expect route ... in=0" FAILed at once, 5 s after Go Here, before
+// the 120 s poll for in=1 ran; 9 repro steps had this shape: hhplan, venuetele-poll, arrive-poll, ghoststate, tpgate-far)
+export function mustMatchOnPoll(s: { cmd: string; args?: unknown; mustMatch?: string; until?: { cmd: string; args?: unknown } }, args: unknown): boolean {
+  return !!s.mustMatch && s.until?.cmd === s.cmd && JSON.stringify(s.until.args ?? {}) === JSON.stringify(args ?? {});
+}
+
 // "left 0" race (2026-12-11, ~150 repros): a mustMatch that wants `status left 0` can read while a second mark re-clouds lots
 // (left 1..n, the fill still draining). Such a step is re-asked every 3 s for up to 60 s (or "mustMatchRetryS": N, 0 = off)
 // before it FAILs; the assertion keeps its strength (the fill must reach 0), only the read is no longer a single sample.
@@ -136,25 +150,27 @@ export async function mustMatchRetry<R extends { ok?: boolean; result?: unknown 
 
 // repros.json regex lint (2026-11-24 bp-dmx2s-venueclock-1 FAILed twice on an unescaped mustMatch /"adopted":[{/): every
 // mustMatch (any depth, loop steps too) must compile; an entry's optional regexCases { "<mustMatch>": { match, noMatch } }
-// (real answer lines, as queue regexCases) must name one of its mustMatch regexes and hold
+// (real answer lines, as queue regexCases) must name one of its mustMatch regexes and hold. A cleanup mustMatch does not
+// count: no runner checks cleanup answers (2026-12-04: six FO-7/FO-8 repros carried cases no step required, so they could
+// PASS without proof)
 export function reproRegexErrors(entries: any[]): string[] {
   const errs: string[] = [];
   for (const e of entries) {
     const res = new Set<string>();
-    const walk = (o: any): void => {
-      if (Array.isArray(o)) return o.forEach(walk);
+    const walk = (o: any, live = true): void => {
+      if (Array.isArray(o)) return o.forEach(x => walk(x, live));
       if (!o || typeof o !== 'object') return;
       if (typeof o.mustMatch === 'string') {
-        try { new RegExp(o.mustMatch); res.add(o.mustMatch); } catch (x) { errs.push(`${e.id}: ${o.cmd ?? 'step'} mustMatch: ${(x as Error).message}`); }
+        try { new RegExp(o.mustMatch); if (live) res.add(o.mustMatch); } catch (x) { errs.push(`${e.id}: ${o.cmd ?? 'step'} mustMatch: ${(x as Error).message}`); }
       }
       if (typeof o.matches === 'string') {  // an until condition's regex (repro-loop condMet), same lint and regexCases
-        try { new RegExp(o.matches); res.add(o.matches); } catch (x) { errs.push(`${e.id}: until matches: ${(x as Error).message}`); }
+        try { new RegExp(o.matches); if (live) res.add(o.matches); } catch (x) { errs.push(`${e.id}: until matches: ${(x as Error).message}`); }
       }
-      for (const [k, v] of Object.entries(o)) if (k !== 'regexCases') walk(v);
+      for (const [k, v] of Object.entries(o)) if (k !== 'regexCases') walk(v, live && k !== 'cleanup');
     };
     walk(e);
     for (const [re, c] of Object.entries<any>(e.regexCases ?? {})) {
-      if (!res.has(re)) { errs.push(`${e.id}: regexCases /${re}/ is no mustMatch of this entry`); continue; }
+      if (!res.has(re)) { errs.push(`${e.id}: regexCases /${re}/ is no mustMatch of this entry's steps`); continue; }
       if (!c?.match?.length || !c?.noMatch?.length) { errs.push(`${e.id}: regexCases /${re}/ needs match and noMatch lists of >= 1 line`); continue; }
       const r = new RegExp(re);
       for (const l of c.match) if (!r.test(l)) errs.push(`${e.id}: regexCases /${re}/ does not match: ${l}`);
@@ -164,6 +180,23 @@ export function reproRegexErrors(entries: any[]): string[] {
   return errs;
 }
 
+// the job log rules a queue regexCases key may name (queue.ts checkRegexCases): the regexes a run checks in the job's logs
+export const jobRegexKeys = (j: any): string[] => [...Object.keys(j.logRequire ?? {}), ...Object.keys(j.logForbid ?? {}), ...Object.keys(j.apexLogRequire ?? {}),
+  ...Object.keys(j.apexLogForbid ?? {}), ...Object.keys(j.extraAsi?.logRequire ?? {}), ...Object.keys(j.extraAsi?.logForbid ?? {}),
+  ...(j.scriptErrorsReportBefore !== undefined ? j.scriptErrorsReport ?? [] : [])];
+
+// queue regexCases no run checks (as reproRegexErrors for repros): a job's case must name one of its own log rules (queue.ts
+// throws at parse too), a queue-level case a log rule of one of the queue's jobs (pr-preflight.ts: queues a branch changes);
+// scriptErrorsReport / scriptErrorsAllow regexes count there too, a run applies them to the script-error count
+export function queueRegexGaps(name: string, q: any): string[] {
+  const jobs: any[] = (Array.isArray(q) ? q : Array.isArray(q?.jobs) ? q.jobs : []).filter(j => j && typeof j === 'object');
+  const out: string[] = [];
+  for (const j of jobs) { const k = new Set(jobRegexKeys(j)); for (const re of Object.keys(j.regexCases ?? {})) if (!k.has(re)) out.push(`${name} job ${j.id}: regexCases /${re}/ is no log rule of the job`); }
+  const all = new Set(jobs.flatMap(j => [...jobRegexKeys(j), ...(j.scriptErrorsReport ?? []), ...(j.scriptErrorsAllow ?? [])]));
+  if (!Array.isArray(q)) for (const re of Object.keys(q?.regexCases ?? {})) if (!all.has(re)) out.push(`${name}: queue regexCases /${re}/ is no log rule of any job`);
+  return out;
+}
+
 if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}`) await (async () => {
   // every repros.json regex compiles and its regexCases hold; the 2026-11-24 unescaped key is caught
   assert.deepEqual(reproRegexErrors(JSON.parse(readFileSync(new URL('./repros.json', import.meta.url), 'utf8'))), []);
@@ -171,6 +204,14 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.match(reproRegexErrors([{ id: 'x', steps: [{ loop: { steps: [{ cmd: 'c', mustMatch: '(' }] } }] }])[0] ?? '', /^x: c mustMatch: /);
   assert.match(reproRegexErrors([{ id: 'x', regexCases: { a: { match: ['a'], noMatch: ['b'] } }, steps: [] }])[0] ?? '', /is no mustMatch/);
   assert.match(reproRegexErrors([{ id: 'x', regexCases: { a: { match: ['b'], noMatch: ['c'] } }, steps: [{ mustMatch: 'a' }] }])[0] ?? '', /does not match: b/);
+  const ab = { a: { match: ['a'], noMatch: ['b'] } };
+  assert.match(reproRegexErrors([{ id: 'x', regexCases: ab, steps: [], cleanup: [{ cmd: 'c', mustMatch: 'a' }] }])[0] ?? '', /is no mustMatch/, 'a cleanup mustMatch is never checked');
+  assert.deepEqual(reproRegexErrors([{ id: 'x', regexCases: ab, steps: [], loop: { steps: [{ cmd: 'c', mustMatch: 'a' }] } }]), [], 'a loop step mustMatch counts');
+  // queue regexCases: job rules of every kind count; a queue-level case needs a job that checks it; a job's own case its own rule
+  assert.deepEqual(queueRegexGaps('q', { regexCases: { a: ab.a, f: ab.a }, jobs: [{ id: 'j', logForbid: { f: 0 } }, { id: 'k', extraAsi: { logRequire: { a: 1 } } }] }), []);
+  assert.deepEqual(queueRegexGaps('q', [{ id: 'j', scriptErrorsReport: ['s'], scriptErrorsReportBefore: '1', regexCases: { s: ab.a } }]), []);
+  assert.deepEqual(queueRegexGaps('q', { regexCases: { a: ab.a, b: ab.a, c: ab.a }, jobs: [{ id: 'j', logRequire: { a: 1 }, regexCases: { x: ab.a } }, { id: 'k', scriptErrorsReport: ['b'] }] }),
+    ['q job j: regexCases /x/ is no log rule of the job', 'q: queue regexCases /c/ is no log rule of any job'], 'queue-level: a plain scriptErrorsReport regex counts');
   assert.deepEqual(checkRequire('a>=1,b<5000', { a: 2, b: 4999 }), []);
   assert.deepEqual(checkRequire('a>=1,b<5000', { a: 0, b: 5000 }), ['a=0 (want >=1)', 'b=5000 (want <5000)']);
   assert.deepEqual(checkRequire('c==0', {}), ['c missing']);
@@ -260,6 +301,12 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const vh = (result: unknown) => mustMatchFail({ cmd: 'venue_hours', mustMatch: '"flipped":true', hollow: 'venue hour crossed without an open-state flip' }, { ok: true, result });
   assert.equal(vh({ pair_role: 'after', pair_open_before: false, flipped: true, open_now: true }), null);
   assert.match(vh({ pair_role: 'after', pair_open_before: true, flipped: false, open_now: true, advanced_min: 0 }) ?? '', /^hollow repro: venue hour crossed without an open-state flip; /);  // a failed step is the optional/failed rule's job
+  // mustMatch deferred to the poll only when the until re-sends the step itself (real hhplan and recloud-kind step shapes)
+  const ex = { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.HouseholdPlanCheck', args: ['expect route'] }, mustMatch: 'in=1' };
+  assert.equal(mustMatchOnPoll({ ...ex, until: { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.HouseholdPlanCheck', args: ['expect route'] } } }, ex.args), true);
+  assert.equal(mustMatchOnPoll({ ...ex, until: { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['recloud-poll'] } } }, ex.args), false);
+  assert.equal(mustMatchOnPoll(ex, ex.args), false);
+  assert.equal(mustMatchOnPoll({ cmd: 'reflect_call', args: ex.args, until: { cmd: 'reflect_call', args: ex.args } }, ex.args), false);
   // left 0 race: a read of left 2 retries until the fill drains; no left 0 in the regex = no retry; a stuck fill still FAILs
   {
     const seq = ['status left 2 marks 1', 'status left 1 marks 1', 'status left 0 marks 1'];
