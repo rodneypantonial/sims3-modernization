@@ -394,7 +394,7 @@ namespace Ts3Fixes
             f.PurchasableVenue = CloudedCensusCore.Purchasable(lot.IsCommunityLot, RealEstateData.IsPurchasableType(lot.CommercialLotSubType));
             // docs/370 §43.4: Lot.PostWorldLoad gives an untagged non-residential lot its venue type from an object count; born it
             // counts 0 objects (wrong type, never recounted), so it stays must-load
-            f.Resort = RsResortFact(lot);   // docs/415 §2: kCloudedResorts lets a quiet resort through rule 14 (CloudedResort.cs)
+            f.Resort = RzResortFact(lot);   // docs/415 §2: kCloudedResorts lets a quiet resort through rule 14 (CloudedResort.cs)
             f.UntaggedVenue = CloudedCensusCore.Untagged(lot.LotType == LotType.Residential, lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);
             // tomb rooms = TombRoomMarker objects (EA's own test, TombRoomManager.CreateOrRemoveTombRoomManagerFromLotAsNecessary).
             // Not TombRoomManager != null: a save load gives every lot with saved data an empty manager (Lot ObjectGroupsPostLoad)

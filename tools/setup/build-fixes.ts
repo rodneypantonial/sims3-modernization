@@ -288,6 +288,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedBorn value="True" />
     <kCloudedVacant value="True" />
     <kCloudedVenues value="True" />
+    <kCloudedResorts value="True" />
     <kCloudedWorldTypes value="True" />
     <kCloudedTimeStatue value="True" />
     <kCloudedAlarmCarry value="True" />
