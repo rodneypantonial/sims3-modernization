@@ -2597,8 +2597,7 @@ namespace Ts3Fixes
                 if (keep != null && keep.Contains(new ObjectGuid(o))) continue;
                 now.Add(RcLine(o));
             }
-            int hidden, listed = now.Count;
-            sCbHidden.TryGetValue(id, out hidden);   // §88: load-time native-only objects beside the page, not page or save content
+            int hidden = CbLedgerN(id), listed = now.Count;   // §88 (docs/1000 N rows): load-time native-only objects beside the page, not page or save content
             now = RecloudCore.ReloadNow(now, saved, hidden);
             List<string> a = RecloudCore.Classes(saved), b = RecloudCore.Classes(now);
             bool eq = RecloudCore.SameLines(a, b);

@@ -19,7 +19,7 @@ namespace Ts3Fixes
         // 6 (2026-12-05): KeepBeside(retry): native-only objects stay beside the layer on a retry
         // 7 (2026-12-05): Houseboat + Gangway pins, CheckAfterReplay
         // 8 (2026-12-05): ArchTwins (architecture-made Stairs / Pool paired with the layer copy at the same spot)
-        // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count)
+        // 9 (2026-12-05): HiddenNow (native-only objects counted as they are now, never above the page-in count); retired 2026-12-11 for IdLedger N rows
         // 11 (2026-12-05): UntaggedVenue rule (docs/370 §43.4)
         // 12 (2026-12-05): Decide / AllReasons venuesLater (lever 1, §43): rule 14 lifted for tagged non-resort venues; Resort fact
         // 13 (2026-12-05): B3 stored venue type (kFlagVenueShift / CountedVenueType, docs/370 §60)
@@ -31,7 +31,8 @@ namespace Ts3Fixes
         //                  ClassifyHooks community argument (role givers pin community lots only)
         // 19 (2026-12-05): root creation detector helpers (CreateVerdict, VectorVerdict, CreatorOf, CreateLine, CreateSummary, docs/370 §49)
         // 20 (2026-12-09): EpMarkKeep (B4 targets stay loaded on a new game, docs/370 §60)
-        public const int kApiVersion = 20;
+        // 21 (2026-12-11): IdLedger / NRowLeft (docs/1000 §4); CountNow takes the N rows left; HiddenNow, HiddenLeft, CarriedHidden gone
+        public const int kApiVersion = 21;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -738,20 +739,31 @@ namespace Ts3Fixes
             return kept < n ? keep : null;
         }
 
-        // docs/370 §33: native-only objects kept at the page-in (§22) as the lot holds them now: native count minus every object
-        // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
-        // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
-        // appears after the page-in is counted (differs, fails closed); one that goes away was never lot content.
-        // docs/370 §193: the save's hidden count (native-only spawns hidden at the page-in, §22) for the page-in check after a reload: only after a
-        // reload (sCbHidden is cleared with the world, so this world's own page-in has the count already) and never below 0
-        public static int CarriedHidden(bool reloaded, int savedHidden) { return reloaded && savedHidden > 0 ? savedHidden : 0; }
+        // docs/1000 §4 id ledger of one born / re-clouded lot (docs/370 §219.1): role per id (W stream, S spawn, N native-only) and
+        // aliases (a W id -> the live survivor). Built once per lot at the mark / page-in, flat dictionaries, nothing per frame. It
+        // replaces the hidden counts (§33 HiddenNow, §193 CarriedHidden): an N row is subtracted only while its id is in the lot
+        // vector, still script-less to the lot query and not out by another rule; a reload carries the rows, not a number.
+        public sealed class IdLedger
+        {
+            public readonly Dictionary<ulong, char> Role = new Dictionary<ulong, char>();
+            public readonly Dictionary<ulong, ulong> Alias = new Dictionary<ulong, ulong>();
+            public void Set(ulong id, char role) { Role[id] = role; }
+            public bool Is(ulong id, char role) { char r; return Role.TryGetValue(id, out r) && r == role; }
+            public int Count(char role) { int n = 0; foreach (char r in Role.Values) if (r == role) n++; return n; }
+            public void Drop(char role) { foreach (ulong k in new List<ulong>(Role.Keys)) if (Role[k] == role) Role.Remove(k); }
+            // a carried ledger (save snap, sidecar) under this one: rows this world already has win
+            public void Under(IdLedger o) { if (o == null) return; foreach (KeyValuePair<ulong, char> e in o.Role) if (!Role.ContainsKey(e.Key)) Role[e.Key] = e.Value; foreach (KeyValuePair<ulong, ulong> e in o.Alias) if (!Alias.ContainsKey(e.Key)) Alias[e.Key] = e.Value; }
+        }
+        // one lot vector entry against the N rows: subtracted only when it is an N row, not listed by the lot query now (it became
+        // visible content) and not out by another rule (effect, vector Sim, spirit). A gone N row is simply absent from the vector.
+        public static bool NRowLeft(bool isN, bool listed, bool ruledOut) { return isN && !listed && !ruledOut; }
 
         // docs/370 §41.5: the lot's content count. Kept script spawns (§17) are left out whether lot queries still see them or not:
         // keptOff = kept spawns alive on the lot that GetObjects no longer returns (gapbc SV: the settle move of a WeatherStone left
-        // it in native's lot list only; the round trip then read 27/26). Both the page-in check and the round trip use this.
-        public static int CountNow(int native, int rand, int keptSeen, int keptOff, int hiddenAtPageIn, int visible)
+        // it in native's lot list only; the round trip then read 27/26). nLeft = the ledger's N rows still on the lot (NRowLeft).
+        public static int CountNow(int native, int rand, int keptSeen, int keptOff, int nLeft)
         {
-            return native - rand - keptSeen - keptOff - HiddenNow(hiddenAtPageIn, native, visible + keptOff);
+            return native - rand - keptSeen - keptOff - Math.Max(0, nLeft);
         }
 
         // docs/370 §43.6 G6: how often a daily alarm at hourOfDay fired in (t0, t1] (clock ticks, tph = ticks per hour; tick 0 is
@@ -1177,12 +1189,6 @@ namespace Ts3Fixes
         public static int NativeLessSims(int native, int sims)
         {
             return native < 0 ? native : Math.Max(0, native - sims);
-        }
-
-        public static int HiddenNow(int atPageIn, int native, int visible)
-        {
-            if (atPageIn <= 0 || native < 0 || visible < 0) return 0;
-            return Math.Min(atPageIn, Math.Max(0, native - visible));
         }
 
         // docs/370 §58: a first-try -7 that is only a lag (script's view of the lot behind its native list, or EnsureLotObjects'
@@ -1953,17 +1959,6 @@ namespace Ts3Fixes
             if (strays == null) return r;
             foreach (ulong id in strays) if (reloadIds == null || !reloadIds.Contains(id)) r.Add(id);
             return r;
-        }
-
-        // lever1c 1209 (ip Los Libros 349/350, census equal): the native-only objects hidden at the page-in (§22) by id; only the ones
-        // still in the lot vector are subtracted now (one made in play and gone before the check was still subtracted: native minus
-        // visible stays >= 1 on any lot with vanilla native-only entries). null ids = not recorded: the count bound alone (as before).
-        public static int HiddenLeft(int atPageIn, Dictionary<ulong, bool> ids, ulong[] vids, int vn)
-        {
-            if (ids == null || atPageIn <= 0) return atPageIn;
-            int n = 0;
-            for (int i = 0; i < vn && vids != null && i < vids.Length; i++) if (ids.ContainsKey(vids[i])) n++;
-            return Math.Min(atPageIn, n);
         }
 
         // bp-treedrop 1209 (Civic Plaza 0xF5900032D8AD2250 14/15, round trip 15/14, diff none): the hidden ids at a page-in are the

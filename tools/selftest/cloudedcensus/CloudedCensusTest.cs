@@ -7,6 +7,17 @@ static class CloudedCensusTest
 {
     static int sFails;
     static void Check(bool ok, string what) { if (!ok) { sFails++; Console.WriteLine("FAIL " + what); } }
+    // docs/1000 N rows: the CbState loop's count of N rows still on the lot (listed = lot query lists it now, ruled = effect / Sim / spirit)
+    static int NL(CloudedCore.IdLedger l, ulong[] vec, Dictionary<ulong, bool> listed, Dictionary<ulong, bool> ruled)
+    {
+        int n = 0;
+        foreach (ulong v in vec) if (CloudedCore.NRowLeft(l != null && l.Is(v, CloudedCore.kRoleN), listed != null && listed.ContainsKey(v), ruled != null && ruled.ContainsKey(v))) n++;
+        return n;
+    }
+    static CloudedCore.IdLedger L2(ulong a, ulong b) { CloudedCore.IdLedger l = new CloudedCore.IdLedger(); if (a != 0) l.Set(a, CloudedCore.kRoleN); if (b != 0) l.Set(b, CloudedCore.kRoleN); return l; }
+    static CloudedCore.IdLedger LN(Dictionary<ulong, bool> ids) { CloudedCore.IdLedger l = new CloudedCore.IdLedger(); foreach (ulong k in ids.Keys) l.Set(k, CloudedCore.kRoleN); return l; }
+    // the retired §193 rule (CarriedHidden + HiddenNow): a carried count, clamped to native minus visible
+    static int OldCarry(int native, int carried, int visible) { return native - Math.Min(carried, Math.Max(0, native - visible)); }
 
     // a community lot that passes every rule
     static CloudedCore.LotFacts Clear()
@@ -119,7 +130,7 @@ static class CloudedCensusTest
         Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
         // docs/370 §168: late data-object kill by origin, foreign-owned objects out of the count
         Check(CloudedCore.WbdLateKill(true, true, false), "exact count (99/99) with a leftover this page-in made: killed (BP 1208k, was saved)");
-        Check(CloudedCore.CountNow(163, 0, 2, 0, 0, 163) == 161 && CloudedCore.WbdLateKill(true, true, false), "foreign surplus (163/161, 2 NPC cars): count back to the mark, our leftover killed (HS 1208l)");
+        Check(CloudedCore.CountNow(163, 0, 2, 0, 0) == 161 && CloudedCore.WbdLateKill(true, true, false), "foreign surplus (163/161, 2 NPC cars): count back to the mark, our leftover killed (HS 1208l)");
         Check(!CloudedCore.WbdLateKill(true, false, true), "a data object in the world before the page-in: never killed, even when the count matches");
         Check(CloudedCore.WbdLateKill(false, false, true) && !CloudedCore.WbdLateKill(false, false, false), "origin unknown: the strict surplus rule (§93)");
         Check(CloudedCore.ForeignOwnedOut(true, true, false), "NPC-owned object parked on the lot: foreign, out of the count (kept in the world)");
@@ -158,15 +169,21 @@ static class CloudedCensusTest
         List<int> d = CloudedCore.DropByRecord(new[] { 10, 11, 12, 13 }, new[] { true, true, true, false }, new[] { 11, 99 });
         Check(d.Count == 2 && d[0] == 0 && d[1] == 2, "drop every REC layer object no record points to; non-REC kept");
         // §41.5 kept spawn counted symmetrically: gapbc SV spawn lot (native 27 = 26 + 1 stone off the query, random 0)
-        Check(CloudedCore.CountNow(27, 0, 0, 1, 0, 26) == 26, "kept spawn no longer visible: out of the count (was 27/26)");
-        Check(CloudedCore.CountNow(31, 4, 1, 0, 0, 31) == 26, "kept spawn visible: out of the count");
-        Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
-        // docs/370 §188: the reload snap carries the save snap's hidden count (china 0xADE5002A7211E140 save 19, load 20): one native-only spawn, 20 native, 19 visible
-        Check(CloudedCore.CountNow(20, 0, 0, 0, 1, 19) == 19 && CloudedCore.CountNow(20, 0, 0, 0, 0, 19) == 20, "carried hidden 1 with native-only 1: 19, save and load equal");
-        // docs/370 §193: the page-in compare after the reload carries the same count (page-in 20 native, vanilla 19)
-        Check(CloudedCore.CarriedHidden(true, 1) == 1 && CloudedCore.CountNow(20, 0, 0, 0, Math.Max(0, CloudedCore.CarriedHidden(true, 1)), 19) == 19, "page-in after reload: saved hidden 1 reads 19 (was 20 / 19)");
-        Check(CloudedCore.CarriedHidden(false, 1) == 0 && CloudedCore.CarriedHidden(true, 0) == 0 && CloudedCore.CarriedHidden(true, -3) == 0, "no reload, nothing saved or a bad value: no carry");
-        Check(CloudedCore.CountNow(19, 0, 0, 0, 1, 19) == 19, "carried hidden with no native-only object left: the clamp keeps 19 (a gone stone does not push the count down)");
+        Check(CloudedCore.CountNow(27, 0, 0, 1, 0) == 26, "kept spawn no longer visible: out of the count (was 27/26)");
+        Check(CloudedCore.CountNow(31, 4, 1, 0, 0) == 26, "kept spawn visible: out of the count");
+        Check(CloudedCore.CountNow(28, 0, 0, 1, 1) == 26, "hidden object plus off-query kept spawn");
+        // docs/370 §188 / §193 -> docs/1000 §4 (§219.1): a reload carries the N rows, not a count (china 0xADE5002A7211E140 save 19, load 20)
+        {
+            CloudedCore.IdLedger saved = new CloudedCore.IdLedger(); saved.Set(0xA1UL, CloudedCore.kRoleN);
+            CloudedCore.IdLedger now = new CloudedCore.IdLedger(); now.Under(saved);
+            Check(CloudedCore.CountNow(20, 0, 0, 0, NL(now, new ulong[] { 0xA1UL }, null, null)) == 19, "carried N row on the lot: 19, save and load equal");
+            Check(CloudedCore.CountNow(20, 0, 0, 0, NL(null, new ulong[] { 0xA1UL }, null, null)) == 20, "no carried row: the native-only object counts (fails closed)");
+            // symptom (old count carry): the saved native-only object is gone and a new one appeared; a count of 1 hid the new one (equal)
+            Check(CloudedCore.CountNow(20, 0, 0, 0, NL(now, new ulong[] { 0xB2UL }, null, null)) == 20 && OldCarry(20, 1, 19) == 19, "symptom §193: new native-only object after a reload reads differs by id (old count carry read equal)");
+            Check(CloudedCore.CountNow(19, 0, 0, 0, NL(now, new ulong[0], null, null)) == 19, "carried row with the object gone: nothing subtracted");
+            CloudedCore.IdLedger both = new CloudedCore.IdLedger(); both.Set(0xA1UL, CloudedCore.kRoleS); both.Under(saved);
+            Check(both.Is(0xA1UL, CloudedCore.kRoleS) && both.Count(CloudedCore.kRoleN) == 0, "this world's row wins over the carried one");
+        }
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)
@@ -1013,7 +1030,7 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 20, "api version 20");
+        Check(CloudedCore.kApiVersion == 21, "api version 21");
         {   // docs/370 §55: the masks of each row word are pairwise disjoint and cover the word
             uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
                 CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagPaged, CloudedCore.kFlagVenueMask };
@@ -1431,16 +1448,14 @@ static class CloudedCensusTest
         Check(CloudedCore.KeepBeside(2, 0, 0, 2, true), "retry: all seen still pages in");
         Check(!CloudedCore.KeepBeside(1, 0, 0, 2, true), "retry: script sees more than native: stays born");
         Check(!CloudedCore.KeepBeside(0, 0, 0, 0, true), "retry: empty lot needs no keep");
-        // §33: hidden objects as the lot holds them now, capped at the page-in count
-        Check(CloudedCore.HiddenNow(2, 1 + 1 + 6 + 16, 1 + 6 + 16) == 1, "rerun19 stone lot: hidden 2 at the page-in, 1 now: counts 1 (objects 16/16, not 15)");
-        Check(CloudedCore.HiddenNow(1, 1 + 26, 26) == 1, "hidden still there: unchanged");
+        // §33 -> docs/1000 N rows: rerun19 stone lot, two N rows at the page-in, one left now: subtract 1 (objects 16/16, not 15)
+        Check(CloudedCore.CountNow(1 + 1 + 6 + 16, 0, 1, 0, NL(L2(0xA1UL, 0xA2UL), new ulong[] { 0xA1UL }, null, null)) == 6 + 16, "rerun19 stone lot: one of two N rows left counts 1");
         // §59 gape3 bp park: native 71 = 69 lot + kept stone + 1 Sim; the Sim leaves the count (was 70/69, census equal)
-        Check(CloudedCore.CountNow(CloudedCore.NativeLessSims(71, 1), 0, 1, 0, 0, 70) == 69, "Sim on the lot: out of the count");
+        Check(CloudedCore.CountNow(CloudedCore.NativeLessSims(71, 1), 0, 1, 0, 0) == 69, "Sim on the lot: out of the count");
+        Check(CloudedCore.CountNow(2 + 26, 0, 0, 0, NL(L2(0xA1UL, 0), new ulong[] { 0xA1UL, 0xC3UL }, null, null)) == 27, "a new native-only object after the page-in is no N row: the count differs");
+        Check(CloudedCore.CountNow(1 + 26, 0, 0, 0, NL(L2(0xA1UL, 0), new ulong[] { 0xA1UL }, new Dictionary<ulong, bool> { { 0xA1UL, true } }, null)) == 27, "an N row the lot query lists now is content again");
+        Check(!CloudedCore.NRowLeft(true, false, true) && !CloudedCore.NRowLeft(false, false, false) && CloudedCore.NRowLeft(true, false, false), "N row ruled out (effect, Sim, spirit) or not an N row: not subtracted");
         Check(CloudedCore.NativeLessSims(-1, 2) == -1 && CloudedCore.NativeLessSims(1, 3) == 0, "unreadable stays -1, never below 0");
-        Check(CloudedCore.HiddenNow(1, 2 + 26, 26) == 1, "a new native-only object after the page-in: not hidden, the count differs");
-        Check(CloudedCore.HiddenNow(0, 1 + 26, 26) == 0, "nothing kept hidden: none subtracted");
-        Check(CloudedCore.HiddenNow(2, 25, 26) == 0, "script sees more than native: none subtracted");
-        Check(CloudedCore.HiddenNow(2, -1, 26) == 0, "unreadable native count: none subtracted");
         // §58: a first-try lag at Play (rc1i / rerun19: 14 vacant lots -7, each in on the 5 s retry) waits uncounted, up to the cap
         Check(CloudedCore.SettleWait(0, CloudedCore.kLagView), "script view behind the native list: wait, no failure");
         Check(CloudedCore.SettleWait(0, CloudedCore.kLagDestroy), "placeholders destroyed, still listed: wait, no failure");
@@ -1687,19 +1702,16 @@ static class CloudedCensusTest
             Check(sg.Count == 1 && sg[0] == 0xF87500F61FD1D060UL, "strays gone: only the stray missing after the reload");
             Check(CloudedCore.StraysGone(new List<ulong>(), new List<ulong> { 0x2UL }).Count == 0 && CloudedCore.StraysGone(null, null).Count == 0, "strays gone: none at the save");
             // lever1c 1209 ip Los Libros: hidden 1 at the page-in, gone by the check: subtract 0 (was 1 through native minus visible)
-            Dictionary<ulong, bool> hid = new Dictionary<ulong, bool> { { 0xAAUL, true } };
-            Check(CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL, 0x2UL }, 2) == 0, "hidden left: gone hidden object not subtracted");
-            Check(CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL, 0xAAUL }, 2) == 1, "hidden left: present hidden object subtracted");
-            Check(CloudedCore.HiddenLeft(1, null, new ulong[] { 0x1UL }, 1) == 1 && CloudedCore.HiddenLeft(0, hid, new ulong[] { 0xAAUL }, 1) == 0, "hidden left: no ids = count bound as before; none hidden = 0");
-            Check(CloudedCore.CountNow(351, 0, 1, 0, CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL }, 1), 337) == 350, "hidden left: ip Los Libros check reads vanilla 350");
+            Check(CloudedCore.CountNow(351, 0, 1, 0, NL(L2(0xAAUL, 0), new ulong[] { 0x1UL }, null, null)) == 350, "N row gone by the check: ip Los Libros reads vanilla 350");
+            Check(CloudedCore.CountNow(351, 0, 1, 0, NL(L2(0xAAUL, 0), new ulong[] { 0xAAUL }, null, null)) == 349, "N row still there: subtracted");
             // bp-treedrop 1209 Civic Plaza: WeatherStone 0x10 kept + its effect 0x11 before the page-in; the effect leaves as Fx, never as hidden too
             Dictionary<ulong, bool> wsSeen = new Dictionary<ulong, bool> { { 0x10UL, true } }, wsFx = new Dictionary<ulong, bool> { { 0x11UL, true } };
             ulong[] wsVec = { 0x10UL, 0x11UL };
             Dictionary<ulong, bool> wsHid = CloudedCore.HiddenIds(wsVec, 2, wsSeen, wsFx);
             Check(wsHid.Count == 0, "hidden ids: effect ruled out, spawn seen: none hidden");
             ulong[] wsNow = new ulong[17]; for (int i = 0; i < 17; i++) wsNow[i] = 0x100UL + (ulong)i; wsNow[0] = 0x10UL; wsNow[1] = 0x11UL;
-            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, CloudedCore.HiddenLeft(Math.Min(1, wsHid.Count), wsHid, wsNow, 17), 15) == 15, "hidden ids: Civic Plaza reads the mark's 15 (was 14: effect out twice)");
-            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, CloudedCore.HiddenLeft(1, CloudedCore.HiddenIds(wsVec, 2, wsSeen, new Dictionary<ulong, bool>()), wsNow, 17), 15) == 14, "hidden ids: without the rule the effect leaves twice (the 1208o bug)");
+            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, NL(LN(wsHid), wsNow, null, null)) == 15, "hidden ids: Civic Plaza reads the mark's 15 (was 14: effect out twice)");
+            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, NL(LN(CloudedCore.HiddenIds(wsVec, 2, wsSeen, new Dictionary<ulong, bool>())), wsNow, null, null)) == 14, "hidden ids: without the rule the effect leaves twice (the 1208o bug)");
             Dictionary<ulong, bool> wsReal = CloudedCore.HiddenIds(new ulong[] { 0x10UL, 0x11UL, 0x12UL, 0x13UL }, 3, wsSeen, wsFx);
             Check(wsReal.Count == 1 && wsReal.ContainsKey(0x12UL), "hidden ids: a real hidden entry stays, bound by n (0x13 past n)");
             Check(CloudedCore.HiddenIds(null, 3, wsSeen, wsFx).Count == 0 && CloudedCore.HiddenIds(wsVec, 5, wsSeen, wsFx).Count == 0, "hidden ids: null vector / n past the array read nothing extra");
