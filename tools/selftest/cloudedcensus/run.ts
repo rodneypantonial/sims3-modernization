@@ -717,7 +717,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     if (iD < 0 || iPs < 0 || iW < 0 || iPs > iW || iD < s.sb.indexOf('static bool SbPass(') || !/if \(sCxJobs\.Count > 0\) \{ work \+= sCxJobs\.Count; CxDrainAll\(/.test(s.sb)) bad.push('save / travel: open runs drained before the write');
     if (!fn(s.fpo, 'static string RcOut(ulong id, bool sliced)').includes('CxDrain(id, "recloud");')) bad.push('RcOut: open run drained before the page-out');
     if (!s.inst.includes('[Tunable] public static bool kCloudedCatchUpCost = true;') || !s.xml.includes('<kCloudedCatchUpCost value="True" />') || !s.inst.includes('[Tunable] public static int kCloudedCatchUpFrameUs = 2000;') || !s.xml.includes('<kCloudedCatchUpFrameUs value="2000" />')) bad.push('switch: kCloudedCatchUpCost ON, 2000 us a frame, in source and tuning XML');
-    if (!fn(s.cx, 'static string CxCostTail(').includes('" cache-leak=" + c.Leak') || !fn(s.cx, 'static string CxCostTail(').includes('if (c.Leak > 0) k[6197]++;')) bad.push('log: cache size and leak in the catch-up line');
+    if (!fn(s.cx, 'static string CxCostTail(').includes('" cache-leak=" + c.Leak') || !fn(s.cx, 'static string CxCostTail(').includes('if (c.Leak > 0) k[6484]++;')) bad.push('log: cache size and leak in the catch-up line');
     return bad;
   };
   const base = costCheck(srcs);
@@ -917,7 +917,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (pc >= a.Steps) return;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'a.Once = once; a.Steps = endSteps; a.Owner = owner;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', '+ " fires=" + fires + CeState(lot);'],
-    ['mods/ts3fixes/src/CloudedCatchUpCoop.cs', 'const int kCeBatches = 6198, kCeCoops = 6199, kCeExempt = 6200;'],
+    ['mods/ts3fixes/src/CloudedCatchUpCoop.cs', 'const int kCeBatches = 6498, kCeCoops = 6499, kCeExempt = 6500;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (owner == null || owner is Sim) { cache.Put(e.Key, t, null); continue; }'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpPlausible = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFireDamp = true;'],
