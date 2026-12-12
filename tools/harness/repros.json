@@ -328004,5 +328004,502 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-reslot-temple",
+    "bug": "docs/370 sec. 217.7: a re-cloud page-in of the Temple of Queen Hatshepsut (Egypt, 0xF5900029188E5620) brings the native-only tomb-door effects 2da18f83:00000001:d1e6729e back with their ids but no slot parent (census=differs, grew=6)",
+    "fix": "ts3fixes kCloudedReslotFx (RcFxSlots at the page-out, RcReslotFx at the page-in)",
+    "save": "menu",
+    "note": "Forced repro (the 12-11 05:00 sweep rerun was hollow: the arrival paged the Temple in as must-load, the sweep never re-clouded it, no D1E6729E effect live). Same born start as clouded-sweep-egypt up to the hold, then: Temple in, tomb_door_lock fires ep1DoorUnlockLock on every tomb-room door (lock restored), recloud:<lot> page-out, recloud-in:<lot> page-in. Community lot, no household: the agent op refuses household, selected-Sim and unknown-scope lots.",
+    "expect": "recloud out lot=0xF5900029188E5620 ... native-only=N>0; recloud fx-reslot lot=0xF5900029188E5620 recorded=N reslotted=N failed=0; recloud in lot=0xF5900029188E5620 census=equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 1: first visit of Egypt from a .world file: every lot loads, cloudedborn writes the skip list (mark) and the adventure keys"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "in Egypt: mark pending until EA's world start is done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markworld"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "markworld"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "markworld world=Egypt marked=yes"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 90
+        },
+        "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markforce"
+          ]
+        },
+        "mustMatch": "cloudedborn: markworld world=Egypt marked=yes",
+        "note": "the vacation first-visit mark must have run: markforce runs the same mark only when the load asked for it and EA's hook never fired it (the line says forced=yes then; the mark-world log line still is required)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: Egypt has no born lots in game 1",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles (born home lots fill)"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 2: Egypt from the skip list: tomb lots and adventure-key lots born"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after the arrival (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; no bare re-cloud here: its lot paged back in and refused the Temple page-out, 0618)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left \\d+$",
+        "note": "no background fill: a fill page-in in flight refuses the Temple page-out (native begin -7); left 0 is valid (Play pages in every NPC home)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0xF5900029188E5620"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 ",
+        "soft": true,
+        "note": "Temple of Queen Hatshepsut in: started 1 when still clouded, started 0 when the arrival already paged it in (must-load: pinned object, the 12-11 05:00 rerun)"
+      },
+      {
+        "cmd": "tomb_door_lock",
+        "args": {
+          "lot": "0xF5900029188E5620"
+        },
+        "until": {
+          "cmd": "tomb_door_lock",
+          "args": {
+            "lot": "0xF5900029188E5620"
+          },
+          "all": [
+            {
+              "path": "summary",
+              "matches": " tomb=[1-9]\\d* locked=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        },
+        "mustMatch": "tomb_door_lock lot=0xF5900029188E5620 doors=[1-9]\\d* tomb=[1-9]\\d* locked=[1-9]",
+        "hollow": "no tomb-room door of the Temple could be locked, so no ep1DoorUnlockLock (D1E6729E) effect was fired",
+        "note": "force the door effect: each tomb-room door goes through Nobody (EA's CommonDoor.OnLockChanged fires ep1DoorUnlockLock = D1E6729E on slot FXJoint_0 0x318A282C) and back to its own lock; the until waits for the lot to be live"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0xF5900029188E5620"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0xF5900029188E5620$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0xF5900029188E5620 objects="
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0xF5900029188E5620: (native begin -7 |route cancel in flight )",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "page-out right after the lock (the one-shot effect is still live): RcFxSlots records each slotted native-only effect (queue logRequire: recloud out ... native-only=[1-9]). 0618 FAIL: a page-in in flight refused it with native begin -7; the re-send retries that and a route cancel, any other refusal fails at maxS"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0xF5900029188E5620"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1 ",
+        "note": "page-in: RcFinish re-slots (recloud fx-reslot) before the fx restore and the census (recloud in ... census=)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) "
+            }
+          ],
+          "hollow": "the Temple re-cloud page-in never finished (RcFinish not run: no recloud fx-reslot / recloud in line)",
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "wait for the page-in to finish: RcFinish drops the lot from the out set (out 0) and counts in-ok or in-differ in the same call that writes recloud fx-reslot and recloud in. r2 0727: pending 0 counts only saved reload lots, so the old wait passed at once with out 1 and the job ended before the page-in"
+      }
+    ],
+    "regexCases": {
+      "tomb_door_lock lot=0xF5900029188E5620 doors=[1-9]\\d* tomb=[1-9]\\d* locked=[1-9]": {
+        "match": [
+          "{\"lot\":\"0xF5900029188E5620\",\"doors\":31,\"tomb_doors\":6,\"skipped\":0,\"summary\":\"tomb_door_lock lot=0xF5900029188E5620 doors=31 tomb=6 locked=6 skipped=0\"}"
+        ],
+        "noMatch": [
+          "{\"lot\":\"0xF5900029188E5620\",\"doors\":31,\"tomb_doors\":0,\"skipped\":0,\"summary\":\"tomb_door_lock lot=0xF5900029188E5620 doors=31 tomb=0 locked=0 skipped=0\"}"
+        ]
+      },
+      "^recloud: begun recloud:0xF5900029188E5620$": {
+        "match": [
+          "recloud: begun recloud:0xF5900029188E5620"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "^cloudedborn: hold left \\d+$": {
+        "match": [
+          "cloudedborn: hold left 0",
+          "cloudedborn: hold left 14"
+        ],
+        "noMatch": [
+          "cloudedborn: hold REFUSED"
+        ]
+      },
+      "^recloud: recloud out lot=0xF5900029188E5620 objects=": {
+        "match": [
+          "recloud: recloud out lot=0xF5900029188E5620 objects=541 census=0xF2E9D6BF same=0 kept=15 native-only=40"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0xF5900029235C4C80 objects=279 census=0xF2E9D6BF same=0 kept=15",
+          "recloud: recloud refused lot=0xF5900029188E5620: native begin -7 (lot untouched)"
+        ]
+      },
+      "^recloud: recloud refused lot=0xF5900029188E5620: (native begin -7 |route cancel in flight )": {
+        "match": [
+          "recloud: recloud refused lot=0xF5900029188E5620: native begin -7 (lot untouched)",
+          "recloud: recloud refused lot=0xF5900029188E5620: route cancel in flight 6 (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0xF5900029188E5620: native begin -3 (lot untouched)",
+          "recloud: recloud refused lot=0x6C11001BA64BDAF0: route cancel in flight 6 (retry)"
+        ]
+      },
+      "^recloud: in asked 1 started 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ]
+      },
+      "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) ": {
+        "match": [
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 in-ok 1 in-differ 0 refused 15 written 4 read 4 pose equal 0 differs 0",
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 in-ok 0 in-differ 1 refused 15 written 4 read 4 pose equal 0 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 1 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 in-ok 0 in-differ 0 refused 15 written 4 read 4 pose equal 0 differs 0",
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 in-ok 0 in-differ 0 refused 15 written 4 read 4 pose equal 0 differs 0"
+        ]
+      }
+    }
   }
 ]
