@@ -96,3 +96,21 @@ Decided: `kCloudedSaveComplete` is on in every release; off is a test mode with 
 **Not started:** open 2, 3, 5, 6; the household reason for the log-only rule; the four repros and `save-empty-lot-1212.json`; docs/370 §86, index, PLAN and fix ledger. No selftest was run in this session and the files of the last commit have none of their own yet.
 
 Next: guard comparison, then its selftest with mutants, then the queue.
+
+## Third session (2026-12-12, stopped by the context hook)
+
+Built: the mutant repair above; the release check (`PINNED_TUNING` in `tools/release-defaults-check.ts`, called on the built package by `publish-public.ts release`; a missing key fails too). **Not built:** the guard comparison, its selftest, the load line, any C# change.
+
+**Guard design, checked against the source, ready to build.** Rule: an object of the source is lost when its id is not in the lot's native vector, `Objects.IsValid` is false for it, and no object of the same class with an id new to the source is on the lot. Judge it once, when the save's page-in check finishes; what leaves later never refuses.
+
+- Hook points: `CbFinish` after `CbPageInMovieSetPaired`, and `RcFinish` right after the `HsSkip` removal (before `FpoKillAfterPageIn`), both only while `sSaveBarrier`. A check still in `sCbChecks` at the write is judged there. Replace `sSgWants` by lot -> lost ids; skip `kFlagRefill`.
+- Source ids: re-cloud = `r.Census` lines ("ID16:class"), without the "FX" lines (remade under new ids). Reloaded re-cloud row = `sRcSaved[id]`. Born = `sCbMarkIds` + `sCbMarkClasses`, but only when `CloudedCore.ClassCensus(markClasses) == k.C`: otherwise the mark is not this row's source (a save-load deferred lot, `CslStage` stages `st.Count` / `st.Census`).
+- Live side = `RcCensus(id, ids)`: ids for the vector, lines for the classes. It includes kept objects, so a replaced MovieSetPiece or a dropped twin finds its replacement.
+- Only when something is lost: take out `CbTreeMergedIds` hits and the `markDrop` ids of `CbStationsNow` (when it returns non-null).
+- No source ids (deferred lot): `CbStateMk(...).Count < k.N`, the same formula as the stage, plus kept MovieSetPieces not already paired. A count can still hide a loss behind an extra object there; the ids exist only in native (`g_clDefIdV`, no icall).
+- Native-only objects have no ids in the mark, only keys (`sCbMarkNoScript` against `st.NoScript`).
+- Household / unknown scope (`CarryExempt`) only logs: the player can change that lot himself, so a missing object may be his own doing and a refusal would stop his saving. Travel only logs: EA ignores the result.
+
+Open: a refusal holds for one save only. The next save has no page-in to judge, so it writes the short lot. Decide whether a lost lot stays refused.
+
+Selftest plan: put the Sg block between `// >>> save guard` and `// <<<` and compile it with stubs, so SgOut / SgRetry / SgRefuse are run and not only matched by text. Markers are `// mutant: ["name","from","to"]` lines in the file, run with `gate-check.ts --run-mutants <file> --check "<cmd>"`.

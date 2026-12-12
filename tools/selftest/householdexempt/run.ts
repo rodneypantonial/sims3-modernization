@@ -140,7 +140,7 @@ if (process.argv.includes('--quick')) {
 // ---- 2. core mutations: [core file, name, exact text, replacement] ----
 const MUTS: [string, string, string, string][] = [
   ['CloudedCore.cs', 'save barrier: travel exemption dropped', 'return !travel && leftDeferred != 0;', 'return leftDeferred != 0;'],
-  ['CloudedCore.cs', 'save barrier: unknown count saved', 'return !travel && leftDeferred != 0;', 'return leftDeferred > 0;'],
+  ['CloudedCore.cs', 'save barrier: unknown count saved', 'return !travel && leftDeferred != 0;', 'return !travel && leftDeferred > 0;'],
   ['CloudedCore.cs', 'save barrier: never refuses', 'return !travel && leftDeferred != 0;', 'return false;'],
   ['CloudedCore.cs', 'save retry: travel save not retried', 'return leftDeferred > 0 && waitedMs < (travel ? kSaveRetryTravelMs : kSaveRetryMs);', 'return !travel && leftDeferred > 0 && waitedMs < kSaveRetryMs;'],
   ['CloudedCore.cs', 'save retry: never retries', 'return leftDeferred > 0 && waitedMs < (travel ? kSaveRetryTravelMs : kSaveRetryMs);', 'return false;'],
