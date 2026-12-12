@@ -22,6 +22,7 @@ export const releaseAll = () => { for (const r of [...held]) r(); };
 
 // shared dir in the MAIN checkout (git common dir's parent), so every worktree sees the same lock
 export function sharedDir(root: string): string {
+  if (process.env.SELFTEST_SHARED_DIR) return process.env.SELFTEST_SHARED_DIR; // tests only: a private lock dir
   let d = join(root, 'probe-out');
   try {
     const common = execFileSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
@@ -33,16 +34,22 @@ export function sharedDir(root: string): string {
 const readLock = (f: string): LockInfo | undefined => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return undefined; } };
 
 export type AcquireOpts = { file: string; worktree: string; timeoutMs: number; pollMs?: number; notifyMs?: number; maxAgeMs?: number; alive?: (pid: number) => boolean; log?: (s: string) => void; pid?: number;
-  check?: string; queueDir?: string };
+  check?: string; queueDir?: string; priority?: boolean };
 let seq = 0;
 // Exclusive lock, one TIMING check per hold (selftest-all). With queueDir, waiters take a FIFO ticket (<ms>-<pid>-<n> files): only the
 // oldest live ticket may take the lock, so a run that just released queues behind the others and runs interleave check by check.
 // Old-style holders (no `check`, whole TIMING phase, ticketless) still exclude us; waiting behind one does not count toward timeoutMs.
-// Returns a release function; throws on timeout.
+// priority: the ticket sorts ahead of every normal one (explicit, logged; ordered FIFO among priority tickets); never preempts a holder. Returns a release function; throws on timeout.
 export const acquireLock = (o: AcquireOpts) => take(o, [o.file], o.queueDir);
 // Counting semaphore: n slot files <dir>/slot-<i>, same holder JSON and stale recovery as the lock (SLOW checks, cores/4 per machine).
 // shortcut: no FIFO among slot waiters (a slot frees every few s); add tickets if a run is ever seen starving.
 export const acquireSlot = (o: AcquireOpts & { n: number }) => take(o, Array.from({ length: o.n }, (_, i) => join(o.file, `slot-${i}`)));
+
+// Machine-wide cap on heavy workers (gate-check dry-run workers of every gate-check at once; 2026-12-12): at most TS3_HEAVY_SLOTS (default 4)
+// hold a slot in <shared dir>/heavy; a waiter is one sleeping process polling once a second. Dead holders' slots are reclaimed (take).
+export const HEAVY_SLOTS = Math.max(1, Math.floor(Number(process.env.TS3_HEAVY_SLOTS)) || 4);
+export const acquireHeavy = (root: string, worktree: string, timeoutMs = 3_600_000, extra: Partial<AcquireOpts & { n: number }> = {}) =>
+  acquireSlot({ file: join(sharedDir(root), 'heavy'), n: HEAVY_SLOTS, worktree, timeoutMs, notifyMs: 300_000, check: 'heavy', log: s => console.error(s), ...extra });
 
 async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise<() => void> {
   const alive = o.alive ?? pidAlive, log = o.log ?? console.log, poll = o.pollMs ?? 1000, notify = o.notifyMs ?? 60_000, pid = o.pid ?? process.pid, maxAge = o.maxAgeMs ?? 7_200_000;
@@ -51,16 +58,16 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
   const mine: LockInfo = { pid, worktree: o.worktree, start: new Date().toISOString(), ...(o.check ? { check: o.check } : {}) };
   // a live pid older than maxAge (default 2 h) is a recycled pid or a hung holder: not a real run
   const stale = (h: LockInfo | undefined, f: string) => h ? (!alive(h.pid) || Date.now() - Date.parse(h.start) > maxAge) : (existsSync(f) && Date.now() - statSync(f).mtimeMs > 10_000);
-  let ticket = '';
+  let ticket = '', ahead: LockInfo | undefined; // ahead: the live ticket we queue behind (named in the note and the timeout)
   const drop = () => { if (ticket) rmSync(ticket, { force: true }); held.delete(drop); };
-  if (queueDir) { mkdirSync(queueDir, { recursive: true }); ticket = join(queueDir, `${String(Date.now()).padStart(15, '0')}-${pid}-${++seq}`); writeFileSync(ticket, JSON.stringify(mine)); held.add(drop); }
+  if (queueDir) { mkdirSync(queueDir, { recursive: true }); ticket = join(queueDir, `${o.priority ? '-' : ''}${String(Date.now()).padStart(15, '0')}-${pid}-${++seq}`); writeFileSync(ticket, JSON.stringify(mine)); held.add(drop); if (o.priority) log(`selftest lock: PRIORITY ticket for ${o.worktree} (${o.check ?? ''}): takes the lock ahead of waiters, the current holder is not touched`); }
   const atHead = () => {
     if (!queueDir) return true;
     for (const n of readdirSync(queueDir).sort()) {
       const p = join(queueDir, n);
       if (p === ticket) return true;
       const t = readLock(p);
-      if (t ? !stale(t, p) : !stale(undefined, p)) return false;
+      if (t ? !stale(t, p) : !stale(undefined, p)) { ahead = t; return false; }
       rmSync(p, { force: true }); log(`selftest lock: dropped stale ticket ${n}`);
     }
     return true; // own ticket gone: go
@@ -83,7 +90,7 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
           retry = true; break;
         }
         h = c;
-      } else h = readLock(files[0]);
+      } else h = readLock(files[0]) ?? ahead;
       if (retry) continue; // taken over: retry at once
       if (h && !h.check) t0 = Date.now(); // old-style holder: wait it out
       if (Date.now() - t0 >= o.timeoutMs) throw new Error(`selftest lock timeout after ${Math.round(o.timeoutMs / 1000)} s (held by ${h?.worktree} pid ${h?.pid} since ${h?.start})`);
@@ -120,8 +127,30 @@ export function selectChanged(files: string[], changed: string[], src: (f: strin
   return [...out].sort();
 }
 
-export type Stamp = { sha: string; branch: string; worktree: string; mode: 'full' | 'changed' | 'only'; base?: string; dirty: boolean; ci: boolean; pass: number; fail: number; timeout: number; skip: number; failed: string[]; durationS: number; at: string; selected: number; pureViolations?: number; pureN?: number; slowN?: number; timingN?: number };
+export type Stamp = { sha: string; branch: string; worktree: string; mode: 'full' | 'changed' | 'only'; base?: string; dirty: boolean; ci: boolean; pass: number; fail: number; timeout: number; skip: number; failed: string[]; durationS: number; at: string; selected: number; pureViolations?: number; pureN?: number; slowN?: number; timingN?: number; timing?: 'run' | 'deferred'; deferred?: string[] };
 export function writeStamp(dir: string, s: Stamp) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `${s.sha}.json`), JSON.stringify(s, null, 1)); }
+
+// ---- TIMING deferral (2026-12-12, Rodney): lane stamps skip TIMING checks; a full stamp (TIMING run) is still required for folds /
+// merges to master, release gates and before any timing queue. A deferred stamp has timing: 'deferred' and the deferred list.
+export const TIMING_CMD = 'node tools/selftest-all.ts --timing';
+// branches whose stamp must include TIMING: master/main, release/*, fold*, merge*, a detached HEAD; every other branch is a lane
+export const needsFullTiming = (branch: string) => /^(master|main|HEAD|release\/.+|(fold|merge)([-/].*)?)$/.test(branch);
+// true = this run skips TIMING: --timing forces them, --defer-timing skips them, else a lane branch skips them
+export const deferTiming = (branch: string, o: { timing?: boolean; defer?: boolean }) => !o.timing && (!!o.defer || !needsFullTiming(branch));
+// the problem a stamp has for a gate that needs the full set ('' = none)
+export const timingDeferredProblem = (s: { timing?: string; deferred?: string[] } | undefined) =>
+  s?.timing === 'deferred' ? `selftest stamp has TIMING deferred (${s.deferred?.length ?? '?'} checks): run ${TIMING_CMD} on this tree first` : '';
+// the tree of a working copy (HEAD + index + untracked, via a temp index) and the main checkout: stamps live at <main>/probe-out/selftest/<tree>.json
+export function workTree(root: string): { tree: string; main: string } {
+  const g = (a: string[], env?: Record<string, string>) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true }).trim();
+  const idx = join(tmpdir(), `selftest-idx-${process.pid}-${Math.random().toString(36).slice(2)}`);
+  try { g(['read-tree', 'HEAD'], { GIT_INDEX_FILE: idx }); g(['add', '-A'], { GIT_INDEX_FILE: idx }); return { tree: g(['write-tree'], { GIT_INDEX_FILE: idx }), main: dirname(resolve(root, g(['rev-parse', '--git-common-dir']))) }; }
+  finally { rmSync(idx, { force: true }); }
+}
+export function treeStamp(root: string): { tree: string; stamp?: { timing?: string; deferred?: string[] } } {
+  const { tree, main } = workTree(root);
+  try { return { tree, stamp: JSON.parse(readFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), 'utf8')) }; } catch { return { tree }; }
+}
 
 // ---- TIMING / PURE classification (2026-12-11) ----
 // Only TIMING self-checks take the machine-wide lock. A script is PURE only when listed in tools/selftest-pure.txt AND verified:
@@ -169,9 +198,15 @@ export const slowViolations = (root: string, f: string) => pureSources(root, f, 
 export type Cls = 'PURE' | 'SLOW' | 'TIMING';
 export function loadClasses(file: string): Map<string, Cls> {
   const m = new Map<string, Cls>();
-  try { for (const l of readFileSync(file, 'utf8').split(/\r?\n/)) { const [p, c] = l.trim().split(/\s+/); if (p && !p.startsWith('#')) m.set(p, c === 'SLOW' || c === 'TIMING' ? c : 'PURE'); } } catch { /* none */ }
+  try { for (const l of readFileSync(file, 'utf8').split(/\r?\n/)) { const [p, c0] = l.trim().split(/\s+/), c = c0?.replace(/-TRAP$/, ''); if (p && !p.startsWith('#')) m.set(p, c === 'SLOW' || c === 'TIMING' ? c : 'PURE'); } } catch { /* none */ }
   return m;
 }
+// `<path> PURE-TRAP|SLOW-TRAP` (2026-12-12): the runtime clock trap is the proof (it ran clean on the self-check path, node children
+// included); the static scan then covers only the .cs sources the trap cannot see, and the check runs under the trap (a hit is RED)
+export function loadTrapOnly(file: string): Set<string> {
+  try { return new Set(readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim().split(/\s+/)).filter(([p, c]) => p && !p.startsWith('#') && /-TRAP$/.test(c ?? '')).map(([p]) => p)); } catch { return new Set(); }
+}
+export const trapOnlyViolations = (v: string[]) => v.filter(x => /\.cs:\d+ /.test(x));
 export const loadPure = (file: string): Set<string> => new Set([...loadClasses(file)].filter(([, c]) => c === 'PURE').map(([p]) => p));
 // The class a check runs as: its listed class when verified, else TIMING (a heavy TIMEOUT_S script is never PURE).
 export function classOf(f: string, classes: Map<string, Cls>, o: { heavy?: boolean; pureBad?: boolean; slowBad?: boolean }): Cls {
@@ -181,14 +216,15 @@ export function classOf(f: string, classes: Map<string, Cls>, o: { heavy?: boole
   return 'TIMING';
 }
 
-// sources a PURE claim covers: the script, or for tools/selftest/<n>/run.ts its whole dir, plus every .cs/.ts path the text names that exists
+// sources a PURE claim covers: the script, or for tools/selftest/<n>/run.ts its whole dir, plus every .cs path the text names that exists
 // deep (SLOW claims): also the relative .ts imports of every file found, one level
 export function pureSources(root: string, f: string, deep = false): { file: string; text: string }[] {
   const rd = (p: string) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return undefined; } };
   const m = /^(tools\/selftest\/[^/]+)\/run\.ts$/.exec(f), seen = new Map<string, string>();
   const add = (p: string) => { const t = seen.has(p) ? undefined : rd(p); if (t !== undefined) seen.set(p, t); };
   if (m) { try { for (const n of readdirSync(join(root, m[1]))) add(`${m[1]}/${n}`); } catch { /* none */ } } else add(f);
-  for (const t of [...seen.values()]) for (const r of t.matchAll(/[\w./-]+\.(?:cs|ts)\b/g)) if (/^(native|mods|tools)\//.test(r[0])) add(r[0]);
+  // PURE (deep = false) names only .cs: a named .ts runs in node, in process or as a child, and the runtime trap reaches both (NODE_OPTIONS)
+  for (const t of [...seen.values()]) for (const r of t.matchAll(deep ? /[\w./-]+\.(?:cs|ts)\b/g : /[\w./-]+\.cs\b/g)) if (/^(native|mods|tools)\//.test(r[0])) add(r[0]);
   if (deep) for (const [p, t] of [...seen]) for (const r of t.matchAll(/from\s+['"](\.\.?\/[^'"]+\.ts)['"]/g)) add(join(dirname(p), r[1]).replaceAll('\\', '/'));
   return [...seen].map(([file, text]) => ({ file, text }));
 }
@@ -206,6 +242,22 @@ export async function runPhases(o: { files: string[]; classOf: (f: string) => Cl
   const s = by('SLOW');
   await Promise.all([pool(s.filter(o.heavy), 1, slow), pool(s.filter(f => !o.heavy(f)), Math.max(1, o.slowN - 1), slow), pool(by('TIMING'), 1, timing)]);
 }
+
+// Wall-clock guard for a long run (selftest-all, gate-check): runs outliving their agents burned CPU for hours (2026-12-11). hours 0 = off.
+// On expiry: a clear TIMEOUT line, locks released, the whole process tree killed (Windows taskkill /T; elsewhere our children die with the exit), exit 3.
+export function armMaxHours(label: string, hours: number, o: { ms?: number; exit?: (code: number) => void; log?: (s: string) => void } = {}): NodeJS.Timeout | undefined {
+  if (!(hours > 0)) return undefined;
+  const t = setTimeout(() => {
+    (o.log ?? console.error)(`TIMEOUT: ${label} ran longer than --max-hours ${hours} (${new Date().toISOString().slice(0, 19)}Z); stopping, exit 3`);
+    if (o.exit) return o.exit(3);
+    releaseAll();
+    if (process.platform === 'win32') try { execFileSync('taskkill', ['/T', '/F', '/PID', String(process.pid)], { windowsHide: true, stdio: 'ignore' }); } catch { /* fall through */ }
+    process.exit(3);
+  }, o.ms ?? hours * 3600_000);
+  t.unref();
+  return t;
+}
+export const parseMaxHours = (v: string | undefined, def = 3) => { const n = v === undefined ? def : Number(v); return Number.isFinite(n) && n >= 0 ? n : def; };
 
 function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
@@ -260,6 +312,14 @@ function selfCheck() {
     const lg: string[] = [];
     const rq = await acquireLock({ file: qf, queueDir: qd, worktree: 'h', check: 'x', timeoutMs: 1000, pollMs: 5, pid: 803, alive: p => p !== 4242, log: s => lg.push(s) });
     ok(/dropped stale ticket 000000000000001-4242-1/.test(lg.join()), `stale ticket dropped: ${lg}`); rq();
+    // priority ticket jumps a live normal ticket (logged); a normal one does not
+    writeFileSync(join(qd, '000000000000003-4444-1'), JSON.stringify({ pid: 4444, worktree: 'norm', start: new Date().toISOString(), check: 'k' }));
+    const lp: string[] = []; const rp = await acquireLock({ file: qf, queueDir: qd, worktree: 'vip', check: 'p', timeoutMs: 500, pollMs: 5, pid: 806, alive: () => true, log: s => lp.push(s), priority: true });
+    ok(/PRIORITY ticket for vip/.test(lp.join()), `priority logged: ${lp}`); rp(); rmSync(join(qd, '000000000000003-4444-1'));
+    // a live ticket ahead and no lock file (that run is between checks): the timeout names the ticket's run, not "undefined"
+    writeFileSync(join(qd, '000000000000002-4343-1'), JSON.stringify({ pid: 4343, worktree: 'ahead', start: 's', check: 'k' })); err = '';
+    try { await acquireLock({ file: qf, queueDir: qd, worktree: 'i', check: 'y', timeoutMs: 60, pollMs: 5, pid: 805, alive: () => true, log: none }); } catch (e: any) { err = e.message; }
+    ok(/held by ahead pid 4343/.test(err), `timeout names the ticket ahead: ${err}`); rmSync(join(qd, '000000000000002-4343-1'));
     // old-style holder (no check: a pre-12-11 run holding the lock for its whole TIMING phase) excludes us, and waiting it out does not time out
     writeFileSync(qf, JSON.stringify({ pid: 804, worktree: 'oldrun', start: new Date().toISOString() }));
     setTimeout(() => rmSync(qf), 150);
@@ -285,13 +345,40 @@ function selfCheck() {
       runPure: async fs => { seen.push(...fs.map(f => `pure:${f}`)); },
       check: async f => { seen.push(`${f}:${readLock(join(rpd, 'lock'))?.check ?? '-'}:${readLock(join(rpd, 'slow', 'slot-0'))?.check ?? '-'}`); } });
     ok(seen[0] === 'pure:p' && seen.some(x => /^t:t:/.test(x)) && seen.some(x => /^s:.*:s$/.test(x)), `runPhases: ${seen}`);
+    // the per-check clock (selftest-all run()) starts inside check(), i.e. after the slot is held: with 1 slot, 3 SLOW checks never overlap,
+    // so a check's own timer never includes the wait for another (mutant: check() called before the slot is taken -> overlap)
+    const win: [number, number][] = [];
+    await runPhases({ files: ['a', 'b', 'c'], classOf: () => 'SLOW', heavy: () => false, slowN: 1, lock: { file: join(tmp, 'rp2', 'lock'), worktree: 'rp2', timeoutMs: 5000, pollMs: 5, log: none },
+      runPure: async () => {}, check: async () => { const t = Date.now(); await sleep(40); win.push([t, Date.now()]); } });
+    win.sort((x, y) => x[0] - y[0]);
+    ok(win.length === 3 && win[1][0] >= win[0][1] && win[2][0] >= win[1][1], `timeout clock starts after the slot: ${JSON.stringify(win)}`);
+    // max-hours: 0 = off; a positive value fires once with a TIMEOUT line and exit 3; junk falls back to the default
+    ok(armMaxHours('x', 0) === undefined && parseMaxHours(undefined) === 3 && parseMaxHours('0') === 0 && parseMaxHours('1.5') === 1.5 && parseMaxHours('abc') === 3 && parseMaxHours('-1') === 3, 'max-hours parse');
+    const got: string[] = []; let code = -1;
+    armMaxHours('selftest-all', 3, { ms: 20, exit: c => { code = c; }, log: l => got.push(l) });
+    await sleep(120);
+    ok(code === 3 && /^TIMEOUT: selftest-all ran longer than --max-hours 3 /.test(got[0] ?? ''), `max-hours fires: ${got}`);
+    // TIMING deferral: lanes defer, master/main/release/fold/merge/detached run them; --timing wins over --defer-timing
+    for (const b of ['master', 'main', 'HEAD', 'release/1.2', 'fold', 'fold/by-world-1212', 'merge-1212']) ok(needsFullTiming(b) && !deferTiming(b, {}), `full branch ${b}`);
+    for (const b of ['bugfix/selftest-timing-reclass-1212', 'feature/x-1212', 'masterx', 'folder/x', 'my-release/x']) ok(!needsFullTiming(b) && deferTiming(b, {}), `lane branch ${b}`);
+    ok(deferTiming('master', { defer: true }) && !deferTiming('feature/x', { timing: true }) && !deferTiming('feature/x', { timing: true, defer: true }), 'defer flags');
+    ok(timingDeferredProblem({ timing: 'deferred', deferred: ['a', 'b'] }).includes('(2 checks)') && timingDeferredProblem({ timing: 'deferred' }).includes(TIMING_CMD), 'deferred stamp named');
+    ok(timingDeferredProblem({ timing: 'run' }) === '' && timingDeferredProblem({}) === '' && timingDeferredProblem(undefined) === '', 'full / old / no stamp: no deferral problem');
+    // PURE static scan names .cs only (a named .ts runs under the runtime trap); the SLOW (deep) scan still names .ts
+    mkdirSync(join(tmp2, 'tools'), { recursive: true });
+    writeFileSync(join(tmp2, 'tools', 'p.ts'), "spawn('tools/q.ts'); read('tools/r.cs');\n"); writeFileSync(join(tmp2, 'tools', 'q.ts'), 'Date.now();\n'); writeFileSync(join(tmp2, 'tools', 'r.cs'), 'x\n');
+    const names = (deep: boolean) => pureSources(tmp2, 'tools/p.ts', deep).map(x => x.file).sort().join();
+    ok(names(false) === 'tools/p.ts,tools/r.cs' && names(true) === 'tools/p.ts,tools/q.ts,tools/r.cs', `pure sources: ${names(false)} | ${names(true)}`);
     // classes: listed, bare = PURE, unlisted = TIMING, unverified claims = TIMING
-    writeFileSync(join(tmp2, 'cls.txt'), '# c\ntools/a.ts\ntools/b.ts SLOW\ntools/c.ts TIMING\ntools/d.ts PURE\n');
+    writeFileSync(join(tmp2, 'cls.txt'), '# c\ntools/a.ts\ntools/b.ts SLOW\ntools/c.ts TIMING\ntools/d.ts PURE\ntools/e.ts PURE-TRAP\ntools/f.ts SLOW-TRAP\n');
+    { const t = loadTrapOnly(join(tmp2, 'cls.txt')), c = loadClasses(join(tmp2, 'cls.txt'));
+      ok([...t].join() === 'tools/e.ts,tools/f.ts' && c.get('tools/e.ts') === 'PURE' && c.get('tools/f.ts') === 'SLOW', `-TRAP lines: ${[...t]}`);
+      ok(trapOnlyViolations(['tools/x.ts:3 Date.now', 'mods/a/B.cs:9 Stopwatch']).join() === 'mods/a/B.cs:9 Stopwatch', 'trap-only: .cs hits stay'); }
     const cm = loadClasses(join(tmp2, 'cls.txt'));
     ok(classOf('tools/a.ts', cm, {}) === 'PURE' && classOf('tools/b.ts', cm, {}) === 'SLOW' && classOf('tools/c.ts', cm, {}) === 'TIMING', 'listed classes');
     ok(classOf('tools/unlisted.ts', cm, {}) === 'TIMING', 'unclassified = TIMING');
     ok(classOf('tools/b.ts', cm, { slowBad: true }) === 'TIMING' && classOf('tools/a.ts', cm, { heavy: true }) === 'TIMING' && classOf('tools/d.ts', cm, { pureBad: true }) === 'TIMING', 'unverified claims = TIMING');
-    ok(loadPure(join(tmp2, 'cls.txt')).size === 2, 'loadPure: bare + PURE');
+    ok(loadPure(join(tmp2, 'cls.txt')).size === 3, 'loadPure: bare + PURE + PURE-TRAP');
     // the SLOW rule: timeout-only lines vs timing lines
     const T: [string, string, boolean][] = [
       ["execFileSync('git', a, { timeout: 5000 })", 'timeout option', true], ['if (Date.now() > deadline) throw x;', 'Date.now', true],
