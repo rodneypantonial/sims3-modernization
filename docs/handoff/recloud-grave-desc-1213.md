@@ -7,6 +7,8 @@ Branch `bugfix/recloud-grave-desc-1213` off dev `merge/integration-1212d` @c17c7
 `RcFinish` for a re-clouded lot, before `CiPageIn`, so `CiReattach` never ran. All four lots in the logs kept their urn live
 (`keepkind kind=urnstone`): the urn never left, only its reference was cleared. The `urn out` lines have no `urn in` line.
 
+Lines at @c17c7fbcd: cleared `CloudedIdentityUrn.cs:264`, early return `CloudedBorn.cs:2088`, skipped reattach `CloudedBorn.cs:2150`, `RcFinish` `CloudedRecloud.cs:1957`.
+
 ## Fix: every way a lot comes back
 | Path | Before | Now |
 |---|---|---|
@@ -55,5 +57,28 @@ New line after `recloud in`, when a field is null and neither repaired nor one E
   Sim, so a lot with several empty graves is ambiguous. Not built. No save with the loss was read here [inferred].
 - Only test builds with `kCloudedRecloud` and `kCloudedStableIds` can have written one.
 
+## Repro and queue (NOT RUN)
+Repros `recloud-grave-desc-tb` / `-sv`: new game, dead-Sim reference (`deadrel`: id, relationships, family tree, ghost alarm), the
+second pass re-clouds the grave lots, page in, compare, save, reload, compare. `deadrel` used to hide this loss, because the held set
+answered for the empty grave; such a grave now counts as `differs`.
+Queue `recloud-grave-desc-ea-1213`: TB fix, TB control (1212c without the fix, must log the loss), SV fix. EA dry-run rc 0.
+It pins the 1212c EA native, ini and agent with fixes from 1212d source: repin all four to the EA 1212d set before the run.
+
+    TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe node tools/harness/queue.ts tools/harness/queues/recloud-grave-desc-ea-1213.json
+
+## Builds
+- Steam 1.67 `ts3fixes.package.recloud-grave-desc-1213-steam` b34f69edfae7
+- EA 1.69 `ts3fixes.package.recloud-grave-desc-1213-ea169` e75793fb3dc7
+
+## Not proven
+- The whole fix in the game. The rc -21, aborted page-out, `same=1` save and world quit cases come from reading the code, no log shows them.
+- A kept urn stays live without its Sim while its lot is out, as before. EA's ghost alarm does nothing then [verified, decompiled].
+- The ghost's next visit hour is drawn again at the page-in (EA's own `CreateAlarmSpawnGhost`), as on the born path.
+
+## Checks
+- Selftests `recloud`, `cloudedidentity`, `frozenpageout`, `cloudedalarmcarry`, `saveguard`, `modguard`: rc 0 (first two with their mutants).
+- ts3fixes builds for Steam 1.67 and EA 1.69: rc 0. Queue dry-run: rc 0.
+
 ## Left
-See the end of this file for checks; anything not listed there is open.
+- Read the result of the full `node tools/selftest-all.ts` (started at dc0a472e4, before the pause); run it again if it did not finish.
+- Repin the queue to the EA 1212d set, then run it.
