@@ -7,6 +7,7 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Objects.Vehicles;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
+using FM = Ts3Fixes.FarSimModel;
 using UD = Ts3Fixes.UnloadDesimCore;
 
 namespace Ts3Fixes
@@ -274,6 +275,49 @@ namespace Ts3Fixes
             if (s == null || s.HasBeenDestroyed || UdPlayer(s)) return false;
             SimDescription d = s.SimDescription;
             return FxDescScope(d) == FarScope.Other && LgTakeExcl(s, d) == 0 && Ft4AgeOk(d) && Ft4CareerOk(d);
+        }
+
+        // harness "cloudedborn farcensus" (docs/handoff/far-smoke-1212.md), read only: every NPC resident with a home (the set of the
+        // agent's npc_records): held = far without a body, far = held + far with a body, nobody = no Sim and not ours; the others by
+        // the first reason they keep a body. npc = held + nobody + the why counts. twice = descriptions with two Sims in the world.
+        static string UhCensus()
+        {
+            if (sFs == null) return "clouded-desim: far census none (no far driver)";
+            Dictionary<ulong, int> bodies = new Dictionary<ulong, int>();
+            int twice = 0, npc = 0, hh = 0, held = 0, far = 0, nobody = 0;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                if (s == null || s.HasBeenDestroyed || s.SimDescription == null) continue;
+                int n; ulong id = s.SimDescription.SimDescriptionId;
+                bodies.TryGetValue(id, out n);
+                bodies[id] = n + 1;
+                if (n == 1) twice++;
+            }
+            SortedDictionary<string, int> why = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            foreach (Household h in Household.sHouseholdList)
+            {
+                if (h == null || h.LotHome == null || h.IsServiceNpcHousehold || h.IsSpecialHousehold) continue;
+                bool homeNear = !UD.HoldStays(FsDistCm(h.LotHome.EntryPoint()), sFs.C.FarRadiusCm, kFt4GapCm);
+                foreach (SimDescription d in h.AllSimDescriptions)
+                {
+                    if (d == null || d.Household != h || d.IsDead || d.IsEnrolledInBoardingSchool()) continue;
+                    if (IsPlayerDesc(d)) { hh++; continue; }
+                    npc++;
+                    if (sFt4.Has(d.SimDescriptionId)) { held++; far++; continue; }
+                    Sim s = d.CreatedSim;
+                    if (s == null || s.HasBeenDestroyed) { nobody++; continue; }
+                    FM.Rec r = sFs.Find(d.SimDescriptionId);
+                    if (r != null && FarSimShadowCore.Far(r.State)) far++;
+                    int x = LgTakeExcl(s, d), c;
+                    string w = UD.CensusWhy(x, x >= 0 && x < FM.kExclName.Length ? FM.kExclName[x] : "excl" + x, Ft4AgeOk(d), Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s), homeNear);
+                    why.TryGetValue(w, out c);
+                    why[w] = c + 1;
+                }
+            }
+            string l = "clouded-desim: far census npc=" + npc + " held=" + held + " far=" + far + " nobody=" + nobody + " twice=" + twice + " household=" + hh + " why";
+            foreach (KeyValuePair<string, int> w in why) l += " " + w.Key + "=" + w.Value;
+            DiagLine(l);
+            return l;
         }
 
         // harness "cloudedborn farstate": one read-back line
