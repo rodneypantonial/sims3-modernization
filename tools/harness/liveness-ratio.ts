@@ -1,6 +1,9 @@
-// 1. Visible world (docs/handoff/liveness-release-gate-1212.md): is what the household or the camera sees as busy as in vanilla? READ-ONLY.
-//   node tools/harness/liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>]
+// 1. Visible world (docs/handoff/liveness-release-gate-1212.md): would a player notice that the world is emptier than in vanilla? READ-ONLY.
+//   node tools/harness/liveness-ratio.ts --main <job log> [<2nd>] --vanilla <job log> [<2nd>] [--json <file>] [--repro <id>]
 //   (one log per run, live_tour census lines; the places every run must have come from the live_tour step of the repro, default world-liveness-visible-bp)
+// Per place one vanilla run against one of ours: PASS, FAIL, CHECK (one more pair, at most once, then Rodney decides) or HOLLOW; limits: "noticeable" below.
+// Guests at home are INFO. Exit 0 PASS, 1 FAIL, 2 usage, 3 CHECK or HOLLOW.
+// 1b. The same logs with --stats: statistical proof of 90 % of vanilla; needs many runs, not used for the release.
 // Judged: venue, street, guests, near; the live total is shown only. Same places, hours and weekday kind in every run, else "not comparable".
 // Unit = one whole run, built from its place visits (samples 20 s apart show the same Sims). Spread = the larger one of "between runs" and
 // "between visits of the same place", so places that cancel out cannot hide it. Student's t, not the normal 2.49: a spread guessed from 2-5 runs
@@ -69,7 +72,7 @@ export const SIGNS = { venue: 'venue', street: 'street', guests: 'home', near: '
 type Sign = keyof typeof SIGNS;
 const SIGN_NAMES = Object.keys(SIGNS) as Sign[];
 const COUNTS = [...SIGN_NAMES, 'total'] as const;
-export type Sample = { place: string; kind: string; hour: number; day: string } & Record<(typeof COUNTS)[number], number>; // NaN = not measured at this kind of place
+export type Sample = { place: string; kind: string; hour: number; min: number; day: string } & Record<(typeof COUNTS)[number], number>; // NaN = not measured at this kind of place
 export const MAX_DROP = 0.2; // a PASS needs a run set that could show this drop
 export const VANILLA_APART = 0.1;
 export const MIN_HOUR_SAMPLES = 2;
@@ -86,16 +89,22 @@ export function parseSample(line: string): Sample | null {
   const m = CENSUS_RE.exec(line); if (!m) return null;
   const f = Object.fromEntries([...m[1].matchAll(/(?:^| )([a-z]+)=(\S+)/g)].map(x => [x[1], x[2]]));
   if (f.ok !== '1' || !f.cam || !f.place || !f.day) return null; // ok=0: household or camera was not there; no cam: line cut off by a crash
-  const s: Sample = { place: f.place, kind: f.kind, hour: Number(f.hour), day: f.day, venue: Number(f.venue), street: Number(f.street), guests: Number(f.guests), near: Number(f.near), total: Number(f.live) };
-  const need = ['hour', 'total', ...SIGN_NAMES.filter(k => !SIGNS[k] || SIGNS[k] === s.kind)] as const;
+  const s: Sample = { place: f.place, kind: f.kind, hour: Number(f.hour), min: Number(f.min), day: f.day, venue: Number(f.venue), street: Number(f.street), guests: Number(f.guests), near: Number(f.near), total: Number(f.live) };
+  const need = ['hour', 'min', 'total', ...SIGN_NAMES.filter(k => !SIGNS[k] || SIGNS[k] === s.kind)] as const;
   return need.every(k => Number.isFinite(s[k as 'hour'])) ? s : null;
 }
 
 type Visit = { key: string; kind: string } & Record<(typeof COUNTS)[number], number>;
-export type Run = { name: string; visits: Map<string, Visit> };
+export type Run = { name: string; visits: Map<string, Visit>; samples: Sample[] };
 export function readRun(name: string, text: string): Run {
   const by = new Map<string, Sample[]>();
-  for (const l of text.split(/\r?\n/)) { const s = parseSample(l); if (s) by.set(s.place, [...(by.get(s.place) ?? []), s]); }
+  let samples: Sample[] = [];
+  for (const l of text.split(/\r?\n/)) {
+    const s = parseSample(l); if (!s) continue;
+    by.set(s.place, [...(by.get(s.place) ?? []), s]);
+    if (samples.length && s.min < samples.at(-1)!.min) samples = []; // queue.ts appends a rerun on the same date to the same log: the last run counts
+    samples.push(s);
+  }
   const visits = new Map<string, Visit>();
   for (const [place, all] of by) {
     const hours = Map.groupBy(all, s => Math.floor(s.hour));
@@ -107,7 +116,7 @@ export function readRun(name: string, text: string): Run {
     for (const c of COUNTS) v[c] = mean([...hours.values()].map(a => mean(a.map(s => s[c]))));
     visits.set(place, v);
   }
-  return { name, visits };
+  return { name, visits, samples };
 }
 
 const sumSq = (a: number[]) => { const m = mean(a); return a.reduce((s, x) => s + (x - m) ** 2, 0); };
@@ -169,6 +178,78 @@ export function table(j: ReturnType<typeof judgeAll>): string {
     `live total (not judged): main ${f(j.info.liveTotal.main)}, vanilla ${f(j.info.liveTotal.vanilla)}`, j.verdict].join('\n');
 }
 
+// ---- noticeable (default mode) ----
+export const ENOUGH = 0.5; // half the crowd still looks like the same place
+export const TOO_FEW = 1 / 3; // below a third a busy place looks deserted
+export const NEARLY_EMPTY = 0.5; // on average half a Sim: mostly nobody in sight
+export const ALMOST_NOBODY = 1; // vanilla averages below one Sim: too few to compare
+export const EMPTY_EXTRA_MIN = 300; // sim minutes = 5 min real time at normal speed; a tour visit is only 2-4 sim hours, so there this limit cannot trip yet
+export const SEVERAL_GUESTS = 2; // guests at the same time: one visitor can be chance
+export const MAX_RUNS = 2; // one pair, and one more after a CHECK
+export type Place = { place: string; status: 'PASS' | 'FAIL' | 'CHECK' | 'HOLLOW' | 'INFO'; vanilla: number[]; main: number[]; vanillaEmpty: number; mainEmpty: number; why: string };
+
+// longest time without anybody, in sim minutes: from the first empty sample to the next one with somebody (or the last sample)
+export function emptyStretch(a: { min: number; n: number }[]): number {
+  let from: number | null = null, most = 0;
+  for (const { min, n } of a) { if (n === 0) from ??= min; if (from !== null) most = Math.max(most, min - from); if (n > 0) from = null; }
+  return most;
+}
+export function notice(place: Tour[number], main: Run[], van: Run[]): Place {
+  const sign = place.kind === 'home' ? 'guests' : place.kind as 'venue' | 'street';
+  const none = (why: string): Place => ({ place: place.name, status: 'HOLLOW', vanilla: [], main: [], vanillaEmpty: NaN, mainEmpty: NaN, why });
+  if (!main.length || !van.length) return none(`no ${main.length ? 'vanilla' : 'main'} run`);
+  const at = (r: Run) => r.samples.filter(s => s.place === place.name), all = [...main, ...van];
+  const gaps = all.filter(r => !at(r).length).map(r => r.name);
+  if (gaps.length) return none(`no samples in ${gaps.join(', ')}`);
+  if (new Set(all.flatMap(at).map(s => /^(sat|sun)/i.test(s.day))).size > 1) return none('weekend against weekday: rerun the odd job');
+  // a Sim can arrive late: only the hours that every run has are compared
+  const hours = [...new Set(at(all[0]).map(s => Math.floor(s.hour)))].filter(h => all.every(r => at(r).filter(s => Math.floor(s.hour) === h).length >= MIN_HOUR_SAMPLES));
+  if (!hours.length) return none('no hour that every run has');
+  const of = (r: Run) => at(r).filter(s => hours.includes(Math.floor(s.hour))).map(s => ({ min: s.min, n: s[sign] }));
+  const avg = (rs: Run[]) => rs.map(r => mean(of(r).map(s => s.n))), empty = (rs: Run[]) => Math.max(...rs.map(r => emptyStretch(of(r))));
+  const peak = (rs: Run[]) => Math.max(...rs.flatMap(of).map(s => s.n));
+  const o = { place: place.name, vanilla: avg(van), main: avg(main), vanillaEmpty: empty(van), mainEmpty: empty(main) }, v = mean(o.vanilla), m = mean(o.main);
+  const say = (status: Place['status'], why: string): Place => ({ ...o, status, why });
+  const check = (why: string) => say('CHECK', `${why}; ${Math.min(main.length, van.length) < MAX_RUNS ? 'run one more pair' : 'Rodney decides'}`);
+  if (place.kind === 'home') return peak(van) >= SEVERAL_GUESTS && peak(main) === 0 ? check('vanilla had several guests, ours none') : say('INFO', 'guests are rare');
+  if (v < ALMOST_NOBODY) return check('vanilla has almost nobody here');
+  if (m < NEARLY_EMPTY) return say('FAIL', 'empty or nearly empty');
+  if (m < v * TOO_FEW) return say('FAIL', 'below a third of vanilla');
+  if (m < v * ENOUGH) return check('below half of vanilla');
+  if (o.mainEmpty > o.vanillaEmpty + EMPTY_EXTRA_MIN) return check('empty much longer than vanilla');
+  return say('PASS', 'Sims in sight');
+}
+export function noticeAll(tour: Tour, main: Run[], van: Run[]) {
+  const places = tour.map(p => notice(p, main, van)), has = (s: Place['status']) => places.some(p => p.status === s);
+  const verdict = has('FAIL') ? 'FAIL' : has('HOLLOW') || !has('PASS') && !has('CHECK') ? 'HOLLOW' : has('CHECK') ? 'CHECK' : 'PASS';
+  return { mode: 'noticeable', verdict, exit: verdict === 'PASS' ? 0 : verdict === 'FAIL' ? 1 : 3, runs: { main: main.map(r => r.name), vanilla: van.map(r => r.name) }, places };
+}
+export function noticeTable(j: ReturnType<typeof noticeAll>): string {
+  const f = (a: number[]) => a.map(x => x.toFixed(1)).join(' / ') || '-', e = (x: number) => Number.isNaN(x) ? '-' : (x / 60).toFixed(1);
+  const line = (c: string[]) => [18, 11, 11, 29].map((w, i) => c[i].padEnd(w)).join(' ') + ' ' + c[4];
+  return [line(['place', 'vanilla', 'ours', 'longest empty (van/ours, min)', 'result']), // real minutes at normal speed
+    ...j.places.map(p => line([p.place, f(p.vanilla), f(p.main), `${e(p.vanillaEmpty)} / ${e(p.mainEmpty)}`, `${p.status}: ${p.why}`])), j.verdict].join('\n');
+}
+
+// mutant: ["noticeable: half lowered", "ENOUGH = 0.5", "ENOUGH = 0.4"]
+// mutant: ["noticeable: third lowered", "TOO_FEW = 1 / 3", "TOO_FEW = 1 / 5"]
+// mutant: ["noticeable: nearly empty passes", "if (m < NEARLY_EMPTY) return", "if (false) return"]
+// mutant: ["noticeable: thin vanilla judged", "if (v < ALMOST_NOBODY) return", "if (false) return"]
+// mutant: ["noticeable: empty stretch ignored", "if (o.mainEmpty > o.vanillaEmpty + EMPTY_EXTRA_MIN) return", "if (false) return"]
+// mutant: ["noticeable: empty stretch of vanilla ignored", "o.vanillaEmpty + EMPTY_EXTRA_MIN", "EMPTY_EXTRA_MIN"]
+// mutant: ["noticeable: stretch never ends", "if (n > 0) from = null;", ""]
+// mutant: ["noticeable: missing place passes", "if (gaps.length) return none", "if (false) return none"]
+// mutant: ["noticeable: weekend compared", ".size > 1) return none", ".size > 2) return none"]
+// mutant: ["noticeable: hours of one run counted", "hours.includes(Math.floor(s.hour))", "true"]
+// mutant: ["noticeable: no guests is fine", "peak(main) === 0 ? check", "false ? check"]
+// mutant: ["noticeable: one guest is several", "SEVERAL_GUESTS = 2", "SEVERAL_GUESTS = 1"]
+// mutant: ["noticeable: third pair asked", "< MAX_RUNS ?", "<= MAX_RUNS ?"]
+// mutant: ["noticeable: more than two pairs taken", "some(k => arm[k].length > MAX_RUNS)", "some(k => false)"]
+// mutant: ["noticeable: FAIL hidden", "has('FAIL') ? 'FAIL' : ", ""]
+// mutant: ["noticeable: HOLLOW hidden", "has('HOLLOW') || ", ""]
+// mutant: ["noticeable: home alone passes", " || !has('PASS') && !has('CHECK')", ""]
+// mutant: ["noticeable: CHECK exits 0", "verdict === 'FAIL' ? 1 : 3", "verdict === 'FAIL' ? 1 : 0"]
+// mutant: ["noticeable: first run of an appended log counted", "s.min < samples.at(-1)!.min", "false"]
 // mutant: ["limit 90 % lowered", "export const MIN_RATIO = 0.9;", "export const MIN_RATIO = 0.6;"]
 // mutant: ["PASS without enough power", "canShow <= MAX_DROP && nm > 1", "nm > 1"]
 // mutant: ["PASS with one vanilla run", "nm > 1 && nv > 1", "nm > 1"]
@@ -194,7 +275,7 @@ export function table(j: ReturnType<typeof judgeAll>): string {
 const TOUR: Tour = [{ name: 'street', kind: 'street' }, { name: 'venue-a', kind: 'venue' }, { name: 'home', kind: 'home' }, { name: 'venue-b', kind: 'venue' }];
 type Fake = { venueB?: number; street?: number; day?: string; start?: number; skip?: string; total?: number; extra?: string };
 const OK = { place: 'street', kind: 'street', hour: 10.5, day: 'Monday', venue: '-', street: 3, guests: '-', near: 4, live: 80 };
-const L = (o: object) => 'livesample: ' + Object.entries({ ok: 1, why: '-', ...OK, ...o, errors: 0, cam: '600,1550' }).map(([k, v]) => `${k}=${v}`).join(' ');
+const L = (o: object) => 'livesample: ' + Object.entries({ ok: 1, why: '-', min: Math.round(('hour' in o ? Number(o.hour) : OK.hour) * 60), ...OK, ...o, errors: 0, cam: '600,1550' }).map(([k, v]) => `${k}=${v}`).join(' ');
 // a made-up run: venue-a and venue-b, street and home, 2 hours each, 3 samples an hour
 function fake(name: string, n: number, o: Fake = {}): Run {
   const out = ['2026-12-12T12:00:00Z some other line'];
@@ -211,7 +292,7 @@ function selfCheckVisible() {
   const van = [fake('v1', 10), fake('v2', 10.2)];
   // the census line: match, no match, not counted, cut off
   const real = 'livesample: place=venue-a-park kind=venue ok=1 why=- day=Monday hour=12.35 min=741 speed=Normal venue=7 street=- near=9 guests=- arrivals=- live=83 hidden=12 animals=1 errors=0 type=kBigPark lot=0xF5900033BA9E8C60 sel=0xF5900033BA9E8C60 cam=600,1550';
-  assert.deepEqual(parseSample('12:00:00 ' + real + ' later=1'), { place: 'venue-a-park', kind: 'venue', hour: 12.35, day: 'Monday', venue: 7, street: NaN, guests: NaN, near: 9, total: 83 });
+  assert.deepEqual(parseSample('12:00:00 ' + real + ' later=1'), { place: 'venue-a-park', kind: 'venue', hour: 12.35, min: 741, day: 'Monday', venue: 7, street: NaN, guests: NaN, near: 9, total: 83 });
   for (const s of ['livetour: place=home kind=home samples=9 ok=8', 'livesamples: ' + real.slice(12), real.replace('ok=1', 'ok=0'), real.replace('venue=7', 'venue=-'), real.replace('near=9', 'near=-'), real.slice(0, real.indexOf('3 hidden'))]) assert.equal(parseSample(s), null, s);
   // equal; 10 % drop (the limit itself); 30 % drop; in between: no clear answer, and the step says how many pairs
   const eq = judgeAll(TOUR, [fake('m1', 10.2), fake('m2', 10)], van);
@@ -265,8 +346,55 @@ function selfCheckVisible() {
   assert.match(table(bad), /venue +FAIL .*do not release/);
 }
 
+// default mode: a made-up run from one list of counts per place, a sample every 20 sim minutes from hour 10 (venue: 14, home: 23)
+function selfCheckNotice() {
+  const tour = TOUR.slice(0, 3);
+  const run = (name: string, street: number[], venue: number[], home: number[] = [0, 0, 0], o: { day?: string; late?: number } = {}) => readRun(name, ([['street', 'street', street, 10], ['venue-a', 'venue', venue, 14], ['home', 'guests', home, 23]] as const)
+    .flatMap(([place, sign, ns, h]) => ns.map((n, i) => L({ place, kind: place.split('-')[0], hour: h + (o.late ?? 0) + i / 3, day: o.day ?? 'Tuesday', [sign]: n }))).join('\n'));
+  const k = (n: number, len = 6) => Array<number>(len).fill(n), van = run('v1', k(6), k(9));
+  const st = (m: Run[], v = [van]) => { const j = noticeAll(tour, m, v); return [...j.places.map(p => p.status), j.verdict, j.exit].join(' '); };
+  // PASS: equal, exactly half
+  assert.equal(st([run('m', k(6), k(9))]), 'PASS PASS INFO PASS 0');
+  assert.equal(st([run('m', k(3), [4, 5, 4, 5, 4, 5])]), 'PASS PASS INFO PASS 0');
+  // FAIL: empty, nearly empty (0.33 of 1.2: not below a third), below a third; one bad place fails the whole verdict
+  assert.equal(st([run('m', k(0), k(9))]), 'FAIL PASS INFO FAIL 1');
+  assert.equal(st([run('m', [1, 0, 1, 0, 0, 0, 1, 0], k(9))], [run('v', [1, 1, 1, 1, 1, 1, 1, 1], k(9))]), 'FAIL PASS INFO FAIL 1');
+  assert.equal(st([run('m', k(6), [2, 3, 3, 3, 3, 3])]), 'PASS FAIL INFO FAIL 1');
+  // CHECK: exactly a third, between a third and half, vanilla itself almost empty (also when ours has nobody or more)
+  assert.equal(st([run('m', k(2), [4, 4, 4, 4, 5, 4])]), 'CHECK CHECK INFO CHECK 3');
+  for (const n of [0, 4]) assert.equal(st([run('m', k(n), k(9))], [run('v', [1, 0, 1, 0, 1, 0], k(9))]), 'CHECK PASS INFO CHECK 3');
+  // empty stretch: 320 sim minutes against none is too long, 300 is the limit, vanilla's own stretch is allowed on top
+  const gap = (zeros: number, n = 12) => [...k(0, zeros), ...k(n, 24 - zeros)], long = run('v', k(6), k(6, 24));
+  assert.equal(emptyStretch([0, 0, 1, 0, 0, 0].map((n, i) => ({ min: i * 20, n }))), 40); assert.equal(emptyStretch([{ min: 5, n: 1 }]), 0);
+  assert.equal(st([run('m', k(6), gap(15))], [long]), 'PASS PASS INFO PASS 0');
+  assert.equal(st([run('m', k(6), gap(16))], [long]), 'PASS CHECK INFO CHECK 3');
+  assert.equal(st([run('m', k(6), gap(16))], [run('v', k(6), gap(1, 6))]), 'PASS PASS INFO PASS 0');
+  // guests: information, unless vanilla had several at once and ours none
+  assert.equal(st([run('m', k(6), k(9), [0, 0, 0])], [run('v', k(6), k(9), [0, 1, 1])]), 'PASS PASS INFO PASS 0');
+  assert.equal(st([run('m', k(6), k(9), [0, 0, 0])], [run('v', k(6), k(9), [0, 2, 1])]), 'PASS PASS CHECK CHECK 3');
+  assert.equal(st([run('m', k(6), k(9), [0, 1, 0])], [run('v', k(6), k(9), [0, 3, 3])]), 'PASS PASS INFO PASS 0');
+  // HOLLOW: no run, a place missing (named), other kind of day, no shared hour, only guests measured
+  assert.equal(st([]), 'HOLLOW HOLLOW HOLLOW HOLLOW 3'); assert.equal(st([van], []), 'HOLLOW HOLLOW HOLLOW HOLLOW 3');
+  assert.equal(st([run('m', k(6), [])]), 'PASS HOLLOW INFO HOLLOW 3'); assert.match(notice(tour[1], [run('m', k(6), [])], [van]).why, /no samples in m$/);
+  assert.equal(st([run('m', k(6), k(9), k(0), { day: 'Saturday' })]), 'HOLLOW HOLLOW HOLLOW HOLLOW 3');
+  assert.equal(st([run('m', k(6), k(9), k(0), { late: 2 })]), 'HOLLOW HOLLOW HOLLOW HOLLOW 3');
+  assert.equal(noticeAll([tour[2]], [van], [van]).verdict, 'HOLLOW');
+  // a late arrival: only the shared second hour counts, not the empty first hour of vanilla
+  assert.deepEqual(notice(tour[0], [run('m', k(6, 3), k(9), k(0), { late: 1 })], [run('v', [0, 0, 0, 6, 6, 6], k(9))]).vanilla, [6]);
+  // a rerun appended to the same log: only the last run counts
+  const lines = (n: number) => k(n).map((x, i) => L({ place: 'street', kind: 'street', hour: 10 + i / 3, street: x })).join('\n');
+  assert.deepEqual(readRun('m', lines(9) + '\n' + lines(1)).samples.map(s => s.street), k(1));
+  // second pair: the averages are pooled, both numbers are shown, and an open case goes to Rodney instead of a third pair
+  const low = run('m1', k(2), k(9));
+  assert.match(notice(tour[0], [low], [van]).why, /run one more pair$/);
+  assert.equal(st([low, run('m2', k(6), k(9))], [van, van]), 'PASS PASS INFO PASS 0');
+  const two = noticeAll(tour, [low, run('m2', k(3), k(9))], [van, van]);
+  assert.equal(two.verdict, 'CHECK'); assert.match(noticeTable(two), /street +6\.0 \/ 6\.0 +2\.0 \/ 3\.0 +0\.0 \/ 0\.0 +CHECK: below half of vanilla; Rodney decides\n/);
+}
+
 function selfCheck() {
   selfCheckVisible();
+  selfCheckNotice();
   const end = (n: number, st: number) => `ts3fixes: livecensus end: days 2.00 samples 3 near ${n} nearPeak 6 street ${st} streetPeak 3 arrivals 5 arrivalsPerDay 2.50 visitStarts 1 visitsPerDay 0.50 venue 6.00 venueSamples 2 actors 32.00 farHeld 6.00 errors 0`;
   const hour = 'ts3fixes: livecensus hour: days 0.04 samples 1 near 9.00 street 9.00 arrivalsPerDay 9.00';
   // regex cases: LINE_RE matches hour/end (with or without prefix), not the "on" banner or other lines; ARM_RE picks the arm
@@ -307,6 +435,9 @@ function selfCheck() {
     // visible mode: logs in, JSON out, exit 3 without census lines; --json without a file is a usage error
     const o = join(d, 'o.json'), x = join(d, 'other.txt');
     assert.equal(main(['--main', x, '--vanilla', x, '--json', o]), 3);
+    assert.equal(JSON.parse(readFileSync(o, 'utf8')).places[0].status, 'HOLLOW');
+    assert.equal(main(['--main', x, x, x, '--vanilla', x]), 2); assert.equal(main(['--stats', '--main', x, x, x, '--vanilla', x]), 3);
+    assert.equal(main(['--stats', '--main', x, '--vanilla', x, '--json', o]), 3);
     assert.equal(JSON.parse(readFileSync(o, 'utf8')).signs[0].status, 'HOLLOW');
     assert.equal(main(['--main', x, '--vanilla', x, '--json']), 2);
     assert.match(JSON.parse(readFileSync(o, 'utf8')).signs[2].why, /every run: home/);
@@ -317,9 +448,11 @@ function selfCheck() {
 }
 
 function mainVisible(argv: string[]): number {
+  const stats = argv.includes('--stats'); argv = argv.filter(a => a !== '--stats');
   const arm: Record<string, string[]> = { '--main': [], '--vanilla': [], '--json': [], '--repro': [] };
   let cur = ''; for (const a of argv) if (a in arm) cur = a; else if (cur) arm[cur].push(a);
-  if (['--json', '--repro'].some(k => argv.includes(k) && arm[k].length !== 1)) { console.log('usage: --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>]'); return 2; }
+  if (['--json', '--repro'].some(k => argv.includes(k) && arm[k].length !== 1)) { console.log('usage: --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>] [--stats]'); return 2; }
+  if (!stats && ['--main', '--vanilla'].some(k => arm[k].length > MAX_RUNS)) { console.log(`at most ${MAX_RUNS} runs per arm: after the second pair Rodney decides (more runs: --stats)`); return 2; }
   const id = arm['--repro'][0] ?? 'world-liveness-visible-bp';
   const repro = JSON.parse(readFileSync(join(import.meta.dirname, 'repros.json'), 'utf8')).find((r: any) => r.id === id);
   const tour: Tour | undefined = repro?.steps.find((s: any) => s.cmd === 'live_tour')?.args.places;
@@ -327,20 +460,21 @@ function mainVisible(argv: string[]): number {
   const lost = [...arm['--main'], ...arm['--vanilla']].filter(p => !existsSync(p));
   if (lost.length) { console.log('missing log: ' + lost.join(', ')); return 2; } // a crash would exit 1, which means FAIL
   const runs = (ps: string[]) => ps.map(p => readRun(basename(p), readFileSync(p, 'utf8')));
-  const j = judgeAll(tour, runs(arm['--main']), runs(arm['--vanilla']));
-  console.log(table(j));
+  const m = runs(arm['--main']), v = runs(arm['--vanilla']);
+  const j = stats ? judgeAll(tour, m, v) : noticeAll(tour, m, v);
+  console.log('signs' in j ? table(j) : noticeTable(j));
   if (arm['--json'][0]) writeFileSync(arm['--json'][0], JSON.stringify(j, null, 2) + '\n');
   return j.exit;
 }
 
 function main(argv: string[]): number {
-  if (argv[0]?.match(/^--(main|vanilla|json|repro)$/)) return mainVisible(argv);
+  if (argv[0]?.match(/^--(main|vanilla|json|repro|stats)$/)) return mainVisible(argv);
   let mode: 'on' | 'off' | 'dir' | null = null; const on: string[] = [], off: string[] = [];
   for (const a of argv) {
     if (a === '--on') mode = 'on'; else if (a === '--off') mode = 'off'; else if (a === '--dir') mode = 'dir';
     else if (mode === 'on') on.push(a); else if (mode === 'off') off.push(a);
     else if (mode === 'dir') for (const f of expand(a)) { const m = ARM_RE.exec(f.split(/[\\/]/).pop()!); if (m) (m[1].toLowerCase() === 'on' ? on : off).push(f); }
-    else { console.log('usage: liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>] | --on <log|dir>... --off <log|dir>... | --dir <dir> | --self-check'); return 2; }
+    else { console.log('usage: liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>] [--stats] | --on <log|dir>... --off <log|dir>... | --dir <dir> | --self-check'); return 2; }
   }
   const r = report(load(on), load(off));
   console.log(r.text);

@@ -1,4 +1,23 @@
-# Handoff: liveness release gate (2026-12-12). Visible-world version designed, nothing of it built; no number from a game run exists
+# Handoff: liveness release gate (2026-12-12). Tool and queues are built, not yet run in the game; no number from a game run exists
+
+## CURRENT RULE (Rodney, 2026-12-12, late evening): would a player notice that the world is emptier?
+"11 to 14h is too much. Since it can vary, we just need at least some sims visible that players don't notice it." This replaces the proof of 90 % of vanilla:
+the limits, pairs and seven-job queue in the sections below are history (the statistics stay available as `liveness-ratio.ts --stats`, not used for the release).
+Per world one vanilla run against one run of ours (clouding plus far-Sim), judged per place by `tools/harness/liveness-ratio.ts`:
+| Result | When |
+|---|---|
+| PASS | our average is at least half of vanilla's, and the longest empty stretch is at most vanilla's plus 5 min real time |
+| FAIL | vanilla has Sims there and ours is empty or nearly empty (average below 0.5), or below a third of vanilla's average |
+| CHECK | between these, or vanilla itself averages below 1 Sim: one more pair, at most once; the averages are pooled, both numbers shown, and if it is still open Rodney decides |
+| HOLLOW | a run or a place without samples, weekend against weekday, or no hour that every run has |
+- Guests at home are information only, unless vanilla had 2 or more at once and ours none (CHECK).
+- World: FAIL before HOLLOW before CHECK before PASS. Exit 0 PASS, 1 FAIL, 2 usage, 3 CHECK or HOLLOW. Only hours that every run has are compared.
+- The 5 min are 300 sim minutes at normal speed. A tour visit is 2-4 sim hours (2-4 min), so this limit cannot trip with today's tour; a place that is
+  empty for most of a visit is caught by the averages, and the table shows the stretch. To make it work: lower `EMPTY_EXTRA_MIN`, for example to 60.
+- Order: `liveness-visible-1212-smoke.json` (10 min), then `liveness-visible-1212.json` (Bridgeport and Sunset Valley, vanilla and main each, 4 x 25 min): 110 min [estimate].
+- `liveness-visible-1212-more.json` only after a FAIL or CHECK, with `--only`: `van-2` and `main-2` = the second pair of that world; `fo`, `hk`, `sw` = far-Sim off, homes kept, other switches only.
+- The verdict commands are in the note of the queue. Sunset Valley needs `--repro world-liveness-visible-sv`.
+- Before arming: replace `PLACEHOLDER-1212d` and build the `-main` variant; the other three variants only when the second queue is needed.
 
 Old queue `tools/harness/queues/liveness-release-gate-1212.json` (superseded); facts in docs/1002. No liveness number from a game run exists.
 
@@ -142,10 +161,10 @@ Estimate 1-2 h, then one smoke job.
 ## Items for clouding-1219.json (format of bugfix/triage-states-1212)
 Replace the "missing" entry of the liveness jobs by this item once the queue exists; `build` stays null (open, so --expect fails) until the pins are fixed:
 ```json
-{ "queue": "liveness-visible-1212", "jobs": ["lvv-bp-van-1", "lvv-bp-main-1", "lvv-bp-van-2", "lvv-bp-main-2", "lvv-bp-fo-1", "lvv-bp-hk-1", "lvv-bp-sw-1"], "build": null }
+{ "queue": "liveness-visible-1212", "jobs": ["lvv-bp-van", "lvv-bp-main", "lvv-sv-van", "lvv-sv-main"], "build": null }
 ```
 - A vanilla job has no asi or ts3fixes to match, so `--expect` can never call it met as it is now: that needs a rule there or its own item with a waiver.
-- A job PASS only means that the run measured something. The ratio verdict is a separate command: keep "liveness-ratio.ts PASS on the four jobs" in `missing` until it is read.
+- A job PASS only means that the run measured something. The ratio verdict is a separate command: keep "liveness-ratio.ts PASS for Bridgeport and for Sunset Valley, or Rodney's decision after a CHECK" in `missing` until it is read.
 - The stub return is judged by its own queue (bugfix/desim-return-1212), not here.
 
 ## Build session 1 (2026-12-12, evening): NO CODE YET, only places, hours and API facts. Stopped on the context limit
@@ -220,13 +239,13 @@ livetour: place=venue-a-park kind=venue samples=9 ok=8 bad=household:1 hours=12:
 4. Queue and a 10-minute smoke (one job with, one without our mod; each: one venue hour and one street hour, sum of `venue` and `street` above 0). 5. `--expect` for a vanilla job: verdict.ts on bugfix/triage-states-1212 was not read, so the needed change is still only the rule named above.
 
 ## Ratio tool, queue and smoke (branch `feature/liveness-ratio-1212`, 2026-12-12)
-Written, not run: the hold of gate 1212c was set, so only `node --check` ran. Open: `node tools/harness/liveness-ratio.ts --self-check`, its mutant markers, and a dry run of both queues.
-- `tools/harness/liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>]`: one log per run. The places come from the `live_tour` step of the repro (default `world-liveness-visible-bp`); one that is missing, also in every run, makes its signs hollow and is named. Exit 0 PASS, 1 FAIL, 2 usage or missing log, 3 not proven. The old `--on` / `--off` mode is unchanged.
+Replaced by "CURRENT RULE" at the top; this section describes `--stats`. Open: a dry run of the three queues.
+- `tools/harness/liveness-ratio.ts --stats --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>]`: one log per run. The places come from the `live_tour` step of the repro (default `world-liveness-visible-bp`); one that is missing, also in every run, makes its signs hollow and is named. Exit 0 PASS, 1 FAIL, 2 usage or missing log, 3 not proven. The old `--on` / `--off` mode is unchanged.
 - Order of the rules per sign: hollow, not comparable, inconclusive (exactly two vanilla runs, over 10 % apart), FAIL, PASS, "can only show". Inconclusive wins over FAIL, because then vanilla itself is not known.
 - The factor 2.49 above is right only for many runs. With 2 runs per arm the tool uses Student's t (2.92 + 1.06 = 3.98), so four jobs can PASS only when the runs of one arm differ by about 5 % (standard deviation);
   with 20 % spread it takes 14 pairs [calculated].
 - Decided 2026-12-12: the 10 % rule holds only for exactly two vanilla runs. From three on their spread is already in the range, so the range alone decides; the largest distance is shown (`van apart`).
 - All runs must have the same hours and weekday kind. One run on a weekend makes every sign "not comparable"; leave that log out or rerun it.
-- `liveness-visible-1212-smoke.json` first (one job without our mod, about 10 min [estimate], repro `world-liveness-visible-smoke-bp`), then `liveness-visible-1212.json` (van, main, van, main, fo, hk, sw).
-- Before arming: replace `PLACEHOLDER-1212d`; build four ts3fixes variants (`-main`, `-faroff`, `-homeskept`, `-others`); check on the real build that `settings on:` lists `kCloudedHomesKeepOccupied` and that
+- `liveness-visible-1212-smoke.json` first (one job without our mod, about 10 min [estimate], repro `world-liveness-visible-smoke-bp`), then `liveness-visible-1212.json` (see the top).
+- Before arming: check on the real build that `settings on:` lists `kCloudedHomesKeepOccupied` and that
   `liveness hour:` appears only with far-Sim on [both inferred from this handoff].
