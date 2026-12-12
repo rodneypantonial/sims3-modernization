@@ -242238,6 +242238,7 @@
         "waitS": 20,
         "note": "the selected Sim ends what he does"
       },
+      { "cmd": "go_here", "args": { "target": "home" }, "waitS": 45, "note": "the selected Sim was asleep in bed at the first run and no path was found from there: walk to open ground on the home lot first" },
       {
         "cmd": "sim_route_to",
         "args": {
