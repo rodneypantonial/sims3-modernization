@@ -55,6 +55,11 @@ export function planLines(p: PlanJob[]): string[] {
   return out;
 }
 // jobs that load a save another job of the queue writes (and that they did not write themselves before): they need that job's result
+// mutant: ["own save before the load counted as a need", " && !writes.has(name(s.args?.file))", ""]
+// mutant: ["a job needs its own save", "k !== i && ", ""]
+// mutant: ["job start save ignored", "j.save && j.save !== 'menu' ?", "false ?"]
+// mutant: ["save extension kept", ".replace(/\\.sims3$/i, '')", ""]
+// mutant: ["save name case matters", ".toLowerCase()", ""]
 export function saveDeps(jobs: any[], repros: Map<string, any>): string[] {
   const name = (s: any) => String(s ?? '').replace(/\.sims3$/i, '').toLowerCase();
   const io = jobs.map(j => {
@@ -68,6 +73,11 @@ export function saveDeps(jobs: any[], repros: Map<string, any>): string[] {
   return io.flatMap((x, i) => [...x.needs].flatMap(n => io.filter((y, k) => k !== i && y.writes.has(n)).map(y => `${x.id} loads ${n} of ${y.id}`)));
 }
 // a stated queue opt-out ("rewind": "off" + rewindReason) stays; independentJobs only when no job needs another job's save
+// mutant: ["opt-out without a reason stays", "o.rewind === 'off' && o.rewindReason", "o.rewind === 'off'"]
+// mutant: ["stated opt-out overwritten", "if (!(o.rewind === 'off' && o.rewindReason))", "if (true)"]
+// mutant: ["grouping not set", "o.rewindGroupBySave = true;", ""]
+// mutant: ["save dependency ignored", "if (saveDeps(o.jobs, repros).length)", "if (false)"]
+// mutant: ["independentJobs beside a queue-level stop", "else if (o.stopQueueOnFail !== true)", "else if (true)"]
 export function withFlags(q: any, repros = new Map<string, any>()): any {
   const o = Array.isArray(q) ? { jobs: q } : { ...q };
   if (!(o.rewind === 'off' && o.rewindReason)) o.rewind = 'auto';
