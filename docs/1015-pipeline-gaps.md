@@ -160,6 +160,8 @@ What was built (gaps 1, 14, N0, N1):
   master/main/release/* branches: §4 says a release head needs a fresh stamp, and the merge to master is the last step before a
   release cut, so it keeps requiring a full `--timing` run. A fold branch gated against master is the merge to master.
 
+Measured once (12-12) [verified]: a one-line docs edit on top of a stamped tree (fixture base stamp, the master stamp copied and deleted after): `--carry` reran 260 of 610 scripts (192 PASS, 5 SKIP, 35 TIMING deferred), carried 298, 120 s against about 17 min for a full run; the stamp had `carriedFrom`, `carryDepth 1`, `pass 490`, `partial false`. Many checks name `docs` as a bare top-level dir, so a docs change still reruns about 40%. Mutants: selftest-lock.ts 18 killed (6 new), gate-check.ts 4 killed (2 new), selftest-all.ts 4 killed, 0 survived; selftest-cache.ts keeps its inline MUTANTS.
+
 Use: after a docs-only or handoff commit on a stamped tree, or a lane on a stamped fold head, run `--carry` instead of the
 full run. The full run stays the rule for the merge to master.
 
