@@ -138,7 +138,8 @@ static class HhTest
         Eq(false, CloudedCore.SaveRetry(1, false, CloudedCore.kSaveRetryMs), "save retry: ceiling reached: stops");
         Eq(true, CloudedCore.SaveRefuse(1, false), "save retry failed: save refused");
         Eq(false, CloudedCore.SaveRetry(-1, false, 0), "save retry: unknown count: no retry (refused)");
-        Eq(false, CloudedCore.SaveRetry(1, true, 0), "save retry: travel save unchanged (no retry)");
+        Eq(true, CloudedCore.SaveRetry(1, true, CloudedCore.kSaveRetryTravelMs - 1), "save retry: travel retries, longer");
+        Eq(false, CloudedCore.SaveRetry(1, true, CloudedCore.kSaveRetryTravelMs), "save retry: travel ceiling");
         Eq(false, CloudedCore.SaveRefuse(1, true), "save retry: travel save goes through");
         // ---- docs/370 §187 second mark pass (CloudedCore.SecondHomeGate / SecondRowGate / SameRead / SecondPassDue) ----
         int N = CloudedCore.kNo, Y = CloudedCore.kYes, U = CloudedCore.kUnknown;

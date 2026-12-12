@@ -1,6 +1,6 @@
 # Save writes a lot empty while it is only our page (2026-12-12)
 
-Status: cause read in the source and in the log of one run; fix NOT built. This branch (`bugfix/save-paged-empty-1212`, from `merge/integration-1212d` a51a05941) holds this handoff and the harness rule only.
+Status: cause read in the source and in the log of one run; fix WIP (compiles, not run, gate not done; see the last section). This branch (`bugfix/save-paged-empty-1212`, from `merge/integration-1212d` a51a05941) holds this handoff and the harness rule only.
 
 ## Sequence (job sv-core-saveload, ts3native 0.36.348-int1212c, 2026-12-12 22:45-23:00 PHT; ts3native.log line numbers)
 
@@ -46,3 +46,25 @@ There was no global list of forbidden lines, only `logForbid` per job. New: `NEV
 | v0.3.5 candidate | no tag, release, branch or registered build found | not checkable |
 
 Public `main` (565f378b1) has the clouding switches off in source. Not checked: v0.2.12 and older and the two test pre-releases of 2026-11-18 (all older than the clouding code of 2026-12-04), CI artifacts, and kits sent outside GitHub.
+
+## Fix state (WIP, 2026-12-12, stopped at the context cap)
+
+The 1 s wait protects EA's deferred script destroy: native ids free at once, the script handle is queued and emptied only by the script tick (`0xD80BC0`), so frames end it, not wall time. A bind before that makes the loader destroy the new objects and still return success [verified in the disassembly by the RE agent; that it caused the 0 of 726: inferred]. Not in docs/51 yet.
+
+Built (`CloudedSaveBarrier.cs`, `CloudedSaveGuardCore.cs`, `CloudedSaveLoad.cs`, `CloudedBorn.cs`, `CloudedCore.cs`):
+- `SgOut`: every row not carried that is deferred, a page, or born (complete mode). Used by the settle, the retry and `CslSaveRefuse`. Carried lots are no longer counted (they were: a carry save would have been refused).
+- `SgRetry`: last step of each pass, with frames; 10 s normal, 30 s travel. A settle pass that throws runs again.
+- `SgRefuse`: live count under the source count right before the write, counter 9333. Household / unknown scope and travel only log.
+- `CbPageIn`: rc -21 with the row kept (0 objects) is a failure now. `EndLoadHook`: no load-now while a hold exists.
+- Harness ops `saveguard-off` (control), `saveguard-fail` (forced refusal), `saveguard-on`; each save logs `save-guard: TEST MODE`. The repro can hold the drop with the existing `recloud-quithold`.
+
+Open, in this order:
+1. Check that the PatchCounters array covers slots 9333-9334.
+2. A partial load (rc -21, some objects) removes the row: only `SgRefuse` catches it. Gate the page-in on every dropped id having no proxy (`Simulator.GetProxy` null).
+3. Outside a script task `Sleep(0)` throws and the retry only burns its 10 s; refuse at once there.
+4. Travel: EA never reads the result, so it cannot be refused. There is no carry path for a page (carry needs the held save reader). If the 30 s retry fails, the lot is written empty and only our page holds it (counter 9334, log line).
+5. No selftest or mutants for `CloudedSaveGuardCore` and the new wiring yet; no repros, queue, dry run or audit; no build registered; selftest-all and gate-check not run.
+6. docs/370 (section 10.2, line 3847, section 86), the code comment at the §86 branch of `RcSavePageInOne`, the fix ledger and docs/index still describe the old rule. `PagedSaveCensus` is now reached only by a travel save.
+7. Class list not done; seen so far: page-in throw, native -7, native-event deferral, flush wait, 0-object load: all covered by `SgOut`. A lot that stays -7 for good now blocks every normal save.
+8. Over 60 logs the finished check read fewer objects than the source in 2 of 2911 page-ins (14/15, 50/52): those saves would be refused once.
+9. `kCloudedSaveComplete` off (default on) still writes born lots empty; decide.
