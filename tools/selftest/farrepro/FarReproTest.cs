@@ -28,6 +28,16 @@ static class FarReproTest
         T(C.PartyOff(false, 0) && !C.PartyOff(false, 1) && !C.PartyOff(true, 0), "party off");
         T(C.PartyOk(true, 2, 0, 0) && !C.PartyOk(true, 0, 0, 0) && !C.PartyOk(true, 2, 1, 0) && !C.PartyOk(false, 2, 0, 0) && !C.PartyOk(true, 2, 0, 1), "party put-back");
 
+        T(C.AwayOff(false, 0, 3, 0) && !C.AwayOff(true, 0, 3, 0) && !C.AwayOff(false, 1, 3, 0) && !C.AwayOff(false, 0, 0, 0) && !C.AwayOff(false, 0, 3, 1), "away off: on, brought, hollow, placeholder-pickable");
+        T(C.AwayOk(true, true, 1, true, true, 0, 0, 0, 0), "away venue / visit");
+        T(!C.AwayOk(false, true, 1, true, true, 0, 0, 0, 0) && !C.AwayOk(true, false, 1, true, true, 0, 0, 0, 0) && !C.AwayOk(true, true, 2, true, true, 0, 0, 0, 0)
+            && !C.AwayOk(true, true, 1, false, true, 0, 0, 0, 0) && !C.AwayOk(true, true, 1, true, false, 0, 0, 0, 0) && !C.AwayOk(true, true, 1, true, true, 1, 0, 0, 0)
+            && !C.AwayOk(true, true, 1, true, true, 0, 1, 0, 0) && !C.AwayOk(true, true, 1, true, true, 0, 0, 1, 0) && !C.AwayOk(true, true, 1, true, true, 0, 0, 0, 1),
+            "away: off, no body, two bodies, not arrived, home in, paged, failed, player, household held");
+        T(C.AwayHostOk(true, true, 1, true, 1, 0, 0, 0, 0), "away host");
+        T(!C.AwayHostOk(true, true, 1, false, 1, 0, 0, 0, 0) && !C.AwayHostOk(true, true, 1, true, 0, 0, 0, 0, 0) && !C.AwayHostOk(true, true, 1, true, 1, 1, 0, 0, 0)
+            && !C.AwayHostOk(true, true, 2, true, 1, 0, 0, 0, 0) && !C.AwayHostOk(true, true, 1, true, 1, 0, 0, 1, 0) && !C.AwayHostOk(true, true, 1, true, 1, 0, 0, 0, 1),
+            "away host: no party, not made by us, paged, two bodies, player, household held");
         T(C.CrowdOk(true, 1, 3, 0, 0, 0), "crowd");
         T(!C.CrowdOk(true, 1, 3, 0, 1, 0) && !C.CrowdOk(true, 1, 3, 1, 0, 0) && !C.CrowdOk(true, 1, 0, 0, 0, 0) && !C.CrowdOk(true, 0, 3, 0, 0, 0) && !C.CrowdOk(false, 1, 3, 0, 0, 0), "crowd: player, error, nobody, no event, off");
 

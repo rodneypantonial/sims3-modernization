@@ -187,6 +187,43 @@ static class LivenessTest
         for (int i = 0; order && i < LivenessCore.kK; i++) order = w[2 * i] == LivenessCore.kName[i] && w[2 * i + 1] == c.K[i].ToString();
         Eq("line order", true, order);
 
+        // farsimaway (return-table F2): who may be brought, where, how often
+        Eq("away may", true, LivenessCore.AwayMay(true, false, false, false, true, true, false));
+        Eq("away switch off", false, LivenessCore.AwayMay(false, false, false, false, true, true, false));
+        Eq("away held (pause, save)", false, LivenessCore.AwayMay(true, true, false, false, true, true, false));
+        Eq("away household / unknown scope", false, LivenessCore.AwayMay(true, false, true, false, true, true, false));
+        Eq("away has a body", false, LivenessCore.AwayMay(true, false, false, true, true, true, false));
+        Eq("away placeholder record", false, LivenessCore.AwayMay(true, false, false, false, false, true, false));
+        Eq("away crowd rule refuses", false, LivenessCore.AwayMay(true, false, false, false, true, false, false));
+        Eq("away already on its way", false, LivenessCore.AwayMay(true, false, false, false, true, true, true));
+        Eq("away make", true, LivenessCore.AwayMake(true, true, true, true));
+        Eq("away make refused", false, LivenessCore.AwayMake(false, true, true, true));
+        Eq("away make no spot", false, LivenessCore.AwayMake(true, false, true, true));
+        Eq("away make in view", false, LivenessCore.AwayMake(true, true, false, true));
+        Eq("away make no budget", false, LivenessCore.AwayMake(true, true, true, false));
+        LivenessCore a = new LivenessCore();
+        Eq("away first list", true, a.AwayDue(5000000));
+        Eq("away same second", false, a.AwayDue(5999999));
+        Eq("away same second free", false, a.AwayFree(5999999));
+        Eq("away next second", true, a.AwayFree(6000000));
+        Eq("away free does not stamp", true, a.AwayDue(6000000));
+        Eq("away stamped", false, a.AwayDue(6500000));
+        a.Clear();
+        Eq("away clear", true, a.AwayDue(6500001));
+        Eq("away hosts 0", true, LivenessCore.AwayHostMore(0));
+        Eq("away hosts 1", true, LivenessCore.AwayHostMore(LivenessCore.kAwayHosts - 1));
+        Eq("away hosts cap", false, LivenessCore.AwayHostMore(LivenessCore.kAwayHosts));
+        List<LivenessCore.Cand> ao = new List<LivenessCore.Cand>();
+        ao.Add(new LivenessCore.Cand(1, LivenessCore.CT3, 1));
+        ao.Add(new LivenessCore.Cand(2, LivenessCore.CAway, 900));
+        ao.Add(new LivenessCore.Cand(3, LivenessCore.CT4, 950));
+        ao = LivenessCore.Order(ao);
+        Eq("away after T4, before parked", true, ao[0].Id == 3 && ao[1].Id == 2 && ao[2].Id == 1);
+        a.A[LivenessCore.AVenue] = 2; a.A[LivenessCore.APaged] = 1; a.K[LivenessCore.Player] = 3;
+        Eq("away line", "liveaway: state on=1 lists=0 venue=2 visit=0 host=0 nospot=0 failed=0 paged=1 player=3", a.AwayLine(true));
+        Eq("away names", LivenessCore.kA, LivenessCore.kAName.Length);
+        Eq("away name of a bring", true, LivenessCore.kAName[LivenessCore.AVenue] == "venue" && LivenessCore.kAName[LivenessCore.AVisit] == "visit" && LivenessCore.kAName[LivenessCore.AHost] == "host");
+
         Console.WriteLine(sFail == 0 ? "liveness selftest: PASS" : "liveness selftest: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
     }

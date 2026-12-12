@@ -51,9 +51,7 @@ FarReproChecks.cs, FarReproCore.cs, ts3agent PatchHandlers.cs (name list), build
 
 ## Left, in order
 1. DONE: ts3fixes compiles for both. Still to build: ts3agent (name list only), and register the builds in builds.json.
-2. Selftest cases: `tools/selftest/liveness/LivenessTest.cs` (AwayMay, AwayMake, AwayDue pace, AwayHostMore, order with CAway,
-   AwayLine), `tools/selftest/farrepro/FarReproTest.cs` (AwayOff, AwayOk, AwayHostOk); source pins in both run.ts.
-   Then `run-mutants.ts` on LivenessCore.cs and FarReproCore.cs (one at a time on this machine).
+2. DONE (cases and source pins, both PASS; farrepro 42 cases). Left: `run-mutants.ts` on LivenessCore.cs and FarReproCore.cs (one at a time on this machine), not started.
 3. `householdexempt` sweep (sites.json rows for the new sites), `check-live-map.ts --check`, `fix-repro-check.ts`.
 4. Repro `far-away-sv` in repros.json (prefix of `far-eventcrowd-sv` up to `farstate`, Sunday 11:00, off arm, `patches farsimaway`,
    on arm: away-arm, away-venue, poll `LivenessOp away` + `away venue expect fixed`, same for visit, `npcparty-away`, host check,

@@ -23,4 +23,14 @@ assert.ok(lv.includes('if (kLgHostsBack < c.Length) c[kLgHostsBack] += n; if (sL
 const slot = Number(/const int kLgHostsBack = (\d+)/.exec(lv)![1]), mirrorEnd = Number(/const int kLgSlots = (\d+)/.exec(lv)![1]) + 16;
 assert.ok(slot >= mirrorEnd + 12 && slot <= 9231, `put-back slot ${slot} is a spare liveness slot, outside the liveness (16) and livecensus (11 + errors) mirrors and 9308-9323`);
 assert.ok(lv.includes('// live-swaps: LgPartyHook 3'), 'the live check asks for the three party swaps (M1)');
+// return-table F2 (farsimaway): the game side asks the rules, the crowd's list and the hidden spot; no make outside LaBring
+assert.ok(lv.includes('return EcCands(at, EventCrowdCore.SRemoved);'), 'candidates are the festival crowd\'s removed source');
+assert.ok(lv.includes('if (!LaOn() || DrHeld() || !(stamp ? sLg.AwayDue(us) : sLg.AwayFree(us))) return null;'), 'no list with the switch off, in pause or save, or twice a second');
+assert.ok(lv.includes('LivenessCore.AwayMay(LaOn(), DrHeld(), IsPlayerDesc(d), d.CreatedSim != null,'), 'scope and body are asked again at the make');
+assert.ok(lv.includes('if (!LivenessCore.AwayMake(may, hasSpot, unseen, budget)) return null;') && lv.includes('bool unseen = may && hasSpot && UfPosUnseen(spot, kUfSimRadiusM);'), 'made only at a hidden spot');
+assert.equal(lv.split('EcMake(').length - 1, 1, 'one make site');
+assert.ok(lv.includes('if (was && !CbOut(home)) sLg.A[LivenessCore.APaged]++;'), 'a home paged in by a make is counted (must be 0)');
+assert.ok(lv.includes('static bool LaOn() { return ShortcutOn("farsimaway") && sFs != null && FsoLive(); }'), 'switch');
+const fx = readFileSync(src('Fixes.cs'), 'utf8'), ins = readFileSync(src('Instantiator.cs'), 'utf8');
+assert.ok(fx.includes('case "farsimaway": return Instantiator.kFarSimAway;') && /public static bool kFarSimAway = false;/.test(ins), 'farsimaway is off by default');
 console.log('liveness: source pins ok');
