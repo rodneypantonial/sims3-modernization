@@ -218,3 +218,15 @@ livetour: place=venue-a-park kind=venue samples=9 ok=8 bad=household:1 hours=12:
 (Points 1 and 2 are written, repros `world-liveness-visible-bp` and `world-liveness-visible-sv`, see "Census line"; open: compile ts3agent, `live-tour.ts --self-check`, mutant markers.)
 1. `live_census` + `live_tour`, then compile (only when the gate of 1212c is closed: at 20:34 local time the hold was set and no job ran). 2. Repros. 3. `liveness-ratio.ts` (today: livecensus lines, OFF 0 passes), self-check, mutant markers.
 4. Queue and a 10-minute smoke (one job with, one without our mod; each: one venue hour and one street hour, sum of `venue` and `street` above 0). 5. `--expect` for a vanilla job: verdict.ts on bugfix/triage-states-1212 was not read, so the needed change is still only the rule named above.
+
+## Ratio tool, queue and smoke (branch `feature/liveness-ratio-1212`, 2026-12-12)
+Written, not run: the hold of gate 1212c was set, so only `node --check` ran. Open: `node tools/harness/liveness-ratio.ts --self-check`, its mutant markers, and a dry run of both queues.
+- `tools/harness/liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>]`: one log per run. Exit 0 PASS, 1 FAIL, 2 usage or missing log, 3 not proven. The old `--on` / `--off` mode is unchanged.
+- Order of the rules per sign: hollow, not comparable, inconclusive (vanilla runs over 10 % apart), FAIL, PASS, "can only show". Inconclusive wins over FAIL, because then vanilla itself is not known.
+- The factor 2.49 above is right only for many runs. With 2 runs per arm the tool uses Student's t (2.92 + 1.06 = 3.98), so four jobs can PASS only when the runs of one arm differ by about 5 % (standard deviation);
+  with 20 % spread it takes 14 pairs [calculated].
+- More vanilla runs make "any two over 10 % apart" more likely, so adding pairs cannot clear an inconclusive result. Decision for Rodney: keep that rule for more than two vanilla runs, or let the spread in the range judge it.
+- All runs must have the same hours and weekday kind. One run on a weekend makes every sign "not comparable"; leave that log out or rerun it.
+- `liveness-visible-1212-smoke.json` first (one job without our mod, about 10 min [estimate], repro `world-liveness-visible-smoke-bp`), then `liveness-visible-1212.json` (van, main, van, main, fo, hk, sw).
+- Before arming: replace `PLACEHOLDER-1212d`; build four ts3fixes variants (`-main`, `-faroff`, `-homeskept`, `-others`); check on the real build that `settings on:` lists `kCloudedHomesKeepOccupied` and that
+  `liveness hour:` appears only with far-Sim on [both inferred from this handoff].
