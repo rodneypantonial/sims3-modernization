@@ -1794,6 +1794,7 @@ namespace Ts3Fixes
             long m0 = CbNowUs();
             ulong id = s.Id;
             uint lo = Lo(id), hi = Hi(id);
+            RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());   // every drop end starts the page-in wait, not only a flush (ip sweep 1208x3: 1 of 22 objects)
             List<ulong> vector = s.Vector;
             List<RcKept> kept = s.Kept;
             bool same = s.Same;
