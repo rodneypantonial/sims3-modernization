@@ -3,7 +3,7 @@
 //                  (12-12: a queue pinned a new set, its version read-back still named the old one; the chain stopped at the first job)
 //   regex-anchor   a `^word` logRequire / logForbid key where no source string starts with word but a logger writes "<tag>: word..."
 //                  (12-12: `^stonepin` against lines that all carry "ts3fixes: "; preflight treats native lines as any-prefix, so it passed)
-//   regex-cases    every logRequire / logForbid / apexLog* / extraAsi key has a regexCases entry (job or queue level) with match + noMatch
+//   regex-cases    (queues not yet started only: 3443 hits on 1244 old queues were noise, 12-12) every logRequire / logForbid / apexLog* / extraAsi key has a regexCases entry (job or queue level) with match + noMatch
 //                  lines (queue.ts parse already refuses this at write; here it is reported with the others, and at register / start)
 //   node tools/harness/audit/regex-freshness.ts --self-check | --mutate
 // Self-contained on purpose (node builtins only): the mutant runner copies this file to a temp dir.
@@ -107,7 +107,7 @@ export function audit(ctx: AuditCtx): Finding[] {
   const builds = buildsOf(ctx.repo, ctx.base);
   const versionOf = (asi: string) => builds.get(asi.split(/[\\/]/).pop()!);
   let lits = cache.get(`lits|${ctx.repo}`); if (!lits) cache.set(`lits|${ctx.repo}`, lits = litsOf(sourceStrings(ctx.repo)));
-  return ctx.queues.flatMap(q => [...versionFindings(q.name, q.json, versionOf), ...anchorFindings(q.name, q.json, lits), ...casesFindings(q.name, q.json)]);
+  return ctx.queues.flatMap(q => [...versionFindings(q.name, q.json, versionOf), ...anchorFindings(q.name, q.json, lits), ...(ctx.started?.(q.name) ? [] : casesFindings(q.name, q.json))]);
 }
 
 // ---- self-check ----
@@ -146,6 +146,9 @@ function selfCheck(): void {
   eq(casesFindings('q', [job({})]), [], 'cases none needed');
   // real shapes: this repo's own queues must be clean of anchor findings that need a source we do not have here (smoke: audit() runs)
   eq(Array.isArray(audit({ moment: 'write', queues: [], repo: join(import.meta.dirname, '..', '..', '..'), base: 'master' })), true, 'audit runs');
+  const bare = { name: 'q', path: 'q.json', json: { jobs: [job({ asi: 'tested', logRequire: { zzqx: 1 } })] } }, root = join(import.meta.dirname, '..', '..', '..');
+  eq(audit({ moment: 'write', queues: [bare], repo: root, base: 'master', started: () => false }).map(f => f.rule), ['regex-cases'], 'cases on a new queue');
+  eq(audit({ moment: 'write', queues: [bare], repo: root, base: 'master', started: () => true }), [], 'cases skipped on a started queue');
   console.log('regex-freshness self-check: PASS');
 }
 
@@ -162,6 +165,7 @@ const MUTANTS: [string, string, string][] = [
   ['cases: queue-level cases ignored', 'const cases = { ...top, ...(j?.regexCases ?? {}) };', 'const cases = { ...(j?.regexCases ?? {}) };'],
   ['cases: empty noMatch accepted', '|| !c.noMatch.length', ''],
   ['cases: apex keys skipped', '...Object.keys(j?.apexLogRequire ?? {}), ...Object.keys(j?.apexLogForbid ?? {}),', ''],
+  ['cases: started queues checked too', '...(ctx.started?.(q.name) ? [] : casesFindings(q.name, q.json))', '...casesFindings(q.name, q.json)'],
   ['cases: extraAsi keys skipped', "...Object.keys(j?.extraAsi?.logRequire ?? {}), ...Object.keys(j?.extraAsi?.logForbid ?? {})]", ']'],
 ];
 function mutate(): void {
