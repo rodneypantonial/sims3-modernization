@@ -9,5 +9,6 @@ export type AuditCtx = {
   queues: AuditQueue[];   // write: the queue files given; start: the chain's queues in order; register: not-started queues pinning the set
   repo: string;           // repo root the queues are read from (absolute)
   base: string;           // base ref (default master) whose docs/data/builds.json a chain runs from
+  started?: (name: string) => boolean; // the queue has a run log or results (repin.ts started()); test-audit.ts run() fills it
 };
 export type Finding = { rule: string; kind: 'violation' | 'proposal'; queue?: string; msg: string };

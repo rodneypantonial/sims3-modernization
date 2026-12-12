@@ -11,13 +11,16 @@
 // in name order; optional `rules` export ({ id, n, moments, source }) feeds --list. Waivers are data: a queue key
 // "auditWaive": { "<rule id or number>": "<reason>" } drops that rule's findings for the queue. No flag skips the audit.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { AuditCtx, AuditQueue, Finding, Moment } from './audit/types.ts';
 
 const HERE = import.meta.dirname, AUDIT = join(HERE, 'audit');
+// run logs and results live in the main checkout's probe-out / docs; a worktree also counts its own
+export const runRoots = (repo: string): string[] => { let main = repo; try { main = dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* not a git tree */ } return [...new Set([resolve(repo), resolve(main)])]; };
 type Plugin = { file: string; audit: (c: AuditCtx) => Finding[]; rules?: { id: string; n: number; moments: string; source: string }[] };
 
 export async function plugins(dir = AUDIT): Promise<Plugin[]> {
@@ -44,6 +47,7 @@ export const exitOf = (fs: Finding[], m: Moment) => fs.some(f => f.kind === 'vio
 
 export async function run(ctx: AuditCtx, ps?: Plugin[]): Promise<Finding[]> {
   ps ??= await plugins();
+  if (!ctx.started) { const { started } = await import('./repin.ts'), roots = runRoots(ctx.repo); ctx = { ...ctx, started: (n: string) => !!started(n, roots) }; }
   const out: Finding[] = [];
   for (const p of ps) {
     try { out.push(...p.audit(ctx)); }
@@ -55,14 +59,14 @@ export async function run(ctx: AuditCtx, ps?: Plugin[]): Promise<Finding[]> {
 
 // not-started queues of this tree that pin a build of <set> or of its lineage (register moment)
 async function registerQueues(repo: string, set: string): Promise<AuditQueue[]> {
-  const { started } = await import('./repin.ts'), { pinsOf, jobsOf, setTag } = await import('./audit/env.ts');
+  const { started } = await import('./repin.ts'), { pinsOf, jobsOf, setTag } = await import('./audit/env.ts'), roots = runRoots(repo);
   const builds = JSON.parse(readFileSync(join(repo, 'docs/data/builds.json'), 'utf8')).builds as any[];
   const lin = new Set(builds.filter(b => setTag(b.name) === set).map(b => b.lineage).filter(Boolean));
   const tags = new Set([set, ...builds.filter(b => lin.has(b.lineage)).map(b => setTag(b.name))]);
   const dir = join(repo, 'tools/harness/queues'), out: AuditQueue[] = [];
   for (const f of readdirSync(dir).filter(f => f.endsWith('.json'))) {
     let q: AuditQueue; try { q = queueOf(join(dir, f)); } catch { continue; }
-    if (jobsOf(q.json).some((j: any) => pinsOf(j).some(p => tags.has(setTag(p)))) && !started(q.name, [repo])) out.push(q);
+    if (jobsOf(q.json).some((j: any) => pinsOf(j).some(p => tags.has(setTag(p)))) && !started(q.name, roots)) out.push(q);
   }
   return out;
 }
