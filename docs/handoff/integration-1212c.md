@@ -50,3 +50,35 @@ Next, after the hold:
 Files for the Lenovo EA build (shared source, no EA addresses touched by §224): CloudedBorn.cs, CloudedCore.cs, CloudedSecondMark.cs, CloudedRecloudKeep.cs, CloudedRecloud.cs, CloudedReentryCore.cs, CloudedSpawnGate.cs, CloudedSpawnGateCheck.cs, CloudedVenues.cs, Instantiator.cs, tools/setup/build-fixes.ts, native clouded.cpp, clouded-sliced.inl, clouded-sliced-ops.inl, clouded-test.h, ts3native.cpp (version line), ReproHandlers.cs. Do not build from this commit for release: it has not been compiled.
 
 Running processes of this agent: none.
+
+## Third agent (2026-12-12): repro-fixes and master merged, nothing compiled or run
+| Commit | What |
+|---|---|
+| 63f6bfcc5 | merge/repro-fixes-1212 @0ffa3269b. repros.json: 1654 repros, 21351 steps, no repro changed on both sides; `clouded-keepset-drop-sv` and `-ctl` kept, `clouded-saveload-sv` is the fixed version now. builds.json 2101 rows. `CloudedRabbitHoleLive.cs` = e04c0a331 (`rhdiff`) |
+| 68f08eb41 | `recloud-rabbithole-sv`: before the second `go_to_work` (index 22 before, 26 now): `rhdiff`, clock to 0:00 and 10:00, `rhsnap` |
+| the merge after it | master @58bc891e3 (harness batch), 5 conflicts, listed in its message |
+
+This replaces "Left" and "Next" above where they say that repro-fixes is not merged. Their builds, targets and smoke list still hold.
+
+Why `rhdiff` runs twice: the skipped shift can promote an NPC, and `rhdiff` compares level and pay [inferred, not seen in a run]. The clock jump
+can also let the workers walk out and page the lot in before the household commute, so that commute may meet a live lot. The step never required a
+clouded one. Tuesday as a work day for Nick Alto is inferred.
+
+Static checks done: JSON and JSONL parse, no conflict markers, TypeScript syntax of the 18 .ts files the master merge touched, and the find text of
+their `// mutant:` lines occurs as often as before the merge.
+
+### Build agent, in this order (first `node tools/harness/track.ts status`: no job, no hold of another agent)
+1. Compile at low priority: native `native/ts3native/build.cmd <out>`, `tools/setup/build-fixes.ts` (`TS3_BUILD_DIR`, `--tag`), ts3agent
+   (`node tools/harness/build-agent.ts`). Version line `0.36.348-int1212c`: check again that it is free in builds.json.
+2. Targeted selftests: "Left" point 2, plus queue-wiring-selftest, repro-wiring-selftest, machine-load, test-audit, repin, merge-driver, publish-public.
+   Then the mutants of identitykeep, cloudedcensus, queue-wiring-selftest and test-audit.
+3. Build set `integration-1212c` with `-on`, `-ctl` and `-nowbd` (second agent, point 3). Register with `--lineage integration --no-repin`.
+4. Smoke queue, not armed (second agent, point 4): version read-backs 0.36.348, regexCases, `gateBranch merge/integration-1212c`, dry run.
+5. The six rerun queues of docs/handoff/repro-fixes-1212.md: pin them to `integration-1212c` (`repin.ts`, not the live queues), dry run and
+   `test-audit.ts <queue> --at start` each. `clouded-rabbithole-1211-rerun1-1212` pins `rabbithole-repro-1212`, which lacks the fixes of this branch.
+6. PLAN.md, docs/index.md, fix ledger: docs/370 §224 and the repro fix 68f08eb41 are not entered yet. Do it before the full run.
+7. On the final tip: `node tools/selftest-all.ts --timing`, then
+   `node tools/harness/gate-check.ts --branch merge/integration-1212c --base master --full-timing`. This one gate covers the clouding fixes, the
+   progress guards and the repro fixes; merge/repro-fixes-1212 needs none of its own. Any later commit needs a new gate.
+
+Running processes of this agent: none.
