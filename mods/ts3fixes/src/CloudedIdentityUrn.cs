@@ -363,6 +363,9 @@ namespace Ts3Fixes
                 else if (r == h) equal++;
                 else { differs++; CbDiag("clouded-ids: deadrel differs desc=0x" + e.Key.ToString("X16")); }
             }
+            // a Sim still held though its lot is in = its grave is empty; the held set would hide it, so it counts as differs
+            foreach (KeyValuePair<ulong, List<CiUrn>> l in sCiUrns)
+                if (!RcIsOut(l.Key) && !RcSlicing(l.Key)) foreach (CiUrn e in l.Value) { differs++; CbDiag("clouded-ids: deadrel empty grave lot=0x" + l.Key.ToString("X16") + " urn=0x" + e.UrnId.ToString("X16") + " desc=0x" + e.Desc.SimDescriptionId.ToString("X16")); }
             foreach (ulong id in sCiRelRef.Keys) if ((only == 0 || id == only) && !dead.ContainsKey(id)) lost++;
             // held urns (re-cloud page-out, born-parked, born-script held) keep their ghost alarm for the page-in: present, not lost
             int heldUrns, heldAlarms = CiHeldUrnAlarms(out heldUrns);
