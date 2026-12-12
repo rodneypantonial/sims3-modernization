@@ -255926,22 +255926,17 @@
     "fix": "ts3fixes CloudedTeleportGate.cs TgRefuse at every placement site, TgState (Clouded / Unloading / Loading / Loaded), PlaceSim backstop; far arm TgTripStart (H1) / TgRouteStart (DoRoute) / TgFarTake (FX-1 v2 TakeForUnload reason 5)",
     "save": "menu",
     "note": "NOT RUN. Far stack on (unloaddesimfar in the package, farsim/farsimt3/farhold/farsimt4 by patches, [Far] Surface=1). Arm trip: an unseen NPC gets EA VisitCommunityLot to a clouded venue; H1 takes it into far-Sim with EA fade before any Route.Plan; the lot stays clouded; the Sim is a far record; after its travel time the record moves to the lot (far-arrive). Arm unloading: a teleport toward a lot mid page-out is held until Clouded, then far-taken.",
-    "expect": "far=True read-back; far-take >= 1 at H1 (no route plan, where=trip), lot clouded + far held; unloading held then far-take; far-arrive >= 1; backstop 0, ceiling 0, far-declined 0",
+    "expect": "far=True read-back; far-take >= 1 at H1 (no route plan, where=trip), lot clouded + far held; unloading held then far-take; the test Sim's far-arrive; backstop 0, ceiling 0; declines of other NPCs allowed",
     "regexCases": {
-      "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[0-9]+ far-declined=[0-9]+ backstop=0 held=[0-9]+ ceiling=0 arrive=[0-9]+ far=True$": {
         "match": [
-          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
-        ],
-        "noMatch": [
-          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
-        ]
-      },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
-        "match": [
-          "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
-        ],
-        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True",
           "tpgate: refused=0 car=0 far-take=0 far-declined=1 backstop=0 held=0 ceiling=0 arrive=0 far=True"
+        ],
+        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False",
+          "tpgate: refused=0 car=0 far-take=0 far-declined=1 backstop=1 held=0 ceiling=0 arrive=0 far=True",
+          "tpgate: refused=0 car=0 far-take=0 far-declined=1 backstop=0 held=0 ceiling=1 arrive=0 far=True"
         ]
       },
       "^tpgate: lot=0x[0-9A-F]{16} state=clouded sim=.+ alive=False farheld=True$": {
@@ -256006,6 +256001,15 @@
         ],
         "noMatch": [
           "tpgate: trip sim=Wayne Bumble lot=0xF5900033BA9E89D0 queued=False farpick=True"
+        ]
+      },
+      "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=teleport harness unloading count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state=": {
+        "match": [
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=teleport harness unloading count=2\nother line\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0x7D6F001A00D62480 state=clouded"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=teleport harness unloading count=2\nts3fixes: clouded-tpgate: far-arrive sim=Hannah Smyth lot=0xF5900033BA9E8C60 state=clouded",
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=teleport harness unloading count=2\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0xF5900033BA9E8C60 state=clouded"
         ]
       }
     },
@@ -256236,8 +256240,8 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True$",
-        "note": "switch read-back: far arm on"
+        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[0-9]+ far-declined=[0-9]+ backstop=0 held=[0-9]+ ceiling=0 arrive=[0-9]+ far=True$",
+        "note": "switch read-back: far arm on. The counters are world-wide: NPCs on their own trips count from Play on (bp-fargate-open-tpgate 1212: Hannah Smyth far-declined, timedBuff), so only backstop, ceiling and far are fixed here; the later steps check the test Sim"
       },
       {
         "cmd": "reflect_call",
@@ -256247,26 +256251,9 @@
             "trip"
           ]
         },
-        "waitS": 1,
+        "waitS": 15,
         "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
-            "args": [
-              "status"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 60
-        },
-        "note": "H1 takes the NPC (EA fade), no route"
+        "note": "H1 takes the NPC (EA fade), no route; the next step waits for this Sim, not for the world-wide far-take count"
       },
       {
         "cmd": "reflect_call",
@@ -256294,7 +256281,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 30
+          "maxS": 60
         }
       },
       {
@@ -256345,6 +256332,27 @@
         },
         "waitS": 90,
         "note": "sim time passes for the far visit arrival (travel 1-120 sim-min)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=teleport harness unloading count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=teleport harness unloading count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: clouded-tpgate: far-arrive sim="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "the test Sim's own visit arrives: same Sim and lot as its harness take (arrive= also counts other NPCs)"
       },
       {
         "cmd": "reflect_call",
@@ -299392,22 +299400,17 @@
     "fix": "ts3fixes CloudedTeleportGate.cs TgRefuse at every placement site, TgState (Clouded / Unloading / Loading / Loaded), PlaceSim backstop; far arm TgTripStart (H1) / TgRouteStart (DoRoute) / TgFarTake (FX-1 v2 TakeForUnload reason 5)",
     "save": "menu",
     "note": "docs/410 S6 farfirst variant (NEEDS RX-9 SIGN-OFF): NOT RUN. Far stack on (unloaddesimfar in the package, farsim/farsimt3/farhold/farsimt4 by patches, [Far] Surface=1). Arm trip: an unseen NPC gets EA VisitCommunityLot to a clouded venue; H1 takes it into far-Sim with EA fade before any Route.Plan; the lot stays clouded; the Sim is a far record; after its travel time the record moves to the lot (far-arrive). Arm unloading: a teleport toward a lot mid page-out is held until Clouded, then far-taken.",
-    "expect": "far=True read-back; far-take >= 1 at H1 (no route plan, where=trip), lot clouded + far held; unloading held then far-take; far-arrive >= 1; backstop 0, ceiling 0, far-declined 0",
+    "expect": "far=True read-back; far-take >= 1 at H1 (no route plan, where=trip), lot clouded + far held; unloading held then far-take; the test Sim's far-arrive; backstop 0, ceiling 0; declines of other NPCs allowed",
     "regexCases": {
-      "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[0-9]+ far-declined=[0-9]+ backstop=0 held=[0-9]+ ceiling=0 arrive=[0-9]+ far=True$": {
         "match": [
-          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
-        ],
-        "noMatch": [
-          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
-        ]
-      },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
-        "match": [
-          "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
-        ],
-        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True",
           "tpgate: refused=0 car=0 far-take=0 far-declined=1 backstop=0 held=0 ceiling=0 arrive=0 far=True"
+        ],
+        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False",
+          "tpgate: refused=0 car=0 far-take=0 far-declined=1 backstop=1 held=0 ceiling=0 arrive=0 far=True",
+          "tpgate: refused=0 car=0 far-take=0 far-declined=1 backstop=0 held=0 ceiling=1 arrive=0 far=True"
         ]
       },
       "^tpgate: lot=0x[0-9A-F]{16} state=clouded sim=.+ alive=False farheld=True$": {
@@ -299472,6 +299475,15 @@
         ],
         "noMatch": [
           "tpgate: trip sim=Wayne Bumble lot=0xF5900033BA9E89D0 queued=False farpick=True"
+        ]
+      },
+      "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=teleport harness unloading count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state=": {
+        "match": [
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=teleport harness unloading count=2\nother line\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0x7D6F001A00D62480 state=clouded"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=teleport harness unloading count=2\nts3fixes: clouded-tpgate: far-arrive sim=Hannah Smyth lot=0xF5900033BA9E8C60 state=clouded",
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=teleport harness unloading count=2\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0xF5900033BA9E8C60 state=clouded"
         ]
       }
     },
@@ -299698,8 +299710,8 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True$",
-        "note": "switch read-back: far arm on"
+        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[0-9]+ far-declined=[0-9]+ backstop=0 held=[0-9]+ ceiling=0 arrive=[0-9]+ far=True$",
+        "note": "switch read-back: far arm on. The counters are world-wide: NPCs on their own trips count from Play on (bp-fargate-open-tpgate 1212: Hannah Smyth far-declined, timedBuff), so only backstop, ceiling and far are fixed here; the later steps check the test Sim"
       },
       {
         "cmd": "reflect_call",
@@ -299709,26 +299721,9 @@
             "trip"
           ]
         },
-        "waitS": 1,
+        "waitS": 15,
         "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
-            "args": [
-              "status"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 60
-        },
-        "note": "H1 takes the NPC (EA fade), no route"
+        "note": "H1 takes the NPC (EA fade), no route; the next step waits for this Sim, not for the world-wide far-take count"
       },
       {
         "cmd": "reflect_call",
@@ -299756,7 +299751,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 30
+          "maxS": 60
         }
       },
       {
@@ -299807,6 +299802,27 @@
         },
         "waitS": 90,
         "note": "sim time passes for the far visit arrival (travel 1-120 sim-min)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=teleport harness unloading count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=teleport harness unloading count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: clouded-tpgate: far-arrive sim="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "the test Sim's own visit arrives: same Sim and lot as its harness take (arrive= also counts other NPCs)"
       },
       {
         "cmd": "reflect_call",

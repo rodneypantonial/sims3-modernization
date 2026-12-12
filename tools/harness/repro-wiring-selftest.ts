@@ -19,11 +19,17 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // t = virtual seconds since the start. val: the polled value (undefined = no answer); sig: the agent signal; tick: host signals
-type Case = { until: any; soft?: boolean; val: (t: number) => number | undefined; sig?: (t: number) => number; tick?: (t: number) => void; exit: number; out: RegExp; not?: RegExp };
+type Case = { until: any; soft?: boolean; val: (t: number) => number | undefined; sig?: (t: number) => number; tick?: (t: number) => void; log?: string; exit: number; out: RegExp; not?: RegExp };
 const SIG = { cmd: 'sig', path: 'n', maxS: 60 }, DONE = [{ path: 'v', atLeast: 1 }];
 const at = (s: number) => (t: number) => t >= s ? 1 : 0, quiet = (s: number) => (t: number) => t >= 40 && t < 140 ? undefined : at(s)(t);
 const MET = (s: number) => new RegExp(`until met after ${s} s[^]*: PASS`);
+const PAIR = 'take sim=A B lot=1\ntake sim=C lot=2\narrive sim=C lot=2\n';
+const LM = { cmd: 'log_match', args: { match: '^take sim=(.+) lot=([0-9]+)$[^]*^arrive sim=\\1 lot=\\2$' }, all: [{ path: '', matches: '^log_match: arrive sim=C' }], maxS: 60 };
+const add = (l: string) => () => fs.appendFileSync(join(process.env.TS3_BIN!, 'ts3native.log'), l);
 const CASES: Record<string, Case> = {
+  logPair: { until: LM, val: at(0), tick: add(PAIR), exit: 0, out: MET(0) },
+  logOtherSim: { until: LM, val: at(0), tick: add('take sim=C lot=2\narrive sim=D lot=2\narrive sim=C lot=3\n'), exit: 1, out: /not met in 60 s: "log_match: none"/, not: /until met/ },
+  logBeforeRun: { until: LM, val: at(0), log: PAIR, exit: 1, out: /not met in 60 s: "log_match: none"/, not: /until met/ },
   delta: { until: { all: [{ path: 'v', atLeast: 10, delta: true }], maxS: 600 }, val: t => 1000 + t / 10, exit: 0, out: MET(100) },
   stuck: { until: { all: DONE, maxS: 600, progress: SIG, hollow: 'no visit' }, val: at(400), exit: 1, out: /FAIL: hollow repro: no visit; poll until .*: no progress \(sig n\)/, not: /until met|not met in/ },
   stuckPlain: { until: { all: DONE, maxS: 600, progress: SIG }, val: at(400), exit: 1, out: /FAIL: poll until .*: no progress \(sig n\)/, not: /hollow/ },
@@ -67,7 +73,7 @@ else {
   const me = fileURLToPath(import.meta.url), dir = fs.mkdtempSync(join(tmpdir(), 'rwire-'));
   try {
     await Promise.all(Object.entries(CASES).map(([name, c]) => new Promise<void>((done, bad) => {
-      const d = join(dir, name); fs.mkdirSync(join(d, 'Saves', 'A.sims3'), { recursive: true }); fs.writeFileSync(join(d, 'ts3native.log'), '');
+      const d = join(dir, name); fs.mkdirSync(join(d, 'Saves', 'A.sims3'), { recursive: true }); fs.writeFileSync(join(d, 'ts3native.log'), c.log ?? '');
       cp.execFile(process.execPath, ['--import', pathToFileURL(me).href, join(import.meta.dirname, 'repro.ts'), 'run', 'fixture', '--no-load'],
         { env: { ...process.env, REPRO_WIRE: name, TS3_BIN: d, TS3_USER: d, TS3_EXE: 'TS3W.exe', TS3_HANG_DIR: d, TS3_DUMP_DIR: d }, timeout: 45000, windowsHide: true }, (e, out, err) => {
           const all = `${name}: exit ${e?.code ?? 0}\n${out}${err}`.slice(0, 3000);
