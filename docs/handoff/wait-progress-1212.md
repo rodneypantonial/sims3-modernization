@@ -76,15 +76,15 @@ Not ready to apply: no valid mutant run, no after-audit of all 30 queues, no dry
 wait-progress: 84 lines in 28 queues there. After: only clouded-rabbithole-1211 was audited on this head (0 wait-progress; rewind and clouded-group remain).
 
 ## Audit refusals, build round 3 (2026-12-12), supersedes the refusal table and open point 4 above
-Stopped at the context limit: rewind and clouded-group are NOT built, only analysed.
+Rewind and clouded-group were only analysed here; built in round 4 below.
 
 | Fix | State |
 |---|---|
 | `delta` in profile runs | 61159031a. `untilAll()` in repro-loop.ts, used by untilMet and both until loops of repro.ts. Only world-liveness-bp and -party-bp use delta. Two new mutants, not run |
 | superseded | 7356e2eef. Rule bug confirmed: -on and the plain set share srcDigest, the plain one was built 12 s later. Two new mutants in audit/pins.ts, not run |
 | smoke-stop | direct-sim-save-1211: job-level stopQueueOnFail on bp-dsave-smoke |
-| rewind (11 queues) | open |
-| clouded-group (15 queues) | open |
+| rewind (11 queues) | done in round 4 |
+| clouded-group (15 queues) | done in round 4 |
 
 delta: 2 sim days take about 5 min at ultra (~11 sim minutes per s in other logs), so the 12 min window is long enough [inferred, not run
 on these repros]. An until cut by the window end now logs "until NOT met: the window ended"; it is not a FAIL.
@@ -109,3 +109,51 @@ Also seen: `repro.ts list` throws on a repro without `save` (line 45), before th
 ### For the verification agent
 Run mutants with run-mutants.ts of 694d32ec7 only: tools/harness/repro-loop.ts (8) and tools/harness/audit/pins.ts (7, check
 `node tools/harness/test-audit.ts --self-check`). Then the 30 audits with TS3_AUDIT_NOW_MS=1797307200000 and the dry runs, after the two open fixes.
+
+## Round 4 (2026-12-12): rewind and clouded-group, supersedes both "open" rows of round 3
+Commits, in this order (the last one is separate on purpose):
+1. Tools: rule 9 names the opt-out that queue.ts accepts (`"rewind": "off"` plus `"rewindReason"`). `snapshot-worlds.ts` leaves `independentJobs` out when
+   a job loads a save another job of the queue writes (`saveDeps`), and keeps a stated rewind opt-out. Self-check extended.
+2. clouded-group, 15 queues. Only clouded-carrysave-b-1211 has a save dependency (b2, b3 load CloudedCS-b1 of b1): no `independentJobs`.
+   clouded-query-ls-1212 keeps its queue-level stop, so none either. The other 13 have it.
+3. Opt-outs `"off"` with a reason: world-liveness-abba-1211, world-liveness-s4-1211 (below); clouded-carrysave-a/-b/-e and clouded-1208z-movieset-diag,
+   which were "off" already (no job there can rewind; "auto" would only move the chain from Bin state apex to apex-rewind).
+4. LAST commit of the branch, "rewind auto in 9 queues": **may reach the live queues only once the fixed rewind tool
+   (bugfix/rewind-catch-toy-1212) is on the integration branch.** The tool can report `verify` passed while a thread is in the wrong wait
+   (1-2 of 20 gap rewinds on the toy, not checked in the game). To hold it back, merge its parent commit, not the branch tip.
+
+**Holding commit 4 back does not stop rewinds.** Without a queue-level key, queue.ts defaults to "auto" when the Bin's bridge pair has rewind mode
+(`rwPlayer`, queue.ts). [verified by dry run of the old files: "Bin state player-rewind at the start"; that Bin state apex has the same pair is from code,
+turbo-compat.ts STATES]. Only `"rewind": "off"` (or TS3_REWIND=off) avoids the tool.
+
+| Queue of rule 9 | Rewinds with auto, and by default before | Now |
+|---|---|---|
+| world-liveness-correct-1211 | 2 of 3 jobs | auto (commit 4) |
+| clouded-query-ls-1212, clouding-apex-ls-1212 | 1 of 3 jobs each (the one after the smoke) | auto (commit 4) |
+| clouded-sweep-allworlds-1208x3 | no job starts; every sweep rewinds per lot (`sweepRewind`) | auto (commit 4) |
+| clouded-careers-settle-rerun2, clouded-rabbithole, clouded-season-settings-1212c, ea-pins-recloud, ea-stone-keep | none | auto (commit 4) |
+| world-liveness-abba-1211 | lv-on-b from lv-on-a's snapshot | off |
+| world-liveness-s4-1211 | jobs 2-4 from job 1's snapshot | off |
+
+If commit 4 is held on 2026-12-15 12:00 PHT, rule 9 refuses those 9 queues. They can start before that only with the default rewind above. To run them
+without the tool, set `"off"` with a reason; that also passes the rule.
+Queues outside rule 9 that say "auto" already and do rewind: clouded-sweep-b-1208z and the two sweeps of clouded-1208v-rerun1 (per lot).
+
+Comparable with earlier runs:
+- clouded-sweep-allworlds-1208x3: 10 of 11 jobs move (grouped by save). Compare per job, not by position or time in the run. No other queue changes order.
+- world-liveness-abba/-s4: never run; every arm now loads fresh. A run made with the default would not compare.
+- commit 4 makes chain scripts that ask `queue-rewind.ts state` set Bin state apex-rewind instead of apex.
+
+Not in the 30 audited queues, not changed: clouded-smoke-ea-half-1208x3 (in 29-x3rest.sh.hold and 30-x3rest-alienware.sh) fails both rules too.
+
+Checks on the final files (all 22 changed queues):
+- Audit at 2026-12-15 12:00 PHT: 0 findings of `rewind` and `clouded-group`. All still exit 2: `lane-gate` in 5 (4 lines each: 1208v-rerun1, careers-settle-rerun2,
+  sweep-allworlds, sweep-b-1208z, venues-resort-1208z) and `launcher-cmdline` in all 22, two lines about the live chain's own launcher (pids of chain
+  `rabbithole`, started 17:15), so machine state, not the queue.
+- Dry run: 21 rc 0. clouded-1208v-rerun1 rc 2 as a whole file ("save Baseline-Rivervue missing in Saves/", rv-saveload); rc 0 with the `--only` list of
+  29-x3rest.sh.hold, which leaves that job out.
+- `snapshot-worlds.ts --self-check` and `test-audit.ts --self-check` ok. No mutants run, no game run.
+
+Verification agent: the round 3 list above, plus mutants for tools/harness/snapshot-worlds.ts (`saveDeps`, `withFlags`: no mutant lines exist yet, write them)
+and tools/harness/audit/queue-lint.ts (3); the audits of the 8 backlog queues this round did not change; dry runs of those. Run audits with no other chain
+launcher alive, or ignore `launcher-cmdline` lines that name one.
