@@ -180,6 +180,21 @@ go-live unit (FarSimRingCore.TakeGoLive) is taken only when unseen (LgT4 == host
 3-frame budget holds, so HostWake is then true: no unit is spent on a refusal. A failed wake (CreatedSim still null) also
 ends at :1188. Hook off: not installed (ApplyLiveness).
 
+G3 correction (2026-12-12, branch `bugfix/npc-party-far-1212`, compiled, NOT RUN): the hook above never saw a far host. EA's
+`RemoveInvalidHosts` (NpcParty.cs:1178, :1261) runs before `ChooseHostAndGuests` (:1183) and drops every host whose CreatedSim is
+null [verified], so G3 and the op `npcparty-t4` did nothing until now. New under the same switch: a hook on `RemoveInvalidHosts`
+puts back the T4 records that pass EA's other tests (:1266-1316: alive, human, young adult or older, no role, home lot, no special
+household, no virtual home, a pool for a pool party, the celebrity limit of a forced party) and that LgHost would wake in the same
+call (LgT4: NPC, off screen, past R_far; 3-frame gap; a go-live unit left). Others stay off the list: a chosen host that cannot wake
+cancels the party. A pool party skips a host whose home lot is out (its pools are not known). Service Sims never. The daycare test
+needs a Sim and is not repeated. `ScheduleUniversityWelcomeParty` (:2245) also calls `RemoveInvalidHosts` and reads the first host's
+CreatedSim with no choice step [verified]: nothing is put back there (third hook). The `RemoveInvalidHosts` hook goes in last and only
+when both others are in; CheckLiveMap `npcpartyhost` wants 3 swaps. Guest functions [verified]: `GetGuestFromActiveHousehold` (:1494),
+`GetCandidateNpcGuests` (:1657) and `NpcGuestTest` (:1612) read only the host's description, relationships and household, never its Sim.
+Selftest liveness +11 cases, 9 mutants killed (LivenessCore.HostBack); Liveness.cs is now in the householdexempt sweep. Static review
+against event-crowds handoff §5 point 9: matches, plus the university case and the service test. Pre-mortem: many far hosts
+make a live host rarer, so each party costs one go-live; a wake that fails after the choice (counted in `errors`) cancels that party.
+
 Queues (2026-12-11, NOT ARMED; dry-run preflight OK, only "save Baseline-BP missing in Saves/" (reach) left):
 world-liveness-correct-1211 (2 x 12 min BP, far stack + G1-G5 + livecensus, fixesOn read-back, liveness hour line with
 errors 0 player 0, G1 floor never short or woke a Sim; gap: no step forces an NPC party, G3 only read-back + 0-error path);

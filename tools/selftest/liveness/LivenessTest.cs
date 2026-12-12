@@ -115,6 +115,19 @@ static class LivenessTest
         Eq("host seen", false, LivenessCore.HostWake(true, false, false, false, true));
         Eq("host budget", false, LivenessCore.HostWake(true, false, false, true, false));
 
+        // G3 hosts put back after EA's RemoveInvalidHosts
+        Eq("back ok", true, LivenessCore.HostBack(true, false, false, true, false, -1, 0, 0));
+        Eq("back cannot wake", false, LivenessCore.HostBack(false, false, false, true, false, -1, 0, 0));
+        Eq("back player", false, LivenessCore.HostBack(true, true, false, true, false, -1, 0, 0));
+        Eq("back role or service", false, LivenessCore.HostBack(true, false, true, true, false, -1, 0, 0));
+        Eq("back EA test", false, LivenessCore.HostBack(true, false, false, false, false, -1, 0, 0));
+        Eq("back pool", true, LivenessCore.HostBack(true, false, false, true, true, 1, 0, 0));
+        Eq("back no pool", false, LivenessCore.HostBack(true, false, false, true, true, 0, 0, 0));
+        Eq("back pool not known", false, LivenessCore.HostBack(true, false, false, true, true, -1, 0, 0));
+        Eq("back forced celebrity", true, LivenessCore.HostBack(true, false, false, true, false, -1, 3, 3));
+        Eq("back forced too high", false, LivenessCore.HostBack(true, false, false, true, false, -1, 4, 3));
+        Eq("back forced no celebrity", false, LivenessCore.HostBack(true, false, false, true, false, -1, 0, 3));
+
         // Idle: at home or venue only
         Eq("idle home", true, LivenessCore.Idle(true, false));
         Eq("idle venue", true, LivenessCore.Idle(false, true));

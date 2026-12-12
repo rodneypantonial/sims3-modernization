@@ -100,6 +100,24 @@ namespace Ts3Fixes
         // budget; never a player Sim. Refused: EA's path runs as before G3.
         public static bool HostWake(bool held, bool hasSim, bool player, bool unseen, bool budget) { return held && !hasSim && !player && unseen && budget; }
 
+        // G3: a far host that EA's NpcParty.RemoveInvalidHosts dropped only because it has no Sim may go back on the list.
+        // wakeNow = LgHost would wake it in this same call (record held, NPC, unseen, budget): a chosen host that cannot wake
+        // cancels the party. pools < 0 = not known (home lot out). celebMax = EA's forced-party limit, 0 = no forced party.
+        // mutant: ["back: cannot wake", "return wakeNow && !player", "return !player"]
+        // mutant: ["back: player", "wakeNow && !player && !", "wakeNow && !"]
+        // mutant: ["back: role or service", "!player && !roleOrService", "!player"]
+        // mutant: ["back: dead", "&& eaBasic", ""]
+        // mutant: ["back: pool party", "(!poolParty || pools > 0)", "true"]
+        // mutant: ["back: pool not known", "pools > 0)", "pools != 0)"]
+        // mutant: ["back: celebrity", "(celebMax == 0 || (celeb != 0 && celeb <= celebMax))", "true"]
+        // mutant: ["back: celebrity edge", "celeb <= celebMax", "celeb < celebMax"]
+        // mutant: ["back: not a celebrity", "celeb != 0 && celeb", "celeb"]
+        public static bool HostBack(bool wakeNow, bool player, bool roleOrService, bool eaBasic, bool poolParty, int pools, uint celeb, uint celebMax)
+        {
+            return wakeNow && !player && !roleOrService && eaBasic
+                && (!poolParty || pools > 0) && (celebMax == 0 || (celeb != 0 && celeb <= celebMax));
+        }
+
         // G1 / G2 pick only idle far Sims: at home or at a venue in the far model.
         public static bool Idle(bool atHome, bool atVenue) { return atHome || atVenue; }
 

@@ -172,6 +172,7 @@ namespace Ts3Fixes
         public void BeginFrame() { GoFarUsed = GoLiveUsed = 0; }
         public bool TakeGoFar() { if (GoFarUsed >= GoFarOps) return false; GoFarUsed++; return true; }
         public bool TakeGoLive() { if (GoLiveUsed >= GoLiveOps) return false; GoLiveUsed++; return true; }
+        public bool GoLiveLeft() { return GoLiveUsed < GoLiveOps; }   // asks, takes nothing
         public void CountGoLive() { if (++GoLiveUsed > GoLiveOps) BudgetOver++; }  // line 7 check: never above the budget
     }
 }
