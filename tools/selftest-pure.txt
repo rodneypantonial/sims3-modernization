@@ -535,3 +535,4 @@ tools/swap-stack-audit.ts PURE-TRAP
 tools/tuned-gate-check.ts PURE
 tools/turbo-compat.ts PURE-TRAP
 tools/worktree-clean.ts SLOW-TRAP
+tools/harness/audit/regex-freshness.ts
