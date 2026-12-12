@@ -214,6 +214,10 @@ export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c),
 
 // ---------------------------------------------------------------- real repo wiring
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 28 });
+// N3 (docs/1015): a gate pass is also a git note on the gated commit (refs/notes/gates), outside the tree so it cannot change what it gates;
+// probe-out stays per machine, the note travels with `git push dev refs/notes/gates` (ts3-merger.md pushes it with master).
+// mutant: ["gate note on the wrong ref", "'notes', '--ref=gates', 'add'", "'notes', 'add'"]
+export const noteGate = (root: string, sha: string, rec: object) => git(root, 'notes', '--ref=gates', 'add', '-f', '-m', JSON.stringify(rec), sha);
 export const mainRoot = (cwd: string) => dirname(resolve(cwd, git(cwd, 'rev-parse', '--git-common-dir').trim()));
 export const slugOf = (b: string) => b.replace(/^[^/]+\//, '');
 
@@ -412,6 +416,11 @@ async function selfCheck() {
     await new Promise(r => setTimeout(r, 500)); let up = false; try { process.kill(gp, 0); up = true; } catch { /* gone */ }
     ok(gp > 0 && !up, `a timed-out dry-run takes its grandchild along (pid ${gp} ${up ? 'alive' : 'gone'})`); ok(peak2 === 2, 'cap n=2: peak ' + peak2);
   } finally { rmSync(d, { recursive: true, force: true }); }
+  { const r = mkdtempSync(join(tmpdir(), 'gate-note-')); try {
+    git(r, 'init', '-q'); git(r, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x'); const h = git(r, 'rev-parse', 'HEAD').trim();
+    noteGate(r, h, { branch: 'b', sha: h }); noteGate(r, h, { branch: 'b2', sha: h });
+    ok(JSON.parse(git(r, 'notes', '--ref=gates', 'show', h)).branch === 'b2' && git(r, 'status', '--porcelain') === '', 'N3: gate note on refs/notes/gates, latest wins, tree unchanged');
+  } finally { rmSync(r, { recursive: true, force: true }); } }
   ok(checkTip('a', 'b', []).status === 'FAIL' && checkTip('a', 'a', []).status === 'PASS' && checkTip('a', 'a', [' M x']).status === 'WARN', 'tip row');
   // 5 household
   const hh = (text: string, extra = '') => mk({ changes: ch('mods/a/src/B.cs'), read: () => `${extra}\n${text}`, added: () => [{ line: 2, text }] });
@@ -469,7 +478,9 @@ async function main() {
   else console.log(`gate-check ${v.branch} (${c.head.slice(0, 10)}) vs ${base}: ${c.changes.length} changed files\n${render(rows)}\nGATE ${fail ? 'FAIL' : 'PASS'}`);
   if (!fail && !v['no-stamp']) {
     const dir = join(mainRoot(root), 'probe-out', 'gate'); mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${v.branch.replace(/[\\/]/g, '__')}.json`), JSON.stringify({ branch: v.branch, sha: c.head, base, at: new Date().toISOString() }));
+    const rec = { branch: v.branch, sha: c.head, base, fullTiming: !!c.fullTiming, at: new Date().toISOString() };
+    writeFileSync(join(dir, `${v.branch.replace(/[\\/]/g, '__')}.json`), JSON.stringify(rec));
+    try { noteGate(root, c.head, rec); } catch (e) { console.error(`gate-check: gate note not written: ${(e as Error).message.split('\n')[0]}`); }
   }
   process.exit(fail ? 2 : 0);
 }

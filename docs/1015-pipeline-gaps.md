@@ -140,9 +140,12 @@ Stays judgment: how large a fold one agent takes (2), and real conflicts in code
 | F5 side | gate-check row `side`: WARN (brief: warning, not the FAIL of §4) naming the file and merge commit; `Side: <file>: <reason>` silences | always on | unit asserts; mutants |
 | F7 also-changed | gate-check row `also-changed`: WARN listing unmerged dev branches of the last 3 days that change the same `tools/` files (fetched refs) | always on | unit asserts; mutant |
 
-Not built: N3 (gate evidence in a tracked `gates.jsonl`): appending to a tracked file after the gate changes the tree the
-stamp and gate name, so every gate would void itself (gap 1's shape). It needs F1's carry first, or a store outside the tree
-(a `refs/notes/gates` note pushed to dev): left for the F1 lane. Merged `bugfix/repin-inline-1212` (read: it widens the
+N3 built outside the tree: a tracked `gates.jsonl` would change the tree the stamp and gate name (every gate would void
+itself), so a gate pass also writes a git note on the gated commit (`gate-check.ts noteGate`, `refs/notes/gates`, JSON: branch,
+sha, base, fullTiming, at); the merger pushes `refs/notes/gates` to dev with master (ts3-merger.md). Self-check: temp repo, note
+read back, tree unchanged; 1 mutant. `git notes --ref=gates show <sha>` reads it on any clone after `git fetch dev refs/notes/gates:refs/notes/gates`.
+Rule 22 (`wait-progress`, `audit/lint-repro.ts`) now goes through `finding()`, so it is a P line until `PROMOTE_AT` like the other promoted rules (assert + 1 mutant).
+Merged `bugfix/repin-inline-1212` (read: it widens the
 plain read-back pair to the delimiters space `,` `)` `;` `"`; a version at a regex key's end before `$` is still not moved).
 
 Static review (diff vs §4): F2 retries only a timeout (a FAIL is not retried); a retry that times out again counts as TIMEOUT.
