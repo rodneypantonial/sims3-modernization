@@ -52,7 +52,7 @@ FarReproChecks.cs, FarReproCore.cs, ts3agent PatchHandlers.cs (name list), build
 ## Left, in order
 1. DONE: ts3fixes compiles for both. Still to build: ts3agent (name list only), and register the builds in builds.json.
 2. DONE (cases and source pins, both PASS; farrepro 42 cases). Left: `run-mutants.ts` on LivenessCore.cs and FarReproCore.cs (one at a time on this machine), not started.
-3. `householdexempt` sweep (sites.json rows for the new sites), `check-live-map.ts --check`, `fix-repro-check.ts`.
+3. `householdexempt` selftest FAILS until sites.json lists the 4 new scope sites in Liveness.cs (AwayMay line in LaBring, the two IsPlayerSim lines in LaBring and LaPush, the LaForce filter) and re-pins `Household act = Household.ActiveHousehold;` (now also in LaForce). Review, then list. `check-live-map.ts --check` and `fix-repro-check.ts`: not run.
 4. Repro `far-away-sv` in repros.json (prefix of `far-eventcrowd-sv` up to `farstate`, Sunday 11:00, off arm, `patches farsimaway`,
    on arm: away-arm, away-venue, poll `LivenessOp away` + `away venue expect fixed`, same for visit, `npcparty-away`, host check,
    farcensus `twice=0`), regexCases from the format strings above, queue `far-liveness-f2-1213.json` (version read-back as the
