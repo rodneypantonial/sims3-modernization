@@ -1272,7 +1272,7 @@ namespace Ts3Fixes
             // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
             if (why == null && SgClear(lot, null, "recloud") > 0)
             {
-                vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id, sHsKeepPort.ContainsKey(id) ? rkKept : null); fieldRefs = RcRefs(vector); 
+                vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id, sHsKeepPort.ContainsKey(id) ? rkKept : null); fieldRefs = RcRefs(vector);
                 // a keep op has its own drop list: read it again too, else the frozen-check counts an object SgClear destroyed as a game destroy
                 if (rkKept != null)
                 {
