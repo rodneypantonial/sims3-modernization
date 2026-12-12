@@ -230,7 +230,7 @@ namespace Ts3Fixes
             {
                 if (!TgFarCandidate(s, lot)) return false;
                 InteractionInstance run = s.InteractionQueue.GetCurrentInteraction();   // null until the head interaction reaches H1
-                GameObject t = run == null ? null : run.Target as GameObject;
+                Sims3.Gameplay.Abstracts.GameObject t = run == null ? null : run.Target as Sims3.Gameplay.Abstracts.GameObject;
                 return TpGateCore.QueuedTake(TgFarRule(s) == UnloadDesimCore.kTakeOk, t != null && (t == lot || t.LotCurrent == lot));
             }
             catch (Exception) { return false; }
