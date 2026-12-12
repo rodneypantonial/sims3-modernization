@@ -292,6 +292,7 @@ static void __cdecl ClSlProgress() {  // 0xC5FB60: cdecl, no args, calls the glo
     ((void(__cdecl*)())(uintptr_t)CL_PROGRESS_FN)();
 }
 static DWORD __fastcall ClSlDestroy(DWORD self, DWORD, DWORD lo, DWORD hi) {  // 0x939420: thiscall, 2 stack args, ret 8 [verified capstone]
+    if (g_clTwinN) ClTwinTail(lo | (ClU64)hi << 32);  // docs/370 §219.8 (Verbose only)
     if (ClSlOnFiber()) {
         const DWORD v[3] = {self, lo, hi};
         return ClSlCall(CL_SL_DESTROY, v, 3);

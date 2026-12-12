@@ -283,6 +283,25 @@ namespace Ts3Fixes
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
         // Objects the lot query does not return (combo rabbit-hole parts, world-file door jigs) are on no list: they load.
         static string sCbKeepKinds;   // docs/990: the kept kinds of the last CbKeepCloud (keepkind line)
+        static int sCbKeepWbd;   // §213: data objects the last CbKeepCloud added off the lot query
+        // §214 / §219.7: this load's world-builder data objects as EA's StartupComplete found them, before its destroy: {id, lot (0 = none
+        // or the world lot), lot at its position (0 = none)}. Their records must be on the keep cloud list (flagged at the world load): a
+        // record that loads at the world load comes back empty at the page-in (§219.7: every France keep row old-instance=1, readers 0).
+        static readonly List<ulong[]> sCbWbdSnap = new List<ulong[]>();
+        static void CbWbdSnapTake()
+        {
+            sCbWbdSnap.Clear();
+            int off = 0;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+            {
+                if (o == null || o.HasBeenDestroyed) continue;
+                ulong cur = o.LotCurrent == null || o.LotCurrent.IsWorldLot ? 0UL : o.LotCurrent.LotId;
+                Lot at = cur == 0 ? LotManager.GetLotAtPoint(o.Position) : null;
+                if (cur == 0) off++;
+                sCbWbdSnap.Add(new ulong[] { o.ObjectId.Value, cur, at == null ? 0UL : at.LotId });
+            }
+            CbDiag("cloudedborn: wbd-snap objects=" + sCbWbdSnap.Count + " off-lot=" + off);
+        }
         static List<ObjectGuid> CbKeepCloud(Lot lot, bool wbKnown, bool spawnerQuiet)
         {
             List<GameObject> objs = new List<GameObject>();
@@ -323,7 +342,16 @@ namespace Ts3Fixes
             sCbKeepKinds = string.Join("+", kinds.ToArray());
             List<ObjectGuid> cloud = new List<ObjectGuid>();
             for (int i = 0; i < n; i++) if (!keep[i]) cloud.Add(objs[i].ObjectId);
-            // docs/370 §219 (docs/413 §4): no data-object ids here; the keep page-in loads every off-list record whose id is dead
+            // docs/370 §213/§214, back in §219.7: the lot's world-builder data objects join the cloud list (ids from the snapshot taken
+            // before EA's StartupComplete destroy), so the world load flags their records and the keep page-in creates them with their data.
+            // §219's dead-id rule alone loaded them at the world load; EA's start used them up and the page-in copy came back empty.
+            sCbKeepWbd = 0;
+            foreach (ulong[] w in sCbWbdSnap)
+            {
+                ObjectGuid id = new ObjectGuid(w[0]);
+                if (cloud.Contains(id)) continue;
+                if (CloudedCore.KeepCloudWbd(w[1] == lot.LotId, w[1] == 0, w[1] == 0 && w[2] == lot.LotId)) { cloud.Add(id); sCbKeepWbd++; }
+            }
             return cloud;
         }
 
@@ -651,7 +679,7 @@ namespace Ts3Fixes
                             int ok = 0;
                             foreach (ObjectGuid o in cloudIds) if (CloudedIc.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
                             sCbSumKeepLots++;
-                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
+                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count + " wbd=" + sCbKeepWbd);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
                             CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));   // docs/990: once per keep row
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
@@ -1370,6 +1398,14 @@ namespace Ts3Fixes
         // check still reads differs (fails closed), nothing is destroyed here. Once per page-in, flat arrays.
         static int CbSpotTwins(ulong id, List<GameObject> kept, List<ulong> lotIds)
         {
+            ulong[] pair = new ulong[kept.Count];
+            int twins = CbSpotPair(kept, lotIds, pair);
+            if (twins > 0) { CloudedCore.IdLedger led = CbLedger(id); for (int i = 0; i < kept.Count; i++) if (pair[i] != 0) led.Alias[pair[i]] = kept[i].ObjectId.Value; }
+            return twins;
+        }
+        // pair[i] = the lot id kept[i] pairs with by the docs/1000 spot rule (key, level, spot), 0 none
+        static int CbSpotPair(List<GameObject> kept, List<ulong> lotIds, ulong[] pair)
+        {
             int n = kept.Count;
             if (n == 0) return 0;
             ulong[] sI = new ulong[n]; string[] sK = new string[n]; int[] sL = new int[n]; float[][] sP = new float[n][];
@@ -1385,10 +1421,40 @@ namespace Ts3Fixes
                 try { l = GameObject.GetObject<GameObject>(new ObjectGuid(lI[j])); } catch (Exception) { }
                 if (l != null && !l.HasBeenDestroyed) { lL[j] = l.Level; Vector3 p = l.Position; lP[j] = new float[] { p.x, p.y, p.z }; }
             }
-            ulong[] pair = new ulong[n];
-            int twins = CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);
-            if (twins > 0) { CloudedCore.IdLedger led = CbLedger(id); for (int i = 0; i < n; i++) if (pair[i] != 0) led.Alias[pair[i]] = sI[i]; }
-            return twins;
+            return CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);
+        }
+
+        // docs/370 §219.9: a keep-row twin EA's tail kept (France Alexis's Relics 0xB128002B8215A170: original 0x6C11002BB3E7A250 live,
+        // its twin `tail=kept`, `differs .. extra DoorDoubleAsianGardenArch2x1`). The §219.2 spot rule on the row's live W originals:
+        // a lot object that is no W row with the original's key, level and spot is the twin and is destroyed; the original stays.
+        // Community keep rows only: a lot with a household, or of unknown scope (null), is never touched; a twin in use is left.
+        static int sCbKeepTwinDrops;
+        static void CbDropKeepTwins(Lot lot, ulong id, List<ObjectGuid> dropped)
+        {
+            Dictionary<ulong, bool> live;
+            if (lot == null || lot.Household != null || !sCbKeepLive.TryGetValue(id, out live) || live.Count == 0) return;
+            List<GameObject> w = new List<GameObject>();
+            foreach (ulong o in live.Keys)
+            {
+                GameObject g = null;
+                try { g = GameObject.GetObject<GameObject>(new ObjectGuid(o)); } catch (Exception) { }
+                if (g != null && !g.HasBeenDestroyed && g.LotCurrent == lot) w.Add(g);
+            }
+            if (w.Count == 0) return;
+            List<ulong> lotIds = new List<ulong>();
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !g.HasBeenDestroyed) lotIds.Add(g.ObjectId.Value);
+            ulong[] pair = new ulong[w.Count];
+            if (CbSpotPair(w, lotIds, pair) == 0) return;
+            for (int i = 0; i < w.Count; i++)
+            {
+                if (pair[i] == 0) continue;
+                GameObject tw = null;
+                try { tw = GameObject.GetObject<GameObject>(new ObjectGuid(pair[i])); } catch (Exception) { }
+                if (tw == null || tw.HasBeenDestroyed || (tw.ActorsUsingMe != null && tw.ActorsUsingMe.Count > 0)) continue;
+                try { tw.Destroy(); } catch (Exception) { continue; }
+                dropped.Add(tw.ObjectId); sCbKeepTwinDrops++;
+                CbDiag("cloudedborn: keep-twin drop lot=0x" + id.ToString("X16") + " kept=0x" + w[i].ObjectId.Value.ToString("X16") + " dropped=0x" + pair[i].ToString("X16") + " class " + tw.GetType().Name + " n=" + sCbKeepTwinDrops);
+            }
         }
         static string CbKeyOf(ulong o) { try { return World.ObjectGetProductKey(new ObjectGuid(o)).ToString(); } catch (Exception) { return null; } }
 
@@ -1405,6 +1471,7 @@ namespace Ts3Fixes
             // helper, so each record adopted its layer copy by id; position = pre-existing helpers paired by class + spot (fallback)
             uint bits = 0; try { bits = CloudedIc.Expect(Lo(id), Hi(id), 4); } catch (Exception) { }
             if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins(lot, id, dropped);   // §211 plain rows only; keep rows: §219 live-id rule never re-creates a live id
+            else CbDropKeepTwins(lot, id, dropped);   // §219.9: a twin EA's tail kept
             if (!sCbArch.TryGetValue(id, out ids))
             {
                 CbDiag("cloudedborn: pairing lot=0x" + id.ToString("X16") + " path=" + ((bits & 0x80000000u) != 0 ? "defer" : "none") + " defer=0x" + (bits & 0x7FFFFFFFu).ToString("X"));
@@ -2894,6 +2961,7 @@ namespace Ts3Fixes
             public static void WbCompleteHook()
             {
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
+                try { if (ShortcutOn("cloudedborn")) CbWbdSnapTake(); } catch (Exception) { sCbWbdSnap.Clear(); }   // §214 / §219.7: before EA's destroy
                 WbCompleteOrig();
                 sCbWorldStarted = true;
                 try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }

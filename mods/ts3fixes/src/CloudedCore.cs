@@ -762,6 +762,12 @@ namespace Ts3Fixes
         }
         // kFlagKeeps (16, mark row: born with its kept objects, native CL_KEEPS): one definition, the §55 layout above
 
+        // docs/370 §213/§214 (back in §219.7): a world-builder data object joins a keep row's cloud list when it is on the lot, or off any
+        // lot and standing on it (§41.11 adopt rule)
+        public static bool KeepCloudWbd(bool onThisLot, bool offAnyLot, bool standsHere)
+        {
+            return onThisLot || (offAnyLot && standsHere);
+        }
         // docs/370 §219, docs/413 §4 live-id twin rule (mirror of native ClGateAct gate 2): at a keep-row page-in a record on the
         // cloud list loads with its id (0); off the list it is a twin of a live kept object (2: id 0, flagged, EA's tail destroys it)
         // only when its id is live, else it loads with its own id (0): what EA destroyed at world start comes back for the replay.

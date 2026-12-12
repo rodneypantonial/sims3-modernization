@@ -320,6 +320,15 @@ static void TestClouded() {
             assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && ClRhArmTake(7) && g_clOutKeep == 0 && !ClRhArmTake(7));   // consumed once
             ClKeptReset(), g_clOutKeep = 0;
         }
+        {   // §219.8 twin table: tail marks by fresh id only, take returns and drops only that lot's rows
+            g_clTwinN = 0;
+            ClTwinAdd(1, 0xA1, 0xF1, 0x100), ClTwinAdd(2, 0xA2, 0xF2, 0x200), ClTwinAdd(1, 0xA3, 0xF3, 0x300);
+            ClTwinTail(0xF3), ClTwinTail(0xA1);
+            ClTwin t[4];
+            assert(ClTwinTake(1, t, 4) == 2 && t[0].id == 0xA1 && t[0].tail == 0 && t[1].fresh == 0xF3 && t[1].tail == 1 && t[1].vt == 0x300);
+            assert(g_clTwinN == 1 && g_clTwin[0].lot == 2 && ClTwinTake(1, t, 4) == 0 && ClTwinTake(2, t, 4) == 1);
+            assert(g_clTwinN == 0);
+        }
         {   // §219 live table: per-lot rows, clear compacts only that lot, read-back by index, cap holds
             g_clKeepLiveN = 0;
             ClKeepLiveAdd(1, 0x10), ClKeepLiveAdd(2, 0x20), ClKeepLiveAdd(1, 0x11);

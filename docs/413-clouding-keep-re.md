@@ -65,7 +65,7 @@ So the keep set derived from code is rabbit holes + role givers + `SeasonalLotMa
 Why it matches EA: steps 3, 4 and 8 destroy some loaded records (data objects always, empty or duplicate ones, cleanup victims). The page-in replay (step 9) reruns those same steps for the lot, so whatever they destroyed must be present again before it, and with its world-file id. The twin decision becomes a fact read at page-in, not a guess made at the mark.
 
 **Goes away**
-- §213 `KeepCloudWbd` and §214 `CbWbdSnapTake` / `sCbWbdSnap` (no data-object id needs to be on any list; the §214 open question about replacement ids disappears).
+- §213 `KeepCloudWbd` and §214 `CbWbdSnapTake` / `sCbWbdSnap` (no data-object id needs to be on any list; the §214 open question about replacement ids disappears). **Refuted 2026-12-11, snapshot back (docs/370 §219.7):** the live-id rule brings the data object back, not its data. A record off the cloud list loads at the world load, EA uses it up at `StartupComplete`, and the page-in copy is empty (France and China: tomb `made=0`; with the snapshot Nectary `made=67`).
 - §209 `KeepRowOriginal` and `sCbMarkKeepNat`, including its reload shortcut: originals = native's live-id list, exact in every session.
 - §211 `CiDropCollisionTwins` for keep rows (a live id is never created again, so no collision); it stays for plain born rows if those still hit it.
 - §210 `ClKeptOf` clamp stays only as the pre-check; `kept` for the census becomes the native live count.

@@ -1231,6 +1231,15 @@ static class CloudedCensusTest
         Check(!CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "Piano on a residential lot: no pin");
         Check(!CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins && CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, true).Pins, "BarProfessional: its H3 is replayed (§48 RP), so it pins as a role giver on a community lot only");
         // docs/370 §213: France Nectary keep row, its data object off any lot standing on it joins the cloud list (mutant: on-lot only fails)
+        // §219.7 (France r1: Nectary readers objects=0, tomb made=0 of 70, old-instance=1 on every keep row): a data-object record that
+        // loads at the world load comes back empty at the page-in, so it must be on the cloud list (flagged at the world load) via the
+        // §214 snapshot; the dead-id rule alone is not enough. Data at the page-in = on the list and loaded with its own id.
+        Check(CloudedCore.KeepCloudWbd(true, false, false) && CloudedCore.KeepCloudWbd(false, true, true), "§219.7 data object on the lot, or off any lot standing on it, joins the keep cloud list");
+        Check(!CloudedCore.KeepCloudWbd(false, true, false) && !CloudedCore.KeepCloudWbd(false, false, true), "§219.7 data object of another lot stays off this list");
+        {
+            bool r1 = false, now = CloudedCore.KeepCloudWbd(false, true, true);   // r1: no snapshot, record off the list; now: the snapshot adds it
+            Check(!(r1 && CloudedCore.KeepLiveAct(r1, false) == 0) && now && CloudedCore.KeepLiveAct(now, false) == 0, "§219.7 Nectary: data at the page-in only with the record on the cloud list (r1 read 0)");
+        }
         // docs/370 §219 live-id twin rule + docs/1000 roles
         Check(CloudedCore.KeepLiveAct(true, false) == 0 && CloudedCore.KeepLiveAct(true, true) == 2, "§219.3 cloud-list record loads with its id unless its id is live");
         Check(CloudedCore.KeepLiveAct(false, true) == 2, "§219 off-list record with a live id = twin of a kept object");

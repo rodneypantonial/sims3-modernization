@@ -160,6 +160,30 @@ static DWORD ClCtxEndRun(void* self, DWORD a, DWORD b) {
     g_clTEnd += ClQpc() - t;
     return r;
 }
+// docs/370 §219.8 twin diagnostic ([Clouded] Verbose=1 only): each twin a keep page-in creates (lot, original id, fresh id,
+// vtable) and whether EA's tail destroy at 0xC7122A (ClSlDestroy, ours when SlicedPageIn=1) took its fresh id. One line per twin
+// at the page-in end (ClDoneImpl). Sim thread only. Pure table: selftest.
+struct ClTwin { ClU64 lot, id, fresh; DWORD vt; u8 tail; };
+#define CL_TWIN_MAX 64
+static ClTwin g_clTwin[CL_TWIN_MAX];
+static int g_clTwinN;
+static bool g_clTwinHook;  // the tail site is ours (ClSlApply: g_clSlOn)
+static void ClTwinAdd(ClU64 lot, ClU64 id, ClU64 fresh, DWORD vt) {
+    if (g_clTwinN < CL_TWIN_MAX) g_clTwin[g_clTwinN].lot = lot, g_clTwin[g_clTwinN].id = id, g_clTwin[g_clTwinN].fresh = fresh, g_clTwin[g_clTwinN].vt = vt, g_clTwin[g_clTwinN].tail = 0, g_clTwinN++;
+}
+static void ClTwinTail(ClU64 fresh) {  // the tail's DestroyById(lo, hi)
+    for (int i = 0; i < g_clTwinN; i++)
+        if (g_clTwin[i].fresh == fresh) g_clTwin[i].tail = 1;
+}
+// copies this lot's rows to out (cap n) and drops them from the table; returns the count copied
+static int ClTwinTake(ClU64 lot, ClTwin* out, int n) {
+    int w = 0, k = 0;
+    for (int i = 0; i < g_clTwinN; i++)
+        if (g_clTwin[i].lot != lot) g_clTwin[w++] = g_clTwin[i];
+        else if (k < n) out[k++] = g_clTwin[i];
+    g_clTwinN = w;
+    return k;
+}
 #include "clouded-sliced.inl"  // docs/384 §13 [Clouded] SlicedPageIn: the fiber core (ClSlOnFiber, ClSlCall) the proxies below use
 static DWORD __fastcall ClCtxBegin(void* self, void*, DWORD a, DWORD b) {  // 0x950240: thiscall, 2 stack args, ret 8 [verified capstone]
     if (ClSlOnFiber()) {  // §13: managed read, served on the sim thread's own stack
@@ -1233,6 +1257,7 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     if (act && obj) {
         ClFlagObj(obj);
         InterlockedIncrement(act == 1 ? &g_clKeepFlagged : &g_clKeepTwins);
+        if (act == 2 && g_clGate == 2 && g_clVerbose) ClTwinAdd(g_clGateLot, id, ((ClU64)CL_RD(obj + 0xC) << 32) | CL_RD(obj + 8), CL_RD(obj));  // §219.8
     }
     if (g_rkMode) RkAfter(a1, id, start, act == 2 ? 0 : obj);
     return obj;
@@ -1988,6 +2013,10 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     ClImpDone(id, !(rc == 0 || now != 0));
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
+    ClTwin tw[CL_TWIN_MAX];
+    for (int i = 0, n = ClTwinTake(id, tw, CL_TWIN_MAX); i < n; i++)  // §219.8 (Verbose only: the table stays empty otherwise)
+        Log("clouded: twin lot=0x%016I64X id=0x%016I64X class=0x%08X fresh=0x%016I64X tail=%s", id, tw[i].id, tw[i].vt, tw[i].fresh,
+            tw[i].tail ? "destroyed" : g_clTwinHook ? "kept" : "unhooked");
     Log("clouded: born pagein-native lot=0x%016I64X rc=%d objects=%d vanilla=%lu census=%s%s defer=0x%X left=%d", id, rc, now, vanilla, censusOk ? "ok" : "differs",
         refill ? " refill (world file changed: counts recorded anew)" : "", defer, g_clSetN);
     return now;
