@@ -327097,5 +327097,227 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "world-liveness-visible-bp",
+    "bug": "does our mod thin out the world the player sees (venue crowd, street in view, NPCs near the camera, guests at home)?",
+    "fix": "none: test-only, observes only; tools/harness/liveness-ratio.ts compares the livesample: lines with a run without our mod",
+    "save": "menu",
+    "note": "docs/handoff/liveness-release-gate-1212.md. Uses ts3agent and the harness only, so it runs the same without ts3native and ts3fixes. During the street hours the selected Sim stands in the park beside the crossing. Spawns nobody, commands only the selected Sim.",
+    "expect": "livetour: line for each of the 4 places with ok= above 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1: with our mod it only writes the cloud marks; the same two loads in every arm, also without our mod"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the one that is measured"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 3600,
+          "accept_all": true,
+          "all_seconds": 3600
+        },
+        "note": "the autopilot accepts dialogs for the whole tour (an open dialog stops the clock)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 9
+        },
+        "note": "one start hour in every arm; the hour 9-10 is not counted"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 300,
+        "note": "weekday in the log: no step fixes it, the ratio tool compares day= of the arms"
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 20,
+          "places": [
+            {
+              "name": "street-crossing",
+              "kind": "street",
+              "visit": "0xF5900033BA9E8C60",
+              "at": [
+                580,
+                35,
+                1533
+              ],
+              "from": 10,
+              "to": 12
+            },
+            {
+              "name": "venue-a-park",
+              "kind": "venue",
+              "visit": "0xF5900033BA9E8C60",
+              "type": "kBigPark",
+              "from": 12,
+              "to": 15
+            },
+            {
+              "name": "home",
+              "kind": "home",
+              "visit": "home",
+              "from": 15,
+              "to": 19
+            },
+            {
+              "name": "venue-b-divebar",
+              "kind": "venue",
+              "visit": "0xF5900033BA9E8B20",
+              "type": "kEP3_DiveBarCriminal",
+              "from": 19,
+              "to": 22
+            }
+          ]
+        },
+        "max": 300,
+        "mustMatch": "^live_tour: 4 of 4 places sampled, [1-9][0-9]* samples",
+        "note": "livesample: and livetour: lines in this log; hollow when a place has no sample with the selected Sim and the camera there"
+      }
+    ],
+    "regexCases": {
+      "^live_tour: 4 of 4 places sampled, [1-9][0-9]* samples": {
+        "match": [
+          "live_tour: 4 of 4 places sampled, 38 samples",
+          "live_tour: 4 of 4 places sampled, 4 samples, later text"
+        ],
+        "noMatch": [
+          "live_tour: 4 of 4 places sampled, 0 samples",
+          "live_tour: 3 of 4 places sampled, 38 samples"
+        ]
+      }
+    }
   }
 ]

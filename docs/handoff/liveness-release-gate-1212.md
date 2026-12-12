@@ -197,6 +197,24 @@ hours from the XML resource `Venues` in `Game/Bin/Gameplay/GameplayData.package`
 - One smoke gives no spread between runs. The first two pairs give a rough c; until then no number of pairs is a result.
 - Two vanilla runs over 10 % apart = inconclusive, as decided. With c = 20 % that happens in most pairs of vanilla runs by chance alone, so expect it often.
 
+### Census line (written 2026-12-12; not compiled, not run)
+Written by `tools/harness/live-tour.ts` (repro step `live_tour`, repro `world-liveness-visible-bp`) into the repro log, after the log's time stamp. Fields are `name=value`, one space apart;
+new fields go at the end, so never anchor a pattern with `$`. One line per sample (about every 20 s) while the place is open, and one line per place at its end:
+```
+livesample: place=venue-a-park kind=venue ok=1 why=- day=Monday hour=12.35 min=741 speed=Normal venue=7 street=- near=9 guests=- arrivals=- live=83 hidden=12 animals=1 errors=0 type=kBigPark lot=0xF5900033BA9E8C60 sel=0xF5900033BA9E8C60 cam=600,1550
+livesample: place=home kind=home ok=0 why=household day=Monday hour=15.1 min=906 speed=Triple venue=- street=- near=- guests=- arrivals=- live=- hidden=- animals=- errors=0 type=kUndefined lot=0x... sel=0x... cam=700,1600
+livetour: place=venue-a-park kind=venue samples=9 ok=8 bad=household:1 hours=12:2,13:3,14:3 venue=7.25 street=- near=9.10 guests=- arrivals=- live=83.00
+```
+- Use only samples with `ok=1`. `-` means not measured or no meaning at this kind of place; it is never 0. `why`: `household` (the selected Sim is not on the lot), `camera` (more than 30 m off), `type`, `errors`, `no-answer`.
+- `kind` is `street`, `venue` or `home`: `venue` counts only at a venue, `street` only at the street place, `guests` and `arrivals` only at home, `near` everywhere.
+- `arrivals` is the running count of new guests in this stay (the last value is the result); guests already there when the household arrives are not in it.
+- `hour` is the sim hour with decimals, `min` the total sim minutes. The hour block is `floor(hour)`; the tour does not drop blocks with fewer than 2 samples, see `hours=` for samples per block.
+- `live` is all NPC humans with a Sim object, hidden ones included; `hidden` are those nobody can see. Both are information.
+- A place without one good sample ends the job: `FAIL: hollow: no sample counts at <place>`. A clock that stands still for 180 s fails it too.
+- The weekday is logged (`day=`), not fixed: waiting with `time` until a day would work, but can cost up to 6 sim days. All arms start from the same new game, so the day should be equal [inferred].
+- Street hours: the selected Sim stands in the park beside the crossing, so "the household is there" holds and the next place needs no trip.
+
 ### Still to do, in this order
+(Points 1 and 2 are written for Bridgeport, see "Census line"; compile and self-check are open.)
 1. `live_census` + `live_tour`, then compile (only when the gate of 1212c is closed: at 20:34 local time the hold was set and no job ran). 2. Repros. 3. `liveness-ratio.ts` (today: livecensus lines, OFF 0 passes), self-check, mutant markers.
 4. Queue and a 10-minute smoke (one job with, one without our mod; each: one venue hour and one street hour, sum of `venue` and `street` above 0). 5. `--expect` for a vanilla job: verdict.ts on bugfix/triage-states-1212 was not read, so the needed change is still only the rule named above.

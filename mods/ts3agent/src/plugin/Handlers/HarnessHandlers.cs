@@ -68,6 +68,7 @@ namespace Ts3Agent
             Dispatcher.Register("enter_live_mode", EnterLiveMode);
             Dispatcher.Register("reflect_call_async", ReflectCallAsync);
             Dispatcher.Register("sims_activity", SimsActivity);
+            RegisterLiveCensus();
             Dispatcher.Register("keep_alive", KeepAlive);
             Dispatcher.Register("decline_requests", DeclineRequests);
             Dispatcher.Register("queues", Queues);

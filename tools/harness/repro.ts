@@ -24,6 +24,7 @@ import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.
 import { classifyRefusal, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch, stageSave } from './scratch-files.ts';
 import { npcLedger } from './npc-ledger.ts';
+import { liveTour } from './live-tour.ts';
 import { saveHashStep } from './save-hash.ts';
 import { carryDiffStep } from './carry-diff.ts';
 const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
@@ -206,6 +207,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     : s.cmd === 'recloud_all' // docs/270 §51: re-cloud every eligible lot (snapshot S2), one managed op at a time
     ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'npc_ledger' ? await npcLedger(args, ag, join(ROOT, 'probe-out', 'npc-ledger'))
+    : s.cmd === 'live_tour' ? await liveTour(args, ag, { sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'stage_save' ? (() => { try { return { ok: true, result: stageSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), join(ROOT, 'game-copy'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : s.cmd === 'carry_diff' // test-only, read-only (carry-diff.ts, queue a byte-diff)
     ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
