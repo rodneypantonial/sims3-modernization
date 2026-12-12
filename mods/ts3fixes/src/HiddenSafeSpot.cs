@@ -189,7 +189,7 @@ namespace Ts3Fixes
             foreach (Sim s in LotManager.Actors)
             {
                 if (s == null || s.HasBeenDestroyed || s.SimDescription == null || !s.InWorld || s.Parent != null || s.SimInRabbitHolePosture) continue;
-                if ((hh ? !IsPlayerSim(s) : !IsNpcSim(s)) || !s.IsHuman || !s.SimDescription.TeenOrAbove || s.SimDescription.IsTombMummy) continue;
+                if (!IsNpcSim(s) || !s.IsHuman || !s.SimDescription.TeenOrAbove || s.SimDescription.IsTombMummy) continue;
                 if (sHrTrapped.ContainsKey(s.SimDescription.SimDescriptionId)) continue;  // a fresh Sim per run
                 bool bart = s.SimDescription.AssignedRole is Bartending.Bartender;
                 if (sim == null || (bart && !(sim.SimDescription.AssignedRole is Bartending.Bartender))) sim = s;
@@ -227,7 +227,7 @@ namespace Ts3Fixes
             sim.SetPosition(spot); sim.RemoveFromWorld(); sim.AddToWorld(); sim.SimRoutingComponent.ForceUpdateDynamicFootprint();
             HrWatchStart();
             sHrTrapped[sim.SimDescription.SimDescriptionId] = new HrTrapped { Sim = sim, Lot = lot, Room = m.RoomId, AtTicks = SimClock.CurrentTicks, AtReal = DateTime.Now };
-            return "hiddensafespot run: " + sim.FullName + (sim.SimDescription.AssignedRole is Bartending.Bartender ? " (bartender of " + (barLot != null ? barLot.Name : "?") + ")" : hh ? " (household)" : " (npc)")
+            return "hiddensafespot run: " + sim.FullName + (sim.SimDescription.AssignedRole is Bartending.Bartender ? " (bartender of " + (barLot != null ? barLot.Name : "?") + ")" : " (npc)")
                 + " put in hidden room " + before + " level " + m.Level + " on " + lot.Name + " (" + lot.LotId.ToString("X") + ")" + (inBefore ? "" : " NOT in the room")
                 + ", EA safe-spot test " + (eaOk ? "accepts" : "rejects") + " that spot; reset placement " + (put ? "ok" : "false") + " -> lot " + (now != null ? now.Name : "none") + " room " + room
                 + " hidden=" + hiddenNow + "; " + sw + "; " + verdict + "; trapped again for who";
