@@ -59,7 +59,10 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferMatch(uint gLo, uint gHi, uint tLo, uint tHi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferCount();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Bound(int i);   // save index bound by the last page-in; i < 0 = count
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint DeferRow(uint lo, uint hi, int what);   // defer list row of the load (0 count, 1 census); ~0 = none
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint DeferRow(uint lo, uint hi, int what);   // defer list row of the load (0 count, 1 census, ic >= 14: 2/3 t0 lo/hi); ~0 = none
+        // docs/1001 (ic version >= 14): [Clouded] CarrySave. op 0 ready (record + patch table, switch on), 1 a held task stack, 2 mark
+        // carried for this save, 3 clear every mark; < 0 off
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Carry(int op, uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferLoadNow();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Census(int op, uint lo, uint hi, uint count, uint census);   // 0 begin, 1 add, 2 write, 3 read (count 0 = count, else census)
         // docs/384 §12 (P2, ic version >= 5 only: 3 = M0 PageInCost, 4 = TreeMerge): native page-in of one lot in slices. budgetUs > 0 = one slice,
@@ -126,6 +129,7 @@ namespace Ts3Fixes
         public static int DeferCount() { return Fixes.CbLive() ? CloudedNative.DeferCount() : 0; }
         public static int Bound(int i) { return Fixes.CbLive() ? CloudedNative.Bound(i) : -1; }
         public static uint DeferRow(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.DeferRow(lo, hi, what) : ~0u; }
+        public static int Carry(int op, uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.Carry(op, lo, hi) : -1; }   // docs/1001, ic >= 14
         public static int DeferLoadNow() { return Fixes.CbLive() ? CloudedNative.DeferLoadNow() : -1; }
         public static uint Census(int op, uint lo, uint hi, uint count, uint census) { return Fixes.CbLive() ? CloudedNative.Census(op, lo, hi, count, census) : 0; }
         public static int OutBegin(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.OutBegin(lo, hi) : -1; }
@@ -496,6 +500,8 @@ namespace Ts3Fixes
             CslDrop();   // docs/370 §10.1: a held save load ends with its world
             CxReset();   // docs/389 S2
             CxJobsReset();   // docs/370 §54.10: open catch-up runs end with their world
+            CslAlarmReset();   // docs/418 §4.1: parked held-object alarms end with their world
+            CarryReset();   // docs/1001
             CaReset();   // docs/391 MP-1
             StoneReset();   // docs/924 §4 stone pin
             if (!CbLive()) return;
@@ -1532,6 +1538,7 @@ namespace Ts3Fixes
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
+            if (sSaveBarrier) SbPagedNote(id, why);
             CbCheck k = new CbCheck();
             k.Id = id; k.Why = why;
             // §168: the origin record for CbWbdLateKill (sliced: taken at its start; missing = origin unknown, the strict count rule)
@@ -1545,6 +1552,7 @@ namespace Ts3Fixes
             try
             {
                 bool csl = !spi && CslDeferred(id);   // docs/370 §10.2: a save-load deferred row binds against the held reader (never sliced: SpiWantLot)
+                if (csl) CslT0Note(id);   // docs/418 §4.1: its catch-up and day replay count from the save clock
                 if (spi) rc = spiRc;
                 else RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
                 CslBefore(csl);
@@ -2022,6 +2030,7 @@ namespace Ts3Fixes
             if (rc == 0 && lot != null) MgTombPageIn(id);   // docs/402 G2: ids destroyed in D go again (stable ids)   // docs/370 sec. 65: ids against the mark, released holders reattached
             // §54: then the objects' own missed alarms. §54.10 ordering: the time statues (§72, built as the last pass left them) and the
             // spawner catch-ups (docs/380 S5 / S9) add objects and alarms the replay must not see, so they wait for the run's end
+            CslAlarmBack(id, lot, rc == 0 && lot != null && CxOn());   // docs/418 §4.1: a save-load deferred lot's parked alarms, before its replay
             if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxFail cf = delegate { CbCatchUpFailed(id, ok, refill); }; CxThen after = delegate { CtsReplay(lot, id); SwPageIn(lot); }; CxCatchUp(lot, id, cf, after); }
             PcFinish(k, pf0, pf1, pf2, CbNowUs());
         }
@@ -2386,9 +2395,12 @@ namespace Ts3Fixes
             if (op == "script" || op == "scriptref") return BsCensusOp(op == "scriptref");   // docs/370 §64.5 per-object script-state hash
             if (op == "censusdump") return CslCensusDump();   // docs/370 §10.2 save-load born: vanilla census of every lot
             if (op == "saveload-roundtrip") return CslRoundTrip();   // docs/370 §10.2: deferred lots equal the vanilla census
+            if (op == "carry-touch" || op == "carry-touchcheck") return CarryTouchOp(op);   // docs/1001 §5 harness: touched lot pages in and keeps the change (queue d)
+            if (op == "carry-held") return CarryHeldOp();   // docs/1001 §5 harness: carried lots page in, no object lost or reset
+            if (op == "carry-t0") return CarryT0Op();   // docs/1001 §5 harness (queue c): T0 read-back of the deferred lots
             if (op == "saveload-hh") return CslHouseholdCheck();   // docs/370 §10.2: no household lot deferred
             if (op == "npc-digest-mark" || op == "npc-digest-check") return CslNpcDigest(op.Substring(11));   // docs/410 S6: NPC home data equal after save + load
-            if (op == "saveload-pageone") return CslPageOne();   // docs/370 §10.3: one deferred lot in on demand, equal to the saved census
+            if (op == "saveload-pageone" || op == "saveload-pageone:alarms") return CslPageOne(op.EndsWith(":alarms"));   // docs/370 §10.3: one deferred lot in on demand, equal to the saved census
             if (op != null && op.StartsWith("deadrel")) return CiDeadRelOp(op);   // docs/370 sec. 65: dead Sim relationships + family tree hash
             if (op == "ghostout" || op == "ghoststate" || op == "ghostspawn") return CiGhostOp(op);   // docs/370 sec. 65.11: ghost rule queue step
             // docs/370 §60 B3/B4: venue-type equality at the mark and at page-in (no = 0 expected), EA venue placement page-ins

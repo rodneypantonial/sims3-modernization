@@ -49,7 +49,7 @@ namespace Ts3Fixes
         static bool CxOn() { return Instantiator.kCloudedCatchUp && ShortcutOn("cloudedcatchup") && ShortcutOn("cloudedborn"); }
 
         // the clock the lot was born at: this session's mark or new-game load; a save's list: since its day 0, after 3:00 [inferred]
-        static long CbBornSince(long tph) { return sCbBornT0 >= 0 ? sCbBornT0 : 3 * tph; }
+        static long CbBornSince(long tph) { return CloudedCore.CatchUpT0(-1, sCbBornT0, tph); }
 
         static string CxAllowed(Delegate cb)
         {
@@ -95,7 +95,8 @@ namespace Ts3Fixes
         // (§54.10: the run went on over frames). then = the page-in steps that must see the finished catch-up (§54.10 ordering:
         // CtsReplay + SwPageIn here, CbSeasonRecloud on a re-cloud), run once after late when the run ends: now, in a later slice,
         // at a drain (save / travel / re-cloud page-out) or at a household / unknown-scope cancel; never for a lot gone.
-        static void CxCatchUp(Lot lot, ulong id, CxFail late, CxThen then) { CxAfter(lot == null || !CxOn() ? "off" : CxCatchUp(lot, id, CbBornSince(SimClock.ConvertToTicks(1f, TimeUnit.Hours)), null, late, then), lot, id, late, then); }
+        // docs/418 §4.1: a save-load deferred lot replays from its save clock (CslT0Take), a born lot from CbBornSince
+        static void CxCatchUp(Lot lot, ulong id, CxFail late, CxThen then) { long cslT0 = CslT0Take(id); CxAfter(lot == null || !CxOn() ? "off" : CxCatchUp(lot, id, CloudedCore.CatchUpT0(cslT0, sCbBornT0, SimClock.ConvertToTicks(1f, TimeUnit.Hours)), null, late, then), lot, id, late, then); }
         static void CxAfter(string r, Lot lot, ulong id, CxFail late, CxThen then)
         {
             if (r == "pending") return;   // the run owns late and then now (CxDone / CxPump cancel)
@@ -251,7 +252,7 @@ namespace Ts3Fixes
                     long ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks;
                     double period = rep ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(t), (TimeUnit)sCxUnit.GetValue(t, null)) / tph : 0;
                     CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm();
-                    a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - now) / tph);
+                    a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - now) / tph); a.AtOff = CslAtOff(e.Key);
                     a.Allowed = name != null && ((byte)sCxData.GetValue(t) & 0x40) == 0;   // not YieldRequired: a yielding alarm needs its own task, not replayed. EA's getter body, read from mData: get_YieldRequired is swapped (GameSpeed78 AzTimerHook) and Invoke on a swapped method throws TargetException (c1205c8)
                     a.Once = once; a.Steps = endSteps; a.Owner = owner;   // §54.10: the cache hit checks the owner is still live (NegCap 0 = never damped)
                     a.Producer = endSteps > 0 && CloudedCore.IsProducer(name);   // docs/403 §1b: undamped batches (coop eggs)
@@ -316,6 +317,7 @@ namespace Ts3Fixes
             job.St = new CloudedCore.CatchUpState(dt, kCxCapFires);
             CloudedCore.StaleSkips = 0;
             CloudedCore.CatchUpBegin(job.St, snap);
+            CslAtOffDrop(id);   // docs/418 §4.1: the tag counts only at the run's start
             foreach (CxFish f in fish.Values)   // §54.7 net state: the spots are not in the replay, so it is set from the first read
             {
                 int bits = CloudedCore.FishNet(f.ActLeft, f.DeactLeft, f.DepLeft, dt);

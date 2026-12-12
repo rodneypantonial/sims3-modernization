@@ -181,9 +181,11 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
 #include "clouded-offload-test.h"  // TestClOffload (docs/395)
 static int g_clTestWrites;
 static DWORD __fastcall ClTestWrite(DWORD, DWORD, DWORD, DWORD, DWORD) { return g_clTestWrites++, 1; }
+#include "clouded-carry-test.h"  // TestClCarry (docs/1001)
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
     TestClOffload();  // docs/395 [Clouded] Offload
+    TestClCarry();  // docs/1001 [Clouded] CarrySave pure part
     if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)
 #ifndef TS3A_TABLE
     ClLot l[4];

@@ -345,6 +345,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/unloaddesim/covmut.ts': 'manual coverage + mutation runner for the de-sim reinstate rules (csc build per mutant); unloaddesim/run.ts runs its cases',
   'tools/selftest/festivalcloud/covmut.ts': 'manual coverage + mutation runner for the festival-lot clouding rules (csc build per mutant); festivalcloud/run.ts runs its cases',
   'tools/selftest/cloudwarm/covmut.ts': 'manual mutation runner for [MonoJit] CloudWarm (a native selftest build per mutant, docs/396 §5); the native selftest runs its cases',
+  'tools/carry-records.ts': 'needs save copies and a native build (docs/1001); harness/carry-diff.ts --self-test and the native selftest cover the parsers',
   'tools/mutate-clouding-native.ts': 'runs the native build for each mutant (minutes); its mutant generator is checked by mutate-clouding.ts --self-check',
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',

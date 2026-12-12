@@ -51,6 +51,30 @@ function stageOrder(b: string, c: string): [string, boolean][] {
   ];
 }
 shape.push(...stageOrder(sb, csl));
+// docs/1001 + docs/1005 §1: a lot carry-save took for this save is not paged in by save-complete; every other out lot is. A carried
+// lot that pages in anyway loses its mark and logs the line the carry queues forbid; native writes such a lot live.
+const carryInl = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-carry.inl'), 'utf8');
+function carrySkip(a: string, b: string, n: string): [string, boolean][] {
+  return [
+    ['save-complete lists every out lot except the carried ones', a.includes('for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (!sCarry.ContainsKey(id)) ids.Add(id); }')],
+    ['carry picks before save-complete in the settle pass', /CslPageInDeferred\([^;]*\);[^]*ScPageInAll\(paged\);/.test(b)],
+    ['a carried lot that pages in loses its mark and logs', /static void SbPagedNote\([^]{0,160}if \(sCarry\.Remove\(id\)\)[^]{0,200}"clouded carry: carried lot paged in lot=0x"/.test(b)],
+    ['native writes a marked lot that is in again as a live lot', /if \(g_clCarryMark\[i\] == id\) marked = ClFind\(g_clSet, g_clSetN, id\) >= 0;/.test(n)],
+  ];
+}
+shape.push(...carrySkip(sa, sb, carryInl));
+const skipMutants: [string, (a: string) => string, (b: string) => string, (n: string) => string][] = [
+  ['carry skip removed from save-complete', a => a.replace('if (!sCarry.ContainsKey(id)) ids.Add(id);', 'ids.Add(id);'), b => b, n => n],
+  ['carry skip inverted', a => a.replace('if (!sCarry.ContainsKey(id)) ids', 'if (sCarry.ContainsKey(id)) ids'), b => b, n => n],
+  ['carry mark kept on a page-in', a => a, b => b.replace('if (sCarry.Remove(id))', 'if (sCarry.ContainsKey(id))'), n => n],
+  ['native writes the old record of a live lot', a => a, b => b, n => n.replace('marked = ClFind(g_clSet, g_clSetN, id) >= 0;', 'marked = true;')],
+];
+for (const [name, ma, mb, mn] of skipMutants) {
+  const a2 = ma(sa), b2 = mb(sb), n2 = mn(carryInl);
+  if (a2 === sa && b2 === sb && n2 === carryInl) { console.log('FAIL carry-skip mutation anchor missing: ' + name); process.exit(1); }
+  if (carrySkip(a2, b2, n2).every(([, ok]) => ok)) { console.log('FAIL carry-skip mutant survived: ' + name); process.exit(1); }
+}
+console.log(`savecomplete carry-skip mutations killed ${skipMutants.length}/${skipMutants.length}`);
 const orderMutants: [string, (b: string) => string, (c: string) => string][] = [
   ['snapshot (staging) moved before the settle: SbSnapshot call dropped from the snapshot step', b => b.replace(' SbSnapshot(travel, kind, paged); net0', ' net0'), c => c],
   ['staging dropped from the snapshot', b => b.replace('CslStageStep(kind);   //', '//'), c => c],

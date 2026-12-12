@@ -72,9 +72,11 @@ typedef void* ClP;
 // 12 = RcKeep, docs/370 §217.6; 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
 // joined at clouded-cost-1208 (present from 9 on in joined builds); the export struct stays CL_VERSION
 // 12 = Mark ops 12 / 13 (kept identity query / live kept count, docs/370 §56.5, bugfix/keep-rabbit-hole-1210), and RcKeep with them from merge 1208z; 11 = Prefetch, docs/395
+// 14 = DeferRow what 2/3 (a carried row's t0) + DeferStage op 5 + Carry (docs/1001, feature/clouded-carry-save-1211)
 // 13 = Mark op 14 (houseboat sailing H0 probe, read-only, docs/394 §15, feature/clouded-hb-sailing-1211)
 // 14 = Mark ops 15 / 16 (RabbitHoleCloud read-back / re-cloud keep arm, docs/1003, feature/clouded-rabbithole-1211; arm was op 14 on the lane, moved at merge 1212: op 14 is the H0 probe)
-static const int CL_VERSION = 1, CL_IC_VERSION = 14, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// 15 = carry-save lot format (docs/1001, bugfix/carry-layout-1212): ClCarry parser reads the real lot record
+static const int CL_VERSION = 1, CL_IC_VERSION = 15, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -92,7 +94,7 @@ static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native on
 // a paged row has a 7th column, its page generation. CL_SAME lives in `defer` (in memory only, never written): a paged lot
 // unchanged since the world file (saved as a born row).
 static const DWORD CL_SAME = 0x200;
-struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits + CL_SAME, this session only (never in a file); gen: 7th column, CL_PAGED rows only
+struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; ClU64 t0; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits + CL_SAME, this session only (never in a file); gen: 7th column, CL_PAGED rows only
 // CL_SLDEF lives in `defer` (session only, never written): deferred on a save load ([Clouded] SaveLoad, docs/370 §10.1: source the
 // save's .nhd working copy, binds by save index at page-in)
 static const DWORD CL_SLDEF = 0x400;
@@ -226,8 +228,9 @@ static int ClParseList(const char* p, size_t n, ClLot* out, int cap) {
         line[j] = 0;
         ClU64 id = 0;
         unsigned long c = 0, h = 0, w = 0, f = 0, x = 0, g = 0;
-        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lu %lx", &id, &c, &h, &w, &f, &x, &g) < 1 || !id) continue;
-        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0, out[k].ext = x, out[k].gen = (f & CL_PAGED) ? g : 0;
+        ClU64 t0 = 0;  // docs/1001: 8th column, a carried defer row's T0 (0 = none)
+        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lu %lx %I64x", &id, &c, &h, &w, &f, &x, &g, &t0) < 1 || !id) continue;
+        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0, out[k].ext = x, out[k].gen = (f & CL_PAGED) ? g : 0, out[k].t0 = t0;
         k++;
     }
     return k;
@@ -358,7 +361,8 @@ static const char* ClPageCheck(const u8* hb, DWORD hn, const u8* p, DWORD pn, Cl
     return NULL;
 }
 // DBPF 2.0 index walk (Atlas pagecore.h Dbpf): resource count, -1 when not a complete package; *size = stored size of (type, inst)
-static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size) {
+// loc (optional, docs/1001): [0] file offset, [1] memory size, [2] compression word (0 none, 0xFFFF RefPack) of the match
+static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size, DWORD* loc = NULL) {
     *size = 0;
     if (n < 96 || memcmp(p, "DBPF", 4) || *(const DWORD*)(p + 4) != 2) return -1;
     const DWORD count = *(const DWORD*)(p + 36), isize = *(const DWORD*)(p + 44), ioff = *(const DWORD*)(p + 64);
@@ -383,7 +387,10 @@ static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size) {
         const DWORD off = q[0], fsz = q[1] & 0x7FFFFFFF;
         q += 4;
         if ((ClU64)off + fsz > n) return -1;
-        if (f[0] == type && ((ClU64)f[2] << 32 | f[3]) == inst) *size = fsz;
+        if (f[0] == type && ((ClU64)f[2] << 32 | f[3]) == inst) {
+            *size = fsz;
+            if (loc) loc[0] = off, loc[1] = q[-2], loc[2] = q[-1] & 0xFFFF;
+        }
     }
     return (int)count;
 }
@@ -1757,6 +1764,7 @@ static DWORD ClWorldHash() {
     return ClFnv(wk);
 }
 #include "clouded-offload.inl"  // docs/395 [Clouded] Offload: the file worker (flush, snapshot, prune, page check, prefetch)
+#include "clouded-carry.inl"  // docs/1001 [Clouded] CarrySave: the record patch (pure) and the save-time carry
 // the page file of a paged row, checked against its header (CRC, length, lot, generation, game, world, build); NULL = good
 static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
     wchar_t dir[MAX_PATH], name[40], hdr[MAX_PATH];
@@ -2223,7 +2231,8 @@ static wchar_t g_clStageSrc[MAX_PATH];
 static int ClDeferFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, const ClLot* l, int n) {
     int k = _snprintf_s(out, cap, _TRUNCATE, "# clouded defer 1 guid=%016I64x ticks=%016I64x\n# lot id, objects at save, class census, worth, flags (2 = vacant home, 16 = keep row)\n", guid, ticks);
     for (int i = 0; i < n && k > 0; i++) {
-        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", l[i].id, l[i].count, l[i].census, l[i].worth, ClDeferRowFlags(l[i].flags));
+        const int m = l[i].t0 ? _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu 0 0 %016I64x\n", l[i].id, l[i].count, l[i].census, l[i].worth, ClDeferRowFlags(l[i].flags), l[i].t0)  // docs/1001: carried, its T0
+                            : _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", l[i].id, l[i].count, l[i].census, l[i].worth, ClDeferRowFlags(l[i].flags));
         k = m < 0 ? -1 : k + m;
     }
     return k;
@@ -2231,7 +2240,7 @@ static int ClDeferFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, const C
 static void ClDeferWrite() {
     if (g_clStageN < 0 || !g_clStageSrc[0]) return;
     wchar_t f[MAX_PATH];
-    static char buf[CL_MAX * 64 + 160];
+    static char buf[CL_MAX * 96 + 160];  // docs/1001: a carried row is ~80 bytes
     const int k = ClDeferFormat(buf, sizeof buf, g_clGuid, g_clTicks, g_clStage, g_clStageN);
     const bool ok = ClDeferPath(g_clStageSrc, f) && k > 0 && ClWriteAll(f, buf, (DWORD)k);
     g_clDefFor[0] = 0;  // read again at the next load
@@ -3025,7 +3034,17 @@ static void ClImpQuit() {
     g_clImpVetoes = g_clImpClears = g_clImpExempt = g_clImpLogged = 0, g_clImpLogAt = 0;
 }
 
-// save-load defer ICs: op 0 begin staging (source of lot id), 1 add row, 4 add a vacant-home row, 2 drop the staging, 3 arm (lo 1) / disarm the deferral
+// docs/1001: a carried (still deferred) lot's next defer row: its row of this load unchanged, plus its T0. -3 no staging, -4 not deferred
+static int ClCarryStage(ClU64 id, ClU64 t0) {
+    if (g_clStageN < 0 || g_clStageN >= CL_MAX) return -3;
+    const int k = ClFind(g_clDefList, g_clDefListN, id), s = ClFind(g_clSet, g_clSetN, id);
+    if (k < 0 || s < 0 || !(g_clSet[s].defer & CL_SLDEF)) return -4;
+    g_clStage[g_clStageN] = g_clDefList[k];
+    g_clStage[g_clStageN].defer = 0, g_clStage[g_clStageN].ext = 0, g_clStage[g_clStageN].gen = 0, g_clStage[g_clStageN].t0 = ClCarryRowT0(true, t0);
+    return ++g_clStageN;
+}
+// save-load defer ICs: op 0 begin staging (source of lot id), 1 add row, 4 add a vacant-home row, 2 drop the staging, 3 arm (lo 1) / disarm the deferral,
+// 5 a carried lot's row (docs/1001: count = t0 lo, census = t0 hi)
 static int __cdecl ClIcDeferStage(int op, DWORD lo, DWORD hi, DWORD count, DWORD census, DWORD worth) {
     if (!g_clLive || !g_clSaveLoad) return -1;
     if (op == 0) {
@@ -3041,6 +3060,7 @@ static int __cdecl ClIcDeferStage(int op, DWORD lo, DWORD hi, DWORD count, DWORD
     }
     if (op == 2) return g_clStageN = -1, 0;
     if (op == 3) return g_clArmed = lo != 0, 0;  // ts3fixes arms it when its hold hook went in and both switches are on
+    if (op == 5) return ClCarryStage(ClU(lo, hi), ClU(count, census));  // docs/1001: a carried lot keeps its load row, t0 = census:count (hi:lo)
     if ((op != 1 && op != 4) || g_clStageN < 0 || g_clStageN >= CL_MAX) return -3;
     memset(&g_clStage[g_clStageN], 0, sizeof g_clStage[0]);
     g_clStage[g_clStageN].id = ClU(lo, hi), g_clStage[g_clStageN].count = count, g_clStage[g_clStageN].census = census;
@@ -3102,7 +3122,9 @@ static int __cdecl ClIcBound(int i) { return i < 0 ? g_clBoundN : i < g_clBoundN
 // the defer list row of a lot (0 count, 1 census); ~0 = not listed
 static DWORD __cdecl ClIcDeferRow(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clDefList, g_clDefListN, ClU(lo, hi));
-    return k < 0 ? ~0u : what ? g_clDefList[k].census : g_clDefList[k].count;
+    if (k < 0) return ~0u;
+    if (what == 2 || what == 3) return (DWORD)(what == 2 ? g_clDefList[k].t0 : g_clDefList[k].t0 >> 32);  // docs/1001: a carried row's T0 (0 = none)
+    return what ? g_clDefList[k].census : g_clDefList[k].count;
 }
 // list mismatch: every deferred lot in now, from the EndLoadObjects pre-hook (the load's reader still live; EA's post-loads follow)
 static int ClLoadNowImpl() {
@@ -3188,6 +3210,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::PageInCost", (const void*)ClIcPageInCost},
         {"Ts3Fixes.CloudedNative::DeferStage", (const void*)ClIcDeferStage}, {"Ts3Fixes.CloudedNative::DeferMatch", (const void*)ClIcDeferMatch},  // docs/370 §10.1
         {"Ts3Fixes.CloudedNative::DeferCount", (const void*)ClIcDeferCount}, {"Ts3Fixes.CloudedNative::Bound", (const void*)ClIcBound},
+        {"Ts3Fixes.CloudedNative::Carry", (const void*)ClIcCarry},  // docs/1001
         {"Ts3Fixes.CloudedNative::DeferRow", (const void*)ClIcDeferRow},     {"Ts3Fixes.CloudedNative::DeferLoadNow", (const void*)ClIcDeferLoadNow},
         {"Ts3Fixes.CloudedNative::Census", (const void*)ClIcCensus},
         {"Ts3Fixes.CloudedNative::PageInSlice", (const void*)ClIcPageInSlice}, {"Ts3Fixes.CloudedNative::PageInSliced", (const void*)ClIcPageInSliced},  // docs/384 §12.1 / §13
@@ -3291,6 +3314,17 @@ static bool ApplyClouded(const wchar_t* ini) {
         if (sw) g_clSaveLoad = 0;
         Log("%s clouded: saveload source recorder (DBPF vtable 0x00FB2600 slot +0x18 -> .nhd open): %s", sw ? "SKIP" : "OK  ", sw ? sw : "read back ok");
     }
+    g_clCarryOn = g_clSaveLoad && GetPrivateProfileIntW(L"Clouded", L"CarrySave", 0, ini) == 1 ? 1 : 0;  // docs/1001, needs SaveLoad; default 0 (shipped ini 1)
+    g_clCarryArmed = g_clCarryOn && GetPrivateProfileIntW(L"Clouded", L"CarrySaveArmed", 0, ini) == 1 ? 1 : 0;  // docs/1001 §6: default 0 in every ini
+    { const int ft = g_clCarryArmed ? (int)GetPrivateProfileIntW(L"Clouded", L"CarryFailTest", 0, ini) : 0; g_clCarryFailTest = ft == 1 || ft == 2 ? ft : 0; }  // test only: 1 = the first carried write fails (the save is then written again), 2 = the second write fails too
+    if (g_clCarryFailTest) Log("OK   clouded: carry-save CarryFailTest=%d (TEST: every carried lot fails after the pick%s)", g_clCarryFailTest, g_clCarryFailTest == 2 ? ", and the write after it fails too" : ", the save is written again");
+    if (!g_clCarryArmed && g_clCarryOn) Log("SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 (thunk not installed, every deferred lot pages in at a save)");
+    if (g_clCarryArmed) {  // docs/1001 §7: the per-lot write thunk; without it ready (op 0) answers 0 and every deferred lot pages in
+        const char* cw = ClCarryInstall();
+        g_clCarryHook = cw ? 0 : 1;
+        Log("%s clouded: carry-save CarrySave=1, per-lot write 0x00AB4A06 (lot vt +0x28) -> carry thunk: %s", cw ? "SKIP" : "OK  ", cw ? cw : "read back ok");
+    } else if (!g_clCarryOn)
+        Log("SKIP clouded: carry-save CarrySave=0 (every deferred lot pages in at a save)");
     Log("%s clouded: born version %d Born=%d SaveLoad=%d Verbose=%d KeepObjects=%d RabbitHoleCloud=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clSaveLoad, g_clVerbose, g_clKeepOn ? 1 : 0, g_clRhCloud ? 1 : 0,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);
     return g_clLive;

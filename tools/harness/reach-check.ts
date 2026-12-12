@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Ops the harness (repro.ts) or ts3native answer itself, so no ts3agent Register("...") exists for them (counted 2026-12-11).
-export const LOCAL_OPS = new Set(['recloud_all', 'window_minimize', 'window_restore', 'native_set', 'native_mark', 'native_check', 'power_cells', 'screenshot', 'delete_scratch', 'clouded_sweep']);
+export const LOCAL_OPS = new Set(['recloud_all', 'window_minimize', 'window_restore', 'native_set', 'native_mark', 'native_check', 'power_cells', 'screenshot', 'delete_scratch', 'save_hash', 'save_check', 'carry_diff', 'clouded_sweep']);
 // steps whose answer is a check of in-world state; right after picker_play the world may still be settling
 export const CHECK_OPS = new Set(['reflect_call', 'reflect_get', 'native_check', 'list_sims', 'list_objects', 'lot_info', 'sim_where', 'clock_state', 'household_where']);
 

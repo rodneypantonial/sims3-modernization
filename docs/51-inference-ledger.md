@@ -9987,3 +9987,68 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - I-840-3 [inferred] An interaction cut by reset or a save/load leaves `mTipJar` and its jar alive (orphan jar in the save). Test: save mid-busk, reload, findclass TipJar.
 - I-840-4 [inferred] While a Sim busks, its `CurrentInteraction` is the play-for-tips interaction (BandInstrument / Violin / DJTurntable target, or PerformerPerformForTips), so `CbTipPlayers` finds the jar. Test: a busker census line (`simheld` holds the jar class) during a busk.
 - I-840-5 [inferred] `PerformerPerformForTips.mBoomBox` (an IPerformanceTips, created and destroyed with the jar) is a tip container of the same kind. Test: findclass on a performer's lot mid-show.
+## 827. Clouded carry-save writer (2026-12-11, docs/1001 §7; Steam 1.67)
+- V-827-1 [verified] Per-lot write site 0xAB4A06 `8B 06 8B 40 28 51 52 57 8B CE FF D0` in 0xAB49C0 (only caller 0xACBAA0 in
+  0xACB8A0): lot vtable +0x28 (impl 0xC6F520), thiscall, 3 stack args (stream context, resource-key table 0x7D69B0, script I/O set);
+  return ignored, success via ctx+0x14. Before it 0xC6DA40 writes resource 0xB125533A/0x00C0A9F3 from live lot+0x2D0.
+- V-827-2 [verified] 0xC6F520 layout: resource type 0x4D1A5589, group 0, instance = lot id, opened by 0x7D8290(&key,1); u32 0x14,
+  two key tables (0x93BFC0), transform (+0x64), float (+0x68), u32 A, u32 B (embedded script stream offset/size; 0/0 in a game
+  save), i32 group index (= A+8), u32 object-section size, u32 count (both back-patched, tell 0x7D8240), per object u64 id + 0x939220
+  record, shared sections 0x937450. No checksum, clock, guid or pointer.
+- V-827-3 [verified] Load side: script index `call 0x565700` at 0x950343, stack index next (0x950367); group index `call 0x4DD700`
+  at 0xC70C51. F lots are never read by EA before the save: the patch table comes from a forward parse of the cached record.
+- V-827-4 [verified] The arg2 key table is written after the per-lot call (0xACBABD, group 0xF0B54D): a carried lot must refill it.
+- V-827-5 [verified] Per object in 0xC6F520: u64 id, u32 0xA, u32 nComp, nComp x u32 type id, three u16 key handles, then component
+  bodies in mask-bit order (0x935B50 -> component vt+0xC) with no per-component type or size header. Script component (vtable
+  0x1043F0C, write 0x94F280, read 0x950280): u32 6, u32 len + bytes, u8, u32 script index, u32 stack index; type id 0x23177498
+  (lowercase FNV-1, 0x7CFC50). Shared sections 0x937450: u16 0x101, u16 n, n x {u32 type, u32 size, data}.
+- V-827-6 [verified] Write path: 0x7D8290 (ecx = ctx, (Key*, bool write), ret 8) stores resource at ctx+4, stream at ctx+8; raw bytes
+  via cdecl 0x4DDAB0(stream, ptr, len) then `and [ctx+0x14], al`; close/commit 0x7D7840 (ecx = ctx). Key = {instLo, instHi, type,
+  group}. 0xC6F520 adds three keys per object to arg2 via 0x7D6E40 (ecx = arg2, (Key*, bool local)) -> u16 handle; arg2 is written
+  at 0xACBABD by 0x7D6710 as resource 0x05ED1226 / group 0x00F0B54D / instance lot id (u16 3, u8 flag, u32 n, n x {type, group,
+  instLo, instHi, u16 handle}, u32 m, m x u16).
+- V-827-7 [verified] Script index per object: 0x94EEA0 -> scripting vt+0x100 (0x769D40, ScriptCore `LoadSaveManager.SaveObject`:
+  `GetProxy(guid)?.Target` then `PersistWriter.AddObject`), vt+0x104 `SaveObjectStack`; group via `SaveObjectGroup`; the writer
+  lives only between `BeginSaveObjects` and `EndSaveObjects`. A held object has no proxy: SaveObject gives -1.
+- V-827-8 [verified] OBJS (`PersistWriter.End`): header (1280, "OBJS", class count, record count, 3 offsets), records, u32 offset per
+  record, class table, resource-key table; no checksum. Records hold per-save object, class and key indexes: raw blob appends are
+  not valid without relocation (docs/1001 §8).
+- I-827-1 [inferred] Replaying the cached 0x05ED1226 entries into arg2 in handle order gives the same handles (handles come from
+  the entry count at arg2+0xC; 0x733540 increment not read). Test: carried lot round trip, key-table byte-diff equal.
+- I-827-2 [inferred] Every object in a lot record has exactly one script component chain (TS3 world objects are script objects);
+  `ClCarryBuild` refuses the lot otherwise. Test: table census on real saves (queue (a)), refusals per lot logged.
+- I-827-3 [inferred] A false script chain (u32 6 + fitting length inside another component's bytes) is rare enough that refusing on
+  two chains costs few lots. Test: same census, refusal reason -4 count.
+- I-827-4 [verified] Key table 0x05ED1226 (arg2) is a fresh per-lot local: ctor 0x7D69B0 at 0xACBA85 zeroes the key count +0xC
+  (0x7D69D5) and the local set count +0x4C (0x7D6A1D). 0x7D6E40: a miss gets handle [tbl+0xC] (0x7D6E73), count +1 in 0x733540
+  (0x7335CF); a hit returns the node's handle; local=1 adds the handle to the set at +0x40 (0x7D6530, also on a hit). 0x7D6710
+  writes n (0x7D6793) then m = [+0x4C] (0x7D688A) and each u16 handle (0x7D68D0): the trailing m-list is exactly the local=1
+  handles. So I-827-1 holds by mechanism (distinct keys replayed in handle order: handle == index) [verified]. Open [inferred]:
+  entries and m-list come out in hash-bucket order; a byte-equal table needs the same keys and the same local=1 inserts (the
+  replay does both); whether 0x7D6530 dedupes is not read. Test: round-trip byte-diff of 0x05ED1226 in queue (a).
+- I-827-5 [verified] ctx+0x14 = 0 aborts the save and keeps the old file: ctx built per lot in 0xACB8A0 (0x7D76F0 at 0xACB8C7 sets
+  +0x14 = 1); 0xAB49C0 skips vt+0x28 when it is 0; 0xACBAD5/0xACBAF0 skip the tail writers; the lot returns `bl & [ctx+0x14]`
+  (0xACBB3A-0xACBB71); 0xC62860 ANDs every lot's result (0xC62915/0xC6293E) but keeps writing the other lots, returns it at
+  0xC62AB0; 0xC6D460 passes it up (0xC6D549); 0xAAC110 returns error 0xC at 0xAAC325 and skips the post-save listeners; 0xAB1030
+  still commits/closes the working copy (0xAB12C1) but jumps past the backup 0xAB0F80 and the copy 0xAB0E80 (0xAB1329), copies the
+  working copy to `Saves\<name>.sims3.bad` (".bad" 0x10649D4), restores `.legacy`, returns 0xC (0xAB1375). The old save is only
+  replaced by 0xAB0E80 after a full success (EA writes a working copy, never the save in place). [inferred]: the lot write reaches
+  0xACB8A0 through vt+0x1C 0xACBF50 (arg+0x11 branch) on every game save; the player sees save error 12; the world+0x45 branch of
+  0xC62860 (returns 0 at 0xC62A7D) not mapped. Test: queue (e) CarryFailTest=1, previous .sims3 byte-identical, a .bad left.
+- V-827-9 [verified] SaveRefuse (feature/far-sim-takeover-1211) is managed only: `CbSaveHook.SaveGameHook` -> `CslSaveStep` ->
+  `CslBeforeSave` (SaveRetry loop, then SaveRefuse) returns 11 before `SaveGameOrig`, strictly before any file opens; it cannot
+  abort inside the per-lot loop, so ctx+0x14 = 0 is the only in-loop abort.
+- V-827-10 [verified] v2 cheap probe (dry `PersistReader` read of a cached blob, then `AddObject`) is NOT feasible: no
+  single-record read (`Load` needs key / class / offset tables, `ReadObjects` materializes all, `LoadObject(int, mode)` private);
+  `SharedObjectMarshaler.Read` needs the static table that exists only between ObjectGroupsPreLoad/PostLoad (dry read: refs null);
+  `Sim.PersistGroup` returns this with no proxy; `IPersistPreSave.PersistPreSave` runs game code on detached objects. [inferred]
+  references to world objects would be re-serialized as detached copies. v2 stays the relocating re-serializer (docs/1001 §8).
+- V-827-11 [verified, Steam 1.67] a failed game save is safe to redo: on error 0xAB1030 skips the backup 0xAB0F80 and the copy over the save
+  (0xAB1329 to 0xAB1375) and only copies the working file to `<name>.sims3.bad`; only OptionsModel.SaveGame shows an error, after
+  `LoadSaveManager.SaveGame` returned; `BeginSaveObjects` makes a new writer and task collection each call; page-ins read the mod's own
+  snapshot or the pinned original. The retry (`SbRun`, docs/1001 section 5) rests on this. [inferred] the second write behaves like the
+  first one in a live game: queue (e) and `clouded-carrysave-e2-bp` not run yet.
+- V-827-12 [verified, counted] real lot records, `tools/carry-records.ts` on the head: layout read for 403 of 467, our reader agrees with the
+  independent port on 467, damaged records refused 2418, findings 0, would carry 391; mutants 12/12 killed. 64 lots return -6 "nothing
+  scripted" and are left to page in. [inferred] those 64 may hold objects without a script: not known empty, so not skipped (open, docs/1001
+  section 5).

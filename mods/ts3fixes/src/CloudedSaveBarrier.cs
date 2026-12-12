@@ -82,6 +82,19 @@ namespace Ts3Fixes
         static string sSbWhy;
         static int sSbPassN;
 
+        // docs/1001 §9, report only: lots paged in by this save (id -> why) and the Sim count before > after the settle
+        static readonly Dictionary<ulong, string> sSbPagedIn = new Dictionary<ulong, string>();
+        static void SbPagedNote(ulong id, string why)
+        {
+            if (!sSbPagedIn.ContainsKey(id)) sSbPagedIn[id] = why + CarryWhyOf(id);
+            if (sCarry.Remove(id))   // docs/1001: live now, so EA writes it (native: no longer in the set); never expected, the queues forbid this line
+            {
+                string l = "clouded carry: carried lot paged in lot=0x" + id.ToString("X16") + " why=" + why;
+                ShortcutLog(l); DiagLine(l);
+            }
+        }
+        static int SbSims() { try { return Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Actors.Sim>().Length; } catch (Exception) { return -1; } }
+
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
         static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
         static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; }
@@ -89,8 +102,30 @@ namespace Ts3Fixes
         // native ClSavePre's nets (ClSlFlush / ClOutAbortImpl) count their fires; the barrier reads the count around the write
         static int SbNet() { try { return CloudedIc.Version() >= 3 ? (int)CloudedIc.PageInCost(100) : 0; } catch (Exception) { return 0; } }
 
+        // docs/1001 §5: EA copies its working file over the old save only after a full success, so a save that failed with carried lots
+        // is written again at once with every lot paged in; the player sees EA's error only if that fails too
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
+            int carried;
+            uint r = SbRunOnce(travel, kind, write, out carried);
+            if (!CloudedCarryCore.Redo(travel, carried, r)) return r;
+            string l = "clouded carry: save failed r=" + r + " carried=" + carried + ", writing it again with every lot paged in";
+            ShortcutLog(l); DiagLine(l);
+            sCarryRedo = true;
+            try
+            {
+                uint first = r;
+                r = SbRunOnce(travel, kind, delegate { return CloudedCarryCore.RedoWrite(CslDeferCount()) ? write() : first; }, out carried);
+            }
+            finally { sCarryRedo = false; }
+            l = "clouded carry: save written again r=" + r;
+            ShortcutLog(l); DiagLine(l);
+            return r;
+        }
+
+        static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried)
+        {
+            carried = 0;
             long t0 = CbNowUs();
             double ms = 0;
             List<ulong> paged = new List<ulong>();
@@ -98,13 +133,15 @@ namespace Ts3Fixes
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
             ulong rcGuid = sRcSavedGuid;
             bool settled = true;
-            int passes = 0, net0 = 0;
+            int passes = 0, net0 = 0, sims0 = SbSims(), sims1 = -1;
             bool notSettled = false;
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write ea = write;
             write = delegate { if (CbLive() && CslSaveRefuse(travel, kind, notSettled)) return 11; return ea(); };
             uint r = 1;
+            sSbPagedIn.Clear();
+            try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs
             try
             {
                 r = SaveBarrierCore.Run(travel,
@@ -116,7 +153,7 @@ namespace Ts3Fixes
                         catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name); return false; }   // never block a save
                     },
                     delegate { notSettled = true; SbNotSettled(sSbPassN); },
-                    delegate { ms = (CbNowUs() - t0) / 1000.0; SbSnapshot(travel, kind, paged); net0 = SbNet(); },
+                    delegate { ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SbSnapshot(travel, kind, paged); net0 = SbNet(); },
                     write,
                     delegate
                     {
@@ -133,7 +170,13 @@ namespace Ts3Fixes
                 int net = SbNet() - net0;
                 if (net > 0) { string l = "save-barrier: native net fired n=" + net + " (a barrier bug: the settle left a slice or page-out open)"; ShortcutLog(l); DiagLine(l); }
                 DiagLine(SaveBarrierCore.Line(kind, passes, settled, ms, paged.Count, net, r));
+                string lots = "";
+                foreach (KeyValuePair<ulong, string> e in sSbPagedIn) { if (lots.Length > 600) { lots += " ..."; break; } lots += " 0x" + e.Key.ToString("X16") + ":" + e.Value.Replace(' ', '-'); }
+                DiagLine("save-report: kind=" + kind + " carried=" + sCarry.Count + " pagedin=" + sSbPagedIn.Count + " sims=" + sims0 + ">" + sims1 + " r=" + r + lots);
                 try { ScAfterSave(paged, travel, r, ms); } catch (Exception) { }   // complete mode: re-cloud queue (game saves only)
+                carried = sCarry.Count;
+                if (sCarry.Count > 0) DiagLine("clouded carry: saved lots=" + sCarry.Count + " r=" + r);
+                CarryReset();   // docs/1001: carry marks live for one save
             }
             return r;
         }
@@ -158,7 +201,8 @@ namespace Ts3Fixes
 
         static void SbNotSettled(int passes)
         {
-            int left = CslDeferCount();
+            int left = Math.Max(0, CslDeferCount() - sCarry.Count);   // docs/1001: carried lots stay out on purpose
+            CarryRefuseCheck();
             string l = "save-barrier: not settled passes=" + passes + " left=checks:" + sCbChecks.Count + ",deferred:" + left + ",catchup:" + sCxJobs.Count
                 + ",slice:" + (sRcSlice != null || sSpiFlight != 0 ? 1 : 0) + " (written as is; a save is never blocked)";
             if (left > 0) PatchCounters()[6077]++;   // deferred lots left at a save (was CslBeforeSave's error)
@@ -168,6 +212,7 @@ namespace Ts3Fixes
         // 3.2.3: every row from the same settled state, right before the write; staged, written by native ClSavePost on r == 0
         static void SbSnapshot(bool travel, string kind, List<ulong> paged)
         {
+            try { CslAlarmBackRaw(true, travel ? "travel save" : "save"); } catch (Exception) { }   // docs/418 §4.1: never written parked
             try { if (CbLive()) CbClock(); } catch (Exception) { }   // b2 1208: the manifest is named by the clock of this write
             if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)
             CslStageStep(kind);   // §212: the defer list after every page-in
