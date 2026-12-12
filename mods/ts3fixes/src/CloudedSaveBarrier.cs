@@ -20,7 +20,7 @@ using Sims3.SimIFace;
 // mutant: ["gate left only without a throw", "finally { SaveGate.Leave(token); }", "finally { }"]
 // mutant: ["settle pass does not refresh", "sSbPassN++; SbAlive();", "sSbPassN++;"]
 // mutant: ["page-in does not refresh", "SbAlive(); if (!sSbPagedIn", "if (!sSbPagedIn"]
-// mutant: ["world quit keeps the gate", "SgShortReset(); SaveGate.Reset(); }", "SgShortReset(); }"]
+// mutant: ["world quit keeps the gate", "SgShortReset(); SaveGate.Reset(); ThReset(); }", "SgShortReset(); }"]
 namespace Ts3Fixes
 {
     // docs/412 §3 (docs/370 §218): one save barrier in EA's two static save forwarders (LoadSaveManager.SaveGame / SaveTravel).
@@ -127,7 +127,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
         static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SgShortReset(); SaveGate.Reset(); }
+        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SgShortReset(); SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
 
@@ -137,6 +137,10 @@ namespace Ts3Fixes
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
             int t0 = System.Environment.TickCount;
+            bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
+            CloudedSaveGuardCore.MoveCancels = move;
+            sThMoveCancel = false;
+            if (move && !ThHold(kind)) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
             if (SbBusy() && !CloudedSaveGuardCore.Ignored(travel, kind))
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
                 string l = "save-barrier: refused, another save is still running kind=" + kind;
@@ -149,7 +153,7 @@ namespace Ts3Fixes
                 ShortcutLog(l); DiagLine(l);
             }
             int token = SaveGate.Enter(System.Environment.TickCount);
-            try { return SbRunRedo(travel, kind, write); }
+            try { uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r == 11; return r; }
             finally { SaveGate.Leave(token); }
         }
 
@@ -181,10 +185,10 @@ namespace Ts3Fixes
             double ms = 0;
             // first: every NPC we made Sim-less has a Sim in the file (DesimSave.cs); refused = EA's generic save error, nothing written
             SaveFreeze(kind);
-            sSgMove = !travel && CloudedSaveGuardCore.Ignored(travel, kind);
+            sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
             string noSim = null;
             try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
-            if (noSim != null && DsRefuse(travel || sSgMove, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
+            if (noSim != null && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);

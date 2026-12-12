@@ -10223,3 +10223,9 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 **Test.** `devlist-test.h` in the native selftest: two threads, one removes the tail while the other adds a node. Without the lock about
 2,990 of 3,000 rounds end with a broken list (the test yields between the steps, so this is no real-life rate); with it 0 of 3,000.
 13 mutants of devlist.cpp, all killed.
+
+## Travel save gates (docs/handoff/travel-save-hold-1213.md; 2026-12-13, built, NOT RUN)
+- [verified, decompiled] Every trip out passes `TravelUtil.FinalBoardingCall` before any teardown, and false is EA's own cancel. `SaveTravel` has three callers (GameStates.cs:1643, 1678, 1785); none acts on its result.
+- [verified, decompiled] The town move writes the old town only in `MovingWorldUtil.SaveGameForWorldMove`; `MoveToNewWorld` has no save.
+- [inferred] The household would survive a skipped trip-home write through its own export. Needs the native part of the travel save read.
+- [inferred] The four hooked names exist in the 1.69 script DLLs (no copy here).

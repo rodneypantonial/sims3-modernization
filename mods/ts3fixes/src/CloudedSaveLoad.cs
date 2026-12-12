@@ -706,7 +706,7 @@ namespace Ts3Fixes
             int left;
             List<ulong> ids = null;
             try { ids = SgOut(); left = ids.Count; } catch (Exception) { left = -1; }
-            bool ignored = CloudedSaveGuardCore.Ignored(travel, why);   // a refusal would lose everything since the last save, not one lot
+            bool ignored = CloudedSaveGuardCore.Written(travel, why);   // a refusal would lose everything since the last save, not one lot
             bool refuse = CloudedCore.SaveRefuse(left, ignored);
             if (left != 0)
             {

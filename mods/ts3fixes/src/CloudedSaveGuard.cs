@@ -442,7 +442,7 @@ namespace Ts3Fixes
         static bool SgRefuse(bool travel, string kind)
         {
             if (sSgOff) return false;
-            bool ignored = CloudedSaveGuardCore.Ignored(travel, kind);
+            bool ignored = CloudedSaveGuardCore.Written(travel, kind);
             foreach (CbCheck k in sCbChecks) if (!sSgShort.Exists(e => e.K == k)) SgJudge(k, null, null, 0);   // paged in, check still waiting
             bool refuse = false;
             for (int i = sSgShort.Count - 1; i >= 0; i--)

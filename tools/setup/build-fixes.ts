@@ -406,6 +406,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedPreload value="True" />
     <kCloudedSaveComplete value="True" />
     <kCloudedSaveRefuseShort value="False" />
+    <kCloudedTravelHold value="False" />
     <kCloudedRabbitHoleLive value="True" />
     <kCloudedRabbitHoleDeferredQuery value="True" />
     <kCloudedRhAway value="True" />

@@ -92,7 +92,7 @@ namespace Ts3Fixes
         public static List<string> StillLost(List<string> lost, List<string> before) { return before == null ? lost : lost.FindAll(before.Contains); }
 
         // The kind of a normal save by its call stack ("Type.Method"). EA ignores the result of the town move and of the background saves.
-        public const string kGame = "save", kMove = "move save", kBackground = "background save";
+        public const string kGame = "save", kMove = "move save", kBackground = "background save", kHold = "travel hold";
         public static string Kind(IEnumerable<string> frames)
         {
             foreach (string f in frames)
@@ -106,6 +106,9 @@ namespace Ts3Fixes
         // Saves that are written whatever is missing. The town move saves before GameStates knows the new town, so it looks like a normal
         // save; refused, EA goes on to the new town ("continue without saving") and everything since the last save is lost, not one lot.
         public static bool Ignored(bool travel, string kind) { return travel || kind == kMove; }
+        // CloudedTravelHold.cs stops the move itself after a refusal: then its save is refused like any other
+        public static bool MoveCancels;
+        public static bool Written(bool travel, string kind) { return Ignored(travel, kind) && (travel || !MoveCancels); }
 
         // a load that failed half way (I/O error, fault) with objects on the lot: a second load would double them
         // shortcut: objects that were there before the load count too; compare with the count before it if such a lot is ever seen blocked
