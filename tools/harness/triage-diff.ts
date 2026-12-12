@@ -84,6 +84,10 @@ export function classifyLot(l: Lot, cat: Cause[], build: string, inBuild: InBuil
   return { what: l.lot, cause: c, ...fixNote(c, build, inBuild) };
 }
 export type Run = { queue: string; job: string; time: string; build: string; checks: string[]; native: string[]; jobLog: string[]; answer: string; row?: any; jobLogFile?: string; nativeFile?: string };
+// mutant: ["when ignored", "(!c.when || new RegExp(c.when, 'm').test(facts))", "true"]
+// mutant: ["collateral stands alone", "if (h.note === 'collateral' && !primary)", "if (false)"]
+// mutant: ["fix in build still known", "if (missing.length) return", "if (true) return"]
+// mutant: ["unexplained lots hidden", "bad.length ? 'UNKNOWN' : mine.every", "false ? 'UNKNOWN' : mine.every"]
 export function classifyRun(run: Run, cat: Cause[], inBuild: InBuild): { hits: Hit[]; lots: { lot: Lot; hit: Hit }[] } {
   const facts = [...run.checks, ...run.native, ...run.jobLog].join('\n');
   const ls = lots(run.native, run.answer).map(lot => ({ lot, hit: classifyLot(lot, cat, run.build, inBuild) }));

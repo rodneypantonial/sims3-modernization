@@ -293556,7 +293556,7 @@
     "bug": "docs/370 §223: a keep-set re-cloud whose lot held a session one-shot (TrashPile / AshPile) failed its frozen-check and left every later re-cloud of the session refused",
     "fix": "0858489fc: RcOutIter reads the keep drop list again after the spawn gate cleared the lot",
     "save": "menu",
-    "note": "UNVERIFIED in game. New game Sunset Valley, Play; one AshPile is put on a vehicle-keep NPC home after the second pass listed it and before its re-cloud (test op seed-keep, household / selected / unknown scope refused); its re-cloud, its page-in, one more re-cloud, save, quit to the menu, load. A seed that did not land or a seed lot that never re-clouded is hollow, not a FAIL. Control = the same repro on integration-1212b source + the test ops: verify-keep FAIL oneshot=1 damaged=1 and recloud: FAIL frozen-check.",
+    "note": "UNVERIFIED in game. New game Sunset Valley, Play; one AshPile is put on a vehicle-keep NPC home after the second pass listed it and before its re-cloud (test op seed-keep, household / selected / unknown scope refused); its re-cloud, its page-in, one more re-cloud, save, quit to the menu, load. A seed that did not land or a seed lot that never re-clouded is hollow, not a FAIL. Control: clouded-keepset-drop-sv-ctl on the build without the fix.",
     "expect": "verify-keep ok oneshot=1 damaged=0, back-keep ok, a later re-cloud out, reload status left 0",
     "steps": [
       {
@@ -293908,6 +293908,185 @@
         },
         "mustMatch": "cloudedborn: status left 0 ",
         "note": "no lot left out after the reload"
+      }
+    ]
+  },
+  {
+    "id": "clouded-keepset-drop-sv-ctl",
+    "bug": "docs/370 §223 CONTROL: the build without the fix must show the defect (frozen-check FAIL on the cleared AshPile, damaged=1)",
+    "fix": "none: control build (integration-1212b source + the test ops); never run it on a fixed build",
+    "save": "menu",
+    "note": "UNVERIFIED in game. Steps 1-8 of clouded-keepset-drop-sv, then the check is inverted: PASS only when verify-keep answers FAIL oneshot>=1 damaged=1. Any other answer FAILs the job; a seed that did not land stays hollow (N/A).",
+    "expect": "verify-keep FAIL oneshot>=1 damaged=1 (the defect is there)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "the pass and its feed run on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+            "args": [
+              "seed-keep"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^cloudedborn: spawngate check seed-keep ok lot=0x[0-9A-F]{16} oneshot=1 "
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "no vehicle-keep lot of the feed took the AshPile in 60 s (the last answer names why)"
+        },
+        "note": "wait for the second pass, then seed at once (the op is only in the until: each call places one AshPile)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "verify-keep"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+            "args": [
+              "verify-keep"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^cloudedborn: spawngate check verify-keep (ok|FAIL) lot=0x[0-9A-F]{16} cleared=\\d+ oneshot=[1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the seed lot was never re-clouded past the spawn gate (refused: see its recloud refused line)"
+        },
+        "note": "the gate took the seeded AshPile during the keep re-cloud: without this the run proves nothing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "verify-keep"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check verify-keep FAIL lot=0x[0-9A-F]{16} cleared=\\d+ oneshot=[1-9]\\d* native-drop=\\d+ damaged=1$",
+        "note": "THE CONTROL CHECK: without the fix the cleared AshPile counts as a game destroy"
       }
     ]
   },

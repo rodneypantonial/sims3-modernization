@@ -41,3 +41,9 @@
 - Repro `clouded-keepset-drop-sv`, queue `tools/harness/queues/keepset-recloud-drop-1212.json`: `sv-keepset-drop-fixed` (~14 min), `sv-keepset-drop-control` (~10 min, `expectFail`) [inferred from the 8.9 min triaged run]. Not armed. `expectFail` accepts any FAIL: read the control row, it must name verify-keep FAIL oneshot=1 damaged=1. A seed that did not land is hollow.
 - Dry-run green. test-audit: one P line `superseded` (the `-on` variant is read as a newer set of the lineage), a false positive; do not repin to `-on`.
 - Open: run the queue, full selftest-all, mutants with run-mutants.ts of 694d32ec7 (not on this branch), fold.
+
+## Update 2026-12-12 (proof block agent)
+- The control no longer uses `expectFail` (it took any FAIL). New repro `clouded-keepset-drop-sv-ctl` = steps 1-8 of the repro, then the check inverted. The control job PASSes only with `verify-keep FAIL ... oneshot>=1 ... damaged=1`, `FAIL frozen-check` and `game-destroyed classes=[...=AshPile|TrashPile]`. Its forbids and requires were run over the native log of the triaged FAIL (sv-pins-recloud-vehicle 2143): no forbid hit; every require hit except the version line and the new op.
+- Reading: fixed PASS + control PASS = fix proven. Control FAIL = the repro does not separate the builds. N/A in either = the seed did not land, no answer.
+- fix-ledger line and `// mutant:` markers for triage-diff.ts added (gate-check docs and mutation checks).
+- Gate + live run go through `bugfix/proof-block-1212` (this branch + movieset-slot-1212), see docs/handoff/proof-block-1212.md there.

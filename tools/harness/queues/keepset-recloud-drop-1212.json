@@ -1,6 +1,6 @@
 {
   "gateBranch": "bugfix/keepset-recloud-drop-1212",
-  "note": "docs/370 §223 (2026-12-12): live repro of the keep-set re-cloud drop list fix. Job 1 = fixed build, job 2 = control (integration-1212b source + the same test ops, no fix), expectFail. Correctness only, not armed. About 14 min fixed, 10 min control.",
+  "note": "docs/370 §223 (2026-12-12): live repro of the keep-set re-cloud drop list fix. Job 1 = fixed build, job 2 = control (integration-1212b source + the same test ops, no fix): PASS = verify-keep FAIL oneshot>=1 damaged=1 (inverted checks, not expectFail). Correctness only, not armed. About 14 min fixed, 10 min control.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.keepset-recloud-drop-1212",
@@ -829,6 +829,42 @@
       "noMatch": [
         "ts3fixes: settings on: kCloudedSpawnGateX, kCloudedZ"
       ]
+    },
+    "^ts3fixes: cloudedborn: spawngate check verify-keep FAIL lot=0x[0-9A-F]{16} cleared=\\d+ oneshot=[1-9]\\d* native-drop=\\d+ damaged=1$": {
+      "match": [
+        "ts3fixes: cloudedborn: spawngate check verify-keep FAIL lot=0x4522001BE6BBCA40 cleared=0 oneshot=1 native-drop=1 damaged=1"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: spawngate check verify-keep ok lot=0x4522001BE6BBCA40 cleared=0 oneshot=1 native-drop=1 damaged=0",
+        "ts3fixes: cloudedborn: spawngate check verify-keep FAIL lot=0x4522001BE6BBCA40 cleared=0 oneshot=0 native-drop=1 damaged=1",
+        "ts3fixes: cloudedborn: spawngate check verify-keep FAIL lot=0x4522001BE6BBCA40 cleared=0 oneshot=1 native-drop=1 damaged=0",
+        "ts3fixes: cloudedborn: spawngate check verify-keep FAIL no clear line for the keep seed lot damaged=1"
+      ]
+    },
+    "^ts3fixes: recloud: FAIL frozen-check lot=0x[0-9A-F]{16} census=\\d+ dropped=\\d+ game-destroyed=\\[": {
+      "match": [
+        "ts3fixes: recloud: FAIL frozen-check lot=0x4522001BE6BBCA40 census=181 dropped=181 game-destroyed=[3CF400F63949B270]"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: frozen-check lot=0x6C11001B93EA3950 census=160 dropped=160 ok"
+      ]
+    },
+    "^ts3fixes: recloud: frozen-check lot=0x[0-9A-F]{16} game-destroyed classes=\\[[^\\]]*=(?:AshPile|TrashPile)\\b": {
+      "match": [
+        "ts3fixes: recloud: frozen-check lot=0x4522001BE6BBCA40 game-destroyed classes=[3CF400F63949B270=TrashPile] (?=no managed Destroy seen)"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: frozen-check lot=0x4522001BE6BBCA40 game-destroyed classes=[3CF400F63949B270=Soil] (?=no managed Destroy seen)"
+      ]
+    },
+    "recloud: FAIL (?!frozen-check|drop )": {
+      "match": [
+        "ts3fixes: recloud: FAIL page-in created objects lot=0x4522001BE6BBCA40"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: FAIL frozen-check lot=0x4522001BE6BBCA40 census=181 dropped=181 game-destroyed=[3CF400F63949B270]",
+        "ts3fixes: cloudedborn: born-second-pass recloud lot=0x4522001BE6BBCA40 answer recloud: FAIL drop recloud out lot=0x4522001BE6BBCA40 objects=182"
+      ]
     }
   },
   "jobs": [
@@ -960,7 +996,7 @@
     },
     {
       "id": "sv-keepset-drop-control",
-      "note": "CONTROL (integration-1212b source + the test ops only, no fix): must FAIL. Read the row: the first expected-fail line has to be verify-keep FAIL ... oneshot=1 ... damaged=1 with recloud: FAIL frozen-check; any other FAIL, or a hollow seed (N/A), proves nothing.",
+      "note": "CONTROL (integration-1212b source + the test ops only, no fix). No expectFail: the checks are inverted, so PASS means the defect showed: verify-keep FAIL oneshot>=1 damaged=1 and recloud: FAIL frozen-check. FAIL = the repro does not separate the builds; N/A = the seed did not land. Both prove nothing.",
       "asi": "game-copy/ts3native.asi.keepset-recloud-drop-1212",
       "iniBase": "game-copy/ts3native.ini.keepset-recloud-drop-1212",
       "fixesPackage": "game-copy/ts3fixes.package.keepset-recloud-drop-1212-ctl",
@@ -983,7 +1019,7 @@
         "Clouded.RecloudKeep": 1
       },
       "run": {
-        "repro": "clouded-keepset-drop-sv"
+        "repro": "clouded-keepset-drop-sv-ctl"
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
@@ -1048,7 +1084,10 @@
         "^ts3fixes: cloudedborn: born-second-pass world \\S+ n=[1-9]": 1,
         "clouded: recloud keep row lot=0x[0-9A-F]{16} dropped=[1-9]\\d* kept=[1-9]\\d* \\(session only\\)": 1,
         "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=(.*\\+)?vehicle(\\+.*)? kept=[1-9]\\d* clouded=[1-9]\\d* recloud$": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
+        "^ts3fixes: cloudedborn: spawngate check verify-keep FAIL lot=0x[0-9A-F]{16} cleared=\\d+ oneshot=[1-9]\\d* native-drop=\\d+ damaged=1$": 1,
+        "^ts3fixes: recloud: FAIL frozen-check lot=0x[0-9A-F]{16} census=\\d+ dropped=\\d+ game-destroyed=\\[": 1,
+        "^ts3fixes: recloud: frozen-check lot=0x[0-9A-F]{16} game-destroyed classes=\\[[^\\]]*=(?:AshPile|TrashPile)\\b": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1066,7 +1105,6 @@
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
         "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
         "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
-        "recloud: FAIL frozen-check": 0,
         "sliced-pagein: fault": 0,
         "cloudedborn: household-held-born lot=": 0,
         "cloudedborn: household-born lot=": 0,
@@ -1074,12 +1112,11 @@
         "clouded: recloud keep refused": 0,
         "clouded: recloud out-fail": 0,
         "recloud in lot=0x[0-9A-F]{16} census=differs": 0,
-        "recloud: FAIL ": 0
+        "recloud: FAIL (?!frozen-check|drop )": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "expectFail": true,
       "pinReason": "control build without the fix"
     }
   ]
