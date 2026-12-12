@@ -10111,3 +10111,16 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   `SharedObjectMarshaler.Read` needs the static table that exists only between ObjectGroupsPreLoad/PostLoad (dry read: refs null);
   `Sim.PersistGroup` returns this with no proxy; `IPersistPreSave.PersistPreSave` runs game code on detached objects. [inferred]
   references to world objects would be re-serialized as detached copies. v2 stays the relocating re-serializer (docs/1001 §8).
+- V-827-11 [verified, Steam 1.67] a failed game save is safe to redo: on error 0xAB1030 skips the backup 0xAB0F80 and the copy over the save
+  (0xAB1329 to 0xAB1375) and only copies the working file to `<name>.sims3.bad`; only OptionsModel.SaveGame shows an error, after
+  `LoadSaveManager.SaveGame` returned; `BeginSaveObjects` makes a new writer and task collection each call; page-ins read the mod's own
+  snapshot or the pinned original. The retry (`SbRun`, docs/1001 section 5) rests on this. [inferred] the second write behaves like the
+  first one in a live game: queue (e) and `clouded-carrysave-e2-bp` not run yet.
+- V-827-12 [verified, counted] real lot records, `tools/carry-records.ts` on the head: layout read for 403 of 467, our reader agrees with the
+  independent port on 467, damaged records refused 2418, findings 0, would carry 391; mutants 12/12 killed. 64 lots return -6 "nothing
+  scripted" and are left to page in. [inferred] those 64 may hold objects without a script: not known empty, so not skipped (open, docs/1001
+  section 5).
+## 841. Clouded lot query exports (2026-12-12, docs/1008; built, not run)
+| I-841-1 | 1008 §1 | Apex's lot metric (CALL 0x00C6C5D7) runs on the sim thread, so the clouded query is called there; the seqlock makes the thread irrelevant anyway | the lot scoring runs in the world update; no thread check read | queue `clouded-query-ls-1212` with the Apex layer on | no `-1` flood in the export stats, scriptErrorsMax 0 | query answers -1 under load | inferred |
+| I-841-2 | 1008 §1 | A skipped (impostor-kept) lot inside the detail distance is paged in by the normal Decide gates after a request, so no empty lot shows for long | ts3fixes drains the request as camera-near in CbScan (once a second) | arm with (`PageInRequests=1`) vs arm alone, lotstream-pan | requested lots page in, no roundtrip diff | request queue full or lots stay empty | inferred |
+| I-841-3 | 1008 §1 | The lot scoring's only caller of the lot metric is 0x00C6C5D7 (unique signature on Steam and retail) | Apex-side signature search | Apex group `LotCloudedSkip` resolves | `[LotCloudedSkip] On` | `Not available` | verified (offline signature count) |

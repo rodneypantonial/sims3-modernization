@@ -7,24 +7,45 @@ static class CloudedCarryTest
     static int bad;
     static void Eq(long got, long want, string what) { if (got != want) { Console.WriteLine("FAIL " + what + ": " + got + " != " + want); bad++; } }
 
+    // a good two-object record (entry 0 not asleep, entry 1 asleep); each case changes one thing
+    static int[] objs = { 256, 257 }, stacks = { 0, 0 };
+    static int grp = 3, sim = 0;
+    static string cls = "A.Chair";
+    static object[] entries = { null, "asleep" };
+    static int HeldAs(int old, out string c) { c = cls; return old != 256 && old != 257 ? CloudedCarryCore.kNotHeld : old == sim ? CloudedCarryCore.kHeldSim : CloudedCarryCore.kHeld; }
+    static int At(int what, int i)
+    {
+        if (what == CloudedCarryCore.kAtGroup) return grp;
+        if (what == CloudedCarryCore.kAtClass) return CloudedCarryCore.Hash("A.Chair");
+        if (i >= objs.Length) return int.MinValue;
+        return what == CloudedCarryCore.kAtOld ? objs[i] : what == CloudedCarryCore.kAtStack ? stacks[i] : 12345;
+    }
+    static int Rec() { return CloudedCarryCore.Record(delegate(int k) { return k == 3; }, At, HeldAs, entries); }
+
     static int Main()
     {
         const int C = CloudedCarryCore.kCarry, P = CloudedCarryCore.kPageIn;
         // Why order: off beats everything, exempt (household / unknown scope) beats travel and cache, travel beats a missing cache
-        Eq(CloudedCarryCore.Why(false, true, false, true, true, true), CloudedCarryCore.kWhyOff, "off first");
-        Eq(CloudedCarryCore.Why(true, true, true, false, false, true), CloudedCarryCore.kWhyExempt, "exempt before travel");
-        Eq(CloudedCarryCore.Why(true, true, true, false, false, false), CloudedCarryCore.kWhyExempt, "exempt with a cache");
-        Eq(CloudedCarryCore.Why(true, false, false, false, false, true), CloudedCarryCore.kWhyTravel, "travel before no-cache");
-        Eq(CloudedCarryCore.Why(true, false, false, true, true, false), CloudedCarryCore.kWhyNoCache, "no-cache before touched");
-        Eq(CloudedCarryCore.Why(true, false, true, true, true, false), CloudedCarryCore.kWhyTouched, "touched before stacks");
-        Eq(CloudedCarryCore.Why(true, false, true, false, true, false), CloudedCarryCore.kWhyStacks, "stacks");
-        Eq(CloudedCarryCore.Why(true, false, true, false, false, false), 0, "carry");
+        Eq(CloudedCarryCore.Why(false, true, false, true, CloudedCarryCore.kWhySleeper, true), CloudedCarryCore.kWhyOff, "off first");
+        Eq(CloudedCarryCore.Why(true, true, true, false, 0, true), CloudedCarryCore.kWhyExempt, "exempt before travel");
+        Eq(CloudedCarryCore.Why(true, true, true, false, 0, false), CloudedCarryCore.kWhyExempt, "exempt with a cache");
+        Eq(CloudedCarryCore.Why(true, false, false, false, 0, true), CloudedCarryCore.kWhyTravel, "travel before no-cache");
+        Eq(CloudedCarryCore.Why(true, false, false, true, CloudedCarryCore.kWhySleeper, false), CloudedCarryCore.kWhyNoCache, "no-cache before touched");
+        Eq(CloudedCarryCore.Why(true, false, true, true, CloudedCarryCore.kWhySleeper, false), CloudedCarryCore.kWhyTouched, "touched before the record");
+        Eq(CloudedCarryCore.Why(true, false, true, false, CloudedCarryCore.kWhySleeper, false), CloudedCarryCore.kWhySleeper, "record reason");
+        Eq(CloudedCarryCore.Why(true, false, true, false, 0, false), 0, "carry");
         Eq(CloudedCarryCore.Plan(0), C, "plan carry");
-        for (int w = 1; w <= 6; w++) Eq(CloudedCarryCore.Plan(w), P, "plan page-in " + w);
+        for (int w = 1; w <= 14; w++) Eq(CloudedCarryCore.Plan(w), P, "plan page-in " + w);
         // retry-then-refuse
         Eq(CloudedCarryCore.Refuse(CloudedCarryCore.kRetries, true) ? 1 : 0, 1, "refuse at kRetries");
         Eq(CloudedCarryCore.Refuse(CloudedCarryCore.kRetries - 1, true) ? 1 : 0, 0, "no refuse below kRetries");
         Eq(CloudedCarryCore.Refuse(9, false) ? 1 : 0, 0, "no refuse once in");
+        Eq(CloudedCarryCore.Redo(false, 1, 12) ? 1 : 0, 1, "failed save with a carried lot is redone");
+        Eq(CloudedCarryCore.Redo(true, 1, 12) ? 1 : 0, 0, "travel not redone");
+        Eq(CloudedCarryCore.Redo(false, 0, 12) ? 1 : 0, 0, "nothing carried: EA's own failure, not redone");
+        Eq(CloudedCarryCore.Redo(false, 1, 0) ? 1 : 0, 0, "a good save is not redone");
+        Eq(CloudedCarryCore.RedoWrite(0) ? 1 : 0, 1, "second write with every lot in");
+        Eq(CloudedCarryCore.RedoWrite(1) ? 1 : 0, 0, "no second write with a lot still out");
         // LotT0: carried row t0 kept when > 0 and not after the save clock; else the save clock
         Eq(CloudedCarryCore.LotT0(100, 500), 100, "row t0 kept");
         Eq(CloudedCarryCore.LotT0(500, 500), 500, "row t0 equal clock kept");
@@ -39,25 +60,38 @@ static class CloudedCarryTest
         Eq(CloudedCarryCore.Days(0, 3 * 24 * 10, 10), 3, "3 days");
         Eq(CloudedCarryCore.Days(0, 3 * 24 * 10 - 1, 10), 2, "just under 3 days");
         Eq(CloudedCarryCore.Days(50, 50, 10), 0, "no time");
-        // MapOk: group held as a group, every object index >= 0 held, -1 allowed, int.MinValue ends the list, no objects = refused
-        int[] objs = { 256, -1, 257 };
-        int grp = 3;
-        System.Predicate<int> held = delegate(int k) { return k == 256 || k == 257; };
-        System.Predicate<int> heldG = delegate(int k) { return k == 3; };
-        CloudedCarryCore.OldAt at = delegate(int i, bool g) { return g ? grp : i < objs.Length ? objs[i] : int.MinValue; };
-        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 1, "map ok");
-        objs = new int[] { 256, 258 };
-        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 0, "object not held");
-        objs = new int[] { 256 }; grp = 2;
-        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 0, "group not held");
-        grp = -1;
-        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 0, "no group");
-        grp = 3; objs = new int[0];
-        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 0, "no objects");
-        objs = new int[] { -1 };
-        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 1, "only a no-script object");
-        CloudedCarryCore.OldAt endless = delegate(int i, bool g) { return g ? 3 : 256; };
-        Eq(CloudedCarryCore.MapOk(held, heldG, endless) ? 1 : 0, 0, "over kMaxObjects refused");
+        // Record: one case per reason, and the first object past the good ones is checked too
+        Eq(CloudedCarryCore.Hash("a"), unchecked((int)0xE40C292C), "FNV-1a as native");
+        Eq(Rec(), 0, "record ok");
+        grp = 2; Eq(Rec(), CloudedCarryCore.kWhyNoMap, "group not held");
+        grp = -1; Eq(Rec(), CloudedCarryCore.kWhyNoMap, "no group"); grp = 3;
+        objs = new int[] { 256, 258 }; Eq(Rec(), CloudedCarryCore.kWhyNoMap, "object not held");
+        objs = new int[] { 256, -1 }; Eq(Rec(), CloudedCarryCore.kWhyNoMap, "index below 0");
+        objs = new int[0]; Eq(Rec(), CloudedCarryCore.kWhyNoMap, "no objects");
+        objs = new int[CloudedCarryCore.kMaxObjects]; stacks = new int[objs.Length];
+        for (int i = 0; i < objs.Length; i++) objs[i] = 256;
+        Eq(Rec(), 0, "kMaxObjects objects");
+        objs = new int[CloudedCarryCore.kMaxObjects + 1]; stacks = new int[objs.Length];
+        for (int i = 0; i < objs.Length; i++) objs[i] = 256;
+        Eq(Rec(), CloudedCarryCore.kWhyNoMap, "over kMaxObjects");
+        objs = new int[] { 256, 257 }; stacks = new int[] { 0, 0 };
+        cls = "A.Couch"; Eq(Rec(), CloudedCarryCore.kWhyClass, "another class"); 
+        cls = null; Eq(Rec(), CloudedCarryCore.kWhyClass, "no class name"); cls = "A.Chair";
+        sim = 257; Eq(Rec(), CloudedCarryCore.kWhySims, "a Sim"); sim = 0;
+        stacks[1] = 1; Eq(Rec(), CloudedCarryCore.kWhySleeper, "a sleeper");
+        stacks[1] = 2; Eq(Rec(), CloudedCarryCore.kWhyStack, "stack past the end");
+        stacks[1] = -1; Eq(Rec(), CloudedCarryCore.kWhyStack, "stack below 0");
+        stacks[1] = int.MinValue; Eq(Rec(), CloudedCarryCore.kWhyStack, "native has no stack"); stacks[1] = 0;
+        entries = null; Eq(Rec(), CloudedCarryCore.kWhyStack, "entries unreadable"); entries = new object[] { null, "asleep" };
+        // the shared entry: alive, not a Sim, task read, not asleep
+        Eq(CloudedCarryCore.AwakeOk(false, false, true, false) ? 1 : 0, 1, "awake object");
+        Eq(CloudedCarryCore.AwakeOk(true, false, true, false) ? 1 : 0, 0, "dead object");
+        Eq(CloudedCarryCore.AwakeOk(false, true, true, false) ? 1 : 0, 0, "Sim");
+        Eq(CloudedCarryCore.AwakeOk(false, false, false, false) ? 1 : 0, 0, "no task (a held object)");
+        Eq(CloudedCarryCore.AwakeOk(false, false, true, true) ? 1 : 0, 0, "asleep object");
+        Eq(CloudedCarryCore.IcOk(14) ? 1 : 0, 0, "ic 14 refused");
+        Eq(CloudedCarryCore.IcOk(15) ? 1 : 0, 1, "ic 15");
+        for (int w = 1; w <= 14; w++) if (w != 5 && CloudedCarryCore.Name(w) == "why" + w) { Console.WriteLine("FAIL no name for reason " + w); bad++; }
         if (CloudedCarryCore.Name(CloudedCarryCore.kWhyExempt) != "household" || CloudedCarryCore.Name(0) != "carry") { Console.WriteLine("FAIL names"); bad++; }
         // Near (queue d touch check): inside, on the edge, outside on each axis, negative tolerance never near
         Eq(CloudedCarryCore.Near(3f, 0f, 4f, 5f) ? 1 : 0, 1, "near on the edge");

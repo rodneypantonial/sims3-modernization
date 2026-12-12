@@ -1,10 +1,10 @@
 {
   "name": "clouded-carrysave-e-1211",
-  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1211, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1211b); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (e) forced post-pick failure (CarryFailTest=1): save aborts, previous .sims3 byte-identical, .bad present.",
-  "gateBranch": "feature/clouded-carry-save-1211",
+  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1212, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1212); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (e) forced post-pick failure (CarryFailTest=1): save aborts, previous .sims3 byte-identical, .bad present. 2026-12-11: save-complete skips carried lots (docs/1005 section 1); a carried lot that pages in during a save fails the job.",
+  "gateBranch": "bugfix/carry-layout-1212",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1211b",
+  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
       "match": [
@@ -87,10 +87,10 @@
     },
     "^OK   clouded: carry-save CarryFailTest=1": {
       "match": [
-        "OK   clouded: carry-save CarryFailTest=1 (TEST: every carried lot fails after the pick, the save must abort)"
+        "OK   clouded: carry-save CarryFailTest=1 (TEST: every carried lot fails after the pick, the save is written again)"
       ],
       "noMatch": [
-        "OK   clouded: carry-save CarrySave=1, per-lot write 0x00AB4A06 (lot vt +0x28) -> carry thunk: read back ok"
+        "OK   clouded: carry-save CarryFailTest=2 (TEST: every carried lot fails after the pick, and the write after it fails too)"
       ]
     },
     "^FAIL clouded: carry write lot=0x[0-9A-F]{16} ": {
@@ -366,23 +366,71 @@
         "OK   clouded: carry write lot=0x0000000100000001 objects=0 keys=3 bytes=4096"
       ]
     },
-    "^ts3native 0.36.343-cc1208z ": {
+    "^ts3native 0.36.343-carry1212 ": {
       "match": [
-        "ts3native 0.36.343-cc1208z loaded"
+        "ts3native 0.36.343-carry1212 loaded"
       ],
       "noMatch": [
         "ts3native 0.36.342-cc1208y loaded",
-        "ts3native 0.36.343-cc1208zz loaded"
+        "ts3native 0.36.343-carry1212z loaded"
+      ]
+    },
+    "clouded carry: carried lot paged in lot=": {
+      "match": [
+        "clouded carry: carried lot paged in lot=0x0908001D21C2C960 why=savecomplete"
+      ],
+      "noMatch": [
+        "clouded carry: page in lot=0x0908001D21C2C960 why=travel try=1"
+      ]
+    },
+    "^OK   clouded: carry-save CarryFailTest=2": {
+      "match": [
+        "OK   clouded: carry-save CarryFailTest=2 (TEST: every carried lot fails after the pick, and the write after it fails too)"
+      ],
+      "noMatch": [
+        "OK   clouded: carry-save CarryFailTest=1 (TEST: every carried lot fails after the pick, the save is written again)"
+      ]
+    },
+    "clouded carry: save written again r=0": {
+      "match": [
+        "ts3fixes: clouded carry: save written again r=0"
+      ],
+      "noMatch": [
+        "clouded carry: save written again r=12"
+      ]
+    },
+    "clouded carry: save written again r=12": {
+      "match": [
+        "clouded carry: save written again r=12"
+      ],
+      "noMatch": [
+        "clouded carry: save written again r=0"
+      ]
+    },
+    "clouded carry: save failed r=[0-9]+ carried=[1-9]": {
+      "match": [
+        "clouded carry: save failed r=12 carried=5, writing it again with every lot paged in"
+      ],
+      "noMatch": [
+        "clouded carry: save failed r=12 carried=0, writing it again"
+      ]
+    },
+    "clouded carry: save written again r=[1-9]": {
+      "match": [
+        "clouded carry: save written again r=12"
+      ],
+      "noMatch": [
+        "clouded carry: save written again r=0"
       ]
     }
   },
   "jobs": [
     {
       "id": "bp-carrysave-failtest",
-      "note": "[carrysave-e] CarryFailTest=1: FAIL clouded: carry write, save failed, previous .sims3 sha256 equal, <name>.sims3.bad present. The FAIL log line is expected (logRequire), not a job failure.",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1211",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211c",
+      "note": "[carrysave-e] CarryFailTest=1: FAIL clouded: carry write, then \"clouded carry: save written again r=0\" (the save is redone with every lot paged in, no error 12), .sims3.bad present, the save loads, carry-held lost=0 reset=0. The FAIL log line is expected (logRequire), not a job failure.",
+      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -401,13 +449,14 @@
         "Clouded.SaveLoad": 1,
         "Clouded.CarrySave": 1,
         "Clouded.CarrySaveArmed": 1,
-        "Clouded.CarryFailTest": 1
+        "Clouded.CarryFailTest": 1,
+        "UserDiag.SaveMemPeakMs": 250
       },
       "run": {
         "repro": "clouded-carrysave-e-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.343-cc1208z ": 1,
+        "^ts3native 0.36.343-carry1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
@@ -418,7 +467,9 @@
         "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCarrySave(, |$)": 1,
         "^OK   clouded: carry-save CarryFailTest=1": 1,
-        "^FAIL clouded: carry write lot=0x[0-9A-F]{16} ": 1
+        "^FAIL clouded: carry write lot=0x[0-9A-F]{16} ": 1,
+        "clouded carry: save written again r=0": 1,
+        "clouded carry: save failed r=[0-9]+ carried=[1-9]": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -452,11 +503,100 @@
         "cloudedsaveload: household deferred [1-9]": 0,
         "cloudedsaveload: household check (unknown|unavailable)": 0,
         "clouded: saveload defer-list-fail": 0,
-        "^OK   clouded: carry write lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 0
+        "^OK   clouded: carry write lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 0,
+        "clouded carry: carried lot paged in lot=": 0,
+        "clouded carry: save written again r=[1-9]": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
-      ]
+      ],
+      "memAtLoad": true
+    },
+    {
+      "id": "bp-carrysave-failtest2",
+      "note": "[carrysave-e2] CarryFailTest=2: both writes fail: previous .sims3 sha256 equal, .bad present, \"written again r=12\" (EA shows error 12 only here, on purpose).",
+      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 60,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.ReserveIds": 1,
+        "Clouded.KeepScriptState": 1,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Clouded.SaveLoad": 1,
+        "Clouded.CarrySave": 1,
+        "Clouded.CarrySaveArmed": 1,
+        "Clouded.CarryFailTest": 2,
+        "UserDiag.SaveMemPeakMs": 250
+      },
+      "run": {
+        "repro": "clouded-carrysave-e2-bp"
+      },
+      "logRequire": {
+        "^ts3native 0.36.343-carry1212 ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
+        "clouded: saveload defer-list-written lots=[1-9]": 1,
+        "clouded: saveload defer list .* lots=[1-9]": 1,
+        "clouded: saveload defer-match yes ": 1,
+        "cloudedsaveload: hold lots [1-9]\\d* objects [1-9]": 1,
+        "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCarrySave(, |$)": 1,
+        "^FAIL clouded: carry write lot=0x[0-9A-F]{16} ": 1,
+        "clouded carry: save failed r=[0-9]+ carried=[1-9]": 1,
+        "clouded carry: save written again r=12": 1,
+        "^OK   clouded: carry-save CarryFailTest=2": 1
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: holder [^ ]+ FAIL": 0,
+        "cloudedborn: (weather stone|penthouse check) threw": 0,
+        "cloudedborn: time portal replay missing": 0,
+        "cloudedborn: travel arrival threw": 0,
+        "^ts3fixes: bornscript: .*threw": 0,
+        "cloudedsaveload: ERROR": 0,
+        "cloudedsaveload: load-now": 0,
+        "cloudedsaveload: .*threw": 0,
+        "clouded: saveload defer-match NO": 0,
+        "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+        "cloudedsaveload: household deferred [1-9]": 0,
+        "cloudedsaveload: household check (unknown|unavailable)": 0,
+        "clouded: saveload defer-list-fail": 0,
+        "^OK   clouded: carry write lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 0,
+        "clouded carry: carried lot paged in lot=": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "memAtLoad": true
     }
   ]
 }

@@ -112,3 +112,16 @@ NOT covered: second world, good overwrite, back-to-back saves. Memory: no number
   fold put the op 10 start, `sSbPagedIn.Clear()` and the first Sim count BEFORE DsBeforeSave (so "sims=" counts the made NPCs), and call
   `CloudedIc.Carry(10, 1, 0)` on the refuse path (else the sampler runs 10 min).
 - Double work: none on lots. Cost adds up: every remade NPC is a Sim built at the save, against the low-memory goal; measure it.
+
+## Eighth agent (2026-12-11)
+- Save-complete skip built (docs/1001 §9), builds `.clouded-carry-save-1211d`, the five queues repinned with the save numbers, extra
+  jobs: overwrite / back-to-back (a), second world (a, `sv-carrysave-roundtrip`), load without our mods (b3).
+- "What must PASS" stays as above; the second world, overwrite, back-to-back and no-mod rows are now jobs of (a) and (b).
+- DONE: native build + selftest ok, asi / ini / ts3fixes / ts3agent `.clouded-carry-save-1211d` registered (all from c641e8458),
+  `builds.ts check` OK x4, the five queues dry-run exit 0. `probe-out/queue/carrysave-1211.ready` already exists in the main checkout,
+  so the backlog script is live as soon as it is renamed: gate first.
+- Traps fixed on the way: (d) forbade any carry write (the untouched lots are carried at d1), (a) wanted "pending 0" after a carry save.
+- LEFT: 1. `selftest-all --changed` at low priority (needs its summary line); fix stale pins (the old 1211 / 1211b / 1211c names);
+  rerun timeouts alone. 2. `gate-check.ts --branch feature/clouded-carry-save-1211` on the final head, no commits after, push. Gate rule 5
+  wants a FULL selftest stamp for the head. 3. `33-carrysave-1211.sh.hold` (main checkout, Read / Write tools only): AGENT, PINS and the
+  header to 1211d, write it as `24-carrysave.sh`, remove the .hold.

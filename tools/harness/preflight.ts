@@ -7,6 +7,7 @@
 //      fragments). Regex and line language are intersected as NFAs (regex-intersect.ts). Required rule with no match = FAIL; one
 //      that matches only by running its words through a %s / {n} value = WARN; forbid rule with no possible match = WARN (a
 //      silent no-op) unless listed in preflightGone (queue or job: regexes of messages expected to be gone).
+//      preflightExternal (queue or job): regexes of lines another module writes into the log (Apex Radiance); WARN not checkable, never FAIL.
 //   b. pins: extraAsi.sha256 against the file, every modSet set.json files[].sha256 against the package; the asi's and the
 //      package's build commits (version line "commit <sha>", Atlas >= 0.3.21+commit stamp) must agree.
 //   c. atlasRequires (queue or job): Atlas commits the build must contain. Proof: the commit stamp in the asi / package /
@@ -248,7 +249,7 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
   const rw = rewindExeRow(top, jobs, o.rewindExe ?? rewindExeState(REWIND_EXE)); if (rw) rows.push(rw);
   for (const j of jobs) {
     const add = (level: Level, what: string) => rows.push({ job: j.id, level, what });
-    const gone: string[] = [...(top.preflightGone ?? []), ...(j.preflightGone ?? [])];
+    const gone: string[] = [...(top.preflightGone ?? []), ...(j.preflightGone ?? [])], ext: string[] = [...(top.preflightExternal ?? []), ...(j.preflightExternal ?? [])];
     // a2. every pinned file reachable from the queue's cwd (or, for game-copy/, from the main checkout: queue.ts relinks the junction at start)
     for (const k of PIN_PATH_KEYS) { const v = j[k] ?? (k === 'agentPackage' ? top.agentPackage : undefined); if (typeof v === 'string' && v && !(k === 'asi' && (v === 'tested' || (v === 'none' && (j.ourMods === false || top.vanilla === true)))) && !existsSync(pathIn(root, v))) add('FAIL', `pin: ${k} ${v} not reachable from ${root}`); }
     // a2b. docs/400 needs: a world fact the repo already knows refutes the job (WARN: queue.ts runs the job as N/A HOLLOW-PRE, the queue goes on)
@@ -309,10 +310,12 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
       const partials: Partial[] = lf ? rs.manifest!.formats.filter(f => f.partial).map(f => ({ where: `${f.file ?? '?'}:${(f as any).line ?? '?'}`, segs: lf.segsOf(f) })) : [];
       for (const [re, min] of Object.entries(rs.req)) {
         if (min <= 0) continue;
+        if (ext.includes(re)) { add('WARN', `${rs.log} require /${re}/ is written by another module: not checkable`); continue; }
         const v = requireLevel(re, cands, bin, partials, lf);
         add(v.level, `${rs.log} require /${re}/${v.why ? ' ' + v.why : ''}`);
       }
       for (const re of Object.keys(rs.forb)) {
+        if (ext.includes(re)) { add('WARN', `${rs.log} forbid /${re}/ is written by another module: not checkable`); continue; }
         const m = matchRule(re, cands), joined = m.v === 'none' && /run-time|joins at run time/.test(requireLevel(re, cands, bin, partials, lf).why);
         if (joined) add('OK', `${rs.log} forbid /${re}/ (can match a run-time-built line)`);
         else if (m.v !== 'strict' && m.v !== 'unsupported' && !gone.includes(re)) add('WARN', `${rs.log} forbid /${re}/ ${m.v === 'none' ? 'matches no format in the build' : 'matches only through a %s/{n} value'}: likely a silent no-op (preflightGone lists expected ones)`);
@@ -408,6 +411,9 @@ function selfCheck() {
     assert.equal(lv(r1, /self-check: FAIL/), 'OK', 'forbid that can match');
     assert.equal(lv(r1, /gone line/), 'OK', 'preflightGone');
     assert.equal(lv(r1, /pin: extraAsi/), 'OK');
+    { const lr = { logRequire: { '^apex only line$': 1 }, logForbid: { '^apex only forbid$': 0 } };
+      const e0 = run([job(lr)]), e1 = run([job(lr)], { preflightExternal: ['^apex only line$', '^apex only forbid$'] });
+      assert.equal(lv(e0, /apex only line/), 'FAIL', 'a line no build writes fails'); assert.equal(lv(e1, /apex only line/), 'WARN', 'preflightExternal: not checkable'); assert.equal(lv(e1, /apex only forbid/), 'WARN'); }
     const r2 = run([{ ...job({}), extraAsi: { asi: 'b/atlas.asi', sha256: '0'.repeat(64) } }]);
     assert.equal(lv(r2, /pin: extraAsi/), 'FAIL', 'wrong sha'); assert.ok(failed(r2));
     // managed: concatenated fragments, a "{0}" format, '_' for non-ASCII

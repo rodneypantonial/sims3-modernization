@@ -1,10 +1,10 @@
 {
   "name": "clouded-carrysave-b-1211",
-  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1211, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1211b); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (b) mod-off load: job 1 carry-saves CloudedCS-b1, job 2 loads it with cloudedcarrysave off and CarrySave=0.",
-  "gateBranch": "feature/clouded-carry-save-1211",
+  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1212, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1212); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (b) mod-off load: job 1 carry-saves CloudedCS-b1, job 2 loads it with cloudedcarrysave off and CarrySave=0. 2026-12-11: save-complete skips carried lots (docs/1005 section 1); a carried lot that pages in during a save fails the job.",
+  "gateBranch": "bugfix/carry-layout-1212",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1211b",
+  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
       "match": [
@@ -427,13 +427,13 @@
         "clouded: carry lot=0x0000000100000001 ready objects=1"
       ]
     },
-    "^ts3native 0.36.343-cc1208z ": {
+    "^ts3native 0.36.343-carry1212 ": {
       "match": [
-        "ts3native 0.36.343-cc1208z loaded"
+        "ts3native 0.36.343-carry1212 loaded"
       ],
       "noMatch": [
         "ts3native 0.36.342-cc1208y loaded",
-        "ts3native 0.36.343-cc1208zz loaded"
+        "ts3native 0.36.343-carry1212z loaded"
       ]
     },
     "(?=.*\"cloudedcarry_carried\":[1-9])(?=.*\"cloudedcarry_refused\":0[,}])": {
@@ -452,15 +452,23 @@
       "noMatch": [
         "{\"cloudedcarry_carried\":10}"
       ]
+    },
+    "clouded carry: carried lot paged in lot=": {
+      "match": [
+        "clouded carry: carried lot paged in lot=0x0908001D21C2C960 why=savecomplete"
+      ],
+      "noMatch": [
+        "clouded carry: page in lot=0x0908001D21C2C960 why=travel try=1"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-carrysave-b1-write",
       "note": "[carrysave-b] job 1: carry save CloudedCS-b1.",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1211",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211c",
+      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -478,13 +486,14 @@
         "UserDiag.LinesPerPrefix": 8000,
         "Clouded.SaveLoad": 1,
         "Clouded.CarrySave": 1,
-        "Clouded.CarrySaveArmed": 1
+        "Clouded.CarrySaveArmed": 1,
+        "UserDiag.SaveMemPeakMs": 250
       },
       "run": {
         "repro": "clouded-carrysave-b1-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.343-cc1208z ": 1,
+        "^ts3native 0.36.343-carry1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
@@ -533,18 +542,20 @@
         "clouded: saveload defer-list-fail": 0,
         "^FAIL clouded: carry write lot=0x[0-9A-F]{16} ": 0,
         "clouded carry: refuse lot=": 0,
-        "clouded carry: pick threw": 0
+        "clouded carry: pick threw": 0,
+        "clouded carry: carried lot paged in lot=": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
-      ]
+      ],
+      "memAtLoad": true
     },
     {
       "id": "bp-carrysave-b2-modoff",
       "note": "[carrysave-b] job 2: cloudedcarrysave off + CarrySave=0, load CloudedCS-b1, lot loads clean, scriptErrors 0, no carry write.",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1211",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211c",
+      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -562,13 +573,14 @@
         "UserDiag.LinesPerPrefix": 8000,
         "Clouded.SaveLoad": 1,
         "Clouded.CarrySave": 0,
-        "Clouded.CarrySaveArmed": 0
+        "Clouded.CarrySaveArmed": 0,
+        "UserDiag.SaveMemPeakMs": 250
       },
       "run": {
         "repro": "clouded-carrysave-b2-off-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.343-cc1208z ": 1,
+        "^ts3native 0.36.343-carry1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
@@ -615,11 +627,28 @@
         "^FAIL clouded: carry write lot=0x[0-9A-F]{16} ": 0,
         "clouded carry: refuse lot=": 0,
         "clouded carry: pick threw": 0,
-        "clouded: carry write lot=": 0
+        "clouded: carry write lot=": 0,
+        "clouded carry: carried lot paged in lot=": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
-      ]
+      ],
+      "memAtLoad": true
+    },
+    {
+      "id": "bp-carrysave-b3-nomods",
+      "asi": "none",
+      "ourMods": false,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 45,
+      "run": {
+        "repro": "clouded-carrysave-b3-nomods-bp"
+      }
     }
   ]
 }

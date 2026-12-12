@@ -75,7 +75,8 @@ typedef void* ClP;
 // 14 = DeferRow what 2/3 (a carried row's t0) + DeferStage op 5 + Carry (docs/1001, feature/clouded-carry-save-1211)
 // 13 = Mark op 14 (houseboat sailing H0 probe, read-only, docs/394 §15, feature/clouded-hb-sailing-1211)
 // 14 = Mark ops 15 / 16 (RabbitHoleCloud read-back / re-cloud keep arm, docs/1003, feature/clouded-rabbithole-1211; arm was op 14 on the lane, moved at merge 1212: op 14 is the H0 probe)
-static const int CL_VERSION = 1, CL_IC_VERSION = 14, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// 15 = carry-save lot format (docs/1001, bugfix/carry-layout-1212): ClCarry parser reads the real lot record
+static const int CL_VERSION = 1, CL_IC_VERSION = 15, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -190,6 +191,7 @@ static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot"
                                        "source not a .world file (a save load: script state binds by save index, V-660-5)"};  // a save load with SaveLoad=1: 11 = not a .nhd, 6 = not on the defer list, 10 = not community
 static DWORD g_clSrcVt;  // vtable of the last refusal-5 source (log only)
 static wchar_t g_clRoot[MAX_PATH];  // ...\The Sims 3\ts3native\lw\clouded\ (trailing backslash)
+#include "clouded-lotquery.inl"  // docs/1008: ts3native_lot_clouded / ts3native_lot_pagein_request (Apex lot streaming)
 
 // ---- pure helpers (selftest: clouded-test.h) ----
 
@@ -1533,6 +1535,7 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
         if (!ClStat(src, &g_clSrcSize, &g_clSrcTime)) g_clSrcSize = g_clSrcTime = 0;
     }
     g_clSet[g_clSetN++] = g_clSkip[ClFind(g_clSkip, g_clSkipN, id)], g_clGen++;
+    ClLqPub(g_clSet, g_clSetN);
     InterlockedIncrement(&ts3native_clouded.skipped);
     if ((g_clSet[g_clSetN - 1].flags & CL_KEEPS) && g_clKeepOn && ClCloudCount(id) > 0) {  // §56: kept objects load, the rest clouds
         g_clGate = 1, g_clGateLot = id;
@@ -1980,6 +1983,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     if ((rc == 0 || now != 0) && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);
     if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
+    ClLqPub(g_clSet, g_clSetN);
     ClImpDone(id, !(rc == 0 || now != 0));
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
@@ -2190,6 +2194,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
     ClLot& row = g_clSet[g_clSetN++];
     g_clGen++;
+    ClLqPub(g_clSet, g_clSetN);
     row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = ClPageRowFlags(keeps), row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
     if (rckKeeps) Log("clouded: recloud keep row lot=0x%016I64X dropped=%d kept=%d (session only)", id, ClRckCount(id), ClRckKept(id));
     InterlockedIncrement(&g_clPagesW);
@@ -2424,6 +2429,7 @@ static int ClOpenImpl() {
         else if (c > 0) notEmpty++;
         else gone++;
     }
+    ClLqPub(g_clSet, g_clSetN);
     InterlockedIncrement(&ts3native_clouded.manifestsRead);
     int keeps = 0;  // §218.1: a keep row's page-in counts its kept objects from the world file's cloud lines (the save load never read the list)
     for (int i = 0; i < g_clSetN; i++) keeps += (g_clSet[i].flags & CL_KEEPS) != 0;
@@ -2453,6 +2459,9 @@ static int ClQuitImpl() {
     const int n = g_clSetN;
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
+    ClLqPub(g_clSet, 0), ClLqClear();
+    if (g_clLqStat[0] || g_clLqStat[1] || g_clLqStat[3])
+        Log("clouded: lot query queries=%ld requests queued=%ld again=%ld full=%ld taken=%ld", g_clLqStat[0], g_clLqStat[1], g_clLqStat[2], g_clLqStat[3], g_clLqStat[4]);
     if (g_clKeptN || g_clKeepAssert) Log("clouded: keep identity at quit kept=%d full=%d asserts=%ld", g_clKeptN, g_clKeptFull ? 1 : 0, (long)g_clKeepAssert);
     ClKeptReset(), g_clOutKeep = 0;  // an id of this world never matches an object of the next
     ClLmDrop();
@@ -2655,6 +2664,14 @@ static int __cdecl ClIcRcKeep(int op, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) 
 }
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
 static DWORD __cdecl ClIcPageInCost(int what) { return what == 100 ? (DWORD)g_clSbNet : g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
+// docs/1007: EA's live Lot LOD distance, WorldManager [0x11ECBC4]+0xDC (70.0 from the ctor 0xC672A4; Apex LotDetailRange writes it),
+// whole metres rounded up; 0 = no world manager or an implausible value (managed then keeps its 250 m ring)
+static int ClLodDistAt(DWORD wm) {
+    if (!wm || !Readable((const void*)(uintptr_t)(wm + 0xDC), 4)) return 0;
+    const float d = *(volatile float*)(uintptr_t)(wm + 0xDC);
+    return d > 0.f && d <= 10000.f ? (int)ceilf(d) : 0;  // NaN fails both tests
+}
+static int __cdecl ClIcLodDist() { return ClLodDistAt(ClWorld()); }
 static int __cdecl ClIcCount() { return g_clLive ? g_clSetN : -1; }
 static ClU64 __cdecl ClIcId(int i) { return i >= 0 && i < g_clSetN ? g_clSet[i].id : 0; }
 // docs/389 N1 (a), ic version 8: the row of a lot in one call (what ts3fixes' Count + Id(i) loop answered: the first row
@@ -3334,7 +3351,8 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
         {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow}, {"Ts3Fixes.CloudedNative::MarkExt", (const void*)ClIcMarkExt},
         {"Ts3Fixes.CloudedNative::PagedExt", (const void*)ClIcPagedExt},
-        {"Ts3Fixes.CloudedNative::Seen", (const void*)ClIcSeen},
+        {"Ts3Fixes.CloudedNative::Seen", (const void*)ClIcSeen}, {"Ts3Fixes.CloudedNative::LodDist", (const void*)ClIcLodDist},
+        {"Ts3Fixes.CloudedNative::TakeRequest", (const void*)ClIcTakeRequest},
         {"Ts3Fixes.RecSkipNative::Pick", (const void*)RkIcPick},       {"Ts3Fixes.RecSkipNative::PageIn", (const void*)RkIcPageIn},
         {"Ts3Fixes.RecSkipNative::Out", (const void*)RkIcOut},         {"Ts3Fixes.RecSkipNative::Stat", (const void*)RkIcStat},
         {"Ts3Fixes.CloudedNative::OutBegin", (const void*)ClIcOutBegin}, {"Ts3Fixes.CloudedNative::OutWrite", (const void*)ClIcOutWrite},
@@ -3447,6 +3465,8 @@ static bool ApplyClouded(const wchar_t* ini) {
         g_clHbvOn = PatchCalls("clouded: houseboat visual HouseboatVisual=1 (attach call 0xAEA20F -> 0xAE3CD0 + docked clouded boat: EA link + hull model)", kClHbvSite, 1);
     if (g_clImpOn) Log("OK   clouded: imposter veto ImposterVeto=1 (0xAE6080 bit 1 dropped for clouded lots not paged in; household, active, destination, edit modes exempt)");
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
+    g_clLqReqOn = g_clLive && GetPrivateProfileIntW(L"Clouded", L"PageInRequests", 0, ini) == 1;  // docs/1008: default 0
+    if (g_clLive) Log("OK   clouded: lot query exports version %d PageInRequests=%d", CL_LQ_VERSION, g_clLqReqOn);
     g_clSaveLoad = g_clLive && GetPrivateProfileIntW(L"Clouded", L"SaveLoad", 0, ini) == 1 ? 1 : 0;  // docs/370 §10.1, needs Born live; default 0
     if (g_clSaveLoad) {  // docs/370 §10.3: without the .nhd recorder a save load has no source, so SaveLoad stands down whole
         const char* sw = ClNhdApply();
@@ -3455,8 +3475,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     }
     g_clCarryOn = g_clSaveLoad && GetPrivateProfileIntW(L"Clouded", L"CarrySave", 0, ini) == 1 ? 1 : 0;  // docs/1001, needs SaveLoad; default 0 (shipped ini 1)
     g_clCarryArmed = g_clCarryOn && GetPrivateProfileIntW(L"Clouded", L"CarrySaveArmed", 0, ini) == 1 ? 1 : 0;  // docs/1001 §6: default 0 in every ini
-    g_clCarryFailTest = g_clCarryArmed && GetPrivateProfileIntW(L"Clouded", L"CarryFailTest", 0, ini) == 1 ? 1 : 0;  // test only: drives the post-pick abort
-    if (g_clCarryFailTest) Log("OK   clouded: carry-save CarryFailTest=1 (TEST: every carried lot fails after the pick, the save must abort)");
+    { const int ft = g_clCarryArmed ? (int)GetPrivateProfileIntW(L"Clouded", L"CarryFailTest", 0, ini) : 0; g_clCarryFailTest = ft == 1 || ft == 2 ? ft : 0; }  // test only: 1 = the first carried write fails (the save is then written again), 2 = the second write fails too
+    if (g_clCarryFailTest) Log("OK   clouded: carry-save CarryFailTest=%d (TEST: every carried lot fails after the pick%s)", g_clCarryFailTest, g_clCarryFailTest == 2 ? ", and the write after it fails too" : ", the save is written again");
     if (!g_clCarryArmed && g_clCarryOn) Log("SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 (thunk not installed, every deferred lot pages in at a save)");
     if (g_clCarryArmed) {  // docs/1001 §7: the per-lot write thunk; without it ready (op 0) answers 0 and every deferred lot pages in
         const char* cw = ClCarryInstall();
@@ -3471,6 +3491,10 @@ static bool ApplyClouded(const wchar_t* ini) {
 #else   // retail: no table rows for these addresses
 struct Ts3nClouded { LONG version, abi, enabled; void *a, *b, *c; LONG n[8]; };
 extern "C" __declspec(dllexport) Ts3nClouded ts3native_clouded = {1, 1, 0, NULL, NULL, NULL, {}};
+// docs/1008: same exports, always "unknown / off" (callers keep their own behaviour)
+extern "C" __declspec(dllexport) int __cdecl ts3native_lot_query_version() { return 1; }
+extern "C" __declspec(dllexport) int __cdecl ts3native_lot_clouded(unsigned __int64) { return -1; }
+extern "C" __declspec(dllexport) int __cdecl ts3native_lot_pagein_request(unsigned __int64) { return -1; }
 static void ClSavePre() {}
 static void ClSavePost(DWORD) {}
 static u8 ClReadyMsg() {  // docs/370 §113: CloudedNative never goes live here; stubs at the first ask
