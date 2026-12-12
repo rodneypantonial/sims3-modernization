@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return check(files, mj,","return check([], mj,"]
 import { git, jobsOf } from './lint-util.ts';
 
 export const rules = [{ id: 'save-matrix', n: 25, moments: 'gate', source: 'memory save-change-test-matrix' }];
@@ -11,6 +12,11 @@ export const rules = [{ id: 'save-matrix', n: 25, moments: 'gate', source: 'memo
 // save writers / readers: native save pipeline files (tests, fakes and the slim tool excluded) and the managed save fixes
 export const SAVE_PATH = [/^native\/ts3native\/(?:save[a-z]*|decompress|footprint)(?:-core)?\.(?:cpp|h)$/, /^mods\/ts3fixes\/src\/\w*Save\w*\.cs$/];
 export const touchesSavePath = (files: string[]) => files.filter(f => SAVE_PATH.some(r => r.test(f)));
+// mutant: ["matrix missing ignored","if (!matrixJobs.length) return","if (false) return"]
+// mutant: ["old matrix pin accepted","!matrixJobs.some(m => m.pins.some(p => newBuilds.includes(p)))","false"]
+// mutant: ["managed save fixes dropped",", /^mods\\/ts3fixes\\/src\\/\\w*Save\\w*\\.cs$/]","]"]
+// mutant: ["test files counted","(?:-core)?\\.(?:cpp|h)$/","(?:-[a-z]+)?\\.(?:cpp|h)$/"]
+// mutant: ["gate only dropped","export const atGate = (m: string) => m === 'gate';","export const atGate = (m: string) => true;"]
 const PINS = ['asi', 'iniBase', 'fixesPackage', 'fixesBuild', 'agentPackage'];
 const pinNames = (j: any) => PINS.flatMap(k => typeof j[k] === 'string' ? [j[k].replace(/^game-copy\//, '')] : []);
 

@@ -3,7 +3,7 @@
 //   node tools/harness/gate-check.ts --record-mutation <file> --killed N [--survived N] [--equivalent "a,b"]   (after running the file's mutants)
 //   node tools/harness/gate-check.ts --run-mutants <file> [--check "<cmd>"]   runs the file's `// mutant: ["name","from","to"]` lines and writes the record itself (tools/harness/run-mutants.ts)
 //   node tools/harness/gate-check.ts --self-check
-// A --record-mutation record is hand-entered: selfReported true, which FAILs a --full-timing gate (fold, merge to master, release); --run-mutants records pass.
+// A --record-mutation record is hand-entered (no ran: true), which FAILs a --full-timing gate (fold, merge to master, release); --run-mutants records pass.
 // Exit 0 pass (WARNs allowed), 2 fail. A pass writes probe-out/gate/<branch>.json {sha}; queue.ts reads it for a queue's "gateBranch".
 // Checks (diff = base...branch):
 //  1 selftest   probe-out/selftest/<head sha>.json written by tools/selftest-all.ts (0 FAIL, full run); no stamp for the head = stale
@@ -12,13 +12,18 @@
 //              master/main (the merge to master) or on master/main/release/* needs a fresh full stamp (freshStamp)
 //  2 mutation   each new/changed core file (mods/*/src/*Core.cs, tools/**/*.ts logic) has a selftest touching it and a stamp
 //               probe-out/mutation/<blob sha>.json (record-mutation): killed >= 1, survived 0 unless listed in "equivalent"; a .ts with an inline
-//               MUTANTS / mutants list in its --self-check counts as covered
+//               record needs ran: true under --full-timing (docs/1014 #4; a word match on "mutants" no longer counts)
 //  3 docs       a changed docs/*.md has "pre-mortem" and "static review"; code changed => PLAN.md and docs/data/fix-ledger.jsonl touched
 //  4 build      native/ or mods/ changed => builds.json gains a row naming the lane; each changed queue passes `queue.ts --dry-run` (parse also
 //               enforces regexCases for every logRequire/logForbid regex)
 //    Dry-runs: at most 4 at once, low priority; dryrun-memo.ts keeps the slow log-regex verdicts by content (probe-out/gate-memo).
 //    Runs from any checkout: everything is read from <b>, the dry-runs run in the worktree that has <b> checked out, with its own queue.ts.
 //    A lane built on an unmerged fold passes --base <fold head>: against master every queue of the fold counts as changed.
+//  6 pushed     docs/1015 F4: the branch tip equals the dev remote's (ls-remote with $PERSONAL_GITHUB_TOKEN when set, else the
+//               fetched refs/remotes/dev/<b>); WARN on a lane, FAIL with --full-timing. Also WARNs when the keyed-json merge driver is unset.
+//  7 also-changed  WARN (docs/1015 F7, gap 15): other unmerged dev branches, committed in the last 3 days, that change the same tools/ files
+//  8 side       WARN (docs/1015 F5, gap 4): a merge commit in base..branch whose result for a file both parents changed equals one
+//               parent exactly (the other side's change dropped); a body line 'Side: <file>: <reason>' silences that file
 //  5 household  WARN only: added line with cap/skip/throttle/teleport/defer in .cs/.cpp, no HhExempt / HouseholdExempt within 30 lines
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { constants, setPriority, tmpdir } from 'node:os';
@@ -29,7 +34,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { acquireHeavy, armMaxHours, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
 import { guardExit, killTree, track } from '../proctree.ts';
-import { runMutantsCli } from './run-mutants.ts';
+import { inflightDir, runMutantsCli, textHash } from './run-mutants.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
 type Row = { check: string; status: Status; detail: string[] };
@@ -47,6 +52,7 @@ export type Ctx = {
   queuesToRun?: () => string[];                            // scoped dry-run set (see selectQueues); default: the changed queues
   prefetch?: (qs: string[]) => Promise<void>;              // runs the dry-runs in parallel into dryRun's cache
   selftestText: () => string;                              // all tools/selftest/** text, for "has a selftest touching it"
+  audit: () => { status: number | null; out: string };     // test-audit.ts --at gate on the branch worktree (gateAudit)
 };
 
 const MAX_JOBS = 4, DRY_TIMEOUT_MS = 600_000;
@@ -68,7 +74,11 @@ export function checkSelftest(c: Ctx): Row {
   return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}${s.carriedFrom ? ` (carried from ${String(s.carriedFrom).slice(0, 10)}, ${s.rerun?.length ?? '?'} rerun)` : ''}${deferredP ? `; TIMING deferred (${s.deferred?.length ?? '?'} checks, lane stamp: accepted)` : ''}`] };
 }
 
-// mutant: ["hand record passes full-timing", "if (m.selfReported && c.fullTiming)", "if (false && c.fullTiming)"]
+// mutant: ["hand record passes full-timing", "if (m.ran !== true && c.fullTiming)", "if (m.selfReported && c.fullTiming)"]
+// mutant: ["audit row dropped","checkHousehold(c), checkAudit(c)]","checkHousehold(c)]"]
+// mutant: ["audit violation passes","if (r.status === 0) return { check: 'test-audit'","if (r.status !== 1) return { check: 'test-audit'"]
+// mutant: ["gate moment not passed","'--at', 'gate', '--base'","'--at', 'write', '--base'"]
+// mutant: ["no record passes", "bad.push(`${p}: no mutation record", "ok.push(`${p}: no mutation record"]
 // a .ts with nothing left once types and comments are stripped (audit/types.ts) has no logic to mutate
 export const isTypeOnly = (src: string): boolean => { try { return stripTypeScriptTypes(src, { mode: 'strip' }).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === ''; } catch { return false; } };
 export function checkMutation(c: Ctx): Row {
@@ -81,9 +91,9 @@ export function checkMutation(c: Ctx): Row {
     const selfTest = p.endsWith('.ts') ? /self-check|self-test|--selftest/.test(src) || st.includes(base) : st.includes(base);
     if (!selfTest) { bad.push(`${p}: no selftest touches it`); continue; }
     const m = c.stamp('mutation', c.blob(p));
-    if (!m) { if (p.endsWith('.ts') && /\bMUTANTS\b|\bmutants\b/.test(src)) { ok.push(`${p} (inline mutants)`); continue; } bad.push(`${p}: no mutation record for this version (run its mutants, then --record-mutation ${p} --killed N)`); continue; }
+    if (!m) { bad.push(`${p}: no mutation record for this version (run its mutants, then --record-mutation ${p} --killed N)`); continue; }
     const surv = (m.survived ?? 0) - (m.equivalent?.length ?? 0);
-    if (m.selfReported && c.fullTiming) bad.push(`${p}: mutation record is hand-entered (selfReported); run node tools/harness/gate-check.ts --run-mutants ${p}`);
+    if (m.ran !== true && c.fullTiming) bad.push(`${p}: mutation record was not written by a run (no ran: true); run node tools/harness/gate-check.ts --run-mutants ${p}`);
     else if (!(m.killed >= 1)) bad.push(`${p}: 0 killed mutants`);
     else if (surv > 0) bad.push(`${p}: ${surv} surviving mutant(s) not listed as equivalent`);
     else ok.push(`${p} (${m.killed} killed)`);
@@ -171,10 +181,81 @@ export function checkTip(head: string, tip: string, edits: string[]): Row {
   return { check: 'tip', status: edits.length ? 'WARN' : 'PASS', detail: edits.length ? [`the worktree has uncommitted edits the dry-runs may have read: ${edits.slice(0, 5).join('; ')}`] : ['branch tip unchanged, worktree clean'] };
 }
 
-export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c)];
+// docs/1015 F4: local tip vs the dev remote's tip (undefined = not on dev); how = where the remote tip came from
+// mutant: ["pushed always", "if (remote === local) return", "if (true) return"]
+// mutant: ["unpushed never fails", "status: fullTiming ? 'FAIL' : 'WARN'", "status: 'WARN'"]
+export function checkPushed(branch: string, local: string, remote: string | undefined, how: string, fullTiming: boolean, driver: string | undefined): Row {
+  const drv = driver ? [] : ['merge.keyed-json.driver is not set in this clone: builds.json / repros.json merge as text (node tools/harness/cleanup.ts gate sets it)'];
+  if (remote === local) return { check: 'pushed', status: drv.length ? 'WARN' : 'PASS', detail: [`${branch} is on dev at ${local.slice(0, 10)} (${how})`, ...drv] };
+  const what = remote ? `dev has ${remote.slice(0, 10)}, local ${local.slice(0, 10)}` : 'not on dev';
+  return { check: 'pushed', status: fullTiming ? 'FAIL' : 'WARN', detail: [`${branch} ${what} (${how}): push it with the token helper (AGENTS.md); one disk must not hold the only copy`, ...drv] };
+}
+
+// docs/1015 F7: my changed tools files vs other unmerged dev branches' changed files
+// mutant: ["also-changed blind", "const hit = o.files.filter(f => mine.has(f));", "const hit: string[] = [];"]
+export function checkAlsoChanged(myFiles: string[], others: { branch: string; files: string[] }[]): Row {
+  const mine = new Set(myFiles.filter(f => f.startsWith('tools/'))), warn: string[] = [];
+  for (const o of others) {
+    const hit = o.files.filter(f => mine.has(f));
+    if (hit.length) warn.push(`${o.branch}: ${hit.slice(0, 4).join(', ')}${hit.length > 4 ? ` +${hit.length - 4}` : ''}`);
+  }
+  return { check: 'also-changed', status: warn.length ? 'WARN' : 'PASS', detail: warn.length ? ['other unmerged dev branches change the same tools files (who fixes what? merge or rebase on theirs first):', ...warn.slice(0, 10)] : [`no other unmerged dev branch of the last 3 days changes these ${mine.size} tools file(s)`] };
+}
+
+// docs/1015 F5: per merge commit, the files both parents changed since their merge base; result equal to one parent = that side taken
+export type MergeFile = { path: string; base?: string; p1?: string; p2?: string; result?: string };
+// mutant: ["side check blind", "if (f.result === f.p1 && f.p2 !== f.base) took = 'first';", "if (false) took = 'first';"]
+// mutant: ["theirs side blind", "else if (f.result === f.p2 && f.p1 !== f.base) took = 'second';", "else if (false) took = 'second';"]
+// mutant: ["Side: escape ignored", "if (took && !ok.has(f.path))", "if (took)"]
+export function checkSide(merges: { sha: string; body: string; files: MergeFile[] }[]): Row {
+  const warn: string[] = [];
+  for (const m of merges) {
+    const ok = new Set([...m.body.matchAll(/^Side: ([^:\n]+):\s*\S/gm)].map(x => x[1].trim()));
+    for (const f of m.files) {
+      if (f.p1 === f.p2) continue;   // both sides ended equal: nothing to take
+      let took = '';
+      if (f.result === f.p1 && f.p2 !== f.base) took = 'first';
+      else if (f.result === f.p2 && f.p1 !== f.base) took = 'second';
+      if (took && !ok.has(f.path)) warn.push(`${m.sha.slice(0, 10)} ${f.path}: result equals the ${took} parent, the other parent's change is dropped (3-way merge it, or add 'Side: ${f.path}: <reason>' to the commit body)`);
+    }
+  }
+  return { check: 'side', status: warn.length ? 'WARN' : 'PASS', detail: warn.length ? warn.slice(0, 12) : [`${merges.length} merge commit(s): no file took one side`] };
+}
+
+// docs/1014 #5: the gate-moment audit rules (25 save matrix, 59 flake) run here; test-audit.ts --at gate exits 2 on a violation.
+// This checkout's test-audit.ts audits the branch worktree (--repo): a branch made before --at gate existed is still audited.
+export function gateAudit(repo: string, base: string, queues: string[], script = join(import.meta.dirname, 'test-audit.ts')) {
+  const r = spawnSync(process.execPath, [script, '--at', 'gate', '--base', base, '--repo', repo, ...queues], { encoding: 'utf8', windowsHide: true, timeout: 300_000, maxBuffer: 64 << 20 });
+  return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+}
+export function checkAudit(c: Ctx): Row {
+  const r = c.audit(), ls = r.out.split('\n').filter(l => /^[VP] /.test(l)), v = ls.filter(l => l.startsWith('V '));
+  if (r.status === 0) return { check: 'test-audit', status: 'PASS', detail: [`gate rules: ${v.length} violation(s), ${ls.length - v.length} proposal(s)`] };
+  return { check: 'test-audit', status: 'FAIL', detail: r.status === 2 && v.length ? v : [`test-audit.ts --at gate did not finish (exit ${r.status}): ${r.out.trim().split('\n').slice(-2).join(' | ').slice(0, 220)}`] };
+}
+// docs/1015 (12-12): a killed --run-mutants run left mutated files in a worktree; a changed file whose content (head commit or
+// worktree) equals a recorded mutant (mutation records' mutantHashes), or an open inflight journal, FAILs the gate
+// mutant: ["mutant-left blind", "if (t !== undefined && hashes.has(textHash(t)))", "if (false)"]
+export function checkMutantLeft(files: { path: string; texts: (string | undefined)[] }[], hashes: Set<string>, inflight: string[]): Row {
+  const bad: string[] = inflight.map(f => `${f}: a --run-mutants run was killed mid-mutant (open journal); the next --run-mutants run repairs it`);
+  for (const { path, texts } of files) for (const t of texts) if (t !== undefined && hashes.has(textHash(t))) { bad.push(`${path}: content equals a recorded mutant (a killed --run-mutants run?); git checkout/restore it`); break; }
+  return { check: 'mutant-left', status: bad.length ? 'FAIL' : 'PASS', detail: bad.length ? bad.slice(0, 10) : [`${files.length} changed file(s): none is a recorded mutant`] };
+}
+export function mutantState(mutDir: string): { hashes: Set<string>; inflight: string[] } {
+  const hashes = new Set<string>(), inflight: string[] = [];
+  if (existsSync(mutDir)) for (const n of readdirSync(mutDir).filter(x => x.endsWith('.json'))) { try { for (const h of JSON.parse(readFileSync(join(mutDir, n), 'utf8')).mutantHashes ?? []) hashes.add(h); } catch { /* not a record */ } }
+  const id = inflightDir(mutDir);
+  if (existsSync(id)) for (const n of readdirSync(id).filter(x => x.endsWith('.json'))) { try { inflight.push(JSON.parse(readFileSync(join(id, n), 'utf8')).file); } catch { /* torn */ } }
+  return { hashes, inflight };
+}
+export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c), checkAudit(c)];
 
 // ---------------------------------------------------------------- real repo wiring
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 28 });
+// N3 (docs/1015): a gate pass is also a git note on the gated commit (refs/notes/gates), outside the tree so it cannot change what it gates;
+// probe-out stays per machine, the note travels with `git push dev refs/notes/gates` (ts3-merger.md pushes it with master).
+// mutant: ["gate note on the wrong ref", "'notes', '--ref=gates', 'add'", "'notes', 'add'"]
+export const noteGate = (root: string, sha: string, rec: object) => git(root, 'notes', '--ref=gates', 'add', '-f', '-m', JSON.stringify(rec), sha);
 export const mainRoot = (cwd: string) => dirname(resolve(cwd, git(cwd, 'rev-parse', '--git-common-dir').trim()));
 export const slugOf = (b: string) => b.replace(/^[^/]+\//, '');
 
@@ -236,8 +317,52 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
       const run = dryRunner(wt, join(main, 'probe-out', 'gate-memo'), DRY_TIMEOUT_MS, 'tools/harness/queue.ts', () => acquireHeavy(main, `gate-check ${slugOf(branch)}`));
       await runPool(qs, jobs, async q => { const t0 = Date.now(), r = await run(q); dry.set(q, r); if (Date.now() - t0 > 60_000) console.error(`slow dry-run ${Math.round((Date.now() - t0) / 1000)} s: ${q}`); });
     },
+    audit: () => { const wt = worktreeOf(root, branch); return wt ? gateAudit(wt, base, allQ.filter(q => qtext().get(q)?.includes('"saveMatrix"')).map(q => join(wt, q))) : { status: null, out: `no worktree has ${branch} checked out: cannot run test-audit --at gate` }; },
     selftestText: () => st ??= git(root, 'grep', '-h', '-I', '', branch, '--', 'tools/selftest') ,
   };
+}
+
+// the dev remote's tip of a branch: ls-remote with the token (never printed: the shell helper reads $PERSONAL_GITHUB_TOKEN), else the fetched ref
+export function devTip(root: string, branch: string): { tip?: string; how: string } {
+  if (!git(root, 'remote').split(/\s+/).includes('dev')) return { how: 'no dev remote' };
+  if (process.env.PERSONAL_GITHUB_TOKEN) try {
+    const out = execFileSync('git', ['-C', root, '-c', 'credential.helper=', '-c', 'credential.helper=!f(){ echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f', 'ls-remote', 'dev', `refs/heads/${branch}`], { encoding: 'utf8', windowsHide: true, timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] });
+    return { tip: out.split(/\s/)[0] || undefined, how: 'ls-remote' };
+  } catch { /* offline: the fetched ref */ }
+  try { return { tip: git(root, 'rev-parse', '--verify', '-q', `refs/remotes/dev/${branch}`).trim(), how: 'fetched ref, may be stale' }; } catch { return { how: 'fetched refs' }; }
+}
+
+// rows 6-8 (git only): pushed, also-changed, side
+function pipelineRows(root: string, branch: string, base: string, head: string, fullTiming: boolean, changes: Change[]): Row[] {
+  let driver: string | undefined; try { driver = git(root, 'config', '--get', 'merge.keyed-json.driver').trim() || undefined; } catch { /* unset */ }
+  const t = devTip(root, branch), rows = [checkPushed(branch, head, t.tip, t.how, fullTiming, driver)];
+  const mine = changes.filter(live).map(x => x.path);
+  const others: { branch: string; files: string[] }[] = [];
+  if (mine.some(f => f.startsWith('tools/'))) {
+    const since = Date.now() / 1000 - 3 * 86400;
+    for (const l of git(root, 'for-each-ref', 'refs/remotes/dev', '--format=%(refname:short) %(committerdate:unix)').split('\n').filter(Boolean)) {
+      const [ref, at] = l.split(' '), name = ref.replace(/^dev\//, '');
+      if (+at < since || name === branch || name === 'HEAD' || name === 'master' || name === 'dev') continue;
+      try { execFileSync('git', ['-C', root, 'merge-base', '--is-ancestor', ref, base], { stdio: 'ignore', windowsHide: true }); continue; } catch { /* unmerged */ }
+      try { execFileSync('git', ['-C', root, 'merge-base', '--is-ancestor', ref, branch], { stdio: 'ignore', windowsHide: true }); continue; } catch { /* not in mine either */ }
+      try { others.push({ branch: name, files: git(root, 'diff', '--name-only', `${base}...${ref}`).split('\n').filter(Boolean) }); } catch { /* unrelated history */ }
+    }
+  }
+  rows.push(checkAlsoChanged(mine, others));
+  const tree = new Map<string, Map<string, string>>();
+  const blobs = (ref: string) => { let m = tree.get(ref); if (!m) { m = new Map(git(root, 'ls-tree', '-r', ref).split('\n').filter(Boolean).map(l => { const [meta, p] = l.split('\t'); return [p, meta.split(' ')[2]]; })); tree.set(ref, m); } return m; };
+  const merges = git(root, 'rev-list', '--merges', `${base}..${branch}`).split('\n').filter(Boolean).map(sha => {
+    const [, p1, p2] = git(root, 'rev-list', '--parents', '-n', '1', sha).trim().split(' ');
+    let files: MergeFile[] = [];
+    try {
+      const mb = git(root, 'merge-base', p1, p2).trim(), ch = (r: string) => new Set(git(root, 'diff', '--name-only', mb, r).split('\n').filter(Boolean));
+      const a = ch(p1), both = [...ch(p2)].filter(f => a.has(f));
+      files = both.map(f => ({ path: f, base: blobs(mb).get(f), p1: blobs(p1).get(f), p2: blobs(p2).get(f), result: blobs(sha).get(f) }));
+    } catch { /* no merge base */ }
+    return { sha, body: git(root, 'log', '-1', '--format=%B', sha), files };
+  });
+  rows.push(checkSide(merges));
+  return rows;
 }
 
 function render(rows: Row[]): string {
@@ -249,7 +374,7 @@ async function selfCheck() {
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   const mk = (o: Partial<Ctx> = {}): Ctx => ({
     head: 'abc1234567', tree: 'tree1234567', slug: 'lane-1210', changes: [], read: () => '', added: () => [], blob: p => `blob-${p}`, stamp: () => undefined, buildsAdded: [],
-    dryRun: () => ({ ok: true, out: '' }), selftestText: () => 'FooCore selftest', ...o,
+    dryRun: () => ({ ok: true, out: '' }), selftestText: () => 'FooCore selftest', audit: () => ({ status: 0, out: '' }), ...o,
   });
   const ch = (...p: string[]): Change[] => p.map(path => ({ status: 'M', path }));
   // 1 selftest
@@ -286,7 +411,8 @@ async function selfCheck() {
   ok(checkMutation(mut({ killed: 3, survived: 1, equivalent: ['m7'] })).status === 'PASS', 'equivalent survivor passes');
   ok(checkMutation(mut({ killed: 3, survived: 0, selfReported: true })).status === 'PASS', 'hand-entered record passes a lane gate');
   { const c = mut({ killed: 3, survived: 0, selfReported: true }); c.fullTiming = true; ok(checkMutation(c).status === 'FAIL' && /run-mutants/.test(checkMutation(c).detail[0]), 'hand-entered record FAILs a --full-timing gate'); c.stamp = (k: string) => k === 'mutation' ? { killed: 3, survived: 0, ran: true } : undefined; ok(checkMutation(c).status === 'PASS', 'a run record passes a --full-timing gate'); }
-  ok(checkMutation(mk({ changes: ch('tools/x.ts'), read: () => 'const MUTANTS = []; --self-check' })).status === 'PASS', 'inline mutants pass');
+  ok(checkMutation(mk({ changes: ch('tools/x.ts'), read: () => 'const MUTANTS = []; --self-check' })).status === 'FAIL', 'a word match on mutants is no record');
+  { const c = mut({ killed: 3, survived: 0 }); c.fullTiming = true; ok(checkMutation(c).status === 'FAIL', 'a record without ran: true FAILs a --full-timing gate'); }
   ok(checkMutation(mk({ changes: ch('docs/a.md') })).status === 'PASS', 'no core = pass');
   // 3 docs
   const good = 'Pre-Mortem: x\nStatic review: y';
@@ -337,6 +463,11 @@ async function selfCheck() {
     await new Promise(r => setTimeout(r, 500)); let up = false; try { process.kill(gp, 0); up = true; } catch { /* gone */ }
     ok(gp > 0 && !up, `a timed-out dry-run takes its grandchild along (pid ${gp} ${up ? 'alive' : 'gone'})`); ok(peak2 === 2, 'cap n=2: peak ' + peak2);
   } finally { rmSync(d, { recursive: true, force: true }); }
+  { const r = mkdtempSync(join(tmpdir(), 'gate-note-')); try {
+    git(r, 'init', '-q'); git(r, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x'); const h = git(r, 'rev-parse', 'HEAD').trim();
+    noteGate(r, h, { branch: 'b', sha: h }); noteGate(r, h, { branch: 'b2', sha: h });
+    ok(JSON.parse(git(r, 'notes', '--ref=gates', 'show', h)).branch === 'b2' && git(r, 'status', '--porcelain') === '', 'N3: gate note on refs/notes/gates, latest wins, tree unchanged');
+  } finally { rmSync(r, { recursive: true, force: true }); } }
   ok(checkTip('a', 'b', []).status === 'FAIL' && checkTip('a', 'a', []).status === 'PASS' && checkTip('a', 'a', [' M x']).status === 'WARN', 'tip row');
   // 5 household
   const hh = (text: string, extra = '') => mk({ changes: ch('mods/a/src/B.cs'), read: () => `${extra}\n${text}`, added: () => [{ line: 2, text }] });
@@ -344,7 +475,41 @@ async function selfCheck() {
   ok(checkHousehold(hh('int cap = 5;', 'if (HhExempt(sim)) return;')).status === 'PASS', 'exempt nearby passes');
   ok(checkHousehold(hh('// skip this')).status === 'PASS', 'comment ignored');
   ok(checkHousehold(hh('int x = 1;')).status === 'PASS', 'plain line ok');
-  ok(render(runChecks(mk())).split('\n').length >= 5, 'render rows');
+  ok(render(runChecks(mk())).split('\n').length >= 6, 'render rows');
+  // mutant-left (docs/1015 12-12)
+  ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 2\r\n', undefined] }], new Set([textHash('x = 2\n')]), []).status === 'FAIL', 'a file equal to a recorded mutant FAILs (CRLF-blind)');
+  ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 1\n'] }], new Set([textHash('x = 2\n')]), []).status === 'PASS', 'other content passes');
+  ok(checkMutantLeft([], new Set(), ['C:/w/a.ts']).status === 'FAIL', 'an open inflight journal FAILs');
+  // F4 pushed
+  ok(checkPushed('b', 'a1', 'a1', 'ls-remote', true, 'x').status === 'PASS', 'pushed tip passes');
+  ok(checkPushed('b', 'a1', 'a1', 'ls-remote', false, undefined).status === 'WARN', 'unset merge driver warns');
+  ok(checkPushed('b', 'a1', 'b2', 'ls-remote', false, 'x').status === 'WARN' && checkPushed('b', 'a1', undefined, 'ls-remote', true, 'x').status === 'FAIL', 'unpushed: WARN on a lane, FAIL with --full-timing');
+  // F7 also-changed
+  ok(checkAlsoChanged(['tools/a.ts', 'docs/x.md'], [{ branch: 'o1', files: ['tools/a.ts'] }, { branch: 'o2', files: ['docs/x.md', 'tools/b.ts'] }]).detail.join('|') === 'other unmerged dev branches change the same tools files (who fixes what? merge or rebase on theirs first):|o1: tools/a.ts', 'also-changed: tools files only, names the branch');
+  ok(checkAlsoChanged(['tools/a.ts'], [{ branch: 'o', files: ['tools/b.ts'] }]).status === 'PASS', 'also-changed: disjoint passes');
+  // F5 side
+  const sd = (f: MergeFile, body = '') => checkSide([{ sha: 'abcdef0123', body, files: [f] }]);
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }).status === 'WARN' && /x\.cs: result equals the first parent/.test(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }).detail[0]), 'ours taken over a theirs change: WARN naming the file');
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'T' }).status === 'WARN', 'theirs taken over an ours change: WARN');
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'M' }).status === 'PASS', 'a real 3-way result passes');
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'B', result: 'O' }).status === 'PASS' && sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'O', result: 'O' }).status === 'PASS', 'one-sided change or equal sides pass');
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }, 'merge\n\nSide: x.cs: theirs reverted upstream\n').status === 'PASS' && sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }, 'Side: x.cs:\n').status === 'WARN', 'Side: line with a reason silences, without one it does not');
+  // test-audit --at gate row (docs/1014 #5): pure mapping, then the real script on a temp repo
+  ok(checkAudit(mk({ audit: () => ({ status: 2, out: 'V save-matrix -: x\nP flake -: y\n' }) })).detail.join() === 'V save-matrix -: x', 'violation FAILs with its V line');
+  ok(checkAudit(mk({ audit: () => ({ status: 0, out: 'P flake -: y\n' }) })).status === 'PASS', 'proposals pass');
+  ok(checkAudit(mk({ audit: () => ({ status: 1, out: 'Error: boom' }) })).status === 'FAIL', 'a crash FAILs');
+  ok(runChecks(mk({ audit: () => ({ status: 2, out: 'V a -: b' }) })).some(r => r.check === 'test-audit' && r.status === 'FAIL'), 'runChecks has the audit row');
+  {
+    const d = mkdtempSync(join(tmpdir(), 'gc-audit-')), g = (...a: string[]) => execFileSync('git', a, { cwd: d, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const w = (p: string) => { mkdirSync(dirname(join(d, p)), { recursive: true }); writeFileSync(join(d, p), 'x\n'); g('add', '-A'); g('commit', '-qm', p); };
+    try {
+      g('init', '-q', '-b', 'master'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 'a'); w('docs/a.md');
+      g('checkout', '-qb', 'save'); w('native/ts3native/savewrite.cpp');
+      const bad = gateAudit(d, 'master', []); ok(bad.status === 2 && /^V save-matrix /m.test(bad.out), `save path without a saveMatrix queue FAILs: ${bad.status} ${bad.out.slice(0, 200)}`);
+      g('checkout', '-q', 'master'); g('checkout', '-qb', 'docs'); w('docs/b.md');
+      const good = gateAudit(d, 'master', []); ok(good.status === 0, `no save path PASSes: ${good.status} ${good.out.slice(0, 200)}`);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
   console.log('gate-check self-check ok');
 }
 
@@ -374,13 +539,18 @@ async function main() {
   await c.prefetch!(qs);
   const t1 = Date.now(), rows = runChecks(c), tip = git(root, 'rev-parse', v.branch).trim();
   rows.push(checkTip(c.head, tip, [...new Set([...edits, ...dirty()])]));
+  rows.push(...pipelineRows(root, v.branch, base, c.head, !!c.fullTiming, c.changes));
+  { const ms = mutantState(join(mainRoot(root), 'probe-out', 'mutation')), rd = (p: string) => { try { return wt ? readFileSync(join(wt, p), 'utf8') : undefined; } catch { return undefined; } };
+    rows.push(checkMutantLeft(c.changes.filter(x => !x.status.startsWith('D')).map(x => ({ path: x.path, texts: [c.read(x.path), rd(x.path)] })), ms.hashes, ms.inflight)); }
   console.error(`gate-check: ${qs.length} dry-run(s) ${Math.round((t1 - t0) / 1000)} s, other rows ${Math.round((Date.now() - t1) / 1000)} s`);
   const fail = rows.some(r => r.status === 'FAIL');
   if (v.json) console.log(JSON.stringify({ branch: v.branch, base, sha: c.head, pass: !fail, rows }, null, 1));
   else console.log(`gate-check ${v.branch} (${c.head.slice(0, 10)}) vs ${base}: ${c.changes.length} changed files\n${render(rows)}\nGATE ${fail ? 'FAIL' : 'PASS'}`);
   if (!fail && !v['no-stamp']) {
     const dir = join(mainRoot(root), 'probe-out', 'gate'); mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${v.branch.replace(/[\\/]/g, '__')}.json`), JSON.stringify({ branch: v.branch, sha: c.head, base, at: new Date().toISOString() }));
+    const rec = { branch: v.branch, sha: c.head, base, fullTiming: !!c.fullTiming, at: new Date().toISOString() };
+    writeFileSync(join(dir, `${v.branch.replace(/[\\/]/g, '__')}.json`), JSON.stringify(rec));
+    try { noteGate(root, c.head, rec); } catch (e) { console.error(`gate-check: gate note not written: ${(e as Error).message.split('\n')[0]}`); }
   }
   process.exit(fail ? 2 : 0);
 }

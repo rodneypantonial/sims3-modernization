@@ -2,6 +2,10 @@
   "name": "clouded-rabbithole-1211",
   "note": "docs/1003 rabbit-hole partial re-cloud, Sunset Valley, correctness. NOT RUN, not armed. needs the harness force (recloud-rhnpc / recloud-rhplayer): normal play re-clouds only after a game save or the second pass. Count comparison ON vs OFF is read from the rhwork lines of both jobs. No timing queue: not a speed gain.",
   "gateBranch": "feature/clouded-rabbithole-1211",
+  "rewind": "off",
+  "rewindReason": "known defect of the rewind tool: verify can pass while a thread is in the wrong wait (fix on bugfix/rewind-catch-toy-1212); no job here would rewind anyway",
+  "rewindGroupBySave": true,
+  "independentJobs": true,
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "jobs": [

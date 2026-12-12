@@ -884,7 +884,7 @@
   },
   "jobs": [
     {
-      "id": "bp-dsave-smoke",
+      "id": "bp-dsave-smoke", "stopQueueOnFail": true,
       "note": "kDirectSimItems off. smoke (1 job): >= 20 held NPCs, one direct save; report directsave: held/direct/fallback/refused and why items=; zero held = FAIL",
       "asi": "game-copy/ts3native.asi.integration-1212b",
       "iniBase": "game-copy/ts3native.ini.integration-1212b",

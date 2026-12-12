@@ -46,6 +46,7 @@ tools/harness/native-switches.ts
 tools/harness/nointro.ts
 tools/harness/audit/history.ts
 tools/harness/audit/hollow.ts
+tools/harness/audit/judge.ts
 tools/harness/reach-check.ts
 tools/harness/realism.ts
 tools/harness/scratch-files.ts
@@ -460,6 +461,7 @@ tools/harness/propagate.ts SLOW-TRAP
 tools/harness/queue-digest.ts PURE
 tools/harness/queue-merge.ts PURE
 tools/harness/repro-loop.ts PURE-TRAP
+tools/harness/repro-wiring-selftest.ts TIMING
 tools/harness/rng-compare.ts PURE
 tools/harness/routing-failfast.ts PURE-TRAP
 tools/harness/save-matrix.ts PURE-TRAP
@@ -627,4 +629,7 @@ tools/selftest/tpgate/run.ts PURE
 tools/selftest/worldview/run.ts PURE
 tools/setup/tuning-defaults.ts PURE
 tools/ts3a-raw-addr-check.ts PURE
+tools/merge-driver.ts
 tools/selftest-cache.ts TIMING
+tools/harness/apply-queue.ts SLOW
+tools/harness/audit/split.ts

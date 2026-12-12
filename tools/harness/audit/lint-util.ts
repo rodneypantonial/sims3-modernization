@@ -2,6 +2,10 @@
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
+// mutant: ["jobsOf object dropped","json?.jobs ?? []","[]"]
+// mutant: ["noiseCheck ignored"," && j.noiseCheck !== false",""]
+// mutant: ["profile repros dropped","...(p.repros ?? []).map","...([] as any[]).map"]
+// mutant: ["git error not null","} catch { return null; }","} catch { return ''; }"]
 export const jobsOf = (json: any): any[] => (Array.isArray(json) ? json : json?.jobs ?? []);
 // same definition as queue.ts isTimingJob: a profile job whose noise check is not waived
 export const isTiming = (j: any): boolean => !!j?.run?.profile && j.noiseCheck !== false;

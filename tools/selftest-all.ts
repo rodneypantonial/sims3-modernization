@@ -435,7 +435,7 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load
   'tools/selftest/farsimshells/run.ts': 600, // csc per core mutant: 204 mutants over 8 areas, ~4 min alone (docs/393 gap 9), slower under load
   'tools/selftest-all.ts': 240, // its self-check runs 8 child runs of itself end to end (~70 s alone)
-  'tools/harness/queue-wiring-selftest.ts': 180, // two queue.ts --dry-run passes (~25 s each in parallel)
+  'tools/harness/queue-wiring-selftest.ts': 420, // two queue.ts --dry-run passes: ~140 s alone on master 12-12 (TIMEOUT at 180 s under load), 3x headroom
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once
@@ -501,6 +501,13 @@ const TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-clock-trap.mjs'))
 const PURE_FILE = process.env.SELFTEST_CLASS_FILE ?? join(import.meta.dirname, 'selftest-pure.txt');   // env: tests only
 const CHILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_NO_WARNINGS: '1' };
 for (const k of Object.keys(CHILD_ENV)) if (/^(TS3_(EXE|LAUNCH|MACHINE|BIN)|PSModulePath)$/i.test(k)) delete CHILD_ENV[k];
+// a scheduled task (experimental.ts) starts node with the Windows PATH only: checks that spawn tail/sh/kill/ps failed there (reap-watchers,
+// track, every daily run since 12-11). Git's usr/bin goes last, so a Git Bash PATH keeps its order.
+const GIT_USR = 'C:\\Program Files\\Git\\usr\\bin';
+// mutant: ["no usr/bin for checks", "if (on && !(", "if (false && !("]
+// mutant: ["usr/bin added twice", "!(env[key] ?? '').toLowerCase()", "!('').toLowerCase()"]
+const addGitUsr = (env: NodeJS.ProcessEnv, on: boolean) => { const key = Object.keys(env).find(k => /^path$/i.test(k)) ?? 'PATH'; if (on && !(env[key] ?? '').toLowerCase().split(';').some(p => /git[\\/]usr[\\/]bin[\\/]?$/.test(p))) env[key] = `${env[key] ?? ''};${GIT_USR}`; };
+addGitUsr(CHILD_ENV, process.platform === 'win32' && existsSync(GIT_USR));
 const RUNNING = new Set<number>();   // running check pids, killed when the run stops early (lock timeout)
 // A lock or slot wait past --lock-timeout (selftest-lock.ts take): one FAIL line naming the holder; undefined for any other error.
 function lockFail(e: unknown): string | undefined {
@@ -547,10 +554,24 @@ async function compile(rel: string): Promise<string> {
   return first;
 }
 
+// docs/1015 F2: a check that hits its timeout under load is rerun once at the end of the run, alone (exclusive lock); only that
+// second result counts. A PASS above 60% of its limit is listed, so a check that is truly too slow is not hidden by the retry.
+// mutant: ["timeout counts at once", "timedOut ? (retry ? 'TIMEOUT' : 'RETRY')", "timedOut ? 'TIMEOUT'"]
+// mutant: ["retry timeout passes", "timedOut ? (retry ? 'TIMEOUT' : 'RETRY')", "timedOut ? (retry ? 'PASS' : 'RETRY')"]
+export const verdict = (timedOut: boolean, retry: boolean, code: number | null, out: string) => timedOut ? (retry ? 'TIMEOUT' : 'RETRY') : code === 0 && !/^Assertion failed/m.test(out) ? 'PASS' : 'FAIL';
+// mutant: ["margin off", "ms > MARGIN * limitS * 1000", "ms > 99 * limitS * 1000"]
+// mutant: ["margin at any time", "ms > MARGIN * limitS * 1000", "ms >= 0"]
+export const MARGIN = 0.6;
+export const overMargin = (ms: number, limitS: number) => ms > MARGIN * limitS * 1000;
+
 const tail = (s: string, n = 15) => s.trimEnd().split(/\r?\n/).slice(-n).map(l => '      ' + l).join('\n');
 
 async function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
+  ok(verdict(true, false, null, '') === 'RETRY' && verdict(true, true, null, '') === 'TIMEOUT' && verdict(false, true, 0, 'ok') === 'PASS' && verdict(false, false, 0, 'Assertion failed: x') === 'FAIL' && verdict(false, false, 1, '') === 'FAIL', 'first timeout retries, a retry timeout counts, assert text fails');
+  ok(stampFile('t', true) === 't.partial.json' && stampFile('t', false) === 't.json', 'a partial run never writes the gate stamp of its tree');
+  ok(stampName('t', { carriedFrom: 'a' }, { pass: 9, fail: 0 }) === 't.carried.json' && stampName('t', { carriedFrom: 'a' }, { fail: 1 }) === 't.json' && stampName('t', { carriedFrom: 'a' }) === 't.json' && stampName('t', { pass: 9 }, { pass: 9 }) === 't.json' && stampName('t', { carriedFrom: 'a' }, { carriedFrom: 'b' }) === 't.json', 'a carried run never replaces a fresh green stamp of its tree');
+  ok(overMargin(37_000, 60) && !overMargin(36_000, 60) && !overMargin(5_000, 60), 'margin: above 60% of the limit only');
   ok(isTrapped(true, false, 'PURE') && isTrapped(false, true, 'SLOW') && !isTrapped(false, false, 'SLOW') && !isTrapped(false, true, 'TIMING'), 'trap applies to PURE and -TRAP SLOW checks only');
   ok(mkLockOpts(ROOT, undefined, { TS3_SELFTEST_PRIORITY: '1' }).priority && !mkLockOpts(ROOT, '5', {}).priority && !mkLockOpts(ROOT, '5', { TS3_SELFTEST_PRIORITY: '0' }).priority && mkLockOpts(ROOT, '5', {}).timeoutMs === 300000, 'TS3_SELFTEST_PRIORITY=1 passes through to the lock options, unset/0 does not');
   ok(selfCheckArgs('tools/a.ts', "parseArgs({ options: { 'self-check': { type: 'boolean' } } })")?.[0] === '--self-check', 'parseArgs key');
@@ -605,6 +626,10 @@ async function selfCheck() {
     ok(t.code === 1 && /FAIL selftest lock timeout/.test(t.out) && /did not run/.test(t.out), `lock timeout: FAIL line, non-zero (exit ${t.code}): ${t.out.slice(-300)}`);
     const d = await me(['--lock-timeout', '5'], { SELFTEST_ALL_DIE_MS: '2500' });
     ok(d.code === 1 && /NO SUMMARY: run ended early/.test(d.out), `silent exit(0) while waiting: NO SUMMARY, exit 1 (exit ${d.code}): ${d.out.slice(-300)}`);
+    // F2 end to end: a timeout is not counted at once; the check reruns alone at the end and only that result counts
+    rmSync(join(lk, 'lock'), { force: true });   // the holder of the tests above
+    const rt = await me(['--lock-timeout', '5'], { SELFTEST_TIMEOUT_S: '0.001' });
+    ok(rt.code === 1 && /RETRY +tools\/registry\.ts timed out/.test(rt.out) && /^retry alone: 1 check/m.test(rt.out) && /TIMEOUT +tools\/registry\.ts .*\[retry alone\]/.test(rt.out) && /^self-checks: 0 PASS, 0 FAIL, 1 TIMEOUT/m.test(rt.out) && /^retried alone: 1 \(tools\/registry\.ts NOT PASS\)/m.test(rt.out), `retry alone (exit ${rt.code}): ${rt.out.slice(-400)}`);
     // lane deferral end to end: --defer-timing after --timing wins for --timing (no skip); a deferred run skips the TIMING check, says so, exits 0
     const df = spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', 'tools/registry.ts', '--no-pure', '--no-compile', '--defer-timing'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk }, encoding: 'utf8', windowsHide: true });
     ok(df.status === 0 && /^timing: deferred 1 TIMING checks/m.test(df.stdout) && /^self-checks: 0 PASS/m.test(df.stdout) && !/PASS +tools\/registry\.ts/.test(df.stdout), `deferred run (exit ${df.status}): ${df.stdout.slice(-300)}`);
@@ -616,12 +641,21 @@ async function selfCheck() {
     // --failed: reruns the failed names of this worktree's newest stamp (proctree is not in the core set), says so, stays partial; without a stamp it does not
     // --base HEAD: the changed set is only the uncommitted files, so a branch far from master (an integration fold) does not pick proctree
     const wtName = ROOT.replaceAll('\\', '/').split('/').pop()!;
-    const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', 'tools/proctree.ts', '--only', 'tools/registry.ts', '--failed', '--timing', '--no-lock', '--base', 'HEAD'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
+    // the failed name must not be picked by --changed on its own, or the mutant that drops failed names survives (12-12)
+    const chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'HEAD'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } };
+    const fx = ['tools/proctree.ts', 'tools/registry.ts', 'tools/addr-codemod.ts', 'tools/alloc-owner-tags.ts'].find(f => !chg(f)) ?? 'tools/proctree.ts';
+    const fxRe = new RegExp('PASS +' + fx.replace(/[./]/g, '\\$&'));
+    const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', fx, '--only', 'tools/registry.ts', '--failed', '--timing', '--no-lock', '--base', 'HEAD'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
     mkdirSync(join(lk, 'fa'), { recursive: true });
-    writeFileSync(join(lk, 'fa', 'a'.repeat(40) + '.json'), JSON.stringify({ worktree: wtName, failed: ['FAIL tools/proctree.ts'], at: '2026-12-12T00:00:00Z', mode: 'full' }));
+    writeFileSync(join(lk, 'fa', 'a'.repeat(40) + '.json'), JSON.stringify({ worktree: wtName, failed: [`FAIL ${fx}`], at: '2026-12-12T00:00:00Z', mode: 'full' }));
     const f1 = fr('fa'), f0 = fr('fb');
-    ok(f1.status === 0 && /^--failed: 1 failed in the last stamp.*tools\/proctree\.ts/m.test(f1.stdout) && /PASS +tools\/proctree\.ts/.test(f1.stdout), `--failed reruns the failed check (exit ${f1.status}): ${f1.stdout.slice(-400)}`);
-    ok(f0.status === 0 && /no earlier stamp/.test(f0.stdout) && !/PASS +tools\/proctree\.ts/.test(f0.stdout), `--failed without a stamp runs --changed only (exit ${f0.status}): ${f0.stdout.slice(-300)}`);
+    ok(f1.status === 0 && /^--failed: 1 failed in the last stamp/m.test(f1.stdout) && f1.stdout.includes(fx) && fxRe.test(f1.stdout), `--failed reruns the failed check (exit ${f1.status}): ${f1.stdout.slice(-400)}`);
+    const pe: NodeJS.ProcessEnv = { Path: 'C:\\Windows' }; addGitUsr(pe, true); addGitUsr(pe, true);
+    ok(pe.Path === `C:\\Windows;${GIT_USR}`, `checks get Git usr/bin on a Windows-only PATH, once: ${pe.Path}`);
+    // proctree runs without a stamp only when --changed picks it on its own: proctree.ts names reap-watchers.ts, so a branch that
+    // changes reap-watchers.ts selects it (2026-12-12 FAIL on pipeline-guards; not a stale master ref)
+    const byChange = chg(fx);
+    ok(f0.status === 0 && /no earlier stamp/.test(f0.stdout) && fxRe.test(f0.stdout) === byChange, `--failed without a stamp runs --changed only (picked by --changed: ${byChange}; exit ${f0.status}): ${f0.stdout.slice(-300)}`);
     const st1 = JSON.parse(readFileSync(join(lk, 'fa', readdirSync(join(lk, 'fa')).filter(n => n !== 'a'.repeat(40) + '.json' && /^[0-9a-f]{40}\.json$/.test(n))[0] ?? 'x'), 'utf8'));
     ok(st1.mode === 'changed', `--failed stamp is partial (mode changed): ${st1.mode}`);
     const cx = spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--carry', '--only', 'tools/registry.ts'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk }, encoding: 'utf8', windowsHide: true });
@@ -787,19 +821,24 @@ async function main() {
   // the heavy checks (TIMEOUT_S: cl / csc builds, timing toys) run one at a time in their own lane beside 3 light workers:
   // all 4 in one pool let both overlap each other and 2 more checks, and under load deadrefs passed 180 s (TIMEOUT) and the
   // rewind toy build passed its 200 s (2026-11-27 / 11-28, on a machine with a game job running)
+  const retries: string[] = [], margins: string[] = [];
+  let retrying = false;
   const check = async (f: string) => {
     const a = args.get(f)!, lo = LOCAL_ONLY[f];
     const skip = lo && (values.ci ? `local-only: ${lo.why}` : lo.needs && !existsSync(join(ROOT, lo.needs)) ? `local-only, no ${lo.needs}` : '');
     if (skip) { counts.SKIP++; console.log(`  SKIP    ${f} (${skip})`); return; }
     if (bad.includes(f)) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (does not compile)`); return; }
     const pure = isPure(f), trapped = isTrapped(pure, trapOnly.has(f), cls(f));
-    const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60, { low: pure, trap: trapped });
+    const limitS = Number(process.env.SELFTEST_TIMEOUT_S) || (TIMEOUT_S[f] ?? 60);   // env: tests only
+    const r = await run([join(ROOT, f), ...a], limitS, { low: pure, trap: trapped });
     const clock = trapped ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
     if (clock) { clockUse++; counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${clock})`); return; }
     // console.assert only prints: count its message as a failure
-    const st = r.timedOut ? 'TIMEOUT' : r.code === 0 && !/^Assertion failed/m.test(r.out) ? 'PASS' : 'FAIL';
+    const st = verdict(r.timedOut, retrying, r.code, r.out);
+    if (st === 'RETRY') { retries.push(f); console.log(`  RETRY   ${f} timed out at ${limitS} s; reruns once alone at the end`); return; }
     counts[st]++; if (st !== 'PASS') notPass.push(`${st} ${f}`);
-    console.log(`  ${st.padEnd(7)} ${f} ${a.join(' ')} (${(r.ms / 1000).toFixed(1)} s)`);
+    if (st === 'PASS' && overMargin(r.ms, limitS)) margins.push(`${f} ${(r.ms / 1000).toFixed(1)} s of ${limitS} s${retrying ? ' (alone)' : ''}`);
+    console.log(`  ${st.padEnd(7)} ${f} ${a.join(' ')} (${(r.ms / 1000).toFixed(1)} s)${retrying ? ' [retry alone]' : ''}`);
     if (st !== 'PASS') console.log(tail(r.out));
   };
   const heavy = (f: string) => !!TIMEOUT_S[f];
@@ -809,6 +848,11 @@ async function main() {
   try {
     await runPhases({ files: checks, classOf: cls, check, heavy, lock: lockOpts, slowN, noLock: !!values['no-lock'],
       runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); } });
+    if (retries.length) {   // alone = one at a time under the exclusive TIMING lock (other runs' TIMING checks wait)
+      console.log(`retry alone: ${retries.length} check(s) that timed out under load: ${retries.join(', ')}`);
+      retrying = true;
+      await runPhases({ files: [...retries], classOf: () => 'TIMING' as const, check, heavy: () => true, lock: lockOpts, slowN, noLock: !!values['no-lock'], runPure: async () => {} });
+    }
   } catch (e) {
     console.log(lockFail(e) ?? `FAIL run aborted: ${(e as Error)?.stack?.split('\n').slice(0, 4).join(' | ') ?? e}`);
     console.log(`self-checks so far: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${checks.length - st.ran()} did not run (run stopped, no stamp)`);
@@ -825,6 +869,8 @@ async function main() {
   if (notRun > 0) { console.log(`  NOT RUN ${notRun} of ${checks.length} checks did not run`); counts.FAIL += notRun; }
   st.done = true;
   for (const l of notPass.sort()) console.log(`  NOT PASS ${l}`);
+  if (retries.length) console.log(`retried alone: ${retries.length} (${retries.map(f => `${f} ${notPass.some(l => l.endsWith(' ' + f)) ? 'NOT PASS' : 'PASS'}`).join(', ')})`);
+  for (const m of margins) console.log(`  MARGIN  ${m} (over ${MARGIN * 100}% of its limit: raise TIMEOUT_S or make it faster)`);
   console.log(`without self-check: ${none.length} listed in NO_SELF_CHECK${unlisted.length ? `, ${unlisted.length} UNLISTED (add a self-check or a NO_SELF_CHECK entry):` : ''}`);
   for (const f of unlisted) console.log(`  UNLISTED ${f}`);
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
@@ -844,6 +890,14 @@ async function main() {
 
 // tools/harness/gate-check.ts reads probe-out/selftest/<tree sha>.json in the main checkout: the tree of the working copy (tracked + staged,
 // selftest-lock.ts workTree; untracked files are listed, not hashed), so the stamp still matches after the agent commits exactly this content. Best effort: never fails the run.
+// a partial run (--only, --changed, --failed, --ci: run-mutants runs --only) writes its own record, never the tree's gate stamp: it
+// overwrote a full --timing stamp of the same tree and forced a third full run (2026-12-12)
+// mutant: ["partial overwrites the full stamp", "partial ? `${tree}.partial.json`", "partial ? `${tree}.json`"]
+export const stampFile = (tree: string, partial: boolean) => partial ? `${tree}.partial.json` : `${tree}.json`;
+// a --carry run never replaces a fresh green full stamp of the same tree (the master gate needs the fresh one): it writes <tree>.carried.json
+// mutant: ["carry overwrites a fresh stamp", "r.carriedFrom && old && !old.carriedFrom", "false && old"]
+export const stampName = (tree: string, r: Record<string, unknown>, old?: Record<string, unknown>) =>
+  !r.partial && r.carriedFrom && old && !old.carriedFrom && !old.partial && !old.fail && !old.timeout ? `${tree}.carried.json` : stampFile(tree, !!r.partial);
 function stampResult(startTree: string, r: Record<string, unknown>) {
   try {
     const { tree, main, untracked } = workTree(ROOT);
@@ -854,7 +908,8 @@ function stampResult(startTree: string, r: Record<string, unknown>) {
     }
     r = { ...r, untracked: untracked.length ? untracked.slice(0, 50) : undefined };
     mkdirSync(join(main, 'probe-out', 'selftest'), { recursive: true });
-    writeFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), JSON.stringify({ ...r, tree, head: execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim(), at: new Date().toISOString() }));
+    const sd = join(main, 'probe-out', 'selftest'); let old: Record<string, unknown> | undefined; try { old = JSON.parse(readFileSync(join(sd, `${tree}.json`), 'utf8')); } catch { /* none */ }
+    writeFileSync(join(sd, stampName(tree, r, old)), JSON.stringify({ ...r, tree, head: execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim(), at: new Date().toISOString() }));
   } catch (e) { console.log(`selftest stamp not written: ${(e as Error).message.split('\n')[0]}`); }
 }
 

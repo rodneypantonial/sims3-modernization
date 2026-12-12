@@ -185,3 +185,38 @@ full run. The full run stays the rule for the merge to master.
   names from `git log --format=%T`, `lastFailed` reads only stamps with a worktree field.
 - **N1 hides a new untracked test**: the stamp is for the tracked tree; the gate looks up the committed tree, so an uncommitted
   file means no stamp, never a green one.
+
+## 9. Built on `feature/pipeline-guards-1212` (2026-12-12)
+
+| Fix | Where | Switch / default | Tests |
+|---|---|---|---|
+| F2 retry alone | `selftest-all.ts`: a TIMEOUT becomes `RETRY`; after all phases each retry runs once under the exclusive TIMING lock and only that result counts (`[retry alone]`, `retried alone:` summary line). Every PASS over 60% of its limit prints `MARGIN` | always on (tooling) | `verdict`, `overMargin` unit asserts + an end-to-end run with `SELFTEST_TIMEOUT_S=0.001` (tests only); mutants |
+| Partial stamps (coordinator, 12-12) | `selftest-all.ts stampFile`: a partial run (`--only`, `--changed`, `--failed`, `--ci`; every `--run-mutants` is `--only`) writes `<tree>.partial.json`, never `<tree>.json`, so it cannot replace a full `--timing` stamp. `waitfor.ts stamp` ignores `.partial.json` | always on | assert + mutant |
+| F3 merge drivers | `.gitattributes` (union: `fix-ledger.jsonl`, `selftest-pure.txt`; `keyed-json`: `builds.json`, `repros.json`), `tools/merge-driver.ts`, `cleanup.ts gate` sets `merge.keyed-json.driver` | per clone, set by `cleanup.ts gate` | self-check (one-sided, adds in place, deletes never carry, conflicts narrowed to the differing lines, format refusals, CRLF, text-merge fallback); 5 mutants killed |
+| F4 pushed | gate-check row `pushed` (WARN lane, FAIL `--full-timing`; also WARNs on an unset merge driver), `agent-merge.cjs finish` refusal; `ts3-merger.md`, `ts3-lane-builder.md` push after each commit | always on | unit asserts; finish against a temp bare `dev` remote; mutants |
+| F5 side | gate-check row `side`: WARN (brief: warning, not the FAIL of §4) naming the file and merge commit; `Side: <file>: <reason>` silences | always on | unit asserts; mutants |
+| F7 also-changed | gate-check row `also-changed`: WARN listing unmerged dev branches of the last 3 days that change the same `tools/` files (fetched refs) | always on | unit asserts; mutant |
+
+N3 built outside the tree: a tracked `gates.jsonl` would change the tree the stamp and gate name (every gate would void
+itself), so a gate pass also writes a git note on the gated commit (`gate-check.ts noteGate`, `refs/notes/gates`, JSON: branch,
+sha, base, fullTiming, at); the merger pushes `refs/notes/gates` to dev with master (ts3-merger.md). Self-check: temp repo, note
+read back, tree unchanged; 1 mutant. `git notes --ref=gates show <sha>` reads it on any clone after `git fetch dev refs/notes/gates:refs/notes/gates`.
+Killed mutant runs (12-12): a `--run-mutants` run killed mid-mutant left MUTATED gate-check.ts and reap-watchers.ts in a worktree. `run-mutants.ts` now writes a journal (`probe-out/mutation/inflight/`, original text + mutant hashes) before each mutant write; the next run restores a file still equal to one of its mutants (a hand-edited file is reported, not touched). Mutation records keep `mutantHashes`; gate-check row `mutant-left` FAILs a changed file whose head or worktree content equals a recorded mutant (CRLF-blind), or an open journal. Self-checks: simulated kill + repair, hand-edit left alone, row asserts; mutant markers on both.
+Live mutant runs (12-12): the journal directory is shared by every worktree and `repairInflight()` did not check the owner, so a run started in one worktree restored the live mutant of a run in another; that check then passed and the mutant was recorded as survived (`selftest-all.ts` records of 16:20 and probably 16:32). The journal now carries the owner (pid + process start). A live owner is left alone; a dead owner or a reused pid is repaired; a journal without an owner (older `run-mutants.ts`) is repaired once it is older than a check can take (61 min). A mutant that is no longer in the file when its check ends is `no-data`: exit 2, no record. A second run on a file with a live mutant is refused. Self-check: live, dead, reused pid, old format, reverted mid-run; 8 mutants.
+A `--carry` run never replaces a fresh green full stamp of the same tree (`stampName`: writes `<tree>.carried.json`).
+Rule 22 (`wait-progress`, `audit/lint-repro.ts`) now goes through `finding()`, so it is a P line until `PROMOTE_AT` like the other promoted rules (assert + 1 mutant).
+Merged `bugfix/repin-inline-1212` (read: it widens the
+plain read-back pair to the delimiters space `,` `)` `;` `"`; a version at a regex key's end before `$` is still not moved).
+
+Static review (diff vs §4): F2 retries only a timeout (a FAIL is not retried); a retry that times out again counts as TIMEOUT.
+The retry takes the machine-wide TIMING lock, so "alone" means no other TIMING check runs; PURE/SLOW checks of other runs may.
+F3: the driver reads the attribute from the working tree of the merge (ours); a branch without `tools/merge-driver.ts` never
+names the driver. F4: without `$PERSONAL_GITHUB_TOKEN` both checks use the fetched ref and say "may be stale". F5 compares
+blob ids per file of each merge commit's first two parents (octopus merges: first two only). F7 reads fetched refs only.
+
+Pre-mortem (this lane):
+- F2: a retry under the lock waits for other runs' TIMING checks; a busy machine makes the run longer, never greener. MARGIN lines must be read.
+- F3: an unconfigured clone merges these files as text with no warning at merge time; the gate's `pushed` row WARNs on it.
+- F3: never-drop means a row deleted on one side comes back; delete again after the merge.
+- F5 WARN, not FAIL: a reviewer must read it; a fold agent can ignore it. Promote to FAIL once it has run a week without false hits.
+- F7: a stale fetch misses a new branch; fetch before the gate.

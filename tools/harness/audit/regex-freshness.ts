@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return ctx.queues.flatMap(q => [...versionFindings(","return [].flatMap((q: any) => [...versionFindings("]
 
 const jobsOf = (q: any): any[] => (Array.isArray(q) ? q : Array.isArray(q?.jobs) ? q.jobs : []);
 const plain = (re: string) => re.replace(/\\\./g, '.').replace(/\[\.\]/g, '.'); // `\.` and `[.]` both spell a dot (repin.ts writes both forms)
@@ -38,10 +39,14 @@ export function versionFindings(qname: string, q: any, versionOf: (asi: string) 
 // tails: Map<word, tag> = first word of every `<tag>: <rest>` source string; starts: first words of all source strings
 export type Lits = { tails: Map<string, string>; starts: Set<string> };
 const firstWord = (s: string) => /^[\w-]+/.exec(s)?.[0] ?? '';
-export function litsOf(strings: string[]): Lits {
+// diag: literals handed to DiagLine / DiagList; the native side writes them as "ts3fixes: <literal>" (userdiag.cpp UdOtherLine), so they are tails, never starts
+export function litsOf(strings: string[], diag: string[] = []): Lits {
   const tails = new Map<string, string>(), starts = new Set<string>();
+  for (const s of diag) { const w = firstWord(s); if (w && !tails.has(w)) tails.set(w, 'ts3fixes'); }
+  const dset = new Set(diag);
   for (const s of strings) {
-    const w = firstWord(s); if (w) starts.add(w);
+    if (dset.has(s)) continue; // the same literal is also in the plain list
+    const w = /^[\w-]+(?=[ :]|$)/.exec(s)?.[0] ?? ''; if (w && /^[\w-]+[ :]/.test(s)) starts.add(w); // a bare "word" literal (ini key, name) is not a log line start
     const m = /^([\w-]+): (.*)$/s.exec(s); if (m) { const t = firstWord(m[2]); if (t && !tails.has(t)) tails.set(t, m[1]); }
   }
   return { tails, starts };
@@ -57,20 +62,24 @@ export function anchorFindings(qname: string, q: any, lits: Lits): Finding[] {
   }
   return out;
 }
-function sourceStrings(repo: string): string[] {
-  const out: string[] = [];
+function sourceStrings(repo: string): { plain: string[]; diag: string[] } {
+  const out: string[] = [], diag: string[] = [];
   const walk = (dir: string, ext: RegExp) => {
     if (!existsSync(dir)) return;
     for (const e of readdirSync(dir)) {
       if (/^(bin|obj|build|out|node_modules)$/.test(e)) continue;
       const p = join(dir, e), st = statSync(p);
       if (st.isDirectory()) walk(p, ext);
-      else if (ext.test(e)) for (const m of readFileSync(p, 'utf8').matchAll(/"((?:[^"\\\r\n]|\\.)*)"/g)) out.push(m[1].replace(/\\(["\\])/g, '$1'));
+      else if (ext.test(e)) {
+        const src = readFileSync(p, 'utf8');
+        for (const m of src.matchAll(/"((?:[^"\\\r\n]|\\.)*)"/g)) out.push(m[1].replace(/\\(["\\])/g, '$1'));
+        if (p.endsWith('.cs')) for (const m of src.matchAll(/\bDiag(?:Line|List)\(\s*"((?:[^"\\\r\n]|\\.)*)"/g)) diag.push(m[1].replace(/\\(["\\])/g, '$1'));
+      }
     }
   };
   walk(join(repo, 'mods', 'ts3fixes'), /\.cs$/);
   walk(join(repo, 'native', 'ts3native'), /\.(cpp|cc|h|hpp)$/);
-  return out;
+  return { plain: out, diag };
 }
 
 // ---- rule regex-cases ----
@@ -106,7 +115,7 @@ function buildsOf(repo: string, base: string): Map<string, string> {
 export function audit(ctx: AuditCtx): Finding[] {
   const builds = buildsOf(ctx.repo, ctx.base);
   const versionOf = (asi: string) => builds.get(asi.split(/[\\/]/).pop()!);
-  let lits = cache.get(`lits|${ctx.repo}`); if (!lits) cache.set(`lits|${ctx.repo}`, lits = litsOf(sourceStrings(ctx.repo)));
+  let lits = cache.get(`lits|${ctx.repo}`); if (!lits) cache.set(`lits|${ctx.repo}`, lits = (({ plain, diag }) => litsOf(plain, diag))(sourceStrings(ctx.repo)));
   return ctx.queues.flatMap(q => [...versionFindings(q.name, q.json, versionOf), ...anchorFindings(q.name, q.json, lits), ...(ctx.started?.(q.name) ? [] : casesFindings(q.name, q.json))]);
 }
 
@@ -135,6 +144,15 @@ function selfCheck(): void {
   eq(anchorFindings('q', { jobs: [job({ logRequire: { '^ab c': 1 } })] }, litsOf(['ts3fixes: ab c'])), [], 'short word ignored');
   eq(anchorWord('^stonepin ledger'), 'stonepin', 'word'); eq(anchorWord('^ts3fixes: x'), 'ts3fixes', 'word colon'); eq(anchorWord('^\\d+ x'), '', 'no word');
   eq(litsOf(['ts3fixes: stonepin a']).tails.get('stonepin'), 'ts3fixes', 'tail tag');
+  // real emitter (docs/1014 item 8): DiagLine("stonepin ledger %d") is written by userdiag.cpp as "ts3fixes: stonepin ledger"; the literal has no prefix
+  const dl = litsOf(['stonepin ledger %d', 'stonepin', 'caps (docs/321 lane 0)'], ['stonepin ledger %d', 'caps (docs/321 lane 0)']);
+  eq(anchorFindings('q', { jobs: [job({ logRequire: { '^stonepin ledger \\d+': 1 } })] }, dl).map(f => f.rule), ['regex-anchor'], 'diag-line literal is a tail');
+  eq(anchorFindings('q', { jobs: [job({ logRequire: { '^ts3fixes: stonepin ledger \\d+': 1 } })] }, dl), [], 'diag-line prefixed ok');
+  eq(litsOf(['stonepin']).starts.has('stonepin'), false, 'bare literal is not a line start');
+  const real = sourceStrings(join(import.meta.dirname, '..', '..', '..'));
+  const rl = litsOf(real.plain, real.diag), rw = [...rl.tails.keys()].find(w => w.length >= 5 && !rl.starts.has(w) && rl.tails.get(w) === 'ts3fixes');
+  eq(!!rw, true, 'real source: a DiagLine-only word exists');
+  eq(anchorFindings('q', { jobs: [job({ logRequire: { ['^' + rw + ' x']: 1 } })] }, rl).map(f => f.rule), ['regex-anchor'], 'real source: ^' + rw + ' flagged');
   // cases: missing, empty noMatch, queue-level, job-level, apex, extraAsi
   const c1 = { match: ['a'], noMatch: ['b'] };
   eq(casesFindings('q', { jobs: [job({ logRequire: { x: 1 } })] }).length, 1, 'cases missing');
@@ -161,6 +179,10 @@ const MUTANTS: [string, string, string][] = [
   ['anchor: prefixed tail ignored', 'if (w && tag && !lits.starts.has(w))', 'if (false)'],
   ['anchor: word that starts a line also flagged', '&& !lits.starts.has(w)', ''],
   ['anchor: logForbid skipped', "['logRequire', 'logForbid'] as const", "['logRequire'] as const"],
+  ['anchor: diag literals not tails', "for (const s of diag) {", "for (const s of []) {"],
+  ['anchor: diag literal also counted as a start', 'if (dset.has(s)) continue;', ''],
+  ['anchor: bare literal counts as a start', ' && /^[\\w-]+[ :]/.test(s)', ''],
+  ['anchor: DiagList not scanned', 'Diag(?:Line|List)', 'DiagLine'],
   ['anchor: tail tag not recorded', 'if (t && !tails.has(t)) tails.set(t, m[1]);', ''],
   ['cases: queue-level cases ignored', 'const cases = { ...top, ...(j?.regexCases ?? {}) };', 'const cases = { ...(j?.regexCases ?? {}) };'],
   ['cases: empty noMatch accepted', '|| !c.noMatch.length', ''],

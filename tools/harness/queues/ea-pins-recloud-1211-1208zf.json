@@ -1,6 +1,8 @@
 {
   "gateBranch": "bugfix/clouded-1208z-regex-1212",
   "note": "docs/370 §217.5 (a) + §217.6 K3 (2026-12-11, branch feature/clouded-pins-recloud-1211): replaces the kind jobs of ea-pins-keep-1211 (kinds 1, 2, 4 cannot fire at a new-game mark, §217.5). Per world: new game, Play, the §187 second pass re-clouds NPC lots pinned only by the kind with the kept set live; keepkind ... recloud + native keep row (session only), safety step, save + reload status left 0. Set clouded-pins-recloud-1211-ea169 (ts3native 0.36.347-int1212b = fold + K3) + fold ini/agent, ini adds Clouded.RecloudKeep=1. Correctness only, EA laptop (TS3_MACHINE=ea-laptop TS3_LAUNCH=ea). Not armed. RUN FIRST for the §217 kinds: role-set (OL/BP) and named-warp jobs stay in ea-pins-keep-1211.",
+  "rewind": "off",
+  "rewindReason": "known defect of the rewind tool: verify can pass while a thread is in the wrong wait (fix on bugfix/rewind-catch-toy-1212); no job here would rewind anyway",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {

@@ -434,30 +434,14 @@ namespace Ts3Fixes
         static Dictionary<ulong, bool> sRhSeen;
         static int sRhSamples, sRhInsideSum;
         static ulong sRhPick;
-        static PropertyInfo[] sRhProps;
-        static PropertyInfo[] RhPropList(Type t)
-        {
-            List<PropertyInfo> l = new List<PropertyInfo>();
-            foreach (PropertyInfo pi in t.GetProperties())
-                if (pi.GetIndexParameters().Length == 0 && pi.CanRead && (pi.PropertyType == typeof(int) || pi.PropertyType == typeof(float) || pi.PropertyType == typeof(double) || pi.PropertyType.IsEnum)
-                    && System.Text.RegularExpressions.Regex.IsMatch(pi.Name, "Pay|Salary|Hour|Time|Level|Days"))
-                    l.Add(pi);
-            l.Sort(delegate (PropertyInfo x, PropertyInfo y) { return string.CompareOrdinal(x.Name, y.Name); });
-            return l.ToArray();
-        }
+        // only values that stay the same while the clock runs: HoursUntilWork / HoursUntilWakeupTime count down, so every job "differed"
         static string RhJob(Sim s)
         {
             try
             {
                 Occupation o = s.SimDescription != null ? s.SimDescription.Occupation : null;
                 if (o == null) return "none";
-                // level, pay and hours by reflection over the numeric Pay/Salary/Hour/Time/Level properties (names differ by career kind)
-                string r = o.Guid.ToString();
-                foreach (PropertyInfo pi in sRhProps ?? (sRhProps = RhPropList(o.GetType())))
-                {
-                    try { object v = pi.GetValue(o, null); r += " " + pi.Name + "=" + (v is float ? ((float)v).ToString("0.##") : Convert.ToString(v)); } catch (Exception) { }
-                }
-                return r;
+                return o.Guid + " level=" + o.CareerLevel + " pay=" + o.PayPerHourOrStipend.ToString("0.##") + " hours=" + o.StartTime.ToString("0.##") + "-" + o.FinishTime.ToString("0.##") + " days=" + o.DaysOfWeekToWork;
             }
             catch (Exception x) { return "unreadable " + x.GetType().Name; }
         }
@@ -514,7 +498,8 @@ namespace Ts3Fixes
             {
                 // the loaded rabbit-hole lot with a household / selected Sim inside (rhplayer) or the most hidden NPC workers (rhnpc): re-cloud it
                 bool player = op == "recloud-rhplayer";
-                ulong best = 0; int bestN = 0;
+                ulong best = 0; int bestN = 0, refused = 0;
+                string why = null;
                 foreach (Lot lot in LotManager.AllLots)
                 {
                     RabbitHole[] rhs;
@@ -528,9 +513,13 @@ namespace Ts3Fixes
                                 foreach (Sim s in h.ActorsUsingMe)
                                     if (player ? (UdPlayer(s) || s == Sim.ActiveActor) : (!UdPlayer(s) && s != Sim.ActiveActor && RkHidden(true, h, s))) n++;
                     }
-                    if (n > bestN) { bestN = n; best = lot.LotId; }
+                    if (n <= bestN) continue;
+                    // rhnpc with RabbitHoleCloud=1: a lot the re-cloud would refuse (a map tag, a Sim at the door) is left out, with the reason
+                    int d; string obj;
+                    if (!player && CloudedIc.RhCloudOn() && !RcPickOk(lot, out d, out obj)) { refused++; why = "lot=0x" + lot.LotId.ToString("X16") + " decide " + d + " " + obj; continue; }
+                    bestN = n; best = lot.LotId;
                 }
-                if (best == 0) return "recloud: " + op.Substring(9) + " none inside";
+                if (best == 0) return "recloud: " + op.Substring(8) + (refused > 0 ? " none accepted, refused " + refused + ", last " + why : " none inside");
                 sRhPick = best;
                 string r = RcHarnessOp("recloud:0x" + best.ToString("X16"));
                 return r ?? "recloud: begun recloud:0x" + best.ToString("X16") + " inside " + bestN;

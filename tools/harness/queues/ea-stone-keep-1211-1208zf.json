@@ -1,6 +1,8 @@
 {
   "gateBranch": "bugfix/clouded-1208z-regex-1212",
   "note": "WeatherStone keep row (docs/370 §215.1, docs/414): stone-keep, stone-first, 10 min BP. Set clouded-stone-keep-1211-ea169. Dry-run only, NOT ARMED. EA stone-keep correctness (2026-12-11, docs/924 §4-§5, docs/370 §215): repros stone-keep + stone-first, then a 10 min BP profile. Set clouded-stone-keep-1211-ea169 (ts3fixes + native asi from feature/clouded-stone-keep-1211 @c4de5b063; agent/ini from clouded-1208w-ea169-fold). Switch read-back cloudedborn + cloudedstonecleanup, scriptErrorsMax 0, household-born lines forbidden. Correctness only, Apex + bridge, EA laptop. NOT ARMED (a chain runs EA; dry-run only). stone-legacy has no steps (no two-stone save known).",
+  "rewind": "off",
+  "rewindReason": "known defect of the rewind tool: verify can pass while a thread is in the wrong wait (fix on bugfix/rewind-catch-toy-1212); no job here would rewind anyway",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {

@@ -2,17 +2,20 @@
 // this tree and of the base ref, the fix ledger, git ancestry, repros.json. Each rule module has a pure check(ctx, env) for the
 // self-check fixtures and an audit(ctx) that builds the real Env with envFor(ctx).
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
 // self-check: node tools/harness/test-audit.ts --self-check covers this module
 // mutant: ["promote date ignored", "e.now < PROMOTE_AT ?", "false ?"]
 // mutant: ["promote flag ignored", "promote && e.now", "e.now"]
 // mutant: ["jobsOf drops agentPackage", "json?.agentPackage && !j.agentPackage ?", "false ?"]
 // mutant: ["pinKeys missing fixesBuild", "'fixesPackage', 'fixesBuild', 'agentPackage'", "'fixesPackage', 'agentPackage'"]
+// mutant: ["folder pin not matched", "export const folderPin = (v: unknown): string | undefined => typeof v === 'string' && FOLDER.test(v)", "export const folderPin = (v: unknown): string | undefined => false"]
+// mutant: ["folder pin sha not compared", "(b as any).sha256 === createHash", "(b as any).sha256 !== createHash"]
 // mutant: ["pin name strips game-copy not", "(?:game-copy\\/)?(ts3", "(ts3"]
 
-export type Build = { name: string; kind?: string; version?: string; commit?: string; created?: string; lineage?: string };
+export type Build = { name: string; kind?: string; version?: string; commit?: string; created?: string; lineage?: string; srcDigest?: string };
 export type Fix = { at: string; branch: string; commit: string; kind: string; scope: string; note?: string };
 export type Env = {
   builds: Build[];                 // docs/data/builds.json of the queue's tree
@@ -23,6 +26,7 @@ export type Env = {
   repros: Map<string, { id: string; steps: any[] }>;
   now: Date;
   coverage?: (q: { name: string; path: string }) => string[] | null; // world-coverage.ts lines; null = tool not on this tree
+  folder?: (path: string) => string | null | undefined; // folder pin -> builds.json name by sha256; null = no entry has that sha; undefined = file not here
 };
 
 // New V rules print as P until this time (docs/1011 §3.4: one day of chains as print-only first)
@@ -34,6 +38,9 @@ export const finding = (rule: string, kind: Finding['kind'], queue: string, msg:
 export const PIN_KEYS = ['asi', 'iniBase', 'fixesPackage', 'fixesBuild', 'agentPackage'] as const;
 const PIN = /^(?:game-copy\/)?(ts3(?:native|fixes|agent)\.[\w.+-]+)$/;
 export const pinName = (v: unknown): string | undefined => typeof v === 'string' ? PIN.exec(v)?.[1] : undefined;
+// folder pins (docs/1014 #7): game-copy/<dir>/ts3native.asi (EA, release-verify, perf queues) name no set; Env.folder resolves them by sha256
+const FOLDER = /^game-copy\/[^/\\]+\/ts3(?:native|fixes|agent)[\w.-]*\.(?:asi|package)$/;
+export const folderPin = (v: unknown): string | undefined => typeof v === 'string' && FOLDER.test(v) ? v : undefined;
 // build set tag of a build name: ts3native.asi.<set>, ts3fixes.package.<set>, a lane's ts3fixes.<set> ...
 export const setTag = (n: string) => n.replace(/^ts3(?:native\.(?:asi|ini)|fixes\.package|fixes|agent\.package|agent)\./, '');
 export const jobsOf = (json: any): any[] => (Array.isArray(json) ? json : json?.jobs ?? []).map((j: any) => ({ ...j, ...(json?.agentPackage && !j.agentPackage ? { agentPackage: json.agentPackage } : {}) }));
@@ -72,6 +79,13 @@ export function envFor(ctx: AuditCtx): Env {
     try { execFileSync(process.execPath, [wc, '--quiet', '--queues', q.name, '--root', ctx.repo], { encoding: 'utf8', windowsHide: true, timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }); return []; }
     catch (e: any) { return String(e.stdout ?? '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 5); }
   };
-  const env: Env = { builds, base, ledger, ancestor, head, repros, now: new Date(Number(process.env.TS3_AUDIT_NOW_MS) || Date.now()), coverage };
+  let main = ctx.repo; try { main = resolve(ctx.repo, git(ctx.repo, ['rev-parse', '--git-common-dir']).trim(), '..'); } catch { /* not a git tree */ }
+  const shas = new Map<string, string | null | undefined>();
+  const folder = (p: string) => {
+    if (!shas.has(p)) { const f = [join(ctx.repo, p), join(main, p)].find(existsSync); // game-copy lives in the main checkout
+      shas.set(p, f ? builds.find(b => (b as any).sha256 === createHash('sha256').update(readFileSync(f)).digest('hex'))?.name ?? null : undefined); }
+    return shas.get(p);
+  };
+  const env: Env = { builds, base, ledger, ancestor, head, repros, folder, now: new Date(Number(process.env.TS3_AUDIT_NOW_MS) || Date.now()), coverage };
   cache.set(k, env); return env;
 }

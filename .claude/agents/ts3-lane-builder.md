@@ -26,8 +26,9 @@ Read first: AGENTS.md, PLAN.md ("Where things stand", "Next tasks"), docs/index.
 - Do NOT run the game while a chain or job runs (`node tools/harness/track.ts status`).
 - Backups: never copy the user folder by hand; queue.ts runs `node tools/harness/backup-docs.ts` (a save-path test outside queue.ts: `--full`), docs/283 §7.
 - `node tools/selftest-all.ts` 0 FAIL and the native selftest before each commit (vanilla.ts fails while a game job runs, and selftest.cpp timing asserts can flake under load: rerun once, say so).
+  On a lane branch the TIMING checks are deferred (lane mode); after a fix rerun only `node tools/selftest-all.ts --failed` (plus `--changed`: a partial stamp), and the one full `--timing` run before handoff stays.
 - Docs + PLAN.md in the same commit. No EA files, decompiled code, saves, dumps, personal paths or names in commits.
-- Commit: `<gitmoji> <summary>`, body, last line exactly `Assisted with AI`. Never --no-verify. No merge, push or GitHub comments.
+- Commit: `<gitmoji> <summary>`, body, last line exactly `Assisted with AI`. Never --no-verify. No merge or GitHub comments; push to the dev remote with the token helper after each commit (`git -c credential.helper= -c 'credential.helper=!f(){ echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' push dev <branch>`, never print the token; gate-check row `pushed`, `agent-merge.cjs finish` refuses an unpushed branch, docs/1015 F4). Never the public repo.
 
 ## Shell hygiene (Claude Code's built-in Bash check prompts on these; every prompt stalls an unattended agent)
 - Stage Atlas builds with `node tools/stage-build.ts <name>` (boundless-atlas; `--from <worktree>`, `--to <dir under game-copy>`) and self-check with `node tools/asi-selfcheck.ts <folder>`.

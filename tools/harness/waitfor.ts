@@ -29,6 +29,7 @@ import { dropStaleJob, MAIN_ROOT, QUEUE_DIR, runningJob } from './hold.ts';
 import { listProcs, reap as reapLegacy, type P } from './reap-watchers.ts';
 
 const MUT = process.env.WAITFOR_MUTANT ?? '';   // self-check mutants only
+// mutant: ["partial stamp counted", "n.endsWith('.json') && !n.endsWith('.partial.json') && n.startsWith(a[0])", "n.endsWith('.json') && n.startsWith(a[0])"]
 export const MUTANTS = ['log', 'fail-re', 'pid-exit', 'no-proc', 'git-ancestor', 'selftest-done', 'chain-end', 'job-end', 'file', 'stamp', 'owner', 'deadline', 'cleanup', 'reap', 'legacy'];
 export const WAITS_DIR = process.env.TS3_WAITS_DIR ? resolve(process.env.TS3_WAITS_DIR) : join(MAIN_ROOT, 'probe-out', 'waits');
 const KINDS: Record<string, { n: number; poll: number }> = {
@@ -103,7 +104,7 @@ export function probe(kind: string, a: string[], o: Opts): R {
     case 'stamp': {
       if (MUT === 'stamp') return { met: false };
       const dir = join(MAIN_ROOT, 'probe-out', 'selftest');
-      const f = existsSync(dir) ? readdirSync(dir).find(n => n.endsWith('.json') && n.startsWith(a[0])) : undefined;
+      const f = existsSync(dir) ? readdirSync(dir).find(n => n.endsWith('.json') && !n.endsWith('.partial.json') && n.startsWith(a[0])) : undefined;
       return f ? { met: true, note: (readText(join(dir, f)) ?? '').slice(0, 200) } : { met: false };
     }
   }
@@ -299,6 +300,10 @@ async function selfCheck() {
     if (have) { r = await run(['stamp', have.slice(0, 12), '--poll', '1', '--timeout', '10s']); assert.equal(r.code, 0, `stamp met: ${r.out}`); }
     r = await run(['stamp', 'fffffff0000000', '--poll', '1', '--timeout', '2s']);
     assert.equal(r.code, 1, `stamp absent: ${r.out}`);
+    // a partial stamp (<tree>.partial.json, --changed/--only runs) is not a stamp: the wait goes on
+    const pre = `fffffff1${process.pid.toString(16).padStart(8, '0')}`, pf = join(sd, `${pre}.partial.json`);
+    mkdirSync(sd, { recursive: true }); writeFileSync(pf, '{}');
+    try { r = await run(['stamp', pre, '--poll', '1', '--timeout', '2s']); assert.equal(r.code, 1, `partial stamp not met: ${r.out}`); } finally { rmSync(pf, { force: true }); }
     r = await run(['log', f]); assert.equal(r.code, 3, 'bad args = 3');
     r = await run(['stamp', 'xyz']); assert.equal(r.code, 3, 'bad sha = 3');
     // reap (registry part): a hung "wait" (own fixture) whose owner is dead is killed and its entry dropped; a dead wait's entry dropped
