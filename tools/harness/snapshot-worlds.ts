@@ -29,7 +29,7 @@ const jobKey = (j: any, steps: any[] | null) => JSON.stringify([j.asi, j.ini ?? 
 export function planJobs(jobs: any[], repros: Map<string, any>): PlanJob[] {
   return jobs.map(j => {
     const steps = j.run?.repro ? repros.get(j.run.repro)?.steps ?? null : null;
-    const groupable = !j.sweepRewind && j.rewind !== false && (j.run?.repro ? !!steps && !!prefixKey(steps) : !!j.run?.profile && j.save !== 'menu');
+    const groupable = j.rewind !== false && (j.run?.repro ? !!steps && !!prefixKey(steps) : !!j.run?.profile && j.save !== 'menu');
     return { id: j.id, world: worldOf(j, steps), key: groupable ? jobKey(j, steps) : `solo:${j.id}`, cutBorn: !!steps && playCuts(steps).length > 1 };
   });
 }
@@ -60,7 +60,26 @@ export function withFlags(q: any): any {
   return o;
 }
 
+// ini text -> { 'Section.Key': value } (first value of a key wins, as GetPrivateProfile reads it)
+export function iniValues(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  let s = '';
+  for (const l of text.split(/\r?\n/)) {
+    const h = /^\s*\[([^\]]+)\]/.exec(l), kv = /^\s*([^;=\s][^=]*?)\s*=\s*(.*?)\s*(?:;.*)?$/.exec(l);
+    if (h) s = h[1]; else if (kv && !out.has(`${s}.${kv[1]}`.toLowerCase())) out.set(`${s}.${kv[1]}`.toLowerCase(), kv[2]);
+  }
+  return out;
+}
+// common ini block: a job's ini without the entries the base ini already holds (they only split rewind groups), keys sorted
+export const commonIni = (ini: Record<string, any> = {}, base: Map<string, string>): Record<string, any> =>
+  Object.fromEntries(Object.entries(ini).filter(([k, v]) => base.get(k.toLowerCase()) !== String(v === true ? 1 : v === false ? 0 : v)).sort(([a], [b]) => a < b ? -1 : 1));
+// leaver-last order of one group: in-world jobs, then at most one kind of job that leaves the world
+export const leaverLast = <T>(jobs: T[], leaves: (j: T) => boolean): T[] => [...jobs.filter(j => !leaves(j)), ...jobs.filter(leaves)];
+
 function selfCheck() {
+  const base = iniValues('[A]\nx=1\ny = 0 ; note\n[B]\nx=2\n[A]\nx=9\n');
+  assert.deepEqual(commonIni({ 'A.x': 1, 'B.x': 3, 'A.y': false, 'A.z': 0 }, base), { 'A.z': 0, 'B.x': 3 }, 'only an equal value goes; a key the base does not hold stays');
+  assert.deepEqual(leaverLast([1, 2, 3, 4], x => x % 2 === 1), [2, 4, 1, 3]);
   const load = (w: string) => ({ cmd: 'load_world', args: { file: `${w}.world` } }), play = { cmd: 'picker_play' };
   const r = new Map<string, any>([
     ['a-sv', { steps: [load('SV'), play, { cmd: 'reflect_call', args: { x: 1 } }] }],
@@ -73,14 +92,14 @@ function selfCheck() {
   assert.deepEqual(p.map(x => x.world), ['SV.world', 'BP.world', 'SV.world', 'SV.world', 'SV.world', 'BP.world']);
   assert.equal(p[0].key, p[2].key, 'same world, same first load: one key');
   assert.notEqual(p[0].key, p[1].key, 'other world: other key');
-  assert.ok(p[3].key.startsWith('solo:') && p[4].key.startsWith('solo:'), 'sweepRewind and a repro without Play stay cold');
-  assert.equal(coldLoads(p), 6, 'interleaved: every job cold');
-  assert.deepEqual(grouped(p).map(x => x.id), ['1', '3', '2', '6', '4', '5']);
-  assert.equal(coldLoads(grouped(p)), 4, 'grouped: SV once, BP once, two solo');
+  assert.ok(p[3].key === p[0].key && p[4].key.startsWith('solo:'), 'a sweep joins its world; a repro without Play stays cold');
+  assert.equal(coldLoads(p), 5, 'interleaved: only the sweep follows its world');
+  assert.deepEqual(grouped(p).map(x => x.id), ['1', '3', '4', '2', '6', '5']);
+  assert.equal(coldLoads(grouped(p)), 3, 'grouped: SV once, BP once, one solo');
   assert.equal(planJobs([job('1', 'a-sv', { ini: { k: 1 } }), job('2', 'b-sv')], r).map(x => x.key).filter((k, i, a) => a.indexOf(k) === i).length, 2, 'mutation: another ini splits the key');
   assert.equal(planJobs([job('1', 'a-sv', { rewind: false })], r)[0].key, 'solo:1', 'job rewind false opts out');
-  assert.match(planLines(p).at(-1)!, /^total: 6 jobs, 2 world\(s\), cold loads 6 -> 4 \(2 rewinds, ~10 min saved at 307 s per cold start\)$/);
-  assert.match(planLines(p)[0], /^SV\.world: 4 job\(s\), 3 snapshot key\(s\), cold loads 4 -> 3$/);
+  assert.match(planLines(p).at(-1)!, /^total: 6 jobs, 2 world\(s\), cold loads 5 -> 3 \(2 rewinds, ~10 min saved at 307 s per cold start\)$/);
+  assert.match(planLines(p)[0], /^SV\.world: 4 job\(s\), 2 snapshot key\(s\), cold loads 3 -> 2$/);
   assert.deepEqual(withFlags({ jobs: [], stopQueueOnFail: true }), { jobs: [], stopQueueOnFail: true, rewind: 'auto', rewindGroupBySave: true }, 'no independentJobs beside a queue-level stop');
   assert.deepEqual(withFlags([]), { jobs: [], rewind: 'auto', rewindGroupBySave: true, independentJobs: true });
   console.log('snapshot-worlds self-check ok');
