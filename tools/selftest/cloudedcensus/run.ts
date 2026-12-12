@@ -131,10 +131,13 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
     const fin = b.slice(b.indexOf('static void CbFinish('));
     const s = fin.indexOf('int twins = CbSettleKept('), p = fin.indexOf('CbPageInMovieSetPaired(id, st);'), c = fin.indexOf('int count = st.Count;');
     return b.includes('CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);') && s >= 0 && s < p && p < c
-      && b.includes('int[] pair = CloudedCore.MovieSetPair(mI, mP, mG, now, kI, kC, kP, kS);') && b.includes('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);');
+      && b.includes('int[] pair = CloudedCore.MovieSetPair(mI, mP, mG, now, kI, kC, kP, kS);') && b.includes('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);')
+      && b.includes('if (!kS[j] && CbMovieSetReslot(id, g, p)) kS[j] = true;')   // §220.5b
+      && /g\.UnParent\(\);\s*bool ok = g\.ParentToSlot\(set, CloudedCore\.kMovieSetSlot\)/.test(b);
   };
   if (!msOk(born)) { console.log('FAIL §220.4: MovieSet pairing not wired'); process.exit(1); }
-  const msMut = [born.replace(' CbMovieSetMark(lot.LotId, st.Ids, st.Classes);', ''), born.replace('            CbPageInMovieSetPaired(id, st);', ''), born.replace('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);', '')];
+  const msMut = [born.replace(' CbMovieSetMark(lot.LotId, st.Ids, st.Classes);', ''), born.replace('            CbPageInMovieSetPaired(id, st);', ''), born.replace('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);', ''),
+    born.replace('if (!kS[j] && CbMovieSetReslot(id, g, p)) kS[j] = true;', ''), born.replace('g.UnParent();\n            bool ok', 'bool ok').replace('g.UnParent();\r\n            bool ok', 'bool ok')];
   if (msMut.some(msOk)) { console.log('FAIL §220.4 wiring mutant survived'); process.exit(1); }
   console.log('§220.4 MovieSet pairing wired, ' + msMut.length + ' mutants killed');
 }
@@ -298,6 +301,9 @@ const mutants: [string, string, string][] = [
   ['movieset: missing always pairs', 'used[j] = true; r[i] = j; break;', 'used[j] = true; r[i] = j; break;\n                }\n                if (r[i] < 0) r[i] = 0;\n                {'],
   ['movieset: alive mark pairs', 'if (mPar[i] == 0 || !mGone[i] || now.ContainsKey(mIds[i])) continue;', 'if (mPar[i] == 0 || now.ContainsKey(mIds[i])) continue;'],
   ['movieset: one spawn pairs twice', 'used[j] = true; r[i] = j; break;', 'r[i] = j; break;'],
+  ['movieset: reslot over an occupant', 'own == kMovieSetSlot && has == 0', 'own == kMovieSetSlot'],
+  ['movieset: reslot from any slot', 'own == kMovieSetSlot && has == 0', 'has == 0'],
+  ['movieset: reslot any class', 'return cls == kMovieSetPiece && own', 'return own'],
   // docs/370 §54.6 catch-up items
   ['catch-up item matches the item name', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 0; i < row.Length; i++) if (row[i] == key) return row[0];'],
   ['catch-up item skips its first callback', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 2; i < row.Length; i++) if (row[i] == key) return row[0];'],
