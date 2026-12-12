@@ -126518,6 +126518,56 @@
     "expect": "PASS when every mustMatch holds: paused 60 s, in CAS and in Buy/Build the action counters stay +0, the replanspread queue holds its townie replans (household ran at once, replanhh > 0) and drains after the unpause, and the active household keeps every Sim's position and interaction across the paused window. An action counter > 0 in a frozen window = BROKEN (a gate missed a path)."
   },
   {
+    "id": "pause-by-speed-check",
+    "bug": "The sim clock guard failed a repro that paused the game itself for longer than ~60 s without \"pausesClock\" (wish-m15-1212 2026-12-12, a reload repro paused for its state calls)",
+    "fix": "profile-world.ts: a repro's own set_speed pause declares the pause until a later set_speed or the end of the repro's steps",
+    "save": "Baseline-BP-Spring",
+    "expect": "the run passes: no \"sim clock stuck\" verdict during the 90 s pause; the clock moves again after the resume",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off before the clock moves"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 20,
+        "note": "pause, no pausesClock; 20 s"
+      },
+      {
+        "cmd": "time",
+        "waitS": 90,
+        "note": "20 s into the pause, then 90 s more (110 s paused, 3 guard checks)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "resume"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60,
+        "note": "1 min after the resume: the clock moved"
+      }
+    ]
+  },
+  {
     "id": "pausegate-unseen-hold-pause",
     "bug": "audit 2026-11-23: [UnseenFallback] Sites / FinishWalk kept a 3 s wall-clock list age and 3 s / 10 min hold timers; a pause longer than 3 s expired every hold, so after the unpause the held unseen Sim walked on while ts3fixes still placed it at its path end (a jump)",
     "fix": "ts3fixes UnseenFallbackSites.cs sends code 27 (frozen / thawed) while live mode is paused or the clock stands (Fixes.SimFrozenOrNotLive); ts3native unseenfbc.cpp UfcNow stops the list and hold clock while frozen and moves the stamps by the span at the thaw (pgFrozenSpans, pgFrozenHolds). docs/205 §2.3e",
