@@ -46,6 +46,7 @@ tools/harness/native-switches.ts
 tools/harness/nointro.ts
 tools/harness/audit/history.ts
 tools/harness/audit/hollow.ts
+tools/harness/audit/judge.ts
 tools/harness/reach-check.ts
 tools/harness/realism.ts
 tools/harness/scratch-files.ts
@@ -627,4 +628,7 @@ tools/selftest/tpgate/run.ts PURE
 tools/selftest/worldview/run.ts PURE
 tools/setup/tuning-defaults.ts PURE
 tools/ts3a-raw-addr-check.ts PURE
+tools/merge-driver.ts
 tools/selftest-cache.ts TIMING
+tools/harness/apply-queue.ts SLOW
+tools/harness/audit/split.ts

@@ -34,6 +34,7 @@ const pinned = (o: any) => !!(o.pinReason || o.keepPin);
 // mutant: ["repin false still pins", "if (json.repin === false) return [];", ""]
 // mutant: ["pending taken twice", "|| m.remaining) return undefined", ") return undefined"]
 // mutant: ["started queue repinned", "if (st) { rows.push", "if (false) { rows.push"]
+// mutant: ["inline read-back left alone", "of [' ', ',', ')', ';', '\"']) out", "of [' ']) out"]
 
 // glob (* and ?) over the queue file base name, without .json
 export const globRe = (g: string) => new RegExp('^' + g.replace(/\.json$/, '').split('*').map(p => p.split('?').map(reEsc).join('.')).join('.*') + '$');
@@ -77,7 +78,8 @@ function versionPairs(oldVers: string[], newVer: string): [string, string][] {
   for (const o of oldVers) if (o !== newVer) {
     out.push([jsonFrag(reEsc(o)), jsonFrag(reEsc(newVer))]);
     out.push([jsonFrag(o.replace(/\./g, '[.]')), jsonFrag(newVer.replace(/\./g, '[.]'))]); // `[.]` form (modplaced queues)
-    out.push([`ts3native ${jsonFrag(o)} `, `ts3native ${jsonFrag(newVer)} `]);
+    // plain read-back anywhere in a line (`diag: world load #1, ... ts3native <ver>, mods ...`); the delimiter keeps <ver>2 untouched
+    for (const d of [' ', ',', ')', ';', '"']) out.push([`ts3native ${jsonFrag(o)}${d}`, `ts3native ${jsonFrag(newVer)}${d}`]); // d is JSON text: `"` ends the string
   }
   return out;
 }
@@ -336,6 +338,12 @@ function selfTest() {
   assert.ok(new RegExp(k).test(line)); assert.ok(!new RegExp(k).test('ts3native 0.36.300-old1 2026-01-01 00:00:00')); assert.ok(new RegExp(k).test(j.jobs[0].regexCases[k].match[0]));
   assert.ok(!new RegExp(k).test(j.jobs[0].regexCases[k].noMatch[0])); assert.ok(Object.keys(j.jobs[0].logRequire).includes(k));
   assert.ok(!r.text!.includes('old1'));
+  // read-back inside a line (comma / end of string after the version), not at line start
+  const inl = 'diag: world load #1, uptime 4 min, ts3native 0.36.300-old1, mods 5', ikey = '^diag: world load #1, .* ts3native 0\\.36\\.300-old1,';
+  const ri = repinText(q([job('a', { regexCases: { [ikey]: { match: [inl, 'x ts3native 0.36.300-old1'], noMatch: ['ts3native 0.36.300-old12, mods'] } } })]), 'new1', builds);
+  const ji = JSON.parse(ri.text!), [ik] = Object.keys(ji.jobs[0].regexCases);
+  assert.deepEqual(ji.jobs[0].regexCases[ik].match, [inl.replace('300-old1', '308-new1'), 'x ts3native 0.36.308-new1']); assert.ok(new RegExp(ik).test(ji.jobs[0].regexCases[ik].match[0]));
+  assert.deepEqual(ji.jobs[0].regexCases[ik].noMatch, ['ts3native 0.36.300-old12, mods']);
   // same set again: nothing to do; missing set: fail; no agent entry: key left alone
   assert.equal(repinText(r.text!, 'new1', builds).status, 'same');
   assert.equal(repinText(q([job('a')]), 'nope', builds).status, 'fail');

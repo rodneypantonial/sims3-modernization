@@ -10,11 +10,17 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return summary(found(ctx.repo))","return []"]
 import { git } from './lint-util.ts';
 
 export const rules = [{ id: 'flake', n: 59, moments: 'gate,start', source: 'memory prevent-flakes' }];
 export type Stamp = { sha: string; branch: string; at: string; mode?: string; partial?: boolean; failed?: string[]; fail?: number };
 
+// mutant: ["unknown commit counts","changed(list[i].sha, later.sha, c) === false","changed(list[i].sha, later.sha, c) !== true"]
+// mutant: ["subset run proves pass","s.mode !== 'only' && ",""]
+// mutant: ["partial proves pass","!s.partial && ",""]
+// mutant: ["TIMEOUT not stripped","(?:FAIL|TIMEOUT)","FAIL"]
+// mutant: ["other branch mixed","by.set(s.branch, [...(by.get(s.branch) ?? []), s]);","by.set('b', [...(by.get('b') ?? []), s]);"]
 const names = (s: Stamp) => (s.failed ?? []).map(x => x.replace(/^(?:FAIL|TIMEOUT)\s+/, ''));
 // stamps = all stamps; changed(a, b, file) = did `file` differ between the two commits (undefined: unknown)
 export function flakes(stamps: Stamp[], changed: (a: string, b: string, file: string) => boolean | undefined): { check: string; branch: string; failedAt: string; passedAt: string }[] {
@@ -53,6 +59,7 @@ if (process.argv.includes('--self-check') && /lint-flake\.ts$/.test(process.argv
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), S('2', '2', [], { mode: 'only' })], same).length, 0, 'a subset run does not prove a pass');
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), S('2', '2', [], { partial: true })], same).length, 0);
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), S('2', '2', ['FAIL tools/a.ts'])], same).length, 0, 'still failing');
+  assert.equal(flakes([S('1', '1', ['TIMEOUT tools/a.ts']), S('2', '2', ['FAIL tools/a.ts'])], same).length, 0, 'still failing under another prefix');
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), { ...S('2', '2', []), branch: 'other' }], same).length, 0, 'other branch');
   assert.equal(flakes([S('2', '2', []), S('1', '1', ['TIMEOUT tools/a.ts'])], same).length, 1, 'order by time, TIMEOUT counts');
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), S('2', '2', []), S('3', '3', ['FAIL tools/a.ts']), S('4', '4', [])], same).length, 1, 'one line per check and branch');

@@ -70,6 +70,13 @@ type Resolved = { wt: string; q: string; name: string; est: number; agent: strin
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 // repro steps whose reply can outlast the 8 s default (profile-world.ts ag): place_objects (vbowner 11-24), travel (Rodney); the
 // others: most of their repros.json steps already set timeoutS [verified: counted 2026-11-24, e.g. place_objects 62/99]
+// mutant: ["timeoutS check inverted", "&& !o.timeoutS)", "&& o.timeoutS)"]
+// mutant: ["est upper bound ignored", "Number(m[2] ?? m[1])", "Number(m[1])"]
+// mutant: ["path dotdot allowed", "&& !p.split('/').includes('..')", "&& true"]
+// mutant: ["rewind off treated as auto", "rewind !== 'auto' ? { state: 'apex'", "rewind === 'auto' ? { state: 'apex'"]
+// mutant: ["stock state needs fork", "!STOCK_STATES.has(c.state) && forkProblem", "STOCK_STATES.has(c.state) && forkProblem"]
+// mutant: ["fast fail threshold", "o.minutes < 0.25 * o.est", "o.minutes < 2.5 * o.est"]
+// mutant: ["queue timeout floor", "Math.max(30, 2 * est)", "Math.max(30, est)"]
 export const SLOW_STEPS = /^(place_objects|remove_objects|wear_parts|restore_outfit|travel_\w+|load_save|load_world|fresh_world)$/;
 export function slowStepsWithoutTimeout(entry: unknown): string[] {
   const out: string[] = [];
