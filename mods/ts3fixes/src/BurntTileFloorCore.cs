@@ -7,6 +7,17 @@ namespace Ts3Fixes
     // A tile is hidden only after two NoDestination failures of non-household Sims at least kGapHours apart (one failure can
     // be a temporary blocker: a Sim standing there, an object briefly in the way), for kHideHours, and only from non-household
     // Sims. A first failure with no second one within kPendHours is forgotten. Times are sim-hours.
+    // mutant: ["household teaches", "if (household) return kSkip;", ""]
+    // mutant: ["household Sim loses the tile", "if (household) return false;", ""]
+    // mutant: ["one failure hides", "if (now - r.First < kGapHours) return kPending;", ""]
+    // mutant: ["gap boundary", "now - r.First < kGapHours", "now - r.First <= kGapHours"]
+    // mutant: ["no lot cap", "if (m.Count >= kMaxPerLot) return kFull;", ""]
+    // mutant: ["pending hides", "return r.Hidden >= 0f;", "return true;"]
+    // mutant: ["hidden for ever", "now - r.Hidden >= kHideHours", "false"]
+    // mutant: ["pending kept for ever", "now - r.First >= kPendHours", "false"]
+    // mutant: ["clock going back ignored", "if (now < r.First) return true;", ""]
+    // mutant: ["forget all forgets nothing", "if (lot == 0) mLots.Clear(); else", ""]
+    // mutant: ["stale record teaches", "&& Stale(r, now)) { m.Remove(key); r = null; }", "&& false) { m.Remove(key); r = null; }"]
     public sealed class BtMemo
     {
         public const float kGapHours = 1f, kPendHours = 24f, kHideHours = 6f;

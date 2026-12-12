@@ -44,6 +44,9 @@ static class BurntTileFloorTest
         BtMemo f = new BtMemo();
         for (int i = 0; i < BtMemo.kMaxPerLot; i++) f.Fail(lot, i, 1f, false);
         Check(f.Fail(lot, BtMemo.kMaxPerLot, 1f, false) == BtMemo.kFull, "per-lot cap keeps EA's behaviour");
+        f.Fail(lot + 1, k, 1f, false);
+        f.Forget(0);
+        Check(f.Count == 0, "forget 0 (world load) clears every lot");
 
         Console.WriteLine(sFails == 0 ? "burnttilefloor selftest: ok" : "burnttilefloor selftest: " + sFails + " failed");
         return sFails == 0 ? 0 : 1;
