@@ -26,8 +26,12 @@ timing or measuring jobs (`timing`/`abba` queue, `profile.ab`, profile without r
 names a crash needs two such PASS rows. Output: one line per job plus the `queue.ts ... --only <rest>` command.
 
 **Rule 34**: estimate per job = median minutes of the job id in history, else of the same run kind + save, else `queue-merge.ts estMin`.
-Sum over the queues of the call against `TS3_AUDIT_BUDGET_MIN` (default 240) = budget proposal, redundant drops listed first as the
-cheapest cut. Per queue, the queue-merge estimate of the jobs with history vs their history median, off by more than 15% and 5 min =
+Sum over the queues of the call against the budget = budget proposal, redundant drops listed first as the cheapest cut. Since
+2026-12-12 (docs/1014 §6 #1) this is the only budget estimator (queue-lint.ts lost its timeoutMin one): at chain start it is a
+violation only when the history-backed part (job or run-kind medians) alone is over; timeout-only estimates stay a proposal. Budget:
+`--cutoff HH:MM` (`chain.ts start --cutoff`, `TS3_AUDIT_CUTOFF`) = minutes to the next cutoff (night chain), else
+`TS3_AUDIT_BUDGET_MIN` (default 240). The chain finding (queue `chain`) is waived by `"auditWaive": { "chain:34": "<reason>" }` in any
+queue of the chain; a plain `"34"` waives only that queue's own line. Per queue, the queue-merge estimate of the jobs with history vs their history median, off by more than 15% and 5 min =
 `estimate drift` (the package-5 target "estimate within 15%").
 
 **Rule 38**: a queue named `rerun` / `triage`, or with a `rerunOf` job, not ordered by estimated minutes = proposal with the order.
@@ -44,7 +48,7 @@ estimate drift (queue-merge 80 min, history 14 min); `release-verify-v034-rerun1
 
 - Wiring: `test-audit.ts` (package 3, branch `feature/test-audit-1212`) loads `tools/harness/audit/*.ts`; these modules only export `audit()`.
 - `verdict.ts` side of rule 83 (two PASS rows before a crash fix counts) and rule 77: other packages.
-- Budget from the night cutoff (`night-plan.ts`): the module takes the budget from `TS3_AUDIT_BUDGET_MIN` only.
+- Budget from the night cutoff: done 2026-12-12 (`--cutoff`); `night-plan.ts --start` still checks its own est vs cutoff and does not call the start audit.
 - Agent package sha in rows: queue.ts does not record it; the mtime check stands in (shortcut comment in `history.ts`).
 
 ## 3. Pre-mortem
