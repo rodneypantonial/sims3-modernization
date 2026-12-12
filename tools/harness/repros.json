@@ -274242,7 +274242,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -274370,7 +274375,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 75
         },
         "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
       },
@@ -274539,7 +274545,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -274573,6 +274586,7 @@
           ],
           "everyS": 10,
           "maxS": 300,
+          "sameMaxS": 240,
           "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)"
         },
         "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
@@ -328008,6 +328022,984 @@
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
   },
   {
+    "id": "world-liveness-visible-bp",
+    "bug": "does our mod thin out the world the player sees (venue crowd, street in view, NPCs near the camera, guests at home)?",
+    "fix": "none: test-only, observes only; tools/harness/liveness-ratio.ts compares the livesample: lines with a run without our mod",
+    "save": "menu",
+    "note": "docs/handoff/liveness-release-gate-1212.md. Uses ts3agent and the harness only, so it runs the same without ts3native and ts3fixes. During the street hours the selected Sim stands in the park beside the crossing. Spawns nobody, commands only the selected Sim.",
+    "expect": "livetour: line for each of the 4 places with ok= above 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1: with our mod it only writes the cloud marks; the same two loads in every arm, also without our mod"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "again for the second load (ts3agent caps the window at 900 s); live_tour renews it per place"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the one that is measured"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 9
+        },
+        "note": "one start day and hour in every arm (a new game starts on a Sunday morning and runs at ultra until this step: past 9:59 a bare hour 9 would be Monday in one arm and Sunday in the other); a work day, so far careers and rabbit holes act; the hour 9-10 is not counted"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 300,
+        "note": "weekday in the log: fixed to Monday by the step before; the ratio tool still compares day= of the arms"
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 20,
+          "places": [
+            {
+              "name": "street-crossing",
+              "kind": "street",
+              "visit": "0xF5900033BA9E8C60",
+              "at": [
+                580,
+                35,
+                1533
+              ],
+              "from": 10,
+              "to": 12
+            },
+            {
+              "name": "venue-a-park",
+              "kind": "venue",
+              "visit": "0xF5900033BA9E8C60",
+              "type": "kBigPark",
+              "from": 12,
+              "to": 15
+            },
+            {
+              "name": "home",
+              "kind": "home",
+              "visit": "home",
+              "from": 15,
+              "to": 19
+            },
+            {
+              "name": "venue-b-divebar",
+              "kind": "venue",
+              "visit": "0xF5900033BA9E8B20",
+              "type": "kEP3_DiveBarCriminal",
+              "from": 19,
+              "to": 22
+            }
+          ]
+        },
+        "max": 300,
+        "mustMatch": "^live_tour: 4 of 4 places sampled, [1-9][0-9]* samples",
+        "note": "livesample: and livetour: lines in this log; hollow when a place has no sample with the selected Sim and the camera there"
+      }
+    ],
+    "regexCases": {
+      "^live_tour: 4 of 4 places sampled, [1-9][0-9]* samples": {
+        "match": [
+          "live_tour: 4 of 4 places sampled, 38 samples",
+          "live_tour: 4 of 4 places sampled, 4 samples, later text"
+        ],
+        "noMatch": [
+          "live_tour: 4 of 4 places sampled, 0 samples",
+          "live_tour: 3 of 4 places sampled, 38 samples"
+        ]
+      }
+    }
+  },
+  {
+    "id": "world-liveness-visible-sv",
+    "bug": "does our mod thin out the world the player sees (venue crowd, street in view, NPCs near the camera, guests at home)?",
+    "fix": "none: test-only, observes only; tools/harness/liveness-ratio.ts compares the livesample: lines with a run without our mod",
+    "save": "menu",
+    "note": "docs/handoff/liveness-release-gate-1212.md. Uses ts3agent and the harness only, so it runs the same without ts3native and ts3fixes. During the street hours the selected Sim stands in the park beside the crossing. Spawns nobody, commands only the selected Sim. Sunset Valley lots have no venue type in the world file, so no type is required: read type= in the livesample: lines of the smoke. Central Park is the festival lot: with a festival up use the library 0x6C11001CC6D05A30 (12-15).",
+    "expect": "livetour: line for each of the 4 places with ok= above 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1: with our mod it only writes the cloud marks; the same two loads in every arm, also without our mod"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "again for the second load (ts3agent caps the window at 900 s); live_tour renews it per place"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the one that is measured"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 9
+        },
+        "note": "one start day and hour in every arm (a new game starts on a Sunday morning and runs at ultra until this step: past 9:59 a bare hour 9 would be Monday in one arm and Sunday in the other); a work day, so far careers and rabbit holes act; the hour 9-10 is not counted"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 300,
+        "note": "weekday in the log: fixed to Monday by the step before; the ratio tool still compares day= of the arms"
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 20,
+          "places": [
+            {
+              "name": "street-crossing",
+              "kind": "street",
+              "visit": "0x7D6F001A00D62480",
+              "at": [
+                1026,
+                43,
+                1026
+              ],
+              "from": 10,
+              "to": 12
+            },
+            {
+              "name": "venue-a-park",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 12,
+              "to": 15
+            },
+            {
+              "name": "venue-b-gym",
+              "kind": "venue",
+              "visit": "0x6C11001D27D24720",
+              "from": 17,
+              "to": 19
+            },
+            {
+              "name": "home",
+              "kind": "home",
+              "visit": "home",
+              "from": 19,
+              "to": 22
+            }
+          ]
+        },
+        "max": 300,
+        "mustMatch": "^live_tour: 4 of 4 places sampled, [1-9][0-9]* samples",
+        "note": "livesample: and livetour: lines in this log; hollow when a place has no sample with the selected Sim and the camera there"
+      }
+    ],
+    "regexCases": {
+      "^live_tour: 4 of 4 places sampled, [1-9][0-9]* samples": {
+        "match": [
+          "live_tour: 4 of 4 places sampled, 38 samples",
+          "live_tour: 4 of 4 places sampled, 4 samples, later text"
+        ],
+        "noMatch": [
+          "live_tour: 4 of 4 places sampled, 0 samples",
+          "live_tour: 3 of 4 places sampled, 38 samples"
+        ]
+      }
+    }
+  },
+  {
+    "id": "world-liveness-visible-smoke-bp",
+    "bug": "does our mod thin out the world the player sees (venue crowd, street in view, NPCs near the camera, guests at home)?",
+    "fix": "none: test-only, observes only; tools/harness/liveness-ratio.ts compares the livesample: lines with a run without our mod",
+    "save": "menu",
+    "note": "Short form of world-liveness-visible-bp (one new game, one street hour, one venue hour) for liveness-visible-1212-smoke.json.",
+    "expect": "livetour: line for both places with ok= above 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "one new game only: the smoke judges the measurement, not the mod"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 9
+        },
+        "note": "one start day and hour in every arm (a new game starts on a Sunday morning and runs at ultra until this step: past 9:59 a bare hour 9 would be Monday in one arm and Sunday in the other); a work day, so far careers and rabbit holes act; the hour 9-10 is not counted"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 300,
+        "note": "weekday in the log: fixed to Monday by the step before; the ratio tool still compares day= of the arms"
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 20,
+          "places": [
+            {
+              "name": "street-crossing",
+              "kind": "street",
+              "visit": "0xF5900033BA9E8C60",
+              "at": [
+                580,
+                35,
+                1533
+              ],
+              "from": 10,
+              "to": 11
+            },
+            {
+              "name": "venue-a-park",
+              "kind": "venue",
+              "visit": "0xF5900033BA9E8C60",
+              "type": "kBigPark",
+              "from": 12,
+              "to": 13
+            }
+          ]
+        },
+        "max": 300,
+        "mustMatch": "^live_tour: 2 of 2 places sampled, [1-9][0-9]* samples",
+        "note": "livesample: and livetour: lines in this log; hollow when a place has no sample with the selected Sim and the camera there"
+      }
+    ],
+    "regexCases": {
+      "^live_tour: 2 of 2 places sampled, [1-9][0-9]* samples": {
+        "match": [
+          "live_tour: 2 of 2 places sampled, 6 samples"
+        ],
+        "noMatch": [
+          "live_tour: 2 of 2 places sampled, 0 samples",
+          "live_tour: 1 of 2 places sampled, 6 samples"
+        ]
+      }
+    }
+  },
+  {
+    "id": "event-festival-fall-smoke-sv",
+    "bug": "does a fall festival fill up with clouding and far-Sim on as it does without our mod?",
+    "fix": "none: test-only; tools/harness/liveness-ratio.ts compares the livesample: lines with a run without our mod",
+    "save": "menu",
+    "note": "Smoke of event-festival-fall-sv (docs/handoff/festival-repro-1212.md), one new game, meant for a run without our mod: the opening hour is in the venue tuning of the game, not known from files. Uses ts3agent and the harness only.",
+    "expect": "festival: line with open=, close=, target= and live=",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1: with our mod it only writes the cloud marks; the same two loads in every arm, also without our mod"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "alarms run on unpaused frames only"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 96,
+          "season": "fall",
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "ONE test_env only: each call starts the season again, and EA shows no festival and sends nobody during the first day of a season (SeasonsManager.DaysElapsed)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5,
+        "note": "next midnight"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "second 3:00: the festival lot changes from its construction set to the fall set"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 300,
+        "note": "weekday in the log: the ratio tool compares day= of the arms"
+      },
+      {
+        "cmd": "festival_read",
+        "args": {
+          "type": "FallFestival",
+          "lot": "0x7D6F001A00D62480",
+          "sampleHours": 1
+        },
+        "max": 700,
+        "mustMatch": "^festival: type=FallFestival open=[0-9]+(\\.[0-9]+)? close=[0-9]+(\\.[0-9]+)? hour=[0-9]+ target=[0-9.]*[1-9][0-9.]* live=[0-9]+ season=Fall set=Fall days=[1-9][0-9]*\\.[0-9]+ targets=",
+        "note": "the answer is the festival: line; before it one hour of live_tour samples on each side of the opening"
+      }
+    ],
+    "regexCases": {
+      "^festival: type=FallFestival open=[0-9]+(\\.[0-9]+)? close=[0-9]+(\\.[0-9]+)? hour=[0-9]+ target=[0-9.]*[1-9][0-9.]* live=[0-9]+ season=Fall set=Fall days=[1-9][0-9]*\\.[0-9]+ targets=": {
+        "match": [
+          "festival: type=FallFestival open=10 close=22 hour=11 target=13.0 live=9 season=Fall set=Fall days=1.96 targets=0.0,0.0",
+          "festival: type=FallFestival open=9.5 close=22 hour=11 target=0.5 live=0 season=Fall set=Fall days=1.96 targets=0.0,0.0"
+        ],
+        "noMatch": [
+          "festival: type=FallFestival open=-1 close=22 hour=11 target=13.0 live=9 season=Fall set=Fall days=1.96 targets=0.0,0.0",
+          "festival: type=FallFestival open=10 close=22 hour=11 target=0.0 live=9 season=Fall set=Fall days=1.96 targets=0.0,0.0",
+          "festival: type=FallFestival open=10 close=22 hour=11 target=13.0 live=9 season=Fall set=Construction days=1.96 targets=0.0,0.0",
+          "festival: type=FallFestival open=10 close=22 hour=11 target=13.0 live=9 season=Fall set=Fall days=0.83 targets=0.0,0.0",
+          "festival: type=FallFestival open=10 close=22 hour=11 target=13.0 live=undefined season=Fall set=Fall days=1.96 targets=0.0,0.0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "event-festival-fall-sv",
+    "bug": "does a fall festival fill up with clouding and far-Sim on as it does without our mod?",
+    "fix": "none: test-only; tools/harness/liveness-ratio.ts compares the livesample: lines with a run without our mod",
+    "save": "menu",
+    "note": "docs/handoff/festival-repro-1212.md. The opening hour is ONE value: \"from\" of the place festival in the live_tour step = open= of the smoke; a wrong one ends as hollow. Same two loads, household, Sim and camera in every arm; uses ts3agent and the harness only, so it runs the same without ts3native and ts3fixes. Commands only the selected Sim.",
+    "expect": "livetour: line for the festival with the opening hour in hours=, then the festival: line",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1: with our mod it only writes the cloud marks; the same two loads in every arm, also without our mod"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "again for the second load (ts3agent caps the window at 900 s); live_tour renews it per place"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the one that is measured"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "alarms run on unpaused frames only"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 96,
+          "season": "fall",
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "ONE test_env only: each call starts the season again, and EA shows no festival and sends nobody during the first day of a season (SeasonsManager.DaysElapsed)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5,
+        "note": "next midnight"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "second 3:00: the festival lot changes from its construction set to the fall set"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 300,
+        "note": "weekday in the log: the ratio tool compares day= of the arms"
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "festival",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "event": true,
+              "from": "PLACEHOLDER-open-hour",
+              "hours": 4
+            }
+          ]
+        },
+        "max": 300,
+        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
+        "note": "Central Park, the festival lot of the world; samples start one hour before the opening and end 4 hours after it"
+      },
+      {
+        "cmd": "festival_read",
+        "args": {
+          "type": "FallFestival",
+          "lot": "0x7D6F001A00D62480"
+        },
+        "max": 700,
+        "mustMatch": "^festival: type=FallFestival open=[0-9]+(\\.[0-9]+)? close=[0-9]+(\\.[0-9]+)? hour=[0-9]+ target=[0-9.]*[1-9][0-9.]* live=[0-9]+ season=Fall set=Fall days=[1-9][0-9]*\\.[0-9]+ targets=",
+        "note": "after the tour, because with our mod the lot can be out until the Sim comes: the festival was up and opens at the hour of the tour, else hollow"
+      }
+    ],
+    "regexCases": {
+      "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples": {
+        "match": [
+          "live_tour: 1 of 1 places sampled, 24 samples"
+        ],
+        "noMatch": [
+          "live_tour: 1 of 1 places sampled, 0 samples",
+          "live_tour: 0 of 1 places sampled, 24 samples"
+        ]
+      },
+      "^festival: type=FallFestival open=[0-9]+(\\.[0-9]+)? close=[0-9]+(\\.[0-9]+)? hour=[0-9]+ target=[0-9.]*[1-9][0-9.]* live=[0-9]+ season=Fall set=Fall days=[1-9][0-9]*\\.[0-9]+ targets=": {
+        "match": [
+          "festival: type=FallFestival open=10 close=22 hour=11 target=13.0 live=9 season=Fall set=Fall days=1.96 targets=0.0,0.0",
+          "festival: type=FallFestival open=9.5 close=22 hour=11 target=0.5 live=0 season=Fall set=Fall days=1.96 targets=0.0,0.0"
+        ],
+        "noMatch": [
+          "festival: type=FallFestival open=-1 close=22 hour=11 target=13.0 live=9 season=Fall set=Fall days=1.96 targets=0.0,0.0",
+          "festival: type=FallFestival open=10 close=22 hour=11 target=0.0 live=9 season=Fall set=Fall days=1.96 targets=0.0,0.0",
+          "festival: type=FallFestival open=10 close=22 hour=11 target=13.0 live=9 season=Fall set=Construction days=1.96 targets=0.0,0.0",
+          "festival: type=FallFestival open=10 close=22 hour=11 target=13.0 live=9 season=Fall set=Fall days=0.83 targets=0.0,0.0",
+          "festival: type=FallFestival open=10 close=22 hour=11 target=13.0 live=undefined season=Fall set=Fall days=1.96 targets=0.0,0.0"
+        ]
+      }
+    }
+  },
+  {
     "id": "recloud-auto-visits-sv",
     "memory": true,
     "save": "menu",
@@ -330214,6 +331206,104 @@
         "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "take 2 of 3 (soft): a home that is out as a vehicle proxy gives the search no place, so one take alone often ends hollow. an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "take 2 of 3 (soft): a home that is out as a vehicle proxy gives the search no place, so one take alone often ends hollow. the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "take 3 of 3 (soft): a home that is out as a vehicle proxy gives the search no place, so one take alone often ends hollow. an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "take 3 of 3 (soft): a home that is out as a vehicle proxy gives the search no place, so one take alone often ends hollow. the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
+        "soft": "ok"
+      },
+      {
         "cmd": "patches",
         "args": {
           "farsimsearch": true
@@ -330263,21 +331353,6 @@
           "clouded-desim: far state on=False offered=0"
         ]
       },
-      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0( |$)": {
-        "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
-          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0"
-        ],
-        "noMatch": [
-          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0",
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=1 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0",
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=01 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0"
-        ]
-      },
       "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
         "match": [
           "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
@@ -330299,14 +331374,6 @@
           "recloud: REFUSED no loaded NPC home"
         ]
       },
-      "^clouded-desim: state fades=[0-9]+ ": {
-        "match": [
-          "clouded-desim: state fades=0 stashed=0 restored=0 beds=0 walks=0 kinds=-"
-        ],
-        "noMatch": [
-          "clouded-desim: far state on=True"
-        ]
-      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -330314,23 +331381,6 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
-        ]
-      },
-      "^clouded-desim: far state on=True gate=open save-keep=True kept=[1-9][0-9]* ": {
-        "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=2 offered=1"
-        ],
-        "noMatch": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1",
-          "clouded-desim: far state on=False gate=farhold save-keep=True kept=2 offered=0"
-        ]
-      },
-      "cloudedborn: status left \\d+ .* deferred 0 ": {
-        "match": [
-          "cloudedborn: status left 3 marks 1 ok 1 deferred 0 holds 0"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 3 marks 1 deferred 2 holds 0"
         ]
       },
       "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[1-9][0-9]* nobody=[0-9]+ twice=0 ": {
@@ -330357,6 +331407,18 @@
         ],
         "noMatch": [
           "armed: no held placeholder with a career; held 0"
+        ]
+      },
+      "^clouded-desim: far state on=True .* held=([2-9]|[1-9][0-9]+) ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=2 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=9 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=12 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=0 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2",
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=4 pending=0 held=2 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2"
         ]
       }
     },
@@ -330560,11 +331622,10 @@
         "cmd": "patches",
         "args": {
           "farfirst": true,
-          "unloaddesimfarblock": true,
           "farsimnraas": true
         },
         "waitS": 2,
-        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not)"
+        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not); unloaddesimfarblock stays at its default, off, as in the release set (queue read-back at-home=False)"
       },
       {
         "cmd": "reflect_call",
@@ -330611,6 +331672,15 @@
         "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
       },
       {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-smoke-cloud"
+        },
+        "max": 3000,
+        "note": "after farnpc: a resident farnpc made itself (placed=instantiated) had no Sim at the first mark and would never count as held"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -330655,8 +331725,16 @@
         },
         "waitS": 3,
         "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
-        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)",
-        "soft": "ok"
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-smoke-cloud"
+        },
+        "max": 3000,
+        "note": "after farnpc: a resident farnpc made itself (placed=instantiated) had no Sim at the first mark and would never count as held"
       },
       {
         "cmd": "reflect_call",
@@ -330691,8 +331769,7 @@
             "maxS": 115
           }
         },
-        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
-        "soft": "ok"
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
       {
         "cmd": "reflect_call",
@@ -330704,6 +331781,18 @@
         },
         "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[1-9][0-9]* nobody=[0-9]+ twice=0 ",
         "note": "far share with clouding"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True .* held=([2-9]|[1-9][0-9]+) ",
+        "note": "two takes held: level-arm gives one NPC its body back, the other is still held at the save (npc_ledger save minHeld 1)"
       },
       {
         "cmd": "reflect_call",
@@ -330951,14 +332040,8 @@
         "args": {
           "speed": "ultra"
         },
-        "waitS": 180
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
+        "waitS": 180,
+        "note": "ultra stays on through the census and force-arm, as in farsim-fs16-level: a park needs the Sim to reach its park point"
       },
       {
         "cmd": "reflect_call",
@@ -330980,7 +332063,26 @@
           ]
         },
         "waitS": 90,
-        "note": "after the share is read: makes the go-live and save parts sure to have a held NPC"
+        "note": "after the share is read, at ultra: makes the go-live and save parts sure to have a held NPC"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "throws unless at least one forced Sim parked: names a miss here, not at held expect fixed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the T4 arms and their checks run at normal speed (1 sim-min per s), see farsim-fs16-level"
       },
       {
         "cmd": "reflect_call",
@@ -332866,12 +333968,23 @@
           "skip": [
             "age_days",
             "job",
-            "rel"
+            "rel",
+            "sim"
           ]
         },
         "max": 3000,
-        "expectError": "(held): record but no Sim",
-        "note": "CONTROL: gone also with the home loaded"
+        "note": "CONTROL: a held NPC may have no Sim (skip sim); every other field, lost records and second bodies are still judged"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "returns",
+          "name": "desim-return-1212",
+          "min": 1,
+          "minGone": 1
+        },
+        "max": 3000,
+        "note": "CONTROL: PASS = gone also with the home loaded"
       }
     ]
   },

@@ -262,23 +262,28 @@ namespace Ts3Fixes
             // a home inside R_far + gap never hands off (UhHoldStays): say so instead of a hollow run
             if (sFs == null || !UD.HoldStays(FsDistCm(lot.EntryPoint()), UhWakeCm(), kFt4GapCm))
                 return "clouded-desim: farnpc " + at + " near (no NPC home past R_far + gap, or no far driver)";
-            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (UhEligible(s) && s.LotCurrent == lot) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=on-lot";
-            if (lot.Household != null)
-                foreach (SimDescription d in lot.Household.SimDescriptions)
-                {
-                    if (d == null || d.CreatedSim != null || !Ft4AgeOk(d) || !Ft4CareerOk(d)) continue;
-                    Sim s = d.Instantiate(lot.EntryPoint());
-                    if (UhEligible(s)) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=instantiated";
-                }
-            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            // FarSimT4Check "level-arm" needs a held NPC with a career: career holders first, then anyone (UD.PlaceTakes)
+            for (int pass = 0; pass < UD.kPlacePasses; pass++)
             {
-                if (!UhEligible(s) || !TownieUnseen(s, null)) continue;
-                try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
-                s.SetPosition(lot.EntryPoint());
-                return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=moved on " + (s.LotCurrent == lot);
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (UhEligible(s) && s.LotCurrent == lot && UhPlaceTakes(pass, s.SimDescription)) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=on-lot";
+                if (lot.Household != null)
+                    foreach (SimDescription d in lot.Household.SimDescriptions)
+                    {
+                        if (d == null || d.CreatedSim != null || !Ft4AgeOk(d) || !Ft4CareerOk(d) || !UhPlaceTakes(pass, d)) continue;
+                        Sim s = d.Instantiate(lot.EntryPoint());
+                        if (UhEligible(s)) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=instantiated";
+                    }
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (!UhEligible(s) || !TownieUnseen(s, null) || !UhPlaceTakes(pass, s.SimDescription)) continue;
+                    try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                    s.SetPosition(lot.EntryPoint());
+                    return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=moved on " + (s.LotCurrent == lot);
+                }
             }
             return "clouded-desim: farnpc " + at + " none eligible";
         }
+        static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }
         static bool UhEligible(Sim s)
         {
             if (s == null || s.HasBeenDestroyed || UdPlayer(s)) return false;
