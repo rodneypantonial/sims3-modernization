@@ -878,7 +878,12 @@ static void TestClouded() {
             obj[9] ^= 1, assert(kept()), obj[9] ^= 1;                       // another class under the sid
             live[10] = 0x400000, assert(kept()), live[10] = 0;              // the live one is going
             vec[1] = vec[0], assert(kept()), vec[1] = (DWORD)(uintptr_t)live;  // live on another lot
-            assert(ClReserveImpl(15, 0, 0) == (g_clReserveLive ? 1 : 0));
+            const bool saveLive = g_clReserveLive, saveKeep = g_clKeepOn;
+            g_clReserveLive = g_clKeepOn = true;
+            assert(ClBesideArm(true) && ClReserveImpl(15, 0, 0) == 1);
+            g_clBesideOn = ClBesideArm(false);  // EA 1.69, with the create site patched by KeepObjects: the old remap, no second load
+            assert(!g_clBesideOn && kept() && ClReserveImpl(15, 0, 0) == 0);
+            g_clBesideOn = true, g_clReserveLive = saveLive, g_clKeepOn = saveKeep;
             // old layers: the fix-up runs on the new objects only
             assert(ClFixupNewOnly(1, 2, vec[1], vec, 2) && !ClFixupNewOnly(0, 2, vec[1], vec, 2) && !ClFixupNewOnly(1, 0, 0, vec, 2) && !ClFixupNewOnly(1, 2, vec[1], vec, 1) && !ClFixupNewOnly(1, 2, 0x5, vec, 2));
             g_clBesideOps = saveOps, g_clBesideOn = saveOn, g_clBesideN = 0, g_clCollisions = c0, g_clRemapN = p0;

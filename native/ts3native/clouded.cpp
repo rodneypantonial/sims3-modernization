@@ -1238,7 +1238,7 @@ static void ClCreateFailLog(const char* what, ClU64 lot, DWORD svc, DWORD lo, DW
 static int ClRemapCount();  // pairs so far, after the id reserve
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair);
 static int g_clBesideN;    // this page-in's records whose object was on the lot already (skipped)
-static bool g_clBesideOn;  // the create site is ours, so such a record can be skipped
+static bool g_clBesideOn;  // the create site is ours and the edition is verified (ClBesideArm), so such a record can be skipped
 static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) {
     typedef DWORD(__fastcall * Fn)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
     const Fn ea = (Fn)(uintptr_t)CL_CREATE_FN;
@@ -2317,7 +2317,7 @@ static bool ClManifestRow(int objects, DWORD* flags) {
 // gape3 bp, two lots with only Stairs (the build managers make them at a save load; 0 in the lot vector at the save) came back
 // "not empty", were never paged in and lost 9 and 35 objects. Taken as foreign, the layer loads beside them (arch twins dropped).
 // A paged row is always taken: the save wrote the lot empty, its content is only in the page. After a trip the load may find only an
-// earlier manifest, and EA's few objects (the Stairs of �59) would leave the lot empty for good.
+// earlier manifest, and EA's few objects (the Stairs of �59) would leave the lot empty for good.
 // Except with an earlier manifest and at least the row's objects on the lot (ClReloadWhole): it was saved whole after that manifest.
 // shortcut: a page no larger than EA's few fix-up objects stays out too, and fewer objects than the row's go by ClBesideSkip
 static bool ClReloadWhole(int objects, const ClLot& row, bool exact) { return !exact && (row.flags & CL_PAGED) && row.count > 0 && objects >= (int)row.count; }
@@ -3107,6 +3107,7 @@ static ClBesideOps g_clBesideOps = {ClBsdFind, ClBsdParent, ClBsdDestroy, ClFind
 static volatile LONG g_clBesideAll;
 static int ClRemapCount() { return g_clRemapN; }
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
+    if (!g_clBesideOn) return false;  // KeepObjects / RecordSkip patch the create site too, also where the skip is off (EA 1.69)
     const ClU64 fresh = CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32;
     const DWORD live = g_clBesideOps.find(svc, id), lot = g_clBesideOps.lot(g_clInPageIn);
     const int n = lot ? ClLotObjects(lot) : 0;
@@ -3565,6 +3566,13 @@ static DWORD __fastcall ClPkgOpenHook(ClP pkg, ClP edx, DWORD mode, DWORD flags,
     }
     return r;
 }
+// The one place to switch ClBesideSkip on for EA 1.69 (second value): only after its bytes and struct offsets are compared with a
+// decrypted 1.69 image (list: docs/handoff/save-beside-skip-1213.md). Off = the old remap, Reserve(15) 0, a partial lot's save is refused.
+static volatile bool g_clBesideVerified = TS3A_PICK(true, false, false);
+static bool ClBesideArm(bool verified) {
+    if (!verified) { Log("SKIP clouded: beside-skip off: 1.69 not verified"); return false; }
+    return g_clKeepOn || g_rkOn || PatchCalls("clouded: records of objects already on the lot skipped (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+}
 static const char* ClNhdApply() {
     const DWORD slot = CL_PKG_VT + 0x18, orig = Readable((const void*)(uintptr_t)slot, 4) ? CL_RD(slot) : 0;
     HMODULE m = NULL;
@@ -3597,7 +3605,7 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
     if (g_clLive)  // §65.8; docs/418 §9.1: on wherever clouding is on (deferred save-load lots and born pages need it); no own switch
         g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
-    if (g_clReserveLive) g_clBesideOn = g_clKeepOn || g_rkOn || PatchCalls("clouded: records of objects already on the lot skipped (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+    if (g_clReserveLive) g_clBesideOn = ClBesideArm(g_clBesideVerified);
     if (g_clLive && g_clCostOn) Log("OK   clouded: page-in cost timers PageInCost=1 (script context slots +8 0x950240 / +0xC 0x94FB60 timed on a vtable copy, EA stopwatch ctx+0x50)");
     g_clQtWant = g_clLive && GetPrivateProfileIntW(L"Clouded", L"QtDiag", 0, ini) == 1;  // docs/67 §49: default 0, log only; installed last (ClQtApplyLate)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"SlicedPageIn", 0, ini) == 1) ClSlApply(ini);  // docs/384 §13, default 0
