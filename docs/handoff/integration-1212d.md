@@ -1,3 +1,11 @@
+# Handoff: merge/integration-1212d (2026-12-13, ninth agent: packages built, set registered, queues dry-run)
+
+- recloud selftest: PASS (247 checks, 0 failed), probe-out/i1212d/s5-recloud.log.
+- Six packages built (logs probe-out/i1212d/pkg-*.log, build/int1212d*), tunables read back (probe-out/i1212d/rb.cjs): kCloudedSaveComplete True in all; kCloudedSaveRefuseShort True in -on/-noauto/-homes/-homeskeep, False in standard and -main; RecloudAuto/RecloudHomes/HomesKeepOccupied as in the table.
+- game-copy/*.integration-1212d[-v] copied; rows in builds.json (ini and agent by hand); registered with --no-repin; builds.ts --self-check ok.
+- queue.ts --dry-run and test-audit --at start: rc 0 for all 10 queues (logs probe-out/i1212d/dry/). Open: clouded-rabbithole-1211-rerun2-1213 wants snapshot-worlds.ts (rewindGroupBySave); recloud-auto and liveness-visible-1212 carry wait-progress / repro-sim-wait P lines (violations from 2026-12-15, not blocking). save-empty-lot-1212 is pinned to save-paged-empty-1212: not checked. far-smoke-1212 only as docs/handoff draft.
+- Not run: full selftest and gate, native/queue.ts mutants.
+
 # Handoff: merge/integration-1212d (2026-12-13, eighth agent: save guard merged, compiled, queues pinned; packages NOT built)
 
 ## Done
