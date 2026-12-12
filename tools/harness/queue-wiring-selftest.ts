@@ -36,6 +36,9 @@ try {
   const [asIs, dropped] = await Promise.all([dry(smoke), dry(plain)]);
   assert.deepEqual(asIs.filter(l => l.includes('not grouped')), [], 'mutation: rewindAt Final jobs are exempt from the reload guard');
   assert.ok(dropped.some(l => /rewind auto: 1 of 4 jobs/.test(l)), 'mutation: the jobs that reload leave their group (1 of 4 start from a rewind)');
+  // a group left with one member (the others reload and leave) is dropped: no "1 groups" left over
+  const lone = join(dir, 'lone.json'); writeFileSync(lone, JSON.stringify({ ...q, jobs: q.jobs.filter((j: any) => j.id !== 'sv-careers-settle-keep') }));
+  assert.ok((await dry(lone)).some(l => /rewind auto: 0 of 3 jobs start from a rewind \(0 groups\)/.test(l)), 'mutation: a group left with a single member is dropped');
   assert.deepEqual(dropped.filter(l => l.includes('not grouped')).map(l => l.split(':')[0].replace(/^[\d:]+ /, '')).sort(), [...finals].sort(), 'mutation: grouped jobs that reload with a snapshot held run fresh (not grouped)');
 } finally { rmSync(dir, { recursive: true, force: true }); }
 console.log('queue-wiring-selftest ok (Final exempt, reload guard fires)');
