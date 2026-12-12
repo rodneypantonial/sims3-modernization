@@ -48,3 +48,9 @@ Thrash limit, proposed: more than 5 `recloud in` lines for one lot is a FAIL. Fo
 1. Write a generator like `tools/harness/gen/recloud-trigger-1211.mjs` (same first four steps from `recloud-sv-move`), repros plus queue `integration-1212d-recloud-auto.json`; placeholder set integration-1212d, gateBranch merge/integration-1212d, not armed. The queue shape is in `recloud-trigger-c1-1211.json`.
 2. Run the regexCases check at once; dry run and audit only without a hold.
 Running processes: none. Worktree: .claude/worktrees/recloud-auto-tests-1212.
+
+## Update (second agent, stopped at the context cap)
+Written: 3 repros and queue `integration-1212d-recloud-auto.json`, from `tools/harness/gen/recloud-auto-visits-1212.mjs`. This replaces "Missing" and "Next" above.
+- Checked: JSON, regexCases (by the generator). Dry run refuses only because the pins do not exist. NOT run: test-audit, selftest-all.
+- Next: register the set (-on, -noauto, -homes), real pins, dry run, test-audit. Not proven in game: `@sim.LotCurrent.LotId`, RcIsOut with a string argument, `"queued":true` text.
+- Distance stays 370 m. n-in limit 8 is provisional: set it after run 1. Follow-up: profile job for frame time.
