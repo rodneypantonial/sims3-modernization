@@ -153,7 +153,10 @@ export function check(ctx: AuditCtx, rows: HRow[], live: Live): Finding[] {
 
 // ---- the real index (file system)
 const mainRoot = (repo: string) => { try { return dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8', windowsHide: true, timeout: 15000 }).trim()); } catch { return repo; } }; // selftest-pure-ok: git timeout, live index only (not the fixture path)
+const loaded = new Map<string, HRow[]>(); // one index per process: history.ts and hollow.ts share it
 export function loadHistory(repo: string): HRow[] {
+  const had = loaded.get(repo);
+  if (had) return had;
   const cacheF = join(repo, 'probe-out', 'audit', 'history.json');
   const v = createHash('sha1').update(readFileSync(import.meta.filename)).update(readFileSync(join(import.meta.dirname, '..', 'verdict.ts'))).digest('hex'); // a parser or judge change rebuilds the index
   let cache: { v: string; files: Record<string, { size: number; mtimeMs: number; rows: HRow[]; jsonl?: string }> } = { v, files: {} };
@@ -180,7 +183,8 @@ export function loadHistory(repo: string): HRow[] {
     if (!e.jsonl || !seen.has(e.jsonl)) rows.push(...e.rows);
   }
   try { mkdirSync(dirname(cacheF), { recursive: true }); writeFileSync(cacheF, JSON.stringify(next)); } catch { /* a read-only checkout still audits */ }
-  return rows.sort((a, b) => a.end.localeCompare(b.end));
+  loaded.set(repo, rows.sort((a, b) => a.end.localeCompare(b.end)));
+  return rows;
 }
 export function liveOf(repo: string): Live {
   const shas = new Map<string, string | undefined>(), at = new Map<string, any[] | undefined>();
