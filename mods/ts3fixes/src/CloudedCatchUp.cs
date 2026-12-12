@@ -306,7 +306,7 @@ namespace Ts3Fixes
                 }
                 if (a.PeriodH <= 0) mgr.RemoveAlarm((AlarmHandle)a.Key);   // Simulate removes a one-shot before its callback
                 int n; fired.TryGetValue(a.Name, out n); fired[a.Name] = n + 1;
-                GcCount(a.Name);   // docs/403 §4.8: calls per generic family (9248-9250)
+                GcCount(a.Name);   // docs/403 §4.8: calls per generic family (9330-9332)
                 try { cb(); }
                 catch (Exception)
                 {

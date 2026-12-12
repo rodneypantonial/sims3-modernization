@@ -17,7 +17,7 @@ Forgotten finished features on top of merge/integration-1212d @99814c158. Worktr
 
 - The subject of 279220484 says "both off". That is wrong: rhexitshareclear is ON (kRhExitShareClear True), only owresethiddenhhx is off. History is not rewritten; the fix-ledger row says it too.
 - Line endings: Fixes.cs differs from merge/integration-1212d in 4 lines only. docs/873 had flipped to CRLF and is LF again (82 added lines).
-- Ledger sections 844 (was 952), 845 (was 659) and 846 (was 842, generic catch-up) were reserved and written. Counters 9248-9250 are the source's reservation, no collision.
+- Ledger sections 844 (was 952), 845 (was 659) and 846 (was 842, generic catch-up) were reserved and written. Counters: the source used 9248-9250, which desim-return-1212 holds; moved to 9330-9332 at the merge into 1212d.
 - Group 9 variant: `node tools/setup/build-fixes.ts --on <the -on list>,kCloudedGenericProducers,kCloudedGenericDecay,kCloudedGenericProcesses --name <name>`. The plain and the `-on` package keep them False.
 - RegisterStackGuardRepro() sits inside RegisterAll() in SystemHandlers.cs (checked).
 

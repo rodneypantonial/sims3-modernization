@@ -67,11 +67,11 @@ namespace Ts3Fixes
             }
         }
 
-        // calls made through a generic family row: 9248 R, 9249 D, 9250 T (docs/registry.md fixes-9248)
+        // calls made through a generic family row: 9330 R, 9331 D, 9332 T (docs/registry.md fixes-9330)
         static void GcCount(string key)
         {
             char f = CloudedCore.GenericFamily(CloudedCore.CatchUpItem(key));
-            if (f != 0) PatchCounters()[f == 'R' ? 9248 : f == 'D' ? 9249 : 9250]++;
+            if (f != 0) PatchCounters()[f == 'R' ? 9330 : f == 'D' ? 9331 : 9332]++;
         }
 
         static void GcClassify(Lot lot, ulong id, GameObject[] objs, double dtH)

@@ -125,6 +125,7 @@ namespace Ts3Fixes
                     if (dock == null || dock.IsWorldLot || sHlTried.ContainsKey(dock.LotId) || CbIndex(dock.LotId) >= 0 || !dock.IsPortLot()) continue;
                     if (RcUnitGate(dock, out g, out hull, out hb) != null || hb == null || hb.Household == null || CbIndex(hb.LotId) >= 0) continue;
                     if (!CloudedHouseboatsCore.FeedLot(HlCamNear(dock), HlCamNear(hb))) continue;
+                    if (KoOn() && KoHold(hb) != null) continue;   // clouddesimkeep, before the op: a unit is never split; asked again at the next scan
                 }
                 catch (Exception) { continue; }
                 string r = RcHarness("recloud-unit:0x" + dock.LotId.ToString("X16"));

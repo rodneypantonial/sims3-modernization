@@ -236,7 +236,7 @@ calls go through EA's own callback inside `CxRun`'s replay: after the household 
 per-lot cap, the slicing and the once-clamp loop as they are. `CloudedCore.GenericFamily(item)` names the family of a row,
 `CxItemOn` asks `GcFamilyOn(family)` for its switch. Off = `CxAllowed` returns null for the row = today's GC-9 once-fire path
 (and `GcOnceSkip` for `never` owners), unchanged. `GcApply` (G0 hook) stays 0: it runs in `GcClassify`, before the exits.
-Calls per family: counters 9248 R, 9249 D, 9250 T (`fixes-9248`); each call is also in the `mechanisms=` list of the
+Calls per family: counters 9330 R, 9331 D, 9332 T (`fixes-9330`); each call is also in the `mechanisms=` list of the
 `clouded-catchup:` line under its callback key. Coop eggs (§1b) and fish tank dirt (§1) keep their own switches and rows.
 
 | family | switch (default) | rows (item, cap, key) [verified bodies, Steam 1.67 decompile] | left out [verified] |
@@ -257,9 +257,9 @@ lot actor's traits [verified]. No row writes our data to a save.
    revealed. Cap 3 bounds it.
 3. Tiberium growth destroys the small crystal (FadeOut destroy) mid-replay: the next snapshot drops its alarms (`Proxy == null`).
 4. A family switch on with `kCloudedCatchUp` off does nothing (CxRun is not reached).
-5. Counters 9248-9250 count calls, also the capped-out ones are not counted (the producer cap returns before the count).
+5. Counters 9330-9332 count calls, also the capped-out ones are not counted (the producer cap returns before the count).
 
 **Queue.** `clouded-generic-g13-1212` (correctness, SV sweep, all three family switches on by tuning override): pass = the
 `clouded-catchup:` line on every page-in, `scriptErrorsMax: 0`, household untouched (the sweep's household check), no `threw=`.
-Dry-run only, NOT RUN, NOT CHAINED. Families fire only where such objects sit on a clouded lot, so 9248-9250 may stay 0 on SV:
+Dry-run only, NOT RUN, NOT CHAINED. Families fire only where such objects sit on a clouded lot, so 9330-9332 may stay 0 on SV:
 a zero is "not reached", not a FAIL; a forced repro needs a placement op per item (not built).

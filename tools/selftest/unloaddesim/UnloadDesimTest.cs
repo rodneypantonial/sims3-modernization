@@ -184,6 +184,32 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.ItemBack(false, false), "item back: not an NPC"); Eq(true, UnloadDesimCore.StashNoted(511), "stash: 512th noted"); Eq(false, UnloadDesimCore.StashNoted(512), "stash: full");
         }
 
+        // docs/handoff/desim-return-1212.md: the return of the NPCs the stub removed
+        Eq(true, UnloadDesimCore.RetClaim(false, false, 0, true), "ret claim: listed"); Eq(true, UnloadDesimCore.RetClaim(false, false, 2, true), "ret claim: two failed tries, one left");
+        Eq(false, UnloadDesimCore.RetClaim(true, false, 0, true), "ret claim: far-Sim's"); Eq(false, UnloadDesimCore.RetClaim(false, true, 0, true), "ret claim: listed once");
+        Eq(false, UnloadDesimCore.RetClaim(false, false, 3, true), "ret claim: three tries used"); Eq(false, UnloadDesimCore.RetClaim(false, false, 0, false), "ret claim: household / dead / odd");
+        Eq(UnloadDesimCore.kRsYes, UnloadDesimCore.RetDecide(false, false, false, false, false), "ret decide: yes");
+        Eq(UnloadDesimCore.kRsClouded, UnloadDesimCore.RetDecide(false, false, true, false, false), "ret decide: home out");
+        Eq(UnloadDesimCore.kRsHasSim, UnloadDesimCore.RetDecide(true, false, true, false, false), "ret decide: already remade");
+        Eq(UnloadDesimCore.kRsScope, UnloadDesimCore.RetDecide(false, true, true, false, false), "ret decide: household, home out");
+        Eq(UnloadDesimCore.kRsDead, UnloadDesimCore.RetDecide(false, false, true, true, false), "ret decide: dead pages no home in");
+        Eq(UnloadDesimCore.kRsOdd, UnloadDesimCore.RetDecide(false, false, true, false, true), "ret decide: role pages no home in");
+        foreach (int rs in new int[] { UnloadDesimCore.kRsHasSim, UnloadDesimCore.kRsScope, UnloadDesimCore.kRsAway, UnloadDesimCore.kRsDead, UnloadDesimCore.kRsOdd })
+            Eq(UnloadDesimCore.kRetDrop, UnloadDesimCore.RetStep(rs, false, true, true, true, true, true), "ret step: never made: " + rs);
+        int Y = UnloadDesimCore.kRsYes, C = UnloadDesimCore.kRsClouded;
+        Eq(UnloadDesimCore.kRetMake, UnloadDesimCore.RetStep(Y, false, true, true, true, false, false), "ret step: make");
+        Eq(UnloadDesimCore.kRetBusy, UnloadDesimCore.RetStep(Y, true, true, true, true, true, true), "ret step: home being clouded");
+        Eq(UnloadDesimCore.kRetBusy, UnloadDesimCore.RetStep(C, true, true, true, true, true, true), "ret step: no page-in of a home being clouded");
+        Eq(UnloadDesimCore.kRetBusy, UnloadDesimCore.RetStep(Y, false, false, true, true, true, true), "ret step: page-in not finished");
+        Eq(UnloadDesimCore.kRetSeen, UnloadDesimCore.RetStep(Y, false, true, false, true, true, true), "ret step: seen");
+        Eq(UnloadDesimCore.kRetRate, UnloadDesimCore.RetStep(Y, false, true, true, false, true, true), "ret step: one per pass");
+        Eq(UnloadDesimCore.kRetPageIn, UnloadDesimCore.RetStep(C, false, false, false, false, true, true), "ret step: home pages in");
+        Eq(UnloadDesimCore.kRetHome, UnloadDesimCore.RetStep(C, false, false, false, true, false, true), "ret step: keep off, waits for the home");
+        Eq(UnloadDesimCore.kRetHome, UnloadDesimCore.RetStep(C, false, false, false, true, true, false), "ret step: page-in gap");
+        Eq(true, UnloadDesimCore.RetLoadsHome(true, true), "ret home: a Sim we removed"); Eq(false, UnloadDesimCore.RetLoadsHome(true, false), "ret home: no Sim in the file = none in vanilla");
+        Eq(false, UnloadDesimCore.RetLoadsHome(false, true), "ret home: keep off");
+        Eq("wait-seen", UnloadDesimCore.RetName(UnloadDesimCore.kRetSeen), "ret name"); Eq("step 8", UnloadDesimCore.RetName(8), "ret name: unknown");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

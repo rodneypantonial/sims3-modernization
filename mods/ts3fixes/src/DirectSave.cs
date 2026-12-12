@@ -169,7 +169,7 @@ namespace Ts3Fixes
                     if (r == DV.kLeave) continue;
                     if (r == DV.kTake && !sDvHold.Contains(d))
                     {
-                        DsRec rec = new DsRec(); rec.D = d; sDs[d.SimDescriptionId] = rec;
+                        DsClaim(d, null);   // the file's alarm says it is ours, also after a game restart
                         sDvHold.Add(d); sDvHoldUs = CbNowUs();
                     }
                     am.RemoveAlarm(e.Key);

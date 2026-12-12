@@ -28,7 +28,22 @@ const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
 const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), fp = readFileSync(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const ds = readFileSync(join(SRC, 'DesimSave.cs'), 'utf8');
+const dr = readFileSync(join(SRC, 'DesimReturn.cs'), 'utf8'), rcl = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'latin1');
 const shape: [string, boolean][] = [
+  ['return: both switches default off', /public static bool kCloudedDesimReturn = false;/.test(inst) && /public static bool kCloudedHomesKeepOccupied = false;/.test(inst)],
+  ['return: DrTick in UdTick only with the switch', /if \(DrOn\(\)\)\s*\{[^}]*DrTick\(\)/.test(ud)],
+  ['return: scope by IsPlayerDesc, unreadable = scope', /UD\.RetDecide\(hasSim, IsPlayerDesc\(d\), clouded,/.test(dr) && /catch \(Exception\) \{ return UD\.kRsScope; \}/.test(dr)],
+  ['return: one make per pass', /rate = !made && us >= due;/.test(dr) && /made = true;/.test(dr)],
+  ['return: moved out = dropped', /if \(home == null\) return UD\.kRetDrop;/.test(dr)],
+  ['return: away asked before the act', dr.indexOf('&& UdAway(d, home)) return UD.kRetAway;') > 0 && dr.indexOf('&& UdAway(d, home)) return UD.kRetAway;') < dr.indexOf('sDrPageAt = us +')],
+  ['return: held in save, pause, travel, CAS, build, Edit Town', ['RcPaused()', 'sSaveBarrier', 'SaveInProgress()', 'GameStates.IsTravelling', 'GameStates.IsCasState', 'GameStates.IsBuildBuyLikeState', 'GameStates.IsEditTownState'].every(x => dr.slice(dr.indexOf('static bool DrHeld()'), dr.indexOf('static void DrTick()')).includes(x)) && dr.includes('|| DrHeld()) return;')],
+  ['return: a lot already out removes nobody, before the hand-off', ud.indexOf('if (clouded && touch.Count > 0 && DrOn())') > 0 && ud.indexOf('if (clouded && touch.Count > 0 && DrOn())') < ud.indexOf('if (UdHandOff(s, lot, reason)) walk++;')],
+  ['return: reset per world', /DsReset\(\); DrReset\(\);/.test(ud) && /sUdRsLater\.Clear\(\);/.test(ud)],
+  ['keep: game-started jobs only, after RtNpcHold', /why = RtNpcHold\(lot\);[^\n]*\n\s*if \(why == null && KoOurs\(id\)\) why = KoHold\(lot\);/.test(rcl) && /KoOn\(\) && id != 0 && \(RtOurs\(id\) \|\| sCb2FeedLot == id \|\| sScRunning == id\)/.test(dr)],
+  ['keep: only a claim pages a home in or holds it', dr.includes('UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id))') && !dr.slice(dr.indexOf('static string KoHold(')).includes('sUdRsLater')],
+  ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],
+  ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /if \(r == 2\) \{ DsClaim\(d, null\); UdReinstateLater/.test(t4)],
+  ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
   ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 3 && !ds.includes('return d.CreatedSim != null;')],
   ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
@@ -110,6 +125,23 @@ for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); 
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string, 'core' | 'cloud'][] = [
+    ['return: far claim taken', 'return !far && !listed &&', 'return !listed &&', 'core'],
+    ['return: listed twice', 'return !far && !listed &&', 'return !far &&', 'core'],
+    ['return: no try limit', '&& tries < kRetMaxTries && returnable', '&& returnable', 'core'],
+    ['return: try off by one', 'tries < kRetMaxTries && returnable', 'tries <= kRetMaxTries && returnable', 'core'],
+    ['return: not returnable listed', 'tries < kRetMaxTries && returnable', 'tries < kRetMaxTries', 'core'],
+    ['return: household made', 'Reinstate(hasSim, player, false, false, dead, odd)', 'Reinstate(hasSim, false, false, false, dead, odd)', 'core'],
+    ['return: already remade', 'Reinstate(hasSim, player, false, false, dead, odd)', 'Reinstate(false, player, false, false, dead, odd)', 'core'],
+    ['return: dead / odd page a home in', 'return r == kRsYes && homeClouded ?', 'return homeClouded ?', 'core'],
+    ['return: scope dropped from the step', 'if (rs != kRsYes && rs != kRsClouded) return kRetDrop;', '', 'core'],
+    ['return: home being clouded', 'if (busy) return kRetBusy;', '', 'core'],
+    ['return: page-in not finished', 'if (!ready) return kRetBusy;', '', 'core'],
+    ['return: rate', 'if (!rate) return kRetRate;', '', 'core'],
+    ['return: made in view', 'return unseen ? kRetMake : kRetSeen;', 'return kRetMake;', 'core'],
+    ['return: page-in with keep off', 'return keep && pageOk ?', 'return pageOk ?', 'core'],
+    ['return: page-in for a Sim vanilla has not either', 'return keep && claim;', 'return keep;', 'core'],
+    ['return: page-in, keep not asked', 'return keep && claim;', 'return claim;', 'core'],
+    ['return: page-in gap', 'return keep && pageOk ?', 'return keep ?', 'core'],
     ['save: second group skipped', 'if (!ids.Contains(id)) ids.Add(id);', ';', 'core'],
     ['save: household made', 'return Reinstate(hasSim, player, false, away', 'return Reinstate(hasSim, false, false, away', 'core'],
     ['save: one try', 't <= kSaveTries && !ok', 't <= 1 && !ok', 'core'],

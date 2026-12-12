@@ -128,7 +128,7 @@ namespace Ts3Fixes
                     return;
                 }
                 int r = sFt4.Wake(d.SimDescriptionId, kind, sFt4Ops);
-                if (r == 2) UdReinstateLater(d, d.LotHome);   // the record is gone: the bounded reinstate makes the Sim at home
+                if (r == 2) { DsClaim(d, null); UdReinstateLater(d, d.LotHome); }   // the record is gone: the bounded reinstate makes the Sim at home
                 if (r == 2 || (r == 1 && sFt4Lines++ < kFt4LogCap))
                 {   // ts3native.log too: bp-tpgate-far 1208k could not tell which rule woke a far take (ring only)
                     string l = "farsimt4: " + d.FullName + (r == 1 ? " rebuilt before " : " has no Sim after the rebuild before ") + (kind >= 0 && kind < T4.kK ? T4.kKName[kind] : "world liveness (docs/1002 G1-G3)") + (r == 2 ? " (conflict, must be 0)" : "");

@@ -24,13 +24,28 @@ namespace Ts3Agent
         {
             int from = (int)a.Double("from", 0), count = (int)a.Double("count", 25), n = 0;
             List<object> rows = new List<object>();
+            Dictionary<ulong, int> bodies = new Dictionary<ulong, int>();
+            List<Vector3> hh = new List<Vector3>();
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                if (s == null || s.HasBeenDestroyed || s.SimDescription == null) continue;
+                int b; bodies.TryGetValue(s.SimDescription.SimDescriptionId, out b); bodies[s.SimDescription.SimDescriptionId] = b + 1;
+                if (s.IsSelectable || s.Household == Household.ActiveHousehold) hh.Add(s.Position);
+            }
             foreach (Household h in Household.sHouseholdList)
             {
                 if (h == null || h.LotHome == null || h.IsServiceNpcHousehold || h.IsSpecialHousehold) continue;
+                double near = -1;   // home to the nearest household Sim, m
+                foreach (Vector3 p in hh) { double m = (p - h.LotHome.Position).Length(); if (near < 0 || m < near) near = m; }
                 foreach (SimDescription sd in h.AllSimDescriptions)
                 {
                     if (sd == null || sd.Household != h || sd.IsDead || sd.IsEnrolledInBoardingSchool()) continue;
-                    if (n++ >= from && rows.Count < count) rows.Add(NrRow(h, sd));
+                    if (n++ < from || rows.Count >= count) continue;
+                    Dictionary<string, object> row = NrRow(h, sd);
+                    int b; bodies.TryGetValue(sd.SimDescriptionId, out b);
+                    row["bodies"] = b;   // Sim objects with this description: 2 = a duplicate
+                    row["home_m"] = Math.Round(near);
+                    rows.Add(row);
                 }
             }
             Dictionary<string, object> r = Util.Obj();
