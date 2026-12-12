@@ -852,6 +852,28 @@
           "ts3fixes: recloud: FAIL page-in created objects lot=0xF5900033BA9E8B20 grew +2 <no script>,WeatherStone"
         ]
       }
+    },
+    {
+      "id": "ea-device-listener-race",
+      "on": "verdict",
+      "verdict": "known",
+      "fix": [
+        "a2104cfe6"
+      ],
+      "class": "EA crash: render-device listener list changed by two threads without a lock; the render-message destroy in FrameDb_DrainEvents (return 0x59386B) calls through a SimBuilder (vtable 0xFE46A0) (docs/51 s847)",
+      "match": "game died at \\S+ \\(TS3W\\.exe process gone\\)",
+      "when": "stack code refs: 0059386B\\b",
+      "cases": {
+        "match": [
+          "FAIL: game died at 18:54:09 (TS3W.exe process gone)"
+        ],
+        "when": [
+          "exception C0000096 at 0x133169C4 (info 00000000 00000000) thread 2684 eip 133169C4 esp 001AFD54; stack code refs: 0059386B 00693170 0059ED59 00588E1D 00ECBD71 004EB2D7 00ECBE4C 0057005C"
+        ],
+        "whenNoMatch": [
+          "exception C0000005 at 0x0050A1B2 (info 00000000 00000000) thread 2684 eip 0050A1B2 esp 001AFD54; stack code refs: 00693170 0059386B"
+        ]
+      }
     }
   ]
 }
