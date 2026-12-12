@@ -45,7 +45,17 @@ export function envFor(ctx: AuditCtx): Env {
   const ledger = existsSync(lf) ? readFileSync(lf, 'utf8').split('\n').filter(l => l.trim()).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
   const revs = new Map<string, Set<string> | null>(), known = new Map<string, boolean>();
   const ancestry = (of: string) => { if (!revs.has(of)) { try { revs.set(of, new Set(git(ctx.repo, ['rev-list', of]).split('\n').map(s => s.slice(0, 7)))); } catch { revs.set(of, null); } } return revs.get(of)!; };
-  const isKnown = (c: string) => { if (!known.has(c)) { try { git(ctx.repo, ['rev-parse', '--verify', '-q', `${c}^{commit}`]); known.set(c, true); } catch { known.set(c, false); } } return known.get(c)!; };
+  // one `git cat-file --batch-check` for every ledger commit instead of a rev-parse per commit (register moment took ~25 s)
+  const prefill = () => {
+    const cs = [...new Set(ledger.map((r: any) => r.commit).filter((c: any) => typeof c === 'string' && /^[0-9a-f]{7,40}$/.test(c)))] as string[];
+    if (!cs.length) return;
+    try {
+      const out = execFileSync('git', ['cat-file', '--batch-check'], { cwd: ctx.repo, input: cs.map(c => `${c}^{commit}`).join('\n') + '\n', encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 64 << 20, stdio: ['pipe', 'pipe', 'ignore'] }).split('\n');
+      cs.forEach((c, i) => known.set(c, / commit /.test(out[i] ?? '')));
+    } catch { /* fall back to rev-parse per commit */ }
+  };
+  let filled = false;
+  const isKnown = (c: string) => { if (!filled) { filled = true; prefill(); } if (!known.has(c)) { try { git(ctx.repo, ['rev-parse', '--verify', '-q', `${c}^{commit}`]); known.set(c, true); } catch { known.set(c, false); } } return known.get(c)!; };
   const ancestor = (c: string, of: string) => { if (!/^[0-9a-f]{7,40}$/.test(c)) return undefined; const s = ancestry(of); if (!s) return undefined; return s.has(c.slice(0, 7)) ? true : isKnown(c) ? false : undefined; };
   let head = ''; try { head = git(ctx.repo, ['rev-parse', 'HEAD']).trim(); } catch { /* not a git tree */ }
   const rp = join(ctx.repo, 'tools/harness/repros.json');

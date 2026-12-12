@@ -1,6 +1,6 @@
 # 1011. Test harness audit: why testing slowed us down, and the rules as deterministic code (2026-12-12)
 
-Status: audit and design only. Nothing built, no game run, no tool changed. Asked by Rodney 2026-12-12: "we slowed down because our
+Status: audit and design 12-12; packages 3, 4 and 7 built 12-12 (see end of §3.5). Original status: audit and design only. Asked by Rodney 2026-12-12: "we slowed down because our
 testing capabilities were not good enough and we weren't able to anticipate a way to merge tests together or reduce world tests, or
 even make sure we aren't leaking processes. Do we need a test-builder audit agent with all the rules that can anticipate if tests
 need trimming, and can we codify the rules so they are deterministic?"
@@ -57,20 +57,20 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 |---|---|---|---|---|
 | 1 | Every `logRequire` / `logForbid` / `expect` regex has `regexCases` from real lines | A | CODE | `queue.ts` parse (also `--dry-run`), gate-check check 4 |
 | 2 | A required log regex can match a line the pinned build can write | T | CODE | `preflight.ts` (a), NFA intersection; dry-run, queue start, chain start |
-| 3 | A version read-back regex names the version of the build the queue pins (stale version regex, 12-12) | M [repin-queued-on-every-fix], merger brief | CODIFY | W, R: for each regex with a version or build-tag literal, compare with the pinned set's version line in `builds.json`; `repin.ts` rewrites it, the audit refuses a mismatch |
-| 4 | A `^` anchored regex is not used against lines that always carry a prefix (12-12) | incident | CODIFY | W: `preflight.ts` treats native lines as "any prefix + format", so an anchor passes today. New rule: anchor + every candidate line has a non-empty fixed prefix = violation |
+| 3 | A version read-back regex names the version of the build the queue pins (stale version regex, 12-12) | M [repin-queued-on-every-fix], merger brief | CODE (`test-audit.ts`, audit/pins.ts + regex-freshness.ts) | W, R: for each regex with a version or build-tag literal, compare with the pinned set's version line in `builds.json`; `repin.ts` rewrites it, the audit refuses a mismatch |
+| 4 | A `^` anchored regex is not used against lines that always carry a prefix (12-12) | incident | CODE (`test-audit.ts`, audit/regex-freshness.ts) | W: `preflight.ts` treats native lines as "any prefix + format", so an anchor passes today. New rule: anchor + every candidate line has a non-empty fixed prefix = violation |
 | 5 | Pinned build files exist and match their sha256 | A (token discipline 4) | CODE | `queue.ts` preflight, `preflight.ts` (b) |
-| 6 | The pinned build set is registered in `builds.json` of the branch the chain runs from (12-12: registered only on the lane) | incident | CODIFY | W, G: resolve every pin name against the base branch's `builds.json`, not only the lane's. Chain start already refuses an unreachable pin; this moves it to write time |
-| 7 | A not-started queue pins the newest set of its lineage | M [repin-queued-on-every-fix] | PENDING | `feature/auto-repin-1212` (docs/1010): `builds.ts register --lineage` repins. Audit at S reports what is still behind |
-| 8 | Every in-scope fix of the fix ledger is in the pinned build | A (4b), D 377 | CODE + CODIFY | `propagate.ts run` from `chain.ts` covers waiting lines of a live chain. CODIFY at W / S / R: ledger rows in scope whose commit is not an ancestor of the build's commit, listed per queue (`fix-missing`) |
-| 9 | New queues set `"rewind": "auto"` | A | CODIFY | W: missing queue-level `rewind` = violation; `false` needs a reason string |
-| 10 | Arms and repeats that differ only in runtime switches sit next to each other | A | CODIFY | W: same start key, not adjacent = proposal with the reordered list (the start key is `queue-rewind.ts`'s) |
+| 6 | The pinned build set is registered in `builds.json` of the branch the chain runs from (12-12: registered only on the lane) | incident | CODE (`test-audit.ts`, audit/pins.ts) | W, G: resolve every pin name against the base branch's `builds.json`, not only the lane's. Chain start already refuses an unreachable pin; this moves it to write time |
+| 7 | A not-started queue pins the newest set of its lineage | M [repin-queued-on-every-fix] | CODE (`test-audit.ts`, audit/pins.ts) | `feature/auto-repin-1212` (docs/1010): `builds.ts register --lineage` repins. Audit at S reports what is still behind |
+| 8 | Every in-scope fix of the fix ledger is in the pinned build | A (4b), D 377 | CODE (`test-audit.ts`, audit/pins.ts) | `propagate.ts run` from `chain.ts` covers waiting lines of a live chain. CODIFY at W / S / R: ledger rows in scope whose commit is not an ancestor of the build's commit, listed per queue (`fix-missing`) |
+| 9 | New queues set `"rewind": "auto"` | A | CODE (`test-audit.ts`, audit/queue-lint.ts) | W: missing queue-level `rewind` = violation; `false` needs a reason string |
+| 10 | Arms and repeats that differ only in runtime switches sit next to each other | A | CODE (`test-audit.ts`, audit/proposals.ts) | W: same start key, not adjacent = proposal with the reordered list (the start key is `queue-rewind.ts`'s) |
 | 11 | No rewind snapshot is held across a reload or a menu load | incident | CODE | `queue.ts` (78ffdafbc), `queue-wiring-selftest.ts` |
-| 12 | Clouded queues are written by `snapshot-worlds.ts` (one snapshot per world, `independentJobs`) | A | CODIFY | W: clouded queue without `rewindGroupBySave` / `independentJobs` = violation, fix command printed |
-| 13 | Smoke gates are job-level `stopQueueOnFail` | A | CODIFY | W: a job tagged smoke without it in an `independentJobs` queue = violation |
+| 12 | Clouded queues are written by `snapshot-worlds.ts` (one snapshot per world, `independentJobs`) | A | CODE (`test-audit.ts`, audit/queue-lint.ts) | W: clouded queue without `rewindGroupBySave` / `independentJobs` = violation, fix command printed |
+| 13 | Smoke gates are job-level `stopQueueOnFail` | A | CODE (`test-audit.ts`, audit/queue-lint.ts) | W: a job tagged smoke without it in an `independentJobs` queue = violation |
 | 14 | Measurement smoke before a timing queue over ~1 h | A | CODE | `queue.ts` runs it (`--no-smoke` for correctness queues) |
 | 15 | A timing queue needs a full-timing selftest stamp on its tree | A | CODE | `queue.ts` preflight |
-| 16 | A queue that pins a lane build names its `gateBranch` (or `gateWaived` with a reason) | A | CODE + CODIFY | The refusal is code; the key is optional. W: pin is a lane set and neither key is present = violation |
+| 16 | A queue that pins a lane build names its `gateBranch` (or `gateWaived` with a reason) | A | CODE (`test-audit.ts`, audit/pins.ts) | The refusal is code; the key is optional. W: pin is a lane set and neither key is present = violation |
 | 17 | Timing jobs run light crash forensics; heavy guards only in correctness and crash reruns | A | CODE + CODIFY | `queue.ts` sets `Light=1`. W: a heavy-guard ini key in a timing job = violation |
 | 18 | Timing arms use identical tool settings | M [measurement-tool-cost] | CODE | `queue.ts` WARN pair line |
 | 19 | Perf A/B profiles are 10 min; 5 min only for smoke, crash, switch and route-cost runs | M [profile-run-length] | CODIFY | W: minutes by run kind |
@@ -87,16 +87,16 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 
 | # | Rule | Source | Status | Where / how |
 |---|---|---|---|---|
-| 28 | Jobs of one world and switch set share one load | D fold handoff | CODE (opt-in) + CODIFY | `fold-queue.ts` has the plan and `verify()`. W: run its plan on every queue; saving of 5 min or more = proposal `fold A+B` with the command |
-| 29 | Jobs with an equal game start are merged into one job with several repros | T | CODE (opt-in) + CODIFY | `queue-merge.ts`; same wiring as 28 |
-| 30 | World sweeps run only on the coverage set | M [sweep-coverage-world-set] | PENDING | `world-coverage.ts` + `queue.ts` preflight hook (worktree `world-coverage-1212`, not committed). W: a swept world that adds no feature = proposal `drop sweep W` |
+| 28 | Jobs of one world and switch set share one load | D fold handoff | CODE (`test-audit.ts`, audit/proposals.ts) | `fold-queue.ts` has the plan and `verify()`. W: run its plan on every queue; saving of 5 min or more = proposal `fold A+B` with the command |
+| 29 | Jobs with an equal game start are merged into one job with several repros | T | CODE (`test-audit.ts`, audit/proposals.ts) | `queue-merge.ts`; same wiring as 28 |
+| 30 | World sweeps run only on the coverage set | M [sweep-coverage-world-set] | CODE (`test-audit.ts`, audit/proposals.ts; inert until world-coverage.ts is on the tree) | `world-coverage.ts` + `queue.ts` preflight hook (worktree `world-coverage-1212`, not committed). W: a swept world that adds no feature = proposal `drop sweep W` |
 | 31 | Each extra world answers a question the others do not | M [jit-one-world-enough] | CODIFY (clouding), JUDGE (rest) | Clouding: rule 30's feature map. Other features: jobs carry `covers: [...]`; two jobs with the same `covers` and the same build on different worlds = proposal. A job without `covers` is listed for the auditor agent |
 | 32 | A test that already passed on the same inputs is not run again | new | CODIFY | W, S: history index over `probe-out/queue/*.jsonl` (738 files; rows hold job, asi sha, fixes, save, verdict, minutes). Key = repro id + asi sha + fixes sha + agent sha + ini + save + repro text hash. A PASS row with the same key = proposal `drop J (PASS <date>, <queue>)`. Never for: timing arms, jobs with `repeat`, the second clean run after a crash fix (rule 77), release validation |
 | 33 | On a new native build test only its new features; all-features runs only on the final build | M [test-new-features-per-build] | CODIFY | S: with `covers` and the build's switch list (`builds.json`), a job whose covered switches are all unchanged since its last PASS = proposal. Falls back to rule 32 without `covers` |
-| 34 | A chain's expected wall time fits the machine budget | new; `queue-merge.ts --budget-min`, `night-plan.ts` est / cutoff | CODIFY | W, S: estimate = median `minutes` of the job id in the history index, else of its run kind + load, else `timeoutMin`. Sum per chain against the budget (night: now to cutoff; day: `TS3_AUDIT_BUDGET_MIN`, default 240). Over budget = violation with the cheapest cuts first (rules 28-33), then a split for the second laptop |
+| 34 | A chain's expected wall time fits the machine budget | new; `queue-merge.ts --budget-min`, `night-plan.ts` est / cutoff | CODE (`test-audit.ts`, audit/queue-lint.ts) | W, S: estimate = median `minutes` of the job id in the history index, else of its run kind + load, else `timeoutMin`. Sum per chain against the budget (night: now to cutoff; day: `TS3_AUDIT_BUDGET_MIN`, default 240). Over budget = violation with the cheapest cuts first (rules 28-33), then a split for the second laptop |
 | 35 | Both laptops always have work; sweeps are split | M [both-laptops-busy] | CODIFY (partly) | S: `world-coverage-config.json` already holds the A / B world sets; the audit prints the other machine's share. Priorities stay with the main agent |
-| 36 | Late release checks fold into one suite queue | M [fold-smokes-into-one-suite] | CODIFY | S: two not-started queues with the same build set and Bin state = proposal to merge |
-| 37 | Per-fix A/B runs through runtime switches in one load, not separate runs | M [bundle-testing] | CODIFY | W: jobs that differ only in `fixesOn` / `fixesOff` = proposal (rule 29's key) |
+| 36 | Late release checks fold into one suite queue | M [fold-smokes-into-one-suite] | CODE (`test-audit.ts`, audit/proposals.ts) | S: two not-started queues with the same build set and Bin state = proposal to merge |
+| 37 | Per-fix A/B runs through runtime switches in one load, not separate runs | M [bundle-testing] | CODE (`test-audit.ts`, audit/proposals.ts) | W: jobs that differ only in `fixesOn` / `fixesOff` = proposal (rule 29's key) |
 | 38 | Triage reruns start with the smallest job | M [triage-cycles-until-green] | CODIFY | W on a rerun queue: order by estimated minutes |
 | 39 | A chain skips jobs whose failure is already fixed | M [chain-skip-fixed-failures] | CODE | `skip-fixed.ts` gate in `queue.ts` |
 | 40 | A repro that never reached its condition is flagged before it is queued again | incident | CODE (static) + CODIFY (history) | `reach-check.ts` WARNs in a dry-run. W: from the history index, a repro whose last 3 rows hold 2 or more of HOLLOW / N/A / required counter 0 = `hollow-risk R`; a repro with no row at all = `unproven R`, moved to the front of the queue so it fails in minutes |
@@ -133,7 +133,7 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 | # | Rule | Source | Status | Where / how |
 |---|---|---|---|---|
 | 63 | Never `tail -F` or `tail \| grep` in the background; use `watch.ts` | A | CODE (after the fact) + CODIFY | Reapers kill leftovers. H: deny the command pattern in the PreToolUse hook, with the `watch.ts` line to use |
-| 64 | No sleep loops, no `sleep` over 60 s; one `waitfor.ts` per agent | A (branch), D 1009 | PENDING + CODIFY | `feature/managed-waits-1212` (registry, owner pid, reap). H: deny `while` / `until` ... `sleep` and `sleep N` over 60 in agent Bash calls; W for chain and backlog scripts (`waitfor.ts` already scans for legacy loops) |
+| 64 | No sleep loops, no `sleep` over 60 s; one `waitfor.ts` per agent | A (branch), D 1009 | CODE (`test-audit.ts`, audit/queue-lint.ts) | `feature/managed-waits-1212` (registry, owner pid, reap). H: deny `while` / `until` ... `sleep` and `sleep N` over 60 in agent Bash calls; W for chain and backlog scripts (`waitfor.ts` already scans for legacy loops) |
 | 65 | An agent stops its wait before its report | D 1009 | PENDING | registry + owner death; I: `waitfor.ts reap` |
 | 66 | Agents kill only their own PIDs, never by image name while a chain runs | M [no-name-kills-during-chains] | CODIFY | H: deny `taskkill /IM`, `Stop-Process -Name`, `pkill`, `killall` while `track.ts status` shows a chain |
 | 67 | Tools kill whole process trees and guard their exit | D 1006 | CODE | `proctree.ts`; chain.ts lint for `windowsHide` |
@@ -319,6 +319,13 @@ a file that exists there and whose header states the check; every "PENDING" row 
 that each CODE rule fires on every path (for example that `backup-docs.ts` runs on `--rerun`), and the exact field names of the
 jsonl rows beyond the last row of `fold-smoke-1211`. The household rule is untouched: nothing here changes game code, a switch or a
 save; the audit and the agent are read-only on game data.
+
+Build 12-12 (fold `merge/harness-1212`): packages 3+4 built (`tools/harness/test-audit.ts`, `audit/{types,env,pins,queue-lint,proposals}.ts`)
+and package 7 (`audit/regex-freshness.ts`); the rule table in §2 names each module. Pre-mortem of the build: a false violation at
+write blocks a queue (calibrated on the 28 queues changed since 12-10, no false V after fixes; waiver key `auditWaive` with a reason);
+the register moment slows `builds.ts add` (ledger commits now in one `git cat-file --batch-check`, ~25 s to ~2 s); regex-cases on
+1244 old queues flooded the output (3443 hits), so it runs only on queues not yet started. Static review: plugins are pure functions
+over parsed queue JSON, print nothing, change no file; no game code, switch or save touched.
 
 ## 4. Build plan
 

@@ -314,6 +314,11 @@ const INTERNAL = ['tools/mts-helper/'];
 const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
+  'tools/harness/audit/types.ts': 'type-only plugin contract of tools/harness/test-audit.ts; no code',
+  'tools/harness/audit/env.ts': 'audit plugin library; tools/harness/test-audit.ts --self-check exercises it',
+  'tools/harness/audit/pins.ts': 'audit plugin; tools/harness/test-audit.ts --self-check exercises it',
+  'tools/harness/audit/queue-lint.ts': 'audit plugin; tools/harness/test-audit.ts --self-check exercises it',
+  'tools/harness/audit/proposals.ts': 'audit plugin; tools/harness/test-audit.ts --self-check exercises it',
   'tools/local-re/prep.ts': 'one-off pilot data prep (docs/871); needs game copy + packets',
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
   'tools/selftest/csc-shim.ts': 'library imported by the C# self-check runners (they exercise it); no entry point',
