@@ -71041,7 +71041,7 @@
     "fix": "ts3fixes BurntTileFloor.cs: burnttilefloor (default off, design 2, docs/277 §8): EA's own planner decides. When the last plan of an autonomous Terrain.MopBurnt (EA's fallback, footprint check off) ends FailedBecauseNoDestinationSpecified, its goal tile is learned as unreachable (24 sim-hours, forgotten on build/buy on that lot and at world quit) and left out of MopBurntTiles' GetMoppableLocations, so Test no longer offers it and Run goes to the next tile. Player-ordered MopBurnt is never learned from or filtered; unknown scope learns nothing; outcome as vanilla (the tile is never mopped either way). Check: BurntTileCheck (list, push, result)",
     "save": "Baseline-SV-Spring",
     "note": "On arm. Needs the Keatons (active household) on their lot. 'push' queues EA's MopBurntTiles (autonomous, as EA pushes it) for every household human on the active lot and says why a Sim was not queued (forces the try; the Sims also try on their own every few sim-minutes). 'list' runs before and after the tries: burnt tiles, levels, solid floor, learned unreachable, first 12 with room and world position. The routefail line (routefaillog, on in release) names MopBurnt and the goal.",
-    "expect": "on: the goal-1064.7,52.8,1243.2 tile is learned after one try (<= 4 MopBurnt NoDestination routefail lines for that goal: 2 plans per try, 2 Sims), then no more; burnttile_learned >= 1, burnttile_dropped >= 1, burnttile_repeat 0, burnttile_err 0; the second 'list' shows learned unreachable >= 1 and the tile still burnt (save unchanged)",
+    "expect": "on (design 3, docs/277 §8.5): the Keatons are household, so their failures never teach: MopBurnt NoDestination routefail lines for goal 1064.7,52.8,1243.2 continue as vanilla; burnttile_learned 0, burnttile_pending 0, burnttile_dropped 0, burnttile_err 0; the second 'list' shows learned unreachable 0 and the tile still burnt (save unchanged)",
     "steps": [
       {
         "cmd": "patches",
@@ -71125,6 +71125,137 @@
           "burnttilefloor": false
         },
         "note": "back to the default"
+      }
+    ]
+  },
+  {
+    "id": "burnttile-blocker-hh",
+    "bug": "burnttilefloor design 2 (PR #837): one FailedBecauseNoDestinationSpecified MopBurnt plan hid the goal tile from every Sim on the lot for 168 sim-hours, household included; a temporary blocker (a Sim standing there, an object briefly in the way) can give that result, so a household Sim never mopped a reachable tile for 7 sim-days (review docs/data/dalexlol-review-wave2-1203.md Q5)",
+    "fix": "ts3fixes BurntTileFloor.cs + BurntTileFloorCore.cs (design 3, docs/277 §8.5): only non-household failures teach, a tile hides only after 2 of them >= 1 sim-hour apart, for 6 sim-hours, and only from non-household Sims (MopFloor.IsLocationMoppableBySim, via MopUnreachable's hook); household Sims always get EA's answer",
+    "save": "Baseline-SV-Spring",
+    "note": "Forced, no waiting for a natural fire. 'burnhere' burns the floor tile 1.5 m in front of the active Sim (reachable). 'teach' records two synthetic non-household NoDestination failures on it 1.5 sim-hours apart (the result a temporary blocker would give twice) and asks MopFloor.IsLocationMoppableBySim for the active (household) Sim through the live hook: the core must say hidden for an NPC and not for household, and the live answer must stay true. 'push' queues EA's MopBurntTiles on the household; after 90 s 'unburn' reports whether the tile was still burnt (False = mopped) and clears it and the memo. NPC case: offline selftest tools/selftest/burnttilefloor plus the 'hidden npc True' read-back here; a live NPC mop on the tile is not forced (no NPC push step).",
+    "expect": "burnhere 'burnt now True'; teach 'fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True (switch on)'; result household kept 1136 >= 1, errors 1138 = 0; unburn 'was burnt False' (a household Sim mopped the tile the memo hides from NPCs)",
+    "regexCases": {
+      "^burnttilefloor burnhere: burnt \\d+,\\d+ L\\d+ burnt now True$": {
+        "match": [
+          "burnttilefloor burnhere: burnt 31,12 L0 burnt now True"
+        ],
+        "noMatch": [
+          "burnttilefloor burnhere: burnt 31,12 L0 burnt now False",
+          "burnttilefloor burnhere: tile in front is not on the lot"
+        ]
+      },
+      "^burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True \\(switch on\\)$": {
+        "match": [
+          "burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True (switch on)"
+        ],
+        "noMatch": [
+          "burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable False (switch on)",
+          "burnttilefloor teach: fail1 0 fail2 0, hidden npc False, hidden household False, active Sim household True moppable True (switch on)"
+        ]
+      },
+      "^burnttilefloor: withheld npc 1135=\\d+, household kept 1136=[1-9]\\d*, pending 1137=\\d+, errors 1138=0, ": {
+        "match": [
+          "burnttilefloor: withheld npc 1135=0, household kept 1136=4, pending 1137=0, errors 1138=0, learned 1139=0, repeat 1140=0"
+        ],
+        "noMatch": [
+          "burnttilefloor: withheld npc 1135=0, household kept 1136=0, pending 1137=0, errors 1138=0, learned 1139=0, repeat 1140=0",
+          "burnttilefloor: withheld npc 1135=0, household kept 1136=3, pending 1137=0, errors 1138=1, learned 1139=0, repeat 1140=0"
+        ]
+      },
+      "^burnttilefloor unburn: was burnt False$": {
+        "match": [
+          "burnttilefloor unburn: was burnt False"
+        ],
+        "noMatch": [
+          "burnttilefloor unburn: was burnt True",
+          "burnttilefloor unburn: no burnhere tile on this lot"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burnttilefloor": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "burnhere"
+          ]
+        },
+        "note": "burn a reachable tile in front of the active Sim",
+        "mustMatch": "^burnttilefloor burnhere: burnt \\d+,\\d+ L\\d+ burnt now True$",
+        "hollow": "no burnt tile made"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "teach"
+          ]
+        },
+        "note": "two synthetic non-household failures, live household answer",
+        "mustMatch": "^burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True \\(switch on\\)$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "note": "household MopBurntTiles (autonomous, as EA pushes it)",
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "counters 1135-1140",
+        "mustMatch": "^burnttilefloor: withheld npc 1135=\\d+, household kept 1136=[1-9]\\d*, pending 1137=\\d+, errors 1138=0, ",
+        "hollow": "no household answer on the hidden tile"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "unburn"
+          ]
+        },
+        "note": "False = a household Sim mopped it; clears tile and memo",
+        "mustMatch": "^burnttilefloor unburn: was burnt False$"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "unburn"
+          ]
+        },
+        "note": "clears the tile if still there"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "burnttilefloor": false
+        },
+        "note": "back to the test default"
       }
     ]
   },
@@ -179066,6 +179197,162 @@
     ]
   },
   {
+    "id": "owreset-hidden-room-hh",
+    "bug": "NRaas Overwatch's route-fail Stuck Check (StuckCheck.OnPostPlan, 10 failed plans from one spot over 30 sim-min) resets the Sim at the failed route's destination: Instantiation.AttemptToPutInSafeLocation(sim, r.GetDestPoint()) -> FindRoutableLocation = FindGoodLocation with no room test. A bartender whose bar-slot route keeps failing can be dropped into the world-builder hidden void next to the bar (docs/552 sec 13). Overwatch has no household filter: household Sims take the same path (docs/552 sec 13, decision 2026-12-03).",
+    "fix": "owresethidden applies to household Sims (bug fix, household allowed); owresethiddenhhx (opt-out, default off) leaves household, selected and unknown-scope Sims to Overwatch landing",
+    "save": "Bridgeport new game with NRaas Overwatch (Eugi's, Bridgeport Sports Zone)",
+    "note": "needs 2 human teen+ household Sims in the world (the second reset picks another Sim): steps 1-2 choose one (picker_play min_humans 2). A menu-start Bridgeport new game is in live mode with no active household (review-fixes-1203 run 2026-12-03: active_household null, both owreset arms 'N/A (no hidden room with an FGL spot)', owresult 'N/A (no owreset Sim)'). Off arm not repeated here (owreset-hidden-room covers it)",
+    "expect": "hhx off: owresult FIXED for the household Sim with [5140] +1 and [5124]/[5125]/[5126] +0; hhx on: owresult BROKEN (Overwatch own landing kept, opt-out works), [5140]/[5124] +0.",
+    "steps": [
+      {
+        "cmd": "enter_play_flow",
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "new game: no household yet; open the family picker"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {
+          "min_humans": 2
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "play a family with 2+ human teen+ Sims: owreset hh picks one per arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owresethidden": true,
+          "owresethiddenhhx": false
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owreset hh"
+          ]
+        },
+        "note": "Overwatch ResetTask.Perform on an active-household Sim with a hidden-room destination; owresult 6 s later",
+        "mustMatch": "^hiddensafespot owreset: .* \\(household\\) now room .*; Overwatch ResetTask queued",
+        "hollow": "no household Sim or no hidden room with an FGL spot",
+        "waitS": 6
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owresult"
+          ]
+        },
+        "mustMatch": "; FIXED \\(the Sim stands outside the hidden room\\); counters 5124-5127: \\d+ \\d+ \\d+ \\d+ \\(\\+0 \\+0 \\+0 \\+\\d+\\), 5140 prevented \\d+ \\(\\+[1-9]\\d*\\)",
+        "hollow": "hhx off: the household Sim was not moved out by owresethidden ([5140] +0) or the reset never ran"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owresethiddenhhx": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owreset hh"
+          ]
+        },
+        "note": "same with the opt-out on",
+        "mustMatch": "^hiddensafespot owreset: .* \\(household\\) now room .*; Overwatch ResetTask queued",
+        "hollow": "no second household Sim or no hidden room with an FGL spot",
+        "waitS": 6
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenSafeSpotCheck",
+          "args": [
+            "owresult"
+          ]
+        },
+        "mustMatch": "; BROKEN \\(Overwatch's reset left the Sim in a hidden or closed room\\); counters 5124-5127: \\d+ \\d+ \\d+ \\d+ \\(\\+0 \\+\\d+ \\+\\d+ \\+\\d+\\), 5140 prevented \\d+ \\(\\+0\\)",
+        "hollow": "hhx on: Overwatch's own landing should stay (opt-out), but the Sim was moved or the reset never ran"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owresethiddenhhx": false
+        }
+      }
+    ],
+    "regexCases": {
+      "^hiddensafespot owreset: .* \\(household\\) now room .*; Overwatch ResetTask queued": {
+        "match": [
+          "hiddensafespot owreset: Ann Kerr (household) now room 3 on Kerr Loft; Overwatch ResetTask queued with its failed-route destination in hidden room 7 on Eugi's @12.5,40.1; owresethidden on, owresethiddenhhx off; read owresult after 1+ sim-minute"
+        ],
+        "noMatch": [
+          "hiddensafespot owreset: N/A (no hidden room with an FGL spot), owresethidden on, owresethiddenhhx off",
+          "hiddensafespot owreset: no adult household Sim, owresethidden on, owresethiddenhhx off",
+          "hiddensafespot owreset: Bob Bar (npc) now room 0 on Eugi's; Overwatch ResetTask queued with its failed-route destination in hidden room 7 on Eugi's @1,2; owresethidden on, owresethiddenhhx off; read owresult after 1+ sim-minute"
+        ]
+      },
+      "; FIXED \\(the Sim stands outside the hidden room\\); counters 5124-5127: \\d+ \\d+ \\d+ \\d+ \\(\\+0 \\+0 \\+0 \\+\\d+\\), 5140 prevented \\d+ \\(\\+[1-9]\\d*\\)": {
+        "match": [
+          "hiddensafespot owresult: Ann Kerr lot Eugi's room 0 hidden=False bad=False doing nothing; owresethidden on; FIXED (the Sim stands outside the hidden room); counters 5124-5127: 0 0 0 2 (+0 +0 +0 +1), 5140 prevented 1 (+1), 5141 0"
+        ],
+        "noMatch": [
+          "hiddensafespot owresult: N/A (no owreset Sim)",
+          "hiddensafespot owresult: Ann Kerr lot Eugi's room 0 hidden=False bad=False doing nothing; owresethidden on; FIXED (the Sim stands outside the hidden room); counters 5124-5127: 0 0 0 0 (+0 +0 +0 +0), 5140 prevented 0 (+0), 5141 0",
+          "hiddensafespot owresult: Ann Kerr lot Eugi's room 7 (the target hidden room) hidden=True bad=True doing nothing; owresethidden on; BROKEN (Overwatch's reset left the Sim in a hidden or closed room); counters 5124-5127: 0 0 0 0 (+0 +0 +0 +0), 5140 prevented 0 (+0), 5141 0"
+        ]
+      },
+      "; BROKEN \\(Overwatch's reset left the Sim in a hidden or closed room\\); counters 5124-5127: \\d+ \\d+ \\d+ \\d+ \\(\\+0 \\+\\d+ \\+\\d+ \\+\\d+\\), 5140 prevented \\d+ \\(\\+0\\)": {
+        "match": [
+          "hiddensafespot owresult: Bo Kerr lot Eugi's room 7 (the target hidden room) hidden=True bad=True doing nothing; owresethidden on; BROKEN (Overwatch's reset left the Sim in a hidden or closed room); counters 5124-5127: 0 0 0 2 (+0 +0 +0 +0), 5140 prevented 1 (+0), 5141 0"
+        ],
+        "noMatch": [
+          "hiddensafespot owresult: N/A (no owreset Sim)",
+          "hiddensafespot owresult: Bo Kerr lot Eugi's room 0 hidden=False bad=False doing nothing; owresethidden on; FIXED (the Sim stands outside the hidden room); counters 5124-5127: 0 0 0 2 (+0 +0 +0 +1), 5140 prevented 2 (+1), 5141 0"
+        ]
+      }
+    }
+  },
+  {
     "id": "burnttilefloor-natural",
     "bug": "SV-Spring active lot: 80 burnt tiles on an L2 floor with no route up; autonomy offers Sim+MopBurntTiles again after every failed try. In 4 local SV natural runs without the fix (2026-12-01 to 12-03, release defaults, mopunreachable on) 4690-6030 failed MopBurnt plans per 60 min, all FailedBecauseNoDestinationSpecified, all at one goal tile",
     "fix": "ts3fixes BurntTileFloor.cs, burnttilefloor (default on since 2026-12-03, docs/277 s8): the goal tile of an autonomous MopBurnt whose last plan ends FailedBecauseNoDestinationSpecified is learned unreachable for 7 sim-days and left out of MopBurntTiles",
@@ -179100,6 +179387,36 @@
         "note": "back to the default (on since the PR #837 import 2026-12-03)"
       }
     ]
+  },
+  {
+    "id": "stackguard-forced",
+    "bug": "[Interp] Depth128 doubles ves_exec's C frame (0x4C74 -> 0x99A4 bytes): only ~22 nested native->managed activations fit in the 1 MB sim thread stack (~45 vanilla); one more is a native stack overflow and the process dies (docs/873 §9, docs/data/dalexlol-review-wave2-1203.md \"Depth128: C stack headroom\")",
+    "fix": "ts3native [Interp] StackGuardKB=N (interpdepth.cpp IdExecGuard, 38d8cefb7, default 0): a fresh activation (state+0x140 == -1) with less than C frame + N KB left above the reservation gets EA's own StackOverflowException instead",
+    "save": "any world (pure check)",
+    "note": "ts3agent TEST-ONLY stackguard_repro: every level calls the next through MethodInfo.Invoke (mono_runtime_invoke -> 0xE5A489), so each is a fresh activation; depth 200 is far past the ~22 that fit. The managed code catches the exception (unwrapped from the TargetInvocationException chain), so no ScriptError is expected [inferred: EA writes ScriptError xml only for uncaught task exceptions; confirm in the first run]. Arms are queue jobs (native ini applies at load): ON = ini Interp.Depth128 1 + Interp.StackGuardKB 128 (also in every non-release test job via queue.ts lightIni), scriptErrorsMax 0, logRequire \"^OK   interp stack guard: a fresh activation needs 38 KB C frame [+] 128 KB headroom\" 1, \"^interp depth: stack guard refused an activation, \\d+ KB left above the reservation, \\d+ so far\" 1, \"^OK   interp depth [(]\\[Interp\\] Depth128[)]: 128 frames per activation\" 1 (with regexCases). OFF arm (StackGuardKB 0) = native crash by design: queue.ts has no expected-crash job (expectFail leaves crashed rows as crashes, crashHunt only keeps the queue going), so it is not queued.",
+    "expect": "ON: \"stackguard-repro: refused at depth N of 200\" with N about 20-24, one ts3native \"stack guard refused an activation\" line, the game goes on. OFF: the game dies (native stack overflow) at about the same depth.",
+    "steps": [
+      {
+        "cmd": "stackguard_repro",
+        "args": {
+          "depth": 200
+        },
+        "waitS": 2,
+        "mustMatch": "\"line\":\"stackguard-repro: refused at depth \\d+ of \\d+\"",
+        "hollow": "the guard never refused (cap reached, guard not installed, or another exception)"
+      }
+    ],
+    "regexCases": {
+      "\"line\":\"stackguard-repro: refused at depth \\d+ of \\d+\"": {
+        "match": [
+          "{\"line\":\"stackguard-repro: refused at depth 22 of 200\",\"deepest\":21,\"cap\":200}"
+        ],
+        "noMatch": [
+          "{\"line\":\"stackguard-repro: not refused, reached depth 200 of 200\",\"deepest\":200,\"cap\":200}",
+          "{\"line\":\"stackguard-repro: other exception at depth 21 of 200: NullReferenceException: x\",\"deepest\":21,\"cap\":200}"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-born-sv",
@@ -327687,5 +328004,502 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-reslot-temple",
+    "bug": "docs/370 sec. 217.7: a re-cloud page-in of the Temple of Queen Hatshepsut (Egypt, 0xF5900029188E5620) brings the native-only tomb-door effects 2da18f83:00000001:d1e6729e back with their ids but no slot parent (census=differs, grew=6)",
+    "fix": "ts3fixes kCloudedReslotFx (RcFxSlots at the page-out, RcReslotFx at the page-in)",
+    "save": "menu",
+    "note": "Forced repro (the 12-11 05:00 sweep rerun was hollow: the arrival paged the Temple in as must-load, the sweep never re-clouded it, no D1E6729E effect live). Same born start as clouded-sweep-egypt up to the hold, then: Temple in, tomb_door_lock fires ep1DoorUnlockLock on every tomb-room door (lock restored), recloud:<lot> page-out, recloud-in:<lot> page-in. Community lot, no household: the agent op refuses household, selected-Sim and unknown-scope lots.",
+    "expect": "recloud out lot=0xF5900029188E5620 ... native-only=N>0; recloud fx-reslot lot=0xF5900029188E5620 recorded=N reslotted=N failed=0; recloud in lot=0xF5900029188E5620 census=equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 1: first visit of Egypt from a .world file: every lot loads, cloudedborn writes the skip list (mark) and the adventure keys"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "in Egypt: mark pending until EA's world start is done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markworld"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "markworld"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "markworld world=Egypt marked=yes"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 90
+        },
+        "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markforce"
+          ]
+        },
+        "mustMatch": "cloudedborn: markworld world=Egypt marked=yes",
+        "note": "the vacation first-visit mark must have run: markforce runs the same mark only when the load asked for it and EA's hook never fired it (the line says forced=yes then; the mark-world log line still is required)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: Egypt has no born lots in game 1",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles (born home lots fill)"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 2: Egypt from the skip list: tomb lots and adventure-key lots born"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after the arrival (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; no bare re-cloud here: its lot paged back in and refused the Temple page-out, 0618)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left \\d+$",
+        "note": "no background fill: a fill page-in in flight refuses the Temple page-out (native begin -7); left 0 is valid (Play pages in every NPC home)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0xF5900029188E5620"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 ",
+        "soft": true,
+        "note": "Temple of Queen Hatshepsut in: started 1 when still clouded, started 0 when the arrival already paged it in (must-load: pinned object, the 12-11 05:00 rerun)"
+      },
+      {
+        "cmd": "tomb_door_lock",
+        "args": {
+          "lot": "0xF5900029188E5620"
+        },
+        "until": {
+          "cmd": "tomb_door_lock",
+          "args": {
+            "lot": "0xF5900029188E5620"
+          },
+          "all": [
+            {
+              "path": "summary",
+              "matches": " tomb=[1-9]\\d* locked=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        },
+        "mustMatch": "tomb_door_lock lot=0xF5900029188E5620 doors=[1-9]\\d* tomb=[1-9]\\d* locked=[1-9]",
+        "hollow": "no tomb-room door of the Temple could be locked, so no ep1DoorUnlockLock (D1E6729E) effect was fired",
+        "note": "force the door effect: each tomb-room door goes through Nobody (EA's CommonDoor.OnLockChanged fires ep1DoorUnlockLock = D1E6729E on slot FXJoint_0 0x318A282C) and back to its own lock; the until waits for the lot to be live"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0xF5900029188E5620"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0xF5900029188E5620$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0xF5900029188E5620 objects="
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0xF5900029188E5620: (native begin -7 |route cancel in flight )",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "page-out right after the lock (the one-shot effect is still live): RcFxSlots records each slotted native-only effect (queue logRequire: recloud out ... native-only=[1-9]). 0618 FAIL: a page-in in flight refused it with native begin -7; the re-send retries that and a route cancel, any other refusal fails at maxS"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0xF5900029188E5620"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1 ",
+        "note": "page-in: RcFinish re-slots (recloud fx-reslot) before the fx restore and the census (recloud in ... census=)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) "
+            }
+          ],
+          "hollow": "the Temple re-cloud page-in never finished (RcFinish not run: no recloud fx-reslot / recloud in line)",
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "wait for the page-in to finish: RcFinish drops the lot from the out set (out 0) and counts in-ok or in-differ in the same call that writes recloud fx-reslot and recloud in. r2 0727: pending 0 counts only saved reload lots, so the old wait passed at once with out 1 and the job ended before the page-in"
+      }
+    ],
+    "regexCases": {
+      "tomb_door_lock lot=0xF5900029188E5620 doors=[1-9]\\d* tomb=[1-9]\\d* locked=[1-9]": {
+        "match": [
+          "{\"lot\":\"0xF5900029188E5620\",\"doors\":31,\"tomb_doors\":6,\"skipped\":0,\"summary\":\"tomb_door_lock lot=0xF5900029188E5620 doors=31 tomb=6 locked=6 skipped=0\"}"
+        ],
+        "noMatch": [
+          "{\"lot\":\"0xF5900029188E5620\",\"doors\":31,\"tomb_doors\":0,\"skipped\":0,\"summary\":\"tomb_door_lock lot=0xF5900029188E5620 doors=31 tomb=0 locked=0 skipped=0\"}"
+        ]
+      },
+      "^recloud: begun recloud:0xF5900029188E5620$": {
+        "match": [
+          "recloud: begun recloud:0xF5900029188E5620"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "^cloudedborn: hold left \\d+$": {
+        "match": [
+          "cloudedborn: hold left 0",
+          "cloudedborn: hold left 14"
+        ],
+        "noMatch": [
+          "cloudedborn: hold REFUSED"
+        ]
+      },
+      "^recloud: recloud out lot=0xF5900029188E5620 objects=": {
+        "match": [
+          "recloud: recloud out lot=0xF5900029188E5620 objects=541 census=0xF2E9D6BF same=0 kept=15 native-only=40"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0xF5900029235C4C80 objects=279 census=0xF2E9D6BF same=0 kept=15",
+          "recloud: recloud refused lot=0xF5900029188E5620: native begin -7 (lot untouched)"
+        ]
+      },
+      "^recloud: recloud refused lot=0xF5900029188E5620: (native begin -7 |route cancel in flight )": {
+        "match": [
+          "recloud: recloud refused lot=0xF5900029188E5620: native begin -7 (lot untouched)",
+          "recloud: recloud refused lot=0xF5900029188E5620: route cancel in flight 6 (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0xF5900029188E5620: native begin -3 (lot untouched)",
+          "recloud: recloud refused lot=0x6C11001BA64BDAF0: route cancel in flight 6 (retry)"
+        ]
+      },
+      "^recloud: in asked 1 started 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ]
+      },
+      "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) ": {
+        "match": [
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 in-ok 1 in-differ 0 refused 15 written 4 read 4 pose equal 0 differs 0",
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 in-ok 0 in-differ 1 refused 15 written 4 read 4 pose equal 0 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 1 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 in-ok 0 in-differ 0 refused 15 written 4 read 4 pose equal 0 differs 0",
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 in-ok 0 in-differ 0 refused 15 written 4 read 4 pose equal 0 differs 0"
+        ]
+      }
+    }
   }
 ]

@@ -1881,6 +1881,7 @@ static const wchar_t* ClPageFrom(bool def) { return def ? g_clDefFrom : g_clSrc;
 static void ClImpPageIn(DWORD lot, ClU64 id);  // docs/382 §8 [Clouded] ImposterVeto
 static void ClImpDone(ClU64 id, bool clouded);
 static void ClImpQuit();
+#include "clouded-qtdiag.inl"  // docs/67 §49 [Clouded] QtDiag: quadtree insert counts per page-in (log only)
 // docs/384 §13: prep (checks, open, g_clReq) and end (logs, rc) are shared by the one-call and the sliced page-in
 struct ClPrep {
     DWORD lot, pkg, openUs;
@@ -1940,6 +1941,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     ClImpPageIn(lot, id);  // the veto is lifted before any object loads
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
+    ClQtBegin(id);
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
     g_clBoundN = 0, g_clBoundB = 0;
@@ -1996,6 +1998,7 @@ static int ClFault(const EXCEPTION_POINTERS* x) {
 static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     const int k = ClFind(g_clSet, g_clSetN, id);
     g_clReq = 0;
+    ClQtDone(id);
     CoPageInDone();  // docs/395: apply finished jobs; the summary line after the first 8 page-ins, then every 16th
     if (k < 0) return -1;
     const DWORD lot = ClFindLot(id);
@@ -2472,9 +2475,28 @@ static int ClOpenImpl() {
         plan == 1 ? " world file changed: refill from the current file" : "", ClRel(f));
     return g_clSetN;
 }
+// docs/67 §50 (China 1212: sim esp off its stack in private block 0B110000 right after the world-quit VbFreeDelay flush):
+// where the sim thread's esp is against its TIB stack and the sliced page-in fiber, log only
+static DWORD ClAllocOf(DWORD a) {
+    MEMORY_BASIC_INFORMATION m = {};
+    return a && VirtualQuery((void*)(uintptr_t)a, &m, sizeof m) ? (DWORD)(uintptr_t)m.AllocationBase : 0;
+}
+static void ClQuitEsp(const char* at) {
+    volatile DWORD here = 0;
+    const DWORD sp = (DWORD)(uintptr_t)&here;  // a local's address: this frame's stack, within bytes of esp
+    const NT_TIB* t = (const NT_TIB*)NtCurrentTeb();
+    const DWORD lo = (DWORD)(uintptr_t)t->StackLimit, hi = (DWORD)(uintptr_t)t->StackBase;
+    const ClSlCore& s = g_clSlc;
+    const bool isF = IsThreadAFiber() != FALSE;
+    Log("clouded: quit-esp at=%s tid=%lu sim-tid=%lu esp=%08lX stack=%08lX-%08lX on-stack=%d esp-alloc=%08lX is-fiber=%d cur-fiber=%p main=%p "
+        "page-fiber=%p fiber-top=%08lX fiber-alloc=%08lX live=%d on-fiber=%d in-slice=%d dropped=%lu main-top=%08lX",
+        at, GetCurrentThreadId(), s.tid, sp, lo, hi, sp >= lo && sp < hi ? 1 : 0, ClAllocOf(sp), isF ? 1 : 0, isF ? GetCurrentFiber() : NULL, s.main,
+        s.fiber, s.fiberTop, s.fiberTop ? ClAllocOf(s.fiberTop - 1) : 0, s.live ? 1 : 0, (int)s.onFiber, s.inSlice ? 1 : 0, s.nDropped, s.mainTop);
+}
 static void ClSnapDrop();  // docs/370 §10.3
 static void ClSlQuitCancel();  // clouded-sliced-ops.inl
 static int ClQuitImpl() {
+    ClQuitEsp("clouded-quit");  // docs/67 §50
     CoDrain("world quit");  // docs/395
     CoQuit();
     ClSlQuitCancel();  // docs/384 §16: dropped, not finished (no creates during teardown); always logged (docs/67 §44.2)
@@ -3480,6 +3502,7 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive)  // §65.8; docs/418 §9.1: on wherever clouding is on (deferred save-load lots and born pages need it); no own switch
         g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
     if (g_clLive && g_clCostOn) Log("OK   clouded: page-in cost timers PageInCost=1 (script context slots +8 0x950240 / +0xC 0x94FB60 timed on a vtable copy, EA stopwatch ctx+0x50)");
+    g_clQtWant = g_clLive && GetPrivateProfileIntW(L"Clouded", L"QtDiag", 0, ini) == 1;  // docs/67 §49: default 0, log only; installed last (ClQtApplyLate)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"SlicedPageIn", 0, ini) == 1) ClSlApply(ini);  // docs/384 §13, default 0
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepScriptState", 0, ini))
         g_clBsOn = PatchCalls("clouded: born script state (KeepScriptState=1, queue call 0x9503F3 -> 0x94FCE0)", kClBsSites, 1) ? 1 : -1;
@@ -3519,6 +3542,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     return g_clLive;
 }
 #else   // retail: no table rows for these addresses
+static void ClQtApplyLate() {}
+static void ClQuitEsp(const char*) {}
 struct Ts3nClouded { LONG version, abi, enabled; void *a, *b, *c; LONG n[8]; };
 extern "C" __declspec(dllexport) Ts3nClouded ts3native_clouded = {1, 1, 0, NULL, NULL, NULL, {}};
 // docs/1008: same exports, always "unknown / off" (callers keep their own behaviour)

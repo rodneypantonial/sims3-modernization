@@ -302,6 +302,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRhImportCache value="True" />
     <kDnpSubjZero value="True" />
     <kOwResetHidden value="True" />
+    <kOwResetHiddenHhExempt value="False" />
     <kSeatClash value="True" />
     <kSeatClashHh value="True" />
     <kSeatClashLog value="False" />
@@ -354,6 +355,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCatchUpCost value="True" />
     <kCloudedCatchUpFrameUs value="2000" />
     <kCloudedGenericCatchUp value="True" />
+    <kCloudedGenericProducers value="False" />
+    <kCloudedGenericDecay value="False" />
+    <kCloudedGenericProcesses value="False" />
     <kCloudedStoneCleanup value="True" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
@@ -1367,6 +1371,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCrowdPortWait value="1" />
     <kRhExitShare value="True" />
     <kRhExitShareHh value="False" />
+    <kRhExitShareClear value="True" />
     <kRhExitGap value="1" />
     <kTreasureSpawnInvDup value="True" />
     <kRouteFailProbe value="True" />

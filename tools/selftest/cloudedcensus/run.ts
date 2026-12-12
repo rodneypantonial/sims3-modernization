@@ -943,6 +943,18 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedCatchUp.cs', '+ " fires=" + fires + CeState(lot);'],
     ['mods/ts3fixes/src/CloudedCatchUpCoop.cs', 'const int kCeBatches = 6498, kCeCoops = 6499, kCeExempt = 6500;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (owner == null || owner is Sim) { cache.Put(e.Key, t, null); continue; }'],
+    // docs/403 §4.8 G1-G3: one default-off switch per family, wired through CxItemOn, calls counted per family
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedGenericProducers = false;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedGenericProducers value="False" />'],
+    ['mods/ts3fixes/src/GenericCatchUp.cs', "case 'R': return Instantiator.kCloudedGenericProducers;"],
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedGenericDecay = false;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedGenericDecay value="False" />'],
+    ['mods/ts3fixes/src/GenericCatchUp.cs', "case 'D': return Instantiator.kCloudedGenericDecay;"],
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedGenericProcesses = false;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedGenericProcesses value="False" />'],
+    ['mods/ts3fixes/src/GenericCatchUp.cs', "case 'T': return Instantiator.kCloudedGenericProcesses;"],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'default: return GcFamilyOn(CloudedCore.GenericFamily(item));'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'GcCount(a.Name);'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpPlausible = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFireDamp = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpStaleOnce = true;'],
@@ -971,7 +983,11 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   // a switch whose case is missing would silently stay on the once-fire: every item row needs its case
   const core = rd('mods/ts3fixes/src/CloudedCore.cs');
   const items = [...core.matchAll(/new (?:string|object)\[\] \{ "([a-z]+)", (?:[0-9]+, )?"[A-Z]/g)].map(m => m[1]);
-  for (const it of items) if (!cu.includes(`case "${it}": return Instantiator.kCloudedCatchUp`)) { console.log(`FAIL catch-up item ${it} has no switch case`); process.exit(1); }
+  // docs/403 §4.8: a generic family row is switched by its family (GenericFamily case + GcFamilyOn case for that family)
+  const gfam = core.slice(core.indexOf('public static char GenericFamily('), core.indexOf('default:', core.indexOf('public static char GenericFamily(')));
+  const gcu = rd('mods/ts3fixes/src/GenericCatchUp.cs');
+  const famOf = (it: string) => { const m = gfam.match(new RegExp(`case "${it}":[^\n]*return '([RDT])'`)); return m ? m[1] : null; };
+  for (const it of items) if (!cu.includes(`case "${it}": return Instantiator.kCloudedCatchUp`) && !(famOf(it) && gcu.includes(`case '${famOf(it)}': return Instantiator.kCloudedGeneric`))) { console.log(`FAIL catch-up item ${it} has no switch case`); process.exit(1); }
   if (items.length < 1) { console.log('FAIL catch-up items: table not found'); process.exit(1); }
   // §54.7: the fire damp runs after the household / unknown-scope exits and before the replay (no fire alarm once-fires)
   const iHh = cu.indexOf('" household";'), iDamp = cu.indexOf('? CxFireDamp(lot) : 0;'), iRun = cu.indexOf('CloudedCore.CatchUpBegin(job.St, snap);');

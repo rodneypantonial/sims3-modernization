@@ -291,11 +291,32 @@ static class CloudedCensusTest
         Check(RunFake(live, 2.2, 2000, sh, out capped, order) == 2, "end: a tank 2.2 h away gets 2 dirt steps (half the elapsed periods)");
         // docs/403 §1b producer (coop eggs, generic per-family catch-up): batches = min(storage cap 5, whole intervals elapsed), undamped
         Check(CloudedCore.CatchUpItem("ChickenCoopClassic.AddEggs") == "coopeggs" && CloudedCore.EndSteps("ChickenCoopClassic.AddEggs") == 5
-            && CloudedCore.CatchUpItem("ChickenCoopClassic.OnEggGoesPutrid") == null && CloudedCore.CatchUpItem("ChickenCoopClassic.RemoveChicks") == null, "producer: coop AddEggs only, cap 5");
+            && CloudedCore.CatchUpItem("ChickenCoopClassic.OnEggGoesPutrid") == null && CloudedCore.CatchUpItem("ChickenCoopClassic.RemoveChicks") == "coopchicks", "producer: coop AddEggs only, cap 5 (RemoveChicks = G3 row coopchicks)");
         Check(CloudedCore.IsProducer("ChickenCoopClassic.AddEggs") && !CloudedCore.IsProducer("FishTank.OnIncreaseDirtiness") && !CloudedCore.IsProducer("coopeggs") && !CloudedCore.IsProducer(null), "producer: only producer rows");
         Check(CloudedCore.ProducerCount(48, 24, 5) == 2 && CloudedCore.ProducerCount(23.9, 24, 5) == 0 && CloudedCore.ProducerCount(24, 24, 5) == 1 && CloudedCore.ProducerCount(1000, 24, 5) == 5
             && CloudedCore.ProducerCount(100, 0, 5) == 0 && CloudedCore.ProducerCount(100, -24, 5) == 0 && CloudedCore.ProducerCount(100, 24, 0) == 0 && CloudedCore.ProducerCount(-5, 24, 5) == 0
             && CloudedCore.ProducerCount(120, 24, 5) == 5 && CloudedCore.ProducerCount(119.9, 24, 5) == 4, "producer: whole intervals, clamped to the cap, nothing for bad input");
+        // docs/403 §4.8 G1 producers: rows, caps and family; the coop and fish tank keep their own switches (not generic rows)
+        Check(CloudedCore.EndSteps("JunkPile.RollForFillUp") == 4 && CloudedCore.EndSteps("PvZSunFlower.SpawnSun") == 3 && CloudedCore.EndSteps("Tiberium.TryGrowth") == 1
+            && CloudedCore.IsProducer("JunkPile.RollForFillUp") && CloudedCore.IsProducer("PvZSunFlower.SpawnSun") && CloudedCore.IsProducer("Tiberium.TryGrowth"), "G1: producer rows and caps");
+        Check(CloudedCore.GenericFamily("junkpile") == 'R' && CloudedCore.GenericFamily("sunflower") == 'R' && CloudedCore.GenericFamily("tiberium") == 'R'
+            && CloudedCore.GenericFamily("coopeggs") == 0 && CloudedCore.GenericFamily("fishtankdirt") == 0 && CloudedCore.GenericFamily(null) == 0, "G1: family R only for generic rows");
+        // docs/403 §4.8 G2 decay: damped end rows (not producers), family D; the coop's putrid egg (buff + notice on a Sim holding it) stays out
+        Check(CloudedCore.EndSteps("MinorPetTerrarium.OnIncreaseDirtiness") == 4 && CloudedCore.EndSteps("ChocolateFountain.OnSpoiled") == 1 && CloudedCore.EndSteps("IceCreamMaker.IncSpoiledCallback") == 1
+            && CloudedCore.EndSteps("VomitPile.BecomeExtraDisgustingAlarmCallback") == 1 && CloudedCore.EndSteps("CrystalPlant.ReduceChargeCallback") == 1
+            && !CloudedCore.IsProducer("MinorPetTerrarium.OnIncreaseDirtiness") && !CloudedCore.IsProducer("ChocolateFountain.OnSpoiled"), "G2: decay rows, steps, damped (not producers)");
+        Check(CloudedCore.GenericFamily("terrariumdirt") == 'D' && CloudedCore.GenericFamily("crystalcharge") == 'D' && CloudedCore.GenericFamily("vomitstink") == 'D'
+            && CloudedCore.CatchUpItem("ChickenCoopClassic.OnEggGoesPutrid") == null, "G2: family D, putrid egg out");
+        Check(CloudedCore.EndFires(0, 1, 2.2, 4) == 1 && CloudedCore.EndFires(0, 1, 100, 4) == 4 && CloudedCore.EndFires(0, 0, 100, 1) == 1 && CloudedCore.EndFires(5, 1, 4, 4) == 0, "G2: damped end fires (half the periods, cap, one-shot 1, not due 0)");
+        // docs/403 §4.8 G3 processes: one-shot finish rows, family T; Sim-acting, cooking, hatching and destroying callbacks stay out
+        Check(CloudedCore.EndSteps("Clothesline.ClothesAreDryCallback") == 1 && CloudedCore.EndSteps("Dishwasher.DishwasherFinishedCallback") == 1
+            && CloudedCore.EndSteps("ClothingPileDry.OnAgeUp") == 1 && CloudedCore.EndSteps("ChickenCoopClassic.RemoveChicks") == 1
+            && CloudedCore.GenericFamily("clothesline") == 'T' && CloudedCore.GenericFamily("coopchicks") == 'T' && !CloudedCore.IsProducer("ChickenCoopClassic.RemoveChicks"), "G3: process rows, family T");
+        foreach (string k in new string[] { "Dryer.DryerFinishedCallback", "Microwave.MicrowaveDoneCooking_TimerCallback", "MagicGnome.AgeUpGnome", "DeepFryerVegas.CookingProcessFinished",
+            "IceCreamMaker.IceCreamMadeCallback", "MagicCauldronRegency.PotionCallback", "WishingWell.PotionCallback", "BabyDragon.HatchCallback", "BabyDragon.SleepCallback" })
+            Check(CloudedCore.CatchUpItem(k) == null, "G3: left out " + k);
+        // not producers [verified bodies]: CowPlant.OnMilkAlarm is the milk-gone expiry (owner never), TreasurePedestal runs on the global alarm manager
+        Check(CloudedCore.CatchUpItem("CowPlant.OnMilkAlarm") == null && CloudedCore.CatchUpItem("TreasurePedestal.SpawnObjectCallback") == null, "G1: cow plant milk and treasure pedestal stay out");
         for (double e = -10; e < 5000; e += 0.37)
         {
             int pc = CloudedCore.ProducerCount(e, 24, 5);

@@ -26,7 +26,7 @@ export const RC_ON: Ini = {
 export const RC_TUNABLES = ['kJobYield', 'kMiniHomeLot', 'kWatchdogAsync', 'kBookHand', 'kErrorTrapSims', 'kErrorTrapLookup', 'kErrorTrapCtl', 'kCelebrityDeadSim',
   'kGhostReactDeadSim', 'kDreamNodeDeadSim', 'kOverwatchDeadSim', 'kOutfitWaitSaved'];
 // §2 decide-later (D1-D8) and HouseholdToo: master default stays; the save-data tunables stay off (save matrix first)
-export const EXCLUDED = new Set(['EqualsFast.Enabled', 'EqualsFast.SmallEnums', 'GC.IdleGate', 'MonoJit.YRows', 'Startup.DxDiagCache', 'Experimental.HouseholdToo']);
+export const EXCLUDED = new Set(['EqualsFast.Enabled', 'EqualsFast.SmallEnums', 'GC.IdleGate', 'MonoJit.YRows', 'Experimental.HouseholdToo']);
 
 export function overlay(repo: Ini, want: Ini): Record<string, string> {
   const out: Record<string, string> = {};

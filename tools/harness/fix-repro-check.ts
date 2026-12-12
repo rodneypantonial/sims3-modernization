@@ -131,6 +131,7 @@ export const EXEMPT: Record<string, string> = {
   ladderkeephh: 'household gate of ladderkeep (docs/992), same rule and selftest',
   spiralkeep: 'docs/992: ladderkeep for spiral stairs, same code path; 1 of 36 spiral uses in the logs; not yet run in game; rule LadderKeepCore in tools/selftest/ladderkeep',
   spiralkeephh: 'household gate of spiralkeep (docs/992), same rule and selftest',
+  rhexitshareclear: 'world-load cleanup of rhexitshare grant times (review 2026-12-03, RhExitShare.cs RhExitShareWorldLoad); no in-game trigger short of a world switch; ON by Rodney 12-03, read back on every review-fixes-1203 job; rule in tools/selftest/rhexitshare',
   spotwaitattr: DIAG + ' (log and counters only, docs/641: slow lot-edge check waits split frame-bound / job-bound; read in natural play with ufplansplit)',
   gohomespot2: 'docs/802 (Dalexlol PR 481): second SafeSpot search for the GoHome shortcut, judged by his Sunset Valley and Bridgeport GoHome runs gm4 vs gm6; no forced repro',
   seatsnaphh: 'household snap gate of seatsnap (docs/686 §47): pure rule DoorSeatCore.HhSnapOk with the four visibility combinations in tools/selftest/doorseat; the forced seat repro doorseat-force is exempt above',

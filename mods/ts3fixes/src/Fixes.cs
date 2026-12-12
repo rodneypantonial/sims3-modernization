@@ -143,7 +143,7 @@ namespace Ts3Fixes
             ApplySocialReceiveFail();  // docs/546 §9, on
             ApplyPetFirePlan();  // docs/546 §10, off by default
             ApplySplashRoof();  // docs/546 §16, off by default (NPCs only)
-            ApplyBurntTileFloor();  // docs/277 §4.1, ON by default since 2026-12-03 (EA bug fix, all Sims: outcome as vanilla)
+            // burnttilefloor (docs/277 8.5) rides ApplyMopUnreachable's MopFloor.IsLocationMoppableBySim hook (BtWithhold)
             ApplyShuffleboardBcast();  // docs/546 §17, off by default (leak; exact for every Sim)
             ApplyCookClickListener();  // docs/546 §17, off by default (leak; exact for every Sim)
             ApplyVipRoomRefresh();  // docs/555 §3, off by default (EA throw; exact for every Sim)
@@ -2493,6 +2493,8 @@ namespace Ts3Fixes
                 case "disposespread": return Instantiator.kDisposeSpread;
                 case "overwatchstucknotice": return Instantiator.kOverwatchStuckNoticeSummary;
                 case "owresethidden": return Instantiator.kOwResetHidden;  // OverwatchNotice.cs (docs/552 sec 13), off
+                case "owresethiddenhhx": return Instantiator.kOwResetHiddenHhExempt;  // OverwatchNotice.cs (review 2026-12-03): household, selected and unknown-scope Sims exempt from owresethidden, off
+                case "rhexitshareclear": return Instantiator.kRhExitShareClear;  // RhExitShare.cs (review 2026-12-03): grant times cleared at world load, ON
                 case "preplancb": return Instantiator.kPrePlanCallback;
                 case "stuckcheckcap": return Instantiator.kStuckCheckCap;
                 case "owprobeplans": return Instantiator.kOverwatchIgnoreStuckProbes;

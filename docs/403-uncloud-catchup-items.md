@@ -228,3 +228,38 @@ Classification, log and counters only; **G0 applies nothing to the game.**
 - Per-object exceptions are caught.
 - `sGcKind` grows with the number of distinct object types, which is bounded.
 - The counter slots are inside `kCounterSlots` 7000.
+
+### 4.8 G1-G3 built (2026-12-12, `feature/generic-catchup-1212` off `merge/integration-1212` bd5323e43; NOT RUN; ledger §846)
+
+Each family is a set of rows in the existing replay tables (`CloudedCore.kProducerItems` for R, `kEndStateItems` for D and T), so the
+calls go through EA's own callback inside `CxRun`'s replay: after the household / unknown-scope exits and `CxFireDamp`, with the
+per-lot cap, the slicing and the once-clamp loop as they are. `CloudedCore.GenericFamily(item)` names the family of a row,
+`CxItemOn` asks `GcFamilyOn(family)` for its switch. Off = `CxAllowed` returns null for the row = today's GC-9 once-fire path
+(and `GcOnceSkip` for `never` owners), unchanged. `GcApply` (G0 hook) stays 0: it runs in `GcClassify`, before the exits.
+Calls per family: counters 9248 R, 9249 D, 9250 T (`fixes-9248`); each call is also in the `mechanisms=` list of the
+`clouded-catchup:` line under its callback key. Coop eggs (§1b) and fish tank dirt (§1) keep their own switches and rows.
+
+| family | switch (default) | rows (item, cap, key) [verified bodies, Steam 1.67 decompile] | left out [verified] |
+|---|---|---|---|
+| R producers (G1) | `kCloudedGenericProducers` (off) | `junkpile` 4 `JunkPile.RollForFillUp` (daily 33% refill of an empty pile; a full pile ignores rolls); `sunflower` 3 `PvZSunFlower.SpawnSun` (a sun every 5 h, each sun self-destructs after 19 h); `tiberium` 1 `Tiberium.TryGrowth` (one-shot small -> large) | `CowPlant.OnMilkAlarm`: the milk-gone expiry, not a producer, and its owner is `never` (I-792-3); `TreasurePedestal.SpawnObjectCallback`: on `AlarmManager.Global`, never in a lot's snapshot |
+| D decay (G2) | `kCloudedGenericDecay` (off) | `terrariumdirt` 4 `MinorPetTerrarium.OnIncreaseDirtiness` (repeating, damped half the periods as the fish tank); one-shots, 1 call when due: `chocolatespoil` `ChocolateFountain.OnSpoiled`, `icecreamspoil` `IceCreamMaker.IncSpoiledCallback` (re-arms itself; reads the first lot actor's traits, changes no Sim), `vomitstink` `VomitPile.BecomeExtraDisgustingAlarmCallback` (VFX), `crystalcharge` `CrystalPlant.ReduceChargeCallback` (charge step, clamped at 0) | `ChickenCoopClassic.OnEggGoesPutrid`: replaces the egg and, in a Sim's inventory, gives that Sim Nauseous and a notice |
+| T processes (G3) | `kCloudedGenericProcesses` (off) | one-shots, 1 call when the finish was due: `clothesline` `Clothesline.ClothesAreDryCallback`, `dishwasher` `Dishwasher.DishwasherFinishedCallback`, `clothespile` `ClothingPileDry.OnAgeUp` (one age step; putrid is the last, never removed), `coopchicks` `ChickenCoopClassic.RemoveChicks` (chicks gone, skip count reset) | `Dryer.DryerFinishedCallback` (one-shot task on a state machine that a page-in may not have); `Microwave.MicrowaveDoneCooking_TimerCallback` and `DeepFryerVegas.CookingProcessFinished` (cooking, the fryer arms `FireStart`); `MagicGnome.AgeUpGnome` (the elder step destroys the gnome); `IceCreamMaker.IceCreamMadeCallback` (queues interactions on lot Sims); `MagicCauldronRegency.PotionCallback`, `WishingWell.PotionCallback` (act on the affected Sim); `BabyDragon.*` (owner Sim, yielding state machine) |
+
+Policy notes. A one-shot row fires at most once (`CatchUpStep` loops extra steps only for repeating alarms), so steps 1 on a
+one-shot equals `finish-once`. A row's owner that G0 classifies `never` cannot match: no row type is on the never list.
+Household: CxRun's exits come first; no row's body touches a Sim except `IceCreamMaker.IncSpoiledCallback`, which reads the first
+lot actor's traits [verified]. No row writes our data to a save.
+
+**Pre-mortem (G1-G3).**
+1. A row's callback throws on a paged-in object whose VFX field is null (`Clothesline` stops `mDripFX`): caught in the fire
+   delegate (`Threw`), the alarm is removed as Simulate does; no script error. The run line shows `threw=`.
+2. Sunflower suns: up to 3 calls x (1 or 2) suns placed by `PlaceAtGoodLocation` at page-in; each is a new object on a lot being
+   revealed. Cap 3 bounds it.
+3. Tiberium growth destroys the small crystal (FadeOut destroy) mid-replay: the next snapshot drops its alarms (`Proxy == null`).
+4. A family switch on with `kCloudedCatchUp` off does nothing (CxRun is not reached).
+5. Counters 9248-9250 count calls, also the capped-out ones are not counted (the producer cap returns before the count).
+
+**Queue.** `clouded-generic-g13-1212` (correctness, SV sweep, all three family switches on by tuning override): pass = the
+`clouded-catchup:` line on every page-in, `scriptErrorsMax: 0`, household untouched (the sweep's household check), no `threw=`.
+Dry-run only, NOT RUN, NOT CHAINED. Families fire only where such objects sit on a clouded lot, so 9248-9250 may stay 0 on SV:
+a zero is "not reached", not a FAIL; a forced repro needs a placement op per item (not built).

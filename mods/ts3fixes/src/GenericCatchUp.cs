@@ -51,8 +51,28 @@ namespace Ts3Fixes
             return true;
         }
 
-        // G0: no family applies yet; the later lanes return the calls they made (closed forms: GenericCatchUpCore.Calls / Missed)
+        // G0 hook, stays 0: G1-G3 (docs/403 §4.8) apply per alarm inside the replay (CloudedCore.kProducerItems / kEndStateItems rows,
+        // CxItemOn -> GcFamilyOn), which runs after CxRun's household / unknown-scope exits and CxFireDamp; GcClassify runs before both.
         static int GcApply(int kind, GameObject o, double dtH) { return 0; }
+
+        // docs/403 §4.8: one default-off switch per family (G1 producers, G2 decay, G3 processes); off = the GC-9 once-fire as before
+        static bool GcFamilyOn(char fam)
+        {
+            switch (fam)
+            {
+                case 'R': return Instantiator.kCloudedGenericProducers;
+                case 'D': return Instantiator.kCloudedGenericDecay;
+                case 'T': return Instantiator.kCloudedGenericProcesses;
+                default: return false;
+            }
+        }
+
+        // calls made through a generic family row: 9248 R, 9249 D, 9250 T (docs/registry.md fixes-9248)
+        static void GcCount(string key)
+        {
+            char f = CloudedCore.GenericFamily(CloudedCore.CatchUpItem(key));
+            if (f != 0) PatchCounters()[f == 'R' ? 9248 : f == 'D' ? 9249 : 9250]++;
+        }
 
         static void GcClassify(Lot lot, ulong id, GameObject[] objs, double dtH)
         {

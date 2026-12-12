@@ -182,12 +182,57 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
 static int g_clTestWrites;
 static DWORD __fastcall ClTestWrite(DWORD, DWORD, DWORD, DWORD, DWORD) { return g_clTestWrites++, 1; }
 #include "clouded-carry-test.h"  // TestClCarry (docs/1001)
+// docs/67 §49 QtDiag (tap, windows, own stubs) and §50 quit-esp line: log only, the stubs pass the call through unchanged
+#ifndef TS3A_TABLE
+static DWORD g_qttGot[4];
+static DWORD __cdecl QttTarget(DWORD a, DWORD b, DWORD c) { g_qttGot[0]++, g_qttGot[1] = a, g_qttGot[2] = b, g_qttGot[3] = c; return 0x51; }
+static DWORD WINAPI QttOtherThread(void*) { DWORD slot[4] = {0, 0xAAAA, 0, 0}; ClQtTap(0, slot); return 0; }
+static void TestClQtDiag() {
+    wchar_t dir[MAX_PATH], path[MAX_PATH];
+    GetTempPathW(MAX_PATH, dir), GetTempFileNameW(dir, L"qtt", 0, path);
+    const HANDLE saved = g_log;
+    g_log = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    assert(g_log != INVALID_HANDLE_VALUE);
+    typedef DWORD(__cdecl * Fn)(DWORD, DWORD, DWORD);
+    g_clQtTramp[0] = g_clQtTramp[1] = (void*)QttTarget;
+    const Fn ins = (Fn)ClQtStub0, leaf = (Fn)ClQtStub1;
+    ClQtBegin(7);  // off: no window opens
+    assert(ins(1, 2, 3) == 0x51 && g_qttGot[0] == 1 && g_qttGot[1] == 1 && g_qttGot[2] == 2 && g_qttGot[3] == 3);
+    assert(!g_clQt.lot && !g_clQt.ins);
+    g_clQtOn = true;
+    ClQtBegin(7);
+    ins(0x100, 0, 0), ins(0x100, 0, 0), ins(0x100, 0, 0), ins(0x200, 0, 0), ins(0x100, 0, 0);
+    assert(leaf(4, 5, 6) == 0x51 && g_qttGot[3] == 6);
+    assert(g_clQt.ins == 5 && g_clQt.leaf == 1 && g_clQt.maxSameFp == 3 && g_clQt.sameFp == 1 && g_clQt.la == 4 && g_clQt.lb == 5 && g_clQt.lc == 6);
+    assert(g_clQt.slotLo <= g_clQt.slotHi);
+    const HANDLE th = CreateThread(NULL, 0, QttOtherThread, NULL, 0, NULL);
+    WaitForSingleObject(th, INFINITE), CloseHandle(th);
+    assert(g_clQt.ins == 5);  // the page-in's thread only
+    ClQtDone(8);  // another lot: nothing
+    assert(g_clQt.lot == 7 && !strcmp(g_clQt.phase, "load"));
+    ClQtDone(7);
+    assert(g_clQt.lot == 7 && !strcmp(g_clQt.phase, "post") && !g_clQt.ins && !g_clQt.leaf && !g_clQt.maxSameFp);
+    assert(ClQtIn(0x1000, 0x1000, 0x10) && ClQtIn(0x100F, 0x1000, 0x10) && !ClQtIn(0x1010, 0x1000, 0x10) && !ClQtIn(0xFFF, 0x1000, 0x10) && !ClQtIn(5, 0, 0x10));
+    ClQuitEsp("selftest");
+    char b[2048] = {};
+    DWORD n = 0;
+    SetFilePointer(g_log, 0, NULL, FILE_BEGIN), ReadFile(g_log, b, sizeof b - 1, &n, NULL);
+    CloseHandle(g_log), g_log = saved;
+    const char* e = strstr(b, "qt-diag end lot=0x0000000000000007 phase=load ");
+    assert(e && strstr(e, " ins=5 leaf=1 ") && strstr(e, " same-fp-max=3") && !strstr(e + 1, "qt-diag end"));
+    const char* q = strstr(b, "clouded: quit-esp at=selftest ");
+    assert(q && strstr(q, " on-stack=1 ") && strstr(q, IsThreadAFiber() ? " is-fiber=1 " : " is-fiber=0 "));
+    g_clQtOn = false, g_clQtTramp[0] = g_clQtTramp[1] = NULL, memset((void*)&g_clQt, 0, sizeof g_clQt);
+    printf("clouded QtDiag tap / windows / stubs and quit-esp line ok\n");
+}
+#endif
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
     TestClOffload();  // docs/395 [Clouded] Offload
     TestClCarry();  // docs/1001 [Clouded] CarrySave pure part
     if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)
 #ifndef TS3A_TABLE
+    TestClQtDiag();  // docs/67 §49, §50
     ClLot l[4];
     {  // docs/394 §14 [Clouded] HouseboatVisual: 'h' line round trip, old list readers skip it, damaged lines refused, show rule
         ClHbv h = {}, back[2] = {};

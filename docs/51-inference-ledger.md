@@ -8272,6 +8272,13 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-660-81 | 370 §72 | The served pass buff equals vanilla: EA buffs only `CreatedSim`, and a mini description unpacked by `UnpackSim(false)` has no created Sim, so skipping the unpack for a born statue changes nothing | `CreatedSim` is set by instantiation only | buff present on the holder's Sim after the pass in game 2 equals game 1 (state op lists holders) | - | - | inferred |
 | I-660-82 | 370 §72 | Runtime `AddInteraction` entries are not saved: a statue loaded from a save has its sculpture but no `StatueInteractionProxy` until a pass runs | `CreateStatue` / `BuildStatue` are the only adders; `OnStartup` adds pedestal interactions only | ol-clouded-timestatue reload verify (expects 0 proxies with 0 passes) | - | - | inferred |
 
+## 845. `owresethidden` on household Sims (2026-12-03, docs/552 §13; review wave 2 Q1)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-845-1 | 552 §13 | Overwatch's Stuck Check V2 resets household Sims too, at the failed route's destination, with no room or routability test | NRaas source: StuckCheck.cs OnPostPlan (no household filter) -> ResetTask.Perform(sim, r.GetDestPoint()) -> Instantiation.cs:84-110 SetPosition(FindRoutableLocation(dest)) :65-78 | owreset-hidden-room repro with a household Sim, `owresethidden` off | household Sim lands in the hidden/closed room ([5127] rises) | household Sim never reaches ResetTask | verified (source) for the path; household landing inferred |
+| I-845-2 | 552 §13 | `owresethidden` only moves a landing that `HrSpotBad` rejects, to a spot EA's own reset accepts; good landings are untouched, so it is a bug fix, not a shortcut | read OverwatchNotice.cs `OwResetHiddenBefore` / `OwResetHiddenAfter`; s741 on 3/3 outside, [5124]/[5125]/[5126] 0 | same repro, switch on, household Sim | household Sim outside, [5140] +1, no other counter | Sim moved from a good landing | verified (code) + NPC repro; household run pending |
+
 ## 951. Far call surface: what the forward targets answer today (2026-11-29, docs/900; interface only, not built)
 
 | Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
@@ -10152,6 +10159,25 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-813-2 | 416 §1 | Beyond 370 m of anchors and 390 m of the camera a lot is not paged back by the ring or must-load within 120 s | PreloadCore radii [verified, code] | auto job: no page-in of an auto-out lot within 120 s without a household approach | none | page-in | inferred |
 | I-813-3 | 416 §1b | A 20 m margin inside each band is enough: no refusal outcome changes while a Sim stays inside a band | RcGen band edges [verified, code] | c3 stale-probe | no committed stale lot; walk-stale 6284 only on band crossings | stale lot committed | inferred |
 | I-813-4 | 416 §1b | The sliced walk takes ~0.7 s over ~700 steps at 1 ms | docs/370 §29 | c3 job-max-step-us | under 2 ms per step | 2 ms or more | inferred |
+
+## 844. burnttilefloor design 3 (2026-12-03, docs/277 §8.5; built, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-844-1 | 277 §8.5 | A temporary blocker (a Sim standing at the tile, an object briefly in the way) can make MopBurnt's fallback plan end FailedBecauseNoDestinationSpecified for a reachable burnt tile | the radial goal set is limited to the tile's room and level and checks footprints (docs/277 §8.2); not traced live | burn a reachable tile, stand a Sim or place an object on the goal ring, push MopBurntTiles, read the routefail line | NoDestination on the blocked try, success after the blocker leaves | a blocked try ends another result type or succeeds | inferred |
+| I-844-2 | 277 §8.5 | On the SV Keaton lot all failed MopBurnt plans come from household Sims, so design 3 keeps vanilla's failure count there | §8.4 "the two household Sims make all of them" (off arm) | natural SV hour with design 3: routefail MopBurnt count vs off arm | within noise of off | clearly lower | inferred |
+- I-67-1212-1 [inferred] France 1212 hang: the ~165 s sim stall after `born pagein-native lot=0xB128002996900480 objects=1829` is the quadtree leaf insert (EA `0x666490` = Steam `0x6653A0`, frames +0x86 / +0x36F) recursing on many footprints at one spot (AncientCoinPile piles on that lot). Address map [verified, ts3addr-ea169 pair]; cause [inferred]. Test: `[Clouded] QtDiag=1` rerun, `qt-diag STALL` / `end` lines (leaf-depth-max, calls, same-fp-max), docs/67 §49.
+- I-67-1212-2 [inferred] China 1212 quit crash: the sim esp in private block `0B110000` (off its TIB stack 37940000-37A40000) is a sliced page-in fiber stack (live, dropped or freed) or EA heap reached by a pivot after the savecomplete re-cloud. Test: `sliced-pagein: fiber .. alloc` and `clouded: quit-esp` lines vs the crash's `esp region ... alloc` on the rerun, docs/67 §50.
+
+## 846. Generic object catch-up G1-G3: family rows (2026-12-12, docs/403 §4.8; built, not run)
+
+- [verified, Steam 1.67 decompile] `CowPlant.OnMilkAlarm` is the milk-gone expiry (clears `mHasEaten`), not a producer: the census CSV row `R steps` is wrong. `CowPlant.OnLureAlarm` queues `EatCake` on a Sim entering its broadcaster (the cow plant's eat-a-Sim path); the owner stays `never` (G0 seed).
+- [verified] `TreasurePedestal.SpawnObjectCallback` is on `AlarmManager.Global`, so no lot snapshot sees it; its row would be inert.
+- [verified] `MinorPet` deaths (`KillPet`) run only on the active household's home lot; terrarium dirt never kills a pet.
+- I-846-1 [inferred] `JunkPile`, `PvZSunFlower` and `Tiberium` alarms are on the owner's lot alarm manager (object `AddAlarm*`), so the replay sees them. Check: `mechanisms=` lists `JunkPile.RollForFillUp` on a page-in of a lot with a junk pile, `kCloudedGenericProducers` on.
+- [verified] `ChickenCoopClassic.OnEggGoesPutrid` (Sims3StoreObjects copy) replaces the egg with a horrifying one and, when a Sim holds it, adds Nauseous and a notice: kept out of G2. `CleanableComponent.DirtyInc(IActor)` reads the actor's traits only (IceCreamMaker's dirt step changes no Sim).
+- I-846-2 [inferred] `MagicCauldronRegency.PotionCallback`, `WishingWell.PotionCallback` and `IceCreamMaker.IceCreamMadeCallback` act on Sims (the affected Sim, every lot actor); today's GC-9 once-fire keeps them out only if `ApReach` flags their Sim member references. Check: `clouded-catchup:` lines with `once:MagicCauldronRegency.PotionCallback` / `once:WishingWell.PotionCallback` / `once:IceCreamMaker.IceCreamMadeCallback` on a sweep (expected none); if seen, put the owners on the G0 never list.
+- [verified] `MagicGnome.AgeUpGnome` at the elder stage creates a memorial and destroys the gnome; `DeepFryerVegas.CookingProcessFinished` arms `FireStart`: both stay out of G3.
 
 ## §843 Re-cloud trigger: live time, cap, distance bound (docs/416 sec. 1c, 6; 2026-12-12)
 

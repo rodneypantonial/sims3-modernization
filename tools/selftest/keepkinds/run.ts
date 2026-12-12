@@ -122,7 +122,12 @@ const special = readFileSync(join(SRC, 'CloudedSpecial.cs'), 'utf8');
 must(/kCloudedNamedWarpTargets = true;/.test(inst) && tuning.includes('<kCloudedNamedWarpTargets value="True" />'), 'kCloudedNamedWarpTargets on with clouding (switch + tuning XML)');
 must(special.includes('static bool CbWarpNarrowOn() { return CbKeepOn() && Instantiator.kCloudedNamedWarpTargets; }'), 'named warp needs kCloudedKeepObjects and its own switch');
 must(special.includes('return CloudedCore.WarpHolds(CbWarpNarrowOn(), warp, warp && CbWarpNamed(g), CbWarpExempt(g.LotCurrent));'), 'named warp hold from WarpHolds with the household gate');
-must(special.includes('static bool CbWarpExempt(Lot lot) { return Household.ActiveHousehold == null || (lot != null && lot.Household == Household.ActiveHousehold); }'), 'household / unknown-scope lot exempt');
+const warpExempt = 'static bool CbWarpExempt(Lot lot) { return Household.ActiveHousehold == null || lot == null || lot.Household == Household.ActiveHousehold; }';
+must(special.includes(warpExempt), 'household / unknown-scope lot exempt (null household, null lot, household lot)');
+// mutants of the predicate (null lot not exempt, no household compare, no null-household clause): the same check must fail on each
+let warpKilled = 0;
+for (const m of [warpExempt.replace('|| lot == null ', '|| (lot != null) '), warpExempt.replace(' || lot.Household == Household.ActiveHousehold', ''), warpExempt.replace('Household.ActiveHousehold == null || ', '')]) { const dead = m !== warpExempt && !special.replace(warpExempt, m).includes(warpExempt); must(dead, 'warp exempt mutant survives: ' + m); if (dead) warpKilled++; }
+console.log('warp exempt mutations killed ' + warpKilled + '/3');
 must(special.includes('bool warp = CbWarpHolds(g);') && special.includes('CbWarpLines();'), 'mark hold and keepkind lines use the narrowed rule');
 
 if (process.argv.includes('--self-check')) must(mutants.length >= 3, 'self-check: mutants listed');

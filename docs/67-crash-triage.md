@@ -1715,3 +1715,36 @@ Trigger for this pass: 14 local logs since 11-24 (11 Bridgeport phase sessions, 
 
 **Verdict.** Host Wine plus libgcc_s at process teardown. Not TS3W, ts3native, DXVK or Apex, and no in-game guard can apply. Nothing to fix. Triage rule: a log whose last exception is `C0000005 ... 0x????804F (info 00000000 FFFFFFFF)` with no earlier non-first-chance fault died for another reason, or was killed. Read the lines before it (§40 for Bridgeport storms).
 
+## 49. France 1212: ~167 s sim-thread stall in the recursive quadtree leaf insert after a big born page-in (EA 1.69.47, detector built, NOT RUN)
+
+Job `ea-identity-keep-1211-1208z-ea` france, build `clouded-1208z-ea169`. Right after `clouded: born pagein-native lot=0xB128002996900480 rc=-21 objects=1829`,
+the managed PostLoad of the paged objects (`StairsPortalComponent.OnLoad < ... < ScriptProxy.PostLoad`) stalled the sim thread ~165 s
+(`play: still waiting` 22 s -> 187 s), heartbeat froze, game killed. The hang capture shows frames `Sims3Launcher+0x266516` / `+0x2667FF`
+repeated: EA `0x666490` = Steam `0x6653A0` leaf insert (ts3addr-ea169 pair), offsets +0x86 / +0x36F [verified: address map]; that the
+leaf insert recurses without end on many objects at one position (AncientCoinPile x many on that lot) is [inferred], see docs/51.
+
+Detector `[Clouded] QtDiag=1` (default 0, log only, `clouded-qtdiag.inl`, installed after every other section): enter taps on
+ApplyInsert `0x665C50` and the leaf insert `0x6653A0`, counted only on the thread that started the page-in. `[SteerRO]` holds both sites
+on these jobs (its W1 / T4 stubs, installed first): QtDiag then taps the W1 stub (`g_qtTap`) and never touches the sites; leaf counts
+stay 0 there (the T4 stub skips its counting path while unarmed). Without SteerRO it detours the free sites with pass-through stubs.
+Windows: `load` (page-in prep .. ClDone) and `post` (ClDone .. next page-in: the managed PostLoad inserts). Lines:
+- `clouded: qt-diag end lot=.. phase=load|post ms ins leaf stack-span same-fp-max` at each window end (stack-span: deepest to
+  shallowest entry slot, recursion depth in bytes);
+- `clouded: qt-diag STALL lot=.. phase in=leaf|apply s eip esp esp-min stack-span per-s ins leaf same-fp fp fp-vt last-leaf-args` from a
+  watcher thread that samples the sim thread once a second (suspend, `GetThreadContext`, resume; nothing else while held) and logs
+  after 5, 10, 20 ... 160 s with eip inside one of the two functions (the France hang never returned to a summary line).
+Next hit tells: deep leaf recursion (depth) vs endless calls at shallow depth vs one footprint inserted again and again (same-fp).
+## 50. China 1212: fatal at world quit, sim esp off its stack in private block 0B110000 after a savecomplete re-cloud of 3 lots (EA 1.69.47, detector built, NOT RUN)
+
+Same job, china. `clouded-savecomplete: ... reclouded=3`, `sliced-pagein: quit cancel none in flight`, then `ea fix: VbFreeDelay flush at
+world quit`; next: sim thread (17864) AV at eip `48BF5C87` (zero bytes, RWX GC heap), `off-stack esp: thread stack 37940000-37A40000, esp
+region base 0B15D000 alloc 0B110000 type 20000`; main thread then calls through an object at `0B15B170` (same block) -> eip `7265646E`
+("nder", text). Same family as §46 (esp off the thread's stack). Suspect [inferred]: the sim thread on a stale or dropped page-in fiber
+stack (SlicedPageIn fiber: `CreateFiberEx` 64 KB / 1 MB, `ConvertThreadToFiberEx` never undone).
+
+Detector (log only, no switch: two lines per world quit, one per fiber creation):
+- `sliced-pagein: fiber <p> stack top <top> alloc <base> (sim tid ..)` the first time a page-in fiber runs: compare `alloc` with the crash's
+  `esp region ... alloc`;
+- `clouded: quit-esp at=clouded-quit|after-vbflush tid sim-tid esp stack=lo-hi on-stack esp-alloc is-fiber cur-fiber main page-fiber
+  fiber-top fiber-alloc live on-fiber in-slice dropped main-top` at ClQuitImpl entry and right after the world-quit VbFreeDelay flush (the
+  crash's last line). The rerun job sets `[CrashForensics] Enabled=1`.

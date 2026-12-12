@@ -9485,6 +9485,21 @@ with `KeepObjects=1` and the 0xC71067 keep gate patched). ic version 12, new cal
 - **Queue.** `ea-pins-keep-egypt-rerun1-1211` repinned to that package, requires the `kCloudedReslotFx` settings line (not armed).
   Expect on the Temple: `recloud fx-reslot ... reslotted=6` (or no line when the doors had no effect up) and `census=equal`.
 - **Merge into `feature/clouded-pins-recloud-1211`.** See PLAN.md entry for the conflict check.
+- **Status 2026-12-11: rerun PASS is hollow, forced repro queued (NOT RUN).** `ea-pins-keep-egypt-rerun1-1211` 05:00 PASSed without
+  reaching the fix: the arrival paged the Temple in (`cloudedborn: special due lot=0xF5900029188E5620 kind=advkey`, `pagein ...
+  why=must-load: pinned object ... census=equal`), so it was not clouded when the sweep listed lots, got no `sweep 0xF5900029188E5620`
+  row, no re-cloud, 0 `d1e6729e` lines, no `recloud fx-reslot` line. What lights the effect [verified, decompiled + hash]:
+  `CommonDoor.OnLockChanged` fires `UnlockingVfxName` = `"ep1DoorUnlockLock"` (FNV32 case-kept = `0xD1E6729E`) on `Slot.FXJoint_0`
+  (`831137836` = `0x318A282C`) when a door with `HasLockedGeostate` (the 3 `*Tomb` door classes) in a tomb room turns locked; a
+  one-shot whose native effect has no script proxy. So the FAIL run had a lock change on those doors shortly before its page-out
+  [inferred: which code locked them then is not read]. Forced repro `clouded-reslot-temple` (repros.json; agent op
+  `tomb_door_lock`, test-only: every tomb-room door with an Anybody/Nobody lock goes through Nobody and back, household / selected-Sim /
+  unknown-scope lots refused): born start as `clouded-sweep-egypt` up to the hold, `recloud-in:<Temple>`, `tomb_door_lock`,
+  `recloud:<Temple>`, `recloud-in:<Temple>`. Queue `ea-reslot-temple-1211` (fold asi/ini, ts3fixes + agent
+  `clouded-egypt-fx-1211-ea169`) requires `recloud out ... native-only=[1-9]`, `recloud fx-reslot lot=0xF5900029188E5620
+  recorded=[1-9] reslotted=[1-9]`, `recloud in ... census=equal`; forbids `census=differs` and `fx-reslot ... failed=[1-9]`. No op
+  counts slotted native-only effects directly: the page-out `native-only=` count stands in. Risk: a one-shot that ends before the
+  page-out leaves nothing recorded (honest FAIL on the missing fx-reslot line, not hollow).
 
 ### 217.7 Empty-port gangway re-cloud: an empty port is no houseboat unit, and only a boat heading there blocks it (2026-12-11, `bugfix/ip-gangway-repro-1211`, built, selftest ok, NOT RUN)
 

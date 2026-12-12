@@ -22,7 +22,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004A850F, 0x004A845F},
     {0x004A8F70, 0x004A8EC0},
     {0x004AA1B0, 0x004AA080},
-    {0x004AFD20, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x004AFD20, 0x004AFAA0},  // ea-addr-rows-1212: docs/51 §993
     {0x004AFFC0, 0x004AFD40},
     {0x004B009E, 0x004AFE1E},
     {0x004B1AE0, 0x004B1950},
@@ -32,11 +32,11 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004B2EA4, 0x004B2D14},
     {0x004B2EC0, 0x004B2D30},
     {0x004D9AD0, 0x004D9A80},
-    {0x004DAE40, 0x00000000},
-    {0x004DAED1, 0x00000000},
-    {0x004DAF06, 0x00000000},
-    {0x004DAF22, 0x00000000},
-    {0x004DDAB0, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
+    {0x004DAE40, 0x004DADF0},
+    {0x004DAED1, 0x004DAE81},
+    {0x004DAF06, 0x004DAEB6},
+    {0x004DAF22, 0x004DAED2},
+    {0x004DDAB0, 0x004DDC10},  // ea-addr-rows-1212: docs/51 §993
     {0x004E16F0, 0x004E18E0},
     {0x004E17B0, 0x004E19A0},
     {0x004E1DF0, 0x004E1FE0},
@@ -99,7 +99,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x005816F2, 0x00580CF2},
     {0x005833C0, 0x005829A0},
     {0x00583D00, 0x005832E0},
-    {0x0058D996, 0x00000000},
+    {0x0058D996, 0x0058CFC6},  // ea-addr-rows-1212: docs/51 §993
     {0x00593590, 0x00593300},
     {0x00593600, 0x00593370},
     {0x0059386B, 0x005935DB},
@@ -281,7 +281,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0063D2F0, 0x0063E8E0},
     {0x0063D7B0, 0x0063EDA0},
     {0x0063D860, 0x0063EE50},
-    {0x0063DCB0, 0x00000000},
+    {0x0063DCB0, 0x0063F2A0},
     {0x0063E340, 0x0063F930},
     {0x0063E708, 0x0063FCF8},
     {0x0063EC40, 0x00640230},
@@ -358,10 +358,10 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00667990, 0x00668E20},
     {0x006679D8, 0x00668E68},
     {0x00668962, 0x00669DC2},
-    {0x00669BE0, 0x00000000},
-    {0x00669C30, 0x00000000},
-    {0x00669CB0, 0x00000000},
-    {0x0066A040, 0x00000000},
+    {0x00669BE0, 0x0066B040},
+    {0x00669C30, 0x0066B090},
+    {0x00669CB0, 0x0066B110},
+    {0x0066A040, 0x0066B4A0},
     {0x0066AC37, 0x0066C097},
     {0x0066B9C0, 0x00000000},
     {0x0066BB50, 0x0066CFB0},
@@ -413,7 +413,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00676627, 0x006779F7},
     {0x0067662E, 0x006779FE},
     {0x0067673F, 0x00677B0F},
-    {0x0067C070, 0x00000000},
+    {0x0067C070, 0x0067D3D0},
     {0x00681820, 0x00682C70},
     {0x006819B0, 0x00682E00},
     {0x00681E00, 0x00683250},
@@ -450,8 +450,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x006DD353, 0x006DE1D3},
     {0x006E4720, 0x006E54E0},
     {0x006E4770, 0x006E5530},
-    {0x006E4920, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
-    {0x006E84B0, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x006E4920, 0x006E56E0},  // ea-addr-rows-1212: docs/51 §993
+    {0x006E84B0, 0x006E9260},  // ea-addr-rows-1212: docs/51 §993
     {0x006EA260, 0x006EB070},
     {0x006EA780, 0x006EB590},
     {0x006EA900, 0x006EB710},
@@ -467,18 +467,18 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x006F3C50, 0x006F4980},
     {0x006F3DC0, 0x006F4AF0},
     {0x006F401B, 0x006F4D4B},
-    {0x006F4840, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
-    {0x006F4860, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x006F4840, 0x006F5570},  // ea-addr-rows-1212: docs/51 §993
+    {0x006F4860, 0x006F5590},  // ea-addr-rows-1212: docs/51 §993
     {0x006F4926, 0x006F5656},
-    {0x006F5B40, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x006F5B40, 0x006F6840},  // ea-addr-rows-1212: docs/51 §993
     {0x006F6B5B, 0x006F785B},
     {0x006F7331, 0x006F8031},
     {0x006F734E, 0x006F804E},
     {0x006F7B5D, 0x006F885D},
     {0x006FA2DB, 0x006FAEFB},
-    {0x006FAA90, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
-    {0x006FDE10, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
-    {0x006FE3B0, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x006FAA90, 0x006FB6C0},  // ea-addr-rows-1212: docs/51 §993
+    {0x006FDE10, 0x006FEA90},  // ea-addr-rows-1212: docs/51 §993
+    {0x006FE3B0, 0x006FF070},  // ea-addr-rows-1212: docs/51 §993
     {0x00703CB0, 0x00704980},
     {0x0070AE20, 0x007262C0},
     {0x00712480, 0x00713170},
@@ -636,7 +636,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00791C00, 0x00792D90},
     {0x007920A0, 0x00793230},
     {0x007929F0, 0x00793B80},
-    {0x00792A55, 0x00000000},
+    {0x00792A55, 0x00793BE5},
     {0x00792CA0, 0x00793E30},
     {0x007935B0, 0x00794740},
     {0x00799780, 0x0079A770},
@@ -658,16 +658,16 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x007D6660, 0x007D65E0},
     {0x007D6710, 0x007D6690},
     {0x007D69B0, 0x007D6930},
-    {0x007D6E40, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
+    {0x007D6E40, 0x007D6DC0},  // ea-addr-rows-1212: docs/51 §993
     {0x007D71C0, 0x007D7140},
     {0x007D7580, 0x007D7500},
     {0x007D76F0, 0x007D7670},
     {0x007D7760, 0x007D76E0},
-    {0x007D7840, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
+    {0x007D7840, 0x007D77C0},  // ea-addr-rows-1212: docs/51 §993
     {0x007D80E0, 0x007D8060},
     {0x007D8240, 0x007D81C0},
     {0x007D8260, 0x007D81E0},
-    {0x007D8290, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
+    {0x007D8290, 0x007D8210},  // ea-addr-rows-1212: docs/51 §993
     {0x007D98C0, 0x007D9840},
     {0x007E2530, 0x007E2360},
     {0x007E7A3D, 0x007E78AD},
@@ -691,7 +691,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0080750D, 0x008067BD},
     {0x00807557, 0x00806807},
     {0x008077A0, 0x00806A50},
-    {0x00807B30, 0x00000000},
+    {0x00807B30, 0x00806DE0},
     {0x00807B70, 0x00806E20},
     {0x0080C300, 0x0080B5B0},
     {0x0080CB40, 0x0080BDF0},
@@ -802,7 +802,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00846E0E, 0x0084582E},
     {0x00847390, 0x00845DB0},
     {0x00847490, 0x00845EB0},
-    {0x00847503, 0x00000000},
+    {0x00847503, 0x00845F23},  // ea-addr-rows-1212: docs/51 §993
     {0x00847697, 0x008460B7},
     {0x00847C57, 0x00846677},
     {0x00849588, 0x00847FA8},
@@ -816,7 +816,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0085B57E, 0x0085A22E},
     {0x0085E88B, 0x0085D53B},
     {0x0085F18F, 0x0085DE3F},
-    {0x0085F5A0, 0x00000000},
+    {0x0085F5A0, 0x0085E250},
     {0x0085F6CB, 0x0085E37B},
     {0x0085F76D, 0x0085E41D},
     {0x0085F7A9, 0x0085E459},
@@ -824,12 +824,12 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0085FE10, 0x0085EAC0},
     {0x0085FE81, 0x0085EB31},
     {0x0085FF30, 0x0085EBE0},
-    {0x0085FFC2, 0x00000000},
+    {0x0085FFC2, 0x0085EC72},
     {0x0085FFE0, 0x0085EC90},
     {0x00862CC0, 0x008618C0},
     {0x00863DC0, 0x00862990},
     {0x00866E90, 0x00865BA0},
-    {0x00869360, 0x00000000},
+    {0x00869360, 0x008680B0},
     {0x00869713, 0x00868463},
     {0x008A65EB, 0x008B331B},
     {0x008A79B0, 0x008A8720},
@@ -933,10 +933,10 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0099C299, 0x00999949},
     {0x009B0530, 0x009ADED0},
     {0x009C1B00, 0x004B3D60},
-    {0x009DC510, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
-    {0x00A44230, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
-    {0x00A44320, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
-    {0x00A443D0, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x009DC510, 0x007E5090},  // ea-addr-rows-1212: docs/51 §993
+    {0x00A44230, 0x00A42F90},  // ea-addr-rows-1212: docs/51 §993
+    {0x00A44320, 0x00A430A0},  // ea-addr-rows-1212: docs/51 §993
+    {0x00A443D0, 0x00A43150},  // ea-addr-rows-1212: docs/51 §993
     {0x00A84D00, 0x00A836F0},
     {0x00A84D2E, 0x00A8371E},
     {0x00A85DF0, 0x00A84820},
@@ -970,7 +970,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00AB1363, 0x00AAFEA3},
     {0x00AB1410, 0x00AAFF50},
     {0x00AB16ED, 0x00AB022D},
-    {0x00AB4A06, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
+    {0x00AB4A06, 0x00AB35D6},  // ea-addr-rows-1212: docs/51 §993
     {0x00AB4BC0, 0x00AB3790},
     {0x00AB4C00, 0x00AB37D0},
     {0x00AB5130, 0x00AB3D00},
@@ -998,43 +998,43 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00ADD2C0, 0x00ADC9D0},
     {0x00ADD860, 0x00ADCF70},
     {0x00AE00A0, 0x00ADF850},
-    {0x00AE3CD0, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x00AE3CD0, 0x00AE32F0},  // ea-addr-rows-1212: docs/51 §993
     {0x00AE6080, 0x00AE5480},
-    {0x00AEA20F, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x00AEA20F, 0x00AE8C3F},  // ea-addr-rows-1212: docs/51 §993
     {0x00B02360, 0x00B009C0},
-    {0x00B0E3C6, 0x00000000},
+    {0x00B0E3C6, 0x00B0C9C6},
     {0x00B11A95, 0x00000000},
     {0x00B11A9C, 0x00000000},
     {0x00B11ABF, 0x00000000},
     {0x00B22B00, 0x00B211E0},
     {0x00B397B5, 0x00B38025},
-    {0x00B3DCF0, 0x00000000},
-    {0x00B3DDC0, 0x00000000},
-    {0x00B3DE50, 0x00000000},
-    {0x00B3ECE0, 0x00000000},
-    {0x00B3F0A0, 0x00000000},
-    {0x00B41120, 0x00000000},
-    {0x00B45B90, 0x00000000},
-    {0x00B46160, 0x00000000},
-    {0x00B4617F, 0x00000000},
-    {0x00B461BE, 0x00000000},
-    {0x00B4620A, 0x00000000},
-    {0x00B46249, 0x00000000},
-    {0x00B462B7, 0x00000000},
-    {0x00B462F6, 0x00000000},
-    {0x00B46322, 0x00000000},
-    {0x00B463F0, 0x00000000},
-    {0x00B4677F, 0x00000000},
-    {0x00B468DD, 0x00000000},
-    {0x00B46B0D, 0x00000000},
-    {0x00B47040, 0x00000000},
-    {0x00B47070, 0x00000000},
-    {0x00B470C0, 0x00000000},
-    {0x00B4756D, 0x00000000},
-    {0x00B47579, 0x00000000},
-    {0x00B47DDF, 0x00000000},
-    {0x00B4821B, 0x00000000},
-    {0x00B499D0, 0x00000000},
+    {0x00B3DCF0, 0x00B3C560},
+    {0x00B3DDC0, 0x00B3C630},
+    {0x00B3DE50, 0x00B3C6C0},
+    {0x00B3ECE0, 0x00B3D550},
+    {0x00B3F0A0, 0x00B3D910},
+    {0x00B41120, 0x00B3F990},
+    {0x00B45B90, 0x00B44400},
+    {0x00B46160, 0x00B449D0},
+    {0x00B4617F, 0x00B449EF},
+    {0x00B461BE, 0x00B44A2E},
+    {0x00B4620A, 0x00B44A7A},
+    {0x00B46249, 0x00B44AB9},
+    {0x00B462B7, 0x00B44B27},
+    {0x00B462F6, 0x00B44B66},
+    {0x00B46322, 0x00B44B92},
+    {0x00B463F0, 0x00B44C60},
+    {0x00B4677F, 0x00B44FEF},
+    {0x00B468DD, 0x00B4514D},
+    {0x00B46B0D, 0x00B4537D},
+    {0x00B47040, 0x00B458B0},
+    {0x00B47070, 0x00B458E0},
+    {0x00B470C0, 0x00B45930},
+    {0x00B4756D, 0x00B45DDD},
+    {0x00B47579, 0x00B45DE9},
+    {0x00B47DDF, 0x00B4664F},
+    {0x00B4821B, 0x00B46A8B},
+    {0x00B499D0, 0x00B48240},
     {0x00B57F20, 0x00B56760},
     {0x00B587D0, 0x00B57010},
     {0x00B587D4, 0x00B57014},
@@ -1113,7 +1113,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C88FD0, 0x00C88790},
     {0x00C8EC50, 0x00C8E4A0},
     {0x00CDBDAC, 0x00CDB4EC},
-    {0x00CF3C70, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x00CF3C70, 0x00D0DF40},  // ea-addr-rows-1212: docs/51 §993
     {0x00D27FA3, 0x00D27D93},
     {0x00D442B0, 0x00D442C0},
     {0x00D4B150, 0x005C5250},
@@ -1174,9 +1174,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D7FB53, 0x00D7FF13},
     {0x00D7FE01, 0x00D801C1},
     {0x00D800FC, 0x00D804BC},
-    {0x00D80449, 0x00000000},
-    {0x00D804E3, 0x00000000},
-    {0x00D8069C, 0x00000000},
+    {0x00D80449, 0x00D80809},  // ea-addr-rows-1212: docs/51 §993
+    {0x00D804E3, 0x00D808A3},  // ea-addr-rows-1212: docs/51 §993
+    {0x00D8069C, 0x00D80A5C},  // ea-addr-rows-1212: docs/51 §993
     {0x00D80D14, 0x00000000},
     {0x00D814B6, 0x00D81876},
     {0x00D81840, 0x00D81C00},
@@ -1186,7 +1186,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D81C73, 0x00D82033},
     {0x00D81FDC, 0x00D8239C},
     {0x00D81FF6, 0x00D823B6},
-    {0x00D82110, 0x00000000},
+    {0x00D82110, 0x00D824D0},
     {0x00D83000, 0x00D83330},
     {0x00D84360, 0x00D846E0},
     {0x00D89930, 0x00D89CB0},
@@ -1194,6 +1194,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D89C60, 0x00D89FE0},
     {0x00D89CD0, 0x00D8A050},
     {0x00D8A8E0, 0x00D8AA40},
+    {0x00D8A956, 0x00D8AAB6},
     {0x00DA4200, 0x00DA4280},
     {0x00DA9790, 0x00DA9810},
     {0x00DB0940, 0x00DB09C0},
@@ -1430,6 +1431,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E5939F, 0x00E593EF},
     {0x00E593B7, 0x00E59407},
     {0x00E593DF, 0x00E5942F},
+    {0x00E59414, 0x00E59464},
     {0x00E596C2, 0x00E59712},
     {0x00E59796, 0x00E597E6},
     {0x00E597BA, 0x00E5980A},
@@ -1440,6 +1442,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E59872, 0x00E598C2},
     {0x00E59880, 0x00E598D0},
     {0x00E59FD0, 0x00E5A020},
+    {0x00E5A489, 0x00E5A4D9},
     {0x00E5A600, 0x00E5A650},
     {0x00E5C8CA, 0x00E5C91A},
     {0x00E5CA90, 0x00E5CAE0},
@@ -1494,7 +1497,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E99A50, 0x00E99AB0},
     {0x00E99B10, 0x00E99B70},
     {0x00E9C3A0, 0x00E9C400},
-    {0x00EA1090, 0x00000000},
+    {0x00EA1090, 0x00EA10D0},  // ea-addr-rows-1212: docs/51 §993
     {0x00EA1E30, 0x00EA1EA0},
     {0x00EA2AD0, 0x00EA2B40},
     {0x00EA3140, 0x00EA31B0},
@@ -1578,9 +1581,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00FECE14, 0x0103835C},
     {0x00FED048, 0x01038590},
     {0x00FEDE48, 0x01039390},
-    {0x00FEE118, 0x00000000},
-    {0x00FEE3C0, 0x00000000},
-    {0x00FF97F8, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x00FEE118, 0x01039660},
+    {0x00FEE3C0, 0x01039908},
+    {0x00FF97F8, 0x01044D20},  // ea-addr-rows-1212: docs/51 §993
     {0x00FFC260, 0x01047768},
     {0x00FFC290, 0x01047798},
     {0x00FFC850, 0x01047D60},
@@ -1622,8 +1625,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x01065268, 0x010AFB50},
     {0x0106528C, 0x010AFB74},
     {0x010652D4, 0x00000000},
-    {0x01068D58, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
-    {0x01068D7C, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x01068D58, 0x010B3648},  // ea-addr-rows-1212: docs/51 §993
+    {0x01068D7C, 0x010B366C},  // ea-addr-rows-1212: docs/51 §993
     {0x0106E8A8, 0x00FF76E8},
     {0x0107396C, 0x01042B58},
     {0x0107A538, 0x010B2D5C},
@@ -1699,7 +1702,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x01162D68, 0x011B8B58},
     {0x01183538, 0x00000000},
     {0x0118353C, 0x00000000},
-    {0x011835D4, 0x00000000},
+    {0x011835D4, 0x011D94B4},
     {0x01192324, 0x011E8204},
     {0x011947E4, 0x011EA6C4},
     {0x01194818, 0x011EA6F8},
@@ -1739,7 +1742,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x011CF430, 0x012294E0},
     {0x011CF448, 0x012294F8},
     {0x011CF490, 0x01229540},
-    {0x011D1860, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x011D1860, 0x0122B910},  // ea-addr-rows-1212: docs/51 §993
     {0x011D3E28, 0x0122DED8},
     {0x011D4068, 0x0122E118},
     {0x011D40C4, 0x0122E174},
@@ -1865,18 +1868,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x01234374, 0x0128E6F4},
 };
 // master fold 2026-11-15 (docs/232 §8): addresses of master code newer than rc1111g, no EA 1.69 row yet (0 = their feature SKIPs on EA)
-// unresolved: 0x004DAE40 no-ea-1.69-address native/ts3native/dirwatch.cpp
-// unresolved: 0x004DAED1 no-ea-1.69-address native/ts3native/dirwatch.cpp
-// unresolved: 0x004DAF06 no-ea-1.69-address native/ts3native/dirwatch.cpp
-// unresolved: 0x004DAF22 no-ea-1.69-address native/ts3native/dirwatch.cpp
 // unresolved: 0x00612640 no-ea-1.69-address native/ts3native/dxdiagcache.cpp ([Startup] DxDiagCache, no decrypted EA exe on hand)
 // unresolved: 0x0061BCE0 no-ea-1.69-address native/ts3native/routespeed.cpp (docs/663)
 // unresolved: 0x00631A60 no-ea-1.69-address native/ts3native/ts3native.cpp:4941
-// unresolved: 0x0063DCB0 no-ea-1.69-address native/ts3native/connro.cpp (docs/670, docs/671)
-// unresolved: 0x00669BE0 no-ea-1.69-address native/ts3native/placero.cpp (docs/670, docs/671)
-// unresolved: 0x00669C30 no-ea-1.69-address native/ts3native/placero.cpp (docs/670, docs/671)
-// unresolved: 0x00669CB0 no-ea-1.69-address native/ts3native/placero.cpp (docs/670, docs/671)
-// unresolved: 0x0066A040 no-ea-1.69-address native/ts3native/placero.cpp (docs/670, docs/671)
 // unresolved: 0x0066B9C0 no-ea-1.69-address native/ts3native/routespeed.cpp (docs/663)
 // unresolved: 0x0066E040 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x0066FD00 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only probe, docs/100 §13)
@@ -1898,7 +1892,6 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x006734A3 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only probe, docs/100 §13)
 // unresolved: 0x006734B9 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only probe, docs/100 §13)
 // unresolved: 0x006734C4 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only probe, docs/100 §13)
-// unresolved: 0x0067C070 no-ea-1.69-address native/ts3native/placero.cpp (docs/670, docs/671)
 // unresolved: 0x0074A830 no-ea-1.69-address native/ts3native/c2diag.cpp:17
 // unresolved: 0x0074FC30 no-ea-1.69-address native/ts3native/c2diag.cpp:17
 // unresolved: 0x00750400 no-ea-1.69-address native/ts3native/c2diag.cpp:17
@@ -1906,44 +1899,11 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00756EAE no-ea-1.69-address native/ts3native/c2diag.cpp:119
 // unresolved: 0x00756FB8 no-ea-1.69-address native/ts3native/c2diag.cpp:119
 // unresolved: 0x007646F8 no-ea-1.69-address native/ts3native/c2diag.cpp:119
-// unresolved: 0x00792A55 no-ea-1.69-address native/ts3native/connro.cpp (docs/670, docs/671)
-// unresolved: 0x00807B30 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
 // unresolved: 0x0082A0B0 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only probe, docs/100 §13)
-// unresolved: 0x0085F5A0 no-ea-1.69-address native/ts3native/epro.cpp (docs/670, docs/671)
-// unresolved: 0x0085FFC2 no-ea-1.69-address native/ts3native/epro.cpp (docs/670, docs/671)
-// unresolved: 0x00869360 (docs/51 I-604-8: EA 0x8680B0 likely, inferred) no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
 // unresolved: 0x00AB70B0 no-ea-1.69-address native/ts3native/eafix.cpp:475
-// unresolved: 0x00B0E3C6 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
 // unresolved: 0x00B11A95 no-ea-1.69-address native/ts3native/wastar.cpp:505
 // unresolved: 0x00B11A9C no-ea-1.69-address native/ts3native/wastar.cpp:505
 // unresolved: 0x00B11ABF no-ea-1.69-address native/ts3native/wastar.cpp:505
-// unresolved: 0x00B3DCF0 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B3DDC0 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B3DE50 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B3ECE0 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B3F0A0 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B41120 no-ea-1.69-address native/ts3native/placero.cpp (docs/670, docs/671)
-// unresolved: 0x00B45B90 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B46160 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B4617F no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B461BE no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B4620A no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B46249 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B462B7 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B462F6 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B46322 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B463F0 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B4677F no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B468DD no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B46B0D no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B47040 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B47070 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B470C0 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B4756D no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B47579 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B47DDF no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B4821B no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
-// unresolved: 0x00B499D0 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/682 §9)
 // unresolved: 0x00B5FAB0 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x00B5FC5B no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x00B5FC60 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
@@ -1953,17 +1913,10 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C68960 no-ea-1.69-address native/ts3native/ts3native.cpp:4940
 // unresolved: 0x00C6BBC0 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x00D748C2 no-ea-1.69-address native/ts3native/taskseam.cpp
-// unresolved: 0x00D80449 no-ea-1.69-address native/ts3native/yieldrefuse.cpp (docs/537 §40.2): teardown caller return address, Steam-only
-// unresolved: 0x00D804E3 no-ea-1.69-address native/ts3native/yieldrefuse.cpp (docs/537 §40.2): teardown caller return address, Steam-only
-// unresolved: 0x00D8069C no-ea-1.69-address native/ts3native/yieldrefuse.cpp (docs/537 §40.2): teardown caller return address, Steam-only
 // unresolved: 0x00D80D14 no-ea-1.69-address native/ts3native/taskseam.cpp
-// unresolved: 0x00D82110 no-ea-1.69-address native/ts3native/stallwatch.cpp:20
 // unresolved: 0x00E535E0 no-ea-1.69-address native/ts3native/yielddiag.cpp (2026-11-19, docs/293 §6: not ported yet)
 // unresolved: 0x00E5404D no-ea-1.69-address native/ts3native/yielddiag.cpp (2026-11-19, docs/293 §6: not ported yet)
 // unresolved: 0x00E6F720 no-ea-1.69-address native/ts3native/taskseam.cpp
-// unresolved: 0x00EA1090 no-ea-1.69-address native/ts3native/taskseam.cpp
-// unresolved: 0x00FEE118 no-ea-1.69-address native/ts3native/placero.cpp (docs/670, docs/671)
-// unresolved: 0x00FEE3C0 no-ea-1.69-address native/ts3native/placero.cpp (docs/670, docs/671)
 // unresolved: 0x00FFE2F0 no-ea-1.69-address native/ts3native/rctrim.cpp:24
 // unresolved: 0x01004148 no-ea-1.69-address native/ts3native/c2diag.cpp:23
 // unresolved: 0x010041C8 no-ea-1.69-address native/ts3native/c2diag.cpp:23
@@ -1973,7 +1926,6 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x010652D4 no-ea-1.69-address native/ts3native/eafix.cpp:475
 // unresolved: 0x01183538 no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x0118353C no-ea-1.69-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
-// unresolved: 0x011835D4 no-ea-1.69-address native/ts3native/fglprof.cpp (docs/670, docs/671)
 // unresolved: 0x009358E0 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x009361D0 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00937F60 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
@@ -1984,4 +1936,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1859;
+constexpr int ts3addr_count = 1862;
