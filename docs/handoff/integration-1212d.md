@@ -1,25 +1,35 @@
-# Handoff: merge/integration-1212d (2026-12-12 evening, sixth agent: far-Sim merge complete, ready to take over)
+# Handoff: merge/integration-1212d (2026-12-13 night, seventh agent: seven more branches in, compiled)
 
-**Code tip: f06dbe4df** (pushed to dev; the only commit after it is this handoff). Nothing is staged, registered or gated. The version line is
-still 348; 0.36.349-int1212d is free.
+**Code tip: 17b2847a5** (pushed to dev; the only commit after it is this handoff). Nothing is packaged for a set, registered or gated.
+The version line is still 348; 0.36.349-int1212d is free, 0.36.350 is taken (save-paged-empty-1212).
 
-## In, in this order
+## Added in this round (after a51a05941)
+| Merge | Branch | Conflicts |
+|---|---|---|
+| c4ce0c53f | merge/integration-1212c e8cb1eca9 | PLAN.md both sides; sites.json per row (stays 490 rows) |
+| 0feab5bec | feature/festival-repro-1212 85929ace7, contains liveness-ratio 2d3f562b2 and liveness-release-gate 5727ddc73 | none |
+| b0488a80d | bugfix/movieset-slot-relink-1213 0b29096bf | PLAN.md both sides |
+| dd43803e5 | bugfix/rhcloud-simson-1213 988d66af9 | none |
+| e6d3666ed | bugfix/fargate-baseline-1213 078c96fa8 | reach-check.ts LOCAL_OPS, union |
+| 17b2847a5 | bugfix/repro-regex-1212d 8721ab254 | none |
+
+## Missing
+- bugfix/save-paged-empty-1212 and bugfix/save-paged-empty-fix2-1212: last, when their agents are done. feature/far-sim-1212d: Lenovo.
+
+## Compile and selftests (code of 17b2847a5)
+- ts3fixes, ts3agent and ts3native compile (build/int1212d, logs probe-out/i1212d/fixes4.log, agent4.log, native4.log); native "selftest ok".
+- Passed: householdexempt (490 rows), cloudedcensus, rhcloud, cloudinggates, frozenpageout, modguard, identitykeep, reach-check, repro-wiring, live-tour, festival-read, liveness-ratio. No `--mutate` run beyond what these run by themselves, no selftest-all, no gate, no queue dry run.
+- `registry.ts check`: 0 problems. Doc numbers, ledger sections, repro ids and build names: no double that a51a05941 did not have.
+
+## Open
+- `node tools/builds.ts --self-check` is red: the three `recloud-trigger-1211` rows have no lineage. They were in a51a05941 already; `builds.ts backfill` is the named fix, not run here.
+- The liveness and festival queues still name `PLACEHOLDER-1212d`; the festival repro needs the opening hour from `ev-smoke` (docs/handoff/festival-repro-1212.md).
+- `farsimring` still has no tunable (see the switch list).
+
+## Merged earlier, in this order
 feature/folds-1212d 7a6f711d7, bugfix/desim-return-1212 ec7dd712c, bugfix/far-tpgate-1212 141f53540, bugfix/far-rebuild-1212 494fda924,
 bugfix/far-search-1212 10b704400, feature/recloud-auto-tests-1212 e129aabb6, feature/far-buff-rule-1212 a93f7ae26 (merge e6ce83d3f),
 feature/event-crowds-1212 6e1c83d9a (merge 5198ed33d), bugfix/npc-party-far-1212 ca4abdfba (merge f300e40bf).
-
-## Missing (trial merge against f06dbe4df: text conflicts only in the files named, the content is not reviewed)
-- merge/integration-1212c: base here is a3c216d4c, its tip was e8cb1eca9 at 21:15 PHT (14 commits ahead) and its gate was still open.
-  Take the final tip. Conflicts: PLAN.md, householdexempt/sites.json.
-- feature/festival-repro-1212 85929ace7, feature/liveness-ratio-1212 2d3f562b2, feature/liveness-release-gate-1212 5727ddc73. Conflict: PLAN.md each.
-sites.json: one row per line, as many rows as the code has sites; keep the rows of both sides, one copy of a row both sides added.
-
-## Compile and selftests (code of f06dbe4df)
-- ts3fixes and ts3agent compile (exit 0, build/int1212d, logs probe-out/i1212d/fixes3.log and agent3.log). ts3native: its selftest printed
-  "selftest ok" on 293a74650; none of the three merges after that touched native code.
-- Passed, once each: unloaddesim, householdexempt, recloudtrigger, farsimsearch, tpgate, directsave, frozenpageout, farsimbuffs, eventcrowd,
-  liveness, farsimring. No `--mutate` run. selftest-all has not been run.
-- The three that failed before were outdated pins, not wrong code; the proof for recloudtrigger is in the commit text of f06dbe4df.
 
 ## Counters
 Map from the code, no slot used twice: 9248-9255 desim return, 9256-9290 far search and who (reserved to 9299), 9300-9307 far rebuild,
@@ -40,7 +50,7 @@ The queue on dev/feature/generic-catchup-1212 still names 9248-9250.
 - Stay off: kFarSimOccult, kUnloadDesimFarBlock, kCloudedHomesKeepOccupied, kCloudedRecloudHomes, kDirectSimSave, kDirectSimItems, farsimshadow.
 
 ## Next
-1. Merge the four missing branches, 3-way, and compile again. 2. Settle farsimring. 3. Version line, packages, registration, full selftest, gate
+1. Merge the two save-paged-empty branches, 3-way, and compile again. 2. Settle farsimring. 3. Version line, packages, registration, full selftest, gate
 ("After that: build agent" below; its package list is older than the switch list here).
 
 ## Reconciled by hand
