@@ -2285,6 +2285,19 @@ The first version (commit 87baa5e7) suspended the threads, copied writable memor
 the region map, memory and contexts; it refused when the thread set changed and only counted unmapped views. 3 rewinds on a
 single-thread toy came back exact. §8 replaces it.
 
+## 62. Toy selftest: the window list of a snapshot was cut short (2026-12-13, branch `merge/integration-1212d`, not run in game)
+
+- **Sign:** `rewind-smoke.ts --self-check` failed once in a full selftest and passed in the run before. The name of the failed check was lost:
+  selftest-all shows the last 15 lines, and the error text did not name it. It names the case and the check now.
+- **Cause [measured]:** `windows()` walked the message-only windows with `FindWindowExA(HWND_MESSAGE, h, ...)`. When another process destroys the window `h`
+  under the walk, the walk ends early and sets no error (44 of 2000 walks under churn). The snapshot then misses the target's own window and the rewind refuses:
+  "other USER objects 4 -> 3 (count only)" or "window handle(s) of the snapshot gone". Two runs of the old exe gave 26 such refusals under load.
+  That the lost failure of the full run had this cause is [inferred]: any case can meet it, and it shows only when other programs make and destroy windows.
+- **Fix:** one `EnumChildWindows` call on the hidden root of the message-only windows (0 of 2000 missed). New case `winwalk`: red before, 10 of 10 after.
+  With eight parallel streams no window refusal is left in 13 rounds.
+- **Left:** one `workerpark` failure in those 13 rounds (a thread caught in NtFreeVirtualMemory after 4 tries), only seen with eight selftests at once. Not changed.
+- The same false refusal could hit a game job; the refusal is the safe answer (cold load). Game jobs use the fix after the rewind exe is built again.
+
 ## 61. A held snapshot never crosses a reload (bugfix/clouded-1208z-harness-1212, 2026-12-12)
 
 [verified in queue.ts + selftest] Reload-after-snapshot makes EA's LoadWorld fail (OnWorldLoadFailed before any born list line; docs/370 §220.3a, on the dev branch). queue.ts now checks every rewind-group member: if its own steps from its group cut (`rwCutOf`, 0 for save jobs) contain a main_menu, load_world, load_save, hard picker_play or travel_* step (`reloadStepAfter`, queue-rewind.ts), the job leaves its group and runs fresh; the dry run prints `<job>: rewind: not grouped: step N <cmd> would reload with a snapshot held`. Groups left without a neighbour are dropped. A group cut that already lies after the reload (identical repros share the deepest cut) is unaffected. Self-check pins plus 3 mutants killed (queue-rewind.ts). Repro: `careers-settle-bp-x2` jobs `bp-x2-rewind-off`, `bp-x2-held-a/b` (rewindAt S1) in clouded-1208z-harness-rerun1-1212. The §43 `filesByName` fix concerned the rewind tool's pinned files, not this; whether it is still needed is open (it is not on this path).

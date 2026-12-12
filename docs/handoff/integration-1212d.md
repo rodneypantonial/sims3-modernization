@@ -1,3 +1,9 @@
+# Handoff: merge/integration-1212d (2026-12-13, stage A, fifth agent)
+
+- rewind-smoke failure: the window list of a rewind snapshot was cut short under load; fixed with a red test first (docs/270 §62).
+- The five archived burnttilefloor-sv-1116 queues: two doc paths in docs/277 corrected; no tool or selftest names the old path.
+- Next: full selftest, quiet window, 17 queue.ts mutants, native selftest, gate. The stamp and the results are in the gate notes, not here.
+
 # Handoff: merge/integration-1212d (2026-12-13, stage A, fourth agent)
 
 - **Selftest fault fixed**: 11 default-off switches of this set were in neither list of tools/harness/sets/proven-fixes.txt; they are in the excluded block now (not yet proven in game).
