@@ -22,3 +22,12 @@ assert.ok(ec.includes('if (!EventCrowdCore.HomePagesIn(home != null, home != nul
   'EcMay leaves out a Sim whose home is out as a vehicle proxy and counts it');
 assert.equal(ec.split('EcMay(').length - 1, 4, 'EcMay: its definition and the three description sources of EcCands');
 console.log('eventcrowd: source pins ok');
+
+// far-review M2 / return-table F3: with farrebuildunseen on, a take without a placeholder is built at the festival spot EcMake
+// wrote, not at its home footpath. The rule itself (known spot, not on a lot that is out = own first): tools/selftest/unloaddesim.
+const t4 = readFileSync(src('FarSimT4.cs'), 'utf8').replace(/\s+/g, ' ');
+const make = ec.slice(ec.indexOf('static Sim EcMake('), ec.indexOf('static void EcPush('));
+assert.ok(make.indexOf('sFt4Pos[id] = spot;') > 0 && make.indexOf('sFt4Pos[id] = spot;') < make.indexOf('Ft4Wake(d, -1);'), 'EcMake writes the festival spot before the wake');
+assert.ok(t4.includes('FrbAt(d, at, Ft4OwnFirst(false, id, at), "far take", out spot)') && !t4.includes('FrbAt(d, at, false, "far take"'), 'the rebuild asks that spot first');
+assert.ok(t4.includes('return UnloadDesimCore.TakeOwnFirst(placeholder, sFt4Pos.ContainsKey(id), sFt4Pos.ContainsKey(id) && CbOut(LotManager.GetLotAtPoint(at)));'), 'own first = known and not on a lot that is out');
+console.log('eventcrowd: festival spot kept by the rebuild');
