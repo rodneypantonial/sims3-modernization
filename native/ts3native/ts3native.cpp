@@ -7444,6 +7444,7 @@ static void Run(HMODULE self) {
 #if defined(TS3A_TABLE) && !defined(TS3A_RETAIL)
         keepLog = ApplyEaDiag(ini) || keepLog;  // docs/234: EA 1.69.47 product/entitlement gate, log only (default off)
 #endif
+        ClQtApplyLate();  // docs/67 §49 [Clouded] QtDiag: last, taps [SteerRO]'s W1 stub or detours free sites only
         ApexStartLate();  // zzApexRadiance.asi loads after us (its lines reach the log only while it stays open)
     }
     Log("done");

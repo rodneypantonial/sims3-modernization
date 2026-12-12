@@ -84,6 +84,9 @@ static DWORD ClSlCall(int kind, const DWORD* a, int n) {
 static void WINAPI ClSlFiberProc(void*) {  // runs one body per start, forever (the fiber is reused; a dropped one is freed, never resumed)
     ClSlCore& s = g_clSlc;
     s.fiberTop = ClStackBase();
+    MEMORY_BASIC_INFORMATION m = {};  // docs/67 §50: names the fiber stack's allocation for an off-stack esp at quit (China 1212)
+    if (VirtualQuery((void*)(uintptr_t)(s.fiberTop - 1), &m, sizeof m))
+        Log("sliced-pagein: fiber %p stack top %08lX alloc %08lX (sim tid %lu)", GetCurrentFiber(), s.fiberTop, (DWORD)(uintptr_t)m.AllocationBase, s.tid);
     for (;;) {
         __try {
             s.body();
