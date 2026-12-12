@@ -59,6 +59,9 @@ const sh = shape(game, ud, ds, sb);
 if (sh.length) { console.log('FAIL shape: ' + sh.join('; ')); process.exit(1); }
 console.log('directsave source shape ok');
 
+// mutant: ["recheck before the write not asked","/DvRecheck\\(\\) \\? write\\(\\)/.test(s)","true"]
+// mutant: ["family inventory not asked","/\\|\\| !fam\\.Contains\\(o\\)\\) continue;/.test(u)","true"]
+// mutant: ["household exemption of the granted note not asked","/DvItemsOn\\(\\) && !IsPlayerDesc\\(d\\) && [^;]*sDvGranted\\[/.test(g)","true"]
 const mutants: [string, 'core' | 'game' | 'ud' | 'ds' | 'sb', string, string][] = [
   ['alarm left behind: clear keeps it', 'core', 'try { remove(id); if (!armed(id)) Ids.Remove(id); }', 'try { Ids.Remove(id); }'],
   ['alarm left behind: failed add', 'core', 'remove(id); Ids.Remove(id); Why[kError]++;', 'Ids.Remove(id); Why[kError]++;'],

@@ -109,3 +109,36 @@ Left:
 4. PLAN.md, docs/index.md, fix ledger: docs/370 §224 and 68f08eb41. Then the full `--timing` selftest and the gate on the final tip.
 
 Job `keepset-recloud-drop-1212` ran in the proof-block worktree today: its result is hollow (point 0), so it proves nothing for the keep-set pair here.
+
+## Fifth agent (2026-12-12, stopped at the context cap). Replaces "Left" above. NOT ready for the gate
+Done:
+- `bugfix/keepset-drop-repro-1212` merged (3e253dfa3), no rebuild. Smoke dry run repeated with the new repros: rc 0, 1.8 min.
+- Smoke start audit, rc 2: the only two V lines are `launcher-cmdline` for live processes (pids 40420, 41872) of the running proof-block chain. They are
+  not findings on this queue and go away when that launcher ends. Audit again after that; no waiver.
+- `clouded-repro-fixes-rerun1-1212`: the 11 missing regexCases patterns added (copied from other queues' reviewed entries, pattern tested against each line). Dry run NOT repeated.
+- France ids 0xB128002996900480, 0xB128002B8215A170, 0xB128002B8215A110: each is a lot record (type 0x4D1A5589) in the Steam `France.world` [verified on file].
+  That the lots cloud the same way on Steam is not shown by this.
+- Hand-entered mutation records: `carry-diff.ts` 3a13ebe150, `npc-ledger.ts` d3ec14b5b4, `csldeferredcatchup/run.ts` 9959562bea, `directsave/run.ts` 4b6bc48b6f, all
+  removed from the store. The 22 gate passes on record: only `feature/keepset-recloud-drop-1212` (base merge/integration-1212) has these versions in
+  its tree, and none of the four is in its diff, so its mutation row did not read them. Gates whose record was overwritten cannot be checked.
+- Replaced by runs: directsave 3 killed, csldeferredcatchup 3 killed, 0 survived (inline markers; their own product mutants run in the selftest).
+  carry-diff (9 markers) and npc-ledger (10 markers): markers added, see the last line of this section for the run.
+
+Left, in order:
+1. **Mutation row, the large gap.** Against `master` the row reads every changed `*Core.cs` and tools `.ts`: 112 files had no record and 14 a hand-entered one
+   (counted before the mutant runs in progress, with the rule of `checkMutation`). About 75 of them are C# cores without inline markers: their mutants run inside
+   `tools/selftest/*/run.ts`, which writes no record. The earlier file list in this handoff covers only part. Against `merge/integration-1212` (bd5323e43) it is 13 without
+   and 1 by hand (`CloudedReentryCore.cs`), but merge/integration-1212 has no gate record of its own, so that base would hide the rest. Decision for the main agent.
+   The other 12 hand-entered ones: CloudedFestivalCore, CloudedHouseboatsCore, CloudedIdentityCore, CloudedRhCloudCore, HbSailCore, LiveCensusCore, LivenessCore,
+   NraasCompatCore, RecloudCore, carry-records.ts, tuning-defaults.ts, plus carry-diff and npc-ledger above. Some DID go into lane gates in the diff: RecloudCore,
+   HbSailCore, CloudedHouseboatsCore (hbsail-live, 12-11), CloudedHouseboatsCore (houseboat-live), CloudedRhCloudCore, tuning-defaults.ts (rabbithole). A lane gate accepts them.
+2. Agent a9ef929d597287544 runs queue-wiring-selftest, queue, selftest-all (its worktree bugfix-mutants-1212c). Records are keyed by blob in the main checkout: nothing
+   to merge. Done there: audit/queue-lint, audit/env, audit/pins, test-audit, snapshot-worlds, repro, machine-load. Still open: chain, cleanup, night-plan,
+   reap-watchers, track, verdict, publish-public. Audit files need `--check "node tools/harness/test-audit.ts --self-check"`.
+3. Dry run and start audit: repeat `clouded-repro-fixes-rerun1-1212` (two P lines also: `rewindGroupBySave` missing, wait-progress; violations from 2026-12-15T04:00Z).
+   `desimsave-fix-rerun1-1212`: rc 0 / rc 0. The results of far-gate, rabbithole, hbdock and hbsail were not read.
+   `clouded-integ-france` (smoke) has four waits without a progress guard: same date.
+4. PLAN.md, docs/index.md and the fix ledger for docs/370 §224 and 68f08eb41: not done (only the §224 heading is updated).
+5. Backlog scripts (smoke, repro-fixes-rerun1, desimsave, far gate, rabbit holes, hbdock, hbsail, all `.hold`): not written. Old 23, 24, 26 not moved.
+6. At a job boundary: `node tools/selftest-all.ts --timing`, then
+   `node tools/harness/gate-check.ts --branch merge/integration-1212c --base master --full-timing`, both in this worktree on the final tip. Times not measured here.

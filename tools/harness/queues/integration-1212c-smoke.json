@@ -1422,7 +1422,7 @@
   "jobs": [
     {
       "id": "france-identity-snapshot",
-      "note": "docs/370 §219.7 on Steam: the world-builder snapshot is taken before EA's WbCompleteOrig. PASS needs a replay line with made=1 or more, and the round trip with differs 0. Lot ids are those of the EA queue, same France.world [inferred]: if only the 0xB128 lines miss, the ids are wrong, not the build.",
+      "note": "docs/370 §219.7 on Steam: the world-builder snapshot is taken before EA's WbCompleteOrig. PASS needs a replay line with made=1 or more, and the round trip with differs 0. Lot ids are those of the EA queue, all three are lot records (0x4D1A5589) in the Steam France.world [verified on file 2026-12-12]: if only the 0xB128 lines miss, the ids are wrong, not the build.",
       "asi": "game-copy/ts3native.asi.integration-1212c",
       "iniBase": "game-copy/ts3native.ini.integration-1212c",
       "fixesPackage": "game-copy/ts3fixes.package.integration-1212c",

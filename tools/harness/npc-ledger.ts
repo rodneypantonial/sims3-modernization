@@ -19,6 +19,16 @@
 //                                     gained, household gone = lost; under half of the base households comparable = FAIL (hollow)
 //   {action:"items-live", name, min}  at least min NPCs are in the world now, with items on them (the save that can show the starter-set growth)
 // Needs are only reported (a held Sim's needs move as it lives on).
+// mutant: ["household Sim counted as held","r => !r.active && !r.sim && l.marked[key(r)]","r => !r.sim && l.marked[key(r)]"]
+// mutant: ["hollow hold passes","return l.held.length < Math.max(1, minHeld) ?","return false ?"]
+// mutant: ["lost record passes","if (!a) { out.push(`${who}: record lost`); continue; }","if (!a) continue;"]
+// mutant: ["held NPC without a Sim passes","const mustBeIn = held.has(key(b)) || b.sim;","const mustBeIn = b.sim;"]
+// mutant: ["relationship drift passes","if (!w || s !== s2 || Math.abs(+n - +n2) > 5)","if (!w || s !== s2)"]
+// mutant: ["unmade doomed Sim passes","r.remade < r.doomed ?","false ?"]
+// mutant: ["household with a Sim judged","const base = rows.filter(r => r.live === 0)","const base = rows"]
+// mutant: ["lost item passes","if (n < n0) fails.push","if (false) fails.push"]
+// mutant: ["gained item passes","if (n > n0) { fails.push","if (false) { fails.push"]
+// mutant: ["hollow item check passes","if (!base.length || compared * 2 < base.length)","if (!base.length)"]
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

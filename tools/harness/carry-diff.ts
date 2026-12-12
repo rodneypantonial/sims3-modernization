@@ -10,6 +10,15 @@
 // Read-only. Answer: "carrydiff <name> lots=N rec=a/N keys=b/N lotdata=c/N patched=W" (W = differing 4-byte index fields);
 // any mismatch, a FAIL carry write line or fewer than minLots (default 1) carried lots is an error naming the lot.
 //   node tools/harness/carry-diff.ts --self-test
+// mutant: ["byte outside the index fields passes","if (cached[p] !== saved[p]) return","if (false) return"]
+// mutant: ["negative group index passes","if (rd(saved, f.groupOff) < 0) return","if (false) return"]
+// mutant: ["stack index not shared passes","if (st < 0 || st !== w.stack) return","if (st < 0) return"]
+// mutant: ["negative script index passes","if (rd(saved, o) < 0) return","if (false) return"]
+// mutant: ["bytes after the tail accepted","if (e !== n) return 'tail';",""]
+// mutant: ["hollow save passes","if (lots.length < minLots) return","if (false) return"]
+// mutant: ["FAIL carry line ignored","if (fail) return { ok: false","if (false) return { ok: false"]
+// mutant: ["key table not compared","if (ck && sk && ck.equals(sk)) keys++","if (ck && sk) keys++"]
+// mutant: ["lot data not compared","(cd && sd && cd.equals(sd))","(cd && sd)"]
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

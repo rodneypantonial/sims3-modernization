@@ -48,6 +48,9 @@ if (!/CslT0Take\(id\)/.test(cx) || !/CslT0Peek\(id\)/.test(dr)) fail('catch-up t
 // household / unknown scope: no model move (EA's late fire, as the alarm was saved)
 if (!body(csl, 'static void CslAlarmBack(').includes('lot == null || Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold')) fail('household / unknown scope never model-moved');
 // re-park after the write: the snapshot's restored alarms are remembered, parked again (+kCslParkH, back into the list) in the barrier's finally
+// mutant: ["re-park order and call not checked","/try \\{ CslAlarmRepark\\(\\); \\} catch \\(Exception\\) \\{ \\}/.test(sbT) && sbT.indexOf('CslAlarmRepark();') < sbT.indexOf('ScAfterSave(paged')","true"]
+// mutant: ["restored list not checked","/sCslSaveBack = got;/.test(cslT)","true"]
+// mutant: ["re-list not checked","/a\\.Mgr\\.UpdateAlarmTime\\(a\\.Handle, kCslParkH, TimeUnit\\.Hours\\); sCslAl\\.Add\\(a\\);/.test(cslT)","true"]
 const reparkOk = (sbT: string, cslT: string) =>
   /try \{ CslAlarmRepark\(\); \} catch \(Exception\) \{ \}/.test(sbT) && sbT.indexOf('CslAlarmRepark();') < sbT.indexOf('ScAfterSave(paged')
   && /sCslSaveBack = got;/.test(cslT) && /into\.Add\(a\);/.test(cslT)
