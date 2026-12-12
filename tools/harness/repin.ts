@@ -153,7 +153,7 @@ function main(argv: string[]) {
       try { r = repinText(text, set, builds, argv.includes('--include-pinned')); } catch (e) { r = { status: 'fail', why: `parse: ${(e as Error).message}`, oldBuild: '-' }; }
       if (r.status === 'ok') { // queue.ts parse checks (regexCases, version pin, missing files) on a copy first
         const t = join(tmp, f); writeFileSync(t, r.text!);
-        try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), t, '--dry-run'], { windowsHide: true, cwd: ROOT, stdio: 'pipe', timeout: 600000 }); }
+        try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), t, '--dry-run'], { windowsHide: true, cwd: ROOT, stdio: 'pipe', timeout: 600000, env: { ...process.env, TS3_AUDIT_EXIT: '0' } }); }
         catch (e: any) { r = { status: 'fail', why: `queue.ts --dry-run: ${e.code === 'ETIMEDOUT' ? 'timeout 600 s' : String(e.stderr || e.stdout || e.message).trim().split('\n').map(l => l.trim()).filter(l => l && !/^Node\.js v/.test(l)).slice(-3).join(' | ').slice(0, 400)}`, oldBuild: r.oldBuild }; }
       }
       if (r.status === 'ok' && !dry) writeFileSync(p, r.text!);

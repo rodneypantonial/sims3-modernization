@@ -218,6 +218,9 @@ if (process.argv[1]?.endsWith('builds.ts')) {
     if (same.length) console.log(`note: same file as ${same.join(', ')}`);
     db.push(entry); saveDb(db);
     console.log(`added ${name}: ${entry.kind} ${entry.sha256.slice(0, 12)} ${what(entry)}`);
+    // test-audit.ts register moment (docs/1011 §3.2): not-started queues on this set or its lineage, what is stale; prints only
+    const set = name.replace(/^ts3(?:native\.(?:asi|ini)|fixes\.package|fixes|agent\.package|agent)\./, '');
+    if (set !== name) try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'test-audit.ts'), '--at', 'register', set], { stdio: 'inherit', windowsHide: true, timeout: 300000 }); } catch { /* print-only */ }
     process.exit(0);
   }
   if (cmd === 'check' && file && opt('expect')) {
