@@ -20,7 +20,7 @@ Per world one vanilla run against one run of ours (clouding plus far-Sim), judge
 - The verdict commands are in the note of the queue. Sunset Valley needs `--repro world-liveness-visible-sv`.
 - Before arming: replace `PLACEHOLDER-1212d` and build the `-main` variant; the other three variants only when the second queue is needed.
 
-Old queue `tools/harness/queues/liveness-release-gate-1212.json` (superseded); facts in docs/1002. No liveness number from a game run exists.
+Old queue `docs/handoff/liveness-release-gate-1212.queue-draft.json` (superseded); facts in docs/1002. No liveness number from a game run exists.
 
 ## Unload stub (release question): traced 2026-12-12, static only. Verdict: YES, the live population can shrink
 Shipping state: `kFarFirst` is off (`Instantiator.cs:735`), so the far gate is closed (`FarTake.cs:59`) and every removal is the stub's.

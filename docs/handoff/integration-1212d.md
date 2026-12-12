@@ -9,7 +9,22 @@
 - **EA 1.69**: asi and retail asi compile; selftest.exe compiles again, but stops with an access violation after the "mono thread M5" line.
   It never compiled with the EA table before, so this is no regression. Not looked into.
 - **Native selftest (Steam)**: passed whole once; two runs before it stopped at two different P5c asserts (p5c-test.h, load-dependent) while a game ran.
+- **Queues with unbuilt packages are drafts now** (the gate dry-runs every changed queue): `liveness-release-gate-1212` (superseded) and the fo / hk / sw jobs of
+  `liveness-visible-1212-more` (`liveness-visible-1212-parts`) are `docs/handoff/*.queue-draft.json`. Move them back when their packages exist.
 - **Waiting for a time without a game queue**: the mutation record of `tools/harness/queue.ts` (17 mutants). A queue that starts during that run exits 3.
+- **`cloudedrecloudauto` has its exemption in fix-repro-check.ts back**: only the superseded release-gate queue covered it.
+- **NOT RUN on this tip: the full selftest and the gate.** No stamp exists. No process of this agent is left.
+
+Next, in this order (no commit after a green selftest, the stamp belongs to the commit):
+1. `node tools/selftest-all.ts --timing --max-hours 3` in this worktree. Checked by reading: no selftest starts `harness/queue.ts` without `--dry-run` or
+   `--self-check`, and queue.ts of 1212d does not count those as a second queue. Not safe while a game queue runs: `--only tools/harness/queue.ts` and
+   `--run-mutants tools/harness/queue.ts` (the name stands in their own command line).
+2. In a window without a game queue: `node tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts --check "node tools/harness/queue-wiring-selftest.ts --self-check && node tools/harness/queue.ts --self-check"`.
+   Time not measured; `--dry` first. queue-wiring alone took about 140 s on master, so 17 mutants can take up to about 45 minutes [estimate].
+3. `node tools/harness/gate-check.ts --branch merge/integration-1212d --base merge/integration-1212c --full-timing`. A look at the records shows only
+   queue.ts without one among the tools and cores (files under tools/selftest/ have none either; not checked whether the gate skips them).
+4. Worktree backlog-1212d (6b7fa7f99, untouched): merge bugfix/save-refused-pattern-1213 6339ca5bb, then the 1212d tip after its gate. That branch
+   may conflict in repros.json, because the entries after the `sweep-*` block moved here.
 
 # Handoff: merge/integration-1212d (2026-12-13, ninth agent: packages built, set registered, queues dry-run)
 
