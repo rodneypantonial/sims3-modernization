@@ -116,6 +116,20 @@ namespace Ts3Fixes
         }
         static string IdOf(string line) { int i = line.IndexOf(':'); return i < 0 ? line : line.Substring(0, i); }
 
+        // a reference set at the page-out that the page-in left null and nothing put back. ident = RcIdent's name of the old value.
+        // Null after any EA load too, and made again by EA: effects (the census and the fx restore own them) and the build/buy
+        // preview suite (its getter makes a new one). Every other type counts as lost.
+        public static bool RefLost(bool isNull, bool repaired, string ident)
+        {
+            return isNull && !repaired && ident != "VisualEffect" && !ident.StartsWith("BuyModeSuite", StringComparison.Ordinal);
+        }
+
+        // keys = "<object id>:Type.field"
+        public static string RefsLostLine(ulong lot, List<string> keys)
+        {
+            return "recloud: FAIL refs-lost lot=0x" + lot.ToString("X16") + " lost=" + keys.Count + " [" + string.Join(", ", keys.GetRange(0, Math.Min(8, keys.Count)).ToArray()) + (keys.Count > 8 ? ", +" + (keys.Count - 8) : "") + "]";
+        }
+
         public static bool SameLines(List<string> a, List<string> b)
         {
             return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;

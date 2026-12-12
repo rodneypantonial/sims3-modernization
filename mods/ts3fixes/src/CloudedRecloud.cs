@@ -137,6 +137,7 @@ namespace Ts3Fixes
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcQuitHold = false;
+            CiUrnsWorldQuit();
             sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset(); sFlBornMarker.Clear();
@@ -256,7 +257,7 @@ namespace Ts3Fixes
 
         // the fields RcRefs saw set that read null now, grouped "Type.field xN"; a PlantDefinition field is set back from the
         // plant list by its name (EA's own ImportContent rule; Plant.OnLoad deletes a plant whose PlantDef is null at the next load)
-        static string RcNulled(Dictionary<string, string> refs, out int nulled, out int repaired, out int changed)
+        static string RcNulled(Dictionary<string, string> refs, out int nulled, out int repaired, out int changed, List<string> lost)
         {
             nulled = repaired = changed = 0;
             if (refs == null) return "";
@@ -280,6 +281,7 @@ namespace Ts3Fixes
                 }
                 else nulled++;
                 int n; by.TryGetValue(k, out n); by[k] = n + 1;
+                int fixedWas = repaired;
                 if (e.Value.StartsWith("plant:"))
                 {
                     Sims3.Gameplay.Objects.Gardening.PlantDefinition pd = Sims3.Gameplay.Objects.Gardening.PlantDefinition.GetPlantDefinition(e.Value.Substring(6));
@@ -293,6 +295,7 @@ namespace Ts3Fixes
                     }
                     catch (Exception) { }
                 }
+                if (RecloudCore.RefLost(v == null, repaired > fixedWas, e.Value)) lost.Add(e.Key);
             }
             List<string> parts = new List<string>();
             foreach (KeyValuePair<string, int> e in by) parts.Add(e.Key + " x" + e.Value);
@@ -1527,6 +1530,7 @@ namespace Ts3Fixes
             sRcBorn.TryGetValue(id, out born);
             MgDirtyWhy(id, before, born);   // docs/402 M: why this frozen lot is dirty (log only)
             bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));   // docs/399 S5: a frozen lot with a household touch takes the exact path
+            if (CiUrnsHeld(id)) same = false;   // held descriptions are in no save: the lot goes to a page, which a save pages in first
             uint census = RecloudCore.Hash(before);
             uint lo = Lo(id), hi = Hi(id);
             Dictionary<string, string> rsState = RsStateOut(vector);   // docs/376 §11.11 GC-7 (off: null)
@@ -1972,6 +1976,7 @@ namespace Ts3Fixes
             int keptOk = 0;
             if (k.Rc != 0 && k.Rc != -21) why = "page-in rc " + k.Rc;
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
+            CiLotIn(k.Id, k.Rc);   // this path returns before CbFinish's CiPageIn: dead Sims of the lot's urns and released careers go back here
             // first line of the page-in, before any FAIL line (spawngate-repro-sv-1207: it came after the grew FAIL and was missed)
             DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);
             try { RcReslotFx(k.Id, r.FxSlots); } catch (Exception x) { DiagLine("recloud fx-reslot lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §217.7, before the fx restore and census
@@ -2004,7 +2009,8 @@ namespace Ts3Fixes
             bool poseEq = r.Pose == null || RecloudCore.SameLines(r.Pose, poseNow);
             int nulled, repaired;
             int changed;
-            string nulledBy = RcNulled(r.Refs, out nulled, out repaired, out changed);
+            List<string> refsLost = new List<string>();
+            string nulledBy = RcNulled(r.Refs, out nulled, out repaired, out changed, refsLost);
             bool complete = true;
             int dangling = lot == null ? 0 : RcDangling(lot, out complete);
             bool inOk = !(!equal || !poseEq || nulled != 0 || changed != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0 || grown.Count > 0);
@@ -2025,6 +2031,7 @@ namespace Ts3Fixes
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(was, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, was).ToArray()) + "]";
             DiagLine(l);
+            if (refsLost.Count > 0) DiagLine(RecloudCore.RefsLostLine(k.Id, refsLost));   // census=equal does not see these; queue.ts NEVER_LOG fails the job
             // docs/370 §145.7: the identity diff of page-out against page-in names every differing object (both sources); without an
             // identity basis (switch off, over the bound) the census lines as clouded-objdiff.ts rows (§114)
             string idl = null;

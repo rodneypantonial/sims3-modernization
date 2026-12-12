@@ -24,6 +24,10 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['refs-lost: unknown types pass', 'return isNull && !repaired && ident != "VisualEffect"', 'return isNull && !repaired && ident == "VisualEffect"'],
+  ['refs-lost: repaired counts', 'return isNull && !repaired && ident', 'return isNull && ident'],
+  ['refs-lost: effects count', 'ident != "VisualEffect" && !ident', '!ident'],
+  ['refs-lost: preview suite counts', ' && !ident.StartsWith("BuyModeSuite", StringComparison.Ordinal);', ';'],
   ['recloud-age ages an unset out clock', 'if (outT <= 0 || !(hours > 0)', 'if (!(hours > 0)'],
   ['recloud-age has no ceiling', ' || hours > kAgeMaxH || ticksPerHour', ' || ticksPerHour'],
   ['recloud-age can reach tick 0', 'return outT - back >= 1 ? outT - back : 1;', 'return outT - back >= 0 ? outT - back : 0;'],
@@ -220,6 +224,10 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('owner.IsValid && idSet.ContainsKey(owner.Value))', 'owner.IsValid)')]],
   ['S3 RcNulled field by name map (first match)', (_b, r) => r.includes('RcRefFieldByName(t.GetType()).TryGetValue(k, out f);') && r.includes('if (!m.ContainsKey(n)) m[n] = x;'),
     (b, r) => [b, r.replace('if (!m.ContainsKey(n)) m[n] = x;', 'm[n] = x;')]],
+  ['released refs go back after the kept objects, before the census and the nulled count', (_b, r) => inOrder(r, ['static void RcFinish(CbCheck k, Lot lot)', 'why = RcReattach(r, out keptOk);', 'CiLotIn(k.Id, k.Rc);', 'List<string> nowRaw = fxCensus', 'RcNulled(r.Refs, out nulled, out repaired, out changed, refsLost);', 'DiagLine(RecloudCore.RefsLostLine(k.Id, refsLost));', 'AcApply(lot, k.Id, r.OutT);']),
+    (b, r) => [b, r.replace('CiLotIn(k.Id, k.Rc);', '')]],
+  ['a lot with held urns goes to a page, never to a born row a save skips', (_b, r) => inOrder(r, ['why = CiOutGate(lot);', 'bool same = FpoSame(', 'if (CiUrnsHeld(id)) same = false;', 'rc = CloudedIc.OutWrite(']),
+    (b, r) => [b, r.replace('if (CiUrnsHeld(id)) same = false;', '')]],
   ['S3 RcFinish reuses the census only when nothing was lost', (_b, r) => r.includes('if (lost.Count == 0) { unchanged = lines; return 0; }') && r.includes('List<string> nowRaw = fxCensus ?? RcCensus(k.Id, null), was, now;') && r.includes('catch (Exception x) { fxCensus = null;'),
     (b, r) => [b, r.replace('if (lost.Count == 0) { unchanged = lines; return 0; }', 'unchanged = lines; if (lost.Count == 0) return 0;')]],
   ['S3 RcFxOnList skips a lot with no effect field type', (_b, r) => inOrder(r, ['static void RcFxOnList(Lot lot, ulong id)', 'RcFxFields(g.GetType()).Count > 0) { any = true; break; }', 'if (!any) return;', 'CloudedIc.LotCount(Lo(id), Hi(id))']),

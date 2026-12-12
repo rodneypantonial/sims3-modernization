@@ -78,6 +78,9 @@ namespace Ts3Fixes
         // the list for the next page-in. A ref whose object is back but cannot attach is dangling: removed and reported, never kept.
         public delegate bool IdBack(ulong id);
         public delegate bool RefAttach(Ref r);
+        // the lot's objects are in: native page-in 0, or -21 (in, its count differs before script init)
+        public static bool LotIn(int rc) { return rc == 0 || rc == -21; }
+
         public static int Reattach(List<Ref> refs, IdBack back, RefAttach attach, List<Ref> dangling)
         {
             int done = 0;

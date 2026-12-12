@@ -351,6 +351,7 @@ namespace Ts3Fixes
             string r;
             try { r = RcOutBody(id, sliced); }
             catch (Exception) { if (frozen) FpoCancel(id, "error"); throw; }
+            finally { CiOutEnd(id); }
             // sliced and written: the freeze goes on to the end of the drop. Anything else that returns with the freeze still on
             // (a refusal, a native fault, an abort) never started the drop: cancel (the lot stays live)
             if (frozen && FpoFrozen(id) && sRcSlice == null) FpoCancel(id, r == null ? "none" : r.Length > 90 ? r.Substring(0, 90) : r);
@@ -528,6 +529,7 @@ namespace Ts3Fixes
             sFpoRunning = true;
             try { run = FrozenPageOutCore.Drive(sFpoIt, RtBudget(id, FrozenPageOutCore.kFBudgetUs), delegate { return CbNowUs(); }, FpoFCancelWhy, out why, out steps); }
             catch (Exception) { sFpoRunning = false; FpoFClear(); FpoCancel(id, "error"); throw; }
+            finally { CiOutEnd(id); }
             sFpoRunning = false;
             FpoLotSnap(id, SimClock.CurrentTicks);   // sec. 10.3 O4: handles the steps added start now
             c[kFpo + 12] += steps;

@@ -1588,6 +1588,8 @@ export const NEVER_LOG: Record<string, number> = {
   'clouded: identity collisions=[1-9]': 0,
   'save-guard: lot=0x\\w+ doubled=[1-9]': 0,
   'save-guard: lot=0x\\w+ .*beside-lost=[1-9]': 0,
+  // a re-clouded lot came back with a saved reference null (a grave without its dead Sim), census=equal all the same
+  'recloud: FAIL refs-lost lot=0x\\w+ lost=[1-9]': 0,
 };
 // '' = a usable neverLogControl
 export function neverLogControlBad(control: unknown, logRequire: Record<string, number> | undefined): string {
@@ -2196,6 +2198,10 @@ if (values['self-check']) {
       'ts3fixes: save-guard: lot=0x6C11001CBF267060 lost=0 source=3 first  beside-lost=1 first 0000000000000014:Stone kind=save (save refused: EA keeps the old file)'])
       assert.equal(neverLogVerdict(bad).length, 1, bad);
     assert.deepEqual(neverLogVerdict('clouded: identity collisions=0 fails=0 already-there=14 (page-in lot=0x6C11001CBF267060; expected 0)\nsave-guard: lot=0x6C11001CBF267060 lost=1 source=3 first x kind=save\nrecloud doubled=3\nsave-guard: off=0 fail=0'), []);
+    const rcore = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/RecloudCore.cs'), 'utf8');
+    assert.ok(rcore.includes('return "recloud: FAIL refs-lost lot=0x" + lot.ToString("X16") + " lost=" + keys.Count + " ["'), 'the refs-lost text NEVER_LOG matches');
+    assert.equal(neverLogVerdict('ts3fixes: recloud: FAIL refs-lost lot=0x8C41002E8A3EC4D0 lost=1 [48EE0030CDBF8AE0:Urnstone.DeadSimsDescription]').length, 1);
+    assert.deepEqual(neverLogVerdict('ts3fixes: recloud in lot=0xF59000345CBEAE40 census=equal objects=97/97 same=0 kept=16/16 pose=equal nulled=4 changed=0 repaired=0 [ChairSectional.mBuildBuySuite x4]'), []);
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);

@@ -205,6 +205,15 @@ static class RecloudTest
         // ---- census helpers ----
         List<string> c1 = new List<string> { RecloudCore.CensusLine(0x10, "Bookshelf"), RecloudCore.CensusLine(0x12, "Counter") };
         List<string> c2 = new List<string> { RecloudCore.CensusLine(0x12, "Counter"), RecloudCore.CensusLine(0x10, "Bookshelf") };
+        // a grave whose dead Sim did not come back (census equal): the line queue.ts NEVER_LOG fails a job on
+        Chk(RecloudCore.RefLost(true, false, "desc:48EE00314460C230"), "a null description is lost");
+        Chk(RecloudCore.RefLost(true, false, "SomeNewType"), "an unknown type is lost");
+        Chk(!RecloudCore.RefLost(false, false, "desc:1") && !RecloudCore.RefLost(true, true, "plant:Apple"), "set or put back is not lost");
+        Chk(!RecloudCore.RefLost(true, false, "VisualEffect") && !RecloudCore.RefLost(true, false, "BuyModeSuite`1"), "EA makes effects and the preview suite again");
+        Chk(RecloudCore.RefsLostLine(0x8C41002E8A3EC4D0UL, new List<string> { "48EE0030CDBF8AE0:Urnstone.DeadSimsDescription" })
+            == "recloud: FAIL refs-lost lot=0x8C41002E8A3EC4D0 lost=1 [48EE0030CDBF8AE0:Urnstone.DeadSimsDescription]", "refs-lost line");
+        List<string> many = new List<string>(); for (int i = 0; i < 10; i++) many.Add("k" + i);
+        Chk(RecloudCore.RefsLostLine(1, many).EndsWith("lost=10 [k0, k1, k2, k3, k4, k5, k6, k7, +2]"), "refs-lost line names 8");
         Chk(RecloudCore.SameLines(c1, c2), "same lines in any order");
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0], c1[0] }), "a twin is not the same census");
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0] }), "one object fewer differs");

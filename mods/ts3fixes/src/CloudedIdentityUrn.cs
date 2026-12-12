@@ -171,6 +171,15 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>();
         static int sCiUrnOut, sCiUrnIn, sCiUrnDangling;
 
+        static bool CiUrnsHeld(ulong lot) { return sCiUrns.ContainsKey(lot); }
+
+        // world quit: a held description belongs to the world that ends, the next world's urn must never get it
+        static void CiUrnsWorldQuit()
+        {
+            foreach (List<CiUrn> l in sCiUrns.Values) foreach (CiUrn e in l) sCiHeld.Remove(e.Desc.SimDescriptionId);
+            sCiUrns.Clear();
+        }
+
         static readonly FieldInfo sCiGhostAlarm = typeof(Urnstone).GetField("mGhostAlarm", BindingFlags.Instance | BindingFlags.NonPublic);
         static readonly MethodInfo sCiUrnMaterial = typeof(Urnstone).GetMethod("UpdateMaterialState", BindingFlags.Instance | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
 
