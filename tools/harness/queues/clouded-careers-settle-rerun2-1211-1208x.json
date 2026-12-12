@@ -1,5 +1,5 @@
 {
-  "note": "Rerun 2 of clouded-careers-settle (1208x, 12-11 triage): rhjoin passes a CareerLocation for rabbit-hole careers (Military NRE was EA Career.SetAttributesForNewJob on a null location); recloud-kind:rabbithole polls recloud-poll for the pin refusal (begin answer is async); saveload-bp vacate_home force (repro-1208v-fails-1210 agent). ts3native/ini = clouded-cost-1208x. Rerun of clouded-careers-settle-1210.json on game-copy/ts3fixes.package.clouded-cost-1208v-krh (bugfix/keep-rabbit-hole-1210: rabbit hole no kept kind). clouded-careers-settle-1210 (docs/370 sec. 201): careers under clouding settled by one invariant: a rabbit hole is never out. Correctness only (no timing). Jobs 1-3 = the shipping default (KeepObjects=0, rabbit-hole lots load whole); jobs 4-5 = the keep tier (KeepObjects=1), RUN FIRST before that tier is switched on anywhere. NOT STARTED: no chain.",
+  "note": "Rerun 2 of clouded-careers-settle (1208x, 12-11 triage): rhjoin passes a CareerLocation for rabbit-hole careers (Military NRE was EA Career.SetAttributesForNewJob on a null location); recloud-kind:rabbithole polls recloud-poll for the pin refusal (begin answer is async); saveload-bp vacate_home force (repro-1208v-fails-1210 agent). ts3native/ini = clouded-cost-1208x. Rerun of clouded-careers-settle-1210.json on game-copy/ts3fixes.package.clouded-cost-1208v-krh (bugfix/keep-rabbit-hole-1210: rabbit hole no kept kind). clouded-careers-settle-1210 (docs/370 sec. 201): careers under clouding settled by one invariant: a rabbit hole is never out. Correctness only (no timing). Jobs 1-3 = KeepObjects=0 set by the job (the pinned ini ships 1; rabbit-hole lots load whole); jobs 4-5 = the keep tier (KeepObjects=1), RUN FIRST before that tier is switched on anywhere. NOT STARTED: no chain.",
   "rewind": "off",
   "rewindReason": "known defect of the rewind tool: verify can pass while a thread is in the wrong wait (fix on bugfix/rewind-catch-toy-1212); no job here would rewind anyway",
   "rewindGroupBySave": true,
@@ -1273,7 +1273,7 @@
       "needs": [
         "cloudableLots"
       ],
-      "note": "docs/370 sec. 201 correctness, Sunset Valley, KeepObjects=0 (shipping default): rabbit-hole lots load whole (why 13). BP 10 min not needed: world run.",
+      "note": "docs/370 sec. 201 correctness, Sunset Valley, KeepObjects=0 (set by this job; the pinned ini ships 1): rabbit-hole lots load whole (why 13). BP 10 min not needed: world run.",
       "asi": "game-copy/ts3native.asi.integration-1212b",
       "iniBase": "game-copy/ts3native.ini.integration-1212b",
       "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",

@@ -1,5 +1,5 @@
 {
-  "note": "Rerun of clouded-hbsail-live-1211 (bugfix/hb-desimsave-repro-1212): repro faults fixed, see docs/handoff/hb-desimsave-repro-1212.md. docs/394 §15 sailing from a live unit (NOT RUN): Isla Paradiso first visit; RecloudKeep=1 + KeepObjects=1, kCloudedHbSailLive on. Only after clouded-hbdock-live-1211 is PASS.",
+  "note": "Rerun of clouded-hbsail-live-1211 (merge/repro-fixes-1212): repro faults fixed, see docs/handoff/hb-desimsave-repro-1212.md. docs/394 §15 sailing from a live unit (NOT RUN): Isla Paradiso first visit; RecloudKeep=1 + KeepObjects=1, kCloudedHbSailLive on. Only after clouded-hbdock-live-1211 is PASS. Rewind off: these jobs failed on a wrong wait or a wrong expected answer in the repro, not on a lot that a rewind could isolate.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
@@ -731,5 +731,5 @@
   ],
   "rewind": "off",
   "independentJobs": true,
-  "gateBranch": "bugfix/hb-desimsave-repro-1212"
+  "gateBranch": "merge/repro-fixes-1212"
 }

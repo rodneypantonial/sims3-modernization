@@ -1,7 +1,7 @@
 {
   "name": "clouded-rabbithole-1211-rerun1-1212",
-  "note": "Rerun of clouded-rabbithole-1211 (2026-12-12: hollow, Sunday = no work day). Not armed. docs/1003 rabbit-hole partial re-cloud, Sunset Valley, correctness. NOT RUN, not armed. needs the harness force (recloud-rhnpc / recloud-rhplayer): normal play re-clouds only after a game save or the second pass. Count comparison ON vs OFF is read from the rhwork lines of both jobs. No timing queue: not a speed gain.",
-  "gateBranch": "bugfix/rabbithole-repro-1212",
+  "note": "Rerun of clouded-rabbithole-1211 (2026-12-12: hollow, Sunday = no work day). Not armed. docs/1003 rabbit-hole partial re-cloud, Sunset Valley, correctness. NOT RUN, not armed. needs the harness force (recloud-rhnpc / recloud-rhplayer): normal play re-clouds only after a game save or the second pass. Count comparison ON vs OFF is read from the rhwork lines of both jobs. No timing queue: not a speed gain. Rewind off: these jobs failed on a wrong wait or a wrong expected answer in the repro, not on a lot that a rewind could isolate.",
+  "gateBranch": "merge/repro-fixes-1212",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "jobs": [
@@ -349,5 +349,6 @@
         "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudKeepX"
       ]
     }
-  }
+  },
+  "rewind": "off"
 }

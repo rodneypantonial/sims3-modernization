@@ -1,7 +1,7 @@
 {
-  "note": "Rerun 2 of clouded-far-gate-1208z (closed, open-tpgate) on integration-1212b: the unloading step retries when the picked NPC was cancelled by the re-cloud, and the trip regex accepts farpick. bp-fargate-closed still reads differs on 0xF590003350CDCE20 until the MovieSetPiece fix (docs/370 220.5) lands: fold that first and repin.",
-  "gateBranch": "bugfix/tpgate-unloading-retry-1212",
-  "rewind": "auto",
+  "note": "Rerun 2 of clouded-far-gate-1208z (closed, open-tpgate) on integration-1212b: the unloading step retries when the picked NPC was cancelled by the re-cloud, and the trip regex accepts farpick. bp-fargate-closed still reads differs on 0xF590003350CDCE20 until the MovieSetPiece fix (docs/370 220.5) lands: fold that first and repin. Rewind off: these jobs failed on a wrong wait or a wrong expected answer in the repro, not on a lot that a rewind could isolate.",
+  "gateBranch": "merge/repro-fixes-1212",
+  "rewind": "off",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {

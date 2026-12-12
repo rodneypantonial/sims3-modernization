@@ -1,5 +1,5 @@
 {
-  "note": "Rerun of clouded-hbdock-live-rerun1-1212 (bugfix/hb-desimsave-repro-1212): repro faults fixed, see docs/handoff/hb-desimsave-repro-1212.md. Rerun 1 (12-12) of clouded-hbdock-live-1211 on bugfix/hbdock-wait-secondpass-1212: the repro now waits for the born second pass feed (secondpass done=True) before recloud-unit-npc; 1211 FAILed with \"recloud: REFUSED busy with recloud:0x08F300536B484CF0\" (harness race, not a fix result). docs/370 §174 live feed (NOT RUN): Isla Paradiso first visit, the first family owns no boat; the live feed takes docked NPC units out, RecloudKeep=1 + KeepObjects=1 read back, in-differ 0, sail alarm kept. Needs the 1208z native + ini; run on Rodney's go.",
+  "note": "Rerun of clouded-hbdock-live-rerun1-1212 (merge/repro-fixes-1212): repro faults fixed, see docs/handoff/hb-desimsave-repro-1212.md. Rerun 1 (12-12) of clouded-hbdock-live-1211 on bugfix/hbdock-wait-secondpass-1212: the repro now waits for the born second pass feed (secondpass done=True) before recloud-unit-npc; 1211 FAILed with \"recloud: REFUSED busy with recloud:0x08F300536B484CF0\" (harness race, not a fix result). docs/370 §174 live feed (NOT RUN): Isla Paradiso first visit, the first family owns no boat; the live feed takes docked NPC units out, RecloudKeep=1 + KeepObjects=1 read back, in-differ 0, sail alarm kept. Needs the 1208z native + ini; run on Rodney's go. Rewind off: these jobs failed on a wrong wait or a wrong expected answer in the repro, not on a lot that a rewind could isolate.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
@@ -666,5 +666,5 @@
   ],
   "rewind": "off",
   "independentJobs": true,
-  "gateBranch": "bugfix/hb-desimsave-repro-1212"
+  "gateBranch": "merge/repro-fixes-1212"
 }

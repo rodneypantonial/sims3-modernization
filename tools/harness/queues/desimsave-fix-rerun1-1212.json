@@ -1,5 +1,5 @@
 {
-  "note": "Rerun of desimsave-fix-1211 (bugfix/hb-desimsave-repro-1212): repro faults fixed, see docs/handoff/hb-desimsave-repro-1212.md. desimsave-1211 fix: the same steps on ts3fixes.package.desimsave-1211.",
+  "note": "Rerun of desimsave-fix-1211 (merge/repro-fixes-1212): repro faults fixed, see docs/handoff/hb-desimsave-repro-1212.md. desimsave-1211 fix: the same steps on ts3fixes.package.desimsave-1211. Rewind off: these jobs failed on a wrong wait or a wrong expected answer in the repro, not on a lot that a rewind could isolate.",
   "rewind": "off",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
@@ -1718,5 +1718,5 @@
       "rewind": false
     }
   ],
-  "gateBranch": "bugfix/hb-desimsave-repro-1212"
+  "gateBranch": "merge/repro-fixes-1212"
 }

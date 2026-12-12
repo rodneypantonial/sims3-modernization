@@ -192068,7 +192068,7 @@
             "catchupcarry"
           ]
         },
-        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*Plant.EvaluatePlantGrowth:[1-9]",
+        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]",
         "note": "the carried growth alarms are back (restored > 0, the plant growth mechanism named)"
       },
       {
@@ -192096,16 +192096,6 @@
       }
     ],
     "regexCases": {
-      "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*Plant.EvaluatePlantGrowth:[1-9]": {
-        "match": [
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=Plant.EvaluatePlantGrowth:9"
-        ],
-        "noMatch": [
-          "clouded-alarmcarry: none",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=0 off-or-scope",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3"
-        ]
-      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -192113,6 +192103,18 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]": {
+        "match": [
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=Plant.EvaluatePlantGrowth:9",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:8,HarvestPlant.DeleteHarvestables:4"
+        ],
+        "noMatch": [
+          "clouded-alarmcarry: none",
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=0 off-or-scope",
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:0,HarvestPlant.DeleteHarvestables:4"
         ]
       }
     }
@@ -192433,7 +192435,7 @@
             "catchupcarry"
           ]
         },
-        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*Plant.EvaluatePlantGrowth:[1-9]",
+        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]",
         "note": "the carried growth alarms are back (restored > 0, the plant growth mechanism named)"
       },
       {
@@ -192461,16 +192463,6 @@
       }
     ],
     "regexCases": {
-      "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*Plant.EvaluatePlantGrowth:[1-9]": {
-        "match": [
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=Plant.EvaluatePlantGrowth:9"
-        ],
-        "noMatch": [
-          "clouded-alarmcarry: none",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=0 off-or-scope",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3"
-        ]
-      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -192478,6 +192470,18 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]": {
+        "match": [
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=Plant.EvaluatePlantGrowth:9",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:8,HarvestPlant.DeleteHarvestables:4"
+        ],
+        "noMatch": [
+          "clouded-alarmcarry: none",
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=0 off-or-scope",
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:0,HarvestPlant.DeleteHarvestables:4"
         ]
       }
     }
@@ -254242,6 +254246,16 @@
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2,
+          "force": true
+        },
+        "waitS": 20,
+        "note": "as clouded-saveload-bp (docs/401): makes two NPC homes vacant so that the defer list cannot be empty (1208x: 0 deferred lots in Sunset Valley); 0 deferred after this is a FAIL",
+        "mustMatch": "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "pause"
@@ -262755,8 +262769,25 @@
             "rhactive"
           ]
         },
-        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
-        "note": "G4: the ActiveCareerLotID lot of the household worker is in (pinned by the scan)"
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)",
+        "note": "G4: the ActiveCareerLotID lot of the household worker is in (pinned by the scan); polled: the lot is listed by the next scan after the join, not within 3 s (1208z: \"lots 0\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "rhactive"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
       },
       {
         "cmd": "reflect_call",
@@ -262778,8 +262809,25 @@
             "rhactive"
           ]
         },
-        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
-        "note": "G4: police station lot in"
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)",
+        "note": "G4: police station lot in; polled: the lot is listed by the next scan after the join, not within 3 s (1208z: \"lots 0\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "rhactive"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
       },
       {
         "cmd": "reflect_call",
@@ -262923,6 +262971,15 @@
           "recloud: begun recloud-kind:rabbithole",
           "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim is on the lot",
           "recloud: running recloud-kind:rabbithole"
+        ]
+      },
+      "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)": {
+        "match": [
+          "cloudedborn: rhactive lots 1 out 0"
+        ],
+        "noMatch": [
+          "cloudedborn: rhactive lots 0 out 0",
+          "cloudedborn: rhactive lots 1 out 1"
         ]
       }
     }
@@ -278085,8 +278142,25 @@
             "rhactive"
           ]
         },
-        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
-        "note": "G4: the ActiveCareerLotID lot of the household worker is in (pinned by the scan)"
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)",
+        "note": "G4: the ActiveCareerLotID lot of the household worker is in (pinned by the scan); polled: the lot is listed by the next scan after the join, not within 3 s (1208z: \"lots 0\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "rhactive"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
       },
       {
         "cmd": "reflect_call",
@@ -278108,8 +278182,25 @@
             "rhactive"
           ]
         },
-        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
-        "note": "G4: police station lot in"
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)",
+        "note": "G4: police station lot in; polled: the lot is listed by the next scan after the join, not within 3 s (1208z: \"lots 0\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "rhactive"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
       },
       {
         "cmd": "reflect_call",
@@ -278142,7 +278233,7 @@
           ]
         },
         "mustMatch": "^recloud: begun recloud-kind:rabbithole$",
-        "note": "G5: a rabbit-hole lot re-cloud is refused (object pin, then RhRecloudGate refusal + detach)",
+        "note": "G5: a rabbit-hole lot re-cloud is refused (object pin, then RhRecloudGate refusal + detach); retryOn: a Sim still refers to the picked lot (1208z -whole), that gate answers before the rabbit-hole pin",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -278154,7 +278245,7 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=|recloud refused lot=(?!.*\\(retry\\))|REFUSED)"
+              "matches": "recloud: (recloud out lot=|recloud refused lot=(?!.*(\\(retry\\)|a Sim refers to the lot))|REFUSED)"
             }
           ],
           "everyS": 2,
@@ -278165,6 +278256,11 @@
               "match": "^ts3fixes: recloud"
             },
             "maxS": 115
+          },
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim refers to the lot",
+            "maxS": 90
           }
         }
       },
@@ -278259,6 +278355,23 @@
           "recloud: begun recloud-kind:rabbithole",
           "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim is on the lot",
           "recloud: running recloud-kind:rabbithole"
+        ]
+      },
+      "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)": {
+        "match": [
+          "cloudedborn: rhactive lots 1 out 0"
+        ],
+        "noMatch": [
+          "cloudedborn: rhactive lots 0 out 0",
+          "cloudedborn: rhactive lots 1 out 1"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim refers to the lot": {
+        "match": [
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim refers to the lot"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: object pin: rabbit hole"
         ]
       }
     }
@@ -279030,7 +279143,8 @@
             "saveload-hh"
           ]
         },
-        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+        "mustMatch": "cloudedsaveload: household deferred 0 of [0-9]+ ",
+        "note": "no household lot deferred after load 2 either; \"0 of 0\" is valid here (the second list may be empty). Load 1 still needs one deferred lot (saveload-hh, saveload-pageone, saveload-roundtrip above)"
       },
       {
         "cmd": "set_speed",
@@ -279130,6 +279244,16 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedsaveload: household deferred 0 of [0-9]+ ": {
+        "match": [
+          "cloudedsaveload: household deferred 0 of 0 (household lots 1)",
+          "cloudedsaveload: household deferred 0 of 11 (household lots 1)"
+        ],
+        "noMatch": [
+          "cloudedsaveload: household deferred 1 of 11 (household lots 1)",
+          "cloudedsaveload: household check unknown (no active household)"
         ]
       }
     }
@@ -308631,8 +308755,25 @@
             "rhactive"
           ]
         },
-        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
-        "note": "G4: the ActiveCareerLotID lot of the household worker is in (pinned by the scan)"
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)",
+        "note": "G4: the ActiveCareerLotID lot of the household worker is in (pinned by the scan); polled: the lot is listed by the next scan after the join, not within 3 s (1208z: \"lots 0\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "rhactive"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
       },
       {
         "cmd": "reflect_call",
@@ -308654,8 +308795,25 @@
             "rhactive"
           ]
         },
-        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
-        "note": "G4: police station lot in"
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)",
+        "note": "G4: police station lot in; polled: the lot is listed by the next scan after the join, not within 3 s (1208z: \"lots 0\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "rhactive"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
       },
       {
         "cmd": "reflect_call",
@@ -308792,6 +308950,15 @@
           "recloud: begun recloud-kind:rabbithole",
           "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim is on the lot",
           "recloud: running recloud-kind:rabbithole"
+        ]
+      },
+      "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)": {
+        "match": [
+          "cloudedborn: rhactive lots 1 out 0"
+        ],
+        "noMatch": [
+          "cloudedborn: rhactive lots 0 out 0",
+          "cloudedborn: rhactive lots 1 out 1"
         ]
       }
     }
@@ -309086,8 +309253,25 @@
             "rhactive"
           ]
         },
-        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
-        "note": "G4: the ActiveCareerLotID lot of the household worker is in (pinned by the scan)"
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)",
+        "note": "G4: the ActiveCareerLotID lot of the household worker is in (pinned by the scan); polled: the lot is listed by the next scan after the join, not within 3 s (1208z: \"lots 0\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "rhactive"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
       },
       {
         "cmd": "reflect_call",
@@ -309109,8 +309293,25 @@
             "rhactive"
           ]
         },
-        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
-        "note": "G4: police station lot in"
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)",
+        "note": "G4: police station lot in; polled: the lot is listed by the next scan after the join, not within 3 s (1208z: \"lots 0\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "rhactive"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
       },
       {
         "cmd": "reflect_call",
@@ -309143,7 +309344,7 @@
           ]
         },
         "mustMatch": "^recloud: begun recloud-kind:rabbithole$",
-        "note": "G5: a rabbit-hole lot re-cloud is refused (object pin, then RhRecloudGate refusal + detach)",
+        "note": "G5: a rabbit-hole lot re-cloud is refused (object pin, then RhRecloudGate refusal + detach); retryOn: a Sim still refers to the picked lot (1208z -whole), that gate answers before the rabbit-hole pin",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -309155,11 +309356,16 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=|recloud refused lot=(?!.*\\(retry\\))|REFUSED)"
+              "matches": "recloud: (recloud out lot=|recloud refused lot=(?!.*(\\(retry\\)|a Sim refers to the lot))|REFUSED)"
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim refers to the lot",
+            "maxS": 90
+          }
         }
       },
       {
@@ -309253,6 +309459,23 @@
           "recloud: begun recloud-kind:rabbithole",
           "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim is on the lot",
           "recloud: running recloud-kind:rabbithole"
+        ]
+      },
+      "cloudedborn: rhactive lots [1-9]\\d* out 0( |$)": {
+        "match": [
+          "cloudedborn: rhactive lots 1 out 0"
+        ],
+        "noMatch": [
+          "cloudedborn: rhactive lots 0 out 0",
+          "cloudedborn: rhactive lots 1 out 1"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim refers to the lot": {
+        "match": [
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim refers to the lot"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: object pin: rabbit hole"
         ]
       }
     }
