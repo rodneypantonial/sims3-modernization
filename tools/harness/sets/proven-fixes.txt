@@ -44,9 +44,9 @@ reachmemofirehh
 #   simresetalarms
 #   wwagonexit burglarreact copbreakleave timetravelleave
 #   firegreet
-# docs/891 (contributor PR, not proven in game yet):
-#   petidlerearm petidleversion petreactionclips
-# measurement / diagnostics (docs/891 §7):
+# docs/891 (v0.3.5 import: petidlerearm and petidleversion moved to default ON, off/on repros PASS on the contributor machine; petreactionclips changes pet reaction rows, no off/on verdict, stays off):
+#   petreactionclips
+# measurement / diagnostics (docs/891 �7, log only, off):
 #   petidletrace
 # rinkexit (EA skater exit-queue ghost) is ON by default since the 2026-11-28 Dalexlol #765 import, so no longer listed
 # surfline (EA surf-line ghost id) is ON by default since the 2026-11-28 Dalexlol #766 import, so no longer listed
@@ -131,8 +131,8 @@ reachmemofirehh
 # built 2026-11-19 (docs/661 lot gameplay, contributor PR), default off, NOT RUN in game (pure checks only: barcloseorphan-check, venueintensity-check):
 # built 2026-11-19 (docs/658 CAS audit, contributor PR), default off, NOT RUN in game (castintreset is an unconfirmed candidate; casoccultlog is log only):
 #   casoccultlog castintreset
-# built 2026-12-10 from code (player log 1210c), default off, NOT RUN in game (hudselectkeep: forced repro hudselectkeep-check; stalelevel / stalelevelhh: no forced repro; stalelevellog is log only):
-#   hudselectkeep stalelevel stalelevelhh stalelevellog
+# docs/699 stalelevel (player log 1210c), default off, NOT RUN in game (no repro reaches a pinned level); hudselectkeep (forced repro hudselectkeep-check) moved to default ON in v0.3.5; stalelevellog is log only:
+#   stalelevel stalelevelhh stalelevellog
 # Dalexlol PR 2026-11-20 (docs/202 §3.10), default off: unseenhouseboatview, a scope-rule change never run in game (unseenfbghost, unseenfbnosync, safespotplanyield are ON by default, natural play only, no off/on verdict):
 #   unseenhouseboatview
 # Dalexlol PRs #503 / #490 (import 2026-11-20), default off by choice (gohomeshell: apartment arrivals, test with LotLevelPastEnd; spawnoffworld: Rodney call):
@@ -243,26 +243,26 @@ reachmemofirehh
 # fridgeskip (docs/895 §6), proven in game s2803; household variant not run, default off:
 #   fridgeskiphh
 # tendskip (docs/895 §1), built from code 2026-12-09, not yet run in game, default off until proven:
-#   tendskip tendskiphh
+#   tendskiphh
 # tendclip (docs/895 §2), default off: proven in game 2026-12-10 by forced repro tendclip-check (run clipr1210a: off would=1 clip=0, plant kept its weeds; on clip=1 kept=0 errors=0, plant tended; the selected Sim, so tendcliphh); one repro, not moved to the set yet:
-#   tendclip tendcliphh
-# docs/711 (2026-12-10, post/houseboat-1210), default off, built from code, not yet run in game: an NPC houseboat driver's wait for safe to route is bounded (the loop's own exit); houseboatwaitlog names the boat state:
-#   houseboatwait houseboatwaitlog houseboathelmend
+#   tendcliphh
+# docs/711 (#1037): houseboathelmend proven (Isla Paradiso A/B s2846/s2847, s2852/s2853), moved to default ON in v0.3.5; houseboatwait not proven (the stall is not in that wait); houseboatwaitlog is log only:
+#   houseboatwait houseboatwaitlog
 # built 2026-12-10 from code (player log 1210c, docs/699), default off, NOT RUN in game; needs ts3native [LevelPin] Enabled=1 (native built by CI):
 #   levelpin levelpinhh
-# windowreachmemo (docs/714), built from code 2026-12-09, not yet run in game, default off until proven:
 # reachmemofire (docs/721), NPC gate of reachmemofirehh (same hook), not exercised by its repro yet:
 #   reachmemofire
 # reachmemodish (docs/721 §6), built from code 2026-12-09, not yet run in game, default off until proven (repro reachmemo-dish):
-#   reachmemodish reachmemodishhh
-# windowreachmemo (docs/714), proven in game s2591 2026-12-09 (forced probe repro; hh variant not run), default off until review:
-#   windowreachmemo windowreachmemohh
-# npcloopexit / posturecastguard (docs/719), default off, built 2026-12-09 from code, NOT RUN in game:
-#   npcloopexit posturecastguard posturecastguardhh
+#   reachmemodishhh
+# windowreachmemo (docs/714, #1019) proven in game s2591 (forced probe repro), moved to default ON in v0.3.5; the household variant was not run, off:
+#   windowreachmemohh
+# npcloopexit (docs/719, #1028) proven (natural soak s2791-s2794, forced repro s2795), moved to default ON in v0.3.5; posturecastguard has no in-game case (its forced repro pcgforce1211 was VOID), off:
+#   posturecastguard posturecastguardhh
 # npcstallendlog (docs/719 §9), default off, log only (npcstallend cancel step log), built 2026-12-11, NOT RUN:
 #   npcstallendlog
 # turnrealwalk (docs/950 §2), default off, forced-state repro only (s1351/s1352 off/on), no natural in-game case yet:
-#   turnrealwalk
+# basementgreet (docs/748, #1017) proven in game s2532, moved to default ON in v0.3.5; basementgreethh (household, not run) stays off:
+#   basementgreethh
 # contributor PR #897 balloondepth (docs/970 §6): built from code + log evidence, not yet run in game (forced repro balloondepth-depth-limit queued):
 #   balloondepth
 # docs/983 autqueue (2026-12-04): household entries first in EA's autonomy queue + the queue wait census; default off, A/B s2140 pending:
