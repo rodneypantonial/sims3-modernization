@@ -205,7 +205,7 @@ export function chainQueues(name: string, roots: string[]): string[] | undefined
     const f = join(r, 'probe-out', 'queue', `chain-${name}.json`);
     if (!existsSync(f)) continue;
     const j = JSON.parse(readFileSync(f, 'utf8')), l = Array.isArray(j) ? j : (j.queues ?? j.jobs ?? []);
-    // chain.ts writes {queue: "tools/harness/queues/<name>.json"}: the results jsonl is named by <name> (12-12: every chain verdict was VOID)
+    // chain.ts writes the queue as a path (tools/harness/queues/<name>.json, maybe ?only=...): the results jsonl is named by <name> (12-12: every chain verdict was VOID)
     return l.map((x: any) => typeof x === 'string' ? x : x.queue ?? x.name).filter(Boolean).map((q: string) => basename(q.split('?')[0]).replace(/\.json$/, ''));
   }
   return undefined;
@@ -387,6 +387,8 @@ function selfTest() {
     assert.deepEqual(chainQueues('nightx', [t]), ['qq', 'qq2']);
     fs.writeFileSync(join(t, 'probe-out/queue/chain-nighty.json'), JSON.stringify({ queues: [{ spec: 'tools/harness/queues/qq.json?only=a', queue: 'tools/harness/queues/qq.json' }] }));
     assert.deepEqual(chainQueues('nighty', [t]), ['qq']); // chain.ts rows carry the queue path
+    fs.writeFileSync(join(t, 'probe-out/queue/chain-pathx.json'), JSON.stringify({ queues: [{ queue: 'tools/harness/queues/qq.json' }, 'tools/harness/queues/qq2.json?only=a'] }));
+    assert.deepEqual(chainQueues('pathx', [t]), ['qq', 'qq2']); // chain.ts stores queue paths
     assert.equal(chainQueues('nope', [t]), undefined);
     assert.equal(verdictQueue('qq2', undefined, undefined)[0].kind, 'VOID');
   } finally { fs.rmSync(t, { recursive: true, force: true }); }
