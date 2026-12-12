@@ -73,6 +73,13 @@ const shape: [string, boolean][] = [
   ['car: only when EA would park or sell it, reservation cleared', ud.includes('if (!UnloadDesimCore.CarOff(car != null, s.LotHome != null)) return;') && /sUdCar\[s\.SimDescription\.SimDescriptionId\] = car;\s*s\.SetReservedVehicle\(null\);/.test(ud)],
   ['car: back on the next Sim of the description, never the one that fades', ud.includes('if (s != null && !had && sUdCar.Count > 0) UdCarBack((SimDescription)(object)this, s);') && ud.includes('if (!FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) return;')],
   ['car: reset per world', ud.includes('sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0;')],
+  // docs/handoff/far-household-1212.md F9
+  ['switch: polled each frame before the far takes, in every game state', /try \{ DsHouseholdTick\(\); \}[^\n]*\n\s*UhTick\(\);/.test(ud) && !ds.slice(ds.indexOf('static void DsHouseholdTick()'), ds.indexOf('Household act = Household.ActiveHousehold;')).includes('IsLiveState')],
+  ['switch: unknown scope (no active household) = nothing destroyed, nothing made', /Household act = Household\.ActiveHousehold;\s*if \(act == null\) return;/.test(ds)],
+  ['switch: only the active household or the selected Sim, by the rule', ds.includes('bool active = d.Household == act || (c != null && c == PlumbBob.SelectedActor);') && ds.includes('if (!active) continue;') && ds.includes('a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null,')],
+  ['switch: the fade ends as before a save (destroy + EA alarm cleanup)', /if \(a == UD\.kHhEnd\)\s*\{\s*Sim s = hit\.Old;\s*try \{ s\.Destroy\(\); AlarmManager\.Global\.OnDispose\(s\); \}/.test(ds)],
+  ['switch: made as EA makes a missing member (entry point, reset), no yield, one a second', ds.includes('try { s = hit.D.Instantiate(DsHome(hit.D).EntryPoint()); if (s != null) s.SetObjectToReset(); }') && ds.includes('sDsHhUs = CbNowUs() + 1000000;') && ds.includes('|| GameStates.IsPlayFlowState || CbNowUs() < sDsHhUs;')],
+  ['switch: a far take waits for the disposal of its Sim', ft.includes('if (!alive && t.S != null && t.D != null && t.D.CreatedSim == t.S) continue;') && ft.indexOf('t.D.CreatedSim == t.S) continue;') < ft.indexOf('int r = UD.PendStep(now - t.T0, alive);')],
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
   ['household rule IsPlayerSim (unknown = household: null description)', /s == null \|\| s\.SimDescription == null \|\| IsPlayerSim\(s\)/.test(ud)],
   ['cancel before walk-off or fade', ud.indexOf('CancelAllInteractions()') >= 0 && ud.indexOf('CancelAllInteractions()') < ud.indexOf('Terrain.GoHere')],

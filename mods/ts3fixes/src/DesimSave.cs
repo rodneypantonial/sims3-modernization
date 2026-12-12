@@ -59,9 +59,60 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDs.Clear(); sDsResume.Clear(); DvReset(); }
+        static void DsReset() { sDs.Clear(); sDsResume.Clear(); sDsHhUs = 0; sDsHhLines = 0; DvReset(); }
 
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
+
+        // F9 (docs/handoff/far-household-1212.md): once a frame (UdTick), in every game state: the switch happens in Edit Town. A claim
+        // whose description the player plays now: its fading Sim is ended as DsBeforeSave ends one (destroy, EA's alarm cleanup), and
+        // once EA's Dispose has run the member is made at the home's entry point and reset, as EA's own
+        // Household.PrepareToBecomeActiveHousehold makes a missing member [verified, EA 1.69 and Steam 1.67 IL]; EA makes it itself
+        // when its pass comes after the disposal. The stash and the reserved car come back in the Instantiate hook. One act a frame,
+        // one make a second. NPCs are not touched here; with no active household (unknown scope) nothing is.
+        static long sDsHhUs;
+        static int sDsHhLines;
+        static void DsHouseholdTick()
+        {
+            if (sDs.Count == 0 || sSaveBarrier || SaveInProgress() || GameStates.IsGameShuttingDown || GameStates.IsWorldShuttingDown) return;
+            Household act = Household.ActiveHousehold;
+            if (act == null) return;
+            DsRec hit = null;
+            int a = UD.kHhNone;
+            foreach (DsRec r in sDs.Values)
+                try
+                {
+                    SimDescription d = r.D;
+                    Sim c = d.CreatedSim;
+                    bool active = d.Household == act || (c != null && c == PlumbBob.SelectedActor);
+                    if (!active) continue;
+                    Lot home = DsHome(d);
+                    bool held = !GameStates.IsLiveState || GameStates.IsTravelling || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState
+                        || GameStates.IsPlayFlowState || CbNowUs() < sDsHhUs;
+                    a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null,
+                        home == null || !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home), held);
+                    if (a == UD.kHhEnd || a == UD.kHhMake) { hit = r; break; }
+                }
+                catch (Exception) { }
+            if (hit == null) return;
+            string l;
+            if (a == UD.kHhEnd)
+            {
+                Sim s = hit.Old;
+                try { s.Destroy(); AlarmManager.Global.OnDispose(s); } catch (Exception) { }   // as DsBeforeSave: the fade alarm goes with it
+                l = "desimsave: switched-to sim=" + hit.D.FullName + " fade ended";
+            }
+            else
+            {
+                sDsHhUs = CbNowUs() + 1000000;
+                Sim s = null;
+                sNoYield++;
+                try { s = hit.D.Instantiate(DsHome(hit.D).EntryPoint()); if (s != null) s.SetObjectToReset(); }
+                catch (Exception x) { ShortcutLog("desimsave: switched-to make threw " + x.GetType().Name + " sim=" + hit.D.FullName); }
+                finally { sNoYield--; }
+                l = "desimsave: switched-to sim=" + hit.D.FullName + (s != null ? " made at home" : " make FAILED, again in 1 s");
+            }
+            if (sDsHhLines++ < 60) { ShortcutLog(l); DiagLine(l); }
+        }
 
         // UdRsDecide's rules without the clouded-home one; no home = EA's service / townie pool
         static int DsDecide(SimDescription d)

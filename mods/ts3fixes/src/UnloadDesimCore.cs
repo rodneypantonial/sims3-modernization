@@ -190,6 +190,31 @@ namespace Ts3Fixes
         // mutant: ["car: homeless Sim's car kept for nobody","return hasCar && hasHome;","return hasCar;"]
         public static bool CarOff(bool hasCar, bool hasHome) { return hasCar && hasHome; }
 
+        // F9 (docs/handoff/far-household-1212.md): the player switched to the family of an NPC we removed. EA's
+        // Household.PrepareToBecomeActiveHousehold makes only members that are not in the household's actor list, and a Sim that still
+        // fades is in it [verified, EA 1.69 and Steam 1.67 IL]: EA makes no new Sim, then the fade's alarm destroys a household Sim.
+        // The return and the save leave household scope alone, so nobody made it again.
+        // active: the description is in the active household or its Sim is the selected one. Known scope only: with no active
+        // household the caller does not ask, nothing is destroyed and nothing is made. kHhEnd: the fading Sim goes now, as before a
+        // save (DsBeforeSave); kHhMake: no Sim, made at the home's entry point as EA makes a missing member; kHhWait: destroyed and
+        // not disposed yet, or no make in this game state. skip: away (boarding school, a trip), dead, deleted, no home: EA's.
+        // mutant: ["switch: an NPC's fade ended","if (!active) return kHhNone;",""]
+        // mutant: ["switch: destroyed twice","if (doomed) return kHhWait;",""]
+        // mutant: ["switch: the fade still destroys the household Sim","if (fading) return kHhEnd;",""]
+        // mutant: ["switch: a second body","if (hasSim || skip) return kHhNone;","if (skip) return kHhNone;"]
+        // mutant: ["switch: boarding school child made","if (hasSim || skip) return kHhNone;","if (hasSim) return kHhNone;"]
+        // mutant: ["switch: made in Edit Town","return held ? kHhWait : kHhMake;","return kHhMake;"]
+        // mutant: ["switch: never made","return held ? kHhWait : kHhMake;","return kHhWait;"]
+        public const int kHhNone = 0, kHhEnd = 1, kHhWait = 2, kHhMake = 3;
+        public static int HouseholdClaim(bool active, bool fading, bool doomed, bool hasSim, bool skip, bool held)
+        {
+            if (!active) return kHhNone;
+            if (doomed) return kHhWait;
+            if (fading) return kHhEnd;
+            if (hasSim || skip) return kHhNone;
+            return held ? kHhWait : kHhMake;
+        }
+
         // a later make waits for the whole page-in: live native answer, home in, not in the sliced pipeline, its checks done
         public static bool LaterReady(bool live, bool pipeline, bool checking) { return live && !pipeline && !checking; }
 
