@@ -2,7 +2,7 @@
   "note": "direct-sim-save-1211 (docs/handoff/direct-sim-save-1211.md, docs/1004 stages 1-2): kDirectSimSave smoke, direct + fallback save, loads with clouding on / off / without ts3fixes, cost. Test build, no gate. Build 1211c: smoke with kDirectSimItems off, then on; later jobs both switches on; 5 item rounds (no item lost, doubled or gained).",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.integration-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "independentJobs": true,
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
@@ -716,9 +716,9 @@
         "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
       ]
     },
-    "^ts3native 0[.]36[.]346-int1212 ": {
+    "^ts3native 0[.]36[.]347-int1212b ": {
       "match": [
-        "ts3native 0.36.346-int1212 2026-12-11 10:00:00"
+        "ts3native 0.36.347-int1212b 2026-12-11 10:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.340-cc1208x3 2026-12-10 22:45:42"
@@ -886,9 +886,9 @@
     {
       "id": "bp-dsave-smoke",
       "note": "kDirectSimItems off. smoke (1 job): >= 20 held NPCs, one direct save; report directsave: held/direct/fallback/refused and why items=; zero held = FAIL",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -912,9 +912,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1009,9 +1009,9 @@
     {
       "id": "bp-dsave-smoke-items",
       "note": "the smoke with kDirectSimItems on; first item count and Repro-DirectItems1211 for the rounds",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1035,9 +1035,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1132,9 +1132,9 @@
     {
       "id": "bp-dsave-make",
       "note": "direct save (switch on) then the fallback save of the same >= 20 held NPCs: Repro-DirectSim1211 / Repro-DirectSimFb1211",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1158,9 +1158,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1257,9 +1257,9 @@
     {
       "id": "bp-dsave-cloudon",
       "note": "load the direct save with clouding on: held NPCs far-held, none built by save or load, none lost, a home paged in: NPC there once",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1280,9 +1280,9 @@
       "run": {
         "repro": "directsim-cloudon-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1376,9 +1376,9 @@
     {
       "id": "bp-dsave-nocloud",
       "note": "the direct save with clouding off: every NPC once after the alarms fire",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1399,9 +1399,9 @@
       "run": {
         "repro": "directsim-nocloud-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
@@ -1457,16 +1457,16 @@
       "run": {
         "repro": "directsim-nomod-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "rewind": false,
       "ourMods": false
     },
     {
       "id": "bp-dsave-fbload",
       "note": "the fallback save with clouding off: every NPC once",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1487,9 +1487,9 @@
       "run": {
         "repro": "directsim-fbnocloud-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
@@ -1534,9 +1534,9 @@
     {
       "id": "bp-dsave-cost",
       "note": "report only: fallback vs direct, >= 20 held NPCs: save ms, Sims built, free address space and largest block before / lowest / after",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1560,9 +1560,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1657,9 +1657,9 @@
     {
       "id": "bp-dsave-items-r1",
       "note": "items round 1 of 5, saved with the NPCs held: per NPC household no item lost, none doubled, no starter set gained",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1680,9 +1680,9 @@
       "run": {
         "repro": "directsim-items-held-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1775,9 +1775,9 @@
     {
       "id": "bp-dsave-items-r2",
       "note": "items round 2 of 5, saved with the NPCs present: per NPC household no item lost, none doubled, no starter set gained",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1798,9 +1798,9 @@
       "run": {
         "repro": "directsim-items-present-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1893,9 +1893,9 @@
     {
       "id": "bp-dsave-items-r3",
       "note": "items round 3 of 5, saved with the NPCs present: per NPC household no item lost, none doubled, no starter set gained",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1916,9 +1916,9 @@
       "run": {
         "repro": "directsim-items-present-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2011,9 +2011,9 @@
     {
       "id": "bp-dsave-items-r4",
       "note": "items round 4 of 5, saved with the NPCs present: per NPC household no item lost, none doubled, no starter set gained",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2034,9 +2034,9 @@
       "run": {
         "repro": "directsim-items-present-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2129,9 +2129,9 @@
     {
       "id": "bp-dsave-items-r5",
       "note": "items round 5 of 5, saved with the NPCs held: per NPC household no item lost, none doubled, no starter set gained",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2152,9 +2152,9 @@
       "run": {
         "repro": "directsim-items-held-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b",
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

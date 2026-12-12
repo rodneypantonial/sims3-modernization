@@ -2,7 +2,7 @@
   "note": "B: the 3 coverage worlds Lenovo runs on EA (TB, RV, OL); fallback, last in the chain, left out when probe-out/queue/lenovo-sweeps-done exists | 1208z all-worlds sweep, Steam half (world split with Lenovo 12-11): one full clouded sweep per world (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208z, ALL clouding switches ON. Order SV, BP, TB, RV, IP, AP, OL, China, France, SS, SU. Jobs independent (stopQueueOnFail false, no hold after a FAIL). Per-lot rewind isolation (sweepRewind) on every job. EA covers the other 12 worlds' full sweeps; Steam smokes them in clouded-smoke-ea-half-1208z. Coverage set 12-12 (docs/375, cover2 analysis: 124 features, greedy by new unique features Bridgeport +42, Oasis Landing +19, Twinbrook +15, Isla Paradiso +11, China +8, Appaloosa Plains +7, Moonlight Falls +3): Sunset Valley, Starlight Shores, France, Sunlit Tides, Egypt, Sims University dropped from the sweeps (they keep the 12-world smoke).",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.integration-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
       "match": [
@@ -1240,9 +1240,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.346-int1212 ": {
+    "^ts3native 0.36.347-int1212b ": {
       "match": [
-        "ts3native 0.36.346-int1212 2026-12-09 18:00:00"
+        "ts3native 0.36.347-int1212b 2026-12-09 18:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.319-b3r1f1208fe 2026-12-08 18:00:00",
@@ -1501,9 +1501,9 @@
         "cloudableLots"
       ],
       "note": "Twinbrook full clouded sweep (repro clouded-sweep-tb) on set clouded-cost-1208z, exactness only; hollow guard needs cloudableLots, summary requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1523,7 +1523,7 @@
         "repro": "clouded-sweep-tb"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1613,9 +1613,9 @@
         "cloudableLots"
       ],
       "note": "Riverview full clouded sweep (repro clouded-sweep-rv) on set clouded-cost-1208z, exactness only; hollow guard needs cloudableLots, summary requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1635,7 +1635,7 @@
         "repro": "clouded-sweep-rv"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1725,9 +1725,9 @@
         "cloudableLots"
       ],
       "note": "Oasis Landing full clouded sweep (repro clouded-sweep-ol) on set clouded-cost-1208z, exactness only; hollow guard needs cloudableLots, summary requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1747,7 +1747,7 @@
         "repro": "clouded-sweep-ol"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

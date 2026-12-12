@@ -3,7 +3,7 @@
   "independentJobs": true,
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.integration-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
     "clouded: born manifest-fail": {
       "match": [
@@ -957,9 +957,9 @@
         "FAIL clouded: born keep objects (create"
       ]
     },
-    "^ts3native 0[.]36[.]346-int1212 ": {
+    "^ts3native 0[.]36[.]347-int1212b ": {
       "match": [
-        "ts3native 0.36.346-int1212 2026-12-11 10:00:00"
+        "ts3native 0.36.347-int1212b 2026-12-11 10:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.340-cc1208x3 2026-12-10 22:45:42"
@@ -1068,9 +1068,9 @@
     {
       "id": "ip-resort-owned",
       "note": "docs/415 §2: IP household-owned resort stays loaded (fact keep, skip false). [cloud-venues-1211]",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1088,7 +1088,7 @@
         "repro": "clouded-resort-own-ip"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1155,14 +1155,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.integration-1212"
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b"
     },
     {
       "id": "sv-venuetype",
       "note": "docs/415 §1 regression: SV untagged venue lots page in equal=yes, venue type mismatch 0. [cloud-venues-1211]",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1180,7 +1180,7 @@
         "repro": "clouded-venuetype-sv"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1247,7 +1247,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.integration-1212"
+      "agentPackage": "game-copy/ts3agent.package.integration-1212b"
     }
   ]
 }

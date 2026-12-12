@@ -6,10 +6,10 @@
   {
    "id": "bp-cq-smoke-1212",
    "note": "SMOKE (first; a FAIL stops the queue): arm alone, 3 min: proves the build set, the export read-back and the Apex layer line.",
-   "asi": "game-copy/ts3native.asi.integration-1212",
-   "iniBase": "game-copy/ts3native.ini.integration-1212",
-   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
-   "agentPackage": "game-copy/ts3agent.package.integration-1212",
+   "asi": "game-copy/ts3native.asi.integration-1212b",
+   "iniBase": "game-copy/ts3native.ini.integration-1212b",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "Baseline-BP",
@@ -40,7 +40,7 @@
    },
    "timeoutMin": 23,
    "logRequire": {
-    "^ts3native 0\\.36\\.346-int1212 ": 1,
+    "^ts3native 0\\.36\\.347-int1212b ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -114,9 +114,9 @@
     "^OK   clouded: lot query exports version 1 PageInRequests=1$": 0
    },
    "regexCases": {
-    "^ts3native 0\\.36\\.346-int1212 ": {
+    "^ts3native 0\\.36\\.347-int1212b ": {
      "match": [
-      "ts3native 0.36.346-int1212 2026-12-12 18:00:00"
+      "ts3native 0.36.347-int1212b 2026-12-12 18:00:00"
      ],
      "noMatch": [
       "ts3native 0.36.338-rc1211b 2026-12-11 02:00:00",
@@ -729,10 +729,10 @@
   {
    "id": "bp-cq-alone-1212",
    "note": "arm alone: PageInRequests=0, Apex layer on (skip only, no page-in requests).",
-   "asi": "game-copy/ts3native.asi.integration-1212",
-   "iniBase": "game-copy/ts3native.ini.integration-1212",
-   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
-   "agentPackage": "game-copy/ts3agent.package.integration-1212",
+   "asi": "game-copy/ts3native.asi.integration-1212b",
+   "iniBase": "game-copy/ts3native.ini.integration-1212b",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "Baseline-BP",
@@ -763,7 +763,7 @@
    },
    "timeoutMin": 30,
    "logRequire": {
-    "^ts3native 0\\.36\\.346-int1212 ": 1,
+    "^ts3native 0\\.36\\.347-int1212b ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -837,9 +837,9 @@
     "^OK   clouded: lot query exports version 1 PageInRequests=1$": 0
    },
    "regexCases": {
-    "^ts3native 0\\.36\\.346-int1212 ": {
+    "^ts3native 0\\.36\\.347-int1212b ": {
      "match": [
-      "ts3native 0.36.346-int1212 2026-12-12 18:00:00"
+      "ts3native 0.36.347-int1212b 2026-12-12 18:00:00"
      ],
      "noMatch": [
       "ts3native 0.36.338-rc1211b 2026-12-11 02:00:00",
@@ -1451,10 +1451,10 @@
   {
    "id": "bp-cq-with-1212",
    "note": "arm with: PageInRequests=1, Apex layer on (skipped lots inside the detail distance request a page-in).",
-   "asi": "game-copy/ts3native.asi.integration-1212",
-   "iniBase": "game-copy/ts3native.ini.integration-1212",
-   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
-   "agentPackage": "game-copy/ts3agent.package.integration-1212",
+   "asi": "game-copy/ts3native.asi.integration-1212b",
+   "iniBase": "game-copy/ts3native.ini.integration-1212b",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "Baseline-BP",
@@ -1485,7 +1485,7 @@
    },
    "timeoutMin": 30,
    "logRequire": {
-    "^ts3native 0\\.36\\.346-int1212 ": 1,
+    "^ts3native 0\\.36\\.347-int1212b ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1559,9 +1559,9 @@
     "^OK   clouded: lot query exports version 1 PageInRequests=0$": 0
    },
    "regexCases": {
-    "^ts3native 0\\.36\\.346-int1212 ": {
+    "^ts3native 0\\.36\\.347-int1212b ": {
      "match": [
-      "ts3native 0.36.346-int1212 2026-12-12 18:00:00"
+      "ts3native 0.36.347-int1212b 2026-12-12 18:00:00"
      ],
      "noMatch": [
       "ts3native 0.36.338-rc1211b 2026-12-11 02:00:00",

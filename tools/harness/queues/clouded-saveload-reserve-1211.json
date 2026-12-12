@@ -3,7 +3,7 @@
   "note": "docs/370 §10.2 (2026-12-11): load check + static check of the save-load id reserve (build set clouded-reserve-ids-1212 (reserve-ids lane on the 1208z fixes fold)). The harness cannot force a collision, so this checks the defer list carries ids, no lot is refused for ids, and the collision counter reads 0. Correctness only. NOT RUN, chain not armed.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.integration-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
     "clouded: native fault": {
       "match": [
@@ -1153,9 +1153,9 @@
         "clouded: identity collisions=0 fails=0 ("
       ]
     },
-    "^ts3native 0\\.36\\.346-int1212 ": {
+    "^ts3native 0\\.36\\.347-int1212b ": {
       "match": [
-        "ts3native 0.36.346-int1212 built"
+        "ts3native 0.36.347-int1212b built"
       ],
       "noMatch": [
         "ts3native 0.36.335-cc1208v "
@@ -1169,9 +1169,9 @@
         "deferrableHomes"
       ],
       "note": "[clouded-saveload-reserve-1211] new game Sunset Valley -> save -> save load with deferred lots (ids in the defer list) -> page-in -> save -> reload. Pass = defer list ids>0, no reserve-refused, no remap-fail, collisions=0, household deferred 0, scriptErrorsMax 0.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1210,7 +1210,7 @@
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
         "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ": 1,
-        "^ts3native 0\\.36\\.346-int1212 ": 1,
+        "^ts3native 0\\.36\\.347-int1212b ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1
       },

@@ -1,7 +1,7 @@
 {
   "note": "1208x3 smoke of the EA half (world split with Lenovo 12-11): per world one load into play with clouding ON (mark game + born game: born clouding needs the mark of a first load), one cloud/uncloud round trip (re-cloud of the first accepted lot, then clouded_sweep maxLots 1: page in, re-cloud, page in), then quit. Set clouded-cost-1208x3, ALL clouding switches ON. Jobs independent. Full sweeps of these worlds run on the EA laptop.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.integration-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
       "match": [
@@ -1239,9 +1239,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.346-int1212 ": {
+    "^ts3native 0.36.347-int1212b ": {
       "match": [
-        "ts3native 0.36.346-int1212 2026-12-09 18:00:00"
+        "ts3native 0.36.347-int1212b 2026-12-09 18:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.319-b3r1f1208fe 2026-12-08 18:00:00",
@@ -1500,9 +1500,9 @@
         "cloudableLots"
       ],
       "note": "Egypt clouded smoke (repro clouded-smoke-egypt): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1522,7 +1522,7 @@
         "repro": "clouded-smoke-egypt"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1611,9 +1611,9 @@
         "cloudableLots"
       ],
       "note": "Moonlight Falls clouded smoke (repro clouded-smoke-mf): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1633,7 +1633,7 @@
         "repro": "clouded-smoke-mf"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1722,9 +1722,9 @@
         "cloudableLots"
       ],
       "note": "Aurora Skies clouded smoke (repro clouded-smoke-as): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1744,7 +1744,7 @@
         "repro": "clouded-smoke-as"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1833,9 +1833,9 @@
         "cloudableLots"
       ],
       "note": "Barnacle Bay clouded smoke (repro clouded-smoke-bb): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1855,7 +1855,7 @@
         "repro": "clouded-smoke-bb"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1944,9 +1944,9 @@
         "cloudableLots"
       ],
       "note": "Dragon Valley clouded smoke (repro clouded-smoke-dv): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1966,7 +1966,7 @@
         "repro": "clouded-smoke-dv"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2055,9 +2055,9 @@
         "cloudableLots"
       ],
       "note": "Hidden Springs clouded smoke (repro clouded-smoke-hs): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2077,7 +2077,7 @@
         "repro": "clouded-smoke-hs"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2166,9 +2166,9 @@
         "cloudableLots"
       ],
       "note": "Lunar Lakes clouded smoke (repro clouded-smoke-ll): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2188,7 +2188,7 @@
         "repro": "clouded-smoke-ll"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2277,9 +2277,9 @@
         "cloudableLots"
       ],
       "note": "Lucky Palms clouded smoke (repro clouded-smoke-lp): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2299,7 +2299,7 @@
         "repro": "clouded-smoke-lp"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2388,9 +2388,9 @@
         "cloudableLots"
       ],
       "note": "Midnight Hollow clouded smoke (repro clouded-smoke-mh): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2410,7 +2410,7 @@
         "repro": "clouded-smoke-mh"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2499,9 +2499,9 @@
         "cloudableLots"
       ],
       "note": "Monte Vista clouded smoke (repro clouded-smoke-mv): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2521,7 +2521,7 @@
         "repro": "clouded-smoke-mv"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2610,9 +2610,9 @@
         "cloudableLots"
       ],
       "note": "Roaring Heights clouded smoke (repro clouded-smoke-rh): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2632,7 +2632,7 @@
         "repro": "clouded-smoke-rh"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2721,9 +2721,9 @@
         "cloudableLots"
       ],
       "note": "Sunlit Tides clouded smoke (repro clouded-smoke-st): load, clouding ON, one cloud/uncloud round trip, quit. Set clouded-cost-1208x3.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2743,7 +2743,7 @@
         "repro": "clouded-smoke-st"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

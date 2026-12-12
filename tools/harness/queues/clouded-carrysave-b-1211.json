@@ -4,7 +4,7 @@
   "gateBranch": "bugfix/carry-layout-1212",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.integration-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
       "match": [
@@ -427,9 +427,9 @@
         "clouded: carry lot=0x0000000100000001 ready objects=1"
       ]
     },
-    "^ts3native 0.36.346-int1212 ": {
+    "^ts3native 0.36.347-int1212b ": {
       "match": [
-        "ts3native 0.36.346-int1212 loaded"
+        "ts3native 0.36.347-int1212b loaded"
       ],
       "noMatch": [
         "ts3native 0.36.342-cc1208y loaded",
@@ -466,9 +466,9 @@
     {
       "id": "bp-carrysave-b1-write",
       "note": "[carrysave-b] job 1: carry save CloudedCS-b1.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -493,7 +493,7 @@
         "repro": "clouded-carrysave-b1-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
@@ -553,9 +553,9 @@
     {
       "id": "bp-carrysave-b2-modoff",
       "note": "[carrysave-b] job 2: cloudedcarrysave off + CarrySave=0, load CloudedCS-b1, lot loads clean, scriptErrors 0, no carry write.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -580,7 +580,7 @@
         "repro": "clouded-carrysave-b2-off-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,

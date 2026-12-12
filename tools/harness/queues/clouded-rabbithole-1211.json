@@ -3,14 +3,14 @@
   "note": "docs/1003 rabbit-hole partial re-cloud, Sunset Valley, correctness. NOT RUN, not armed. needs the harness force (recloud-rhnpc / recloud-rhplayer): normal play re-clouds only after a game save or the second pass. Count comparison ON vs OFF is read from the rhwork lines of both jobs. No timing queue: not a speed gain.",
   "gateBranch": "feature/clouded-rabbithole-1211",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.integration-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "jobs": [
     {
       "id": "sv-rh-on",
       "note": "ON arm (RabbitHoleCloud=1): CORRECTNESS (Bin state apex, ~45 min): repro recloud-rabbithole-sv. Game 1 marks, game 2 born and filled, then: household Sim at work keeps the lot (REFUSED, counter 9237); the lot with the most NPC workers re-clouds partially (rabbit hole + jigs live, NPCs stay inside, log recloud rh-keep inside-npc) and stays out while they are inside; a household commute and any worker walking out page it in (recloud in-why, 9246/9247); page-in census=equal, no duplicates; rabbit-hole ids and every NPC job (career, level, pay, hours) unchanged (rhdiff differs 0); workers/students still come and go (rhwork sampling vs the other arm: inside-sum and distinct within ~20%); churn = paged-in per sim day from the rhstatus line (day, paged-in, paged-in-sim). The harness forces the out step (normal play only re-clouds after a game save or the second pass). Household untouched: RkBegin refuses on household / selected / unknown-scope Sim inside; the OFF arm shows no rh-keep line.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -31,7 +31,7 @@
         "repro": "recloud-rabbithole-sv"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
@@ -67,9 +67,9 @@
     {
       "id": "sv-rh-off",
       "note": "OFF arm (RabbitHoleCloud=0, the count baseline: same repro, rabbit-hole re-clouds refused): CORRECTNESS (Bin state apex, ~45 min): repro recloud-rabbithole-sv. Game 1 marks, game 2 born and filled, then: household Sim at work keeps the lot (REFUSED, counter 9237); the lot with the most NPC workers re-clouds partially (rabbit hole + jigs live, NPCs stay inside, log recloud rh-keep inside-npc) and stays out while they are inside; a household commute and any worker walking out page it in (recloud in-why, 9246/9247); page-in census=equal, no duplicates; rabbit-hole ids and every NPC job (career, level, pay, hours) unchanged (rhdiff differs 0); workers/students still come and go (rhwork sampling vs the other arm: inside-sum and distinct within ~20%); churn = paged-in per sim day from the rhstatus line (day, paged-in, paged-in-sim). The harness forces the out step (normal play only re-clouds after a game save or the second pass). Household untouched: RkBegin refuses on household / selected / unknown-scope Sim inside; the OFF arm shows no rh-keep line.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -90,7 +90,7 @@
         "repro": "recloud-rabbithole-sv"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]346-int1212 ": 1,
+        "^ts3native 0[.]36[.]347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
@@ -115,9 +115,9 @@
     }
   ],
   "regexCases": {
-    "^ts3native 0[.]36[.]346-int1212 ": {
+    "^ts3native 0[.]36[.]347-int1212b ": {
       "match": [
-        "ts3native 0.36.346-int1212 loaded"
+        "ts3native 0.36.347-int1212b loaded"
       ],
       "noMatch": [
         "ts3native 0.36.340-cc1208yhb1 loaded"

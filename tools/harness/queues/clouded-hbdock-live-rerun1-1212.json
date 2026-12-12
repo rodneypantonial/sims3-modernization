@@ -1,7 +1,7 @@
 {
   "note": "Rerun 1 (12-12) of clouded-hbdock-live-1211 on bugfix/hbdock-wait-secondpass-1212: the repro now waits for the born second pass feed (secondpass done=True) before recloud-unit-npc; 1211 FAILed with \"recloud: REFUSED busy with recloud:0x08F300536B484CF0\" (harness race, not a fix result). docs/370 §174 live feed (NOT RUN): Isla Paradiso first visit, the first family owns no boat; the live feed takes docked NPC units out, RecloudKeep=1 + KeepObjects=1 read back, in-differ 0, sail alarm kept. Needs the 1208z native + ini; run on Rodney's go.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.integration-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -372,9 +372,9 @@
         "ts3fixes: cloudedhouseboats: visual capture unit=1 lot=0x08F3003CEC427C70 rc=2"
       ]
     },
-    "^ts3native 0.36.346-int1212 ": {
+    "^ts3native 0.36.347-int1212b ": {
       "match": [
-        "ts3native 0.36.346-int1212 2026"
+        "ts3native 0.36.347-int1212b 2026"
       ],
       "noMatch": [
         "ts3native 0.36.323-csl1209 2026"
@@ -565,9 +565,9 @@
     {
       "id": "ip-clouded-hbdock-live",
       "note": "docs/370 §174 live feed (NOT RUN): Isla Paradiso first visit, the first family owns no boat; the live feed takes docked NPC units out, RecloudKeep=1 + KeepObjects=1 read back, in-differ 0, sail alarm kept. Needs the 1208z native + ini; run on Rodney's go.",
-      "asi": "game-copy/ts3native.asi.integration-1212",
-      "iniBase": "game-copy/ts3native.ini.integration-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212b",
+      "iniBase": "game-copy/ts3native.ini.integration-1212b",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -611,7 +611,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^OK   clouded: houseboat visual HouseboatVisual=1 ": 1,
         "^OK   clouded: imposter veto ImposterVeto=1": 1,
-        "^ts3native 0.36.346-int1212 ": 1,
+        "^ts3native 0.36.347-int1212b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
         "cloudedhouseboats: visual capture live unit=\\d+ lot=0x[0-9A-F]{16} rc=[1-9]": 1,
