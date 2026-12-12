@@ -1483,6 +1483,15 @@
       "noMatch": [
         "SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (create)"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=1 ReproWiden=0 (docs/539 §13.9): package idle close unchanged (EA order)",
+        "OK   clouded: born keep objects (create 0x939B60 at 0xC71067 gated): 1 call sites"
+      ]
     }
   },
   "jobs": [

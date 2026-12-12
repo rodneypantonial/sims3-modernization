@@ -373,6 +373,7 @@ function resumeSelfCheck() {
     assert.match(tick(e), /^RESUME queued for dead chain dead: 00-resume-dead\.sh; started 00-resume-dead\.sh pid 4243 .*; WARNING restart pending \(A\); now outside$/);
     assert.deepEqual(started, ['resume-dead'], 'only the dead chain, at the backlog head');
     assert.deepEqual(JSON.parse(readFileSync(join(q, 'chain-dead.json'), 'utf8')).resumes, ['2026-12-12 06:00:00'], 'resume recorded at queue time');
+    utimesSync(join(q, 'chain-dead.json'), now / 1000, now / 1000);   // the tick wrote it at the real time, the clock here is fixed
     now += 4 * MIN; assert.match(tick(e), /^idle, backlog empty$/, 'max 1 per 24 h: not queued again');
     now += 24 * 60 * MIN; assert.doesNotMatch(tick(e), /RESUME/, 'next day: state now older than 18 h');
   } finally { rmSync(d, { recursive: true, force: true }); }
