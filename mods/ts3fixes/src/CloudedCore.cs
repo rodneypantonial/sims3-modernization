@@ -1389,6 +1389,22 @@ namespace Ts3Fixes
         // depletion and sculpture melt are binary (depleted / melted heap, no partial state): skipped, never fired by catch-up.
         public static readonly object[][] kEndStateItems = {
             new object[] { "fishtankdirt", 4, "FishTank.OnIncreaseDirtiness" },
+            // docs/403 §4.8 G2 decay (switch kCloudedGenericDecay, default off; GenericFamily 'D'), damped, below EA's end [verified bodies]:
+            // terrarium: DirtyIncFishtank per period, as the fish tank (minor pet deaths run only on the active household's lot)
+            new object[] { "terrariumdirt", 4, "MinorPetTerrarium.OnIncreaseDirtiness" },
+            // one-shots (a one-shot fires once whatever the steps): chocolate spoiled (dirty + material), ice cream maker dirt step
+            // (re-arms itself; reads the first lot actor's traits only), vomit stink VFX, crystal plant charge step (clamped at 0)
+            new object[] { "chocolatespoil", 1, "ChocolateFountain.OnSpoiled" },
+            new object[] { "icecreamspoil", 1, "IceCreamMaker.IncSpoiledCallback" },
+            new object[] { "vomitstink", 1, "VomitPile.BecomeExtraDisgustingAlarmCallback" },
+            new object[] { "crystalcharge", 1, "CrystalPlant.ReduceChargeCallback" },
+            // docs/403 §4.8 G3 processes (switch kCloudedGenericProcesses, default off; GenericFamily 'T'): finish-once, a one-shot fires once
+            // when its finish was due [verified bodies: object state, VFX and sound only]: clothes on the line dry, dishwasher done,
+            // dirty clothes pile one age step (normal -> old -> ancient -> putrid, never removed), coop chicks gone after 48 h
+            new object[] { "clothesline", 1, "Clothesline.ClothesAreDryCallback" },
+            new object[] { "dishwasher", 1, "Dishwasher.DishwasherFinishedCallback" },
+            new object[] { "clothespile", 1, "ClothingPileDry.OnAgeUp" },
+            new object[] { "coopchicks", 1, "ChickenCoopClassic.RemoveChicks" },
         };
         // docs/403 §1b producers (first instance of the generic per-family catch-up, docs/generic-catchup-1210): row = item, storage cap,
         // callbacks. Batches made while away = ProducerCount (undamped), at most the cap, fired once each through EA's callback at the first
@@ -1397,7 +1413,26 @@ namespace Ts3Fixes
         // chicks from catch-up alone on a coop that had no eggs.
         public static readonly object[][] kProducerItems = {
             new object[] { "coopeggs", 5, "ChickenCoopClassic.AddEggs" },
+            // docs/403 §4.8 G1 (switch kCloudedGenericProducers, default off; GenericFamily 'R'), caps read from EA's bodies [verified]:
+            // junk pile: daily 33% roll to refill an empty pile, a full pile ignores later rolls; 4 rolls ~ 80% full after 4+ days away
+            new object[] { "junkpile", 4, "JunkPile.RollForFillUp" },
+            // PvZ sunflower: a sun every 5 h, each sun destroys itself after 19 h, so at most 3 (4 with a pea shooter) lie around
+            new object[] { "sunflower", 3, "PvZSunFlower.SpawnSun" },
+            // tiberium: one-shot small -> large growth (destroys the small crystal, places the large one); a one-shot fires once
+            new object[] { "tiberium", 1, "Tiberium.TryGrowth" },
         };
+        // docs/403 §4.8: the generic family of a catch-up item row ('R' producer, 'D' decay, 'T' process), 0 = not a generic row
+        // (fish tank dirt, coop eggs and fishing spots keep their own switches). Each family has its own switch (CxItemOn).
+        public static char GenericFamily(string item)
+        {
+            switch (item)
+            {
+                case "junkpile": case "sunflower": case "tiberium": return 'R';
+                case "terrariumdirt": case "chocolatespoil": case "icecreamspoil": case "vomitstink": case "crystalcharge": return 'D';
+                case "clothesline": case "dishwasher": case "clothespile": case "coopchicks": return 'T';
+                default: return '\0';
+            }
+        }
         // plausible, not exact: whole intervals elapsed, at most the storage cap; nothing for a non-positive interval or cap
         public static int ProducerCount(double elapsedH, double intervalH, int cap)
         {
