@@ -30,6 +30,11 @@ using Sims3.SimIFace;
 // mutant: ["boat objects hide or count", "if (sail != null) { src", "if (false) { src"]
 // mutant: ["kept set piece not counted", "n += Math.Max(0, SgKeptPieces(e.Id) - paired);", ""]
 // mutant: ["paired set piece counted twice", "SgKeptPieces(e.Id) - paired", "SgKeptPieces(e.Id)"]
+// mutant: ["waiting check without the pass delta", "CwtPassAdjust(e.Id, st, true);", ""]
+// mutant: ["the guard's look takes the pass delta", "CwtPassAdjust(e.Id, st, true);", "CwtPassAdjust(e.Id, st, false);"]
+// mutant: ["waiting check without the merged trees", "CbPageInTreeMerged(e.Id, st);", ""]
+// mutant: ["waiting check without what a Sim took", "CbLeftDuringWait(e.Id, st);", ""]
+// mutant: ["CbFinish's state adjusted twice", "if (st == null)", "if (true)"]
 // mutant: ["refuse once never forgets", "if (!CloudedSaveGuardCore.kRefuseWhileShort && !sCarryRedo)", "if (false)"]
 // mutant: ["refuse once forgets in the redo", " && !sCarryRedo) sSgShort", ") sSgShort"]
 // mutant: ["refuse once forgets an unrefused lot", "RemoveAll(e => e.Refused)", "Clear()"]
@@ -135,7 +140,13 @@ namespace Ts3Fixes
         {
             if (e.Source == null)
             {   // shortcut: a count hides a loss behind an extra object; the ids of a deferred lot exist only in native (g_clDefIdV, no icall)
-                if (st == null) st = CbStateMk(LotManager.GetLot(e.Id), e.Id, null, null, CbCarryLedger(e.Id));
+                if (st == null)
+                {   // the same corrections as CbFinish, in its order; CbSettleKept is left out, it moves objects
+                    st = CbStateMk(LotManager.GetLot(e.Id), e.Id, null, null, CbCarryLedger(e.Id));
+                    CwtPassAdjust(e.Id, st, true);
+                    CbPageInTreeMerged(e.Id, st);
+                    CbLeftDuringWait(e.Id, st);
+                }
                 int n = st.Count;
                 n += Math.Max(0, SgKeptPieces(e.Id) - paired);
                 e.What = "objects=" + n + " source=" + e.K.N;

@@ -84,6 +84,10 @@ namespace Ts3Fixes
         static List<ulong> CbStationsNow(ulong id, List<ulong> want, List<ulong> ids, List<ulong> drop) { drop.AddRange(Drop); return StationNull ? null : new List<ulong>(); }
         static CloudedCore.IdLedger CbCarryLedger(ulong id) { return null; }
         static CbLotState CbStateMk(Lot lot, ulong id, Dictionary<ulong, bool> sp, string via, CloudedCore.IdLedger l) { if (Throws) throw new InvalidOperationException(); return new CbLotState { Count = Count }; }
+        static int Delta, TreeN, LeftN;   // count corrections of CbFinish; Delta is used up unless kept
+        static void CwtPassAdjust(ulong id, CbLotState st, bool keep = false) { st.Count += Delta; if (!keep) Delta = 0; }
+        static int CbPageInTreeMerged(ulong id, CbLotState st) { st.Count += TreeN; return TreeN; }
+        static void CbLeftDuringWait(ulong id, CbLotState st) { st.Count += LeftN; }
         static bool CarryExempt(Lot lot) { return Exempt.Contains(lot.LotId); }
 
         // ---- checks ----
@@ -97,7 +101,7 @@ namespace Ts3Fixes
         static void Reset()
         {
             Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
-            Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = 0; Sail = null; sSgSaved = null;
+            Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
             CloudedSaveGuardCore.kRefuseWhileShort = true; SgShortReset(); SgBegin(); Log.Clear();
         }
@@ -180,6 +184,13 @@ namespace Ts3Fixes
             SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("lost=1"), "born row by its mark");
             SgShortReset(); k.C++; SgJudge(k, null, null, 0); Ok(!SgRefuse(false, "save"), "another source's mark is not used");
             Count = 2; SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("objects=2 source=3"), "deferred lot by count");
+            // a check still waiting gets CbFinish's corrections; CbFinish's own state already has them
+            for (int i = 0; i < 3; i++)
+            {
+                Reset(); Count = 2; if (i == 0) Delta = 1; else if (i == 1) TreeN = 1; else LeftN = 1;
+                sCbChecks.Add(K(10, 3)); Ok(!SgRefuse(false, "save") && (i != 0 || Delta == 1), "waiting check: correction " + i + " counts, the pass delta stays for CbFinish");
+            }
+            Reset(); Delta = 1; SgJudge(K(10, 3), null, new CbLotState { Count = 2 }, 0); Ok(sSgShort.Count == 1, "CbFinish's state is not corrected again");
             // a reloaded re-cloud row
             SgShortReset(); Count = 5; sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src; SgJudge(k, null, null, 0); Ok(sSgShort.Count == 1, "saved census of a re-cloud row");
             // kept set pieces: counted once
