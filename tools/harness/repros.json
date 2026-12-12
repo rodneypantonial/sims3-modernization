@@ -230918,6 +230918,597 @@
     }
   },
   {
+    "id": "reachmemo-dish",
+    "bug": "ServingContainer_CleanUp.GetBestObjectToWashDishes plans a sync route to every sink and dishwasher on the lot (CheckInUseAndRoutable -> Sink.CanRouteToSink / Dishwasher.CanRouteToDishwasher, before any distance filter) at the end of every dish trip, with no memory of the ones it could not reach; with none reachable the Sim plays the route failure, puts the dishes down still dirty, and the next clean-up plans them all again (docs/721 §6)",
+    "fix": "ts3fixes ReachMemoDish.cs: reachmemodish / reachmemodishhh keep a failed sink / dishwasher probe (no destination, no path, locked portal) per (object, Sim, room, level) until the lot's portal-cache version changes (build / buy, doors, locks), the object moves or is gone, or 30 sim-min; a hit answers false without planning",
+    "save": "any world with a vacant empty lot (the household is made by the repro)",
+    "switches": [],
+    "note": "Case check (decompiled, docs/721 §6): ServingContainer_CleanUp's Test only counts sinks / dishwashers on the lot (no reach check), so a push on the dish always runs; Run picks the dish up and calls GetBestObjectToWashDishes once: room pass (the Sim's outdoor room has no sink: no plan), then the whole-lot pass plans the sink once (Sink.CanRouteToSink = one PlanToSlot to RoutingSlot_0, no radius fallback); no dishwasher or synthesizer on an empty lot; no sink reachable -> PlayRouteFailure and the dish goes down on the floor, so the next push repeats the pass. The sink stands in a closed doorless room, so its slot plan has no path from outdoors for every fallback EA has (there is none). sinkfree off (its pick adds probes). Package built --on kReachMemoDish (hooks installed at load; the phase switches are read per call). Phases off, on, off, on; each empties the memo and makes 5 passes. Measure: 'EA probes' in each phase's state line (plans per pass = EA probes / 5).",
+    "expect": "gate: 'CASE every sink unreachable'. off: EA probes >= 5 (one per pass), would >= 4, remembered >= 1, skipped hh 0. on: EA probes 1 (the first pass), skipped hh >= 4, remembered 1. not kept 0 (else the probe's type is outside kMaskDish: read the gate's probe type); errors 0; every phase: dishes 1 (the dish is put down again, as EA does).",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Dishmemo",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ben",
+              "last": "Dishmemo",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Neat"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ada",
+              "last": "Dishmemo",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Neat"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "two Sims on a vacant empty lot (make_household needs 2..8 humans)"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Dishmemo"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 3,
+        "note": "popups cleared as they open"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "only the pushes move the Sims (no autonomous clean-up between passes)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "household": "Dishmemo",
+          "set": 20000
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "EwwE",
+            "wEkw",
+            "wEEw",
+            "EwwE"
+          ],
+          "legend": {
+            "k": {
+              "name": "",
+              "class": "Sink",
+              "prefer": "pedestal",
+              "facing": "S"
+            }
+          },
+          "origin": [
+            4,
+            4
+          ],
+          "house": false,
+          "clear": true,
+          "lights": 0,
+          "sim_timeout_s": 60
+        },
+        "note": "any catalog sink (name part empty, class Sink, a pedestal one first): s2660 / s2663 found no product named 'sink' of class SinkPedestalModerate / SinkPedestal",
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "Buy mode paused the clock"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "sinkfree": false,
+          "sinkfreehh": false
+        },
+        "waitS": 1,
+        "note": "sinkfree off in every phase: its own pick adds a CanRouteToSink per kitchen sink (counted by the same hook), kept out so a pass is EA's pick alone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoCheck",
+          "args": [
+            "home"
+          ]
+        },
+        "max": 2000,
+        "waitS": 3,
+        "note": "household Sims stood on outdoor spots of the home lot (ReachMemo.cs helper)"
+      },
+      {
+        "cmd": "add_platter",
+        "args": {
+          "near": "self",
+          "forward": 1.0,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "waitS": 2,
+        "note": "the dish the pushes clean up: a group meal on the floor of the home lot, outdoors in front of the selected Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "gatex"
+          ]
+        },
+        "max": 2000,
+        "note": "hard setup gate: one sink, no dishwasher, the Sim outdoors, and an EA-equal PlanToSlot to every sink fails; NO CASE throws, the job ends FAIL"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmemodish": false,
+          "reachmemodishhh": false
+        },
+        "waitS": 1,
+        "note": "arm off: household Sims need both switches"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoCheck",
+          "args": [
+            "home"
+          ]
+        },
+        "max": 2000,
+        "waitS": 3,
+        "note": "household Sims stood on outdoor spots of the home lot (ReachMemo.cs helper)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "clear"
+          ]
+        },
+        "max": 2000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30,
+        "note": "first pass: EA plans the sink and the answer is kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30,
+        "note": "later passes: planned again (off) or answered from the memo (on)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "max": 2000,
+        "note": "phase off"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmemodish": true,
+          "reachmemodishhh": true
+        },
+        "waitS": 1,
+        "note": "arm on: household Sims need both switches"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoCheck",
+          "args": [
+            "home"
+          ]
+        },
+        "max": 2000,
+        "waitS": 3,
+        "note": "household Sims stood on outdoor spots of the home lot (ReachMemo.cs helper)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "clear"
+          ]
+        },
+        "max": 2000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30,
+        "note": "first pass: EA plans the sink and the answer is kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30,
+        "note": "later passes: planned again (off) or answered from the memo (on)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "max": 2000,
+        "note": "phase on"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmemodish": false,
+          "reachmemodishhh": false
+        },
+        "waitS": 1,
+        "note": "arm off: household Sims need both switches"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoCheck",
+          "args": [
+            "home"
+          ]
+        },
+        "max": 2000,
+        "waitS": 3,
+        "note": "household Sims stood on outdoor spots of the home lot (ReachMemo.cs helper)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "clear"
+          ]
+        },
+        "max": 2000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30,
+        "note": "first pass: EA plans the sink and the answer is kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30,
+        "note": "later passes: planned again (off) or answered from the memo (on)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "max": 2000,
+        "note": "phase off"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmemodish": true,
+          "reachmemodishhh": true
+        },
+        "waitS": 1,
+        "note": "arm on: household Sims need both switches"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoCheck",
+          "args": [
+            "home"
+          ]
+        },
+        "max": 2000,
+        "waitS": 3,
+        "note": "household Sims stood on outdoor spots of the home lot (ReachMemo.cs helper)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "clear"
+          ]
+        },
+        "max": 2000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30,
+        "note": "first pass: EA plans the sink and the answer is kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30,
+        "note": "later passes: planned again (off) or answered from the memo (on)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "max": 2000,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMemoDishCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "max": 2000,
+        "note": "phase on"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmemodish": false,
+          "reachmemodishhh": false
+        }
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
