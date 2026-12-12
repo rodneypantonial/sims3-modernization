@@ -302459,8 +302459,8 @@
             }
           ],
           "everyS": 15,
-          "maxS": 900,
-          "hollow": "no rabbit-hole lot with hidden NPC workers re-clouded in 900 s (the answer names none inside or the refusal)",
+          "maxS": 240,
+          "hollow": "no rabbit-hole lot with hidden NPC workers re-clouded in 240 s, all inside the Monday shift (the answer names none inside or the rule that refuses)",
           "progress": {
             "cmd": "time",
             "path": "minutes_total",
