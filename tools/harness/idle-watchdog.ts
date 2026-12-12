@@ -404,6 +404,7 @@ async function selfCheck() {
     const ta = taskArgs('C:\\node\\node.exe', 'C:\\r\\tools\\harness\\idle-watchdog.ts');
     assert.ok(ta.at(-1)!.length < 261 && /conhost\.exe" --headless "C:\\node\\node\.exe" --no-warnings ".*idle-watchdog\.ts" tick$/.test(ta.at(-1)!), 'schtasks /TR');
     if (process.platform === 'win32') await detachCheck(d); else console.log('detach check: Windows only, skipped');
+    assert.ok(/\[join\(import\.meta\.dirname, 'waitfor\.ts'\), 'reap'\]/.test(readFileSync(join(import.meta.dirname, 'idle-watchdog.ts'), 'utf8')), 'tick runs waitfor.ts reap (docs/1009)');
     console.log('watchdog self-check ok');
   } finally { rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); }
 }
