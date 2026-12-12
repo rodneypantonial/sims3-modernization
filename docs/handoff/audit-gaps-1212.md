@@ -39,3 +39,10 @@ lines, PROMOTE_AT): avoid queue-lint budget, history.ts rule 34, lint-flake outp
 
 ## Static review
 - Not done yet for this branch; next agent reviews the diff against docs/1014 §6 before the gate.
+
+## Stopped 12-12 (coordinator: master keeps moving; pipeline-guards folds audit-gaps + audit-gaps2 + pipeline-guards in one batch)
+- Branch tip includes master up to 3129dbcfd (stamp-carry, docs/1015) merged at 070747d88; survivors all killed (lint-flake, env, test-audit, history, queue-lint).
+- Needs fresh mutation records after the merge (content changed): gate-check.ts, reap-watchers.ts (new markers), selftest-all.ts; then one full `--timing` run and the gate.
+- OPEN: reap-watchers.ts self-check "foreign tail ignored" failed twice in full runs; fix (foreign tail from the same snapshot as the orphans) passes alone but is NOT confirmed in a full run.
+- OPEN: selftest-all.ts self-check "--failed without a stamp runs --changed only" fails (proctree.ts counted as changed). Theory, unverified: stale local `master` ref in the worktree; recheck after the merge/ff of master. queue-wiring-selftest timeout raised 180 -> 420 s (141 s alone on master).
+- Run logs: scratchpad st2..st5.log (2nd run was 541 PASS 0 FAIL before the merge).
