@@ -55,7 +55,7 @@ namespace Ts3Fixes
         static bool LgFloorOn() { return ShortcutOn("farsimfloor") && sFs != null && FsoLive(); }
         static void LgReset() { sLg.Clear(); sLgHour = -1; EcReset(); }
         // [9200-9215] liveness (fixes-9200, docs/registry.md): LivenessCore.K slot i at 9200 + i (FChecks .. Player), copied
-        // each far frame while a G switch is on so the harness reads them; 9228-9231 spare.
+        // each far frame while a G switch is on so the harness reads them; 9228 party hosts put back (LgPutBack), 9229-9231 spare.
         const int kLgSlots = 9200;
         // Copies a core's long counters into the shared counter array (clamped to int).
         static void KMirror(long[] k, int at, int n)
@@ -138,6 +138,21 @@ namespace Ts3Fixes
             }
             catch (ResetException) { throw; }
             catch (Exception x) { Exception e = x.InnerException ?? x; return "npcparty-t4: ERROR " + e.GetType().Name + ": " + e.Message; }
+        }
+
+        // far-review M4: proof that the party put-back ran. Slot 9228 (spare liveness slot, written here and nowhere else; not
+        // 9316: KMirror(sEc.K) overwrites 9308-9323 each far frame while eventcrowd is on). Cumulative, hosts put back.
+        const int kLgHostsBack = 9228, kLgBackLogCap = 20;
+        static int sLgBackLines;
+        static void LgPutBack(int n, Party.PartyType type)
+        {
+            try
+            {
+                int[] c = PatchCounters();
+                if (kLgHostsBack < c.Length) c[kLgHostsBack] += n;
+                if (sLgBackLines++ < kLgBackLogCap) DiagLine("npcparty: far hosts put back " + n + " type=" + type + " total=" + (kLgHostsBack < c.Length ? c[kLgHostsBack] : -1));
+            }
+            catch (Exception) { }   // a count must not break EA's host choice
         }
 
         static FieldInfo sLgCelebMaxF;
@@ -440,7 +455,7 @@ namespace Ts3Fixes
                 List<SimDescription> back = null;
                 try { back = LgHostsBack(candidateHosts, npcPartyType); } catch (ResetException) { throw; } catch (Exception) { sLg.K[LivenessCore.Errors]++; }
                 RiOrig(candidateHosts, npcPartyType);
-                if (back != null) candidateHosts.AddRange(back);
+                if (back != null) { candidateHosts.AddRange(back); LgPutBack(back.Count, npcPartyType); }
             }
             public static void RiOrig(List<SimDescription> candidateHosts, Party.PartyType npcPartyType) { } // receives NpcParty.RemoveInvalidHosts
             public static void WelcomeHook()

@@ -1041,7 +1041,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 6265-6270 | reserved (recloud-trigger-1211, `fixes-6265`) | in-play re-cloud trigger (kCloudedRecloudAuto): scans, starts, outs, refused, cooldown-skips, tight-starts |
 | 6271-6274 | reserved (clouded-reentry-cpark-1211, `fixes-6271`) | destroy-gate defers [0], ep-venue recloud handed/done/refused [1..3] (docs/405 §9) |
 | 6275-6278 | far-sim-takeover-1211 (`fixes-6275`) | docs/385 §9, docs/51 §815: 6275 clouding takes woken on the clouding radius (S3, `unloaddesimfarwake`); 6276 taken visitors held at home (S4, `unloaddesimfarblock`); 6277 NPC homes put on a save's defer list (`cloudedsaveloadnpc`); 6278 residents of an out home held far at load |
-| 9200-9231 | reserved (world-liveness-g-1211, `fixes-9200`) | liveness G1-G5 counters (LivenessCore.K, 16) + livecensus (LiveCensusCore.K, 11) mirrored for the harness; 5 spare |
+| 9200-9231 | reserved (world-liveness-g-1211, `fixes-9200`) | liveness G1-G5 counters (LivenessCore.K, 16) + livecensus (LiveCensusCore.K, 11) mirrored for the harness (livecensus errors at 9227); 9228 = far party hosts put back by `npcpartyhost` (Liveness.cs `LgPutBack`, cumulative, written directly, far-review M4); 9229-9231 spare |
 | 6279-6283 | reserved (recloud-trigger-1211, `fixes-6279`) | re-cloud trigger cost + memory: trigger max us/tick, triggered-job max us/step, pre-check refusals, tight-early starts, tight scans |
 | 6284 | reserved (recloud-trigger-1211, `fixes-6284`) | re-cloud trigger job: stale-walk aborts (docs/416 §5) |
 | 6285-6288 | reserved (clouded-carry-save-1211, `fixes-6285`) | kCloudedCarrySave: lots carried, fallback page-ins, carry refused (retry-then-refuse), carried bytes KB |
