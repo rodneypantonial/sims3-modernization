@@ -290,7 +290,8 @@ namespace Ts3Fixes
         {
             if (sFs == null) return "clouded-desim: far census none (no far driver)";
             Dictionary<ulong, int> bodies = new Dictionary<ulong, int>();
-            int twice = 0, npc = 0, hh = 0, held = 0, far = 0, nobody = 0;
+            int twice = 0, npc = 0, hh = 0, held = 0, far = 0, nobody = 0, farOld = 0, farNew = 0, bEnd = 0, bOther = 0, bCarry = 0;
+            bool buffsOn = ShortcutOn("farsimbuffs");
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 if (s == null || s.HasBeenDestroyed || s.SimDescription == null) continue;
@@ -309,7 +310,7 @@ namespace Ts3Fixes
                     if (d == null || d.Household != h || d.IsDead || d.IsEnrolledInBoardingSchool()) continue;
                     if (IsPlayerDesc(d)) { hh++; continue; }
                     npc++;
-                    if (sFt4.Has(d.SimDescriptionId)) { held++; far++; continue; }
+                    if (sFt4.Has(d.SimDescriptionId)) { held++; far++; farOld++; farNew++; continue; }
                     Sim s = d.CreatedSim;
                     if (s == null || s.HasBeenDestroyed) { nobody++; continue; }
                     FM.Rec r = sFs.Find(d.SimDescriptionId);
@@ -319,13 +320,34 @@ namespace Ts3Fixes
                     if (w == "age" && Ft4HumanAgeOk(d)) w = "occult";   // Ft4AgeOk also refuses occults (FarSimWho.cs)
                     why.TryGetValue(w, out c);
                     why[w] = c + 1;
+                    // old and new moodlet rule (far-buff-rule-1212.md to-do 2): the switch is not flipped, the rule is asked both ways.
+                    // The tie and every later fact are asked again, so a Sim the new rule lets through must still pass them.
+                    int cls = FbClass(s);
+                    if (cls == FarBuffCore.kEnd) bEnd++; else if (cls == FarBuffCore.kOther) bOther++; else if (cls == FarBuffCore.kCarry) bCarry++;
+                    bool farOther = false;
+                    if (cls == FarBuffCore.kCarry)
+                    {
+                        int xo;
+                        sFbAs = buffsOn ? 0 : 1;
+                        try { xo = LgTakeExcl(s, d); } finally { sFbAs = -1; }
+                        farOther = UD.CensusWhy(xo, "x", Ft4AgeOk(d), Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s), homeNear) == "eligible";
+                    }
+                    int fo = FarReproCore.CensusFar(cls, buffsOn, w == "eligible", farOther);
+                    if ((fo & 1) != 0) farOld++;
+                    if ((fo & 2) != 0) farNew++;
                 }
             }
             string l = "clouded-desim: far census npc=" + npc + " held=" + held + " far=" + far + " nobody=" + nobody + " twice=" + twice + " household=" + hh + " why";
             foreach (KeyValuePair<string, int> w in why) l += " " + w.Key + "=" + w.Value;
             DiagLine(l);
-            return l;
+            // counters 9340-9344 (fixes-9340): the last census, not a sum. far-old / far-new = held + NPCs with a body that could go far now
+            string l2 = "clouded-desim: far buffcensus far-old=" + farOld + " far-new=" + farNew + " buff-end=" + bEnd + " buff-other=" + bOther + " buff-carry=" + bCarry + " rule-on=" + (buffsOn ? 1 : 0);
+            int[] k = PatchCounters();
+            if (kUhBuffCensus + 4 < k.Length) { k[kUhBuffCensus] = farOld; k[kUhBuffCensus + 1] = farNew; k[kUhBuffCensus + 2] = bEnd; k[kUhBuffCensus + 3] = bOther; k[kUhBuffCensus + 4] = bCarry; }
+            DiagLine(l2);
+            return l + " | " + l2;
         }
+        const int kUhBuffCensus = 9340;
 
         // harness "cloudedborn farstate": one read-back line
 

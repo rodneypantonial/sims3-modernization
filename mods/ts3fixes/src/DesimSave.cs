@@ -34,6 +34,7 @@ namespace Ts3Fixes
             {
                 if (s == null || s.SimDescription == null || UdPlayer(s)) return;
                 DsClaim(s.SimDescription, s);
+                FnrRaceNote(s.SimDescription);   // harness only (FarReproChecks.cs, return table F9); returns at once unless a repro armed it
                 if (!sDsEver.Contains(s.SimDescription.SimDescriptionId)) sDsEver.Add(s.SimDescription.SimDescriptionId);
             }
             catch (Exception) { }
