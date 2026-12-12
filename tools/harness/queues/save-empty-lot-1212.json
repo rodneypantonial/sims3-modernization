@@ -1,6 +1,6 @@
 {
   "gateBranch": "bugfix/save-paged-empty-1212",
-  "note": "Save-loss fix (save guard), NOT ARMED, correctness only. Job 1 (healthy saves) stops the queue on a FAIL, the others are separate answers. A dead Sim in the ErrorTrap report (docs/handoff/desim-dead-refs-1212.md) is listed per job as its own REPORT line, not a FAIL.",
+  "note": "Save-loss fix (save guard), correctness only, started by 27a-save-empty-lot-1212.sh. Job 1 (healthy saves) stops the queue on a FAIL, the others are separate answers. A dead Sim in the ErrorTrap report (docs/handoff/desim-dead-refs-1212.md) is listed per job as its own REPORT line, not a FAIL.",
   "rewind": "off",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.save-paged-empty-1212",

@@ -1,25 +1,22 @@
-# Save-loss fix: first game run (2026-12-13 00:15 PHT, stopped at the context cap)
+# Save-loss fix: first game run (2026-12-13 00:10 PHT)
 
-Branch `bugfix/save-paged-empty-1212`, worktree `.claude/worktrees/save-paged-empty-1212` (has a `game-copy` junction, remove only the link). Nothing is armed, nothing was started.
+Branch `bugfix/save-paged-empty-1212`, worktree `.claude/worktrees/save-paged-empty-1212` (has a `game-copy` junction, remove only the link). Build `0.36.350-savepaged1212` from 44be84bc9, set `save-paged-empty-1212`. 349 stays free for int1212d.
 
-## Done
-1. Tests branch merged (891e5cf67), no conflict.
-2. `cloudedsliced` and `cloudinggates` were red on a51a05941 too: outdated pins, fixed in 91134ebc9, both green. The save guard did not cause them.
-3. Build `0.36.350-savepaged1212` from 44be84bc9, set `save-paged-empty-1212` (asi, ini, ts3fixes, ts3agent; lineage `save-guard`). 349 stays free for int1212d. Native selftest ran inside the build.
-4. `clouded-saveload-sv` checks every lot in the saved .nhd after each of its three saves (`save_lot` with lot "all"): healthy = 134 lots, at most 7 without objects; the faulty save has 8. `lot-check.ts` mutants 3/3 killed, `repro-wiring-selftest` ok.
-5. `tools/harness/queues/save-empty-lot-1212.json`: DRAFT, 5 jobs, about 96 min (20, 20, 16, 18, 22).
+**No commit on this branch before the last job of the run has started:** the gate stamp is for the tip, and `queue.ts` checks it at the start of every job.
 
-## Left, in this order
-1. Dry run of the queue. One try with a 100 s limit printed nothing, not even an exit code: result unknown. Run it without a limit and write the output to a file.
-2. `test-audit.ts`, `queue-wiring-selftest.ts`, then the lane gate stage A as for 1212c (`integration-1212c.md`, "Ninth agent"). No waiver. `selftest-all` was not run on this tip.
-3. Read in the dry run whether `kCloudedRecloud` is in the "settings on" line of the package. The queue requires it; it was not checked.
-4. Backlog script after `27-int1212c-night-nosave.sh`: first as `.hold`, own backup first, hashes of the real Saves before and after each job.
-   `nosave-guard-1212c.cjs` (probe-out/queue) stops on any change in Saves. This queue writes harness copies, so check first which folder the game saves to and which names the guard must allow.
-5. Order with 27: it was started at 23:57 PHT by somebody else (track.ts status). It runs one `chain.ts` per job and waits only for "no game" in between; it reads `hold.ts` once, at its start. Not checked: whether `chain.ts` / `queue.ts` wait on a hold at a job boundary and whether our own queue would then be held too. If that is unclear, arm directly after 27.
+## Run
+- Queue `tools/harness/queues/save-empty-lot-1212.json`, 5 jobs, about 96 min: healthy saves (a FAIL stops the rest), save during a page-out, the same with the guard off (control), refused save, travel during a page-out.
+- Script `probe-out/queue/backlog/27a-save-empty-lot-1212.sh` (`.hold` until the gate passes, then under `backlog/started/`). One `chain.ts` run per job: chains `save-empty-lot-1212-1` to `-5`. Log `probe-out/queue/chain-save-empty-lot-1212-sh.log`.
+- Order: script 27 (`int1212c-night-nosave`) is not edited. Its save check `probe-out/queue/nosave-guard-1212c.cjs` waits between two jobs while `nosave-guard-1212c.pause` exists. 27a runs in that gap, puts the Bin back as 27 left it, then removes the file. When 27a dies, 27 sees a dead owner, stops and restores the Bin from its own snapshot. The guard before this change: `nosave-guard-1212c.before-pause.cjs`.
+- Guard: every file in Saves and in game-copy/saves is hashed before the first job and after each job; any change stops the run. In `game-copy/harness-saves` only these may change: `CloudedSL-sv`, `CloudedSL-sv2`, `CloudedSL-sv3`, `Repro-SaveLotRef`, `Repro-SaveLotTest` (`.sims3`, `.sims3.backup`, also under `out-<time>/`). There, Baseline-, Story- and ApexTest- saves are hashed, the others are compared by size and time.
 
-## Decisions to confirm
-- Stop on FAIL: only job 1 (healthy saves) stops the queue; a, b, c and d are separate answers.
-- Dead Sim in the ErrorTrap report: `scriptErrorsReport`, so each job gets its own REPORT line and the report does not fail the job. The regex refuses reports with an exception or a stack frame. The de-sim switches stay at their defaults.
+## Checked
+- Dry run rc 0: 0 fail, 3 warnings "not checkable" (a string the build joins at run time). The earlier try without output was the 100 s limit.
+- `test-audit.ts --at start`: the only V lines are the known `launcher-cmdline` false alarm. `queue-wiring-selftest.ts --self-check` ok.
+- Guard self-check: a changed file stops, a harness copy does not, a dead pause owner stops. Also tried on the real record with one changed entry: exit 1.
+- The pause between the two scripts and the Bin snapshot taken while 27 waits have not run before this night.
 
-## Known
-- The 1212c `sv-core-saveload` failed on `load-now lots 10 failed 10 (hold refused)`. `EndLoadHook` on this branch no longer does a second load-now while a hold exists, so job 1 also tests that fix [read in the source, not run].
+## After the run
+1. `verdict.ts` per chain; the dead-Sim REPORT lines (`docs/handoff/desim-dead-refs-1212.md`) are separate answers, not a FAIL.
+2. The 1212c `sv-core-saveload` failed on `load-now lots 10 failed 10 (hold refused)`. `EndLoadHook` on this branch does no second load-now while a hold exists, so job 1 also tests that fix [read in the source, not run].
+3. All green: merge into the 1212d integration. `28-direct-sim-save.sh` and the other 1212c save queues still use the build without this fix.
