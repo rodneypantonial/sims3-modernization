@@ -1,0 +1,102 @@
+using System;
+using System.Reflection;
+using Sims3.SimIFace;
+using Sims3.UI.Hud;
+
+namespace Ts3Fixes
+{
+    // Moodlet grid once per frame, switch "buffgridtick" (tuning kBuffGridTick, default off). Every buff add or remove on the
+    // selected Sim runs BuffManager.BuffsChanged -> SimInfo.OnBuffsChanged -> HudModel.UpdateSimInfo -> SimDisplay.OnBuffsChanged ->
+    // PopulateBuffGrid, at once and inside the caller: one HUDMoodletGridCell layout load per moodlet, 4-7 ms a change on
+    // Baseline-BP-Spring (AlcoholDrinkCost, 2026-12-12). Code that swaps one moodlet for another (remove + add) rebuilds twice
+    // in the same frame, and the buffgrid switch (UiCaches.cs) cannot help: the moodlet set changed. With this switch on,
+    // SimDisplay.OnBuffsChanged queues one task for the next simulator frame and later calls in the same frame only update the
+    // SimInfo it will show; the task runs the game's OnBuffsChanged once with the last one, so its own "is this still the
+    // selected Sim" test decides. Other PopulateBuffGrid callers (a Sim switch, a panel opening) stay immediate. The task runs
+    // while the game is paused too (a simulator task, not an alarm). Counters [kBgtQueued] rebuilds queued, [kBgtFolded]
+    // calls folded into a queued one, [kBgtFailed] queued rebuilds that threw (the grid then waits for the next change).
+    public static partial class Fixes
+    {
+        const int kBgtQueued = 9283, kBgtFolded = 9284, kBgtFailed = 9285;  // contributor block 9200-9999 (registry, #1054)
+        static bool sBuffGridTickReady;
+        static MethodInfo sBgtChanged;
+
+        static void ApplyBuffGridTick()
+        {
+            sBgtChanged = typeof(SimDisplay).GetMethod("OnBuffsChanged", BindingFlags.Instance | BindingFlags.NonPublic, null, new Type[] { typeof(SimInfo) }, null);
+            sBuffGridTickReady = sBgtChanged != null
+                && Patch(typeof(SimDisplay), "OnBuffsChanged", new Type[] { typeof(SimInfo) }, typeof(BuffGridTickHook), "ChangedHook", "ChangedOrig");
+            if (!sBuffGridTickReady) AppliedLog().Add("BuffGridTick: off");
+        }
+
+        public class BuffGridTickHook
+        {
+            static SimDisplay sDisplay;   // the display and info the queued task will pass to the game's OnBuffsChanged
+            static SimInfo sInfo;
+            static bool sQueued, sRunning;
+
+            public void ChangedHook(SimInfo info)
+            {
+                if (sRunning || !sBuffGridTickReady || !ShortcutOn("buffgridtick")) { ChangedOrig(info); return; }
+                int[] c = PatchCounters();
+                sDisplay = (SimDisplay)(object)this;
+                sInfo = info;
+                if (sQueued) { c[kBgtFolded]++; return; }
+                sQueued = true;
+                c[kBgtQueued]++;
+                Simulator.AddObject(new LoopTask(Run));
+            }
+
+            static void Run()
+            {
+                SimDisplay d = sDisplay;
+                SimInfo i = sInfo;
+                sDisplay = null; sInfo = null; sQueued = false;
+                if (d == null) return;
+                sRunning = true;
+                try { sBgtChanged.Invoke(d, new object[] { i }); }  // through ChangedHook, which passes it on while sRunning
+                catch (Exception) { PatchCounters()[kBgtFailed]++; }
+                finally { sRunning = false; }
+            }
+
+            public void ChangedOrig(SimInfo info) { } // receives SimDisplay.OnBuffsChanged's original header
+        }
+
+        // Check (reflect_call Ts3Fixes.Fixes.BuffGridTickCheck "time"|"grid", harness repro ui-buffgridtick). "time": on the selected
+        // Sim, three rounds of add Inspired + remove Inspired, each call timed (it changes that Sim's moodlets: test saves only);
+        // "grid": does the moodlet grid show the selected Sim's moodlets, same count and order (run it a frame or more later).
+        static readonly FieldInfo sBgtGrid = typeof(SimDisplay).GetField("mMoodletItemGrid", BindingFlags.Instance | BindingFlags.NonPublic);
+        static readonly FieldInfo sBgtModel = typeof(SimDisplay).GetField("mHudModel", BindingFlags.Instance | BindingFlags.NonPublic);
+        static readonly FieldInfo sBgtInstance = typeof(SimDisplay).GetField("sInstance", BindingFlags.Static | BindingFlags.NonPublic);
+
+        public static string BuffGridTickCheck(string mode)
+        {
+            int[] c = PatchCounters();
+            string ctr = "; switch " + ShortcutOn("buffgridtick") + ", ready " + sBuffGridTickReady + ", queued " + c[kBgtQueued] + ", folded " + c[kBgtFolded] + ", failed " + c[kBgtFailed];
+            Sims3.Gameplay.Actors.Sim sim = Sims3.Gameplay.Actors.Sim.ActiveActor;
+            if (sim == null || sim.BuffManager == null) return "buffgridtick: no selected Sim" + ctr;
+            if (mode == "time")
+            {
+                System.Text.StringBuilder b = new System.Text.StringBuilder("buffgridtick time: " + sim.FullName + ", add/remove Inspired us:");
+                for (int i = 0; i < 3; i++)
+                {
+                    uint t0 = SrcNowUs();
+                    sim.BuffManager.AddElement(Sims3.Gameplay.ActorSystems.BuffNames.Inspired, Sims3.Gameplay.ActorSystems.Origin.None);
+                    uint t1 = SrcNowUs();
+                    sim.BuffManager.RemoveElement(Sims3.Gameplay.ActorSystems.BuffNames.Inspired);
+                    b.Append(' ').Append(unchecked(t1 - t0)).Append('/').Append(unchecked(SrcNowUs() - t1));
+                }
+                return b.Append(ctr).ToString();
+            }
+            SimDisplay d = sBgtInstance == null ? null : sBgtInstance.GetValue(null) as SimDisplay;
+            Sims3.UI.ItemGrid grid = d == null || sBgtGrid == null ? null : sBgtGrid.GetValue(d) as Sims3.UI.ItemGrid;
+            IHudModel model = d == null || sBgtModel == null ? null : sBgtModel.GetValue(d) as IHudModel;
+            SimInfo info = model == null ? null : model.GetCurrentSimInfo();
+            if (grid == null || info == null) return "buffgridtick grid: no grid or no current SimInfo" + ctr;
+            System.Collections.Generic.List<Sims3.UI.ItemGridCellItem> items = grid.Items;
+            bool same = items.Count == info.mBuffs.Count;
+            for (int i = 0; same && i < items.Count; i++) same = items[i].mTag == (object)info.mBuffs[i];
+            return "buffgridtick grid: matches " + same + " (grid " + items.Count + ", SimInfo " + info.mBuffs.Count + ", Sim " + sim.BuffManager.Count + " buffs)" + ctr;
+        }
+    }
+}
