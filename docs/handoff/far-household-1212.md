@@ -29,8 +29,19 @@ f300e40bf). No game run, no native change. Markers: **[V]** read in our source, 
 - Log `desimsave: switched-to sim= fade ended` / `made at home` / `make FAILED, again in 1 s` (60 lines at most). No counter.
 - Selftest `unloaddesim`: 10 rule cases, 7 mutants, 6 shape pins. Not covered by a game run (F10: no repro).
 
+### F7 household opportunities: the search also finds a Sim the stub removed
+- `FqClaim` (FarSimSearch.cs), second entry of `sFqSources`: the claims in `sDs` that are no far take, have no Sim (a Sim that still
+  fades is left alone) and pass the claim-wake rule `UnloadDesimCore.ClaimWakes` (a home, not dead, no role, not away; `DrReturnable`
+  holds the scope test, and `FqCand.May` asks `IsPlayerDesc` again). Needs `farsimsearch` and the unload stub; not `clouddesimreturn`.
+- Place: an off-screen footpath near the home by `FarSimSearchCore.Place`; a vehicle-proxy home or a footpath on a lot that is out
+  keeps EA's answer (counter 9289). Make: synchronous `Instantiate`, marked as the return's (`sDrMaking`), as `EcMake`; the
+  Instantiate hook ends the claim and gives the stash and car back. Unseen test, one per call and per 10 sim minutes: unchanged.
+- No new counter (9256-9265 count both sources). Selftest `farsimsearch`: 6 source pins; the rules used are the existing ones.
+- Limit: the harness check `FarSimSearchCheck("find")` still asks the far source only; `"control"` now also needs no open claim.
+- [inferred] the Sim made on the footpath then acts as any live NPC beside a clouded home (row 3 of the table, F8).
+
 ## Left
-- F7 (FarSimSearch.cs:118: claims source for the opportunity search), F4 (FarSimT4.cs:47, :238: approach wakes 1 per second).
+- F4 (FarSimT4.cs:47, :238: approach wakes 1 per second).
 
 ## Checks
 - `node tools/selftest/unloaddesim/run.ts`, `farsim*`, `householdexempt`, `desimsave`; ts3fixes build for Steam and EA with an absolute
