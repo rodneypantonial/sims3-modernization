@@ -388,10 +388,13 @@ namespace Ts3Fixes
         static bool RkSimsOn(Lot lot, Sim[] sims)
         {
             if (sRkScan == null || !sRkScan.ContainsValue(lot.LotId)) return true;
-            int hidden = 0;
-            foreach (KeyValuePair<Sim, ulong> e in sRkScan) if (e.Value == lot.LotId && Array.IndexOf(sims, e.Key) >= 0) hidden++;
-            foreach (Sim s in sims) if (s != null && s.LotCurrent == lot && !RkHiddenOn(s, lot)) return true;
-            return hidden == 0;   // none of them in the caller's list: EA's count stands
+            int listed = 0, kept = 0;   // kept: RkSims took them out of the caller's list (the page-out leaves them inside)
+            foreach (KeyValuePair<Sim, ulong> e in sRkScan)
+                if (e.Value != lot.LotId) continue;
+                else if (RkStays(lot.LotId, e.Key)) kept++;
+                else if (Array.IndexOf(sims, e.Key) >= 0) listed++;
+            bool other = Array.Exists(sims, delegate (Sim s) { return s != null && s.LotCurrent == lot && !RkHiddenOn(s, lot); });
+            return CloudedRhCloudCore.SimsOn(listed, kept, other);
         }
 
         // EA's PositionToHideSimInRabbitHole (protected virtual; the Eiffel Tower overrides it)
@@ -516,7 +519,7 @@ namespace Ts3Fixes
                     if (n <= bestN) continue;
                     // rhnpc with RabbitHoleCloud=1: a lot the re-cloud would refuse (a map tag, a Sim at the door) is left out, with the reason
                     int d; string obj;
-                    if (!player && CloudedIc.RhCloudOn() && !RcPickOk(lot, out d, out obj)) { refused++; why = "lot=0x" + lot.LotId.ToString("X16") + " decide " + d + " " + obj; continue; }
+                    if (!player && CloudedIc.RhCloudOn() && !RcPickOk(lot, out d, out obj)) { refused++; why = "lot=0x" + lot.LotId.ToString("X16") + " decide " + d + " " + (obj ?? CloudedCore.Name(d)); continue; }
                     bestN = n; best = lot.LotId;
                 }
                 if (best == 0) return "recloud: " + op.Substring(8) + (refused > 0 ? " none accepted, refused " + refused + ", last " + why : " none inside");

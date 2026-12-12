@@ -30,6 +30,10 @@ namespace Ts3Fixes
         public const float kHideM = 0.5f;
         public static bool Hidden(bool on, bool player, bool listed, float distSq) { return on && !player && listed && distSq < kHideM * kHideM; }
 
+        // EA counts a Sim on the lot: does one count for the rules? listed / kept = its hidden NPCs in the caller's Sim list / left inside
+        // by the armed keep set (no longer in that list); other = any other Sim on the lot. None of the three: EA's count stands.
+        public static bool SimsOn(int listed, int kept, bool other) { return other || listed + kept == 0; }
+
         // A Sim about to walk out of a kept rabbit hole on a paged-out lot: the lot pages in before the walk-out when it is seen. Unseen,
         // the Sim counts as outside from the walk-out on (Hidden false) and the scan's rules answer. Player scope never waits for the scan.
         public static bool ExitPagesIn(bool rowOut, bool player, bool seen) { return rowOut && (player || seen); }

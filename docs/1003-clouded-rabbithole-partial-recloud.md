@@ -1,4 +1,4 @@
-# docs/1003: rabbit-hole PARTIAL re-cloud (2026-12-11, built, NOT RUN in game)
+# docs/1003: rabbit-hole PARTIAL re-cloud (2026-12-11, first game run 2026-12-13: our rule refused every lot with workers inside, see §6)
 
 Branch `feature/clouded-rabbithole-1211`. Rodney 2026-12-11: re-cloud a rabbit-hole lot PARTIALLY: keep the rabbit hole and its door jigs live,
 page out the rest; NPCs inside stay inside; a household, selected or unknown-scope Sim inside keeps the lot whole. Switch
@@ -45,3 +45,11 @@ Handoff with the full agent history: `docs/handoff/clouded-rabbithole-1211.md`.
 - Queue `tools/harness/queues/clouded-rabbithole-1211.json` (SV, `sv-rh-on` / `sv-rh-off`, gateBranch set, NOT armed; hold file `probe-out/queue/backlog/34-rabbithole.sh.hold`).
   ON arm sets `Clouded.KeepObjects=1` and `Clouded.RabbitHoleCloud=1`; read-back regexes for the born line (`KeepObjects=1 RabbitHoleCloud=1`) and for `kCloudedRecloud` and `kCloudedKeepObjects` (settings on), each with regexCases.
 - Repro `recloud-rabbithole-sv`; ops `recloud-rhsnap/rhdiff/rhwork/rhplayer/rhnpc/rhstay/rhstatus`.
+
+## 6. First game run 2026-12-13: workers inside refused their own lot
+- Job `sv-rh-on` of `clouded-rabbithole-1211-rerun1-1212` (0.36.348-int1212c): in 900 s `recloud-rhnpc` answered 60 times: 56 refused, 4 "none inside". The last refused lot was rule 8 (a Sim is on the lot) 53 times and rule 9 (near a household Sim) 3 times, over 5 lots. Workers were there: the sampling counted 24 inside on Tuesday 10:00.
+- Cause [verified in the source, not yet in the game]: `RkBegin` arms the keep set and `RkSims` takes the NPCs inside out of the Sim list. `RkSimsOn` then looked for the hidden NPCs in that shorter list, found none, and its fallback ("EA's count stands") said a Sim is on the lot. `RcOut` reads the same facts, so normal play was refused too.
+- Fix: `CloudedRhCloudCore.SimsOn(listed, kept, other)` counts the kept NPCs. Household, selected, unknown-scope and visible Sims are never in the keep set and still refuse.
+- Still correct refusals: a Sim at the door, a Sim elsewhere on the lot, a household Sim near or inside, a map tag.
+- The OFF arm could never pass that step: with the switch off no Sim counts as hidden. It now has its own repro, `recloud-rabbithole-sv-off`, without the worker step.
+- Passed in that job: household Sims inside keep the lot (2 inside, refused), job diff 0 differs (twice), 18 rabbit holes unchanged. Not reached: page-out, stay inside, page-in, churn.

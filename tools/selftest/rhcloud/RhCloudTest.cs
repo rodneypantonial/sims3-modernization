@@ -29,6 +29,10 @@ static class RhCloudTest
         Ok(!R.Hidden(true, true, true, 0f), "household, selected or unknown scope is never hidden");
         Ok(!R.Hidden(true, false, false, 0f), "not on the users list");
         Ok(!R.Hidden(false, false, true, 0f), "switch off: every Sim counts");
+        Ok(!R.SimsOn(2, 0, false), "scan: hidden NPCs only, no Sim on the lot");
+        Ok(!R.SimsOn(0, 2, false), "page-out: the kept NPCs left the Sim list, no Sim on the lot");
+        Ok(R.SimsOn(2, 0, true) && R.SimsOn(0, 2, true), "any other Sim on the lot counts");
+        Ok(R.SimsOn(0, 0, false), "no hidden NPC explains EA's count: it stands");
         Ok(R.ExitPagesIn(true, true, false) && R.ExitPagesIn(true, false, true), "walk-out: household or seen pages in");
         Ok(!R.ExitPagesIn(true, false, false) && !R.ExitPagesIn(false, true, true), "walk-out: unseen NPC waits for the scan; live lot: nothing");
         Ok(R.InForSim("must-load: on", "on", "refers") && R.InForSim("must-load: refers", "on", "refers"), "page-in for a Sim");

@@ -40,6 +40,10 @@ const MUT: [string, string, string][] = [
   ['unlisted hidden', '!player && listed && distSq', '!player && distSq'],
   ['visible hidden', 'listed && distSq < kHideM * kHideM', 'listed'],
   ['hide radius not squared', 'kHideM * kHideM', 'kHideM'],
+  ['kept NPCs count as Sims on the lot', 'other || listed + kept == 0', 'other || listed == 0'],
+  ['listed hidden NPCs count', 'other || listed + kept == 0', 'other || kept == 0'],
+  ['another Sim on the lot ignored', 'other || listed + kept == 0', 'listed + kept == 0'],
+  ['unexplained count ignored', 'other || listed + kept == 0', 'other'],
   ['exit of a live lot pages in', 'rowOut && (player || seen)', '(player || seen)'],
   ['household exit waits', '(player || seen)', '(seen)'],
   ['seen exit waits', '(player || seen)', '(player)'],
@@ -66,6 +70,7 @@ function shape(): [string, boolean][] {
     ['RkBegin right after the first census, trims after every re-census', /List<string> before = RcCensus\(id, vector\);\s*string rkWhy = RkBegin\(lot, id, vector\);/.test(rc)
       && (rc.match(/before = RcCensus\(id, vector\); RkTrim\(id, vector\);/g) ?? []).length === 2 && /RkTrim\(id, now\);/.test(rc)],
     ['inside NPCs never judged, desimmed or cancelled', /Sim\[\] sims = RkSims\(lot\.LotId, w\.Sims\);/.test(rc) && /!RkStays\(id, s\)\)\)/.test(rc) && /RkStays\(lot\.LotId, s\)\) continue;/.test(ud)],
+    ['the Sims-on-lot rule knows the kept NPCs RkSims took out of the list', /else if \(RkStays\(lot\.LotId, e\.Key\)\) kept\+\+;[^]{0,400}CloudedRhCloudCore\.SimsOn\(listed, kept, other\);/.test(rh)],
     ['gate: armed lot skips the settle refusal and the job detach', /if \(RkOn\(lot\.LotId\)\) return MtRecloudRefusal\(lot\);/.test(rh)],
     ['native arm before OutWrite, abort on refusal', /string rkArm = RkArm\(id\);[^]{0,300}CloudedIc\.OutAbort\(\);[^]{0,600}RcStage\("write"\);/.test(rc)],
     ['drop left check counts live kept objects', /CloudedRhCloudCore\.Left\(CloudedIc\.LotCount\(lo, hi\), s\.RhKept \? CloudedIc\.KeptOn\(id\) : 0\)/.test(rc)],
