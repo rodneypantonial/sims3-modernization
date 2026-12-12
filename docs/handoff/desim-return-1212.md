@@ -1,4 +1,4 @@
-# Handoff: desim return (2026-12-12, context cap). Code written, NOT COMPILED, NO CHECK RUN
+# Handoff: desim return (2026-12-12, context cap). Code and selftest written, reviewed, NOT COMPILED, NO CHECK RUN
 
 Branch `bugfix/desim-return-1212` from `merge/integration-1212d` @e8593fa72. Design: docs/handoff/liveness-release-gate-1212.md sec. 5.
 
@@ -23,22 +23,38 @@ already out; the lot pages in as before, with the Sim.
 No mod data. The claims are memory only. `DsBeforeSave` makes every claim (or direct save arms it) before EA writes, also one that gave up:
 the file holds the same Sims as today. After a carry save `DsResumeTick` removes the Sims of out homes again, as today; they then wait again.
 
+## Review 2026-12-12 (second agent): found by reading, fixed, NOT COMPILED
+- A clouded home paged in for a resident who is away, dead or has a role: `RetDecide` asks the clouded home last, `UdAway` before each act.
+- A Sim that moved out was made at its old address: no home now = dropped.
+- One entry that threw stopped the whole return every second: a throw is a failed try of that Sim only (`DrFail`).
+- The oldest home that cannot load took every page-in slot: after a request its resident goes to the end of the list.
+- `KoHold` kept homes of far-held residents (far-Sim owns them) and of away residents loaded for good: both no longer hold a home.
+- No make in travel, CAS, build / buy, Edit Town, play flow (`DrHeld`). A harness op other than `recloud:<ids>` counts as busy for all homes.
+- Cost: the away scan and the camera test run only for an entry that may act now. The log line no longer repeats when the camera moves.
+- Duplicate Sim, world change, save: no fault found. Cycle with the 1212d trigger: bounded by its minimum live time and out cap, plus the 10 s page-in gap.
+
+## Written, not run
+- `tools/selftest/unloaddesim`: RetClaim, RetDecide, RetStep cases, 11 source pins, 15 mutants (`run.ts --mutate`). A text check
+  found each mutant anchor once and each pin true; nothing was compiled.
+- `householdexempt`: the sweep now reads DesimReturn.cs, one row added. DesimSave.cs is still outside the sweep (7 scope lines).
+- `-on` package list in integration-1212d.md has both switches. The package is not built.
+
 ## Left, in this order
-1. When a game job of 0.36.348-int1212c runs: compile (does the build take the new file by itself?), then fix compile errors.
-2. Selftest `tools/selftest/unloaddesim`: cases for RetClaim, RetStep, RetName; shape pins (DrTick in UdTick, KoHold after RtNpcHold, the
-   `clouded && touch.Count > 0 && DrOn()` line before the hand-off, both defaults off); mutants: scope drop, busy, unseen, rate, tries,
-   listed, far, keep. The old pin `d.VirtualLotHome != null ? ...` still matches. Check recloudtrigger, savecomplete, hbdock pins.
-3. `householdexempt/sites.json`: rows for the new `DesimReturn.cs` lines (`DrReturnable`, `UdRsDecide(d, home)`).
-4. Sunset Valley repro: force a re-cloud of one loaded community lot with an unseen visitor whose home is loaded; require removed >= 1,
-   back = removed, gone = 0, name live once, home loaded; save, reload, same residents. Forbid `household-touched`.
-   Second case: second pass with a resident at home gives `homes-kept` >= 1.
-5. Queue draft `tools/harness/queues/desim-return-1212.json`: placeholder pins, `gateBranch`, regexCases, expectFail control with both off.
-6. Packages: add `kCloudedDesimReturn=true,kCloudedHomesKeepOccupied=true` to the `--on` list of the 1212d `-on` package
-   (docs/handoff/integration-1212d.md, package step); `-homes` and `-noauto` build on it. The standard package stays off.
-7. PLAN.md, fix ledger, docs/index.md, docs/registry.md slot text, docs/51 (assumed values), static review, gate.
+1. Sunset Valley repro and queue draft `tools/harness/queues/desim-return-1212.json` (NOT STARTED): force a re-cloud of one loaded community
+   lot with an unseen visitor whose home is loaded; removed > 0, back + other = removed, gone = 0, name live once, home loaded; save, reload,
+   same residents. Forbid `household-touched`. Second case: second pass with a resident at home, `homes-kept` >= 1. Placeholder pins,
+   `gateBranch`, regexCases, no `$` after growing lines, no events = hollow; control with both switches off must show gone > 0
+   (the counters and `cloudedborn desimreturn` count with the switches off too).
+2. homes-kept estimate (NOT STARTED, still unknown): read `desim: reinstate count ... clouded=N` and the second-pass "fed=" lines in
+   old Sunset Valley and Bridgeport logs.
+3. When a game job of 0.36.348-int1212c runs: compile, unloaddesim, householdexempt, recloudtrigger, savecomplete, cloudinggates, then `--mutate`.
+4. PLAN.md, fix ledger, docs/index.md, docs/registry.md slot text, docs/51 (3 tries, 10 s, 10 s assumed), gate.
+
+## Open question
+With `clouddesimkeep` every simless resident found at load (also ones this mod never removed) pages its home in, one per 10 s.
+Limiting that to Sims we removed (`sDsEver`) would keep more homes clouded, but `sDsEver` is empty after a game restart.
 
 ## Pre-mortem
 - Many waiting residents after a load: homes page in one per 10 s; a save-load deferred home pages in in one call (a hitch).
 - A home the camera looks at all the time keeps its resident waiting (`wait-seen`).
-- A resident who waits while away (boarding school) keeps its home loaded.
 - How many homes fewer cloud: UNKNOWN. Nothing counted it; read `homes-kept` and the second-pass "fed=" line in the first run.

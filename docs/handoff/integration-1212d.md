@@ -27,7 +27,7 @@ Still to prove in game: resident leaves, home goes out, resident comes back by f
 ## After that: build agent
 1. After the 1212c gate: merge `merge/integration-1212c` (37d117497 or newer) into 1212d, 3-way, then `feature/recloud-auto-tests-1212` (e129aabb6, the test queue).
 2. Version line 0.36.349-int1212d; compile native (`native/ts3native/build.cmd <out>`), ts3fixes (`TS3_BUILD_DIR=<worktree>/build/int1212d nice -n 10 node tools/setup/build-fixes.ts`) and ts3agent.
-3. Packages: standard, and the three the queue needs: `-on` (`--on kCloudedHbSailLive=true`), `-homes` (`-on` + `kCloudedRecloudHomes=true`), `-noauto` (both trigger switches off: `-on` + `kCloudedRecloudAuto=false`, `kCloudedRecloudHomes=false`).
+3. Packages: standard, and the three the queue needs: `-on` (`--on kCloudedHbSailLive=true,kCloudedDesimReturn=true,kCloudedHomesKeepOccupied=true`), `-homes` (`-on` + `kCloudedRecloudHomes=true`), `-noauto` (both trigger switches off: `-on` + `kCloudedRecloudAuto=false`, `kCloudedRecloudHomes=false`).
 4. Register `--lineage integration --no-repin`. Commit and hashes to the main agent, names to a4dc063995f63dda4. Tell that agent the line changes: status has `out-m= cam-m=` between `capped=` and `round=`; start and out lines end in `out-m= cam-m=`.
 5. Selftest rerun of the list above on the merged code, then the gate.
 Do not edit repros.json except through that merge.
