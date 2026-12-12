@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
-// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return flakes(readStamps(stampDir(ctx.repo)), changed)","return flakes([], changed)"]
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return summary(found(ctx.repo))","return []"]
 import { git } from './lint-util.ts';
 
 export const rules = [{ id: 'flake', n: 59, moments: 'gate,start', source: 'memory prevent-flakes' }];
