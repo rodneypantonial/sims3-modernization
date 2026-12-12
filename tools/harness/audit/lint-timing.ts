@@ -10,6 +10,11 @@ export const rules = [
   { id: 'pack-scope', n: 23, moments: 'write,start', source: 'memory slot-spool-small-repros-only' },
 ];
 
+// mutant: ["crash hunt guarded","isTiming(j) && !j.crashHunt","isTiming(j)"]
+// mutant: ["10 min boundary","Number(p.minutes) < 10","Number(p.minutes) <= 10"]
+// mutant: ["repro cap counted","p.repro || p.repros?.length || ",""]
+// mutant: ["pack rewind ignored","if (j.rewind !== undefined && j.rewind !== false) why.push('rewind');",""]
+// mutant: ["guards default off","['Guards', 1]","['Guards', 0]"]
 // guard switches that count as heavy (hitch-ab.ts toolsOn): [ini key, default when CrashForensics.Enabled=1]
 const GUARDS: [string, number][] = [['Guards', 1], ['DrawGuards', 0], ['EffectLog', 0], ['ObjResLog', 0], ['DbIndexLog', 0], ['SceneTreeGuard', 0]];
 export const heavyGuards = (ini: Record<string, unknown> | undefined): string[] => {
@@ -53,7 +58,7 @@ export function check(queue: string, json: any): Finding[] {
 }
 export function audit(ctx: AuditCtx): Finding[] { return ctx.queues.flatMap(q => check(q.name, q.json)); }
 
-if (process.argv.includes('--self-check')) {
+if (process.argv.includes('--self-check') && /lint-timing\.ts$/.test(process.argv[1] ?? '')) {
   const prof = (o: any = {}) => ({ id: 'x', run: { profile: { minutes: 10, ab: 'a', ...o } } });
   assert.deepEqual(heavyGuards({ 'CrashForensics.Enabled': 1 }), ['CrashForensics.Guards']);
   assert.deepEqual(heavyGuards({ 'CrashForensics.Enabled': 1, 'CrashForensics.Guards': 0, 'CrashForensics.DbIndexLog': 1 }), ['CrashForensics.DbIndexLog']);

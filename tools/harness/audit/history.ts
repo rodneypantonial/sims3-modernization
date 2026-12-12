@@ -206,6 +206,22 @@ export function audit(ctx: AuditCtx): Finding[] {
   return check(ctx, loadHistory(ctx.repo), liveOf(ctx.repo));
 }
 
+// run-mutants markers (gate-check.ts --run-mutants; same set as MUTANTS below)
+// mutant: ["killed row kept","if (!o?.job || !o.end || o.killed) return undefined;","if (!o?.job || !o.end) return undefined;"]
+// mutant: ["never-launched N/A kept","{ if (minutes < NO_DATA_MIN) return undefined; kind = 'N/A'; }","kind = 'N/A';"]
+// mutant: ["VOID row kept","if (k === 'VOID') return undefined; kind = k;","kind = k as Kind;"]
+// mutant: ["md rows count for rule 32","rows.filter(r => r.src === 'jsonl' && r.kind === 'PASS'","rows.filter(r => r.kind === 'PASS'"]
+// mutant: ["FAIL rows count as PASS","r.kind === 'PASS' && r.job === j.id","r.job === j.id"]
+// mutant: ["save not compared"," && r.save === j.save",""]
+// mutant: ["ini extra keys ignored","&& Object.keys(had).every(k => k in want || HARNESS_INI.test(k))",""]
+// mutant: ["repro text not compared","&& ids.every((id, i) => live.reproHash(id, r.build) === now[i])",""]
+// mutant: ["fixes sha not compared","(j.fixesPackage ? r.fixesSha === fixes : !r.fixesSha)","true"]
+// mutant: ["crash fix needs one run","/crash/i.test(j.note ?? '') ? 2 : 1","1"]
+// mutant: ["repeat not exempt","j.repeat || j.times ? 'repeat'","j.times ? 'repeat'"]
+// mutant: ["budget ignored","if (total > live.budgetMin) {","if (false) {"]
+// mutant: ["drift threshold off","&& Math.abs(said - had) > DRIFT * had",""]
+// mutant: ["rerun order not checked","if (order.some((o, i) => o.id !== jobs[i].id))","if (false)"]
+// mutant: ["median wrong","return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;","return s[0];"]
 // ---- self-check (PURE: fixtures only, no clock, no files)
 const J = (o: any) => ({ queue: 'q1', job: 'a', end: '2026-12-10T01:00:00.000Z', minutes: 12, save: 'S', asi: 'game-copy/x.asi', run: { repro: 'r1' },
   verdict: ['PASS: repro events fired'], pass: true, ini: { 'CrashReport.Enabled': 1, 'X.On': 1 }, buildCheck: { asiSha: 'aa11', fixesSha: 'ff22' }, build: 'b1', ...o });

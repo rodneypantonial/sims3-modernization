@@ -13,6 +13,13 @@ export const rules = [
   { id: 'wait-progress', n: 22, moments: 'write,start', source: 'memory fail-fast-tests' },
 ];
 
+// mutant: ["rule 21 removed","if (s.length) out.push(","if (false) out.push("]
+// mutant: ["60 s limit off by one","Number(u.maxS) > 60","Number(u.maxS) >= 60"]
+// mutant: ["guard keys ignored","!GUARD_KEYS.some(k => u[k] !== undefined) && ",""]
+// mutant: ["loading screens judged","&& !LOADING.test(String(s.cmd))",""]
+// mutant: ["changed repro stays proposal","base && changed ? 'violation'","false ? 'violation'"]
+// mutant: ["setup_sims ignored","setup = true; else","setup = false; else"]
+// mutant: ["sim path condition dropped","|| (u?.all ?? []).some(","|| [].some("]
 type Repro = { id: string; steps?: any[] };
 // a long wait on loading screens / travel / menus is covered by game-alive.ts (heartbeat + 2 misses); every other cmd needs its own guard
 const LOADING = /^(load_world|load_save|fresh_world|save_game|main_menu|travel_\w+|uni_move_in|enter_live_mode|enter_play_flow|picker_play|picker_nav|picker_lot|picker_cas|cas_\w+|buy_\w+|build_\w+|et_\w+|\w+_cc_cycle|\w+_cc_check)$/;
@@ -74,5 +81,6 @@ if (process.argv.includes('--self-check') && /lint-repro\.ts$/.test(process.argv
   assert.equal(check('q', q, repros, new Map([['r', JSON.stringify(bad)]]))[0].kind, 'proposal', 'unchanged old repro stays a proposal');
   assert.equal(check('q', q, repros, null)[0].kind, 'proposal', 'no base ref');
   assert.equal(check('q', [{ id: 'j', run: { repro: 'missing' } }], repros, null).length, 0);
+  assert.deepEqual(check('q', [{ id: 'j', run: { repro: 's' } }], new Map([['s', { id: 's', steps: [simWait] }]]), null).map(f => `${f.kind}:${f.rule}`), ['proposal:repro-sim-wait'], 'rule 21 reported (docs/1014 rule 21)');
   console.log('lint-repro self-check ok');
 }

@@ -10,6 +10,11 @@ export const rules = [
   { id: 'heavy-during-timing', n: 69, moments: 'start', source: 'memory no-agents-during-timing' },
   { id: 'launcher-cmdline', n: 73, moments: 'start', source: 'memory launcher-cmdline-no-chain-name' },
 ];
+// mutant: ["correctness queue counts","if (timing.length && heavy.length)","if (heavy.length)"]
+// mutant: ["dotnet any command","/\\s(build|msbuild|publish)\\b/i.test(p.cmd)","true"]
+// mutant: ["ancestors kept","ps = withoutAncestors(ps0, self);","ps = ps0;"]
+// mutant: ["chain itself a launcher","/\\s-c\\s/.test(p.cmd) && ",""]
+// mutant: ["gate-check not heavy","(?:selftest-all|gate-check)\\.ts","(?:selftest-all)\\.ts"]
 export type Proc = { pid: number; name: string; cmd: string; ppid?: number };
 // copy of track.ts CHAIN (selftest compares the source)
 export const CHAIN = /([\w.-]*(?:chain-[\w.-]*|mono-loop[\w.-]*|probe-out[\\/]queue[\\/](?:backlog[\\/](?:started[\\/])?)?[\w.-]+)\.sh)(?![\w.-])/;
@@ -36,6 +41,7 @@ export function check(queues: { name: string; json: any }[], ps0: Proc[], self =
 export function audit(ctx: AuditCtx): Finding[] {
   if (ctx.moment !== 'start') return [];
   let ps: Proc[];
+  if (process.env.TS3_AUDIT_PROCS) return check(ctx.queues, JSON.parse(process.env.TS3_AUDIT_PROCS)); // test-only input (test-audit.ts wiring self-check)
   try {
     const out = execFileSync(process.execPath, ['--input-type=module', '-e', `import {realProcs} from ${JSON.stringify(new URL('../track.ts', import.meta.url).href)}; console.log(JSON.stringify(realProcs().map(p=>({pid:p.pid,ppid:p.ppid,name:p.name,cmd:p.cmd}))))`], { encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
     ps = JSON.parse(out.trim().split('\n').pop()!);
