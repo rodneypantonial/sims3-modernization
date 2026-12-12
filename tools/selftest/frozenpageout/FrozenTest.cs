@@ -86,6 +86,7 @@ static class FrozenTest
         return found;
     }
 
+    static IEnumerator<bool> YieldsF(bool[] ys) { foreach (bool y in ys) yield return y; }
     static int Main()
     {
         // InsertAct: the whole truth table
@@ -185,6 +186,14 @@ static class FrozenTest
             Check(run == FrozenPageOutCore.kRunCancel && why == "household" && steps == 2 && log.Count == 2 && ans == null, "cancel read before step 3 stops the run (steps " + steps + ", log " + Join(log) + ")");
             run = FrozenPageOutCore.Drive(FakeF(3, 1, delegate (long c) { }, new List<int>(), delegate (string a) { }), 1000, delegate () { return 0; }, delegate () { return "save"; }, out why, out steps);
             Check(run == FrozenPageOutCore.kRunCancel && steps == 0 && why == "save", "a cancel before the very first step runs nothing");
+        }
+        // docs/416 §5: a step that yields false used its own slice: the sim step ends there with budget left; true goes on
+        {
+            string why; int steps;
+            int run = FrozenPageOutCore.Drive(YieldsF(new bool[] { true, false, true }), 1000000, delegate () { return 0; }, null, out why, out steps);
+            Check(run == FrozenPageOutCore.kRunMore && steps == 2, "yield false ends the sim step (steps " + steps + ")");
+            run = FrozenPageOutCore.Drive(YieldsF(new bool[] { true, true, true }), 1000000, delegate () { return 0; }, null, out why, out steps);
+            Check(run == FrozenPageOutCore.kRunDone && steps == 4, "yield true runs on to the end (steps " + steps + ")");
         }
         Check(FrozenPageOutCore.FMore(0, 10000, 0) && FrozenPageOutCore.FMore(99999, 10000, 0), "the first step always runs");
         Check(FrozenPageOutCore.FMore(9999, 10000, 3) && !FrozenPageOutCore.FMore(10000, 10000, 3) && !FrozenPageOutCore.FMore(20000, 10000, 1), "budget boundary: elapsed < budget runs on");

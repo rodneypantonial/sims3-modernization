@@ -10143,3 +10143,12 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-814-1 | 405 §9 | A page-in can nest inside our own managed destroy loops: EA's `Sim.Destroy`, situation exits and map-tag removal run synchronously before `base.Destroy` | decompile paths of 405 §2.1; native destroy's only managed entry is event 0x13 [verified, byte scan] | queue `clouded-destroy-gate-1211` | `native-defer ... src=ourdestroy` >= 1 | no line (HOLLOW: EA fade de-sims outside our loop) | inferred |
 | I-814-2 | 405 §9 | Indirect (vtable) calls of the event 5 / 6 native handlers do not reach managed dispatch | direct calls followed to depth 4-5 only | x32dbg break on `0x78F2B0` during a native destroy | no hit outside 0x13 | a hit | inferred |
 | I-814-3 | 405 §10 | On a new game EA places its required EP venues inside Play, so `RequiredHook` returning means the B4 target is rebuilt and can re-cloud | B4 census (docs/370 §60), `EpMarkKeep` | queue `clouded-epvenue-recloud-1211` | `ep-venue recloud lot=0x7D6F001A00D62480 out` once | refused / no queue line | inferred |
+
+## 813. In-play re-cloud trigger (2026-12-11, docs/416; built, not run)
+
+| Id | Doc | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-813-1 | 416 §1 | 30 s idle under memory pressure is enough relief without thrash | none, chosen | mem-tight job: outs > 0, no lot re-clouded twice in 5 min | outs, no thrash | thrash | inferred |
+| I-813-2 | 416 §1 | Beyond 370 m of anchors and 390 m of the camera a lot is not paged back by the ring or must-load within 120 s | PreloadCore radii [verified, code] | auto job: no page-in of an auto-out lot within 120 s without a household approach | none | page-in | inferred |
+| I-813-3 | 416 §1b | A 20 m margin inside each band is enough: no refusal outcome changes while a Sim stays inside a band | RcGen band edges [verified, code] | c3 stale-probe | no committed stale lot; walk-stale 6284 only on band crossings | stale lot committed | inferred |
+| I-813-4 | 416 §1b | The sliced walk takes ~0.7 s over ~700 steps at 1 ms | docs/370 §29 | c3 job-max-step-us | under 2 ms per step | 2 ms or more | inferred |

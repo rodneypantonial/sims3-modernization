@@ -100,7 +100,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   // end check + release
   need(rc.includes('fpoBad = FpoEnd(s, left);') && rc.includes('left != 0 || fpoBad)'), 'RcSliceEnd: end check, FAIL on a bad one');
   need(rc.includes('rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks,'), 'RcLot.OutT = the freeze clock');
-  need(rc.indexOf('FpoDropGate(s)') > 0 && rc.indexOf('FpoDropGate(s)') < rc.indexOf('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return;'), 'RcSliceStep: cap / household gate before a slice');
+  need(rc.indexOf('FpoDropGate(s)') > 0 && rc.indexOf('FpoDropGate(s)') < rc.indexOf('RcSliceTick(s, RtBudget(s.Id, RecloudCore.kSliceBudgetUs)); return;'), 'RcSliceStep: cap / household gate before a slice');
   need(rc.includes('RcSliceFlush(s.Id, fw)'), 'the gate flushes the drop');
   need(rc.includes('sRcDamaged = true; FpoRelease(id); r = "recloud: FAIL slice flush threw ') && rc.includes('sRcDamaged = true; FpoRelease(s.Id); r = "recloud: FAIL slice threw '), 'a throwing slice releases the freeze');
   need(rc.includes('FpoReset(); sRcLots.Clear();'), 'world reset ends the freeze');
@@ -113,7 +113,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   const fo = s['FarObj.cs'], sg = s['CloudedSpawnGate.cs'];
   const iter = rc.slice(rc.indexOf('static IEnumerator<bool> RcOutIter'), rc.indexOf('// ---- sliced drop (docs/370'));
   need(rc.includes('IEnumerator<bool> it = RcOutIter(id, sliced, ans, false);\n            while (it.MoveNext()) { }') || rc.includes('IEnumerator<bool> it = RcOutIter(id, sliced, ans, false);\r\n            while (it.MoveNext()) { }'), 'RcOutBody drives the iterator to its end (one body for both ways)');
-  need((iter.match(/if \(stepped[^\n]*yield return true;/g) ?? []).length >= 4 && !/\breturn\b[^;\n]*;/.test(iter.replace(/yield return true;|yield break;/g, '')), 'RcOutIter: F steps yield only when stepped, no plain return left');
+  need((iter.match(/if \(stepped[^\n]*yield return true;/g) ?? []).length >= 4 && !/\breturn\b[^;\n]*;/.test(iter.replace(/yield return (true|false);|yield break;/g, '')), 'RcOutIter: F steps yield only when stepped, no plain return left');
   need(iter.indexOf('FrozenPageOutCore.SameIds(vector, now)') > 0 && iter.indexOf('FrozenPageOutCore.SameIds(vector, now)') < iter.indexOf('RhRecloudGate(lot)') && iter.indexOf('FpoGlobalRelease(id, true)') < iter.indexOf('RhRecloudGate(lot)'), 'census guard and Global release come before the gates that change the world');
   need(iter.indexOf('FpoGlobalHold(vector)') > iter.indexOf('RcCensus(id, vector)') && iter.indexOf('FpoGlobalRelease(id, true)') > 0 && iter.indexOf('FpoGlobalRelease(id, true)') < iter.indexOf('AcCapture(lot, id, rkDrop)'), 'Global hold after the census, release before AcCapture');
   need(iter.slice(iter.indexOf('SameIds(vector, now)'), iter.indexOf('AcCapture(lot, id, rkDrop)')).indexOf('yield return') < 0, 'no yield between the census guard and the drop start (the native write is one step, S7)');
@@ -121,7 +121,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(rc.includes('FpoFCancel(l.LotId, why); if (sRcSlice != null) RcSliceFlush(l.LotId, why);') && rc.includes('if (sFpoIt != null) FpoFCancel(sFpoItId, why);'), 'a reader flush cancels F (household Sim insert / run, save, quit, travel)');
   const fcw = fp.slice(fp.indexOf('static string FpoFCancelWhy()'), fp.indexOf('static void FpoFCancel('));
   need(fcw.includes('FarLotExempt(lot)) return "household";') && fcw.includes('SaveInProgress()) return "save";') && fcw.includes('TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";'), 'F cancel check: household exemption re-read, save, cap');
-  need(/Drive\(sFpoIt, FrozenPageOutCore\.kFBudgetUs, [\s\S]*?FpoFCancelWhy, out why, out steps\)/.test(fp), 'FpoFDrive: 10 ms budget with the cancel check');
+  need(/Drive\(sFpoIt, RtBudget\(id, FrozenPageOutCore\.kFBudgetUs\), [\s\S]*?FpoFCancelWhy, out why, out steps\)/.test(fp), 'FpoFDrive: 10 ms budget (1 ms for a triggered job, docs/416) with the cancel check');
   need(/frozen && sliced\)[\s\S]*?RcOutIter\(id, true, sFpoAns, true\)[\s\S]*?return FpoFDrive\(\);/.test(fp), 'RcOut: a frozen sliced op steps its F');
   need(/if \(sFpoRunning\) \{ sFpoCancelWhy = /.test(fp) && fp.includes('string late = sFpoCancelWhy;'), 'a cancel asked while a step runs waits for the step');
   need(fo.indexOf('public void ReactHook(float timePassed, bool simulateFullLot)') > 0 && /ReactHook\(float timePassed, bool simulateFullLot\)\s*\{ if \(FpoReactSkip\(\(Lot\)\(object\)this\)\) return;/.test(fo), 'FoLotHook.ReactHook skips the frozen lot first (O6: FarObj owns the body)');
@@ -347,6 +347,8 @@ if (MUTATE) {
     ['cancel read after the step', 'cancelWhy = cancel == null ? null : cancel();\n                if (cancelWhy != null) return kRunCancel;\n                steps++;\n                if (!it.MoveNext()) return kRunDone;', 'steps++;\n                if (!it.MoveNext()) return kRunDone;\n                cancelWhy = cancel == null ? null : cancel();\n                if (cancelWhy != null) return kRunCancel;'],
     ['steps not counted', 'steps++;\n                if (!it.MoveNext())', 'if (!it.MoveNext())'],
     ['done reported as more', 'if (!it.MoveNext()) return kRunDone;', 'if (!it.MoveNext()) return kRunMore;'],
+    ['yield false ignored (docs/416)', 'if (!it.Current) return kRunMore;', ''],
+    ['yield true ends the step (docs/416)', 'if (!it.Current) return kRunMore;', 'if (it.Current) return kRunMore;'],
     ['count change passes', 'if (census.Count != now.Count) return false;', ''],
     ['id change passes', 'if (census[i] != now[i]) return false;', ''],
     ['global release adds dt to the drop', 'return (toDrop ? 0 : (dtTicks > 0 ? dtTicks : 0)) - holdTicks;', 'return (dtTicks > 0 ? dtTicks : 0) - holdTicks;'],
@@ -484,7 +486,7 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'F cancel ignores the household exemption', 'if (FarLotExempt(lot)) return "household";', ''],
     ['CloudedFrozenPageOut.cs', 'F cancel ignores a save', 'if (sSaveBarrier || SaveInProgress()) return "save";', ''],
     ['CloudedFrozenPageOut.cs', 'F cancel ignores the cap', 'return "off";\n            if (FrozenPageOutCore.TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";', 'return "off";'],
-    ['CloudedFrozenPageOut.cs', 'F budget 1 s', 'FrozenPageOutCore.kFBudgetUs, ', '1000000L, '],
+    ['CloudedFrozenPageOut.cs', 'F budget 1 s', 'RtBudget(id, FrozenPageOutCore.kFBudgetUs)', 'RtBudget(id, 1000000L)'],
     ['CloudedFrozenPageOut.cs', 'sliced op not stepped', 'if (frozen && sliced)', 'if (false)'],
     ['CloudedFrozenPageOut.cs', 'reactions skipped for a household lot', 'sFpoId != lot.LotId || FarLotExempt(lot)) return false;', 'sFpoId != lot.LotId) return false;'],
     ['CloudedFrozenPageOut.cs', 'reactions skip every lot', 'sFpoId != lot.LotId || FarLotExempt(lot)) return false;', 'FarLotExempt(lot)) return false;'],
@@ -564,7 +566,7 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'O3-b kill not stored', 'sFpoKill[id] = kill;', ''],
     ['CloudedFrozenPageOut.cs', 'O3-b kills a Sim', 'g.HasBeenDestroyed || g is Sim)', 'g.HasBeenDestroyed)'],
     ['CloudedFrozenPageOut.cs', 'O3-b kill list kept', 'sFpoKill.Remove(lot);', ''],
-    ['CloudedFrozenPageOut.cs', 'O3-b kill kept at world reset', 'sFpoKill.Clear(); sFpoLotH.Clear(); }', 'sFpoLotH.Clear(); }'],
+    ['CloudedFrozenPageOut.cs', 'O3-b kill kept at world reset', 'sFpoKill.Clear(); sFpoLotH.Clear();', 'sFpoLotH.Clear();'],
     ['CloudedRecloud.cs', 'O3-b not applied at page-in', 'if (lot != null) FpoKillAfterPageIn(k.Id);', ''],
     ['CloudedRecloud.cs', 'O3-b save keeps a kill lot clouded', '!RecloudCore.SavePageIn(st) && !FpoKillPending(id)', '!RecloudCore.SavePageIn(st)'],
     ['CloudedFrozenPageOut.cs', 'O4 snapshot not at the freeze', 'sFpoLotH.Clear(); FpoLotSnap(id, sFpoTicks);', 'sFpoLotH.Clear();'],

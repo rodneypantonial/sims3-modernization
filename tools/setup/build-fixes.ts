@@ -420,6 +420,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSaveLoad value="True" />
     <kCloudedCarrySave value="True" />
     <kCloudedFrozenPageOut value="True" />
+    <kCloudedRecloudAuto value="True" />
     <kCloudedModGuardLog value="True" />
     <kCloudedModGuardG1 value="True" />
     <kCloudedModGuardG2 value="True" />

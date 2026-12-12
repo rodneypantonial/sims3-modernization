@@ -216,6 +216,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/farsimshells/run.ts': CSC,
   'tools/selftest/cloudedhousehold/run.ts': CSC,
   'tools/selftest/cloudedpreload/run.ts': CSC,
+  'tools/selftest/recloudtrigger/run.ts': CSC,
   'tools/selftest/cloudedlotjournal/run.ts': CSC,
   'tools/selftest/cloudedindex/run.ts': CSC,
   'tools/selftest/cloudeds2/run.ts': CSC,
@@ -353,6 +354,7 @@ const INTERNAL = ['tools/mts-helper/'];
 const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/cloudedcache/native-mutate.ts': 'manual mutation runner: builds selftest.exe per native mutant with MSVC (~25 s each); its cases run in selftest.exe --clouded',
   'tools/selftest/rhcloud/native-mutate.ts': 'manual mutation runner for the native rabbit-hole keep arm (docs/1003): builds selftest.exe per native mutant with MSVC (~25 s each); its cases run in selftest.exe --clouded',
+  'tools/harness/gen/recloud-trigger-1211.mjs': 'queue and repro generator (writes the recloud-trigger queues; refuses to re-append existing repro ids); its output is checked by the queue dry-run',
   'tools/selftest/unloaddesim/covmut.ts': 'manual coverage + mutation runner for the de-sim reinstate rules (csc build per mutant); unloaddesim/run.ts runs its cases',
   'tools/selftest/festivalcloud/covmut.ts': 'manual coverage + mutation runner for the festival-lot clouding rules (csc build per mutant); festivalcloud/run.ts runs its cases',
   'tools/selftest/cloudwarm/covmut.ts': 'manual mutation runner for [MonoJit] CloudWarm (a native selftest build per mutant, docs/396 §5); the native selftest runs its cases',
