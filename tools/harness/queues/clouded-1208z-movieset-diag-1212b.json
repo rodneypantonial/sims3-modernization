@@ -2,6 +2,7 @@
   "note": "MovieSet diag queue (docs/370 §220.5), set clouded-1208z-fix-1212b (ts3fixes .1212b, asi/ini/ts3agent .clouded-1208z-fix-1212). Correctness, rewind as in the source jobs. The movieset line in each job decides the MovieSetPiece cause.",
   "gateBranch": "bugfix/clouded-1208z-regex-1212",
   "rewind": "off",
+  "rewindReason": "no job can rewind (two jobs opt out and the third has no partner); off keeps the chain in Bin state apex, as before",
   "rewindGroupBySave": true,
   "independentJobs": true,
   "stopQueueOnFail": false,
