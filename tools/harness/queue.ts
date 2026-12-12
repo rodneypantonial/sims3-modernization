@@ -77,6 +77,7 @@
 // probeTestSqueeze: true starts ts3probe with --test-squeeze, the only switch that allows its TEST-ONLY address-space squeeze
 // (docs/51 §635, Atlas docs/040 §8 T1b); every other job's probe refuses it.
 // logForbid: { "<regex>": max lines } over the same copy (0 = the line must not appear, e.g. a replay audit MISMATCH); more turns the row FAIL.
+// NEVER_LOG: the lines no job may log, checked in every job without a logForbid entry (docs/handoff/save-empty-lot-1212.md).
 // apexLogRequire / apexLogForbid: the same two rules over the job's kept -ApexRadiance_LOG.txt copy (this job's lines only, keepApexLogs):
 // Apex switch and version read-back (docs/301); failed rules say "apex log /re/ ...", a missing copy is FAIL UNKNOWN.
 // regexCases: { "<regex>": { match: [line, ...], noMatch: [line, ...] } } (AGENTS.md: every regex tested against real lines): when
@@ -350,6 +351,7 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["missing pins waived without --no-preflight", "!!values['dry-run'] && !!values['no-preflight']", "!!values['dry-run']"]
 // mutant: ["missing pins never waived", "!!values['dry-run'] && !!values['no-preflight']", "false"]
 // mutant: ["--only not passed to the audit", "resolve(file) + (values.only || values.from ?", "resolve(file) + (false ?"]
+// mutant: ["never-allowed lines not checked", "const never = logForbidFails(everyLog, NEVER_LOG)", "const never = logForbidFails('', NEVER_LOG)"]
 // mutant: ["audit exit override ignored", "process.env.TS3_AUDIT_EXIT !== '0' ? 2", "true ? 2"]
 import { skipFixedGate } from './skip-fixed.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
@@ -1570,6 +1572,12 @@ export function iniPinRefusals(jobs: Job[], src: string | undefined, asiVer: (pa
 export function logForbidFails(text: string, forb: Record<string, number>): string[] {
   return Object.entries(forb).flatMap(([re, max]) => { const n = text.split(/\r?\n/).filter(l => new RegExp(re).test(l)).length; return n <= max ? [] : [`log /${re}/ ${n} lines (want <= ${max})`]; });
 }
+// never allowed in any job, no queue lists them: a save written while a re-clouded lot is only our page holds that lot empty
+export const NEVER_LOG: Record<string, number> = { 'clouded: save kept paged': 0 };
+export function neverLogVerdict(everyLog: string): string[] {
+  const never = logForbidFails(everyLog, NEVER_LOG);
+  return never.length ? [`FAIL: never-allowed log lines: ${never.join('; ')}`] : [];
+}
 // apexLogRequire / apexLogForbid over the kept Apex log: the same rules, failed ones prefixed "apex "
 export const apexLogFails = (text: string, req: Record<string, number>, forb: Record<string, number> = {}) => [...logFails(text, req), ...logForbidFails(text, forb)].map(f => `apex ${f}`);
 // extraAsi: its logRequire and logForbid rules, failed ones prefixed "extraAsi " (install / remove / marker: tools/harness/extra-asi.ts)
@@ -2154,6 +2162,15 @@ if (values['self-check']) {
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire: { x: 0 }, run: { soak: { minutes: 1 } } }]), /logRequire/);
   // self checks: start-up FAIL lines, lazy route worker hook, async jobs actually started
   assert.deepEqual(logForbidFails('snap replay audit MISMATCH lot 0x1: Q 1\nok', { 'snap replay audit MISMATCH': 0, 'P4 FAULT': 0 }), ['log /snap replay audit MISMATCH/ 1 lines (want <= 0)']);
+  { // NEVER_LOG: the native line fails any job, its neighbours do not; the text is still the one clouded.cpp logs; the job end asks it
+    const paged = 'clouded: save kept paged lot=0x6C11001CBF267060 gen=1 (page-in before save did not run)';
+    assert.deepEqual(neverLogVerdict(`ok\r\n${paged}\r\nok`), ['FAIL: never-allowed log lines: log /clouded: save kept paged/ 1 lines (want <= 0)']);
+    assert.deepEqual(neverLogVerdict('ts3fixes: recloud save keep lot=0x6C11001BA7277F80 state=-1 same=0\nclouded: born manifest-written lots=1 result=0'), []);
+    assert.deepEqual(neverLogVerdict(''), []);
+    const cpp = readFileSync(join(import.meta.dirname, '../../native/ts3native/clouded.cpp'), 'utf8');
+    for (const re of Object.keys(NEVER_LOG)) assert.ok(new RegExp(`Log\\("${re}`).test(cpp), `clouded.cpp no longer logs /${re}/`);
+    assert.match(readFileSync(import.meta.filename, 'utf8'), /\n  for \(const f of neverLogVerdict\(ruleLog\)\) \{ row\.verdict\.push\(f\); row\.pass = false; \}/);
+  }
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', logForbid: { x: -1 }, run: { soak: { minutes: 1 } } }]), /logForbid/);
   { // apexLogRequire / apexLogForbid: logRequire / logForbid rules over the kept Apex log (docs/301 switch read-back)
     const on = '11:02:37.509 [INFO] [StringTableIndex] On at 0x0059c5c2 (list changes at 0x0059af00, 0x0059b190, 0x0059bde0): the index is built';
@@ -4929,7 +4946,7 @@ for (const [n, j] of jobs.entries()) {
   const logGone = (j.logRequire || j.logForbid) && !(row.nativeLog && existsSync(row.nativeLog));
   // log rules read every copy of the job: a save matrix restarts the game for its reloads, and the final copy only has the last
   // load (2026-11-04: the matrix phase's verdict lines were in the -matrix- copy and the rule saw 0)
-  const ruleLog = (j.logRequire || j.logForbid) ? ruleLogs(row).map(ruleLogText).join('\n') : '';
+  const ruleLog = ruleLogs(row).map(ruleLogText).join('\n');
   if (logGone && !row.consoleVoid) { row.verdict.push('FAIL: UNKNOWN: no ts3native.log copy, log rules not checked'); row.pass = false; } // docs/236: absent log is not "no lines"
   if (j.nativeRequire || j.logRequire) {
     const fails = [...(j.nativeRequire ? checkRequire(j.nativeRequire, row.nativeDelta) : []),
@@ -4943,8 +4960,9 @@ for (const [n, j] of jobs.entries()) {
     if (!logGone) row.verdict.push(bad.length ? `FAIL: forbidden log lines: ${bad.join('; ')}` : 'PASS: no forbidden log lines');
     if (bad.length) row.pass = false;
   }
+  for (const f of neverLogVerdict(ruleLog)) { row.verdict.push(f); row.pass = false; }
   if (j.lotTypePair) {  // docs/370 sec. 200: a re-cloud census=differs passes only when the missing ids equal the logged forbidden-left ids
-    const bad = lotTypePairFails(ruleLog || ruleLogs(row).map(ruleLogText).join('\n'), j.lotTypePair.eaMissing ?? []);
+    const bad = lotTypePairFails(ruleLog, j.lotTypePair.eaMissing ?? []);
     row.verdict.push(bad.length ? `FAIL: lot-type pairing: ${bad.join('; ')}` : 'PASS: lot-type pairing exact');
     if (bad.length) row.pass = false;
   }
