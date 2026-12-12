@@ -121,6 +121,7 @@ namespace Ts3Fixes
                 foreach (UdWalk w in sUdWalks) if (w.S == s) stub = true;
                 bool other = d != null && !IsPlayerSim(s) && FxDescScope(d) == FarScope.Other;
                 refuse = UD.TakeRule(other, stub, other ? LgTakeExcl(s, d) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s));
+                if (refuse != UD.kTakeOk && refuse != UD.kRefBoth) FwRefused(s, d);
                 if (refuse != UD.kTakeOk)
                 {
                     UhCount(refuse == UD.kRefScope ? UhRefScope : refuse == UD.kRefExcl ? UhRefExcl : refuse == UD.kRefAgeCareer ? UhRefAge : refuse == UD.kRefSeen ? UhRefSeen : UhMust0);
@@ -289,6 +290,7 @@ namespace Ts3Fixes
                 + " at-home=" + ShortcutOn("unloaddesimfarblock") + "/" + PatchCounters()[kUhAtHome]
                 + " npc-homes=" + ShortcutOn("cloudedsaveloadnpc") + " listed=" + PatchCounters()[kUhNpcListed] + " load-held=" + PatchCounters()[kUhLoadHeld];
             CbDiag(r);
+            CbDiag(FwState());
             return r;
         }
     }

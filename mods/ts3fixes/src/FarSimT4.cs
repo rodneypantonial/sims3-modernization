@@ -57,7 +57,8 @@ namespace Ts3Fixes
 
         static bool Ft4On() { return ShortcutOn("farsimt4") && FsoLive() && ShortcutOn("farhold"); }
         // Not a plumbot: Sim.Dispose runs TraitChipManager.CleanupTraitChips, which destroys every installed chip [verified, decompiled].
-        static bool Ft4AgeOk(SimDescription d) { return d != null && d.IsHuman && !d.IsEP11Bot && (d.Age == CASAgeGenderFlags.YoungAdult || d.Age == CASAgeGenderFlags.Adult); }
+        static bool Ft4AgeOk(SimDescription d) { return Ft4HumanAgeOk(d) && FwOccultOk(d); }   // + no occult, no alien (FarSimWho.cs)
+        static bool Ft4HumanAgeOk(SimDescription d) { return d != null && d.IsHuman && !d.IsEP11Bot && (d.Age == CASAgeGenderFlags.YoungAdult || d.Age == CASAgeGenderFlags.Adult); }
         static bool Ft4CareerOk(SimDescription d) { return !(d.Occupation is Medical) && !(d.Occupation is LawEnforcement); }
         static FieldInfo Ft4DescField() { return sFt4DescF ?? (sFt4DescF = typeof(Sim.Placeholder).GetField("mSimDescription", BindingFlags.Instance | BindingFlags.NonPublic)); }
 
