@@ -55,6 +55,12 @@ export function planLines(p: PlanJob[]): string[] {
   return out;
 }
 // jobs that load a save another job of the queue writes (and that they did not write themselves before): they need that job's result
+// mutant: ["own save before the load counted as a need", " && !writes.has(name(s.args?.file))", ""]
+// mutant: ["a job needs its own save", "k !== i && ", ""]
+// mutant: ["job start save ignored", "j.save && j.save !== 'menu' ? [", "false ? ["]
+// mutant: ["world of a job with a save read from its steps", "j.save && j.save !== 'menu' ? String", "false ? String"]
+// mutant: ["save extension kept", ".replace(/\\.sims3$/i, '')", ""]
+// mutant: ["save name case matters", ".toLowerCase()", ""]
 export function saveDeps(jobs: any[], repros: Map<string, any>): string[] {
   const name = (s: any) => String(s ?? '').replace(/\.sims3$/i, '').toLowerCase();
   const io = jobs.map(j => {
@@ -68,6 +74,11 @@ export function saveDeps(jobs: any[], repros: Map<string, any>): string[] {
   return io.flatMap((x, i) => [...x.needs].flatMap(n => io.filter((y, k) => k !== i && y.writes.has(n)).map(y => `${x.id} loads ${n} of ${y.id}`)));
 }
 // a stated queue opt-out ("rewind": "off" + rewindReason) stays; independentJobs only when no job needs another job's save
+// mutant: ["opt-out without a reason stays", "o.rewind === 'off' && o.rewindReason", "o.rewind === 'off'"]
+// mutant: ["stated opt-out overwritten", "if (!(o.rewind === 'off' && o.rewindReason))", "if (true)"]
+// mutant: ["grouping not set", "o.rewindGroupBySave = true;", ""]
+// mutant: ["save dependency ignored", "if (saveDeps(o.jobs, repros).length)", "if (false)"]
+// mutant: ["independentJobs beside a queue-level stop", "else if (o.stopQueueOnFail !== true)", "else if (true)"]
 export function withFlags(q: any, repros = new Map<string, any>()): any {
   const o = Array.isArray(q) ? { jobs: q } : { ...q };
   if (!(o.rewind === 'off' && o.rewindReason)) o.rewind = 'auto';
@@ -126,6 +137,7 @@ function selfCheck() {
   assert.deepEqual(saveDeps([job('1', 'w'), job('2', 'l')], sr), ['2 loads a of 1']);
   assert.deepEqual(saveDeps([job('1', 'w'), job('2', 'w')], sr), [], 'each job writes the save before it loads it');
   assert.deepEqual(saveDeps([job('1', 'w'), job('2', 'late')], sr), ['2 loads a of 1'], 'a save after the load does not count');
+  assert.equal(worldOf({ save: 'A' }, [{ cmd: 'load_world', args: { file: 'B' } }]), 'A', 'the job start save names the world');
   assert.deepEqual(saveDeps([job('1', 'w'), job('2', 'x', { save: 'A' })], sr), ['2 loads a of 1'], 'the job start save counts');
   assert.deepEqual(saveDeps([job('2', 'late')], sr), [], 'a save no other job writes is a fixture');
   assert.equal('independentJobs' in withFlags({ independentJobs: true, jobs: [job('1', 'w'), job('2', 'l')] }, sr), false);

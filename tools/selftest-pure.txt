@@ -461,6 +461,7 @@ tools/harness/propagate.ts SLOW-TRAP
 tools/harness/queue-digest.ts PURE
 tools/harness/queue-merge.ts PURE
 tools/harness/repro-loop.ts PURE-TRAP
+tools/harness/repro-wiring-selftest.ts TIMING
 tools/harness/rng-compare.ts PURE
 tools/harness/routing-failfast.ts PURE-TRAP
 tools/harness/save-matrix.ts PURE-TRAP

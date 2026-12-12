@@ -157,3 +157,61 @@ Checks on the final files (all 22 changed queues):
 Verification agent: the round 3 list above, plus mutants for tools/harness/snapshot-worlds.ts (`saveDeps`, `withFlags`: no mutant lines exist yet, write them)
 and tools/harness/audit/queue-lint.ts (3); the audits of the 8 backlog queues this round did not change; dry runs of those. Run audits with no other chain
 launcher alive, or ignore `launcher-cmdline` lines that name one.
+
+## Round 5 (2026-12-12 ~18:00 PHT): fold branch, rewind-off branch, trial merge. NOT ready to fold: mutants open
+
+Branches (wait-progress-guards-1212 stays at 175612d84, "rewind auto", held back):
+- `bugfix/wait-progress-fold-1212`, from eadda92ce: the one to fold once the list below is done.
+- `bugfix/wait-progress-rewind-off-1212` (755078e51, from eadda92ce): the same 9 queues with `"rewind": "off"` and a reason. Merge this OR 175612d84.
+  Extra run time against auto (dry run, 120 s per fresh start): world-liveness-correct ~4 min, clouded-query-ls ~2, clouding-apex-ls ~2, other six 0.
+  The sweeps of sweep-allworlds lose per-lot isolation: lots after a failed lot can be tainted. All 9 dry runs rc 0, 0 V lines.
+- `bugfix/wait-progress-trial-1212` (worktree wait-progress-trial-1212): f56c6e98e + eadda92ce + 694d32ec7 + the ea-half commit. No conflicts. Self-checks
+  ok: snapshot-worlds, repro-loop, test-audit, run-mutants, builds. Not pushed; not for integration. 694d32ec7 is merged only here (a direct merge
+  into the fold branch conflicts in 5 files without f56c6e98e).
+
+ea-half-1208x3: also failed wait-progress (25 waits in 12 repros), now guarded like the clouded-sweep twins. Only lane-gate is left. Only 29-x3rest starts it;
+30-x3rest-alienware names it in a comment.
+
+launcher-cmdline: does not refuse a normal watchdog start [verified: chain `rabbithole` was started that way on 12-12 and armed; code: the caller's own
+ancestors are left out]. Any OTHER live `bash -c` that names a chain script refuses it, also an agent's shell.
+
+Still running when this was written (scratchpad of the session, `aud/summary.txt` and `mut.log`, both end with ALLDONE):
+- aud.cjs: audit at the deadline plus dry run (own --only) of every backlog spec, on the fold branch. 4 done: launcher-cmdline only for hbdock-live-rerun1 and
+  hbsail-live; lane-gate 4 lines each for desimsave-fix and direct-sim-save (dry rc 2 for that reason).
+- mut.cjs in the trial worktree: snapshot-worlds (10), repro-loop (8), queue-lint (4), pins (10), env (7), test-audit (7), each only when no other run-mutants
+  lives. mut.log has older lines of another agent above the first `## ` line. A killed run leaves a mutant in the file; the next run repairs it.
+  Run them in the trial worktree: pins, queue-lint, env and test-audit have other blobs there than here, and records go by blob.
+
+Open, in order:
+1. Read both logs; kill survivors, rerun no-data.
+2. repro.ts has no mutant marker and no record, so gate-check fails it (rule 2). It has no self-check and talks to the fixed port 47891, which a live game uses.
+   Proposal: a repro-wiring-selftest with a preloaded fetch stub, as queue-wiring-selftest.ts does for queue.ts.
+3. gate-check.ts --branch bugfix/wait-progress-trial-1212 --base f56c6e98e: not run. The selftest stamp needs the full run anyway.
+4. Live proof: `clouded-rabbithole-1211 --only sv-rh-on` (~45 min) and one desimsave-fix-1211 job with a save (see Apply), on the folded head.
+
+## Round 6 (2026-12-12 ~18:05 PHT): NOT ready to fold, mutant runs and gate-check open. Supersedes the open list of round 5
+Done on `bugfix/wait-progress-fold-1212`:
+- Merged the rewind-off branch (755078e51); 175612d84 stays out.
+- `repro-wiring-selftest.ts` (12 cases, ~2 s, class TIMING): real repro.ts, stubbed fetch, virtual clock. 12 mutant markers in repro.ts, NOT run yet.
+  Not covered: the reload loop in `sweepDeps` (needs a real rewind session); its `untilAll` call has no marker.
+- Guards for clouded-householdwish-sv and farcareer-bp (9 waits): the two 29-x3rest queues that still failed wait-progress. Re-audited: lane-gate only
+  (plus launcher-cmdline, machine state).
+- snapshot-worlds: the first run ended "file was not restored", rc 2, no record: 9 killed, 1 survived. The survivor's marker text also matched
+  `worldOf`, earlier in the file. Marker narrowed, second marker and an assert added (11 markers now), NOT rerun.
+
+Does clouded-sweep-allworlds really rewind between lots? Yes, the "no" of the other agent is wrong. [code] Every job has `sweepRewind: true`; without a
+queue key queue.ts defaults to "auto" when the Bin's bridge pair has rewind mode (`rwPlayer`), also in Bin state apex, and then turns player-rewind on.
+[verified by dry run on today's Bin: all 11 sweeps "hold their own rewind session per lot"]. Only a dirty lot (FAIL, new script error) is rewound: every
+sweep summary found in the logs says `rewound 0`, so the isolation has not been used so far. With "off" it is lost: rerun lots after a failed lot.
+Queues that still say "auto" and sweep with rewind: clouded-sweep-b-1208z and the two sweeps of clouded-1208v-rerun1. Not changed; needs a decision.
+
+Open, in order:
+1. `mut.log` (trial worktree) still runs: repro-loop, queue-lint, pins, env, test-audit. Wait for ALLDONE. `aud/summary.txt` too; its lines from before
+   this round for the 9 rewind queues and the two guarded queues are out of date, audit those again.
+2. Then merge the fold branch into `bugfix/wait-progress-trial-1212` (first look at its dirty snapshot-worlds.ts: discard it, the fold version is
+   newer). That merge is the one for integration: it has builds-lineage and the fixed run-mutants.ts, and pins, queue-lint, env, test-audit have their
+   final content only there. Records go by blob.
+3. Run there: `run-mutants.ts tools/harness/snapshot-worlds.ts`, and
+   `run-mutants.ts tools/harness/repro.ts --check "node tools/harness/repro-wiring-selftest.ts --self-check"`. Rerun any no-data of step 1.
+4. `gate-check.ts --branch bugfix/wait-progress-trial-1212 --base f56c6e98e`, then push it to dev.
+5. Live proof as in round 5, item 4.

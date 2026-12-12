@@ -1,6 +1,8 @@
 {
   "note": "clouded-season-settings-1210: docs/408 (bugfix/season-settings-live-1210), CORRECTNESS, NOT RUN, NOT CHAINED (needs quiet-free game, Bin state apex). Repro clouded-season-settings (Sunset Valley, Seasons): game 2 disables the current + next season and changes lengths through season_settings, pages a lot in; pass = season enabled, catch-up season-skip>=1, no threw, reset restores the settings, scriptErrorsMax 0, household untouched.",
   "gateBranch": "bugfix/clouded-1208z-regex-1212",
+  "rewind": "off",
+  "rewindReason": "known defect of the rewind tool: verify can pass while a thread is in the wrong wait (fix on bugfix/rewind-catch-toy-1212); no job here would rewind anyway",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {

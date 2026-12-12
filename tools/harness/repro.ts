@@ -245,6 +245,19 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   if (mm) await bad(s, stepNo, 'FAIL: ' + (s.preNeed ? `HOLLOW-PRE ${s.preNeed}: ` : '') + mm);
   if (resF.ok) prev = resF.result;
   if (s.waitS) await sleep(s.waitS * 1000);
+// the wait logic below is checked by repro-wiring-selftest.ts (run-mutants.ts ... --check "node tools/harness/repro-wiring-selftest.ts --self-check")
+// mutant: ["delta base reset on every poll", "res?.ok && untilAll(u.all, base,", "res?.ok && untilAll(u.all, {},"]
+// mutant: ["bad progress entry accepted", "if (prBad) await fail(", "if (false) await fail("]
+// mutant: ["progress checked against the default maxS", "progressBad(pr, u.maxS ?? 300)", "progressBad(pr)"]
+// mutant: ["progress guard never fails", "if (still && await bad(", "if (false && await bad("]
+// mutant: ["the wait's own values not passed", "value: u.all.map((x: any) => get(last?.result, x.path)) }", "value: 0 }"]
+// mutant: ["the signal not polled", "await signal!(), Date.now(), pr)", "{ ok: true, value: 0 }, Date.now(), pr)"]
+// mutant: ["a silent game counts as answering", "progressStuck(seenPr, { ok: last?.ok,", "progressStuck(seenPr, { ok: true,"]
+// mutant: ["a soft stuck wait reads as met", "${still}`)) { met = false;", "${still}`)) { met = true;"]
+// mutant: ["hollow text dropped from a stuck wait", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ?", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${false ?"]
+// mutant: ["sameMaxS runs on through silence", "if (!last?.ok) seenSame.since = undefined;", ""]
+// mutant: ["native_log signal reads another file", "{ ag, log: join(BIN, 'ts3native.log')", "{ ag, log: join(BIN, 'other.log')"]
+// mutant: ["saves_mark signal reads another folder", "'The Sims 3'), 'Saves') }) : null", "'The Sims 3'), 'Other') }) : null"]
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
   // warm-up waits for temperature instead of a fixed time and the save step for save_in_progress false (2026-10-17);
   // "hollow": "<text>": a timed-out poll says the condition under test never happened (FAIL: hollow repro: <text>)
