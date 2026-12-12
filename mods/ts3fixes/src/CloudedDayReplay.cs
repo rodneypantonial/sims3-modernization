@@ -32,7 +32,7 @@ namespace Ts3Fixes
     {
         static long sCbBornT0 = -1;   // clock ticks of this session's mark; -1 = list from a save manifest (born since day 0)
 
-        static void CbDayReplay(Lot lot, ulong id) { CbDayReplay(lot, id, -1, null); }
+        static void CbDayReplay(Lot lot, ulong id) { CbDayReplay(lot, id, CslT0Peek(id), null); }   // docs/418 §4.1: a save-load deferred lot from its save clock
 
         // t0 < 0 = born (CbBornSince); path "recloud" = docs/clouded-mutations-seasons M16 (CbSeasonRecloud, t0 = page-out clock)
         static void CbDayReplay(Lot lot, ulong id, long t0, string path)

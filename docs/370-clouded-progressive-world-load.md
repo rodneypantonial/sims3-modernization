@@ -363,6 +363,8 @@ calls `FpMark` for every listed lot, so a save-load lot's page-in check runs the
 (kCloudedBornIdentity on in the correctness arms, off in `-pc`; nothing when off). A restaged lot replaces its held fingerprint.
 Queue `clouded-saveload-1208-clouded-1208s2` reads back version c1208s2, kCloudedSaveLoad, kCloudedBornIdentity and SaveLoad=1.
 
+Note (2026-12-11, docs/418 §4.1): a deferred lot's held objects' alarms are parked while it is deferred and replayed from the save clock at page-in; a save write restores them and re-parks them right after it.
+
 ### 10.3 The page-in source of a save-loaded lot (2026-12-09, branch `feature/clouded-saveload-source-1209`, NOT RUN)
 
 **Bug (EA laptop 12-09, verified on Steam):** clouding never engaged on a world loaded from a save. A save load gives every lot

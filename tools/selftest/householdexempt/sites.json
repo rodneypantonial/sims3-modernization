@@ -422,4 +422,5 @@
  { "file":"CloudedHouseboats.cs", "text":"if (hb != null && hb.Household == ah) owned++;", "cls":"read", "test":"household-boat test op: read-only count of the household boats", "absentOk":true, "absentOk":true },
  { "file":"CloudedHouseboatsLive.cs", "text":"Household hh = Household.ActiveHousehold;", "cls":"exempt", "test":"live feed due: hh null = FeedDue false, nothing is fed", "absentOk":true, "absentOk":true },
  { "file":"CloudedHouseboatsLive.cs", "text":"if (RcUnitGate(dock, out g, out hull, out hb) != null || hb == null || hb.Household == null || CbIndex(hb.LotId) >= 0) continue;", "cls":"exempt", "test":"RcUnitGate refuses a household, selected or unknown-scope hull (HullHousehold); hb.Household == null only skips vacant boats here", "absentOk":true, "absentOk":true }
+ ,{"file":"CloudedSaveLoad.cs","text":"if (model && (lot == null || Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold)) model = false; // unknown scope / household: EA's late fire, no replay","cls":"exempt","test":"csldeferredcatchup wiring pin: household / unknown scope never takes the model move (docs/418 deferred catch-up)"}
 ]

@@ -9955,6 +9955,15 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - I-812-3 [inferred] `Houseboat.NpcMovePortCallback` returns before any EA roll side effect on a born deck (the crew list is empty
   under UnloadDesim), so the stand-in's own roll never doubles EA's. Test: sail job, `hbsail: trip` lines vs EA `MoveToPort` pushes.
 
+## 828. Deferred catch-up: held objects' alarms and save T0 (2026-12-11, docs/418 §4.1)
+- I-828-1 [inferred] Spoil, honey and nectar alarms follow the same `AlarmManager.Simulate` rule as the plant growth alarm (a due timer
+  whose callback target has no proxy is removed without a call), so they are lost on a lot deferred past their time. Plant growth is
+  [verified] (Plant.OnCreation sets it once). Test: `clouded-saveload-catchup-sv` catchupstate after the replay.
+- I-828-2 [inferred] A still-parked alarm left at its saved time after a save write is deleted by EA's Simulate once its time passed (no
+  proxy); the re-park after the write prevents it. Test: selftest wiring only (the repro cannot force an unsettled save).
+- I-828-3 [inferred] `UpdateAlarmTime(h, +438000 h)` then `(h, -438000 h)` returns the exact same tick (float round trip of the same value).
+  Test: repro `saveload-parked` far 0 after the save and on the mod-off load.
+
 ## 839. 1208z fixes: hidden combo piece career, MovieSetPiece pairing (2026-12-12, docs/370 §220.1 and §220.4; built, not run)
 - I-839-1 [verified, decompiled] `ComboRabbitHole.AddComboPiece` creates the piece with `CreateObjectOutOfWorld`; `RabbitHole.OnCreation` sets the saved field `RabbitHoleProxy` to the combo building; `CareerLocation.Owner` is the piece. Test: `bp-careers-settle-keep` Lala row equal after the combined build.
 - I-839-2 [inferred] Only the hidden piece's `mLotCurrent` flips (combo lot -> FFFFFFFFFFFFFFFF) between loads; the career keeps its building (same off-world position, same owner type). The object id is not logged, so the piece identity across loads rests on lot + position + piece type. Test: same job, key line `lot/x,z#Type` equal at both loads.
