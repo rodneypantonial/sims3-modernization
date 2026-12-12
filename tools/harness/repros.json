@@ -331549,11 +331549,10 @@
         "cmd": "patches",
         "args": {
           "farfirst": true,
-          "unloaddesimfarblock": true,
           "farsimnraas": true
         },
         "waitS": 2,
-        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not)"
+        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not); unloaddesimfarblock stays at its default, off, as in the release set (queue read-back at-home=False)"
       },
       {
         "cmd": "reflect_call",

@@ -751,13 +751,14 @@
         "ts3fixes: desim: reinstate count made=1 failed=0"
       ]
     },
-    "clouded-desim: far state on=True .* farfirst=True wake-cld=True/\\d+ at-home=True/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": {
+    "clouded-desim: far state on=True .* farfirst=True wake-cld=True/\\d+ at-home=False/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": {
       "match": [
-        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/2 at-home=True/1 npc-homes=True listed=3 load-held=0"
+        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=0"
       ],
       "noMatch": [
-        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 inflight=0 ordered=1 order-bad=0 farfirst=False wake-cld=True/2 at-home=True/1 npc-homes=True listed=3 load-held=0",
-        "ts3fixes: clouded-desim: far state on=False gate=far driver save-keep=True farfirst=True wake-cld=True/0 at-home=True/0 npc-homes=True listed=0 load-held=0"
+        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 inflight=0 ordered=1 order-bad=0 farfirst=False wake-cld=True/2 at-home=False/1 npc-homes=True listed=3 load-held=0",
+        "ts3fixes: clouded-desim: far state on=False gate=far driver save-keep=True farfirst=True wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0",
+        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/2 at-home=True/1 npc-homes=True listed=3 load-held=0"
       ]
     },
     "^ts3native 0[.]36[.]341-PIN-TBD ": {
@@ -892,7 +893,7 @@
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "clouded-desim: far gate open$": 1,
         "^ts3fixes: settings on: (.*, )?kUnloadDesimFarSave(, |$)": 1,
-        "clouded-desim: far state on=True .* farfirst=True wake-cld=True/\\d+ at-home=True/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": 1,
+        "clouded-desim: far state on=True .* farfirst=True wake-cld=True/\\d+ at-home=False/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": 1,
         "^ts3fixes: farsimt4: golive sim=.+ kind=0 onscreen=False cam=(2[5-9][0-9]|[3-9][0-9]{2}|[0-9]{4,})m household=(2[5-9][0-9]|[3-9][0-9]{2}|[0-9]{4,})m rfar=450m$": 1
       },
       "logForbid": {
