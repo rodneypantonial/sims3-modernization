@@ -184,6 +184,12 @@ namespace Ts3Fixes
         // after a game save: ours, not a player's, unseen, and far before or its home still out
         public static bool SaveResume(bool ours, bool player, bool seen, bool wasFar, bool homeOut) { return ours && !player && !seen && (wasFar || homeOut); }
 
+        // F5 (docs/handoff/far-household-1212.md): the stub takes the reserved vehicle off a Sim it fades when EA's dispose would park
+        // or sell it (a Sim with a home; the sale pays the active household). A Sim with no home: EA destroys the car, left to EA.
+        // mutant: ["car: a Sim with no car","return hasCar && hasHome;","return hasHome;"]
+        // mutant: ["car: homeless Sim's car kept for nobody","return hasCar && hasHome;","return hasCar;"]
+        public static bool CarOff(bool hasCar, bool hasHome) { return hasCar && hasHome; }
+
         // a later make waits for the whole page-in: live native answer, home in, not in the sliced pipeline, its checks done
         public static bool LaterReady(bool live, bool pipeline, bool checking) { return live && !pipeline && !checking; }
 

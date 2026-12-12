@@ -225,6 +225,10 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kTieCarried, UnloadDesimCore.KeptWhy(false, true, true, 5), "kept: carried"); Eq(5, UnloadDesimCore.KeptWhy(false, true, false, 5), "kept: the tie"); Eq(0, UnloadDesimCore.KeptWhy(false, true, false, 0), "kept: older odd Sim");
         Eq("unknown", UnloadDesimCore.TieName(UnloadDesimCore.kTieUnknown), "tie names line up");
 
+        // F5: the reserved vehicle leaves a faded Sim only when EA's dispose would park or sell it
+        Eq(true, UnloadDesimCore.CarOff(true, true), "car: resident with a reserved car"); Eq(false, UnloadDesimCore.CarOff(false, true), "car: none reserved");
+        Eq(false, UnloadDesimCore.CarOff(true, false), "car: no home, EA destroys it and pays nobody");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }
