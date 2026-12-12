@@ -160,6 +160,28 @@ The first three change behaviour at 2026-12-13 12:00 PHT, when the print-only da
 
 No game run is needed for any of these.
 
+Status 2026-12-12: 1-3 on bugfix/audit-stoppers-1212; 8 on bugfix/audit-gaps2-1212; 4-7 and 9 done on bugfix/audit-gaps-1212:
+- 4 **done**: the full-timing gate needs `ran: true`, no word-match exemption; history, hollow, lint-flake, lint-machine,
+  lint-repro, lint-save, lint-timing and lint-util carry `// mutant:` markers, run by `gate-check.ts --run-mutants`; lint-repro
+  has an assert for rule 21 (deleting the rule now fails). Every file the branch changed has a `ran: true` record.
+- 5 **done**: gate-check row `test-audit` runs this checkout's `test-audit.ts --at gate --repo <branch worktree>` with the
+  branch's saveMatrix queues; `--at gate` needs no queue and runs only plugins with a gate rule (25 save-matrix, 59 flake).
+  Self-check: a temp repo touching `native/ts3native/savewrite.cpp` FAILs, a docs-only branch PASSes.
+- 6 **done**: `builds.ts add` stamps or refuses a lineage; set builds since 11-28 backfilled.
+- 7 **done**: folder pins resolve by sha256 through builds.json. Decided 12-12: old EA/perf queues that pin unregistered
+  folders (e.g. `game-copy/asi-v027`) now get `V unregistered-pin`; they are left as they are and repinned when next queued.
+- 9 **done**: `test-audit.ts --self-check` runs every plugin's `audit()` on a real temp git repo (builds.json, repros.json, a
+  save-path commit, run rows, selftest stamps; lint-machine through the test-only `TS3_AUDIT_PROCS` input) and asserts a finding
+  per plugin and the wired set == `plugins()`; each plugin has an `audit() dead` mutant marker, all killed.
+
+Pre-mortem (audit-gaps-1212): a branch gated without a worktree FAILs the test-audit row (it cannot audit the branch tree);
+lint-flake at the gate also lists other branches' flake candidates (proposals, PASS); lint-machine's live process path is
+outside the wiring test (marked shortcut); history/hollow keep their internal MUTANTS lists next to the markers until
+bugfix/audit-stoppers-1212 lands (avoids a clash), drop one copy then.
+
+Static review (audit-gaps-1212, diff vs master against §6 rows 4, 5, 9): each row's fix is in the diff with a self-check that
+fails without it; new behaviour is harness-only, no game code, no default switch; `TS3_AUDIT_PROCS` is read only when set.
+
 ## Pre-mortem
 
 - A verdict here may be wrong where the check was a read of the code, not a run: 47, 50, 52, 65, 72, 75 and the in-use marker.
