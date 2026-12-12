@@ -1619,8 +1619,10 @@ namespace Ts3Fixes
             // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
             // written and the lot is out for every reader from here on; a reader of its objects flushes the rest first (RcSliceFlush)
             if (sliced) { sRcSlice = sl; DiagLine("recloud: slicing lot=0x" + id.ToString("X16") + " objects=" + (vector.Count + nativeOnly.Count)); { ans[0] = null; yield break; } }
-            RcSliceTick(sl, long.MaxValue);
-            { ans[0] = RcSliceEnd(sl); yield break; }
+            string ended;
+            try { RcSliceTick(sl, long.MaxValue); ended = RcSliceEnd(sl); }
+            catch (Exception x) { RcDropThrew(sl, x); throw; }
+            { ans[0] = ended; yield break; }
         }
 
         // ---- sliced drop (docs/370 §114) ----
@@ -1782,7 +1784,7 @@ namespace Ts3Fixes
             RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());
             string r;
             try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
-            catch (Exception x) { sRcDamaged = true; FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
+            catch (Exception x) { sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
             if (sRcJob != null) { sRcJob = null; sRcJobAnswer = r; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStage("done"); }
             return true;
         }
@@ -1805,6 +1807,30 @@ namespace Ts3Fixes
         }
 
         static void RcSliceFlushAny(string why) { if (sFpoIt != null) FpoFCancel(sFpoItId, why); if (sRcSlice != null) RcSliceFlush(sRcSlice.Id, why); }
+
+        static RcLot RcLotOf(RcSlice s)
+        {
+            RcLot r = new RcLot(); r.Id = s.Id; r.Census = s.Before; r.Kept = s.Kept; r.KeptLayout = s.KeptLayout; r.Same = s.Same; r.Pose = s.Pose; r.Refs = s.Refs; r.State = s.State; r.FxSlots = s.FxSlots; r.RhKept = s.RhKept;
+            r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);   // RcDropPending
+            return r;
+        }
+
+        // a drop that threw: its page is written, so the lot is out. Its entry goes in all the same (the handle gate and the count of
+        // its page-in read it), and what the drop left standing is the page's own content: half loaded, the page-in brings the rest.
+        static void RcDropThrew(RcSlice s, Exception x)
+        {
+            RcLot r;
+            if (!sRcLots.TryGetValue(s.Id, out r) || r.Census != s.Before)
+            {
+                sRcLots[s.Id] = r = RcLotOf(s);
+                try { r.OutT = FrozenPageOutCore.OutClock(FpoFrozen(s.Id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks); } catch (Exception y) { SgThrew(s.Id, "re-cloud drop clock", y); }
+            }
+            sRcFlushedAt[s.Id] = CbNowUs();
+            sRcDropEnd[s.Id] = "re-cloud drop that threw";
+            SgThrew(s.Id, "re-cloud drop", x);
+            try { if (CloudedCore.BesideKept(CloudedIc.LotCount(Lo(s.Id), Hi(s.Id)), CloudedIc.KeptOn(s.Id)) > 0 && !sSgPartial.ContainsKey(s.Id)) sSgPartial[s.Id] = 1; }
+            catch (Exception y) { sSgPartial[s.Id] = 1; SgThrew(s.Id, "re-cloud drop count", y); }
+        }
 
         // the end of the out, after the last slice: drop-born effects, the left / outside / kept checks, the row's bookkeeping
         static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, false); }
@@ -1851,9 +1877,8 @@ namespace Ts3Fixes
             int outByDrop = outNames.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedIc.Imposter(lo, hi, 1);
-            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs; rl2.State = s.State; rl2.FxSlots = s.FxSlots; rl2.RhKept = s.RhKept;
+            RcLot rl2 = RcLotOf(s);
             rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // docs/370 §54.3: the catch-up at page-in counts from here (memory only); a frozen lot from its freeze (docs/399 sec. 4)
-            rl2.Dropped = new List<ulong>(vector); rl2.Dropped.AddRange(s.NativeOnly);   // RcDropPending
             sRcLots[id] = rl2;
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;
@@ -2461,7 +2486,7 @@ namespace Ts3Fixes
                     if (lot == null || CloudedCore.CheckReady(k.Passes, vis, nat)) break;
                     try { Simulator.Sleep(0); } catch (Exception) { break; } // not in a task: check what is there
                 }
-                if (k != null && sCbChecks.Remove(k)) { CbFinish(k, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
+                if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
                 int n = CloudedIc.LotCount(Lo(id), Hi(id));
                 sRcSaved[id] = RcCensus(id, null);
                 if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page
@@ -2587,7 +2612,7 @@ namespace Ts3Fixes
                 RcSliceAbsorb(s);   // the sim step since the last slice is not the drop's
                 r = RcSliceEnd(s, true);
             }
-            catch (Exception x) { sRcSlice = null; sRcDamaged = true; FpoRelease(s.Id); r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
+            catch (Exception x) { sRcSlice = null; sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id); r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
             sRcJob = null; sRcRetryAt = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + ((CbNowUs() - sRcNpcT0) / 1000)); sRcRetries = 0; }
             RcStage("done");

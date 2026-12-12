@@ -32,3 +32,26 @@ Checked by reading the code, all hold. Line numbers are of 3fbee966c. Rule: ever
 3. `CloudedRecloud.cs` 1781 (flush catch) and any throw in `RcSliceEnd` before `sRcLots[id] = rl2` (1855) leave no `RcLot`: no handle gate (1653), no count check. Make the entry before anything that can fail, or write it in the catch. Look at the other callers of `RcSliceEnd` too.
 4. Travel hold (off): `CloudedTravelHold.cs` 63 takes every result but 11 as ok (`SbRunOnce` also answers kOtherError when a Sim-less NPC refuses the save); 100 lets the trip go when the caller cannot yield; 112 and 151 have no try around `ThHold`, so a throw drops the trip home or the town switch. Fix if small, else an open item that blocks turning it on.
 More may follow in `docs/handoff/review-dataloss-1213.md` on `review/dataloss-1213`. The long selftest waits for its final report; version, registry and docs do not.
+
+## Fail-open gaps closed (2026-12-13, static and offline only, no game run)
+The four findings above are fixed; review M1 and M2 (`review-dataloss-1213.md`) are findings 1 and 2.
+1. `CbPageIn` catches: until `SgLoaded` gave its verdict (`judged`) a throw turns 0 / -21 into -99 (`CloudedSaveGuardCore.Thrown`), the row stays, `SgPageInEnd` marks it. `CbClearEnsure` does the same for its own load. Callers now get false instead of the exception. After the row has ended the check is queued whatever throws.
+2. `SgLoaded`: verdict first, counter and line in `SgShortLog` with their own try; unreadable ids count as short.
+3. `RcDropThrew` at the three drop ends: entry, dropped ids, flush time, and the half-loaded mark when objects are left standing.
+4. Travel hold: only the dry write counts as ok; a throw is a try without progress, then stuck. A caller that cannot yield gets one attempt. Trip home and edit town always go on. Any failed town-move save cancels the move (switch on). Switch still off.
+Extra: a `CbFinish` that throws is judged by `SgFinishThrew`; before, its check was gone and no save ever asked.
+
+### Born and save-load deferred rows (point 5) [read in code]: YES, exposed, not changed
+A short load there is found in `CbFinish`, or at the write while the check waits. The row and its page are gone by then, so nothing can be loaded again. Written without a refusal:
+- any such lot in a travel save, and in a town-move save while `kCloudedTravelHold` is off;
+- a household or unknown-scope lot in every save (`CarryExempt`: logged only);
+- a refill row (`SgJudge` skips it, its count is stale);
+- a lot with no id list (deferred, or a born row whose mark is not its source) when an extra object hides the lost one: only counts are compared.
+All others: the first normal save is refused, the next one writes the lot (`kCloudedSaveRefuseShort` off).
+Not small: before script init most born page-ins are -21, so the count cannot judge, and the world mark was taken after init, so objects made by scripts would read as lost and healthy lots would stay out. It needs the page's or the save's own id list (native has `g_clDefIdV` for deferred rows, no icall; nothing read for born rows), a pre-init rule, native and managed selftests and a world run. Estimate 1 to 2 hours plus one run [inferred].
+
+### Open
+- A throw between the page write and the start of the drop (`RcHullsOut`, `RcDetach`, `CiResAdd`, the captures) still leaves a row without an `RcLot`; nothing is dropped yet then.
+- The review's R1 to R5 (before release) are not touched. The new marks make R1 and R2 matter more: a half loaded lot refuses normal saves until it is in.
+- Mutants: see the commit after this one, or run `gate-check.ts --run-mutants` for the three files with changed markers.
+- docs/51, index, PLAN, ledger, version, build set and the full selftest are for the next agent, as planned.

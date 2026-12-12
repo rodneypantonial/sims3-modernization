@@ -9,7 +9,7 @@ namespace Sims3.SimIFace
 {
     public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
     public static class Simulator { public static void Sleep(uint n) { } }
-    public static class Objects { public static bool IsValid(ObjectGuid g) { return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
+    public static class Objects { public static bool IsValid(ObjectGuid g) { if (Ts3Fixes.Fixes.IdsThrow) throw new InvalidOperationException(); return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
 }
 namespace Sims3.Gameplay.Abstracts
 {
@@ -34,7 +34,7 @@ namespace Ts3Fixes
     {
         public static int Count() { return Fixes.Rows.Count; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
-        public static int LotCount(uint lo, uint hi) { return Fixes.OnLot; }
+        public static int LotCount(uint lo, uint hi) { if (Fixes.LineThrows) throw new InvalidOperationException(); return Fixes.OnLot; }
         public static ulong Id(int i) { return Fixes.Rows[i]; }
         public static int PagedState(uint lo, uint hi) { return Fixes.Paged.Contains(((ulong)hi << 32) | lo) ? (int)CloudedCore.kFlagPaged : 0; }
     }
@@ -47,7 +47,7 @@ namespace Ts3Fixes
         public static List<ulong> Rows = new List<ulong>(), Paged = new List<ulong>();
         static List<string> Live = new List<string>(), Log = new List<string>(), How = new List<string>();
         static List<ulong> Def = new List<ulong>(), Merged = new List<ulong>(), Drop = new List<ulong>(), Exempt = new List<ulong>();
-        public static int OnLot;
+        public static int OnLot; public static bool IdsThrow, LineThrows;
         static Dictionary<ulong, bool> sCbHhBorn = new Dictionary<ulong, bool>();
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
@@ -353,9 +353,15 @@ namespace Ts3Fixes
             sSaveBarrier = true; SgBegin(); Ok(PageIn(page, all) == 1 && Live.Count == 1 && SgRefuse(false, "save"), "no skip: the save is refused");
             // other rows and results pass
             open(); Ok(SgLoaded(K(11, 3), -21, false) == -21 && SgLoaded(K(10, 22), -7, false) == -7, "a born row and a refused load are not judged here");
-            Throws = true; Ok(SgLoaded(K(10, 22), -21, false) == S && Logged("page-in check lot=") && Logged("unreadable"), "unreadable with lost ids: short");
+            Throws = true; Ok(SgLoaded(K(10, 22), -21, false) == S && Logged("page-in check threw") && Logged("unreadable"), "unreadable with lost ids: short");
             foreach (string s in page) { ulong o; if (CloudedSaveGuardCore.Id(s, out o)) Alive[o] = true; }
             Ok(SgLoaded(K(10, 22), -21, false) == -21, "unreadable with every id alive: RcFinish judges it"); Alive.Clear(); Throws = false;
+            Throws = true; IdsThrow = true; Ok(SgLoaded(K(10, 22), 0, false) == S && Logged("page-in ids threw"), "not even the ids can be read: short"); Throws = IdsThrow = false;
+            open(); SgFinishThrew(K(10, 22), new InvalidOperationException()); Ok(sSgShort.Count == 1 && Logged("check threw"), "a check that threw: the short lot has its entry"); sSgShort.Clear();
+            open(); LineThrows = true; Ok(SgLoaded(K(10, 22), 0, false) == S && Logged("short page-in line threw"), "a throw in the short line keeps the verdict"); LineThrows = false;
+            open(); sSgPartial[10] = 1; LineThrows = true; SgPageInEnd(K(10, 22), 0); LineThrows = false; Ok(!sSgPartial.ContainsKey(10) && Logged("repaired line threw"), "a throw in the repaired line: the mark still goes"); open();
+            Ok(CloudedSaveGuardCore.Thrown(0, false) == -99 && CloudedSaveGuardCore.Thrown(-21, false) == -99 && CloudedSaveGuardCore.Partial(-99, 5), "a throw between load and verdict: partial, out");
+            Ok(CloudedSaveGuardCore.Thrown(0, true) == 0 && CloudedSaveGuardCore.Thrown(-7, false) == -7 && CloudedSaveGuardCore.Thrown(S, true) == S, "a throw after the verdict or before the load keeps the result");
             sSgOff = true; Ok(SgLoaded(K(10, 22), -21, true) == -21 && Logged("path=sliced"), "guard off: the line only"); sSgOff = false;
             Ok(SgOnPage(10, 100) && !SgOnPage(10, 900) && !SgOnPage(11, 100), "on the page");
             Reset(); CloudedIc.Skip = false; sCbBackoff.Clear(); sRcDropEnd.Clear();

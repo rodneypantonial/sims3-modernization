@@ -39,6 +39,9 @@ using System.Globalization;
 // mutant: ["a replacement is doubled", "now.ContainsKey(id) ? m : m + 1", "m"]
 // mutant: ["one lost object hides every double", "missing[Class(s)] = m - 1; else", "{ } else"]
 // mutant: ["a new object of another class is doubled", "&& missing.TryGetValue(Class(s), out m))", "&& (missing.TryGetValue(Class(s), out m) || true))"]
+// mutant: ["a throw after the load leaves the lot as loaded", "!judged && (rc == 0 || rc == -21) ? -99 : rc", "rc"]
+// mutant: ["a throw at native's count-differs result stays loaded", "!judged && (rc == 0 || rc == -21)", "!judged && rc == 0"]
+// mutant: ["a throw after the verdict takes a whole lot out", "!judged && (rc == 0", "(rc == 0"]
 // mutant: ["refused at every save", "(always || !asked)", "true"]
 namespace Ts3Fixes
 {
@@ -113,6 +116,9 @@ namespace Ts3Fixes
         // a load that failed half way (I/O error, fault) with objects on the lot: a second load would double them
         // shortcut: objects that were there before the load count too; compare with the count before it if such a lot is ever seen blocked
         public static bool Partial(int rc, int objects) { return (rc == -20 || rc == -99 || rc == kRcShort) && objects > 0; }
+
+        // the result of a page-in that threw: one native had loaded is a partial load (as a native fault) unless SgLoaded had judged it
+        public static int Thrown(int rc, bool judged) { return !judged && (rc == 0 || rc == -21) ? -99 : rc; }
 
         // a re-cloud page-in that brought less than its page holds. Native's ClRowEnds keeps the row for it (any rc but 0 / -21)
         public const int kRcShort = -23;

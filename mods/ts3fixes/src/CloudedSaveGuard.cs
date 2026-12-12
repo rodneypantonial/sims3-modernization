@@ -14,6 +14,10 @@ using Sims3.SimIFace;
 // mutant: ["a loss in play is not judged", "if ((k.Flags & CloudedCore.kFlagRefill)", "if (!sSaveBarrier || (k.Flags & CloudedCore.kFlagRefill)"]
 // mutant: ["a loss in a save counts as one in play", "if (sSaveBarrier) return;", ""]
 // mutant: ["a loss in play is not counted", "PatchCounters()[9335]++;", ""]
+// mutant: ["a throwing short line makes the lot loaded", "catch (Exception x) { SgThrew(k.Id, \"short page-in line\", x); }", "catch (Exception) { return rc; }"]
+// mutant: ["unreadable ids count as loaded", "catch (Exception y) { SgThrew(k.Id, \"page-in ids\", y); }", "catch (Exception) { return rc; }"]
+// mutant: ["a throwing repaired line stops the page-in end", "catch (Exception x) { SgThrew(k.Id, \"repaired line\", x); }", "finally { }"]
+// mutant: ["a check that threw is never judged", "SgThrew(k.Id, \"check\", x); SgJudge(k, null, null, 0);", "SgThrew(k.Id, \"check\", x);"]
 // mutant: ["partial load not kept out", "sSgPartial[k.Id] = 1;", ""]
 // mutant: ["a short page-in counts as in", "return sSgOff ? rc : CloudedSaveGuardCore.kRcShort;", "return rc;"]
 // mutant: ["every -21 is short", "if (!SgPageShort(e, null, 0)) return rc;", "SgPageShort(e, null, 0);"]
@@ -154,11 +158,12 @@ namespace Ts3Fixes
             if (rc == 0 || rc == -21)
             {   // the rest of a half loaded lot is in: this page-in gets its own verdict
                 int was;
-                if (sSgPartial.TryGetValue(k.Id, out was) && sRcLots.ContainsKey(k.Id))
+                if (sSgPartial.TryGetValue(k.Id, out was) && sRcLots.ContainsKey(k.Id)) try
                 {
                     string r = CloudedSaveGuardCore.RepairedLine(k.Id, CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), k.N, was + 1);
                     PatchCounters()[9337]++; ShortcutLog(r); DiagLine(r);
                 }
+                catch (Exception x) { SgThrew(k.Id, "repaired line", x); }
                 if (sSgPartial.Remove(k.Id)) { sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id); ShortcutLog("save-guard: lot=0x" + k.Id.ToString("X16") + " the rest of its page is in rc=" + rc); }
                 return;
             }
@@ -211,11 +216,19 @@ namespace Ts3Fixes
             try { if (!SgPageShort(e, null, 0)) return rc; }
             catch (Exception x)
             {   // the page's ids decide then (a tree or station EA merged reads as lost: the page stays, nothing is lost)
-                ShortcutLog("save-guard: page-in check lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name);
-                ulong o;
-                if (!r.Census.Exists(s => CloudedSaveGuardCore.Id(s, out o) && !SgValid(o))) return rc;
+                SgThrew(k.Id, "page-in check", x);
                 e.What = "unreadable";
+                try { ulong o; if (!r.Census.Exists(s => CloudedSaveGuardCore.Id(s, out o) && !SgValid(o))) return rc; }
+                catch (Exception y) { SgThrew(k.Id, "page-in ids", y); }   // not even the ids: short
             }
+            int verdict = sSgOff ? rc : CloudedSaveGuardCore.kRcShort;   // before the line: a throw there never changes it
+            try { SgShortLog(k, e, rc, sliced); }
+            catch (Exception x) { SgThrew(k.Id, "short page-in line", x); }
+            return verdict;
+        }
+
+        static void SgShortLog(CbCheck k, SgEntry e, int rc, bool sliced)
+        {
             PatchCounters()[9336]++;
             int n; sSgPartial.TryGetValue(k.Id, out n);
             string before; sRcDropEnd.TryGetValue(k.Id, out before);
@@ -224,7 +237,16 @@ namespace Ts3Fixes
                 string l = CloudedSaveGuardCore.ShortLine(k.Id, CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), k.N, e.What, rc, before, RcSinceFlushUs(k.Id), k.Why, sliced, n + 1);
                 ShortcutLog(l); DiagLine(l);   // FAIL page-in short
             }
-            return sSgOff ? rc : CloudedSaveGuardCore.kRcShort;
+        }
+
+        // CbFinish threw and its check is off the list: judged here, else no save would ever ask about the lot
+        static void SgFinishThrew(CbCheck k, Exception x) { SgThrew(k.Id, "check", x); SgJudge(k, null, null, 0); }
+
+        // a caught throw of a page-in or drop, in both logs; the log itself never throws into the result
+        static void SgThrew(ulong id, string what, Exception x)
+        {
+            try { string l = "save-guard: ERROR lot=0x" + id.ToString("X16") + " " + what + " threw " + x.GetType().Name + ": " + x.Message; ShortcutLog(l); DiagLine(l); }
+            catch (Exception) { }
         }
 
         // CbClearEnsure, right before the page loads beside objects. In play the spawns come and go by themselves: in a save only

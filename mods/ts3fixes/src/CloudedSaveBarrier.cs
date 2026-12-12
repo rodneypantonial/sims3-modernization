@@ -140,7 +140,7 @@ namespace Ts3Fixes
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
             CloudedSaveGuardCore.MoveCancels = move;
             sThMoveCancel = false;
-            if (move && !ThHold(kind)) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
+            if (move && !ThTry(kind)) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
             if (SbBusy() && !CloudedSaveGuardCore.Ignored(travel, kind))
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
                 string l = "save-barrier: refused, another save is still running kind=" + kind;
@@ -153,7 +153,8 @@ namespace Ts3Fixes
                 ShortcutLog(l); DiagLine(l);
             }
             int token = SaveGate.Enter(System.Environment.TickCount);
-            try { uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r == 11; return r; }
+            sThMoveCancel = move;   // stays when the save throws
+            try { uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r != 0; return r; }
             finally { SaveGate.Leave(token); }
         }
 

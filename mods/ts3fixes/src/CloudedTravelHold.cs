@@ -1,12 +1,18 @@
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedTravelHold.cs --check "node tools/selftest/travelhold/run.ts"
 // mutant: ["the switch is not read", "sThIn && Instantiator.kCloudedTravelHold", "sThIn"]
-// mutant: ["a trip leaves with a lot out", "if (!ThWait(\"travel\")) return false;", "ThWait(\"travel\");"]
+// mutant: ["a trip leaves with a lot out", "if (!ThWaitTry(\"travel\")) return false;", "ThWaitTry(\"travel\");"]
+// mutant: ["a refusal for another reason counts as ok", "== kThDry;", "!= 11;"]
+// mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
+// mutant: ["a hold that threw lets the trip go", "ThLog(\"STUCK \" + why + \" threw \" + x.GetType().Name + \": \" + x.Message); return false; }\n        }\n\n        static void ThTask()", "return true; }\n        }\n\n        static void ThTask()"]
+// mutant: ["a caller that cannot wait goes unheld", "bool ok = !SbBusy() && ThAttempt();", "bool ok = true;"]
+// mutant: ["a throw strands the player abroad", "catch (Exception x) { go = true;", "catch (Exception x) {"]
+// mutant: ["a throw stops edit town", "ThTry(\"edit other town\");", "ThHold(\"edit other town\");"]
 // mutant: ["a cancelled trip leaves re-clouding frozen", "if (!go) SaveThaw();", ""]
 // mutant: ["a refused town move goes on", "if (!cancel || saved)", "if (true)"]
 // mutant: ["the town move stays requested", "GameStates.WorldMoveRequested = false;", ""]
 // mutant: ["attempts of one hold count as separate saves", "sCarryRedo = true;", ""]
 // mutant: ["the dry run can commit", "return kThDry;", "return 0;"]
-// mutant: ["the trip home is dropped", "ThHold(\"travel home\");", "if (!ThHold(\"travel home\")) return;"]
+// mutant: ["the trip home is dropped", "ThTry(\"travel home\");", "if (!ThTry(\"travel home\")) return;"]
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
@@ -55,12 +61,13 @@ namespace Ts3Fixes
 
         static int ThLeft() { try { return SgOut().Count + sSgShort.Count; } catch (Exception) { return -1; } }
 
-        // one normal save up to EA's write; false = the save would have been refused for a lot
+        // one normal save up to EA's write; false = the save would have been refused, or it threw
         static bool ThAttempt()
         {
             int token = SaveGate.Enter(System.Environment.TickCount), carried;
             sCarryRedo = true;   // nothing carried, and the whole hold is one save for "asked before"
-            try { return SbRunOnce(false, CloudedSaveGuardCore.kHold, delegate { return kThDry; }, out carried) != 11; }
+            try { return SbRunOnce(false, CloudedSaveGuardCore.kHold, delegate { return kThDry; }, out carried) == kThDry; }   // any other result: the write was not reached
+            catch (Exception x) { ThLog("attempt threw " + x.GetType().Name + ": " + x.Message); return false; }   // a try without progress
             finally { sCarryRedo = false; SaveGate.Leave(token); }
         }
 
@@ -87,9 +94,16 @@ namespace Ts3Fixes
             return step == CloudedTravelHoldCore.kGo;
         }
 
+        // a hold that throws is stuck: cancelled where EA can cancel, the trip home and edit town go on
+        static bool ThTry(string why)
+        {
+            try { return ThHold(why); }
+            catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return false; }
+        }
+
         static void ThTask()
         {
-            try { sThOk = ThHold("travel"); }
+            try { sThOk = ThTry("travel"); }
             finally { sThBusy = false; }
         }
 
@@ -97,7 +111,13 @@ namespace Ts3Fixes
         static bool ThWait(string why)
         {
             if (!ThWork()) return true;
-            if (!Simulator.CheckYieldingContext(false)) { ThLog(why + ": caller cannot wait, not held"); return true; }
+            if (!Simulator.CheckYieldingContext(false))
+            {   // no frames to wait in: one attempt now, as a save outside a task
+                sSgSave++;
+                bool ok = !SbBusy() && ThAttempt();
+                ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
+                return ok;
+            }
             if (!sThBusy || Simulator.GetProxy(sThTask) == null)
             {
                 sThBusy = true; sThOk = false;
@@ -107,9 +127,15 @@ namespace Ts3Fixes
             return sThOk;   // a hold that died counts as stuck: cancelled, nothing written
         }
 
+        static bool ThWaitTry(string why)
+        {
+            try { return ThWait(why); }
+            catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return false; }
+        }
+
         static void ThHomeTask()
         {
-            ThHold("travel home");
+            ThTry("travel home");
             if (GameStates.IsGameShuttingDown) return;
             SaveFreeze("travel home");
             ThHooks.HomeOrig();
@@ -120,7 +146,7 @@ namespace Ts3Fixes
             public static bool BoardHook(Household household, List<Sim> sims, WorldName world, bool move)
             {
                 if (move || !ThOn()) return BoardOrig(household, sims, world, move);   // the town move was saved and judged before
-                if (!ThWait("travel")) return false;
+                if (!ThWaitTry("travel")) return false;
                 SaveFreeze("travel");   // no lot leaves again before the travel save
                 bool go = false;
                 try { go = BoardOrig(household, sims, world, move); }
@@ -142,13 +168,22 @@ namespace Ts3Fixes
 
             public static void HomeHook()
             {
-                if (!ThOn() || !ThWork()) { HomeOrig(); return; }
-                if (Simulator.GetProxy(sThHome) != null) return;   // already on the way
-                sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
+                bool go = true;   // no way back for EA: a throw never keeps the player abroad
+                try
+                {
+                    if (ThOn() && ThWork())
+                    {
+                        go = false;
+                        if (Simulator.GetProxy(sThHome) == null)   // else already on the way
+                            sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
+                    }
+                }
+                catch (Exception x) { go = true; ThLog("travel home threw " + x.GetType().Name + ", not held"); }
+                if (go) HomeOrig();
             }
             public static void HomeOrig() { }   // GameStates.ReturnFromVacationWorld
 
-            public static void EditHook() { ThHold("edit other town"); EditOrig(); }
+            public static void EditHook() { ThTry("edit other town"); EditOrig(); }
             public static void EditOrig() { }   // GameStates.EditOtherTownSwitchWorlds
         }
     }
