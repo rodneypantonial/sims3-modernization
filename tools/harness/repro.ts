@@ -26,6 +26,7 @@ import { deleteScratch, stageSave } from './scratch-files.ts';
 import { npcLedger } from './npc-ledger.ts';
 import { saveHashStep } from './save-hash.ts';
 import { carryDiffStep } from './carry-diff.ts';
+import { lotCensusStep, saveLotStep, type LotStore } from './lot-check.ts';
 import { pageFilesBack, pageFilesStep, type PageMark } from './page-files.ts';
 const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
 import { homedir } from 'node:os';
@@ -34,6 +35,7 @@ import { probeReader, readLine } from './read-chain.ts';
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
 const pageMark: PageMark = {}, startedAt = Date.now(); // page_files (page-files.ts)
+const lotCounts: LotStore = new Map(); // lot_census / save_lot labels (lot-check.ts)
 const LIB = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[];
 const [cmd, id] = process.argv.slice(2);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -216,6 +218,8 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
     : s.cmd === 'save_hash' || s.cmd === 'save_check' // test-only, read-only (save-hash.ts)
     ? saveHashStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), s.cmd, args, saveHashes)
+    : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
+    : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)
     : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
     ? args?.op === 'away' && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
     : s.cmd === 'delete_scratch'

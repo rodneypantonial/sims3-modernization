@@ -20,6 +20,10 @@ export const NEEDS: Record<string, { where: 'offline+ingame' | 'ingame'; why: st
   wbData: { where: 'offline+ingame', why: 'the world has world-builder data the job reads' },
   deferrableHomes: { where: 'ingame', why: 'lots a save-load can defer (mark source=save lots=N)' },
   listedLotsClouded: { where: 'ingame', why: 'listed (onlyLots) lots still clouded when the sweep starts' },
+  targetLotVacant: { where: 'ingame', why: 'the home under test has no household at the step' },
+  targetLotIn: { where: 'ingame', why: 'the lot under test is loaded at the step (false = not out)' },
+  jobSlotFree: { where: 'ingame', why: 'no re-cloud job runs at the step' },
+  lossShown: { where: 'ingame', why: 'control: without the guard the save lost the lot' },
   targetLotClouded: { where: 'ingame', why: 'the picked lot is still clouded at the step (1 = yes)' },
 };
 export type Need = { name: string; op: '>=' | '='; n: number; raw: string };
