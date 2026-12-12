@@ -169,3 +169,22 @@ Traps:
 Next: 1. the 16 errors and the markers, 2. missing records, 3. matrix queue, 4. targeted: householdexempt, recloudtrigger, frozenpageout, rhcloud, tpgate, 5. commit, push, `selftest-all.ts --timing` at low priority, 6. gate. After a pass no commit on this branch.
 Stage B (base master) was not counted.
 
+
+# Stage A gate, second agent (2026-12-13, stopped at the context cap). Gate and full selftest NOT run
+- **Packages** unchanged: the six ts3fixes packages, asi, ini and agent match builds.json (`builds.ts check <file> --expect <full file name>`, and sha256).
+- **fix-repro-check** passes, the 16 errors are solved (commit 5ebe4c45b says how).
+  - `fixes-require.ts` now counts `args.match` of `log_match` and `native_log` as checked regexes.
+  - `expectLog` does nothing in a `run.repro` job: only `profile-world.ts` prints the checkpoint. `clouded-epvenue-recloud-sv` and `clouded-destroy-gate-sv` still carry it; not checked whether their queues' `logRequire` has the line.
+- **gateBranch**: desim-return, event-crowds and the three liveness-visible queues named lane branches; they now name `merge/integration-1212d`, so they need this branch's gate stamp to start.
+- **Save matrix queue**: `save-matrix-integration-1212d.json`, dry run rc 0, not run in the game.
+- **Dry runs after the edits**: rc 0 for event-crowds, desim-return, recloud-auto, liveness-visible and -smoke. liveness-visible-1212-more is refused (rc 2) for its six PLACEHOLDER packages, as known.
+- **selftest-all --changed --base merge/integration-1212c --defer-timing** (log `probe-out/i1212d/st-changed2.log`): the compile gate passed, then 2 FAIL, both data faults, NOT fixed:
+  1. `tools/harness/realism.ts`: agent command `live_census` has no row in the realism CSV.
+  2. `tools/harness/interaction-sweep-report.ts`: entries in `repros.json` stand after the `sweep-*` block; move them before it. Check `gen/recloud-auto-visits-1212.mjs` afterwards, it writes at the end of the file.
+  - `live-tour.ts` had no class and stopped the first run: now PURE-TRAP. TIMING checks were deferred, not run.
+
+Next:
+1. Fix the two FAILs.
+2. Merge `bugfix/mutants-1212d`. At this point its agent had no commit yet, only 13 changed files in its worktree.
+   Its markers for `fix-repro-check.ts` and `fixes-require.ts` were tested on the old text: record both files again after the merge, and add markers for the new `args.match` rule and its m flag.
+3. Full selftest and gate, as in the section above.
