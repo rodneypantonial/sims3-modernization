@@ -1,6 +1,10 @@
 {
   "note": "1208x3 smoke of the EA half (world split with Lenovo 12-11): per world one load into play with clouding ON (mark game + born game: born clouding needs the mark of a first load), one cloud/uncloud round trip (re-cloud of the first accepted lot, then clouded_sweep maxLots 1: page in, re-cloud, page in), then quit. Set clouded-cost-1208x3, ALL clouding switches ON. Jobs independent. Full sweeps of these worlds run on the EA laptop.",
   "stopQueueOnFail": false,
+  "rewind": "off",
+  "rewindReason": "no job can rewind (12 worlds, one job each); off keeps the chain in Bin state apex, as before",
+  "rewindGroupBySave": true,
+  "independentJobs": true,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
