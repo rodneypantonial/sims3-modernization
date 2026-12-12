@@ -83,3 +83,56 @@ thin evidence: repeat once when the result is between 0.65 and 0.85.
 
 1. Build E4, E1 and E2 on this branch (switch `eventcrowd`, default off until ev-on passes), selftest with `tools/selftest/liveness`.
 2. Correct docs/1002 §6.1 for G3. 3. Write the queue JSON and the party step. Ledger and docs/index.md lines are not added yet.
+
+## 5. Build spec (second agent, 2026-12-12; context cap reached: NO CODE WRITTEN, nothing compiled or tested)
+
+Done: `bugfix/desim-return-1212` (ec7dd712c) merged without conflict; counters 9308-9323 reserved (`fixes-9308`; raise `kCounterSlots` to
+9324). V = read in code, I = inferred.
+
+Switch `eventcrowd` (`kEventCrowd`, default false): Instantiator.cs, `ShortcutOn` in Fixes.cs, TUNING_XML in build-fixes.ts, name list in
+PatchHandlers.cs. New files `EventCrowd.cs` (Fixes partial, `Ec` prefix) and `EventCrowdCore.cs` (no game types).
+`EcOn() = ShortcutOn("eventcrowd") && sFs != null && FsoLive()`. Call `EcTick` in `LgFrame` after the `sLgFrame % 10` / budget test, before
+`LgFloor` (the early return there must also let `eventcrowd` through). `LgReset` clears the state.
+
+1. **Lots:** loaded (`CbIndex < 0`), community, no household, `GetMetaAutonomyVenueType()` Spring / Summer / Fall / WinterFestival, read at each
+   check (key = lot + venue type, so a season change ends the event). Seen: a viewer within `kCldFarM` (`FsDistCm(center)`), or a household Sim
+   there or coming (`lot.IsActorHereOrComingHere`, EA's own test V). Nearest lot first.
+2. **Target:** `DesiredNumSims(lot, h, false)` (EA passes false too V) when open (no hours, or `CloudedFestivalCore.InWindow(h, HourOpen,
+   HourClose, 0)`) and above 0; else the same for h + 1 when h + 1 is open; else 0. Times min(1, residents / `GetTotalSimsRequired`),
+   residents = live + far + removed. Need = target - `LgOnLot` - own Sims on their way that are neither on the lot nor in
+   `lot.ReferenceList` (public V; avoids counting twice).
+3. **Rate:** one per real second (`CbNowUs`), not while `DrHeld()`; `sLg.BudgetOk` and `sFr.TakeGoLive()` as G1. At most 20 of ours live: an id
+   leaves the set only when its Sim is gone or parked again, also after the event.
+4. **Spot:** `World.FindPlaceOnRoadOffScreen(null, p, FootpathOrSidewalk, 30, ...)`. `Service.GetPositionInRandomLot` is not enough: it returns a
+   spot within 30 m first, which fails the 80 m household rule of `UfPosUnseen`. Try the entry, then 8 directions at 100 / 150 / 200 m, at most
+   6 tries per second; accept only `UfPosUnseen(spot, kUfSimRadiusM)`. No spot for 10 s: wake an `LgT4` record at its own place, as G1.
+5. **Far candidate:** `LgT4` refuses clouding takes (`sUhNoPh`) V, so use an own test: `sFt4Desc` entry, no Sim, valid, not `IsPlayerDesc`,
+   `Ft4AgeOk`, no role or service; idle = far row FarHome / FarVenue, or `IdleEa` without a row (`LgIdleEa` needs a placeholder V); not at boarding
+   school, free vacation or passport (not `UdAway`: it finds the record's own placeholder V). Wake: set `sFt4Pos[id]` and the placeholder position
+   to the spot, then `Ft4Wake(d, -1)`, then `FsvPush`. Parked T3 Sims are left out on purpose.
+6. **Removed teens and elders:** only when no far candidate is left and `DrOn()`: claims in `sDs` with `DrReturnable`, not `DrFar`, not `DrGaveUp`,
+   no Sim, human, teen or above, not at work or school. Make: `sNoYield++`, `sDrMaking = id`, `d.Instantiate(spot)`, both restored in `finally`.
+7. **Stay live:** at the end of `FsExcl`, when the result is XNone: our Sim on its way (at most 2 sim h) or on the event lot = `XReaderNeedsSim`.
+   `FsExcl` covers T3, T4 and takes; `LgClubExcl` misses T3 V.
+8. **Log:** one line when open and filled, or after 60 s: `eventcrowd: lot= venue= target= live-before= back-far= back-removed= at-opening=
+   player=`. Status op `eventcrowd` in `LivenessOp` for the queue read-back.
+9. **G3:** in `ApplyLiveness` (switch `npcpartyhost`) also hook `RemoveInvalidHosts`. Before the original, note hosts with no Sim that pass EA's other
+   tests (NpcParty.cs:1266-1316, including the celebrity level when `sHighestCelebrityLevelForForcedNpcParty` is not 0) **and that `LgT4` would wake
+   now**; add them back after it. Without the `LgT4` test a chosen host that cannot wake cancels the party: fewer parties than today.
+   `GetCandidateNpcGuests` and `GetGuestFromActiveHousehold` were not read for use of the host's Sim. CheckLiveMap `npcpartyhost`: swaps 1 to 2.
+10. **Fiance:** shared predicate in PlayerSims.cs: `d.IsEngaged && d.Partner != null && IsPlayerDesc(d.Partner)`, an exception = true. Uses: `UdOdd`
+    (`KeepScope` then keeps the body and the lot), `FsExcl` FTie, `UdRsHoldFar`. **Overlap:** bugfix/far-rebuild-1212 plans "the lot stays loaded
+    for tied Sims"; only one predicate should stay. Its `FrbAt` asks the Sim's own spot first, so it keeps our event spot.
+
+Selftests: `tools/selftest/eventcrowd/` in the shape of `liveness`, mutant markers in the core, run with run-mutants.ts `--check`. householdexempt: add
+`EventCrowd` and `Liveness` to `FILES` in sweep.ts, with rows in sites.json. Queue: model on `clouded-festival-vanilla-sv`; smoke 8, vanilla 20, ours 20
+min; pins `PIN-event-crowds-1212`; regexCases for the log line and the status op.
+
+### Event limit for `liveness-ratio.ts` (owner: feature/liveness-ratio-1212)
+Per event place, judged apart from normal places. Peak = best mean of three samples in a row, ours / vanilla >= 0.75. Start = first sample after the
+household arrives, ours / vanilla >= 0.5 and ours >= 1. HOLLOW when vanilla's peak is under 4. Repeat once at 0.65-0.85. The owner's input format: the
+`live_tour` step marks the place with `"event": true` beside name, kind, visit, from, to; counts per lot (`venue` at kind venue, `guests` at kind
+home); `from` = the opening hour, household there within that sim hour, at least 2 samples, else HOLLOW.
+
+Pre-mortem: a push refused by EA's test leaves a Sim standing near the lot; a household that travels to an open festival may find it partly filled; a
+teen going home to a clouded home pages it in (existing rule); no footpath near the lot = no spot.
