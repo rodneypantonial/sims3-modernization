@@ -10,6 +10,8 @@
 //        set's) lineage, else lineageOf(set); none derivable = refused, so auto-repin and rule 7 always have data (docs/1014 #6)
 //   node tools/builds.ts register <set> --lineage <l> [--no-repin]               stamp lineage on the set's entries, then repin.ts --auto <set>:
 //        every not-started queue (and a running chain's remaining jobs) on an older set of that lineage moves to <set> (docs/1010)
+//   node tools/builds.ts backfill [--dry-run]    stamp set rows a branch added with a builds.ts older than the lineage rule, as add would have
+//        done; a set it cannot derive is listed (exit 1): register <set> --lineage <l> --no-repin with the evidence
 //   node tools/builds.ts --self-check
 // DB: docs/data/builds.json, one entry per line. asi entries are byte-identical builds (sha256 + the `ts3native X.Y.Z`
 // version string in the binary). ts3fixes packages are NOT byte-reproducible: csc writes a new PE timestamp, MVID and
@@ -24,7 +26,12 @@ import { execFileSync, spawnSync } from 'node:child_process';
 // mutant: ["register stamps all sets", "const mine = setEntries(db as any, set)", "const mine = (db as any[])"]
 // mutant: ["rc not integration", "return 'integration';", "return undefined;"]
 // mutant: ["earc mixed with retail", "return 'integration-ea';", "return 'integration';"]
-// mutant: ["date suffix kept", "*\\d*$/i.exec(set)?.[1]", "*\\d*$/i.exec(set)?.[0]"]
+// mutant: ["date suffix kept", "*\\d*[a-z]?$/i.exec(set)?.[1]", "*\\d*[a-z]?$/i.exec(set)?.[0]"]
+// mutant: ["revision letter refused", "*\\d*[a-z]?$/i", "*\\d*$/i"]
+// mutant: ["EA port in the Steam lineage", "return `${steam}-ea169`", "return steam"]
+// mutant: ["EA variant inherits the Steam base", "isEa(setOf(b.name)!) === isEa(set) && ", ""]
+// mutant: ["backfill restamps", "if (b.lineage || ", "if ("]
+// mutant: ["backfill hides underivable sets", "else left.add(set)", ""]
 // mutant: ["set lineage not inherited", "const own = db.find(b => b.lineage &&", "const own = db.find(b => false &&"]
 // mutant: ["explicit lineage ignored", "if (explicit) return explicit;", ""]
 import { createHash } from 'node:crypto';
@@ -138,17 +145,34 @@ export function logVersionCheck(log: string, want?: string): string {
 }
 
 // lineage of a set tag that register never named (docs/1014 #6): master / rc / rel / mNNNN sets = integration, earc (EA 1.69 packages share
-// the ts3fixes.package. prefix with retail) = integration-ea, a lane set = its tag without the mmdd suffix (clouded-cost-1208z = clouded-cost)
+// the ts3fixes.package. prefix with retail) = integration-ea, a lane set = its tag without the mmdd suffix (clouded-cost-1208z = clouded-cost,
+// clouded-1207r1b = clouded); the EA 1.69 port of a Steam set never shares its lineage (clouded-1208l-ea169-sp-fix2 = clouded-ea169)
+const isEa = (set: string) => /-ea169(?:-|$)/.test(set);
 export function lineageOf(set: string): string | undefined {
   if (/^(?:master|rc|rel)(?:[-\d]|$)|^m\d{4}/.test(set)) return 'integration';
   if (/^earc(?:[-\d]|$)|^eam\d{4}/.test(set)) return 'integration-ea';
-  return /^([a-z][\w.+]*?(?:-[a-z][\w.+]*?)*)-?\d{4}[a-z]*\d*$/i.exec(set)?.[1];
+  const port = /^(.+?)-ea169(?:-|$)/.exec(set), steam = port && lineageOf(port[1]);
+  if (steam) return `${steam}-ea169`;
+  return /^([a-z][\w.+]*?(?:-\w[\w.+]*?)*)-?\d{4}[a-z]*\d*[a-z]?$/i.exec(set)?.[1];
 }
 // add: explicit --lineage, else an entry of the same set (or of its base set, for <set>-<variant>), else lineageOf
 export function lineageFor(db: { name: string; lineage?: string }[], set: string, setOf: (n: string) => string | undefined, explicit?: string): string | undefined {
   if (explicit) return explicit;
-  const own = db.find(b => b.lineage && (setOf(b.name) === set || set.startsWith(`${setOf(b.name)}-`)));
+  const own = db.find(b => b.lineage && (setOf(b.name) === set || isEa(setOf(b.name)!) === isEa(set) && set.startsWith(`${setOf(b.name)}-`)));
   return own?.lineage ?? lineageOf(set);
+}
+// set rows since this date must carry a lineage (docs/1014 #6)
+const LINEAGE_SINCE = '2026-11-28';
+// backfill: in file order, so a variant finds the lineage its base set just got; returns the rows stamped and the sets nothing derives
+export function backfillLineage(db: Build[], setOf: (n: string) => string | undefined): { stamped: number; left: string[] } {
+  const left = new Set<string>(); let stamped = 0;
+  for (const b of db as (Build & { lineage?: string })[]) {
+    const set = setOf(b.name);
+    if (b.lineage || !set || (b.created ?? '') < LINEAGE_SINCE) continue;
+    const lin = lineageFor(db, set, setOf);
+    if (lin) { b.lineage = lin; stamped++; } else left.add(set);
+  }
+  return { stamped, left: [...left] };
 }
 
 // ---- CLI
@@ -229,8 +253,8 @@ if (process.argv[1]?.endsWith('builds.ts')) {
       assert.deepEqual((await stampLineage(ldb, 'nope', 'x')).names, []);
     }
     { // add derives or inherits a lineage (docs/1014 #6)
-      assert.deepEqual(['rc-v034-1211c', 'rc-final-1211', 'master-1116b', 'm1212c', 'rel033', 'm1203dm1', 'eam1203sg', 'earc-v034-1211b', 'earc-fire1211', 'clouded-cost-1208z', 'clouded-integ-1205b2', 'recloud-rc1l-1205', 'clouded-rhquery-off-1205', '0311', 'lane'].map(lineageOf),
-        ['integration', 'integration', 'integration', 'integration', 'integration', 'integration', 'integration-ea', 'integration-ea', 'integration-ea', 'clouded-cost', 'clouded-integ', 'recloud-rc1l', 'clouded-rhquery-off', undefined, undefined]);
+      assert.deepEqual(['rc-v034-1211c', 'rc-final-1211', 'master-1116b', 'm1212c', 'rel033', 'm1203dm1', 'eam1203sg', 'earc-v034-1211b', 'earc-fire1211', 'clouded-cost-1208z', 'clouded-integ-1205b2', 'recloud-rc1l-1205', 'clouded-rhquery-off-1205', '0311', 'lane', 'clouded-1207r1b', 'clouded-1208z-fix-1212c', 'clouded-1208l-ea169-sp-fix2', 'pkglock-ea169-1209', 'odd-ea169-x'].map(lineageOf),
+        ['integration', 'integration', 'integration', 'integration', 'integration', 'integration', 'integration-ea', 'integration-ea', 'integration-ea', 'clouded-cost', 'clouded-integ', 'recloud-rc1l', 'clouded-rhquery-off', undefined, undefined, 'clouded', 'clouded-1208z-fix', 'clouded-ea169', 'pkglock-ea169', undefined]);
       const { setOf, superseded } = await import('./harness/repin.ts');
       assert.ok(superseded(db as any, 'rc-final-1211').includes('rc-v034-1210'), 'auto-repin has real data: rc-final-1211 supersedes rc-v034-1210');
       const ldb = [{ name: 'ts3native.asi.weird', lineage: 'mine' }];
@@ -238,8 +262,14 @@ if (process.argv[1]?.endsWith('builds.ts')) {
       assert.equal(lineageFor(ldb, 'weird-arrive', setOf), 'mine', 'a fixes variant inherits its base set');
       assert.equal(lineageFor(ldb, 'odd', setOf), undefined, 'nothing to derive: add refuses');
       assert.equal(lineageFor(ldb, 'weird', setOf, 'x'), 'x', 'explicit wins');
-      const cur = db.filter(b => setOf(b.name) && (b.created ?? '') >= '2026-11-28');
-      assert.ok(cur.length && cur.every(b => (b as any).lineage), `every current set build has a lineage (${cur.filter(b => !(b as any).lineage).map(b => b.name).slice(0, 3).join(', ')})`);
+      assert.equal(lineageFor([{ name: 'ts3native.asi.ids-1209', lineage: 'ids' }], 'ids-1209-ea169', setOf), 'ids-ea169', 'an EA port never inherits the Steam set');
+      assert.equal(lineageFor([{ name: 'ts3native.asi.ids-1209-ea169', lineage: 'x-ea169' }], 'ids-1209-ea169-s2', setOf), 'x-ea169', 'an EA variant inherits its EA base');
+      const row = (set: string, lineage?: string, created = '2026-12-07') => ({ ...ab(`ts3native.asi.${set}`, created), ...(lineage && { lineage }) });
+      const bf = [row('a-1207', 'kept'), row('a-1207-pc'), row('b-1207'), row('b-1207-pc'), row('odd-pc'), row('old-pc', undefined, '2026-11-01'), ab('apex.x', '2026-12-07')];
+      assert.deepEqual(backfillLineage(bf, setOf), { stamped: 3, left: ['odd-pc'] });
+      assert.deepEqual(bf.map(b => (b as any).lineage ?? '-'), ['kept', 'kept', 'b', 'b', '-', '-', '-'], 'backfill: base before variant, a stamped row and an old or non-set row untouched');
+      const cur = db.filter(b => setOf(b.name) && (b.created ?? '') >= LINEAGE_SINCE), bare = cur.filter(b => !(b as any).lineage);
+      assert.ok(cur.length && !bare.length, `every current set build has a lineage (${bare.length} without: ${bare.map(b => b.name).slice(0, 3).join(', ')}): node tools/builds.ts backfill`);
     }
     console.log(`builds self-check ok (${db.length} DB entries)`);
     process.exit(0);
@@ -289,6 +319,12 @@ if (process.argv[1]?.endsWith('builds.ts')) {
     const set = name.replace(/^ts3(?:native\.(?:asi|ini)|fixes\.package|fixes|agent\.package|agent)\./, '');
     if (set !== name) try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'test-audit.ts'), '--at', 'register', set], { stdio: 'inherit', windowsHide: true, timeout: 300000 }); } catch { /* print-only */ }
     process.exit(0);
+  }
+  if (cmd === 'backfill') {
+    const { setOf } = await import('./harness/repin.ts'), dry = args.includes('--dry-run'), r = backfillLineage(db, setOf);
+    if (!dry) saveDb(db);
+    console.log(`backfill${dry ? ' (dry run)' : ''}: ${r.stamped} rows stamped${r.left.length ? `; no lineage derivable for ${r.left.join(', ')}: register <set> --lineage <l> --no-repin` : ''}`);
+    process.exit(r.left.length ? 1 : 0);
   }
   if (cmd === 'register' && file) { // file = the build set tag: stamp its lineage, then repin every queue still on a superseded set
     const lin = opt('lineage');
