@@ -84,7 +84,6 @@ All 34 names are in the agent's `patches` list (PatchHandlers.cs) [code, checked
 3. First far-on game job reads docs/51 §848 (ring counters 5303, 5304, 5309 = 0).
 
 ## Decisions for Rodney
-- `farsimnraas` is now on with `farfirst` (coordinator's instruction, finding F1). docs/handoff/far-sim-on-1212d.md listed the
-  NRaas shims as "can ship off": say so if it should stay off, then `kFarSimNraas=False` cannot do it (the implication wins);
-  the implication would have to go.
+- `farsimnraas` is on with `farfirst` (coordinator's instruction, finding F1). Settled 2026-12-13 (docs/handoff/far-sim-1212d-merge-1213.md):
+  a package with `kFarSimNraas=False` keeps the NRaas shims off; the tuning's default is True and the switch is `kFarSimNraas && farfirst`.
 - `kFarFirst` still waits for the RX-9 sign-off; this branch only makes the set switchable.
