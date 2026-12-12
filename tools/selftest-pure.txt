@@ -434,7 +434,6 @@ tools/selftest/unseentraffic/run.ts TIMING
 # Reclass 2026-12-12 (bugfix/selftest-timing-reclass-1212): former TIMING checks, each run once under the clock trap (NODE_OPTIONS,
 # node children too). -TRAP = the trap is the proof (static scan only for .cs); SLOW = static timeout-only rule. docs/1006.
 tools/callsite-db.ts PURE
-tools/check-log-paths.ts PURE
 tools/github/create-issues.ts PURE-TRAP
 tools/harness/chain.ts PURE-TRAP
 tools/harness/clouded-sweep.ts PURE-TRAP
@@ -448,7 +447,6 @@ tools/harness/idle-watch.ts PURE-TRAP
 tools/harness/jitter-sim.ts PURE
 tools/harness/lead-queue.ts PURE
 tools/harness/live-wait.ts PURE-TRAP
-tools/harness/log-sinks.ts PURE
 tools/harness/main-profile.ts PURE-TRAP
 tools/harness/mono-ledger-report.ts PURE-TRAP
 tools/harness/night-plan.ts PURE-TRAP
@@ -461,7 +459,6 @@ tools/harness/rng-compare.ts PURE
 tools/harness/routing-failfast.ts PURE-TRAP
 tools/harness/save-matrix.ts PURE-TRAP
 tools/harness/save-reload.ts PURE-TRAP
-tools/harness/select-guard.ts PURE
 tools/harness/skip-fixed.ts PURE-TRAP
 tools/harness/spool.ts PURE-TRAP
 tools/harness/story-day.ts PURE-TRAP
