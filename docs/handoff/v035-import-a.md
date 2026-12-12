@@ -17,7 +17,7 @@ Evidence per PR: #1024 repros pet-idle-rearm/pet-idle-version PASS (his Linux/Pr
 ## Remaining steps, in order
 1. `node tools/docs-find.ts --write-index` (regenerates docs/index-by-area.md; it was reset to master on purpose). Tidy the proven-fixes.txt headers. Commit.
 2. Check no game job runs: `node tools/harness/track.ts status`.
-3. Builds: EA asi `C:\Users\RPantonial\tools\msvc-dl\ea-build.bat` (native levelpin.cpp from #1034 is new). ts3fixes: Steam assemblies are gone, so build with `TS3_REF_DIR=C:\Users\RPantonial\IdeaProjects\sims-3-modernization\game-copy\assemblies-ea169` (say so in the results file); target `game-copy/*.<branch-tag>`. Expect compile risks: RouteBackoff.cs (RmdNote only, Rmp removed), CheckLiveMap.cs, FridgeSkip.cs using TendSkipCore from #1046, ReachMemo.cs without puddle.
+3. Builds: EA asi `<tools>\msvc-dl\ea-build.bat` (native levelpin.cpp from #1034 is new). ts3fixes: Steam assemblies are gone, so build with `TS3_REF_DIR=<main repo>\game-copy\assemblies-ea169` (say so in the results file); target `game-copy/*.<branch-tag>`. Expect compile risks: RouteBackoff.cs (RmdNote only, Rmp removed), CheckLiveMap.cs, FridgeSkip.cs using TendSkipCore from #1046, ReachMemo.cs without puddle.
 4. `node tools/selftest-all.ts` must show 0 FAIL; also fix-repro-check, swap-stack-audit --check, tuned-gate-check, ea-ini --self-check, refs-resolve.
 5. Mutants: one `run-mutants.ts` at a time machine-wide (check no other run, fixed run-mutants.ts 694d32ec7).
 6. Rule review with the ts3-rule-reviewer agent (default-off, household exemptions in code, regexCases, version read-backs, no EA/decompiled/personal content).
