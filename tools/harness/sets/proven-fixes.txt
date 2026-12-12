@@ -290,3 +290,7 @@
 #   stairadjhh stairobjpasshh stairresethh
 # world liveness (docs/1002, ledger §829-§830), default off, built from code, not yet run in game (queues world-liveness-correct / -s4 / -abba); livecensus is a read-only test diagnostic:
 #   farsimfloor farsimvisitt4 npcpartyhost clubkeep livecensus
+# direct Sim save (docs/1004), default off, built from code, judged by queue direct-sim-save-1211 (repros directsim-*):
+#   directsimsave directsimitems
+# NRaas compat shims (docs/386 L2-L4), default off, no-op without the NRaas mod, not yet run in game:
+#   overwatchshim storyprogressionshim
