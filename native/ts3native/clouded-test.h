@@ -557,6 +557,7 @@ static void TestClouded() {
             w.count = 6, w.flags = 0, assert(!ClReloadWhole(6, w, false));  // a born row goes by ClReloadTakes
         }
         f = CL_PAGED, assert(!ClReloadTakes(-1, &f, false));                         // a paged row whose lot is gone: dropped
+        f = CL_FOREIGN, assert(!ClReloadTakes(-1, &f, false));                       // written foreign, its lot is gone: dropped
     }
     g_clPreId = 0, g_clPreN = 0;
     // an unsaved new game has no guid: Open reports no born lots (0, the mark runs) instead of -1 (no mark, clouded-p2-1204 marks 0)
@@ -878,6 +879,8 @@ static void TestClouded() {
             obj[9] ^= 1, assert(kept()), obj[9] ^= 1;                       // another class under the sid
             live[10] = 0x400000, assert(kept()), live[10] = 0;              // the live one is going
             vec[1] = vec[0], assert(kept()), vec[1] = (DWORD)(uintptr_t)live;  // live on another lot
+            ClReserveRetry(NULL, 0, 0x55, 0x66), g_clRemapOld[p0] = 0x99;  // the pair at that place is another record's
+            assert(!ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && !B::Dead() && ClRemapCount() == p0 + 1), g_clRemapN = p0;
             const bool saveLive = g_clReserveLive, saveKeep = g_clKeepOn;
             g_clReserveLive = g_clKeepOn = true;
             assert(ClBesideArm(true) && ClReserveImpl(15, 0, 0) == 1);
