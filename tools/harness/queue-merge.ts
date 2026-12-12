@@ -23,6 +23,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
+// mutant: ["merge apply ignored","if (apply) {","if (false) {"]
+// mutant: ["merged suffix dropped",".replace(/-merged$/, '') + '-merged')",".replace(/-merged$/, ''))"]
 import { finish, freshPath, writeNew } from './apply-queue.ts';
 
 const LOAD_MIN = 3; // queue.ts REPRO_LOAD_MIN: load + world ready before a window
