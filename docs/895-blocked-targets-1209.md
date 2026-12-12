@@ -175,3 +175,26 @@ rethrown in every catch; ignores are removed on every path out of `CcPlan` (kept
 loop is capped (2000 x 10 ms) and ends on an exit reason or a destroyed Sim; the memo is bounded (4 per Sim, 256 Sims); the
 blocker loop ends at `kMaxIgnored` (3). The clip engine (`ClipEngine.cs`) is the code that ran in `clipr1210a`, moved out
 of the shared file of the branch it came from with no logic change (its other user is not in this change).
+
+## 6. Put Away Leftovers tries one unreachable fridge three times (`fridgeskip`, `fridgeskiphh`)
+
+**Root (EA)** [verified, decompiled]: `ServingContainer.PutAwayLeftovers.Run` tries up to 3 times; each try sets its field
+`FridgeUsed` to `GlobalFunctions.GetClosestObject<Fridge>(Actor, ..., objectsToIgnore: null, ...)` and calls
+`Fridge.RouteToOpen` (line, plan to the routing slot, walk). The closest fridge is the same each time, so an unreachable
+nearest fridge is planned 3 times and a reachable second fridge is never tried; the plate goes on a counter or the floor.
+`GetClosestObject` takes an ignore list; EA passes none. The retry itself is meant for `ObjectStateChanged` (EA clears that
+reason and goes on).
+
+**Fix** (`FridgeSkip.cs`, memo `TendSkipCore`): `Fridge.RouteToOpen` swapped; only calls from a Put Away Leftovers change.
+A failed `RouteToOpen` that is not an `ObjectStateChanged` retry remembers the fridge for that interaction. The next try
+that comes to a remembered fridge takes the closest fridge with the remembered ones as EA's ignore list (same lot test as
+EA's loop): the Sim leaves the failed fridge's line, `FridgeUsed` is set to the other fridge (the rest of `Run` and
+`Cleanup` use it) and the route goes there. With no other fridge the try fails at once (no plan, no walk). Not a redirect
+of an order: the order's target is the plate; the fridge is EA's own "closest" pick, now with the failed ones ignored.
+- Scope: `fridgeskip` = NPCs, `fridgeskiphh` = household and selected Sims, only with `fridgeskip`. Off = "would".
+  Installed only when `kFridgeSkip` is on at load. Counters 8640-8645. Check `FridgeSkipCheck run|result`.
+- Repro `fridgeskip-check`: the tendskip room with fridge f inside (no door), fridge g outside and farther; a group meal
+  in the open, the player's Put Away. Off: f tried 3 times, the platter stays; on: g used.
+- Siblings: `TeppanyakiGrill` / `WoodFireOven.FindAndGetIngredients` call `RouteToOpen` once on the closest fridge, no
+  retry: not this shape.
+

@@ -232261,6 +232261,302 @@
     ]
   },
   {
+    "id": "fridgeskip-check",
+    "bug": "Put Away Leftovers tries the same closest fridge 3 times and never another: ServingContainer.PutAwayLeftovers.Run re-picks GlobalFunctions.GetClosestObject<Fridge> with no ignore list on every try, so an unreachable nearest fridge is planned 3 times and a reachable second fridge is never used; the plate ends on a counter or the floor (docs/895 §6)",
+    "fix": "ts3fixes FridgeSkip.cs: fridgeskip (Sims the player does not control), fridgeskiphh (household and selected Sims, only with fridgeskip), default off, docs/895 §6",
+    "save": "any world with a vacant lot (an empty lot is bought by make_household)",
+    "note": "UNVERIFIED (2026-12-09, built from code, never run). Install: package built by build-fixes.ts --on kFridgeSkip,kFridgeSkipHh. Case check (docs/895 §6): EA's only fallback is its own loop of 3 tries, each to GetClosestObject<Fridge> (distance, all rooms, nothing ignored) = fridge f, whose RouteToOpen plan to RoutingSlot_0 fails every time because a floor lamp stands on that place; blockeduse (off in this package) would be the only DoRoute rule for a slot route. s2698: the Buy tool placed nothing in the walled no-door room and g landed a tile off, so f now stands in the open with the lamp set on its front by put_in_front, g is loose. The Sim picks the platter up in the open first. Gate: build_layout passed (both fridges placed); FridgeSkipCheck result must show remembered >= 1 in the off arm, else the case did not happen (VOID). s2796: all objects placed, f and the lamp a tile off in -z on a hill lot: now loose.",
+    "expect": "off arm: FridgeSkipCheck result 'would=' >= 1 'remembered=' >= 1 'other=0', the platter still on the lot; on arm: 'other=' >= 1, 'errors=0', no platter left (put in fridge g). 'controls ok=True'.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Fridge",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "Fridge",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "Fridge",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot (make_household needs 2..8 humans; only the selected Sim is ordered, autonomy off for both)"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Fridge"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "no free will: only the ordered Tend Garden runs"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs: new Sims start in a low mood and EA refuses Tend Garden (s2698: Mood is too low!)"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "X e f e e e g",
+            "e e e e e e l"
+          ],
+          "house": false,
+          "origin": [
+            4,
+            4
+          ],
+          "margin_top": 0,
+          "roof": false,
+          "lights": 0,
+          "legend": {
+            "f": {
+              "name": "fridge",
+              "class": "Fridge",
+              "facing": "S",
+              "loose": true
+            },
+            "g": {
+              "name": "fridge",
+              "class": "Fridge",
+              "facing": "S",
+              "loose": true
+            },
+            "l": {
+              "name": "lamp",
+              "class": "LightFloorLamp",
+              "facing": "S",
+              "loose": true
+            }
+          }
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "two fridges in the open, f nearer X than g, and a lamp; all loose (s2796: on this hill lot f and the lamp landed a tile off in -z); only f's own front matters, the lamp is moved there by put_in_front"
+      },
+      {
+        "cmd": "put_in_front",
+        "setup": true,
+        "args": {
+          "target": "@type:LightFloorLamp",
+          "of": "@type:Fridge",
+          "forward": 0.8
+        },
+        "waitS": 2,
+        "note": "the lamp onto fridge f's front (its RoutingSlot_0 place), set directly as the moveobjects cheat lets a player; @type:Fridge is the one nearest the Sim at X = f"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeSkipCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "rule with controls"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fridgeskip": false,
+          "fridgeskiphh": false
+        },
+        "waitS": 1,
+        "note": "off arm"
+      },
+      {
+        "cmd": "add_platter",
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal on the floor in front of the Sim"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "def:putawayleftovers"
+        },
+        "waitS": 60,
+        "note": "the player's order: put the leftovers away"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeSkipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "off: would >= 1, remembered >= 1, other 0"
+      },
+      {
+        "cmd": "add_platter",
+        "args": {
+          "census": true
+        },
+        "waitS": 1,
+        "note": "off: the platter is still on the lot (put down after 3 failed tries at f)"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 2,
+        "note": "the platter (off) before the next arm"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fridgeskip": true,
+          "fridgeskiphh": true
+        },
+        "waitS": 1,
+        "note": "on arm"
+      },
+      {
+        "cmd": "add_platter",
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal on the floor in front of the Sim"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "def:putawayleftovers"
+        },
+        "waitS": 60,
+        "note": "the player's order: put the leftovers away"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeSkipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "on: other >= 1, errors 0"
+      },
+      {
+        "cmd": "add_platter",
+        "args": {
+          "census": true
+        },
+        "waitS": 1,
+        "note": "on: no platter left (put in fridge g)"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 1,
+        "note": "end"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 1,
+        "note": "stop"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fridgeskip": false,
+          "fridgeskiphh": false
+        },
+        "waitS": 1,
+        "note": "default off again"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 2,
+        "note": "platters"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "free will back"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
