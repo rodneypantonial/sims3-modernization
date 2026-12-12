@@ -314777,14 +314777,6 @@
           "{\"unlisted\":{\"directsimsave\":false}}"
         ]
       },
-      "\"directsimsave\":false": {
-        "match": [
-          "{\"unlisted\":{\"directsimsave\":false}}"
-        ],
-        "noMatch": [
-          "{\"unlisted\":{\"directsimsave\":true}}"
-        ]
-      },
       "^true$": {
         "match": [
           "true"
@@ -315766,46 +315758,12 @@
     "note": "docs/handoff/direct-sim-save-1211.md",
     "expect": "load with clouding on: held NPCs far-held, none lost; a home paged in: the NPC there once",
     "regexCases": {
-      "cloudedborn: status left [0-9]+ marks ": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
-        ],
-        "noMatch": [
-          "cloudedborn: hold left 3"
-        ]
-      },
-      "^clouded-desim: far state on=True ": {
-        "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
-          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
-        ],
-        "noMatch": [
-          "clouded-desim: far state on=False offered=0"
-        ]
-      },
-      "cloudedborn: status left [0-9]+ marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
-          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
-        ]
-      },
       "\"directsimsave\":true": {
         "match": [
           "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
         ],
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":false}}"
-        ]
-      },
-      "\"directsimsave\":false": {
-        "match": [
-          "{\"unlisted\":{\"directsimsave\":false}}"
-        ],
-        "noMatch": [
-          "{\"unlisted\":{\"directsimsave\":true}}"
         ]
       },
       "^true$": {
@@ -315987,46 +315945,12 @@
     "note": "docs/handoff/direct-sim-save-1211.md",
     "expect": "the same save with clouding off: every NPC exists once after the alarms fire",
     "regexCases": {
-      "cloudedborn: status left [0-9]+ marks ": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
-        ],
-        "noMatch": [
-          "cloudedborn: hold left 3"
-        ]
-      },
-      "^clouded-desim: far state on=True ": {
-        "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
-          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
-        ],
-        "noMatch": [
-          "clouded-desim: far state on=False offered=0"
-        ]
-      },
-      "cloudedborn: status left [0-9]+ marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
-          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
-        ]
-      },
       "\"directsimsave\":true": {
         "match": [
           "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
         ],
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":false}}"
-        ]
-      },
-      "\"directsimsave\":false": {
-        "match": [
-          "{\"unlisted\":{\"directsimsave\":false}}"
-        ],
-        "noMatch": [
-          "{\"unlisted\":{\"directsimsave\":true}}"
         ]
       },
       "^true$": {
@@ -316255,46 +316179,12 @@
     "note": "docs/handoff/direct-sim-save-1211.md",
     "expect": "the fallback save with clouding off: every NPC exists once",
     "regexCases": {
-      "cloudedborn: status left [0-9]+ marks ": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
-        ],
-        "noMatch": [
-          "cloudedborn: hold left 3"
-        ]
-      },
-      "^clouded-desim: far state on=True ": {
-        "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
-          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
-        ],
-        "noMatch": [
-          "clouded-desim: far state on=False offered=0"
-        ]
-      },
-      "cloudedborn: status left [0-9]+ marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
-          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
-        ]
-      },
       "\"directsimsave\":true": {
         "match": [
           "{\"applied\":true,\"unlisted\":{\"directsimsave\":true}}"
         ],
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":false}}"
-        ]
-      },
-      "\"directsimsave\":false": {
-        "match": [
-          "{\"unlisted\":{\"directsimsave\":false}}"
-        ],
-        "noMatch": [
-          "{\"unlisted\":{\"directsimsave\":true}}"
         ]
       },
       "^true$": {
@@ -317040,14 +316930,6 @@
         ],
         "noMatch": [
           "{\"unlisted\":{\"directsimsave\":false}}"
-        ]
-      },
-      "\"directsimsave\":false": {
-        "match": [
-          "{\"unlisted\":{\"directsimsave\":false}}"
-        ],
-        "noMatch": [
-          "{\"unlisted\":{\"directsimsave\":true}}"
         ]
       },
       "^true$": {
