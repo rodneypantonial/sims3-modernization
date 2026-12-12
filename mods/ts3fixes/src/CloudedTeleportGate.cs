@@ -360,7 +360,8 @@ namespace Ts3Fixes
             {
                 Lot l = LotManager.GetLot(CloudedIc.Id(i));
                 if (l == null || TgState(l) != TpGateCore.kClouded) continue;
-                if (l.IsCommunityLot) return l;
+                GreyedOutTooltipCallback why = null;   // a closed venue refuses the trip (bp-fargate-open-tpgate 1208z: The Grind, 08:11, queued=False)
+                if (l.IsCommunityLot && VisitCommunityLot.SharedVisitVenueTests(sTgSim, l, ref why)) return l;
                 if (any == null) any = l;
             }
             return any;
