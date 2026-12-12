@@ -255210,6 +255210,14 @@
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
+      },
+      "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=unloading$": {
+        "match": [
+          "tpgate: unloading sim=Lenny Shutter lot=0xF59000345CBEAE20 before=unloading result=refused after=unloading"
+        ],
+        "noMatch": [
+          "tpgate: unloading sim=Katrina Pala lot=0xF5900033F11ED680 before=unloading result=refused after=clouded"
+        ]
       }
     },
     "steps": [
@@ -255537,6 +255545,11 @@
           ],
           "everyS": 2,
           "maxS": 120,
+          "retryOn": {
+            "path": "",
+            "matches": "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=unloading$",
+            "maxS": 90
+          },
           "progress": {
             "cmd": "native_log",
             "args": {
@@ -255545,7 +255558,7 @@
             "maxS": 115
           }
         },
-        "note": "a lot mid page-out (recloud-npc drop): held until Clouded, then refused (far off)"
+        "note": "a lot mid page-out (recloud-npc drop): held until Clouded, then refused (far off); retryOn: the picked NPC was routing near the lot, the re-cloud cancelled its queue and the hold gave up at once (bp-fargate-closed 1212), so pick and page out again"
       },
       {
         "cmd": "reflect_call",
@@ -255575,14 +255588,6 @@
         ],
         "noMatch": [
           "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
-        ]
-      },
-      "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True$": {
-        "match": [
-          "tpgate: trip sim=Ann Lee lot=0x7D6F001A00D62480 queued=True"
-        ],
-        "noMatch": [
-          "tpgate: trip sim=Ann Lee lot=0x7D6F001A00D62480 queued=False"
         ]
       },
       "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
@@ -255638,6 +255643,22 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=unloading$": {
+        "match": [
+          "tpgate: unloading sim=Lenny Shutter lot=0xF59000345CBEAE20 before=unloading result=refused after=unloading"
+        ],
+        "noMatch": [
+          "tpgate: unloading sim=Katrina Pala lot=0xF5900033F11ED680 before=unloading result=refused after=clouded"
+        ]
+      },
+      "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$": {
+        "match": [
+          "tpgate: trip sim=Wayne Bumble lot=0xF5900033BA9E8C60 queued=True farpick=True"
+        ],
+        "noMatch": [
+          "tpgate: trip sim=Wayne Bumble lot=0xF5900033BA9E89D0 queued=False farpick=True"
         ]
       }
     },
@@ -255880,7 +255901,7 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True$",
+        "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -255955,6 +255976,11 @@
           ],
           "everyS": 2,
           "maxS": 120,
+          "retryOn": {
+            "path": "",
+            "matches": "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=unloading$",
+            "maxS": 90
+          },
           "progress": {
             "cmd": "native_log",
             "args": {
@@ -255963,7 +255989,7 @@
             "maxS": 115
           }
         },
-        "note": "mid page-out: held until Clouded, then the clouded rule (far take)"
+        "note": "mid page-out: held until Clouded, then the clouded rule (far take); retryOn: the picked NPC was routing near the lot, the re-cloud cancelled its queue and the hold gave up at once (bp-fargate-closed 1212), so pick and page out again"
       },
       {
         "cmd": "set_speed",
@@ -298164,14 +298190,6 @@
           "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
         ]
       },
-      "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True$": {
-        "match": [
-          "tpgate: trip sim=Ann Lee lot=0x7D6F001A00D62480 queued=True"
-        ],
-        "noMatch": [
-          "tpgate: trip sim=Ann Lee lot=0x7D6F001A00D62480 queued=False"
-        ]
-      },
       "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
         "match": [
           "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
@@ -298225,6 +298243,22 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=unloading$": {
+        "match": [
+          "tpgate: unloading sim=Lenny Shutter lot=0xF59000345CBEAE20 before=unloading result=refused after=unloading"
+        ],
+        "noMatch": [
+          "tpgate: unloading sim=Katrina Pala lot=0xF5900033F11ED680 before=unloading result=refused after=clouded"
+        ]
+      },
+      "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$": {
+        "match": [
+          "tpgate: trip sim=Wayne Bumble lot=0xF5900033BA9E8C60 queued=True farpick=True"
+        ],
+        "noMatch": [
+          "tpgate: trip sim=Wayne Bumble lot=0xF5900033BA9E89D0 queued=False farpick=True"
         ]
       }
     },
@@ -298458,7 +298492,7 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True$",
+        "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -298532,9 +298566,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "retryOn": {
+            "path": "",
+            "matches": "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=unloading$",
+            "maxS": 90
+          }
         },
-        "note": "mid page-out: held until Clouded, then the clouded rule (far take)"
+        "note": "mid page-out: held until Clouded, then the clouded rule (far take); retryOn: the picked NPC was routing near the lot, the re-cloud cancelled its queue and the hold gave up at once (bp-fargate-closed 1212), so pick and page out again"
       },
       {
         "cmd": "set_speed",
