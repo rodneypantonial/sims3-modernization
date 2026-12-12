@@ -27,7 +27,6 @@
   "midnight hollow",
   "monte vista",
   "riverview",
-  "rivervue_0x00000000.nhd",
   "roaring heights",
   "sunlit tides"
  ],
@@ -108,7 +107,7 @@
   "class:TipJar": [],
   "class:WeatherStone": [],
   "kind:apartment": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "kind:community": [
    "aurora skies",
@@ -120,12 +119,11 @@
    "midnight hollow",
    "monte vista",
    "riverview",
-   "rivervue_0x00000000.nhd",
    "roaring heights",
    "sunlit tides"
   ],
   "kind:dock": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "kind:empty": [
    "aurora skies",
@@ -135,7 +133,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
@@ -149,7 +147,6 @@
    "midnight hollow",
    "monte vista",
    "riverview",
-   "rivervue_0x00000000.nhd",
    "roaring heights",
    "sunlit tides"
   ],
@@ -163,7 +160,6 @@
    "midnight hollow",
    "monte vista",
    "riverview",
-   "rivervue_0x00000000.nhd",
    "roaring heights",
    "sunlit tides"
   ],
@@ -185,19 +181,19 @@
    "roaring heights"
   ],
   "pin:DigitalFishTank": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "pin:FishTank": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "pin:MinorPetBirdLarge": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "pin:PublicRoomMarker": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "pin:Scrap": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "pin:Vehicle": [
    "barnacle bay",
@@ -207,7 +203,7 @@
    "sunlit tides"
   ],
   "pin:Wildflower": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "pin:rabbit hole": [
    "aurora skies",
@@ -219,32 +215,30 @@
    "midnight hollow",
    "monte vista",
    "riverview",
-   "rivervue_0x00000000.nhd",
    "roaring heights",
    "sunlit tides"
   ],
   "pin:resident vehicle": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "pin:role giver": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "pin:urnstone": [
    "barnacle bay",
-   "riverview",
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "reason:FishTank": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "reason:MinorPetBirdLarge": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "reason:PublicRoomMarker": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "reason:Scrap": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "reason:household lives here": [
    "aurora skies",
@@ -267,7 +261,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "sunlit tides"
   ],
   "reason:purchasable not known": [
@@ -275,7 +269,7 @@
    "lucky palms",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
@@ -288,15 +282,15 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
   "reason:rabbit hole": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "reason:role giver": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "reason:tomb room or apartment shell": [
    "roaring heights"
@@ -306,12 +300,12 @@
    "lucky palms",
    "lunar lakes",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
   "reason:urnstone": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "reason:venue type not in record version": [
    "riverview"
@@ -325,7 +319,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
@@ -348,7 +342,7 @@
    "lucky palms",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
@@ -357,96 +351,96 @@
    "lucky palms",
    "lunar lakes",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
   "venue:kEP10_Port": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP10_Resort": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP1_BaseCamp": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP1_ChineseGarden": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP1_Dojo": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP1_Market": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP1_Nectary": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP2_ConsignmentStore": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP2_Junkyard": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP2_Laundromat": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP2_Salon": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP3_CocktailLoungeCelebrity": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP3_DanceClubRave": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP3_DiveBarCriminal": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP3_DiveBarIrish": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP5_CatJungle": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP5_DogPark": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP5_EquestrianCenter": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP5_HorseRanch": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP6_PrivateVenue": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP7_PotionShopConsignmentStore": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP7_WerewolfBar": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP8_Festival": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP9_Arcade": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP9_CoffeeShop": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP9_GroupSciencePark": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP9_NerdShop": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP9_RebelHangout": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kEP9_StudentUnion": [
-   "rivervue_0x00000000.nhd"
+   "riverview"
   ],
   "venue:kFishingSpot": [
    "aurora skies",
@@ -457,7 +451,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
@@ -470,7 +464,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
@@ -483,7 +477,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
@@ -503,7 +497,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
@@ -527,7 +521,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights"
   ],
   "venue:kPool": [
@@ -539,7 +533,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ],
@@ -552,7 +546,7 @@
    "lunar lakes",
    "midnight hollow",
    "monte vista",
-   "rivervue_0x00000000.nhd",
+   "riverview",
    "roaring heights",
    "sunlit tides"
   ]
@@ -608,62 +602,12 @@
   "class:DragonValleyEgg": "clouded-sweep-dv"
  },
  "cover": [
-  "rivervue_0x00000000.nhd",
-  "roaring heights",
-  "riverview"
+  "riverview",
+  "roaring heights"
  ],
  "uncovered": {
-  "kind:apartment": "in rivervue_0x00000000.nhd; none swept",
-  "kind:dock": "in rivervue_0x00000000.nhd; none swept",
-  "pin:DigitalFishTank": "in rivervue_0x00000000.nhd; none swept",
-  "pin:FishTank": "in rivervue_0x00000000.nhd; none swept",
-  "pin:MinorPetBirdLarge": "in rivervue_0x00000000.nhd; none swept",
-  "pin:PublicRoomMarker": "in rivervue_0x00000000.nhd; none swept",
-  "pin:Scrap": "in rivervue_0x00000000.nhd; none swept",
   "pin:Vehicle": "in barnacle bay, hidden springs, lucky palms, roaring heights, sunlit tides; none swept",
-  "pin:Wildflower": "in rivervue_0x00000000.nhd; none swept",
-  "pin:resident vehicle": "in rivervue_0x00000000.nhd; none swept",
-  "pin:role giver": "in rivervue_0x00000000.nhd; none swept",
-  "reason:FishTank": "in rivervue_0x00000000.nhd; none swept",
-  "reason:MinorPetBirdLarge": "in rivervue_0x00000000.nhd; none swept",
-  "reason:PublicRoomMarker": "in rivervue_0x00000000.nhd; none swept",
-  "reason:Scrap": "in rivervue_0x00000000.nhd; none swept",
-  "reason:purchasable not known": "in hidden springs, lucky palms, midnight hollow, monte vista, rivervue_0x00000000.nhd, roaring heights, sunlit tides; none swept",
-  "reason:rabbit hole": "in rivervue_0x00000000.nhd; none swept",
-  "reason:role giver": "in rivervue_0x00000000.nhd; none swept",
   "reason:tomb room or apartment shell": "in roaring heights; none swept",
-  "reason:untagged venue type": "in barnacle bay, lucky palms, lunar lakes, monte vista, rivervue_0x00000000.nhd, roaring heights, sunlit tides; none swept",
-  "reason:urnstone": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kCommercialUndefined": "in barnacle bay, lucky palms, lunar lakes, monte vista, rivervue_0x00000000.nhd, roaring heights, sunlit tides; none swept",
-  "venue:kEP10_Port": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP10_Resort": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP1_BaseCamp": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP1_ChineseGarden": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP1_Dojo": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP1_Market": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP1_Nectary": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP2_ConsignmentStore": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP2_Junkyard": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP2_Laundromat": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP2_Salon": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP3_CocktailLoungeCelebrity": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP3_DanceClubRave": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP3_DiveBarCriminal": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP3_DiveBarIrish": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP5_CatJungle": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP5_DogPark": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP5_EquestrianCenter": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP5_HorseRanch": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP6_PrivateVenue": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP7_PotionShopConsignmentStore": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP7_WerewolfBar": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP8_Festival": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP9_Arcade": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP9_CoffeeShop": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP9_GroupSciencePark": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP9_NerdShop": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP9_RebelHangout": "in rivervue_0x00000000.nhd; none swept",
-  "venue:kEP9_StudentUnion": "in rivervue_0x00000000.nhd; none swept",
   "venue:kHangout": "in hidden springs, lucky palms, midnight hollow, monte vista, roaring heights, sunlit tides; none swept"
  }
 }
