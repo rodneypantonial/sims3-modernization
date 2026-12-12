@@ -16,11 +16,11 @@ namespace Ts3Fixes
     // A moodlet whose class does something at its end, or cannot be read, still refuses the Sim (FarBuffCore.One).
     // Scope is FsExcl's own order: household, selected and unknown scope are refused before a moodlet is looked at.
     // shortcut: untimed moodlets are lost at the take, as before; carry them when a census shows they matter.
-    // Counters [9289-9294]: takes the rule saves (switch off: would save) / still refused, end effect / still refused, other /
+    // Counters [9324-9329]: takes the rule saves (switch off: would save) / still refused, end effect / still refused, other /
     // moodlets put back / run out while away / errors.
     public static partial class Fixes
     {
-        const int kFb = 9289;
+        const int kFb = 9324;
         sealed class FbRec { public BuffInstance B; public float Left, At; }
         static readonly Dictionary<ulong, List<FbRec>> sFbHeld = new Dictionary<ulong, List<FbRec>>();
         static readonly Dictionary<Type, int> sFbOver = new Dictionary<Type, int>();   // 0 plain, 1 end effect, 2 other, 4 unreadable

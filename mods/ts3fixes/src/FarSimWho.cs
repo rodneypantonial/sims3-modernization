@@ -13,7 +13,7 @@ namespace Ts3Fixes
     // refused for a timed buff with age, occult and career passing.
     public static partial class Fixes
     {
-        const int kFw = 9266;
+        const int kFwho = 9266;
 
         static bool FwOccultOk(SimDescription d)
         {
@@ -28,9 +28,9 @@ namespace Ts3Fixes
                 int x = LgTakeExcl(s, d);
                 bool age = Ft4HumanAgeOk(d), occult = FwOccultOk(d), career = d != null && Ft4CareerOk(d);
                 int[] k = PatchCounters();
-                k[kFw + FW.Reason(x, age, occult, career)]++;
+                k[kFwho + FW.Reason(x, age, occult, career)]++;
                 if (x == FW.kBuff) FbCount(s);   // FarBuff.cs
-                if (FW.OnlyBuff(x, age, occult, career)) k[kFw + FW.ROnlyBuff]++;
+                if (FW.OnlyBuff(x, age, occult, career)) k[kFwho + FW.ROnlyBuff]++;
             }
             catch (Exception) { PatchCounters()[kFq + FqErrors]++; }
         }
@@ -42,8 +42,8 @@ namespace Ts3Fixes
             string r = "clouded-desim: far refusals";
             for (int i = 1; i < FW.kR; i++)
             {
-                if (k[kFw + i] == 0 && i != FW.kBuff && i < FW.RAge) continue;
-                r += " " + (i < FW.RAge ? FarSimModel.kExclName[i] : i == FW.RAge ? "age" : i == FW.ROccult ? "occult" : i == FW.RCareer ? "career" : i == FW.RSeen ? "seen" : "only-timedBuff") + "=" + k[kFw + i];
+                if (k[kFwho + i] == 0 && i != FW.kBuff && i < FW.RAge) continue;
+                r += " " + (i < FW.RAge ? FarSimModel.kExclName[i] : i == FW.RAge ? "age" : i == FW.ROccult ? "occult" : i == FW.RCareer ? "career" : i == FW.RSeen ? "seen" : "only-timedBuff") + "=" + k[kFwho + i];
             }
             return r + " occult-open=" + ShortcutOn("farsimoccult");
         }

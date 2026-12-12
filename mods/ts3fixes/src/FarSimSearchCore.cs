@@ -66,8 +66,50 @@ namespace Ts3Fixes
             return ASearch;
         }
 
-        // A candidate may be built: never household, selected or unknown scope; without a body; at a spot nobody sees.
-        public static bool MayWake(bool player, bool hasSim, bool valid, bool spotUnseen) { return !player && !hasSim && valid && spotUnseen; }
+        // A candidate may be built: never household, selected or unknown scope (the caller reports unknown as player); without a body.
+        public static bool MayWake(bool player, bool hasSim, bool valid) { return !player && !hasSim && valid; }
+
+        // Where it is built without any lot page-in. The home counts too: a home that is out as a vehicle proxy pages in at every
+        // Instantiate of its resident, wherever the Sim stands (CbProxyHome). A placeholder can only come back at its own spot.
+        public const int PPageIn = 0, PSpot = 1, PFootpath = 2;
+        public static int Place(bool homeProxy, bool placeholder, bool spotOut, bool footpath, bool footpathOut)
+        {
+            if (homeProxy) return PPageIn;
+            if (!spotOut) return PSpot;
+            return !placeholder && footpath && !footpathOut ? PFootpath : PPageIn;
+        }
+
+        // The away Sims of one search, by index.
+        public interface ICand
+        {
+            int Count { get; }
+            bool Fits(int i);
+            bool May(int i);      // MayWake
+            int Place(int i);     // a P code; asks the world for a footpath, so only for a Sim that fits
+            bool Unseen(int i);   // nobody sees the place just found
+            bool Make(int i);     // true = it has a body now
+        }
+
+        // One search makes at most one Sim live. shortcut: kPlaceTries places per search; more fitting Sims than that are left to
+        // EA's answer, raise it when the needs-page-in counter is high.
+        public const int WNoFit = 0, WSeen = 1, WPageIn = 2, WLive = 3, WFailed = 4, kPlaceTries = 8;
+        public static int Wake(ICand c, out int who)
+        {
+            int r = WNoFit, tries = 0;
+            for (who = 0; who < c.Count && tries < kPlaceTries; who++)
+            {
+                if (!c.May(who) || !c.Fits(who)) continue;
+                tries++;
+                if (c.Place(who) == PPageIn) { if (r == WNoFit) r = WPageIn; continue; }
+                if (!c.Unseen(who)) { r = WSeen; continue; }
+                return c.Make(who) ? WLive : WFailed;
+            }
+            who = -1;
+            return r;
+        }
+
+        // FsExcl's tie rule: an accepted opportunity of the household names this Sim, so it does not go far.
+        public static bool Named(bool on, object target, object source, object sim) { return on && sim != null && (ReferenceEquals(target, sim) || ReferenceEquals(source, sim)); }
 
         // Mutants (node tools/harness/run-mutants.ts mods/ts3fixes/src/FarSimSearchCore.cs --check "node tools/selftest/farsimsearch/run.ts")
         // mutant: ["searches with nobody away", "if (!on || away <= 0) return AOff;", "if (!on) return AOff;"]
@@ -80,7 +122,21 @@ namespace Ts3Fixes
         // mutant: ["named Sim asked twice", "kind == KSpecific || max < 1", "max < 1"]
         // mutant: ["household candidate", "return !player && !hasSim", "return !hasSim"]
         // mutant: ["live candidate", "return !player && !hasSim && valid", "return !player && valid"]
-        // mutant: ["built in view", "&& valid && spotUnseen;", "&& valid;"]
+        // mutant: ["deleted candidate", "!hasSim && valid;", "!hasSim;"]
+        // mutant: ["proxy home pages in", "if (homeProxy) return PPageIn;", ""]
+        // mutant: ["spot on a lot that is out", "if (!spotOut) return PSpot;", "return PSpot;"]
+        // mutant: ["placeholder moved to a footpath", "return !placeholder && footpath", "return footpath"]
+        // mutant: ["no footpath found", "footpath && !footpathOut ?", "!footpathOut ?"]
+        // mutant: ["footpath on a lot that is out", "footpath && !footpathOut ?", "footpath ?"]
+        // mutant: ["candidate scope not asked", "if (!c.May(who) || !c.Fits(who)) continue;", "if (!c.Fits(who)) continue;"]
+        // mutant: ["unfit Sim built", "if (!c.May(who) || !c.Fits(who)) continue;", "if (!c.May(who)) continue;"]
+        // mutant: ["page-in inside the search", "if (c.Place(who) == PPageIn) {", "if (false) {"]
+        // mutant: ["built in view", "if (!c.Unseen(who)) {", "if (false) {"]
+        // mutant: ["footpath queries not bounded", "&& tries < kPlaceTries;", "&& tries < int.MaxValue;"]
+        // mutant: ["more than one wake", "return c.Make(who) ? WLive : WFailed;", "r = c.Make(who) ? WLive : WFailed;"]
+        // mutant: ["named target goes far", "ReferenceEquals(target, sim) || ", ""]
+        // mutant: ["named source goes far", "(ReferenceEquals(target, sim) || ReferenceEquals(source, sim))", "ReferenceEquals(target, sim)"]
+        // mutant: ["tie with the switch off", "return on && sim != null", "return sim != null"]
         // mutant: ["own household fits", "!p(FOtherHousehold) || ", ""]
         // mutant: ["acquaintance never met", "case KAcquaintance: return p(FChildUp) && p(FMet)", "case KAcquaintance: return p(FChildUp)"]
         // mutant: ["blood relative fits", "&& !p(FBlood)", ""]

@@ -89,7 +89,7 @@ namespace Ts3Fixes
                     sFt4Pos.TryGetValue(id, out at);
                     if (!sUhNoPh.ContainsKey(id)) sFt4Fallback++;   // docs/385: an unload take has no placeholder by design
                     Sim s = d.Instantiate(at);
-                    if (s != null) s.AttemptToPutInSafeLocation(false);
+                    if (s != null && sFt4AsPlaced != id) s.AttemptToPutInSafeLocation(false);
                 }
                 return d.CreatedSim != null;
             }
@@ -116,6 +116,7 @@ namespace Ts3Fixes
         }
 
         static readonly Ft4Ops sFt4Ops = new Ft4Ops();
+        static ulong sFt4AsPlaced;   // FarSimSearch.cs: this rebuild stays on its footpath (EA's safe spot could land on a lot that is out)
 
         // Wake first, from any task (FS-8 level hook, Hook A, FS-14 story entries): rebuild before EA's code reads the Sim.
         static void Ft4Wake(SimDescription d, int kind)
