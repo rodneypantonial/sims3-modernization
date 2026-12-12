@@ -146,6 +146,7 @@ sim_where,ReproHandlers,Any,none (read; fails when the Sim left the sim_strand s
 strand_many,HitchReproHandlers,Live,none,stress,,handler,live
 sim_visit_lot,ReproHandlers,Live,Go Here / Visit Lot on a lot,natural,active household Sim; townies go by autonomy or invitation,handler + R-HH-4,live
 sim_route_to,ReproHandlers,Live,Go Here,natural,active household Sim,handler,live
+window_reach,WindowReachHandlers,Live,none (forced extinguish plans without a fire),stress,WindowReachMemoCheck pick first,handler,live
 route_replan,ReproHandlers,Live,none (forced replan),stress,,handler,live
 sim_portal_trip,ReproHandlers,Live,taking a portal / sewer hole (Supernatural / ITF),natural,a portal on the lot,handler,live
 thumbnails,ReproHandlers,Any,none (thumbnail cache churn),stress,,handler,none

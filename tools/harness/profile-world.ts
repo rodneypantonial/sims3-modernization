@@ -79,7 +79,7 @@ import { classify } from './shadow-compare-report.ts';
 import { lastLockWaitLineInFile } from './lock-wait-line.ts';
 import { parseArgs } from 'node:util';
 import { loadWorldLive } from './live-wait.ts';
-import { checkRequire, checkRequireDelta, missingAtStart, mustMatchFail, mustMatchRetry, nativeWindowStep, numericFields, parseRequire, stepTally } from './fixes-require.ts';
+import { checkRequire, checkRequireDelta, missingAtStart, mustMatchFail, mustMatchRetry, nativeWindowStep, numericFields, parseRequire, stepTally, valueWindowStep } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
 import { HOLLOW, isSetup, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
@@ -531,6 +531,7 @@ const reproFail = async (why: string) => {
   process.exit(1);
 };
 // the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
+const valueMarks = new Map<string, number>(); // value_mark / value_check windows (fixes-require.ts valueWindowStep)
 const nativeMarks = new Map<string, any>(); // native_mark / native_check windows (fixes-require.ts nativeWindowStep)
 // Repro GIF windows (docs: ts3-repro-gif skill; Rodney 2026-11-07: record only the action, a frame a second, a plain label):
 //   gif_begin {name, label, everySec? = 1}   starts frames through the probe's screenshot command (no window focus)
@@ -578,6 +579,7 @@ const reproStep = async (s: any) => {
   await get(`nativeexport?name=ts3native_reprostep&value=${seq}`).catch(() => null); // an older asi has no export: null, ignored
   const call = () => s.cmd === 'native_set' ? nativeSet(s.args)
     : s.cmd === 'native_mark' || s.cmd === 'native_check' ? nativeWindowStep(s, () => get('native'), nativeMarks)
+    : s.cmd === 'value_mark' || s.cmd === 'value_check' ? valueWindowStep(s, { log: () => readFileSync(NLOG, 'latin1'), ag }, valueMarks)
     : s.cmd === 'gif_begin' || s.cmd === 'gif_label' || s.cmd === 'gif_end' ? gifStep(s)
     // spawn_sims builds N Sims in one sim-thread call: 3-6 s at count 10, 8.1 s under load (bp-hhtoo-off 2026-11-16), past the 8 s default
     : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : s.cmd === 'spawn_sims' ? 30000 : undefined);
