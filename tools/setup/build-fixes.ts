@@ -362,6 +362,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kCloudedDesimReturn value="False" />
+    <kFarRebuildUnseen value="False" />
+    <kCloudedDesimWake value="False" />
+    <kCloudedDesimTied value="False" />
     <kCloudedHomesKeepOccupied value="False" />
     <kUnloadDesimFar value="True" />
     <kDirectSimItems value="False" />

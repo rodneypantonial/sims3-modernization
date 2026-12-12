@@ -201,6 +201,41 @@ namespace Ts3Fixes
             return r == kRsYes && homeClouded ? kRsClouded : r;
         }
         // a home pages in only for a Sim we removed (a claim): one the file holds without a Sim has none in vanilla either
+        // farrebuildunseen: a rebuild that may wait does so while every spot is seen, up to the limit. clouddesimwake: which claims a hook wakes.
+        // mutant: ["rebuild: an unseen spot waits","return !unseenSpot && waitedUs <","return waitedUs <"]
+        // mutant: ["rebuild: waits for ever","return !unseenSpot && waitedUs < kFrbWaitS * 1000000L;","return !unseenSpot;"]
+        // mutant: ["rebuild: limit off by one","waitedUs < kFrbWaitS","waitedUs <= kFrbWaitS"]
+        // mutant: ["claim wake: has a Sim already","return !hasSim && !worldEnds && returnable && !away;","return !worldEnds && returnable && !away;"]
+        // mutant: ["claim wake: world ends","return !hasSim && !worldEnds && returnable && !away;","return !hasSim && returnable && !away;"]
+        // mutant: ["claim wake: scope, dead, odd","return !hasSim && !worldEnds && returnable && !away;","return !hasSim && !worldEnds && !away;"]
+        // mutant: ["claim wake: away","return !hasSim && !worldEnds && returnable && !away;","return !hasSim && !worldEnds && returnable;"]
+        public const int kFrbWaitS = 20;   // [assumed]
+        public static bool RebuildWaits(bool unseenSpot, long waitedUs) { return !unseenSpot && waitedUs < kFrbWaitS * 1000000L; }
+        public static bool ClaimWakes(bool hasSim, bool worldEnds, bool returnable, bool away) { return !hasSim && !worldEnds && returnable && !away; }
+        // clouddesimtied: why an NPC must not lose its body (0 = nothing). KeptWhy: the same for a Sim ClearArea kept, for the counters;
+        // a household Sim standing on the lot and the older odd Sims (role, genie ...) are no tie.
+        // mutant: ["tie: pregnant","if (pregnant) return kTiePregnant;",""]
+        // mutant: ["tie: romance","if (romance) return kTieRomance;",""]
+        // mutant: ["tie: guest","if (guest) return kTieGuest;",""]
+        // mutant: ["tie: phone","return phone ? kTiePhone : 0;","return 0;"]
+        // mutant: ["kept: household on the lot counted","return onLot ? 0 : kTieHeading;","return kTieHeading;"]
+        // mutant: ["kept: household heading there","return onLot ? 0 : kTieHeading;","return 0;"]
+        // mutant: ["kept: carried","return carried ? kTieCarried : tie;","return tie;"]
+        public const int kTiePregnant = 1, kTieCarried = 2, kTiePhone = 3, kTieRomance = 4, kTieGuest = 5, kTieHeading = 6, kTieUnknown = 7, kTies = 8;
+        static readonly string[] sTie = { "none", "pregnant", "carried", "phone", "romance", "guest", "household-heading", "unknown" };
+        public static string TieName(int t) { return t >= 0 && t < kTies ? sTie[t] : "tie " + t; }
+        public static int TieWhy(bool pregnant, bool romance, bool guest, bool phone)
+        {
+            if (pregnant) return kTiePregnant;
+            if (romance) return kTieRomance;
+            if (guest) return kTieGuest;
+            return phone ? kTiePhone : 0;
+        }
+        public static int KeptWhy(bool player, bool onLot, bool carried, int tie)
+        {
+            if (player) return onLot ? 0 : kTieHeading;
+            return carried ? kTieCarried : tie;
+        }
         public static bool RetLoadsHome(bool keep, bool claim) { return keep && claim; }
         // one list entry per pass. rs = RetDecide's answer now (scope first: household, selected, unknown = drop). busy: the home is
         // being clouded or queued for it; ready = LaterReady; rate: no make yet this pass and its retry time has come; keep =

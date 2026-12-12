@@ -46,7 +46,7 @@ namespace Ts3Fixes
             {
                 SimDescription d = s.SimDescription;
                 return s.Parent != null || carriers.ContainsKey(s) || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend
-                    || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId);
+                    || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId) || UdTied(s);   // clouddesimtied
             }
             catch (Exception) { return true; }
         }
@@ -111,7 +111,7 @@ namespace Ts3Fixes
                 if (a == UnloadDesimCore.kIgnore) continue;
                 if (a == UnloadDesimCore.kPageIn && TgTripQueued(s, lot)) continue;   // never a household Sim: those answer kKeep
                 acts.Add(a);
-                if (a == UnloadDesimCore.kKeep) { keep++; if (keep <= 3) refs += "keep " + s.FullName + "; "; }
+                if (a == UnloadDesimCore.kKeep) { keep++; UdTieCount(s, lot, carriers); if (keep <= 3) refs += "keep " + s.FullName + "; "; }
                 else if (a == UnloadDesimCore.kPageIn) { pin++; UdLog("clouded-desim: pagein-for sim=" + s.FullName + " lot=0x" + lot.LotId.ToString("X16") + " why=heading (" + reason + ")"); }
                 else touch.Add(s);
             }
@@ -210,7 +210,7 @@ namespace Ts3Fixes
         {
             string k = "";
             foreach (KeyValuePair<string, int> e in sUdKinds) k += (k.Length > 0 ? "," : "") + e.Key + ":" + e.Value;
-            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-");
+            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-") + " tied-lots=" + UdTieState();
             CbDiag(r);
             return r;
         }
@@ -364,7 +364,7 @@ namespace Ts3Fixes
         // one make; logs it; a failure goes to the retry list while AfterTry says so
         static Sim UdRsInstantiate(SimDescription d, Lot home)
         {
-            try { return d.VirtualLotHome != null ? d.Instantiate(home) : d.Instantiate(home.EntryPoint()); } catch (Exception) { return null; }
+            try { Vector3 at; return d.VirtualLotHome != null ? d.Instantiate(home) : d.Instantiate(FrbAt(d, home.EntryPoint(), true, "return", out at) ? at : home.EntryPoint()); } catch (Exception) { return null; }
         }
         static bool UdRsMake(SimDescription d, Lot home, int tries)
         {
@@ -433,6 +433,7 @@ namespace Ts3Fixes
                 if (!UnloadDesimCore.LaterEnds(r)) continue;
                 ulong hid = e.Value.LotId;
                 if (!UnloadDesimCore.LaterReady(CbLive(), SpiPipeline(hid) || RcSlicing(hid), sCbChecks.Exists(k => k.Id == hid))) continue;
+                if (r == UnloadDesimCore.kRsYes && e.Key.VirtualLotHome == null && FrbWaits(e.Key, e.Value.EntryPoint(), true)) continue;
                 sUdRsLater.RemoveAt(i);
                 if (r == UnloadDesimCore.kRsYes) UdRsMake(e.Key, e.Value, 1);
             }
@@ -483,6 +484,7 @@ namespace Ts3Fixes
                 bool alive = w.S != null && !w.S.HasBeenDestroyed;
                 bool player = alive && UdPlayer(w.S);
                 if (w.Fade) { if (alive) continue; sUdWalks.RemoveAt(i); continue; }   // EA's fade alarm destroys it (one sim-minute)
+                if (alive && !player && UdTied(w.S)) player = true;   // clouddesimtied: tied on the way out (a call, an invitation): hands off
                 int r = UnloadDesimCore.WalkStep((now - w.T0) / 1000.0, alive, player, alive && !player && TownieUnseen(w.S, null), w.Failed);
                 if (r == UnloadDesimCore.kWait) continue;
                 if (r == UnloadDesimCore.kDoneDestroy || r == UnloadDesimCore.kDoneFade) UdFade(w.S);
@@ -501,7 +503,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); DsReset(); DrReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); DsReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out
