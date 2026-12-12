@@ -1,0 +1,94 @@
+// Process-tree hygiene for test tooling (2026-12-12): a Windows child.kill() ends only that pid, its children survive and pile up
+// (orphaned workers, rewind-toy.exe). Use:  const c = track(spawn(...)); guardExit();  ... killTree(pid) for a timeout.
+//   killTree(pid)       whole tree, synchronous (taskkill /T /F; POSIX SIGKILL of the pid)
+//   track(child)        remembered until it closes; guardExit() kills every tracked tree on process exit and on SIGINT/SIGTERM/SIGHUP/SIGBREAK
+//   killUnder(dir)      every process whose executable or command line is under dir (a temp build folder), nothing else
+// A hard kill (taskkill /F of the parent) skips every handler: the reaper (tools/harness/reap-watchers.ts leakedTools) kills those orphans
+// (Node has no Job Object API without a native module, so kill-on-close is not available).
+//   node tools/proctree.ts --self-check
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const WIN = process.platform === 'win32';
+const MUT = process.env.PROCTREE_MUTANT ?? '';   // self-check mutants only: a kill site is switched off
+export const MUTANTS = ['tree', 'exit-handler', 'signal-handler'];
+
+export function killTree(pid: number): void {
+  if (!pid || MUT === 'tree') return;
+  if (WIN) spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 });
+  else try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
+}
+
+const KIDS = new Set<number>(), releases: (() => void)[] = [];
+export function track<T extends ChildProcess>(c: T): T {
+  const pid = c.pid; if (pid) { KIDS.add(pid); c.once('close', () => KIDS.delete(pid)); c.once('error', () => KIDS.delete(pid)); }
+  return c;
+}
+export const killTracked = () => { for (const pid of [...KIDS]) killTree(pid); KIDS.clear(); };
+// extra: more cleanup to run first (release locks and slots)
+let armed = false;
+export function guardExit(extra?: () => void): void {
+  if (extra) releases.push(extra);
+  if (armed) return; armed = true;
+  const stop = () => { for (const r of releases) try { r(); } catch { /* best effort */ } killTracked(); };
+  if (MUT !== 'exit-handler') process.on('exit', stop);
+  if (MUT !== 'signal-handler') for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const) try { process.on(s, () => { stop(); process.exit(130); }); } catch { /* not on this platform */ }
+}
+
+// Processes started from a folder we are about to delete (a temp build): path match on the executable or the command line. Windows only.
+export function killUnder(dir: string): number {
+  if (!WIN || !dir) return 0;
+  const d = resolve(dir).replaceAll("'", "''");
+  const ps = `$d='${d}'; $n=0; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.ExecutablePath -like ($d + '*') -or $_.CommandLine -like ('*' + $d + '*')) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $n++ }; $n`;
+  try { return +execFileSync('powershell', ['-NoProfile', '-Command', ps], { windowsHide: true, encoding: 'utf8', timeout: 30000 }).trim() || 0; } catch { return 0; }
+}
+
+// ---------------------------------------------------------------- self-check
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+async function gone(pids: number[], ms = 8000) { for (let t = 0; t < ms; t += 100) { if (!pids.some(alive)) return true; await sleep(100); } return false; }
+
+async function selfCheck() {
+  const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
+  const tmp = mkdtempSync(join(tmpdir(), 'proctree-sc-'));
+  const me = fileURLToPath(import.meta.url);
+  try {
+    mkdirSync(join(tmp, 'tools', 'harness'), { recursive: true });
+    const gc = join(tmp, 'tools', 'harness', 'leak-gc.ts'), mid = join(tmp, 'tools', 'harness', 'leak-mid.ts'), par = join(tmp, 'par.ts');
+    writeFileSync(gc, 'setInterval(() => {}, 1000);\n');   // grandchild: lives until killed
+    writeFileSync(mid, `import { spawn } from 'node:child_process';\nconst g = spawn(process.execPath, [${JSON.stringify(gc)}, '--self-check'], { stdio: 'ignore' });\nconsole.log('GC ' + g.pid);\nsetInterval(() => {}, 1000);\n`);
+    // parent: tracked child with a grandchild, then ends the way the argument says
+    writeFileSync(par, `import { spawn } from 'node:child_process';\nimport { guardExit, killTree, track } from ${JSON.stringify(pathToFileURL(me).href)};\nguardExit();\n` +
+      `const c = track(spawn(process.execPath, [${JSON.stringify(mid)}, '--self-check'], { stdio: ['ignore', 'pipe', 'inherit'] }));\n` +
+      `c.stdout.on('data', d => { const m = /GC (\\d+)/.exec(String(d)); if (!m) return; console.log('PIDS ' + c.pid + ' ' + m[1]);\n` +
+      `  const how = process.argv[2]; if (how === 'exit') process.exit(0); if (how === 'signal') process.emit('SIGINT'); if (how === 'timeout') { killTree(c.pid); setTimeout(() => process.exit(0), 6000); } });\nsetInterval(() => {}, 1000);\n`);
+    const scenario = (how: string, mut = '') => new Promise<{ pids: number[]; parent: number }>((res, rej) => {
+      const p = spawn(process.execPath, [par, how], { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PROCTREE_MUTANT: mut, NODE_NO_WARNINGS: '1' } });
+      let buf = ''; const t = setTimeout(() => { killTree(p.pid!); rej(new Error(`scenario ${how} timed out: ${buf}`)); }, 20000);
+      p.stdout.on('data', d => { buf += d; const m = /PIDS (\d+) (\d+)/.exec(buf); if (m) { clearTimeout(t); res({ pids: [+m[1], +m[2]], parent: p.pid! }); } });
+    });
+    const cleanup = (r: { pids: number[]; parent: number }) => { for (const p of [...r.pids, r.parent]) try { process.kill(p, 'SIGKILL'); } catch { /* gone */ } };
+    const run = async (how: string, mut = '') => { const r = await scenario(how, mut); const g = await gone(r.pids, mut ? 2500 : 8000); cleanup(r); return g; };
+    // timeout while the parent lives: killTree takes the grandchild too (child.kill() alone would not: that was the gate-check leak)
+    ok(await run('timeout'), 'timeout: grandchild must be gone after killTree of the child');
+    ok(!await run('timeout', 'tree'), 'mutant tree: grandchild must survive (mutant not killed)');
+    // the parent ends (exit / signal handler): everything it tracked is gone
+    for (const how of ['exit', 'signal']) ok(await run(how), `${how}: child and grandchild must be gone after the parent ended`);
+    // On Windows libuv puts every child in a kill-on-close job object: a parent that ends (any way, also taskkill /F) takes its descendants along,
+    // so the two handler mutants are equivalent there; elsewhere they must leave orphans behind.
+    if (!WIN) { ok(!await run('exit', 'exit-handler'), 'mutant exit-handler survives'); ok(!await run('signal', 'signal-handler'), 'mutant signal-handler survives'); }
+    // hard kill of the parent: handlers cannot run; whatever survives is an orphan the reaper finds (reap-watchers.ts leakedTools)
+    const h = await scenario('hold'); spawnSync(WIN ? 'taskkill' : 'kill', WIN ? ['/F', '/PID', String(h.parent)] : ['-9', String(h.parent)], { windowsHide: true, stdio: 'ignore' });
+    if (!await gone(h.pids, 3000)) {
+      const { leakedTools, listProcs } = await import('./harness/reap-watchers.ts');
+      const l = leakedTools(listProcs(), Date.now(), 0).filter(p => h.pids.includes(p)); l.forEach(killTree);
+      ok(l.length >= 1 && await gone(h.pids), 'hard kill: the reaper finds and kills the orphan tree');
+    }
+    console.log(`proctree: hard kill of the parent leaves no process behind (${WIN ? 'libuv job object' : 'reaper'})`);
+  } finally { if (WIN) killUnder(tmp); try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* AV */ } }
+  console.log('proctree self-check ok');
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--self-check')) await selfCheck();

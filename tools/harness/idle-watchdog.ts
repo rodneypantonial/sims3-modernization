@@ -23,17 +23,18 @@
 // Log: probe-out/watchdog/<date>.log; state: probe-out/watchdog/state.json.
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MAIN_ROOT, QUEUE_DIR } from './hold.ts';
-import { classify, realProcs, startChain, type Proc } from './track.ts';
+import { classify, descendants, realProcs, startChain, type Proc } from './track.ts';
+import { killTree } from './reap-watchers.ts';
 
 const MIN = 60000, BUILD_WAIT = 30 * MIN, IDLE_ALERT = 20 * MIN, JUST_STARTED = 3 * MIN, LOCK_STALE = 10 * MIN, MAIN_LOCK = 30 * MIN;
 export const TASK = 'TS3 Idle Watchdog';
-export type Env = { dir: string; logDir: string; root: string; procs: () => Proc[]; now: () => number; start: (script: string, out: string, name: string) => number | undefined; self?: number };
-type State = { idleSince?: number; buildSince?: number; lastStart?: { at: number; script: string; pid?: number }; ticks?: string[] };
+export type Env = { dir: string; logDir: string; root: string; procs: () => Proc[]; now: () => number; start: (script: string, out: string, name: string) => number | undefined; self?: number; kill?: (pid: number, all: Proc[]) => boolean };
+type State = { waitSince?: number; idleSince?: number; buildSince?: number; lastStart?: { at: number; script: string; pid?: number }; ticks?: string[] };
 export type Snap = { queued: number; sizes: Record<string, number> };
 export type Item = { file: string; nn: number; name: string; after?: string; afterPid?: number; afterPidStart?: string; needs?: string[]; snap?: Snap; bad?: string };
 const LOGS = /\.(out|markers|log)$/;
@@ -142,6 +143,73 @@ export function startDetached(script: string, outF: string, cwd: string, name: s
   return Number(out.split(/\s+/).pop()) || undefined;
 }
 
+// ---- chain deadlock (Rodney 2026-12-11: 4 chain scripts waited on each other for hours with no game job). A WAITER = a live chain script whose
+// process tree holds no queue.ts, chain.ts run or game. Two kinds, found each tick:
+//  anchor: a waiter older than 20 min whose END-line anchor ('chain <label> END' on a non-comment script line) names a label with no live chain
+//          and no END line written after the waiter started: it can never be met (dropped / dead chain). Kill it (its own pid tree); requeue
+//          it when the label still sits in backlog/ (the anchor can run again), not when it was dropped.
+//  mutual: nothing busy except waiters (no job, queue.ts, game, hold, lock) for 20+ min: kill the waiter(s) that wait for "no other chain"
+//          and put their script back in backlog/ with a number after the others (the END-waiters then fall under 'anchor' next tick).
+// Reported in probe-out/queue/CHAIN-DEADLOCK.md (idle-watchdog.ts status prints it, ts3-status shows it) and in the tick line.
+export type Waiter = { pid: number; script: string; start?: string; label?: string; anchors: string[]; noOther: boolean; file?: string };
+export type DeadlockCtx = { now: number; waiters: Waiter[]; live: Set<string>; endedAfter: (label: string, since: number) => boolean; backlogLabels: Set<string>; idleSince?: number };
+export type DeadlockAct = { w: Waiter; kind: 'anchor' | 'mutual'; why: string; requeue: boolean };
+const noComments = (t: string) => t.split(/\r?\n/).filter(l => !/^\s*#/.test(l)).join('\n');
+const labelIn = (t: string) => /^\s*C=["']?([\w.-]+)/m.exec(noComments(t))?.[1];
+export function waiterOf(ch: { pid: number; script: string; start?: string }, text: string): Waiter {
+  const code = noComments(text), label = labelIn(text);
+  const anchors = [...new Set([...code.matchAll(/chain ([\w.-]+) END/g)].map(m => m[1]))].filter(a => a !== label);
+  return { pid: ch.pid, script: ch.script, start: ch.start, label, anchors, noOther: /no other chain|wait-chain/.test(code) };
+}
+// chains whose tree runs nothing: waiters
+export function waitersOf(all: Proc[], self = process.pid) {
+  const by = new Map(all.map(p => [p.pid, p])), runs = (p: Proc) => (/harness[\\/](queue|chain)\.ts/.test(p.cmd) && !/--self-check|--dry-run/.test(p.cmd)) || /^TS3W\.exe$/i.test(p.name);
+  return classify(all, self).chains.filter(ch => !/harness[\\/]chain\.ts/.test(ch.cmd) && ![...descendants(all, ch.pid)].some(d => by.get(d) && runs(by.get(d)!)));
+}
+export function deadlock(c: DeadlockCtx): DeadlockAct[] {
+  const acts: DeadlockAct[] = [], ms = (w: Waiter) => (w.start ? Date.parse(w.start) : c.now);
+  for (const w of c.waiters) {
+    if (c.now - ms(w) < IDLE_ALERT) continue;
+    const dead = w.anchors.filter(a => !c.live.has(a) && !c.endedAfter(a, ms(w)));
+    if (dead.length) acts.push({ w, kind: 'anchor', why: `anchor "chain ${dead[0]} END" can never print (no live chain, no END line since it started)`, requeue: c.backlogLabels.has(dead[0]) });
+  }
+  if (!acts.length && c.idleSince !== undefined && c.now - c.idleSince >= IDLE_ALERT && c.waiters.length > 1) {
+    for (const w of c.waiters) if (w.noOther) acts.push({ w, kind: 'mutual', why: `machine idle ${Math.round((c.now - c.idleSince) / MIN)} min; waits for no other chain while ${c.waiters.length - 1} other waiter(s) hold chain slots`, requeue: true });
+  }
+  return acts;
+}
+// impure: build the context from the queue dir, act (kill by pid tree, requeue), write the report; returns the tick text ('' = nothing)
+export function deadlockSweep(e: Env, all: Proc[], now: number, idleSince?: number): string {
+  const self = e.self ?? process.pid, ws = waitersOf(all, self), dirs = [e.dir, join(e.dir, 'backlog'), join(e.dir, 'backlog', 'started')];
+  const find = (script: string) => dirs.map(d => join(d, script)).find(f => existsSync(f));
+  const rd = (f?: string) => { try { return f ? readFileSync(f, 'utf8') : ''; } catch { return ''; } };
+  const waiters = ws.map(ch => { const f = find(ch.script), w = waiterOf(ch, rd(f)); w.file = f; return w; });
+  const live = new Set<string>();
+  for (const ch of classify(all, self).chains) { const l = labelIn(rd(find(ch.script))); if (l) live.add(l); }
+  const backlogLabels = new Set<string>();
+  try { for (const f of readdirSync(join(e.dir, 'backlog'))) if (/\.sh$/.test(f)) { const l = labelIn(rd(join(e.dir, 'backlog', f))); if (l) backlogLabels.add(l); } } catch { /* none */ }
+  const endedAfter = (label: string, since: number) => {
+    const re = new RegExp('chain ' + label.replace(/[.]/g, '\\.') + ' END\\s*$', 'm');
+    try { for (const f of readdirSync(e.dir)) if (LOGS.test(f)) { const p = join(e.dir, f); if (statSync(p).mtimeMs >= since && re.test(rd(p))) return true; } } catch { /* none */ }
+    return false;
+  };
+  const acts = deadlock({ now, waiters, live, endedAfter, backlogLabels, idleSince });
+  if (!acts.length) return '';
+  const kill = e.kill ?? killTree, out: string[] = [];
+  let nn = Math.max(0, ...backlog(e.dir).map(i => i.nn));
+  for (const a of acts) {
+    const ok = kill(a.w.pid, all);
+    let q = '';
+    if (ok && a.requeue && a.w.file) {
+      try { enqueue(e.dir, a.w.file, { nn: ++nn, name: a.w.script.replace(/\.sh$/, '').replace(/^\d+-/, '').replace(/[^\w.-]/g, '-') }); q = `, requeued as ${String(nn).padStart(2, '0')}`; } catch { q = ', requeue failed'; }
+    }
+    out.push(`${a.w.script} pid ${a.w.pid} ${a.kind}: ${a.why}; ${ok ? 'killed' : 'kill failed'}${q}`);
+  }
+  try { writeFileSync(join(e.dir, 'CHAIN-DEADLOCK.md'), `# CHAIN DEADLOCK ${iso(now)}\n\n${out.map(l => '- ' + l).join('\n')}\n\nWatchdog broke it (waiters only; queue.ts, game and running chains untouched). Delete this file after reading.\n`); } catch { /* best effort */ }
+  console.error(`WATCHDOG DEADLOCK: ${out.join(' | ')}`);
+  return `DEADLOCK broken: ${out.join(' | ')}`;
+}
+
 function lock(e: Env): boolean {
   const l = join(e.dir, 'watchdog.lock');
   try { mkdirSync(l); } catch {
@@ -163,8 +231,12 @@ export function tick(e: Env): string {
     let st: State = {}; try { st = JSON.parse(readFileSync(sf, 'utf8')); } catch { /* fresh */ }
     const all = e.procs(), busy = busyReasons(e.dir, all, now, e.self);
     if (st.lastStart && now - st.lastStart.at < JUST_STARTED) busy.push(`just started ${st.lastStart.script}`);
-    let res: string;
-    if (busy.length) { st.idleSince = st.buildSince = undefined; res = `busy: ${busy.join(', ')}`; }
+    let res: string, dl = '';
+    const onlyChains = busy.length > 0 && busy.every(b => b.startsWith('chain ')) && !existsSync(join(e.dir, 'hold'));
+    if (onlyChains) st.waitSince ??= now; else st.waitSince = undefined;
+    try { dl = deadlockSweep(e, all, now, st.waitSince); } catch (x) { dl = `deadlock check failed: ${(x as Error).message}`; }
+    if (dl) st.waitSince = undefined;
+    if (busy.length) { st.idleSince = st.buildSince = undefined; res = `busy: ${busy.join(', ')}${dl ? `; ${dl}` : ''}`; }
     else {
       const items = backlog(e.dir); for (const it of items) ensureSnap(e.dir, it);
       const why = items.map(it => ({ it, no: notReady(e.dir, e.root, it, all) })), ready = why.find(w => !w.no)?.it;
@@ -208,6 +280,7 @@ function status(e: Env) {
   let st: State = {}; try { st = JSON.parse(readFileSync(join(e.logDir, 'state.json'), 'utf8')); } catch { /* none */ }
   console.log(`last ticks:${st.ticks?.length ? '' : ' none'}`);
   for (const t of (st.ticks ?? []).slice(-5)) console.log(`  ${t}`);
+  if (existsSync(join(e.dir, 'CHAIN-DEADLOCK.md'))) console.log(`CHAIN-DEADLOCK.md present: ${join(e.dir, 'CHAIN-DEADLOCK.md')}`);
   if (existsSync(join(e.dir, 'IDLE-ALERT.md'))) console.log(`IDLE-ALERT.md present: ${join(e.dir, 'IDLE-ALERT.md')}`);
 }
 
@@ -215,7 +288,51 @@ function status(e: Env) {
 export const taskArgs = (node: string, script: string, windir = 'C:\\Windows') =>
   ['/Create', '/TN', TASK, '/SC', 'MINUTE', '/MO', '10', '/F', '/TR', `"${windir}\\System32\\conhost.exe" --headless "${node}" --no-warnings "${script}" tick`];
 
+
+function deadlockSelfCheck() {
+  const d = mkdtempSync(join(tmpdir(), 'wd-dl-')), q = join(d, 'queue');
+  try {
+    mkdirSync(join(q, 'backlog', 'started'), { recursive: true });
+    const put = (rel: string, t: string) => writeFileSync(join(q, rel), t);
+    put('backlog/started/20260101-a.sh', 'C=ca\n# comment: chain zz END\nwait for no other chain\n');
+    put('backlog/started/20260101-b.sh', "C=cb\nawk '/ chain ca END$/ { e=1 }' log\n");
+    put('backlog/started/20260101-c.sh', "C=cc\nawk '/ chain gone END$/ { e=1 }' log\n");
+    put('backlog/started/20260101-r.sh', "C=cr\nawk '/ chain waiting END$/ { e=1 }' log\n");
+    put('backlog/50-waiting.sh', 'C=waiting\necho\n');
+    const T0 = Date.parse('2026-12-11T10:00:00Z'), iso0 = (m: number) => new Date(T0 - m * MIN).toISOString();
+    const ch = (pid: number, f: string, ageMin: number): Proc => ({ pid, ppid: 1, name: 'bash.exe', cmd: `bash probe-out/queue/backlog/started/${f}`, start: iso0(ageMin) });
+    const A = ch(10, '20260101-a.sh', 60), B = ch(11, '20260101-b.sh', 60), C = ch(12, '20260101-c.sh', 60), R = ch(13, '20260101-r.sh', 60);
+    const killed: number[] = [];
+    const e: Env = { dir: q, logDir: join(d, 'wd'), root: d, procs: () => [], now: () => T0, self: 0, start: () => 1, kill: pid => { killed.push(pid); return true; } };
+    const sweep = (ps: Proc[], idle?: number, at = T0) => { killed.length = 0; return deadlockSweep(e, ps, at, idle === undefined ? undefined : at - idle * MIN); };
+    // anchor kind: c waits for a label that no chain has: killed, not requeued (not in backlog); alone in the list, not idle
+    assert.match(sweep([C]), /DEADLOCK broken: 20260101-c\.sh pid 12 anchor: .*chain gone END.*killed$/); assert.deepEqual(killed, [12]);
+    assert.match(readFileSync(join(q, 'CHAIN-DEADLOCK.md'), 'utf8'), /pid 12 anchor/); rmSync(join(q, 'CHAIN-DEADLOCK.md'));
+    // anchor names a label that still sits in backlog/: killed and requeued behind the others (nn 51)
+    assert.match(sweep([R]), /anchor.*killed, requeued as 51$/); assert.ok(existsSync(join(q, 'backlog', '51-r.sh')), 'requeued script'); rmSync(join(q, 'backlog', '51-r.sh')); rmSync(join(q, 'backlog', '51-r.json'));
+    // anchor live (its chain is a live waiter), young waiter, a waiter that runs a queue.ts: nothing
+    assert.equal(sweep([A, B]), '', 'anchor on a live chain, not idle: nothing');
+    assert.equal(sweep([ch(12, '20260101-c.sh', 10)]), '', 'a young waiter is left');
+    assert.equal(sweep([C, { pid: 99, ppid: 12, name: 'node.exe', cmd: 'node tools/harness/queue.ts --queue q.json', start: iso0(50) }]), '', 'a chain running queue.ts is no waiter');
+    assert.equal(sweep([C, { pid: 98, ppid: 12, name: 'TS3W.exe', cmd: 'TS3W.exe', start: iso0(50) }]), '', 'a chain with the game is no waiter');
+    writeFileSync(join(q, 'x.out'), '12:00 chain gone END\n'); utimesSync(join(q, 'x.out'), new Date(T0), new Date(T0));
+    assert.equal(sweep([C]), '', 'END line written after the waiter started: anchor met'); rmSync(join(q, 'x.out'));
+    // mutual kind: a waits for no other chain, b waits for a's END; idle 25 min: a is killed and requeued last, b stays
+    assert.match(sweep([A, B], 25), /20260101-a\.sh pid 10 mutual: machine idle 25 min.*killed, requeued as 51$/); assert.deepEqual(killed, [10]);
+    assert.equal(sweep([A, B], 10), '', 'idle under 20 min: nothing'); assert.equal(sweep([A], 25), '', 'a single waiter is not mutual');
+    assert.match(sweep([B], 25), /pid 11 anchor/, 'a gone: b falls under the anchor kind next tick');
+    for (const f of readdirSync(join(q, 'backlog'))) if (/^5[1-9]-/.test(f)) rmSync(join(q, 'backlog', f));
+    // tick: only waiters alive for 21 min -> broken; a job or hold keeps it busy
+    now0 = T0;
+    let ps: Proc[] = [A, B]; const e2: Env = { ...e, procs: () => ps, now: () => now0, kill: pid => { killed.length = 0; killed.push(pid); return true; } };
+    assert.match(tick(e2), /^busy: chain 20260101-a\.sh, chain 20260101-b\.sh$/);
+    now0 = T0 + 21 * MIN; assert.match(tick(e2), /^busy: .*; DEADLOCK broken: 20260101-a\.sh pid 10 mutual/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+}
+let now0 = 0;
+
 async function selfCheck() {
+  deadlockSelfCheck();
   const d = mkdtempSync(join(tmpdir(), 'watchdog-')), q = join(d, 'queue'), root = join(d, 'root');
   try {
     mkdirSync(join(q, 'backlog'), { recursive: true }); mkdirSync(root);
@@ -318,6 +435,8 @@ if (import.meta.main) {
     // a tick inside a chain would not see that chain (classify skips ancestors) and could start a second one
     if (process.env.TS3_CHAIN) { console.log(`watchdog: refused inside chain ${process.env.TS3_CHAIN}`); process.exit(1); }
     console.log(`watchdog: ${tick(e)}`);
+    // same 10-min tick reaps stale runs (selftest-all, gate-check, one-liners, monitor loops): no second scheduled task
+    try { console.log(execFileSync(process.execPath, [join(import.meta.dirname, 'reap-watchers.ts'), '--runs', '--kill'], { encoding: 'utf8', timeout: 60_000, windowsHide: true }).trim().split('\n').slice(-6).join('\n')); } catch (x) { console.log(`reap-runs failed: ${(x as Error).message.split('\n')[0]}`); }
   } else if (cmd === 'status') status(e);
   else if (cmd === 'queue' && process.argv[3]) {
     const a = process.argv.slice(4), g = (f: string) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; };
