@@ -27,6 +27,15 @@ using Sims3.SimIFace;
 // mutant: ["every retry is a new loss", "if (sSgPartial.ContainsKey(k.Id)) return;", ""]
 // mutant: ["the lot's own half counts as spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return sp;"]
 // mutant: ["no lot has spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return new List<GameObject>();"]
+// mutant: ["a deferred lot is not loaded beside content", "if (left > 0 && (travel || sSgMove)) left = SgLastTry(paged);", ""]
+// mutant: ["a normal save loads beside everything", "if (left > 0 && (travel || sSgMove))", "if (left > 0)"]
+// mutant: ["a town move has no last try", "if (left > 0 && (travel || sSgMove))", "if (left > 0 && travel)"]
+// mutant: ["a lot with a page gets the last try", "if (!CslDeferred(id) || sCbHhBorn", "if (sCbHhBorn"]
+// mutant: ["a household-born lot gets the last try", " || sCbHhBorn.ContainsKey(id) || ", " || "]
+// mutant: ["a lot without a Lot object gets the last try", " || LotManager.GetLot(id) == null || SgHold(id)", " || SgHold(id)"]
+// mutant: ["a half loaded lot is loaded twice by the last try", " || SgHold(id)) continue;", ") continue;"]
+// mutant: ["the rule stays on after the last try", "finally { sSgLast = 0; }", "finally { }"]
+// mutant: ["the rule is not on in the last try", "sSgLast = id;", ""]
 // mutant: ["the reason is not kept", "sSgRc[k.Id] = rc;", ""]
 // mutant: ["the last save's reason is shown", "sSgRc.Clear(); ", ""]
 // mutant: ["town move has the short retry", "travel || sSgMove, unchecked", "travel, unchecked"]
@@ -219,8 +228,32 @@ namespace Ts3Fixes
                 }
                 left = SgRetryLeft(); tries++;
             }
+            if (left > 0 && (travel || sSgMove)) left = SgLastTry(paged);
             if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - sSgT0));
             return Math.Max(0, n0 - left);
+        }
+
+        static ulong sSgLast;   // the lot in its last try (CbClearEnsure: loads beside whatever stands there)
+
+        // A travel or town-move save is never refused, and a deferred lot's content is only in the save file it replaces: loaded beside what
+        // stands on the lot, a doubled spawn is better than a lost lot. Never a household-born lot, never one without a Lot object.
+        static int SgLastTry(List<ulong> paged)
+        {
+            foreach (ulong id in SgOut())
+            {
+                if (!CslDeferred(id) || sCbHhBorn.ContainsKey(id) || LotManager.GetLot(id) == null || SgHold(id)) continue;
+                try
+                {
+                    sSgLast = id;
+                    CbPageIn(id, "savecomplete");
+                    bool inNow = CbIndex(id) < 0;
+                    if (inNow && ScOn() && !paged.Contains(id)) paged.Add(id);
+                    ShortcutLog("save-guard: last try beside lot=0x" + id.ToString("X16") + " in=" + (inNow ? 1 : 0));
+                }
+                catch (Exception x) { ShortcutLog("save-guard: last try lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+                finally { sSgLast = 0; }
+            }
+            return SgRetryLeft();
         }
 
         // a page-in is finished, in a save or in play (the next save asks): its lot against its source, once. recloud = the lot's census at its re-cloud, null = a born or

@@ -1272,6 +1272,8 @@ namespace Ts3Fixes
             int n = CloudedIc.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = SgSpawns(id, CbSpawns(lot));
+            bool any = sSgLast == id;   // save guard's last try: a placeholder in use stays, and a destroyed one still listed is no reason to wait
+            if (any) e.RemoveAll(g => g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0);
             int nk = CloudedCore.BesideKept(n, CloudedIc.KeptOn(id));   // §56.5: the lot's objects beside its kept ones (native count)
             if (!CloudedCore.KeepBeside(nk, e.Count, p.Count, sp.Count, tries > 0 || last))
             {
@@ -1284,11 +1286,12 @@ namespace Ts3Fixes
             uint rowFlags = CloudedIc.Expect(Lo(id), Hi(id), 3);   // §209: read while the row is still listed
             foreach (GameObject g in e) if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return -7;
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { CbDestroyGated(g); PatchCounters()[6012]++; }
-            if (CloudedIc.LotCount(Lo(id), Hi(id)) != n - e.Count) { lag = CloudedCore.kLagDestroy; return -7; }
+            int stay = CloudedIc.LotCount(Lo(id), Hi(id));
+            if (stay != n - e.Count && !any) { lag = CloudedCore.kLagDestroy; return -7; }
             // the terrain ponds stay (their pond ids tie them to the terrain); native loads the object layer next to exactly them,
             // and the check (vanilla count includes them) catches a layer that brought a second copy. Script spawns stay too (§17):
             // the check leaves them out, CbFinish re-places one the layer now overlaps and reads a twin of a layer class as differs.
-            if (n - e.Count > 0) CloudedIc.Mark(5, Lo(id), Hi(id), (uint)(n - e.Count), 0, 0, 0);
+            if (stay > 0) CloudedIc.Mark(5, Lo(id), Hi(id), (uint)stay, 0, 0, 0);
             List<ObjectGuid> arch = new List<ObjectGuid>();
             List<GameObject> spKept = new List<GameObject>(), spArch = new List<GameObject>();
             foreach (GameObject g in sp) if (CbArchObj(g)) { arch.Add(g.ObjectId); spArch.Add(g); } else spKept.Add(g);

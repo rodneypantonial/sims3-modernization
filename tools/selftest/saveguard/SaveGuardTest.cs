@@ -23,7 +23,7 @@ namespace Sims3.Gameplay.Objects.Decorations.Mimics { public class MovieSetPiece
 namespace Sims3.Gameplay.Core
 {
     public class Lot { public ulong LotId; }
-    public static class LotManager { public static Lot GetLot(ulong id) { return new Lot { LotId = id }; } }
+    public static class LotManager { public static ulong None; public static Lot GetLot(ulong id) { return id == None ? null : new Lot { LotId = id }; } }
 }
 
 namespace Ts3Fixes
@@ -78,7 +78,7 @@ namespace Ts3Fixes
         static int CbIndex(ulong id) { return Rows.IndexOf(id); }
         static void In(string how, ulong id) { How.Add(how); if (--PageInAfter <= 0) Rows.Remove(id); }
         static void RcSavePageInLot(ulong id) { In("rc", id); }
-        static bool CbPageIn(ulong id, string why) { In("cb", id); return true; }
+        static bool CbPageIn(ulong id, string why) { if (sSgLast != 0) { How.Add("last" + (sSgLast == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             if (Throws) throw new InvalidOperationException();
@@ -207,6 +207,15 @@ namespace Ts3Fixes
             SgPageInEnd(K(10, 3), 0); SgPageInEnd(K(10, 3), -21); SgPageInEnd(K(10, 3), -7); Ok(sSgPartial.Count == 0 && SgOutReason(10) == "objects beside it rc=-7", "refused is not partial");
             sSgOff = true; SgPageInEnd(K(10, 3), -99); Ok(sSgPartial.Count == 0, "guard off: no partial mark"); sSgOff = false; OnLot = 0;
             SgBegin(); Ok(SgOutReason(10) == "page-in not started", "the reason is of this save");
+            // travel / town move, ceiling reached: deferred lots load beside what stands there; not a paged, household-born, Lot-less or half loaded one
+            for (int i = 0; i < 3; i++)
+            {
+                Reset(); PageInAfter = 1000; foreach (ulong v in Us(10, 11, 12, 13, 14)) Rows.Add(v); Def.AddRange(Us(10, 12, 13, 14)); sCbHhBorn[12] = true; LotManager.None = 13; sSgPartial[14] = true;
+                sSgMove = i == 1; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryTravelMs - 500; How.Clear(); paged.Clear();
+                int got = SgRetry(i == 0, paged);
+                Ok(i == 2 ? got == 0 && !How.Exists(h => h.StartsWith("last")) : got == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && Rows.Count == 4 && sSgLast == 0, "last try " + i + ": " + string.Join(",", How.ToArray()));
+                sCbHhBorn.Clear(); LotManager.None = 0; sSgMove = false;
+            }
             // town move: long retry, never refused; background save: refused, the question stays open
             Reset(); Rows.Add(10); PageInAfter = 1; sSgMove = true; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
             Ok(SgRetry(false, new List<ulong>()) == 1, "town move: the retry of a travel save"); sSgMove = false;
