@@ -8,12 +8,12 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
-    "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1:": {
+    "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1 RabbitHoleCloud=[01]:": {
       "match": [
-        "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=1: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
+        "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=1 RabbitHoleCloud=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
       ],
       "noMatch": [
-        "OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
+        "OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0 RabbitHoleCloud=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
       ]
     },
     "cloudedborn: mark world .* keep-lots [1-9]": {
@@ -2009,7 +2009,7 @@
     },
     "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": {
       "match": [
-        "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=0: lot vtable"
+        "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=0 RabbitHoleCloud=0: lot vtable"
       ],
       "noMatch": [
         "OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0: x"
@@ -2501,7 +2501,7 @@
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^diag: world load #1, .* ts3native 0\\.36\\.347-int1212b": 1,
-        "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1:": 1,
+        "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1 RabbitHoleCloud=[01]:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "^OK   clouded: born keep objects \\(": 1,
         "clouded: born stays-in lots=0 ": 1,
