@@ -75,3 +75,9 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["unloading first","if (unloading) return kUnloading;",""]
+// mutant: ["ceiling","return waitedMs >= kHoldCeilingMs;","return false;"]
+// mutant: ["trip: npc only","return farOn && npc && unseen && !sameLot && st == kClouded;","return farOn && unseen && !sameLot && st == kClouded;"]
+// mutant: ["clouded far first only with far on","if (st == kClouded && farOn) return kFarFirst;","if (st == kClouded) return kFarFirst;"]
+// mutant: ["queued trip: started","return farTakes && !started;","return farTakes;"]
+// mutant: ["idle: flight counts","!inFlight && outLots == 0","outLots == 0"]
