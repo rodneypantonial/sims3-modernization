@@ -627,3 +627,4 @@ tools/selftest/tpgate/run.ts PURE
 tools/selftest/worldview/run.ts PURE
 tools/setup/tuning-defaults.ts PURE
 tools/ts3a-raw-addr-check.ts PURE
+tools/selftest-cache.ts TIMING

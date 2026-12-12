@@ -6,10 +6,14 @@
 //   node tools/harness/test-audit.ts --at start <queue.json|script> [...]   chain.ts start calls it (absolute queue paths, chain order)
 //   node tools/harness/test-audit.ts --at register <build set>              builds.ts add calls it: not-started queues on that set's lineage
 //   node tools/harness/test-audit.ts --list | --self-check [--mutants]
-//   common: [--json] [--budget-min N] [--base <ref, default master>] [--repo <dir, default this tree>]
+//   common: [--json] [--budget-min N] [--cutoff HH:MM] [--base <ref, default master>] [--repo <dir, default this tree>]
 // Rules are plugins: every tools/harness/audit/*.ts module that exports audit(ctx: AuditCtx): Finding[] (audit/types.ts), loaded
 // in name order; optional `rules` export ({ id, n, moments, source }) feeds --list. Waivers are data: a queue key
-// "auditWaive": { "<rule id or number>": "<reason>" } drops that rule's findings for the queue. No flag skips the audit.
+// "auditWaive": { "<rule id or number>": "<reason>" } drops that rule's findings for the queue ("chain:<rule>" for a chain-level
+// finding such as rule 34). No flag skips the audit. --cutoff HH:MM (or TS3_AUDIT_CUTOFF): a night chain, budget = minutes to the cutoff.
+// mutant: ["chain waiver ignored", "pre ? qs.some(q => has(q.json?.auditWaive))", "pre ? false"]
+// mutant: ["queue waiver waives the chain", "f.queue === 'chain' ? 'chain:' : ''", "''"]
+// mutant: ["waiver needs no reason", "typeof w[pre + f.rule] === 'string'", "w[pre + f.rule] !== undefined"]
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,10 +41,11 @@ export const queueOf = (p: string): AuditQueue => {
   return { name, path, json: JSON.parse(readFileSync(path, 'utf8')) };
 };
 // waiver by rule id or by its number in docs/1011 §2
+// a chain-level finding (queue "chain") is waived by "auditWaive": { "chain:<rule id or number>": "<reason>" } in any queue of the chain
 export function waived(f: Finding, qs: AuditQueue[], ps: Plugin[]): boolean {
-  const w = qs.find(q => q.name === f.queue)?.json?.auditWaive; if (!w || typeof w !== 'object') return false;
-  const n = ps.flatMap(p => p.rules ?? []).find(r => r.id === f.rule)?.n;
-  return typeof w[f.rule] === 'string' || (n !== undefined && typeof w[String(n)] === 'string');
+  const n = ps.flatMap(p => p.rules ?? []).find(r => r.id === f.rule)?.n, pre = f.queue === 'chain' ? 'chain:' : '';
+  const has = (w: any) => !!w && typeof w === 'object' && (typeof w[pre + f.rule] === 'string' || (n !== undefined && typeof w[pre + n] === 'string'));
+  return pre ? qs.some(q => has(q.json?.auditWaive)) : has(qs.find(q => q.name === f.queue)?.json?.auditWaive);
 }
 export const line = (f: Finding) => `${f.kind === 'violation' ? 'V' : 'P'} ${f.rule} ${f.queue ?? '-'}: ${f.msg}`;
 export const exitOf = (fs: Finding[], m: Moment) => fs.some(f => f.kind === 'violation') && m !== 'register' ? 2 : 0;
@@ -82,7 +87,7 @@ async function selfCheck(mutants: boolean) {
     ledger: [{ at: '', branch: 'bugfix/x', commit: 'fffffff9', kind: 'game', scope: 'clouded', note: '' }, { at: '', branch: 'unmerged', commit: 'ddddddd7', kind: 'game', scope: 'all' }, { at: '', branch: 'bugfix/h', commit: 'eeeeeee8', kind: 'harness', scope: 'all' }],
     // fffffff9 is in s2 only; eeeeeee8 is in the harness head; 1234567 is unknown to git
     ancestor: (c: string, of: string) => c === 'fffffff9' ? ['bbbbbbb2', 'master'].includes(of) : c === 'eeeeeee8' ? ['head', 'master'].includes(of) : c === 'ddddddd7' ? false : undefined,
-    head: 'head', repros: new Map(), now: new Date('2026-12-14T00:00:00Z'), budgetMin: 240, coverage: () => null, ...x });
+    head: 'head', repros: new Map(), now: new Date('2026-12-16T00:00:00Z'), coverage: () => null, ...x });
   const cases = { '^ts3native 0.36.2-s2 ': { match: ['ts3native 0.36.2-s2 2026'], noMatch: ['ts3native 0.36.1-s1 2026'] } };
   const J = (id: string, x: object = {}) => ({ id, asi: 'game-copy/ts3native.asi.s2', fixesPackage: 'game-copy/ts3fixes.package.s2', save: 'BP', timeoutMin: 20, run: { repro: id }, logRequire: { '^ts3native 0.36.2-s2 ': 1 }, ...x });
   const Q = (name: string, json: any, path = `${name}.json`) => ({ name, path, json });
@@ -131,11 +136,9 @@ async function selfCheck(mutants: boolean) {
       assert.deepEqual(lint.check(ctx('write', q({ jobs: [J('a', { foldGroup: 'g' }), J('b', { foldGroup: 'g' })] })), E()), []); }],
     ['13 smoke without stopQueueOnFail in an independentJobs queue', () =>
       assert.deepEqual(ids(lint.check(ctx('write', Q('q', { rewind: 'auto', independentJobs: true, regexCases: cases, jobs: [J('a-smoke')] })), E())), ['v:smoke-stop'])],
-    ['34 budget: P per queue at write, V for the chain at start', () => {
+    ['34 budget: not in queue-lint (history.ts is the one estimator)', () => {
       const big = Q('q', { rewind: 'auto', regexCases: cases, jobs: [J('a', { timeoutMin: 200 }), J('b', { timeoutMin: 100 })] });
-      assert.deepEqual(ids(lint.check(ctx('write', big), E())), ['p:budget']);
-      assert.deepEqual(ids(lint.check(ctx('start', big), E())), ['v:budget']);
-      assert.deepEqual(lint.check(ctx('start', big), E({ budgetMin: 400 })), []); }],
+      assert.deepEqual(lint.check(ctx('start', big), E()), []); }],
     ['64 wait hygiene of a chain script', () => {
       const c = (t: string) => lint.check(ctx('start', { name: 's', path: 's.sh', json: null }), E(), () => t);
       assert.deepEqual(ids(c('node chain.ts start x\nsleep 299\n')), ['v:wait-hygiene']);
@@ -169,7 +172,11 @@ async function selfCheck(mutants: boolean) {
       const ps = [{ file: 'x.ts', audit: () => [], rules: [{ id: 'rewind', n: 9, moments: '', source: '' }] }];
       const f: Finding = { rule: 'rewind', kind: 'violation', queue: 'q', msg: 'm' };
       assert.ok(waived(f, [Q('q', { auditWaive: { 9: 'old queue' } })], ps)); assert.ok(waived(f, [Q('q', { auditWaive: { rewind: 'x' } })], ps));
-      assert.ok(!waived(f, [Q('q', {})], ps)); assert.ok(!waived(f, [Q('q', { auditWaive: { 9: 1 } })], ps), 'a waiver needs a reason string');
+      assert.ok(!waived(f, [Q('q', {})], ps)); assert.ok(!waived(f, [Q('q', { auditWaive: { 9: 1 } })], ps), 'a waiver needs a reason string'); assert.ok(!waived(f, [Q('q', { auditWaive: { rewind: true } })], ps), 'by id too');
+      const fc: Finding = { rule: '34', kind: 'violation', queue: 'chain', msg: 'm' }, p34 = [{ file: 'h.ts', audit: () => [], rules: [{ id: '34', n: 34, moments: '', source: '' }] }];
+      assert.ok(waived(fc, [Q('a', {}), Q('b', { auditWaive: { 'chain:34': 'long night' } })], p34), 'chain-level waiver in any queue of the chain');
+      assert.ok(!waived(fc, [Q('a', { auditWaive: { 34: 'queue only' } })], p34), 'a queue waiver does not waive the chain');
+      assert.ok(!waived({ ...fc, queue: 'a' }, [Q('a', { auditWaive: { 'chain:34': 'x' } })], p34), 'a chain waiver does not waive a queue finding');
       assert.equal(line(f), 'V rewind q: m'); assert.equal(exitOf([f], 'write'), 2); assert.equal(exitOf([f], 'register'), 0); assert.equal(exitOf([{ ...f, kind: 'proposal' }], 'start'), 0); }],
     ['env: pin names and set tags', () => {
       assert.equal(env.pinName('game-copy/ts3fixes.package.clouded-cost-1208z'), 'ts3fixes.package.clouded-cost-1208z'); assert.equal(env.pinName('native/ts3native.ini'), undefined);
@@ -200,7 +207,6 @@ export const MUTANTS: [string, string, string][] = [
   ['queue-lint.ts', 'jobs.length > 1 &&', ''],
   ['queue-lint.ts', 'j.stopQueueOnFail !== true', 'false'],
   ['queue-lint.ts', '-smoke$)/i', '-smoke)/i'],
-  ['queue-lint.ts', "ctx.moment === 'start' && total", "total"],
   ['queue-lint.ts', '(?:[6-9]\\d|\\d{3,})', '\\d+'],
   ['proposals.ts', 'if (saved > 0)', 'if (saved > 99)'],
   ['proposals.ts', 'saves >= MIN_SAVE) P(\'fold\'', 'saves >= 1e9) P(\'fold\''],
@@ -227,7 +233,7 @@ async function runMutants() {
 }
 
 if (import.meta.main) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { at: { type: 'string' }, json: { type: 'boolean' }, 'budget-min': { type: 'string' }, base: { type: 'string', default: 'master' },
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { at: { type: 'string' }, json: { type: 'boolean' }, 'budget-min': { type: 'string' }, cutoff: { type: 'string' }, base: { type: 'string', default: 'master' },
     repo: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, mutants: { type: 'boolean' } } });
   if (values['self-check']) await selfCheck(!!values.mutants);
   else if (values.list) { for (const p of await plugins()) for (const r of p.rules ?? []) console.log(`${String(r.n).padStart(3)} ${r.id.padEnd(18)} ${r.moments.padEnd(22)} ${p.file.padEnd(16)} ${r.source}`); }
@@ -235,6 +241,7 @@ if (import.meta.main) {
     const m = values.at as Moment, repo = resolve(values.repo ?? join(HERE, '..', '..'));
     if (!['write', 'start', 'register', 'gate'].includes(m) || !positionals.length) { console.error('usage: test-audit.ts --at write|start <queue.json|script> ... | --at register <build set> | --list | --self-check [--mutants]'); process.exit(2); }
     if (values['budget-min']) process.env.TS3_AUDIT_BUDGET_MIN = values['budget-min'];
+    if (values.cutoff) process.env.TS3_AUDIT_CUTOFF = values.cutoff;
     let queues: AuditQueue[];
     try { queues = m === 'register' ? await registerQueues(repo, positionals[0]) : positionals.map(queueOf); }
     catch (e) { console.log(`V parse -: ${String(e).slice(0, 300)}`); process.exit(2); }

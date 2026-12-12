@@ -3,7 +3,7 @@
 // Lock: <main checkout>/probe-out/selftest/lock (JSON: pid, worktree, start). A holder whose pid is dead is stale and is taken over.
 // Stamp: <main checkout>/probe-out/selftest/<sha>.json (the gate-check lane had no stamp format yet; reuse this one).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, openSync, closeSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, openSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
@@ -162,7 +162,7 @@ export function selectChanged(files: string[], changed: string[], src: (f: strin
   return [...out].sort();
 }
 
-export type Stamp = { sha: string; branch: string; worktree: string; mode: 'full' | 'changed' | 'only'; base?: string; dirty: boolean; ci: boolean; pass: number; fail: number; timeout: number; skip: number; failed: string[]; durationS: number; at: string; selected: number; pureViolations?: number; pureN?: number; slowN?: number; timingN?: number; timing?: 'run' | 'deferred'; deferred?: string[] };
+export type Stamp = { sha: string; branch: string; worktree: string; mode: 'full' | 'changed' | 'only' | 'carried'; carriedFrom?: string; base?: string; dirty: boolean; ci: boolean; pass: number; fail: number; timeout: number; skip: number; failed: string[]; durationS: number; at: string; selected: number; pureViolations?: number; pureN?: number; slowN?: number; timingN?: number; timing?: 'run' | 'deferred'; deferred?: string[] };
 export function writeStamp(dir: string, s: Stamp) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `${s.sha}.json`), JSON.stringify(s, null, 1)); }
 
 // ---- TIMING deferral (2026-12-12, Rodney): lane stamps skip TIMING checks; a full stamp (TIMING run) is still required for folds /
@@ -177,12 +177,59 @@ export const isPartial = (o: { only?: string[]; changed?: boolean; failed?: bool
 // the problem a stamp has for a gate that needs the full set ('' = none)
 export const timingDeferredProblem = (s: { timing?: string; deferred?: string[] } | undefined) =>
   s?.timing === 'deferred' ? `selftest stamp has TIMING deferred (${s.deferred?.length ?? '?'} checks): run ${TIMING_CMD} on this tree first` : '';
-// the tree of a working copy (HEAD + index + untracked, via a temp index) and the main checkout: stamps live at <main>/probe-out/selftest/<tree>.json
-export function workTree(root: string): { tree: string; main: string } {
-  const g = (a: string[], env?: Record<string, string>) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true }).trim();
+// the tree of a working copy (tracked + staged files with their working-copy content, via a copy of the index) and the main checkout:
+// stamps live at <main>/probe-out/selftest/<tree>.json. docs/1015 N1: untracked files no longer enter the tree (add -A did: a log or
+// scratch file gave a stamp for a tree that is never committed); they are listed instead (stamp field 'untracked').
+// mutant: ["untracked enter the tree", "g(['add', '-u'], { GIT_INDEX_FILE: idx })", "g(['add', '-A'], { GIT_INDEX_FILE: idx })"]
+export function workTree(root: string): { tree: string; main: string; untracked: string[] } {
+  const g = (a: string[], env?: Record<string, string>) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true, maxBuffer: 64 << 20 }).trim();
   const idx = join(tmpdir(), `selftest-idx-${process.pid}-${Math.random().toString(36).slice(2)}`);
-  try { g(['read-tree', 'HEAD'], { GIT_INDEX_FILE: idx }); g(['add', '-A'], { GIT_INDEX_FILE: idx }); return { tree: g(['write-tree'], { GIT_INDEX_FILE: idx }), main: dirname(resolve(root, g(['rev-parse', '--git-common-dir']))) }; }
-  finally { rmSync(idx, { force: true }); }
+  try {
+    copyFileSync(resolve(root, g(['rev-parse', '--git-path', 'index'])), idx);
+    g(['add', '-u'], { GIT_INDEX_FILE: idx });
+    return { tree: g(['write-tree'], { GIT_INDEX_FILE: idx }), main: dirname(resolve(root, g(['rev-parse', '--git-common-dir']))), untracked: g(['ls-files', '-o', '--exclude-standard']).split(/\r?\n/).filter(Boolean) };
+  } finally { rmSync(idx, { force: true }); rmSync(idx + '.lock', { force: true }); }
+}
+
+// ---- stamp carry (docs/1015 F1): a new tree reuses the full PASS stamp of its nearest ancestor and reruns only what the diff can reach.
+// The selftest machinery itself never carries: a change there can change what PASS means.
+// docs/1015 N0: a stamp names the tree hashed at the START of the run; a different tree at the end (an edit or commit mid-run) = no stamp
+// mutant: ["mid-run change stamped", "!!start && start !== end", "false"]
+export const treeMoved = (start: string, end: string) => !!start && start !== end;
+export const CARRY_MACHINERY = ['tools/selftest-all.ts', 'tools/selftest-lock.ts', 'tools/harness/gate-check.ts', 'tools/selftest-pure.txt', 'tools/selftest-cache.ts'];
+export const carryRefusal = (changed: string[]) => changed.filter(c => CARRY_MACHINERY.includes(c));
+// a stamp a carry may start from: green, full (not partial), with TIMING run when this run runs TIMING, and at most CARRY_DEPTH-1 carries
+// deep (docs/1015 §6: a chain of carries ends in a fresh full run)
+export const CARRY_DEPTH = 3;
+// mutant: ["carry depth unbounded", "(s.carryDepth ?? 0) < CARRY_DEPTH", "true"]
+// mutant: ["partial ancestor carried", "!s.partial && !s.pureViolations", "!s.pureViolations"]
+// mutant: ["deferred ancestor for a timing run", "(!needTiming || s.timing === 'run')", "true"]
+export const carryable = (s: any, needTiming: boolean) => !!s && s.pass > 0 && !s.fail && !s.timeout && !s.unlisted && !s.partial && !s.pureViolations && (!needTiming || s.timing === 'run') && (s.carryDepth ?? 0) < CARRY_DEPTH;
+// nearest ancestor of HEAD (newest first, at most `max`) whose commit tree has a carryable stamp in dir
+export function findCarryBase(root: string, dir: string, needTiming: boolean, max = 400): { sha: string; tree: string; stamp: any } | undefined {
+  for (const l of git(root, ['log', `-n${max}`, '--format=%H %T', 'HEAD'])) {
+    const [sha, tree] = l.split(' ');
+    let s: any; try { s = JSON.parse(readFileSync(join(dir, `${tree}.json`), 'utf8')); } catch { continue; }
+    if (carryable(s, needTiming)) return { sha, tree, stamp: s };
+  }
+  return undefined;
+}
+// Which checks rerun on a carry: the --changed selection (selectChanged) plus every check whose import graph / named repo paths
+// (selftest-cache.ts planInputs) reach a changed path, plus every check whose inputs cannot be listed (bare or computed import, a
+// path on disk but not in git). Clock / machine-state / known-flaky checks carry when their inputs are unchanged: the diff cannot
+// reach them, and their last PASS ran on this machine.
+// mutant: ["input dir not matched", "c === p || c.startsWith(p + '/')", "c === p"]
+// mutant: ["unlistable inputs carried", "if (pl.never && !CARRY_OK_NEVER.test(pl.never)) return true;", ""]
+export const CARRY_OK_NEVER = /^(known flaky|machine state in|clock in)/;
+export function carrySelect(files: string[], changed: string[], src: (f: string) => string, planOf: (f: string) => { never?: string; inputs: string[] }): string[] {
+  const out = new Set(selectChanged(files, changed, src));
+  const hit = (f: string) => {
+    const pl = planOf(f);
+    if (pl.never && !CARRY_OK_NEVER.test(pl.never)) return true;
+    return pl.inputs.some(p => changed.some(c => c === p || c.startsWith(p + '/')));
+  };
+  for (const f of files) if (!out.has(f) && hit(f)) out.add(f);
+  return [...out].sort();
 }
 export function treeStamp(root: string): { tree: string; stamp?: { timing?: string; deferred?: string[] } } {
   const { tree, main } = workTree(root);
@@ -507,6 +554,41 @@ function selfCheck() {
     ok(lastFailed(fz, 'wt1')?.names.join() === 'tools/z.ts', `newest stamp of this worktree wins: ${lastFailed(fz, 'wt1')?.names}`);
     writeStamp(fz, { sha: h40('d'), branch: 'f', worktree: 'wt1', mode: 'changed', dirty: false, ci: false, pass: 1, fail: 0, timeout: 0, skip: 0, failed: [], durationS: 1, at: '2026-12-12T04:00:00Z', selected: 1 });
     ok(lastFailed(fz, 'wt1')?.names.length === 0 && lastFailed(fz, 'nowhere') === undefined && lastFailed(join(tmp, 'none'), 'wt1') === undefined, 'a later clean stamp = nothing failed; no stamp = undefined');
+    // docs/1015 N1 + F1 on a real git fixture: the stamp tree ignores untracked files, keeps staged and modified ones; carry base search
+    {
+      const gr = mkdtempSync(join(tmpdir(), 'selftest-lock-carry-')), G = (...a: string[]) => execFileSync('git', ['-C', gr, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', windowsHide: true }).trim();
+      try {
+        G('init', '-q'); writeFileSync(join(gr, 'a.txt'), 'a1'); G('add', 'a.txt'); G('commit', '-qm', 'c1');
+        const t1 = G('rev-parse', 'HEAD^{tree}'), c1 = G('rev-parse', 'HEAD');
+        ok(workTree(gr).tree === t1, 'clean working copy: stamp tree = HEAD tree');
+        writeFileSync(join(gr, 'scratch.log'), 'x');
+        const wu = workTree(gr);
+        ok(wu.tree === t1 && wu.untracked.join() === 'scratch.log', `an untracked file stays out of the tree and is listed: ${wu.untracked}`);
+        writeFileSync(join(gr, 'b.txt'), 'b'); G('add', 'b.txt'); writeFileSync(join(gr, 'a.txt'), 'a2');
+        const ws = workTree(gr); G('commit', '-qam', 'c2');
+        ok(ws.tree === G('rev-parse', 'HEAD^{tree}'), 'staged new file + modified tracked file = the tree that gets committed');
+        const sd = join(gr, 'stamps'); mkdirSync(sd);
+        ok(findCarryBase(gr, sd, false) === undefined, 'no stamp: no carry base');
+        writeFileSync(join(sd, `${t1}.json`), JSON.stringify({ pass: 5, fail: 0, timing: 'deferred' }));
+        ok(findCarryBase(gr, sd, false)?.sha === c1 && findCarryBase(gr, sd, true) === undefined, 'nearest stamped ancestor; a deferred stamp cannot seed a TIMING run');
+        writeFileSync(join(sd, `${t1}.json`), JSON.stringify({ pass: 5, fail: 1, timing: 'run' }));
+        ok(findCarryBase(gr, sd, false) === undefined, 'a red stamp is no carry base');
+      } finally { rmSync(gr, { recursive: true, force: true }); }
+    }
+    ok(treeMoved('t1', 't2') && !treeMoved('t1', 't1') && !treeMoved('', 't2'), 'treeMoved: a different end tree voids the stamp; no start tree (no git) = not checked');
+    ok(carryable({ pass: 3, fail: 0, timing: 'run' }, true) && carryable({ pass: 3, timing: 'deferred' }, false), 'carryable: green full stamps');
+    ok(![{ pass: 3, partial: true }, { pass: 3, timeout: 1 }, { pass: 3, unlisted: 1 }, { pass: 3, pureViolations: 1 }, { pass: 0 }, undefined].some(s => carryable(s, false)), 'carryable: partial / timeout / unlisted / pure violation / empty refused');
+    ok(carryable({ pass: 3, carryDepth: 2 }, false) && !carryable({ pass: 3, carryDepth: 3 }, false), 'carryable: a third carry in a row is the last one');
+    ok(carryRefusal(['docs/x.md', 'tools/selftest-pure.txt', 'tools/harness/gate-check.ts']).join() === 'tools/selftest-pure.txt,tools/harness/gate-check.ts' && carryRefusal(['tools/a.ts']).length === 0, 'carry refused only on the selftest machinery');
+    {
+      const plans: Record<string, { never?: string; inputs: string[] }> = {
+        'tools/a.ts': { inputs: ['tools/a.ts', 'docs'] }, 'tools/b.ts': { inputs: ['tools/b.ts', 'tools/lib.ts'] },
+        'tools/c.ts': { never: 'bare import x in tools/c.ts', inputs: [] }, 'tools/d.ts': { never: 'clock in tools/d.ts:3 Date.now', inputs: ['tools/d.ts'] } };
+      const files = Object.keys(plans), sel = (ch: string[]) => carrySelect(files, ch, () => '', f => plans[f]).join();
+      ok(sel(['docs/x.md']) === 'tools/a.ts,tools/c.ts', `docs change: the check naming docs/ and the unlistable one rerun: ${sel(['docs/x.md'])}`);
+      ok(sel(['tools/lib.ts']) === 'tools/b.ts,tools/c.ts', `an import changed: its importer reruns: ${sel(['tools/lib.ts'])}`);
+      ok(sel(['tools/d.ts']) === 'tools/c.ts,tools/d.ts' && sel(['README.md']) === 'tools/c.ts', 'a clock check reruns when its own input changed, carries otherwise');
+    }
   };
   run().then(() => { for (const d of [tmp, tmp2]) rmSync(d, { recursive: true, force: true }); console.log('selftest-lock self-check ok'); }, e => { console.error(e); process.exit(1); });
 }
