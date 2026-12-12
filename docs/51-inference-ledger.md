@@ -9955,6 +9955,26 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - I-812-3 [inferred] `Houseboat.NpcMovePortCallback` returns before any EA roll side effect on a born deck (the crew list is empty
   under UnloadDesim), so the stand-in's own roll never doubles EA's. Test: sail job, `hbsail: trip` lines vs EA `MoveToPort` pushes.
 
+## 829. World liveness with clouding and far-sim ON (2026-12-11, docs/1002; static only, nothing built or run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-829-1 | 1002 §2 | Far, de-sim'd and held NPCs lower the live NPC count near the camera, streets and venues below 0.9 of vanilla | autonomy only on instantiated Sims (Sim.cs:46289); S2 target scaled by Actors.Count (Autonomy.cs:2407) | queue `world-liveness-abba-1211`, L1 / L2 / L5 | ratio >= 0.9 | ratio < 0.9 | inferred |
+| I-829-2 | 1002 §2 | Autonomous visitor arrivals at the household per sim-day drop with far-sim ON | VisitLot is meta autonomy (VisitLot.cs:24); no far picker trigger on the takeover lane | same queue, L3 / L4 | ratio >= 0.9 | ratio < 0.9 | inferred |
+| I-829-3 | 1002 §2 | S4 `unloaddesimfarblock` never blocks a household visit, it only ends NPC-lot visits early | UnloadDesimCore.cs:94 needs home != visited lot; clouded lots are never household lots (docs/370 mark rules) | `world-liveness-s4-1211` L3 equal, page-in census of the visited lot | L3 ratio >= 0.9 | L3 drop | inferred |
+| I-829-4 | 1002 §2 | A paged-out venue leaves `Autonomy.PublicMetaObjects` until a destination hook pages it in | docs/370 §43 H1-H10 design | read `PublicMetaObjects` add/remove sites vs CloudedCore | not in the set while out | stays in the set | inferred |
+| I-829-5 | 1002 §2 | NPCs held at load (out NPC homes) are the largest single drop in `Actors.Count` | `UhHoldAtLoad` on the takeover lane | L7 / L8 at t=0, ON vs OFF | L8 small vs L7 | L8 large | inferred |
+
+## 830. World liveness fixes G1/G2/G3/G5 (2026-12-11, docs/1002 §6.1; built, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-830-1 | 1002 §6.1 | Going live at the T4 placeholder spot (EA Rematerialize, past R_far, off screen, re-checked) and walking in with EA's VisitCommunityLot / VisitLot is as unseen as a go-live at the radius edge | LgT4 re-checks IsObjectOnScreen and FsDistCm > FarRadiusCm right before Ft4Wake; T4 spots are home lots (Ft4Facts OnHomeLot) | floor ON job, `farsimt4: ... world liveness` lines vs camera log | no wake on screen | a wake on screen | inferred |
+| I-830-2 | 1002 §6.1 | A woken T4 Sim is not re-parked before its visit push lands | FsvPush queues the interaction at once; FS-7 parking needs an empty queue (FsSafe) | floor ON job: `push` count vs pushes that arrive (L5) | push lands | Sim parked with the push pending | inferred |
+| I-830-3 | 1002 §6.1 | Pending + EA's NumSimsGoingToOrAtThisLot keep the floor from overshooting EA's venue demand | Need() subtracts pending; LgVenue needs DesiredNumSims - going-to >= 1; Target caps by GetTotalSimsRequired | livecensus L5 ON vs OFF | ON <= OFF x 1.1 | ON > OFF x 1.1 | inferred |
+| I-830-4 | 1002 §6.1 | The far model's FarHome / FarVenue states mark a far Sim as idle (not at work, school, asleep, in transit or on a planned visit) | FarSimModel states 2..8 (FarSimModel.cs:20) | floor ON job: woken Sims' career / school alarms not missed | none missed | a missed shift | inferred |
+| I-830-5 | 1002 §6.1 | Patch() can swap the private static NpcParty.ChooseHostAndGuests with two out parameters | other Patch sites with by-ref params exist; SwapMovesLayout may refuse (logged) | npcpartyhost ON: CheckLiveMap `npcpartyhost` live | live | refused | inferred |
+| I-830-6 | 1002 §6.1 | A T4 record with no far-model row on its home lot, no role/service and no open EA job/school window is idle (as FarHome would say); an occupation with no EA schedule counts as free | Occupation.StartTime/DayLength base -1 (Occupation.cs:549,551); LgIdleEa | floor ON job: wakeT4 > 0 | woken Sims route to the venue | a woken Sim leaves for work at once | open |
 ## 839. 1208z fixes: hidden combo piece career, MovieSetPiece pairing (2026-12-12, docs/370 §220.1 and §220.4; built, not run)
 - I-839-1 [verified, decompiled] `ComboRabbitHole.AddComboPiece` creates the piece with `CreateObjectOutOfWorld`; `RabbitHole.OnCreation` sets the saved field `RabbitHoleProxy` to the combo building; `CareerLocation.Owner` is the piece. Test: `bp-careers-settle-keep` Lala row equal after the combined build.
 - I-839-2 [inferred] Only the hidden piece's `mLotCurrent` flips (combo lot -> FFFFFFFFFFFFFFFF) between loads; the career keeps its building (same off-world position, same owner type). The object id is not logged, so the piece identity across loads rests on lot + position + piece type. Test: same job, key line `lot/x,z#Type` equal at both loads.
