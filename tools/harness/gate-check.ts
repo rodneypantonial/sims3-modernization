@@ -3,14 +3,16 @@
 //   node tools/harness/gate-check.ts --record-mutation <file> --killed N [--survived N] [--equivalent "a,b"]   (after running the file's mutants)
 //   node tools/harness/gate-check.ts --run-mutants <file> [--check "<cmd>"]   runs the file's `// mutant: ["name","from","to"]` lines and writes the record itself (tools/harness/run-mutants.ts)
 //   node tools/harness/gate-check.ts --self-check
-// A --record-mutation record is hand-entered: selfReported true, which FAILs a --full-timing gate (fold, merge to master, release); --run-mutants records pass.
+// A --record-mutation record is hand-entered (no ran: true), which FAILs a --full-timing gate (fold, merge to master, release); --run-mutants records pass.
 // Exit 0 pass (WARNs allowed), 2 fail. A pass writes probe-out/gate/<branch>.json {sha}; queue.ts reads it for a queue's "gateBranch".
 // Checks (diff = base...branch):
 //  1 selftest   probe-out/selftest/<head sha>.json written by tools/selftest-all.ts (0 FAIL, full run); no stamp for the head = stale
 //              a lane stamp with TIMING deferred passes; --full-timing (or a master/main/release/fold/merge branch) needs TIMING run
+//              a carried stamp (selftest-all.ts --carry, docs/1015 F1) passes lane, fold and merge gates; a --full-timing gate against
+//              master/main (the merge to master) or on master/main/release/* needs a fresh full stamp (freshStamp)
 //  2 mutation   each new/changed core file (mods/*/src/*Core.cs, tools/**/*.ts logic) has a selftest touching it and a stamp
 //               probe-out/mutation/<blob sha>.json (record-mutation): killed >= 1, survived 0 unless listed in "equivalent"; a .ts with an inline
-//               MUTANTS / mutants list in its --self-check counts as covered
+//               record needs ran: true under --full-timing (docs/1014 #4; a word match on "mutants" no longer counts)
 //  3 docs       a changed docs/*.md has "pre-mortem" and "static review"; code changed => PLAN.md and docs/data/fix-ledger.jsonl touched
 //  4 build      native/ or mods/ changed => builds.json gains a row naming the lane; each changed queue passes `queue.ts --dry-run` (parse also
 //               enforces regexCases for every logRequire/logForbid regex)
@@ -40,6 +42,7 @@ export type Change = { status: string; path: string };
 export type Ctx = {
   head: string; tree: string; slug: string; changes: Change[];
   fullTiming?: boolean;                                    // fold / merge-to-master / release gate: a stamp with TIMING deferred FAILs
+  freshStamp?: boolean;                                    // merge-to-master / release gate: a carried stamp FAILs (docs/1015 F1)
   read: (p: string) => string | undefined;                 // file content at the branch head
   added: (p: string) => { line: number; text: string }[];  // added lines of the diff, new-file numbering
   blob: (p: string) => string;
@@ -49,6 +52,7 @@ export type Ctx = {
   queuesToRun?: () => string[];                            // scoped dry-run set (see selectQueues); default: the changed queues
   prefetch?: (qs: string[]) => Promise<void>;              // runs the dry-runs in parallel into dryRun's cache
   selftestText: () => string;                              // all tools/selftest/** text, for "has a selftest touching it"
+  audit: () => { status: number | null; out: string };     // test-audit.ts --at gate on the branch worktree (gateAudit)
 };
 
 const MAX_JOBS = 4, DRY_TIMEOUT_MS = 600_000;
@@ -57,16 +61,24 @@ export const isCore = (p: string) => /^mods\/[^/]+\/src\/[^/]*Core\.cs$/.test(p)
 const isCode = (p: string) => CODE.test(p) && !/\.(md|json)$/.test(p);
 const live = (c: Change) => !c.status.startsWith('D');
 
+// mutant: ["carried stamp passes the master merge", "if (s.carriedFrom && c.freshStamp)", "if (false)"]
+export const freshStampGate = (fullTiming: boolean, branch: string, base: string) => fullTiming && (/^(master|main)$/.test(base) || /^(master|main|release\/.+)$/.test(branch));
+// mutant: ["fold gate needs fresh", "/^(master|main)$/.test(base) ||", "true ||"]
 export function checkSelftest(c: Ctx): Row {
   const s = c.stamp('selftest', c.tree);
   if (!s) return { check: 'selftest', status: 'FAIL', detail: [`no probe-out/selftest/${c.tree.slice(0, 10)}.json (tree of ${c.head.slice(0, 10)}): run node tools/selftest-all.ts on exactly this content (an older tree = stale)`] };
   if (s.fail || s.timeout || s.unlisted || s.partial || s.pureViolations) return { check: 'selftest', status: 'FAIL', detail: [`stamp for head: ${JSON.stringify({ fail: s.fail, timeout: s.timeout, unlisted: s.unlisted, partial: s.partial, pureViolations: s.pureViolations })}`] };
   const deferredP = timingDeferredProblem(s);
   if (deferredP && c.fullTiming) return { check: 'selftest', status: 'FAIL', detail: [`${deferredP} (fold, merge-to-master and release gates need the full set)`] };
-  return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}${deferredP ? `; TIMING deferred (${s.deferred?.length ?? '?'} checks, lane stamp: accepted)` : ''}`] };
+  if (s.carriedFrom && c.freshStamp) return { check: 'selftest', status: 'FAIL', detail: [`selftest stamp is carried from ${String(s.carriedFrom).slice(0, 10)} (${s.rerun?.length ?? '?'} rerun): the merge to master and release gates need a fresh full run: node tools/selftest-all.ts --timing`] };
+  return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}${s.carriedFrom ? ` (carried from ${String(s.carriedFrom).slice(0, 10)}, ${s.rerun?.length ?? '?'} rerun)` : ''}${deferredP ? `; TIMING deferred (${s.deferred?.length ?? '?'} checks, lane stamp: accepted)` : ''}`] };
 }
 
-// mutant: ["hand record passes full-timing", "if (m.selfReported && c.fullTiming)", "if (false && c.fullTiming)"]
+// mutant: ["hand record passes full-timing", "if (m.ran !== true && c.fullTiming)", "if (m.selfReported && c.fullTiming)"]
+// mutant: ["audit row dropped","checkHousehold(c), checkAudit(c)]","checkHousehold(c)]"]
+// mutant: ["audit violation passes","if (r.status === 0) return { check: 'test-audit'","if (r.status !== 1) return { check: 'test-audit'"]
+// mutant: ["gate moment not passed","'--at', 'gate', '--base'","'--at', 'write', '--base'"]
+// mutant: ["no record passes", "bad.push(`${p}: no mutation record", "ok.push(`${p}: no mutation record"]
 // a .ts with nothing left once types and comments are stripped (audit/types.ts) has no logic to mutate
 export const isTypeOnly = (src: string): boolean => { try { return stripTypeScriptTypes(src, { mode: 'strip' }).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === ''; } catch { return false; } };
 export function checkMutation(c: Ctx): Row {
@@ -79,9 +91,9 @@ export function checkMutation(c: Ctx): Row {
     const selfTest = p.endsWith('.ts') ? /self-check|self-test|--selftest/.test(src) || st.includes(base) : st.includes(base);
     if (!selfTest) { bad.push(`${p}: no selftest touches it`); continue; }
     const m = c.stamp('mutation', c.blob(p));
-    if (!m) { if (p.endsWith('.ts') && /\bMUTANTS\b|\bmutants\b/.test(src)) { ok.push(`${p} (inline mutants)`); continue; } bad.push(`${p}: no mutation record for this version (run its mutants, then --record-mutation ${p} --killed N)`); continue; }
+    if (!m) { bad.push(`${p}: no mutation record for this version (run its mutants, then --record-mutation ${p} --killed N)`); continue; }
     const surv = (m.survived ?? 0) - (m.equivalent?.length ?? 0);
-    if (m.selfReported && c.fullTiming) bad.push(`${p}: mutation record is hand-entered (selfReported); run node tools/harness/gate-check.ts --run-mutants ${p}`);
+    if (m.ran !== true && c.fullTiming) bad.push(`${p}: mutation record was not written by a run (no ran: true); run node tools/harness/gate-check.ts --run-mutants ${p}`);
     else if (!(m.killed >= 1)) bad.push(`${p}: 0 killed mutants`);
     else if (surv > 0) bad.push(`${p}: ${surv} surviving mutant(s) not listed as equivalent`);
     else ok.push(`${p} (${m.killed} killed)`);
@@ -210,7 +222,18 @@ export function checkSide(merges: { sha: string; body: string; files: MergeFile[
   return { check: 'side', status: warn.length ? 'WARN' : 'PASS', detail: warn.length ? warn.slice(0, 12) : [`${merges.length} merge commit(s): no file took one side`] };
 }
 
-export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c)];
+// docs/1014 #5: the gate-moment audit rules (25 save matrix, 59 flake) run here; test-audit.ts --at gate exits 2 on a violation.
+// This checkout's test-audit.ts audits the branch worktree (--repo): a branch made before --at gate existed is still audited.
+export function gateAudit(repo: string, base: string, queues: string[], script = join(import.meta.dirname, 'test-audit.ts')) {
+  const r = spawnSync(process.execPath, [script, '--at', 'gate', '--base', base, '--repo', repo, ...queues], { encoding: 'utf8', windowsHide: true, timeout: 300_000, maxBuffer: 64 << 20 });
+  return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+}
+export function checkAudit(c: Ctx): Row {
+  const r = c.audit(), ls = r.out.split('\n').filter(l => /^[VP] /.test(l)), v = ls.filter(l => l.startsWith('V '));
+  if (r.status === 0) return { check: 'test-audit', status: 'PASS', detail: [`gate rules: ${v.length} violation(s), ${ls.length - v.length} proposal(s)`] };
+  return { check: 'test-audit', status: 'FAIL', detail: r.status === 2 && v.length ? v : [`test-audit.ts --at gate did not finish (exit ${r.status}): ${r.out.trim().split('\n').slice(-2).join(' | ').slice(0, 220)}`] };
+}
+export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c), checkAudit(c)];
 
 // ---------------------------------------------------------------- real repo wiring
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 28 });
@@ -279,6 +302,7 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
       const run = dryRunner(wt, join(main, 'probe-out', 'gate-memo'), DRY_TIMEOUT_MS, 'tools/harness/queue.ts', () => acquireHeavy(main, `gate-check ${slugOf(branch)}`));
       await runPool(qs, jobs, async q => { const t0 = Date.now(), r = await run(q); dry.set(q, r); if (Date.now() - t0 > 60_000) console.error(`slow dry-run ${Math.round((Date.now() - t0) / 1000)} s: ${q}`); });
     },
+    audit: () => { const wt = worktreeOf(root, branch); return wt ? gateAudit(wt, base, allQ.filter(q => qtext().get(q)?.includes('"saveMatrix"')).map(q => join(wt, q))) : { status: null, out: `no worktree has ${branch} checked out: cannot run test-audit --at gate` }; },
     selftestText: () => st ??= git(root, 'grep', '-h', '-I', '', branch, '--', 'tools/selftest') ,
   };
 }
@@ -335,7 +359,7 @@ async function selfCheck() {
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   const mk = (o: Partial<Ctx> = {}): Ctx => ({
     head: 'abc1234567', tree: 'tree1234567', slug: 'lane-1210', changes: [], read: () => '', added: () => [], blob: p => `blob-${p}`, stamp: () => undefined, buildsAdded: [],
-    dryRun: () => ({ ok: true, out: '' }), selftestText: () => 'FooCore selftest', ...o,
+    dryRun: () => ({ ok: true, out: '' }), selftestText: () => 'FooCore selftest', audit: () => ({ status: 0, out: '' }), ...o,
   });
   const ch = (...p: string[]): Change[] => p.map(path => ({ status: 'M', path }));
   // 1 selftest
@@ -349,6 +373,13 @@ async function selfCheck() {
   ok(full.status === 'FAIL' && full.detail[0].includes('selftest-all.ts --timing'), `fold gate refuses deferred: ${full.detail}`);
   ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 0, timing: 'run' }), fullTiming: true })).status === 'PASS', 'fold gate: full stamp passes');
   ok(checkSelftest(mk({ stamp: (k, key) => key === 'tree1234567' ? { pass: 90, fail: 0 } : undefined })).status === 'PASS', 'green stamp passes');
+  // docs/1015 F1: a carried stamp passes lane and fold gates, not the merge to master / a release
+  { const cst = () => ({ pass: 90, fail: 0, timing: 'run', carriedFrom: 'c0ffee12345', rerun: ['tools/a.ts'] });
+    const ln = checkSelftest(mk({ stamp: cst })), fo = checkSelftest(mk({ stamp: cst, fullTiming: true })), ms = checkSelftest(mk({ stamp: cst, fullTiming: true, freshStamp: true }));
+    ok(ln.status === 'PASS' && /carried from c0ffee1234, 1 rerun/.test(ln.detail[0]) && fo.status === 'PASS', `carried stamp: lane + fold gates pass: ${ln.detail} | ${fo.detail}`);
+    ok(ms.status === 'FAIL' && /fresh full run/.test(ms.detail[0]), `carried stamp: master merge refuses: ${ms.detail}`);
+    ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 0, timing: 'run' }), fullTiming: true, freshStamp: true })).status === 'PASS', 'fresh full stamp passes the master merge');
+    ok(freshStampGate(true, 'feature/x-1212', 'master') && freshStampGate(true, 'release/1.2', 'fold/x') && !freshStampGate(true, 'feature/x', 'fold/clouding-1212') && !freshStampGate(false, 'feature/x', 'master') && !freshStampGate(true, 'fold/a', 'abc123'), 'freshStampGate: master base or release branch, full-timing only'); }
   ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 0, pureViolations: 1 }) })).status === 'FAIL', 'pure violation stamp fails');
   // 2 mutation
   ok(isCore('mods/ts3fixes/src/FooCore.cs') && isCore('tools/a.ts') && !isCore('tools/selftest/x/run.ts') && !isCore('mods/ts3fixes/src/Fixes.cs'), 'isCore');
@@ -365,7 +396,8 @@ async function selfCheck() {
   ok(checkMutation(mut({ killed: 3, survived: 1, equivalent: ['m7'] })).status === 'PASS', 'equivalent survivor passes');
   ok(checkMutation(mut({ killed: 3, survived: 0, selfReported: true })).status === 'PASS', 'hand-entered record passes a lane gate');
   { const c = mut({ killed: 3, survived: 0, selfReported: true }); c.fullTiming = true; ok(checkMutation(c).status === 'FAIL' && /run-mutants/.test(checkMutation(c).detail[0]), 'hand-entered record FAILs a --full-timing gate'); c.stamp = (k: string) => k === 'mutation' ? { killed: 3, survived: 0, ran: true } : undefined; ok(checkMutation(c).status === 'PASS', 'a run record passes a --full-timing gate'); }
-  ok(checkMutation(mk({ changes: ch('tools/x.ts'), read: () => 'const MUTANTS = []; --self-check' })).status === 'PASS', 'inline mutants pass');
+  ok(checkMutation(mk({ changes: ch('tools/x.ts'), read: () => 'const MUTANTS = []; --self-check' })).status === 'FAIL', 'a word match on mutants is no record');
+  { const c = mut({ killed: 3, survived: 0 }); c.fullTiming = true; ok(checkMutation(c).status === 'FAIL', 'a record without ran: true FAILs a --full-timing gate'); }
   ok(checkMutation(mk({ changes: ch('docs/a.md') })).status === 'PASS', 'no core = pass');
   // 3 docs
   const good = 'Pre-Mortem: x\nStatic review: y';
@@ -428,7 +460,7 @@ async function selfCheck() {
   ok(checkHousehold(hh('int cap = 5;', 'if (HhExempt(sim)) return;')).status === 'PASS', 'exempt nearby passes');
   ok(checkHousehold(hh('// skip this')).status === 'PASS', 'comment ignored');
   ok(checkHousehold(hh('int x = 1;')).status === 'PASS', 'plain line ok');
-  ok(render(runChecks(mk())).split('\n').length >= 5, 'render rows');
+  ok(render(runChecks(mk())).split('\n').length >= 6, 'render rows');
   // F4 pushed
   ok(checkPushed('b', 'a1', 'a1', 'ls-remote', true, 'x').status === 'PASS', 'pushed tip passes');
   ok(checkPushed('b', 'a1', 'a1', 'ls-remote', false, undefined).status === 'WARN', 'unset merge driver warns');
@@ -443,6 +475,22 @@ async function selfCheck() {
   ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'M' }).status === 'PASS', 'a real 3-way result passes');
   ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'B', result: 'O' }).status === 'PASS' && sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'O', result: 'O' }).status === 'PASS', 'one-sided change or equal sides pass');
   ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }, 'merge\n\nSide: x.cs: theirs reverted upstream\n').status === 'PASS' && sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }, 'Side: x.cs:\n').status === 'WARN', 'Side: line with a reason silences, without one it does not');
+  // test-audit --at gate row (docs/1014 #5): pure mapping, then the real script on a temp repo
+  ok(checkAudit(mk({ audit: () => ({ status: 2, out: 'V save-matrix -: x\nP flake -: y\n' }) })).detail.join() === 'V save-matrix -: x', 'violation FAILs with its V line');
+  ok(checkAudit(mk({ audit: () => ({ status: 0, out: 'P flake -: y\n' }) })).status === 'PASS', 'proposals pass');
+  ok(checkAudit(mk({ audit: () => ({ status: 1, out: 'Error: boom' }) })).status === 'FAIL', 'a crash FAILs');
+  ok(runChecks(mk({ audit: () => ({ status: 2, out: 'V a -: b' }) })).some(r => r.check === 'test-audit' && r.status === 'FAIL'), 'runChecks has the audit row');
+  {
+    const d = mkdtempSync(join(tmpdir(), 'gc-audit-')), g = (...a: string[]) => execFileSync('git', a, { cwd: d, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const w = (p: string) => { mkdirSync(dirname(join(d, p)), { recursive: true }); writeFileSync(join(d, p), 'x\n'); g('add', '-A'); g('commit', '-qm', p); };
+    try {
+      g('init', '-q', '-b', 'master'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 'a'); w('docs/a.md');
+      g('checkout', '-qb', 'save'); w('native/ts3native/savewrite.cpp');
+      const bad = gateAudit(d, 'master', []); ok(bad.status === 2 && /^V save-matrix /m.test(bad.out), `save path without a saveMatrix queue FAILs: ${bad.status} ${bad.out.slice(0, 200)}`);
+      g('checkout', '-q', 'master'); g('checkout', '-qb', 'docs'); w('docs/b.md');
+      const good = gateAudit(d, 'master', []); ok(good.status === 0, `no save path PASSes: ${good.status} ${good.out.slice(0, 200)}`);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
   console.log('gate-check self-check ok');
 }
 
@@ -464,6 +512,7 @@ async function main() {
   const base = v.base ?? 'master';
   const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
   c.fullTiming = !!v['full-timing'] || needsFullTiming(v.branch);
+  c.freshStamp = freshStampGate(c.fullTiming, v.branch, base);
   const t0 = Date.now(), qs = c.queuesToRun!(), wt = worktreeOf(root, v.branch);
   // the dry-runs read the worktree, not the commit: an edit there means a FAIL or PASS for other content than the stamp names
   const dirty = () => wt ? git(wt, 'status', '--porcelain', '--untracked-files=no', '--', 'tools', 'mods', 'docs/data').split('\n').filter(Boolean) : [];

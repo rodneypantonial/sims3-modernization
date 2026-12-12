@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return ctx.queues.flatMap(q => [...versionFindings(","return [].flatMap((q: any) => [...versionFindings("]
 
 const jobsOf = (q: any): any[] => (Array.isArray(q) ? q : Array.isArray(q?.jobs) ? q.jobs : []);
 const plain = (re: string) => re.replace(/\\\./g, '.').replace(/\[\.\]/g, '.'); // `\.` and `[.]` both spell a dot (repin.ts writes both forms)

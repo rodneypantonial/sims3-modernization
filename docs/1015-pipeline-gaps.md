@@ -55,7 +55,7 @@ parallel work, handoff loss. Files read (by targeted search, not line by line): 
 | # | Shape | Gap | Evidence | Fix | Effort |
 |---|---|---|---|---|---|
 | N0 | false green | **A stamp can cover content that was never tested.** The tree is hashed once, after all checks ran (`selftest-all.ts:724-729`); there is no hash at the start. A file edited or committed during the 17 min run, after its check ran, gets a PASS stamp. | [verified] no start hash on master; the parked `selftest-scope` branch has this guard for cache entries only | Hash at start and end; different = no stamp, print the changed files. F1 includes it. | 20 min |
-| N1 | void-by-touch | Untracked files count in the stamp tree ("index + untracked", `selftest-all.ts:722`). A log or scratch file left in the worktree gives a stamp for a tree that is never committed, so the gate says "no stamp". | [inferred] from the comment; not reproduced | Stamp the tree of tracked + staged files only, list ignored untracked files in the stamp | 20 min |
+| N1 | void-by-touch | Untracked files count in the stamp tree ("index + untracked", `selftest-all.ts:722`). A log or scratch file left in the worktree gives a stamp for a tree that is never committed, so the gate says "no stamp". | [verified] 12-12: `workTree` ran `git add -A` on a temp index, so any untracked file that is not ignored (`.claude/*.log` is not) entered the tree; fixed in F1 (fixture in `selftest-lock.ts --self-check`) | Stamp the tree of tracked + staged files only, list ignored untracked files in the stamp | 20 min |
 | N2 | local-only | Right now: `merge/integration-1212` +1, `merge/harness-1212` +3, `bugfix/selftest-timing-reclass-1212` +7, `feature/clouded-recloud-trigger-1211` +6, `merge/v034-1211` +6, `feature/clouded-houseboat-live-1211` +3, `merge/1208z-1211` +111 and two more have local commits not on dev; `bugfix/clouded-careers-park-1210` (905 ahead of master) and two import branches are not on dev at all. | [verified] against last fetched refs | F4; one push sweep now | 10 min sweep |
 | N3 | local-only | Gate evidence lives only in `<main>/probe-out` (selftest stamps, mutation records, gate json; `gate-check.ts:219`), untracked and per machine. The Lenovo or a new clone cannot see that a branch was gated; a probe-out cleanup voids every gate. | [verified] | gate-check pass appends one line to a tracked `docs/data/gates.jsonl` (tree, branch, stamp digest), `merge=union` | 45 min |
 | N4 | local-only | No `refs/remotes/dev/master` exists locally (`git rev-parse dev/master` fails); master is pushed without a fetch. Any tool or agent that compares with `dev/master` errors or uses a stale ref. | [verified]; ls-remote shows dev master = local master today | `agent-merge.cjs finish` fetches `dev master` after its push check | 10 min |
@@ -129,7 +129,64 @@ Stays judgment: how large a fold one agent takes (2), and real conflicts in code
   whether the unpushed branches in N2 are behind a newer remote (no fetch was done), N1 (not reproduced).
 - No tool was run except read-only git commands, `cleanup.ts gate`, `registry.ts reserve doc`, and one `ls-remote`.
 
-## 8. Built on `feature/pipeline-guards-1212` (2026-12-12)
+## 8. F1 built (2026-12-12, branch `feature/stamp-carry-1212`, harness tooling only, no game run)
+
+What was built (gaps 1, 14, N0, N1):
+
+- **N0** [verified]: `selftest-all.ts` hashes the stamp tree at the start and again when it writes the tree stamp
+  (`selftest-lock.ts treeMoved`). A different tree = no tree stamp and the line `selftest stamp VOID: tree changed mid-run
+  (<start> -> <end>, N files: ...)`. Measured once: a docs line appended 3 s into a 17 s run gave the VOID line, no stamp.
+- **N1** [verified]: `workTree` copies the real index and runs `git add -u` (tracked + staged files with their working-copy
+  content). Untracked files no longer change the tree; the tree stamp lists them (`untracked`, first 50). An untracked new test
+  file is therefore not covered by the stamp until it is committed (the stamp then misses, never a false green).
+- **F1 carry**: `node tools/selftest-all.ts --carry [--timing]`.
+  - Base: the nearest of the last 400 commits of HEAD whose commit tree has a tree stamp that is green, not partial, has TIMING
+    run when this run runs TIMING (`carryable`), and is at most 2 carries deep (`CARRY_DEPTH` 3: the third carry in a row is
+    the last; after it a fresh full run).
+  - Diff: `git diff --name-only <base tree> <start tree>`, so uncommitted edits count.
+  - Refused (exit 2, nothing ran) when the diff touches `selftest-all.ts`, `selftest-lock.ts`, `harness/gate-check.ts`,
+    `selftest-pure.txt` or `selftest-cache.ts` (`CARRY_MACHINERY`), when no base exists, or with `--changed` / `--failed` / `--only`.
+  - Rerun set (`carrySelect`): the `--changed` selection (`selectChanged`, core set included) plus every check whose inputs
+    reach a changed path, inputs from the import-graph planner of the parked `bugfix/selftest-scope-1212` (`selftest-cache.ts
+    planInputs`, copied with one change: inputs are listed for never-cache checks too). A check whose inputs cannot be listed (bare
+    or computed import, an import that does not resolve, a path on disk but not in git) always reruns; clock, machine-state and
+    known-flaky checks carry when none of their inputs changed. This is stronger than the plain `--changed` selection §4 named:
+    a check that reads `docs/` as a bare name reruns on any docs change (the §6 `docs/handoff` risk).
+  - Stamp: `mode: carried`, `carriedFrom` (base commit), `carriedTree`, `carryDepth`, `carried` (count), `rerun` (list),
+    `changedFiles`; `pass` = fresh PASS + carried checks; `partial` false (true only with `--ci`). On a lane run TIMING stays
+    deferred for the carried checks too (a deferred base never ran them).
+- **gate-check** accepts a carried stamp on lane gates and on `--full-timing` gates against a fold head (`--base <fold>`).
+  It refuses it (`freshStampGate`) for a `--full-timing` gate whose base is master/main (the merge to master) and on
+  master/main/release/* branches: §4 says a release head needs a fresh stamp, and the merge to master is the last step before a
+  release cut, so it keeps requiring a full `--timing` run. A fold branch gated against master is the merge to master.
+
+Measured once (12-12) [verified]: a one-line docs edit on top of a stamped tree (fixture base stamp, the master stamp copied and deleted after): `--carry` reran 260 of 610 scripts (192 PASS, 5 SKIP, 35 TIMING deferred), carried 298, 120 s against about 17 min for a full run; the stamp had `carriedFrom`, `carryDepth 1`, `pass 490`, `partial false`. Many checks name `docs` as a bare top-level dir, so a docs change still reruns about 40%. Mutants: selftest-lock.ts 18 killed (6 new), gate-check.ts 4 killed (2 new), selftest-all.ts 4 killed, 0 survived; selftest-cache.ts keeps its inline MUTANTS.
+
+Use: after a docs-only or handoff commit on a stamped tree, or a lane on a stamped fold head, run `--carry` instead of the
+full run. The full run stays the rule for the merge to master.
+
+### Static review (F1)
+
+- Diff read against §4 F1, §6 and the brief: start and end hash (N0), tracked+staged tree (N1), nearest green ancestor with the
+  same or stronger timing mode, rerun by import graph + `--changed`, carried stamp marked, machinery refusal, gate-check rules.
+- `workTree` also feeds `treeStamp` (queue.ts timing preflight); both now use the same tree, so the preflight reads the same stamp
+  gate-check reads.
+- The commit-keyed stamp (`writeStamp`, read by `--failed`) gains `mode: carried` and `carriedFrom`; it is never a gate input.
+- Not changed: `--changed` / `--failed` / `--only` runs (still partial), the TIMING deferral rule, queue.ts.
+
+### Pre-mortem (F1)
+
+- **A check reads a changed file the planner does not see** (a path built at run time, a file read by a spawned non-node tool).
+  Guards: unlistable inputs rerun, a bare top-level name (`docs`, `mods`) is an input of the whole dir, depth 3, a fresh full
+  run for the merge to master. [inferred] that this covers the 12-12 checks: docs/51 I-1015-1.
+- **A machine-state check carried across a machine change** (new Node, new csc): the base stamp ran on this machine within the
+  last 400 commits; a toolchain change is not in the diff. The merge-to-master full run catches it.
+- **A stamp file name collision**: tree stamps and commit stamps share `probe-out/selftest/`; `findCarryBase` reads only tree
+  names from `git log --format=%T`, `lastFailed` reads only stamps with a worktree field.
+- **N1 hides a new untracked test**: the stamp is for the tracked tree; the gate looks up the committed tree, so an uncommitted
+  file means no stamp, never a green one.
+
+## 9. Built on `feature/pipeline-guards-1212` (2026-12-12)
 
 | Fix | Where | Switch / default | Tests |
 |---|---|---|---|

@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { agentOpsFrom, reachProblems } from '../reach-check.ts';
 import { loadHistory, reproIds, type HRow } from './history.ts';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return check(ctx, loadHistory(ctx.repo), warns);","return [];"]
 
 export const LAST = 3, HOLLOW_OF_LAST = 2; // docs/1011 §3.1 threshold: 2 of the last 3 rows
 const bad = (r: HRow) => r.kind === 'HOLLOW' || r.kind === 'N/A' || !!r.unreached;
@@ -58,6 +59,16 @@ export function audit(ctx: AuditCtx): Finding[] {
   return check(ctx, loadHistory(ctx.repo), warns);
 }
 
+// run-mutants markers (gate-check.ts --run-mutants; same set as MUTANTS below)
+// mutant: ["threshold 1","HOLLOW_OF_LAST = 2","HOLLOW_OF_LAST = 1"]
+// mutant: ["whole history, not the last 3","mine.slice(-LAST)","mine"]
+// mutant: ["N/A not counted","r.kind === 'HOLLOW' || r.kind === 'N/A' || !!r.unreached","r.kind === 'HOLLOW' || !!r.unreached"]
+// mutant: ["unreached not counted","r.kind === 'N/A' || !!r.unreached","r.kind === 'N/A'"]
+// mutant: ["repro-less job takes repro rows","r.job === j.id && !r.repros.length","r.job === j.id"]
+// mutant: ["unproven always printed","if (order.every((id, i) => id === jobs[i].id)) continue;",""]
+// mutant: ["unproven never printed","if (!unproven.length) continue;","continue;"]
+// mutant: ["reach WARNs dropped","const w = warns(s.id), wTxt = w.length ? `; reach-check: ${w.join('; ')}` : '';","const wTxt = '';"]
+// mutant: ["gate moment audited","if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];",""]
 // ---- self-check (PURE: fixtures only)
 const R = (o: Partial<HRow>): HRow => ({ src: 'jsonl', queue: 'q0', job: 'a', repros: ['r1'], kind: 'PASS', minutes: 10, end: '2026-12-01T00:00', ...o });
 const C = (jobs: any[], moment: AuditCtx['moment'] = 'write'): AuditCtx => ({ moment, queues: [{ name: 'q-1212', path: 'tools/harness/queues/q-1212.json', json: { jobs } }], repo: '.', base: 'master' });

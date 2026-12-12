@@ -5,6 +5,7 @@
 //   node tools/harness/test-audit.ts --at write <queue.json> [...]          queue.ts --dry-run calls it
 //   node tools/harness/test-audit.ts --at start <queue.json|script> [...]   chain.ts start calls it (absolute queue paths, chain order)
 //   node tools/harness/test-audit.ts --at register <build set>              builds.ts add calls it: not-started queues on that set's lineage
+//   node tools/harness/test-audit.ts --at gate [--repo <worktree>] [<queue.json> ...]  gate-check.ts calls it: gate-moment rules only (25, 59)
 //   node tools/harness/test-audit.ts --list | --self-check [--mutants]
 //   common: [--json] [--budget-min N] [--cutoff HH:MM] [--base <ref, default master>] [--repo <dir, default this tree>]
 // Rules are plugins: every tools/harness/audit/*.ts module that exports audit(ctx: AuditCtx): Finding[] (audit/types.ts), loaded
@@ -15,13 +16,17 @@
 // mutant: ["queue waiver waives the chain", "f.queue === 'chain' ? 'chain:' : ''", "''"]
 // mutant: ["waiver needs no reason", "typeof w[pre + f.rule] === 'string'", "w[pre + f.rule] !== undefined"]
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { AuditCtx, AuditQueue, Finding, Moment } from './audit/types.ts';
 
+// mutant: ["gate runs every plugin","if (ctx.moment === 'gate') ps = ps.filter(","if (false) ps = ps.filter("]
+// mutant: ["gate needs a queue","(!positionals.length && m !== 'gate')","!positionals.length"]
+// mutant: ["wiring skipped","  await wiring();",""]
+// mutant: ["plugin failure not reported","catch (e) { out.push({ rule: 'plugin'","catch (e) { void ({ rule: 'plugin'"]
 const HERE = import.meta.dirname, AUDIT = join(HERE, 'audit');
 // run logs and results live in the main checkout's probe-out / docs; a worktree also counts its own
 export const runRoots = (repo: string): string[] => { let main = repo; try { main = dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* not a git tree */ } return [...new Set([resolve(repo), resolve(main)])]; };
@@ -52,6 +57,7 @@ export const exitOf = (fs: Finding[], m: Moment) => fs.some(f => f.kind === 'vio
 
 export async function run(ctx: AuditCtx, ps?: Plugin[]): Promise<Finding[]> {
   ps ??= await plugins();
+  if (ctx.moment === 'gate') ps = ps.filter(p => (p.rules ?? []).some(r => r.moments.includes('gate'))); // gate-check.ts calls --at gate (docs/1014 #5)
   if (!ctx.started) { const { started } = await import('./repin.ts'), roots = runRoots(ctx.repo); ctx = { ...ctx, started: (n: string) => !!started(n, roots) }; }
   const out: Finding[] = [];
   for (const p of ps) {
@@ -122,6 +128,16 @@ async function selfCheck(mutants: boolean) {
       assert.deepEqual(pins.check(ctx('write', two), E()).filter(f => f.rule === 'fix-missing'), [], 'in one of the pinned builds (fixes package) is enough');
       const pinned = { ...q, json: { ...q.json, jobs: [{ ...q.json.jobs[0], pinReason: 'baseline' }] } };
       assert.deepEqual(pins.check(ctx('write', pinned), E()).filter(f => f.rule === 'fix-missing'), [], 'pinReason: a deliberate old build'); }],
+    ['7 folder pins (EA / release-verify queues) resolve by sha256 (docs/1014 #7)', () => {
+      const folder = (p: string) => p === 'game-copy/earc-x/ts3native.asi' ? 'ts3native.asi.s1' : p === 'game-copy/earc-x/ts3fixes.package' ? 'ts3fixes.package.s2' : p.includes('/nope/') ? null : undefined;
+      const ea = Q('earc-verify', { rewind: 'auto', jobs: [J('a', { asi: 'game-copy/earc-x/ts3native.asi', fixesPackage: 'game-copy/earc-x/ts3fixes.package', logRequire: { '^ts3native 0.36.2-s2 ': 1 } })] });
+      const got = ids(pins.check(ctx('write', ea), E({ folder })));
+      assert.deepEqual(got, ['v:stale-version', 'v:superseded']);
+      assert.deepEqual(ids(pins.check(ctx('write', ea), E())), [], 'without the resolver folder pins are invisible (the 12-12 hole)');
+      const one = (asi: string) => Q('rel-verify', { rewind: 'auto', jobs: [J('a', { asi, fixesPackage: undefined, logRequire: {} })] });
+      assert.deepEqual(ids(pins.check(ctx('write', one('game-copy/nope/ts3native.asi')), E({ folder }))), ['v:unregistered-pin']);
+      assert.deepEqual(pins.check(ctx('write', one('game-copy/gone/ts3native.asi')), E({ folder })), [], 'file not on this machine: no finding');
+      assert.deepEqual(pins.check(ctx('write', one('game-copy/atlas-x/atlas.asi')), E({ folder: () => null })), [], 'not a ts3 build file: not a pin'); }],
     ['promotion: a violation before PROMOTE_AT prints as a proposal; unregistered-pin never waits', () => {
       const early = E({ now: new Date('2026-12-12T00:00:00Z') });
       assert.deepEqual(ids(pins.check(ctx('write', Q('q', { rewind: 'auto', jobs: [J('a', { logRequire: { '^ts3native 0.36.1-s1 ': 1 } })] })), early)), ['p:stale-version']);
@@ -185,11 +201,65 @@ async function selfCheck(mutants: boolean) {
       assert.equal(env.setTag('ts3fixes.package.s2-arrive'), 's2-arrive'); assert.equal(env.setTag('ts3agent.lane-1212'), 'lane-1212'); }],
   ];
   for (const [n, f] of fixtures) { try { f(); } catch (e) { console.error(`FAIL ${n}: ${String(e).slice(0, 400)}`); process.exit(1); } }
+  await wiring();
+  assert.equal(wired, 1, 'wiring() ran exactly once');
+  const usage = (...a: string[]) => String(spawnSync(process.execPath, [import.meta.filename, ...a], { encoding: 'utf8', windowsHide: true, timeout: 120000 }).stderr).includes('usage:');
+  assert.ok(usage('--at', 'write'), 'write without a queue is a usage error');
+  assert.ok(!usage('--at', 'gate'), 'gate needs no queue (gate-check.ts calls it bare)');
   // a plugin that throws reports itself instead of stopping the audit
   const bad = await run(ctx('write'), [{ file: 'bad.ts', audit: () => { throw new Error('boom'); } }]);
   assert.equal(bad[0].rule, 'plugin');
   console.log(`test-audit self-check ok (${fixtures.length} fixtures)`);
   if (mutants) await runMutants();
+}
+
+// docs/1014 #9: every plugin's audit() runs on a real temp repo (git, builds.json, repros.json, run rows, selftest stamps) and
+// must give a finding, so a dead or stubbed audit() fails here; each plugin carries an "audit() dead" run-mutants marker.
+let wired = 0;
+async function wiring() {
+  const { mkdtempSync, mkdirSync } = await import('node:fs'), { tmpdir } = await import('node:os');
+  const d = mkdtempSync(join(tmpdir(), 'ta-wire-'));
+  const g = (...a: string[]) => execFileSync('git', a, { cwd: d, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const w = (p: string, t: string) => { mkdirSync(dirname(join(d, p)), { recursive: true }); writeFileSync(join(d, p), t); };
+  try {
+    g('init', '-q', '-b', 'master'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 'a'); g('config', 'core.autocrlf', 'false');
+    w('game-copy/reg/ts3native.asi', 'registered-bytes'); w('game-copy/unreg/ts3native.asi', 'other-bytes');
+    const sha = (await import('node:crypto')).createHash('sha256').update('registered-bytes').digest('hex');
+    w('docs/data/builds.json', JSON.stringify({ builds: [{ name: 'ts3native.asi.s1', version: '0.1-s1', created: '2026-12-01', sha256: sha }] }));
+    w('tools/harness/repros.json', JSON.stringify([{ id: 'rw', steps: [{ cmd: 'reflect_call', until: { cmd: 'list_sims', maxS: 30 } }] }]));
+    w('tools/x.ts', '0\n'); g('add', '-A'); g('commit', '-qm', 'base'); const c1 = g('rev-parse', 'HEAD');
+    g('checkout', '-qb', 'lane'); w('native/ts3native/savewrite.cpp', '//\n'); g('add', '-A'); g('commit', '-qm', 'save'); const c2 = g('rev-parse', 'HEAD');
+    // untracked run data: two never-launched-long N/A rows of repro rh (40), tools/x.ts FAIL then PASS with the file unchanged (59)
+    w('probe-out/queue/h.jsonl', [1, 2].map(i => JSON.stringify({ queue: 'h', job: 'h', run: { repro: 'rh' }, na: true, minutes: 5, end: `2026-12-0${i}T00:00` })).join('\n'));
+    w(`probe-out/selftest/${c1}.json`, JSON.stringify({ sha: c1, branch: 'lane', at: '1', mode: 'full', failed: ['FAIL tools/x.ts'] }));
+    w(`probe-out/selftest/${c2}.json`, JSON.stringify({ sha: c2, branch: 'lane', at: '2', mode: 'full', failed: [] }));
+    const Q = (json: any, name = 'wq'): AuditQueue => ({ name, path: join(d, `${name}.json`), json });
+    const C = (moment: Moment, ...queues: AuditQueue[]): AuditCtx => ({ moment, queues, repo: d, base: 'master' });
+    const cases: Record<string, AuditCtx> = {
+      'history.ts': C('write', Q({ jobs: [{ id: 'a', timeoutMin: 60 }, { id: 'b', timeoutMin: 10 }] }, 'w-rerun')), // 38 rerun order
+      'hollow.ts': C('write', Q({ jobs: [{ id: 'h', run: { repro: 'rh' } }] })),                                 // 40 hollow-risk
+      'lint-flake.ts': C('gate'),                                                                                 // 59 flake
+      'lint-machine.ts': C('start', Q({ jobs: [{ id: 't', run: { profile: { minutes: 10 } } }] })),              // 69, TS3_AUDIT_PROCS
+      'lint-repro.ts': C('write', Q({ jobs: [{ id: 'r', run: { repro: 'rw' } }] })),                             // 21
+      'lint-save.ts': C('gate'),                                                                                  // 25 save matrix
+      'lint-timing.ts': C('write', Q({ jobs: [{ id: 'p', run: { profile: { minutes: 5, ab: 'a' } } }] })),       // 19
+      'pins.ts': C('write', Q({ rewind: 'auto', jobs: [{ id: 'p', asi: 'game-copy/ts3native.asi.nope' }] })),    // 6
+      'proposals.ts': C('write', Q({ jobs: [{ id: 'a', sweepRewind: true }, { id: 'b', sweepRewind: true }] })), // 30
+      'queue-lint.ts': C('write', Q({ jobs: [{ id: 'q' }] })),                                                   // 9
+      'regex-freshness.ts': C('write', Q({ jobs: [{ id: 'x', logRequire: { '^foo \\d+': 1 } }] })),             // 4
+    };
+    process.env.TS3_AUDIT_PROCS = JSON.stringify([{ pid: 1, name: 'cl.exe', cmd: 'cl.exe /c x.cpp' }]);
+    const ps = await plugins();
+    assert.deepEqual(ps.map(p => p.file).sort(), Object.keys(cases).sort(), 'one wiring case per plugin');
+    const pin = (asi: string) => JSON.stringify(ps.find(p => p.file === 'pins.ts')!.audit(C('write', Q({ rewind: 'auto', jobs: [{ id: 'p', asi }] }))));
+    wired++;
+    assert.ok(!pin('game-copy/reg/ts3native.asi').includes('unregistered-pin'), 'folder pin with a registered sha256 resolves');
+    assert.ok(pin('game-copy/unreg/ts3native.asi').includes('unregistered-pin'), 'folder pin with an unknown sha256 is unregistered');
+    for (const p of ps) assert.ok(p.audit(cases[p.file]).length > 0, `${p.file}: audit() gave no finding on the wiring repo (dead wiring)`);
+    // gate moment (gate-check.ts, docs/1014 #5): only the gate rules run; savewrite.cpp without a saveMatrix queue is a violation
+    const gate = await run(C('gate', Q({ jobs: [{ id: 'q' }] })), ps); // the queue would give rule 9 at write
+    assert.deepEqual([...new Set(gate.map(f => f.rule))].sort(), ['flake', 'save-matrix']); assert.equal(exitOf(gate, 'gate'), 2);
+  } finally { delete process.env.TS3_AUDIT_PROCS; rmSync(d, { recursive: true, force: true }); }
 }
 
 // real mutants: edit a copy of a rule module, rerun this self-check on it, the copy must fail (docs/1011 §3.1)
@@ -239,7 +309,7 @@ if (import.meta.main) {
   else if (values.list) { for (const p of await plugins()) for (const r of p.rules ?? []) console.log(`${String(r.n).padStart(3)} ${r.id.padEnd(18)} ${r.moments.padEnd(22)} ${p.file.padEnd(16)} ${r.source}`); }
   else {
     const m = values.at as Moment, repo = resolve(values.repo ?? join(HERE, '..', '..'));
-    if (!['write', 'start', 'register', 'gate'].includes(m) || !positionals.length) { console.error('usage: test-audit.ts --at write|start <queue.json|script> ... | --at register <build set> | --list | --self-check [--mutants]'); process.exit(2); }
+    if (!['write', 'start', 'register', 'gate'].includes(m) || (!positionals.length && m !== 'gate')) { console.error('usage: test-audit.ts --at write|start <queue.json|script> ... | --at gate [<queue.json> ...] | --at register <build set> | --list | --self-check [--mutants]'); process.exit(2); }
     if (values['budget-min']) process.env.TS3_AUDIT_BUDGET_MIN = values['budget-min'];
     if (values.cutoff) process.env.TS3_AUDIT_CUTOFF = values.cutoff;
     let queues: AuditQueue[];

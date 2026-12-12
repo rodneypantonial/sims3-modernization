@@ -7,6 +7,7 @@ import { coldLoads, grouped, iniValues, planJobs } from '../snapshot-worlds.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","export const audit = (ctx: AuditCtx) => check(ctx, envFor(ctx), p =>","export const audit = (ctx: AuditCtx) => [] || check(ctx, envFor(ctx), p =>"]
 import { type Env, envFor, jobsOf, pinsOf, reproIds } from './env.ts';
 // self-check: node tools/harness/test-audit.ts --self-check covers this module
 // mutant: ["fold min save ignored", "saves >= MIN_SAVE) P('fold'", "saves >= -1e9) P('fold'"]
