@@ -346,7 +346,7 @@ const MUTS: [string, string, string, string, string][] = [
   ['VEN', 'CloudedReentryCore.cs', 'ep hand: during a save', 'return live && jobFree && !saving && nowUs >= dueUs; }', 'return live && jobFree && nowUs >= dueUs; }'],
   ['VEN', 'CloudedReentryCore.cs', 'ep hand: retry gap ignored', 'return live && jobFree && !saving && nowUs >= dueUs; }', 'return live && jobFree && !saving; }'],
   ['VEN', 'CloudedReentryCore.cs', 'ep hand: due off by one', 'return live && jobFree && !saving && nowUs >= dueUs; }', 'return live && jobFree && !saving && nowUs > dueUs; }'],
-  ['VEN', 'CloudedReentryCore.cs', 'ep after: no wait on our op', 'if (busy && ours) return 3;', 'if (false) return 3;'],
+  ['VEN', 'CloudedReentryCore.cs', 'ep after: no wait on our op', '{\r\n            if (busy && ours) return 3;', '{\r\n            if (false) return 3;'],
   ['VEN', 'CloudedReentryCore.cs', 'ep after: lot state ignored', 'if (lotOut) return 0;', 'if (false) return 0;'],
   ['VEN', 'CloudedReentryCore.cs', 'ep after: lost answer loops', 'if (busy) return lostOnce ? 1 : 2;', 'if (busy) return 2;'],
   ['VEN', 'CloudedReentryCore.cs', 'ep after: lost answer dropped', 'if (busy) return lostOnce ? 1 : 2;', 'if (busy) return 1;'],
