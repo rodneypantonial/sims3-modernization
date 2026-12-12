@@ -6,6 +6,8 @@
 //   node tools/builds.ts add <file> --kind apex --name apex.<tag>|ts3wrap.<tag> [--version v] [--commit c] [--note ...]
 //        an Apex Radiance fork build (ApexRadiance.asi or ts3wrap.exe): sha only; version from --version or the binary's "Apex Radiance X.Y.Z"
 //   node tools/builds.ts check <file> --expect <name>                            exit 1 when the file is not that build
+//   add of a set build (ts3native.asi/ini, ts3fixes, ts3agent .<set>) stamps a lineage: --lineage <l>, else the set's own (or its base
+//        set's) lineage, else lineageOf(set); none derivable = refused, so auto-repin and rule 7 always have data (docs/1014 #6)
 //   node tools/builds.ts register <set> --lineage <l> [--no-repin]               stamp lineage on the set's entries, then repin.ts --auto <set>:
 //        every not-started queue (and a running chain's remaining jobs) on an older set of that lineage moves to <set> (docs/1010)
 //   node tools/builds.ts --self-check
@@ -20,6 +22,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 // mutant: ["lineage not stamped", "b.lineage = lin; }", "}"]
 // mutant: ["lineage change not noted", "b.lineage && b.lineage !== lin", "false"]
 // mutant: ["register stamps all sets", "const mine = setEntries(db as any, set)", "const mine = (db as any[])"]
+// mutant: ["rc not integration", "return 'integration';", "return undefined;"]
+// mutant: ["earc mixed with retail", "return 'integration-ea';", "return 'integration';"]
+// mutant: ["date suffix kept", "*\\d*$/i.exec(set)?.[1]", "*\\d*$/i.exec(set)?.[0]"]
+// mutant: ["set lineage not inherited", "const own = db.find(b => b.lineage &&", "const own = db.find(b => false &&"]
+// mutant: ["explicit lineage ignored", "if (explicit) return explicit;", ""]
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -121,6 +128,20 @@ export function logVersionCheck(log: string, want?: string): string {
   return v === want ? '' : `ts3native.log first line says ${v ? `ts3native ${v}` : 'no version'}, expected ${want ?? '?'} (the game did not load the expected asi)`;
 }
 
+// lineage of a set tag that register never named (docs/1014 #6): master / rc / rel / mNNNN sets = integration, earc (EA 1.69 packages share
+// the ts3fixes.package. prefix with retail) = integration-ea, a lane set = its tag without the mmdd suffix (clouded-cost-1208z = clouded-cost)
+export function lineageOf(set: string): string | undefined {
+  if (/^(?:master|rc|rel)(?:[-\d]|$)|^m\d{4}/.test(set)) return 'integration';
+  if (/^earc(?:[-\d]|$)|^eam\d{4}/.test(set)) return 'integration-ea';
+  return /^([a-z][\w.+]*?(?:-[a-z][\w.+]*?)*)-?\d{4}[a-z]*\d*$/i.exec(set)?.[1];
+}
+// add: explicit --lineage, else an entry of the same set (or of its base set, for <set>-<variant>), else lineageOf
+export function lineageFor(db: { name: string; lineage?: string }[], set: string, setOf: (n: string) => string | undefined, explicit?: string): string | undefined {
+  if (explicit) return explicit;
+  const own = db.find(b => b.lineage && (setOf(b.name) === set || set.startsWith(`${setOf(b.name)}-`)));
+  return own?.lineage ?? lineageOf(set);
+}
+
 // ---- CLI
 // register: lineage on the set's entries (exact tag + ts3fixes tuning variants <set>-*, repin.ts setEntries); a set is superseded by a newer one of its lineage
 export async function stampLineage(db: Build[], set: string, lin: string): Promise<{ names: string[]; notes: string[] }> {
@@ -198,6 +219,19 @@ if (process.argv[1]?.endsWith('builds.ts')) {
       assert.deepEqual(ldb.map(b => b.lineage ?? '-'), ['integration', 'integration', 'integration', '-', '-']);
       assert.deepEqual((await stampLineage(ldb, 'nope', 'x')).names, []);
     }
+    { // add derives or inherits a lineage (docs/1014 #6)
+      assert.deepEqual(['rc-v034-1211c', 'rc-final-1211', 'master-1116b', 'm1212c', 'rel033', 'm1203dm1', 'eam1203sg', 'earc-v034-1211b', 'earc-fire1211', 'clouded-cost-1208z', 'clouded-integ-1205b2', 'recloud-rc1l-1205', 'clouded-rhquery-off-1205', '0311', 'lane'].map(lineageOf),
+        ['integration', 'integration', 'integration', 'integration', 'integration', 'integration', 'integration-ea', 'integration-ea', 'integration-ea', 'clouded-cost', 'clouded-integ', 'recloud-rc1l', 'clouded-rhquery-off', undefined, undefined]);
+      const { setOf, superseded } = await import('./harness/repin.ts');
+      assert.ok(superseded(db as any, 'rc-final-1211').includes('rc-v034-1210'), 'auto-repin has real data: rc-final-1211 supersedes rc-v034-1210');
+      const ldb = [{ name: 'ts3native.asi.weird', lineage: 'mine' }];
+      assert.equal(lineageFor(ldb, 'weird', setOf), 'mine', 'a set registered before keeps its lineage');
+      assert.equal(lineageFor(ldb, 'weird-arrive', setOf), 'mine', 'a fixes variant inherits its base set');
+      assert.equal(lineageFor(ldb, 'odd', setOf), undefined, 'nothing to derive: add refuses');
+      assert.equal(lineageFor(ldb, 'weird', setOf, 'x'), 'x', 'explicit wins');
+      const cur = db.filter(b => setOf(b.name) && (b.created ?? '') >= '2026-11-28');
+      assert.ok(cur.length && cur.every(b => (b as any).lineage), `every current set build has a lineage (${cur.filter(b => !(b as any).lineage).map(b => b.name).slice(0, 3).join(', ')})`);
+    }
     console.log(`builds self-check ok (${db.length} DB entries)`);
     process.exit(0);
   }
@@ -233,6 +267,11 @@ if (process.argv[1]?.endsWith('builds.ts')) {
         entry = { name, kind: 'asi', sha256: sha256(buf), version, ...(commit && { commit }), created, ...(note && { note }) };
       }
     }
+    { const { setOf } = await import('./harness/repin.ts'), set = setOf(name);
+      if (set) { const lin = lineageFor(db, set, setOf, opt('lineage'));
+        if (!lin) { console.error(`add: no lineage for set ${set}: pass --lineage <integration | lane name> (docs/1010; auto-repin needs it)`); process.exit(2); }
+        if (!/^[\w.+-]+$/.test(lin)) { console.error('add: --lineage <letters, digits, . _ + ->'); process.exit(2); }
+        (entry as Build & { lineage?: string }).lineage = lin; } }
     const same = db.filter(b => b.sha256 === entry.sha256).map(b => b.name);
     if (same.length) console.log(`note: same file as ${same.join(', ')}`);
     db.push(entry); saveDb(db);
