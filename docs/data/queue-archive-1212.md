@@ -77,12 +77,12 @@ Counts: {"B":45,"C":6,"A":26,"EA":52,"D":42,"L":10}. "Replaced" compares repro i
 | ea-pins-keep-1211-1208z | B | archive/ | 0/6 | replaced by ea-pins-keep-1211-1208zf, ea-identity-keep-1211-1208zf, clouded-sweep-a-1208zf, pin present |
 | far-career-step-1210 | B | archive/ | 0/1 | replaced by far-career-step-1210-1208zf, pin present |
 | household-wishes-1210 | B | archive/ | 0/1 | replaced by household-wishes-1210-1208zf, pin present |
-| clouded-1208v-rerun1-1210-1208x3 | C | - | 0/11 | stays in the folder, needs repair |
-| clouded-smoke-ea-half-1208zf | C | - | 0/12 | stays in the folder, needs repair |
-| clouded-sweep-a-1208zf | C | - | 0/7 | stays in the folder, needs repair |
-| ea-identity-keep-1211-1208zf | C | - | 0/4 | stays in the folder, needs repair |
-| ea-pins-keep-1211-1208zf | C | - | 0/6 | stays in the folder, needs repair |
-| fold-smoke-1211 | C | - | 2/4 | stays in the folder, needs repair |
+| clouded-1208v-rerun1-1210-1208x3 | C | - | 0/11 | stays in the folder, repaired 2026-12-12 |
+| clouded-smoke-ea-half-1208zf | C | - | 0/12 | stays in the folder, repaired 2026-12-12 |
+| clouded-sweep-a-1208zf | C | - | 0/7 | stays in the folder, repaired 2026-12-12 |
+| ea-identity-keep-1211-1208zf | C | - | 0/4 | stays in the folder, repaired 2026-12-12 |
+| ea-pins-keep-1211-1208zf | C | - | 0/6 | stays in the folder, repaired 2026-12-12 |
+| fold-smoke-1211 | C | - | 2/4 | stays in the folder, repaired 2026-12-12 |
 | clouded-far-gate-1208y | D | archive/ | 0/3 | old build, pin present; 1/3 jobs without a live newer queue |
 | clouded-far-gate-fst1211 | D | archive/ | 0/4 | old build, pin present; 2/4 jobs without a live newer queue |
 | clouded-frozen-pageout-1210-1208w | D | archive/ | 0/4 | old build, pin present; 3/4 jobs without a live newer queue |

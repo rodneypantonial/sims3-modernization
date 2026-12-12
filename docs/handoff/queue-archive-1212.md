@@ -1,16 +1,21 @@
 # Handoff: queue archive (bugfix/queue-archive-1212, from b8a48ca05)
 
-WIP, NOT ready to merge. Decisions of 2026-12-12: superseded EA sets and replaced Steam queues to queues/archive/, the 1211 EA sets to queues/lenovo/, old builds without a replacement as class D with their open repros listed.
+Decisions of 2026-12-12: superseded EA sets and replaced Steam queues to queues/archive/, the 1211 EA sets to queues/lenovo/, old builds without a replacement as class D with their open repros listed.
 
-Done: git mv of all A, B, D, EA and L queues, README in both folders, docs/data/queue-archive-1212.md (class and proof), docs/data/open-questions-archive-1212.md.
+Done: git mv of all A, B, D, EA and L queues, README in both folders, docs/data/queue-archive-1212.md (class and proof), docs/data/open-questions-archive-1212.md. merge/integration-1212c @ae275e99c merged in.
+- Class C: all 6 stay in queues/ and pass the dry run. The four 1208zf queues are Steam queues on packages that exist here (clouded-1208z-fix-1212): regexCases added, most lines from real logs. fold-smoke-1211: version read-back 0.36.343-cc1208z. clouded-1208v-rerun1-1210-1208x3: job rv-saveload dropped, its save Baseline-Rivervue is gone everywhere (open question listed).
+- frozenpageout and modguard selftests, public-strip.json: paths point to archive/.
+- cleanup.ts: every queue-json lookup also reads archive/ and lenovo/ (queueDirs), so pinned packages stay.
+- verdict.ts loadQueueJson: also reads archive/ and lenovo/, else old results lose their pin and counter rules.
+- gate-check.ts: row "lenovo", WARN with count and names, print only.
+- world-coverage.json: baseline rewritten, only queue names left it (no world or feature lost).
 
-Left:
-1. Repair class C: clouded-1208v-rerun1-1210-1208x3 (1 reach error), ea-pins-keep-1211-1208zf, ea-identity-keep-1211-1208zf, clouded-smoke-ea-half-1208zf, clouded-sweep-a-1208zf (regexCases; the backlog names them), fold-smoke-1211 (superseded pin + regexCases; tools/harness/queue-wiring-selftest.ts reads it). Not dry-run after this commit.
-2. Selftests that read moved files: tools/selftest/frozenpageout/run.ts line 57 (clouded-frozen-pageout-s4-1210), tools/selftest/modguard/run.ts line 56 (clouded-modguard-g/m-1210). Point them at archive/.
-3. tools/public-strip.json names clouded-integ-1205d2, clouded-integ-1205d3, pagein-extra-fx-rerun1-1206 by file name: correct the paths, and check that the strip rules cover archive/ and lenovo/.
-4. gate-check.ts: a WARN line with count and names of queues/lenovo/*.json ("not checked on this machine"); needs a real mutation run. Read in the code: the queue selection uses a non-recursive ls-tree and a [^/]+ pattern, so it ignores both subfolders.
-5. Not checked: verdict.ts loadQueueJson, status.ts runOfLog and triage-pack.ts look only in queues/ (old results of archived queues then have no job definition); cleanup.ts no longer sees pins of archived queues, so their packages may be cleaned; fix-repro-check.ts and world-coverage.ts read the folder flat and may lose coverage rows (docs/data/world-coverage.json names 10 of the queues). docs/index.md lines for the two new data files.
-6. PLAN.md and docs still name old paths.
+Not changed, on purpose:
+- status.ts: a run of an archived queue is not found by its log, and its job list comes from the rows only. No crash.
+- triage-pack.ts: for an archived queue the ini read-back check is skipped (no job definition). Archived queues do not run any more.
+- fix-repro-check.ts: passes without the archive.
+- PLAN.md and older docs still name old paths. docs/index.md has no line for the two data files.
+- bugfix/backlog-repin-1212c still has the job rv-saveload in clouded-1208v-rerun1-1210-1208x3 with pins to 1212c: on merge keep its pins and drop the job.
 
 Moved to lenovo/ (old path to new path):
 - tools/harness/queues/ea-identity-keep-1211.json to tools/harness/queues/lenovo/ea-identity-keep-1211.json

@@ -88,3 +88,4 @@ Repros of archived queues (classes A, B, D, EA) with no PASS there and no newer 
 | clouded-census-ap-ep | status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end | world-steamside-1208t-ea |
 | clouded-census-ol-ep | status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end | world-steamside-1208t-ea |
 | clouded-census-ip | status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end | world-steamside-1208t-ea |
+| clouded-saveload-rv | pageone in yes equal yes on Rivervue (town kept in the save), Saves/Baseline-Rivervue.sims3 is gone and must be made again first | clouded-1208v-rerun1-1210-1208x3 (job rv-saveload dropped), clouded-saveload-1208, clouded-saveload-source-1209 |
