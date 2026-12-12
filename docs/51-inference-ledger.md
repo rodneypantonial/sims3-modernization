@@ -10125,3 +10125,9 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-841-2 | 1008 §1 | A skipped (impostor-kept) lot inside the detail distance is paged in by the normal Decide gates after a request, so no empty lot shows for long | ts3fixes drains the request as camera-near in CbScan (once a second) | arm with (`PageInRequests=1`) vs arm alone, lotstream-pan | requested lots page in, no roundtrip diff | request queue full or lots stay empty | inferred |
 | I-841-3 | 1008 §1 | The lot scoring's only caller of the lot metric is 0x00C6C5D7 (unique signature on Steam and retail) | Apex-side signature search | Apex group `LotCloudedSkip` resolves | `[LotCloudedSkip] On` | `Not available` | verified (offline signature count) |
 | I-1015-1 | 1015 §8 | The carry rerun set (`--changed` selection + selftest-cache.ts planInputs import graph, unlistable inputs rerun) reaches every check whose result a diff can change | planner rules (imports, quoted repo paths, join chains, bare top-level names); 12-12 trial on the parked scope branch | each carried stamp later followed by a full run on the same tree (merge to master) | the full run has no FAIL that the carry passed | a check FAILs in the full run on a tree whose carried stamp was green | inferred |
+
+## 842. Keep-set re-cloud drop list (2026-12-12, docs/370 §223; fix built, not run)
+
+- [inferred] An AshPile placed before the second pass listed the lot changes its count, so `SecondRowGate` skips the lot as changed (code read, not run).
+- [inferred] The repro's `until` can be met by the old world after `load_save` without a reload.
+- [inferred] Plant-soil / ingredient class names in the triage negative cases are synthetic.

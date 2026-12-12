@@ -590,6 +590,7 @@ namespace Ts3Fixes
                     if (hbUnit > 0) r = HbMember(lot, f, vacantOn, r, false);   // docs/370 §44 / §174: the unit's houseboat-lot lift; NPC homes as static ones (DesimClear above)
                     // docs/370 sec. 56 kCloudedKeepObjects: a lot pinned only by kept kinds is born with them loaded. Sims on or bound
                     // for it page it in (SimRefers / SimsOn), never de-simmed: the desim lift is dropped for these lots.
+                    // cloudIds = record ids for the NEXT load; a destroyed id stays on it (a one-shot in the .world is loaded as kept when its id is missing), docs/370 s223
                     List<ObjectGuid> cloudIds = null;
                     if ((r == CloudedCore.kPinned || r == CloudedCore.kWeatherStoneLot) && hbUnit == 0 && CbKeepOn())   // §215: the stone lot tries its keep row
                     {
