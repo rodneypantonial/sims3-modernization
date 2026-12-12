@@ -74,13 +74,15 @@ function selfCheck() {
     const first = sha(join(dir, 'qa-merged.json')); assert.ok(JSON.parse(first).jobs.length >= 1);
     const m2 = spawnSync(process.execPath, [join(H, 'queue-merge.ts'), qa, qb, '--apply'], { encoding: 'utf8', env, windowsHide: true });
     assert.match(m2.stdout, /qa-merged-2\.json/); assert.equal(sha(join(dir, 'qa-merged.json')), first, 'the first result was not touched'); assert.ok(sha(qa).includes('"a"') && !sha(qa).includes('merged'), 'input untouched');
-    const reproFile = join(dir, 'repros2.json'), step = (f: string) => [{ cmd: 'load_world', args: { file: f } }, { cmd: 'picker_play' }];
+    const reproFile = join(dir, 'repros2.json'), step = (f: string) => [{ cmd: 'load_world', args: { file: f } }, { cmd: 'picker_play' }, { cmd: 'reflect_call', args: { path: 'C', args: ['status'] } }, { cmd: 'main_menu' }, { cmd: 'load_world', args: { file: f } }, { cmd: 'picker_play' }, { cmd: 'reflect_call', args: { path: 'C', args: [`own-${f}`] } }];
     writeFileSync(reproFile, JSON.stringify([{ id: 'ra', save: 'menu', steps: step('IP.world') }, { id: 'rb', save: 'menu', steps: step('IP.world') }]));
-    const qf = join(dir, 'qf.json'); writeFileSync(qf, JSON.stringify({ rewind: 'auto', jobs: [job('a', 'ra'), job('b', 'rb')] }));
+    const qf = join(dir, 'qf.json'); const fjob = (id: string, r: string) => ({ id, asi: 'x', save: 'menu', run: { repro: r }, logRequire: [`need ${id}`], timeoutMin: 20 });   // fold reads run.repro: two jobs of one world really fold into one group
+    writeFileSync(qf, JSON.stringify({ rewind: 'auto', jobs: [fjob('a', 'ra'), fjob('b', 'rb')] }));
     const before = sha(reproFile);
     const f1 = spawnSync(process.execPath, [join(H, 'fold-queue.ts'), qf, '--repros', reproFile, '--apply'], { encoding: 'utf8', env, windowsHide: true });
     assert.equal(f1.status, 0, f1.stdout + f1.stderr); assert.match(f1.stdout, /new queue file: .*qf-fold\.json/);
     const f2 = spawnSync(process.execPath, [join(H, 'fold-queue.ts'), qf, '--repros', reproFile, '--apply'], { encoding: 'utf8', env, windowsHide: true });
+    { const fq = JSON.parse(sha(join(dir, 'qf-fold.json'))), rl = JSON.parse(sha(reproFile)).map((r: any) => r.id); assert.ok(fq.jobs.some((j: any) => j.foldGroup), 'the two jobs of one world fold into a group'); assert.ok(rl.length > JSON.parse(before).length && fq.jobs.every((j: any) => rl.includes(j.run.repro)), `the folded repros are appended to the repros file: ${rl}`); }
     assert.match(f2.stdout, /qf-fold-2\.json/); assert.ok(JSON.parse(sha(reproFile)).length >= JSON.parse(before).length, 'repros only grow');
     assert.ok(sha(qf).includes('"a"') && !sha(qf).includes('foldGroup'), 'input queue untouched');
     console.log('apply-queue self-check ok');

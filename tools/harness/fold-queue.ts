@@ -14,6 +14,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 // mutant: ["apply ignored","if (values.apply) {","if (false) {"]
+// mutant: ["repros not appended","const added = appendRepros(values.repros ? resolve(values.repros) : H('repros.json'), f.repros);","const added: string[] = [];"]
 // mutant: ["fold suffix dropped",".replace(/-fold$/, '') + '-fold', out",".replace(/-fold$/, ''), out"]
 import { appendRepros, finish, freshPath, writeNew } from './apply-queue.ts';
 import { groupCut, leavesWorld, playCuts, snapCut } from './queue-rewind.ts';
