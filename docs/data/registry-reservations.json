@@ -14112,6 +14112,16 @@
       "what": "frozen page-out S5: dirty marks (arrival, interaction, build/buy), clean path, dirty-forced (was 6157-6161, moved off FglFamily 6100-6139 at the 1208z fold)",
       "at": "2026-12-11T10:25:37.083Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\frozen-s5-1210"
+    },
+    {
+      "id": "doc-891",
+      "kind": "doc",
+      "from": 891,
+      "to": 891,
+      "by": "IceFlovver",
+      "what": "pet idle re-arm",
+      "at": "2026-12-08T18:38:27.214Z",
+      "worktree": "/home/<user>/sims3-modernization"
     }
   ]
 }

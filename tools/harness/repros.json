@@ -222614,6 +222614,186 @@
     ]
   },
   {
+    "id": "pet-idle-rearm",
+    "bug": "docs/891: a standing pet briefly takes a tall, thin, Sim-like shape (EA forum 11152167, 11164158; unmodded games too). Its standing idle machine (idle.jazz \"Idle\") holds the graph defaults a_idle_neutral_loop_1 / ProductVersion 0, a name no pack has a pet clip for; EA writes the pet values (a_idle_stand_breathe_x, EP5) only in StandingPosture.SetDefaultIdleAnim, and Sim.OnLoad calls it only for a new game",
+    "fix": "ts3fixes PetIdle.cs: petidlerearm (default off; the detector logs either way), step in Sim.LoopIdle (LoopIdleHook.cs) + one pass per world load, docs/891",
+    "save": "Baseline-BP",
+    "note": "Forced repro: make_sim adds an adult cat to the active household (optional; skip it when the save has one). The check takes the first standing adult cat. \"broken\" / \"fixed\" set its standing machine to the graph defaults and run the same check the LoopIdle step runs (LoopIdle itself refuses a call from another task) and throw on the wrong outcome; \"set\" puts the defaults back while paused before the save, so \"read\" after the reload tells whether the machine keeps its parameters across a load (it does, run 2026-12-08); \"pets\" lists every pet's values (healthy: pv=512). Natural triggers (optional, not scripted): a pair animation on a cat whose machine is left undisposed; a routing push (BePushed).",
+    "expect": "off: seen >= 1 (\"petidle default: <cat> name=85DBCB44 ... from=check\" in ts3native.log), re-armed +0; after the reload: read shows the defaults kept and the world-load pass logs from=load; on: re-armed >= 1 and the cat back on a_idle_stand_breathe_x (3719A5B9) with pv=512; pets: every pet pv=512; no script error, no crash",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "petidlerearm": false
+        },
+        "note": "off: detector only"
+      },
+      {
+        "cmd": "make_sim",
+        "args": {
+          "species": "Cat",
+          "age": "Adult"
+        },
+        "waitS": 10,
+        "optional": true,
+        "note": "an adult cat in the active household (optional when the save has one)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "pets"
+          ]
+        },
+        "note": "every pet: posture, name hash, pv (healthy 512)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "broken"
+          ]
+        },
+        "note": "off: seen +1, re-armed +0 (the step throws otherwise)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "paused: the cat cannot pick a new idle before the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "set"
+          ]
+        },
+        "note": "off: the defaults on the kept cat"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "PetIdle-BP"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "PetIdle-BP.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "PetIdle-BP.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "read"
+          ]
+        },
+        "waitS": 3,
+        "note": "after the reload: the kept cat still on the defaults = the machine keeps its parameters"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "from=load counted"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "petidlerearm": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "fixed"
+          ]
+        },
+        "note": "on: re-armed +1, breathe and pv 512 (the step throws otherwise)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "pets"
+          ]
+        },
+        "note": "on: every pet pv=512"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "on: re-armed >= 1, errors 0"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "petidlerearm": false
+        }
+      }
+    ]
+  },
+  {
     "id": "owidlehome-natural",
     "bug": "NRaas Overwatch's StuckCheck resets NPCs that stand idle at home for a sim-day (EA low-LOD design, docs/659) as 'Stationary': destroy and re-make on the same spot, ~5-10 a night in Bridgeport, 50-85 ms each (docs/903)",
     "fix": "ts3fixes OwIdleHome.cs: owidlehome (default off), docs/903",
