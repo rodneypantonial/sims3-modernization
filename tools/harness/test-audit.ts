@@ -42,7 +42,7 @@ export function waived(f: Finding, qs: AuditQueue[], ps: Plugin[]): boolean {
   const n = ps.flatMap(p => p.rules ?? []).find(r => r.id === f.rule)?.n;
   return typeof w[f.rule] === 'string' || (n !== undefined && typeof w[String(n)] === 'string');
 }
-export const line = (f: Finding) => `${f.kind === 'violation' ? 'V' : 'P'} ${f.rule} ${f.queue ?? '-'}: ${f.msg}`;
+export const line = (f: Finding) => `${f.kind === 'violation' ? 'V' : f.kind === 'judge' ? 'J' : 'P'} ${f.rule} ${f.queue ?? '-'}: ${f.msg}`;
 export const exitOf = (fs: Finding[], m: Moment) => fs.some(f => f.kind === 'violation') && m !== 'register' ? 2 : 0;
 
 export async function run(ctx: AuditCtx, ps?: Plugin[]): Promise<Finding[]> {
@@ -170,7 +170,8 @@ async function selfCheck(mutants: boolean) {
       const f: Finding = { rule: 'rewind', kind: 'violation', queue: 'q', msg: 'm' };
       assert.ok(waived(f, [Q('q', { auditWaive: { 9: 'old queue' } })], ps)); assert.ok(waived(f, [Q('q', { auditWaive: { rewind: 'x' } })], ps));
       assert.ok(!waived(f, [Q('q', {})], ps)); assert.ok(!waived(f, [Q('q', { auditWaive: { 9: 1 } })], ps), 'a waiver needs a reason string');
-      assert.equal(line(f), 'V rewind q: m'); assert.equal(exitOf([f], 'write'), 2); assert.equal(exitOf([f], 'register'), 0); assert.equal(exitOf([{ ...f, kind: 'proposal' }], 'start'), 0); }],
+      assert.equal(line(f), 'V rewind q: m'); assert.equal(exitOf([f], 'write'), 2); assert.equal(exitOf([f], 'register'), 0); assert.equal(exitOf([{ ...f, kind: 'proposal' }], 'start'), 0); 
+      assert.equal(line({ ...f, kind: 'judge' }), 'J rewind q: m'); assert.equal(exitOf([{ ...f, kind: 'judge' }], 'start'), 0, 'a J line never blocks'); }],
     ['env: pin names and set tags', () => {
       assert.equal(env.pinName('game-copy/ts3fixes.package.clouded-cost-1208z'), 'ts3fixes.package.clouded-cost-1208z'); assert.equal(env.pinName('native/ts3native.ini'), undefined);
       assert.deepEqual([...env.PIN_KEYS], ['asi', 'iniBase', 'fixesPackage', 'fixesBuild', 'agentPackage']); assert.deepEqual(env.pinsOf({ fixesBuild: 'ts3fixes.package.s2', agentPackage: 'ts3agent.package.s2' }), ['ts3fixes.package.s2', 'ts3agent.package.s2']);

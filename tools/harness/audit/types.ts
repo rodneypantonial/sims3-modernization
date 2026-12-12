@@ -11,4 +11,4 @@ export type AuditCtx = {
   base: string;           // base ref (default master) whose docs/data/builds.json a chain runs from
   started?: (name: string) => boolean; // the queue has a run log or results (repin.ts started()); test-audit.ts run() fills it
 };
-export type Finding = { rule: string; kind: 'violation' | 'proposal'; queue?: string; msg: string };
+export type Finding = { rule: string; kind: 'violation' | 'proposal' | 'judge'; queue?: string; msg: string };

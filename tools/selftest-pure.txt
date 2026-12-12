@@ -46,6 +46,7 @@ tools/harness/native-switches.ts
 tools/harness/nointro.ts
 tools/harness/audit/history.ts
 tools/harness/audit/hollow.ts
+tools/harness/audit/judge.ts
 tools/harness/reach-check.ts
 tools/harness/realism.ts
 tools/harness/scratch-files.ts
