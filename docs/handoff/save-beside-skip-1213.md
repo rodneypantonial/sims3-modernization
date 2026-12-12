@@ -12,15 +12,23 @@ Branch `bugfix/save-paged-empty-fix2-1212`. Answers R1, R2 and part of R4 / R6 o
   - Log: `identity collisions=N fails=N already-there=N`. Skipped records are not collisions and leave no pair, so counts and the census see the live object. `Reserve` op 15: skip is live; op 16: skipped by the last page-in.
 - **Point 3, `ClReloadWhole`**: a paged row from an earlier manifest is not taken when the lot holds at least the row's count; line `paged row not taken lot=`.
 
+## Done in the second session (managed compile passes, saveguard selftest 110 cases + 10 source checks)
+- **Point 2**: `SgHold` = partial and `Reserve(15) != 1`. With the skip live a partial lot is tried again in play (its 5 s to 5 min backoff) and in a save. rc 0 / -21 clears mark, entry and question; still partial = refused. What stands on it is its own page: no kept spawn, no hidden ids (`SgSpawns`).
+- **Point 4 (R4.1)**: `SgLastTry` after the retry ceiling of a travel or town-move save, deferred rows only. Never household-born, without a Lot, or held. `CbClearEnsure` keeps placeholders in use and tells native the real object count.
+- **Point 5**: R6.1 done (`DisposeSpread.cs` `SaveHook`, normal saves only). EA's failure message for that inner save is not shown, log line only. R6.2 (barrier left up after a save task died inside its sleep) not built: thaw in `CbStep` when the barrier is up, not travel, and the gate is stale.
+- **Point 6**: `NEVER_LOG` in `queue.ts` (a `tools/harness` change: merge between game runs only). Seven guard logs of 12-12 gave no hit. They are from older builds without `already-there=`; that form is covered by the self-check only.
+- Mutants, managed: `CloudedSaveGuard.cs` 86/86, `CloudedSaveGuardCore.cs` 37/37. After that run only the field `sSgLast` was renamed `sSgLastTry` (name clash the stub test could not see).
+
 ## Open, in this order
-1. Point 2: `CloudedSaveGuard.cs:124,141,144`, `CloudedBorn.cs:1620`, `CloudedSliced.cs:150`: let a partial lot retry only when `Reserve(15) == 1`. A lot still partial stays refused. `SaveGuardTest.cs:194`, mutants in the file head.
-2. Native mutants: add to `tools/selftest/rhcloud/native-mutate.ts` (one build each, about 25 s): key compare off, on-lot check off, destroyed bit ignored, pair kept, collision not taken back, fresh object not destroyed, link without the parent check, link for another object's row, `ClReloadWhole` `>=` to `>`, exact ignored, `ClFixupNewOnly` last check off. Also the last session's rules: `ClRowEnds` and `ClReloadTakes` (`CL_PAGED` term).
-3. Point 4 (R4): deferred lot beside content on the last retry of a travel or move save; never household-born, never without a Lot.
-4. Point 5 (R6.1): `SbBusy()` at the top of `SaveHook` (`DisposeSpread.cs:181`) for a normal save; R6.2 only if small.
-5. Point 6: `NEVER_LOG` in `tools/harness/queue.ts`: `identity collisions=[1-9]`, `doubled=[1-9]`, `beside-lost=[1-9]`, with self-check cases and markers; check tonight's smoke and sv-core-saveload logs.
-6. Managed compile, touched selftests, PLAN.md, fix ledger, docs/51 rows for the claims above, full selftest-all, gate-check.
+1. **Native mutants**: 30 are in `tools/selftest/rhcloud/native-mutate.ts` (their names hold a colon), each text found exactly once. Only numbers 11 and 12 ran, both killed; a build took minutes beside the game run at low priority. Run `node tools/selftest/rhcloud/native-mutate.ts --grep ":"` on a quiet machine; a failed build (/WX) or a survivor needs a look.
+2. **Queue mutants**: the four new `NEVER_LOG` markers in `queue.ts` did not run (self-check passes).
+3. **EA 1.69 bytes**: `ts3addr-check` passes, every address of `ClBesideSkip` has a non-zero 1.69 row. Bytes NOT compared: both exes in `game-copy/ea` are encrypted on disk and `probe-out/ts3-ea169.bin` (docs/230) is gone. Take the image again, then check the rows and the offsets: object +0x18 / +0x28, transform +0x30, context +0x28 / +0x2C with 0x18-byte rows (`0x95ADB0` / `0x95ABA0` have no row, they are read for layout only). Until then no 1.69 release with the skip on.
+4. PLAN.md, fix ledger, docs/51 rows, full selftest-all, gate-check, build registration.
 
 ## Pre-mortem
 - The keep gate (KeepObjects=1) still uses twins destroyed in EA's tail, not this path.
 - A page smaller than EA's few fix-up objects is now left out with an earlier manifest (backstop cost).
-- EA 1.69: all addresses used were in the map already; not byte-checked here.
+- EA 1.69: all addresses used were in the map already; not byte-checked (open point 3).
+- A spawn placed on a half loaded lot counts as its content and can hide one lost object of a lot compared by count only.
+- A lot whose page always fails makes every save wait the 10 s ceiling before it is refused.
+- The last try can leave a doubled placeholder or spawn on the lot; the alternative is the lot's whole content lost.

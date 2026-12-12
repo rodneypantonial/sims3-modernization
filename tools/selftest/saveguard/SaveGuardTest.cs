@@ -78,7 +78,7 @@ namespace Ts3Fixes
         static int CbIndex(ulong id) { return Rows.IndexOf(id); }
         static void In(string how, ulong id) { How.Add(how); if (--PageInAfter <= 0) Rows.Remove(id); }
         static void RcSavePageInLot(ulong id) { In("rc", id); }
-        static bool CbPageIn(ulong id, string why) { if (sSgLast != 0) { How.Add("last" + (sSgLast == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
+        static bool CbPageIn(ulong id, string why) { if (sSgLastTry != 0) { How.Add("last" + (sSgLastTry == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             if (Throws) throw new InvalidOperationException();
@@ -213,7 +213,7 @@ namespace Ts3Fixes
                 Reset(); PageInAfter = 1000; foreach (ulong v in Us(10, 11, 12, 13, 14)) Rows.Add(v); Def.AddRange(Us(10, 12, 13, 14)); sCbHhBorn[12] = true; LotManager.None = 13; sSgPartial[14] = true;
                 sSgMove = i == 1; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryTravelMs - 500; How.Clear(); paged.Clear();
                 int got = SgRetry(i == 0, paged);
-                Ok(i == 2 ? got == 0 && !How.Exists(h => h.StartsWith("last")) : got == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && Rows.Count == 4 && sSgLast == 0, "last try " + i + ": " + string.Join(",", How.ToArray()));
+                Ok(i == 2 ? got == 0 && !How.Exists(h => h.StartsWith("last")) : got == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && Rows.Count == 4 && sSgLastTry == 0, "last try " + i + ": " + string.Join(",", How.ToArray()));
                 sCbHhBorn.Clear(); LotManager.None = 0; sSgMove = false;
             }
             // town move: long retry, never refused; background save: refused, the question stays open

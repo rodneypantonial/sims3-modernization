@@ -34,8 +34,8 @@ using Sims3.SimIFace;
 // mutant: ["a household-born lot gets the last try", " || sCbHhBorn.ContainsKey(id) || ", " || "]
 // mutant: ["a lot without a Lot object gets the last try", " || LotManager.GetLot(id) == null || SgHold(id)", " || SgHold(id)"]
 // mutant: ["a half loaded lot is loaded twice by the last try", " || SgHold(id)) continue;", ") continue;"]
-// mutant: ["the rule stays on after the last try", "finally { sSgLast = 0; }", "finally { }"]
-// mutant: ["the rule is not on in the last try", "sSgLast = id;", ""]
+// mutant: ["the rule stays on after the last try", "finally { sSgLastTry = 0; }", "finally { }"]
+// mutant: ["the rule is not on in the last try", "sSgLastTry = id;", ""]
 // mutant: ["the reason is not kept", "sSgRc[k.Id] = rc;", ""]
 // mutant: ["the last save's reason is shown", "sSgRc.Clear(); ", ""]
 // mutant: ["town move has the short retry", "travel || sSgMove, unchecked", "travel, unchecked"]
@@ -233,7 +233,7 @@ namespace Ts3Fixes
             return Math.Max(0, n0 - left);
         }
 
-        static ulong sSgLast;   // the lot in its last try (CbClearEnsure: loads beside whatever stands there)
+        static ulong sSgLastTry;   // the lot in its last try (CbClearEnsure: loads beside whatever stands there)
 
         // A travel or town-move save is never refused, and a deferred lot's content is only in the save file it replaces: loaded beside what
         // stands on the lot, a doubled spawn is better than a lost lot. Never a household-born lot, never one without a Lot object.
@@ -244,14 +244,14 @@ namespace Ts3Fixes
                 if (!CslDeferred(id) || sCbHhBorn.ContainsKey(id) || LotManager.GetLot(id) == null || SgHold(id)) continue;
                 try
                 {
-                    sSgLast = id;
+                    sSgLastTry = id;
                     CbPageIn(id, "savecomplete");
                     bool inNow = CbIndex(id) < 0;
                     if (inNow && ScOn() && !paged.Contains(id)) paged.Add(id);
                     ShortcutLog("save-guard: last try beside lot=0x" + id.ToString("X16") + " in=" + (inNow ? 1 : 0));
                 }
                 catch (Exception x) { ShortcutLog("save-guard: last try lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
-                finally { sSgLast = 0; }
+                finally { sSgLastTry = 0; }
             }
             return SgRetryLeft();
         }
