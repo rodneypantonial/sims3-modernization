@@ -299,5 +299,7 @@ if (import.meta.main && process.argv[2] === '--self-check') {
   }
   assert.deepEqual(check(led(), ok.slice(1)).length, 2, 'lost record: count and name');
   assert.match(check(led(), [...ok.slice(0, 2), R('hh', { active: true, sim: false })])[0], /hh \(household\): record but no Sim/);
+  { const h = { id: 900, active: true, sim: true } as any, l: Ledger = { marked: {} }; mark(l, [h]);
+    assert.match(hold(l, [{ ...h, sim: false }], 1), /hollow: 0 NPC/, 'a household Sim never counts as held'); }
   console.log('npc-ledger self-check: PASS');
 }

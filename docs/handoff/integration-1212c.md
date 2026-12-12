@@ -142,3 +142,6 @@ Left, in order:
 5. Backlog scripts (smoke, repro-fixes-rerun1, desimsave, far gate, rabbit holes, hbdock, hbsail, all `.hold`): not written. Old 23, 24, 26 not moved.
 6. At a job boundary: `node tools/selftest-all.ts --timing`, then
    `node tools/harness/gate-check.ts --branch merge/integration-1212c --base master --full-timing`, both in this worktree on the final tip. Times not measured here.
+- Run on 2026-12-12: carry-diff 9 killed, 0 survived. npc-ledger first 9 killed, 1 survived ("household Sim counted as held": no test for it); a self-check case was
+  added and the run repeated: 10 killed, 0 survived. The dry-run batch was stopped during the far-gate queue: far gate, rabbithole, hbdock and hbsail have no result.
+  No process of this agent is left running.
