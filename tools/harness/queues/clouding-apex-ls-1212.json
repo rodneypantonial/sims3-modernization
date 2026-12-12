@@ -1,6 +1,8 @@
 {
  "note": "Clouding vs Apex lot streaming (docs/1007 §4), CORRECTNESS ONLY (BP 10 min, collect-all after the smoke). Bin state apex (Apex latest + RTX Remix bridge), every clouding switch on, repro lotstream-pan (street-zoom pan, Baseline-BP). Arms: alone = Apex lot group off (ring lod=70 ring=250, exact vanilla ring) vs with = Apex LotDetailRange 300 + LotVisibilityOverride on (ring lod=300 ring=456). Read: camera-ring read-back per arm, Apex switch read-back (native compat line), scriptErrorsMax 0, no clouded fault / roundtrip diff, household untouched (clouded sweep forbids). Needs no quiet machine. HOLD until the harness speed fixes merge.",
  "gateBranch": "feature/clouding-apex-streaming-1212",
+ "rewind": "off",
+ "rewindReason": "known defect of the rewind tool: verify can pass while a thread is in the wrong wait (fix on bugfix/rewind-catch-toy-1212); 1 of 3 jobs loads fresh instead",
  "stopQueueOnFail": true,
  "jobs": [
   {
