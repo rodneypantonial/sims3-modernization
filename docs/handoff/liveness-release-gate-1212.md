@@ -6,14 +6,15 @@ the limits, pairs and seven-job queue in the sections below are history (the sta
 Per world one vanilla run against one run of ours (clouding plus far-Sim), judged per place by `tools/harness/liveness-ratio.ts`:
 | Result | When |
 |---|---|
-| PASS | our average is at least half of vanilla's, and the longest empty stretch is at most vanilla's plus 5 min real time |
+| PASS | our average is at least half of vanilla's, and the longest empty stretch is at most vanilla's plus 1 min real time (60 sim minutes at normal speed); a longer one is CHECK |
 | FAIL | vanilla has Sims there and ours is empty or nearly empty (average below 0.5), or below a third of vanilla's average |
 | CHECK | between these, or vanilla itself averages below 1 Sim: one more pair, at most once; the averages are pooled, both numbers shown, and if it is still open Rodney decides |
 | HOLLOW | a run or a place without samples, weekend against weekday, or no hour that every run has |
 - Guests at home are information only, unless vanilla had 2 or more at once and ours none (CHECK).
 - World: FAIL before HOLLOW before CHECK before PASS. Exit 0 PASS, 1 FAIL, 2 usage, 3 CHECK or HOLLOW. Only hours that every run has are compared.
-- The 5 min are 300 sim minutes at normal speed. A tour visit is 2-4 sim hours (2-4 min), so this limit cannot trip with today's tour; a place that is
-  empty for most of a visit is caught by the averages, and the table shows the stretch. To make it work: lower `EMPTY_EXTRA_MIN`, for example to 60.
+- Festivals and parties (docs/handoff/event-crowds-1212.md on feature/event-crowds-1212): mark the place in the `live_tour` step with `"event": true`, `from` = opening hour. Counted per lot
+  (`venue`, at home `guests`), not within 60 m. Peak = best average of 3 samples in a row, start = the first 2 samples. PASS: peak at least 0.75 and start at least 0.5 of vanilla.
+  FAIL: empty at opening while vanilla is not, or peak below a third. CHECK between. HOLLOW: vanilla's peak below 4, or the opening hour not sampled in every run.
 - Order: `liveness-visible-1212-smoke.json` (10 min), then `liveness-visible-1212.json` (Bridgeport and Sunset Valley, vanilla and main each, 4 x 25 min): 110 min [estimate].
 - `liveness-visible-1212-more.json` only after a FAIL or CHECK, with `--only`: `van-2` and `main-2` = the second pair of that world; `fo`, `hk`, `sw` = far-Sim off, homes kept, other switches only.
 - The verdict commands are in the note of the queue. Sunset Valley needs `--repro world-liveness-visible-sv`.

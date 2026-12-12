@@ -2,7 +2,7 @@
 //   node tools/harness/liveness-ratio.ts --main <job log> [<2nd>] --vanilla <job log> [<2nd>] [--json <file>] [--repro <id>]
 //   (one log per run, live_tour census lines; the places every run must have come from the live_tour step of the repro, default world-liveness-visible-bp)
 // Per place one vanilla run against one of ours: PASS, FAIL, CHECK (one more pair, at most once, then Rodney decides) or HOLLOW; limits: "noticeable" below.
-// Guests at home are INFO. Exit 0 PASS, 1 FAIL, 2 usage, 3 CHECK or HOLLOW.
+// Guests at home are INFO. A tour place with "event": true (festival, party; docs/handoff/event-crowds-1212.md) has its own limits on peak and start. Exit 0 PASS, 1 FAIL, 2 usage, 3 CHECK or HOLLOW.
 // 1b. The same logs with --stats: statistical proof of 90 % of vanilla; needs many runs, not used for the release.
 // Judged: venue, street, guests, near; the live total is shown only. Same places, hours and weekday kind in every run, else "not comparable".
 // Unit = one whole run, built from its place visits (samples 20 s apart show the same Sims). Spread = the larger one of "between runs" and
@@ -128,7 +128,7 @@ export function pairsNeeded(c: number, drop: number): number | null {
 export type Status = 'PASS' | 'FAIL' | 'CAN-ONLY-SHOW' | 'HOLLOW' | 'INCONCLUSIVE' | 'NOT-COMPARABLE';
 export type Row = { sign: Sign; status: Status; places: string[]; main?: number; vanilla?: number; ratio?: number; vanillaApart?: number | null; range?: [number, number] | null; canShow?: number | null; morePairs?: number | null; why: string; next: string };
 
-export type Tour = { name: string; kind: string }[];
+export type Tour = { name: string; kind: string; from?: number; event?: boolean }[];
 export function judge(sign: Sign, tour: Tour, main: Run[], van: Run[]): Row {
   const runs = [...main, ...van];
   const places = [...new Set([...tour, ...runs.flatMap(r => [...r.visits].map(([name, v]) => ({ name, kind: v.kind })))].filter(p => !SIGNS[sign] || p.kind === SIGNS[sign]).map(p => p.name))].sort();
@@ -183,8 +183,13 @@ export const ENOUGH = 0.5; // half the crowd still looks like the same place
 export const TOO_FEW = 1 / 3; // below a third a busy place looks deserted
 export const NEARLY_EMPTY = 0.5; // on average half a Sim: mostly nobody in sight
 export const ALMOST_NOBODY = 1; // vanilla averages below one Sim: too few to compare
-export const EMPTY_EXTRA_MIN = 300; // sim minutes = 5 min real time at normal speed; a tour visit is only 2-4 sim hours, so there this limit cannot trip yet
+export const EMPTY_EXTRA_MIN = 60; // sim minutes = 1 min real time at normal speed: long enough to notice, and a tour visit lasts only 2-4 min
 export const SEVERAL_GUESTS = 2; // guests at the same time: one visitor can be chance
+export const EVENT_PEAK = 0.75; // an event is there for its crowd, so it needs more than a normal place
+export const EVENT_START = 0.5; // it may still fill up, but must not open deserted
+export const EVENT_PEAK_SAMPLES = 3; // peak = best average of 3 samples in a row: one busy moment is chance
+export const EVENT_START_SAMPLES = 2; // the first samples after opening; more would hide an empty start
+export const EVENT_MIN_PEAK = 4; // vanilla's peak below this: there was no event to compare with
 export const MAX_RUNS = 2; // one pair, and one more after a CHECK
 export type Place = { place: string; status: 'PASS' | 'FAIL' | 'CHECK' | 'HOLLOW' | 'INFO'; vanilla: number[]; main: number[]; vanillaEmpty: number; mainEmpty: number; why: string };
 
@@ -211,6 +216,16 @@ export function notice(place: Tour[number], main: Run[], van: Run[]): Place {
   const o = { place: place.name, vanilla: avg(van), main: avg(main), vanillaEmpty: empty(van), mainEmpty: empty(main) }, v = mean(o.vanilla), m = mean(o.main);
   const say = (status: Place['status'], why: string): Place => ({ ...o, status, why });
   const check = (why: string) => say('CHECK', `${why}; ${Math.min(main.length, van.length) < MAX_RUNS ? 'run one more pair' : 'Rodney decides'}`);
+  if (place.event) {
+    if (!hours.includes(Math.floor(place.from!))) return none('opening hour not sampled in every run');
+    const n = (r: Run) => of(r).map(s => s.n), top = (a: number[]) => Math.max(...a.map((_, i) => mean(a.slice(i, i + EVENT_PEAK_SAMPLES))).slice(0, Math.max(1, a.length - EVENT_PEAK_SAMPLES + 1)));
+    const pv = mean(van.map(r => top(n(r)))), pm = mean(main.map(r => top(n(r)))), start = (rs: Run[]) => mean(rs.map(r => mean(n(r).slice(0, EVENT_START_SAMPLES)))), sv = start(van), sm = start(main);
+    const nums = `event peak ${pv.toFixed(1)} / ${pm.toFixed(1)}, start ${sv.toFixed(1)} / ${sm.toFixed(1)}`;
+    if (pv < EVENT_MIN_PEAK) return say('HOLLOW', `${nums}: no crowd in vanilla`);
+    if (sm === 0 && sv > 0) return say('FAIL', `${nums}: empty at opening`);
+    if (pm < pv * TOO_FEW) return say('FAIL', `${nums}: peak below a third`);
+    return pm >= pv * EVENT_PEAK && sm >= sv * EVENT_START ? say('PASS', nums) : check(nums);
+  }
   if (place.kind === 'home') return peak(van) >= SEVERAL_GUESTS && peak(main) === 0 ? check('vanilla had several guests, ours none') : say('INFO', 'guests are rare');
   if (v < ALMOST_NOBODY) return check('vanilla has almost nobody here');
   if (m < NEARLY_EMPTY) return say('FAIL', 'empty or nearly empty');
@@ -237,6 +252,18 @@ export function noticeTable(j: ReturnType<typeof noticeAll>): string {
 // mutant: ["noticeable: thin vanilla judged", "if (v < ALMOST_NOBODY) return", "if (false) return"]
 // mutant: ["noticeable: empty stretch ignored", "if (o.mainEmpty > o.vanillaEmpty + EMPTY_EXTRA_MIN) return", "if (false) return"]
 // mutant: ["noticeable: empty stretch of vanilla ignored", "o.vanillaEmpty + EMPTY_EXTRA_MIN", "EMPTY_EXTRA_MIN"]
+// mutant: ["noticeable: empty stretch limit back to 5 min", "EMPTY_EXTRA_MIN = 60", "EMPTY_EXTRA_MIN = 300"]
+// mutant: ["event: peak limit lowered", "EVENT_PEAK = 0.75", "EVENT_PEAK = 0.7"]
+// mutant: ["event: start limit lowered", "EVENT_START = 0.5", "EVENT_START = 0.4"]
+// mutant: ["event: start not judged", " && sm >= sv * EVENT_START", ""]
+// mutant: ["event: one busy moment is the peak", "EVENT_PEAK_SAMPLES = 3", "EVENT_PEAK_SAMPLES = 1"]
+// mutant: ["event: later samples hide the start", "EVENT_START_SAMPLES = 2", "EVENT_START_SAMPLES = 4"]
+// mutant: ["event: empty opening only checked", "if (sm === 0 && sv > 0) return", "if (false) return"]
+// mutant: ["event: empty opening of vanilla fails ours", "sm === 0 && sv > 0", "sm === 0"]
+// mutant: ["event: no crowd in vanilla judged", "if (pv < EVENT_MIN_PEAK) return", "if (false) return"]
+// mutant: ["event: tiny peak only checked", "if (pm < pv * TOO_FEW) return", "if (false) return"]
+// mutant: ["event: opening not seen", "if (!hours.includes(Math.floor(place.from!))) return", "if (false) return"]
+// mutant: ["event: judged as a normal place", "if (place.event) {", "if (false) {"]
 // mutant: ["noticeable: stretch never ends", "if (n > 0) from = null;", ""]
 // mutant: ["noticeable: missing place passes", "if (gaps.length) return none", "if (false) return none"]
 // mutant: ["noticeable: weekend compared", ".size > 1) return none", ".size > 2) return none"]
@@ -363,16 +390,35 @@ function selfCheckNotice() {
   // CHECK: exactly a third, between a third and half, vanilla itself almost empty (also when ours has nobody or more)
   assert.equal(st([run('m', k(2), [4, 4, 4, 4, 5, 4])]), 'CHECK CHECK INFO CHECK 3');
   for (const n of [0, 4]) assert.equal(st([run('m', k(n), k(9))], [run('v', [1, 0, 1, 0, 1, 0], k(9))]), 'CHECK PASS INFO CHECK 3');
-  // empty stretch: 320 sim minutes against none is too long, 300 is the limit, vanilla's own stretch is allowed on top
+  // empty stretch: 80 sim minutes against none is too long, 60 is the limit, vanilla's own stretch is allowed on top
   const gap = (zeros: number, n = 12) => [...k(0, zeros), ...k(n, 24 - zeros)], long = run('v', k(6), k(6, 24));
   assert.equal(emptyStretch([0, 0, 1, 0, 0, 0].map((n, i) => ({ min: i * 20, n }))), 40); assert.equal(emptyStretch([{ min: 5, n: 1 }]), 0);
-  assert.equal(st([run('m', k(6), gap(15))], [long]), 'PASS PASS INFO PASS 0');
-  assert.equal(st([run('m', k(6), gap(16))], [long]), 'PASS CHECK INFO CHECK 3');
-  assert.equal(st([run('m', k(6), gap(16))], [run('v', k(6), gap(1, 6))]), 'PASS PASS INFO PASS 0');
+  assert.equal(st([run('m', k(6), gap(3))], [long]), 'PASS PASS INFO PASS 0');
+  assert.equal(st([run('m', k(6), gap(4))], [long]), 'PASS CHECK INFO CHECK 3');
+  assert.equal(st([run('m', k(6), gap(4))], [run('v', k(6), gap(1, 6))]), 'PASS PASS INFO PASS 0');
   // guests: information, unless vanilla had several at once and ours none
   assert.equal(st([run('m', k(6), k(9), [0, 0, 0])], [run('v', k(6), k(9), [0, 1, 1])]), 'PASS PASS INFO PASS 0');
   assert.equal(st([run('m', k(6), k(9), [0, 0, 0])], [run('v', k(6), k(9), [0, 2, 1])]), 'PASS PASS CHECK CHECK 3');
   assert.equal(st([run('m', k(6), k(9), [0, 1, 0])], [run('v', k(6), k(9), [0, 3, 3])]), 'PASS PASS INFO PASS 0');
+  // event (from hour 14): peak of three in a row and the first two samples; the same counts at home are the party guests
+  const ev = (m: number[][], v: number[][] = [[4, 4, 8, 8, 8, 8]], from = 14) => ['venue', 'home'].map(kind => {
+    const r = (a: number[][], x: string) => a.map((c, i) => readRun(x + i, c.map((n, s) => L({ place: 'event', kind, hour: 14 + s / 3, [kind === 'home' ? 'guests' : 'venue']: n })).join('\n')));
+    return notice({ name: 'event', kind, event: true, from }, r(m, 'm'), r(v, 'v'));
+  });
+  const es = (s: Place['status'], ...a: Parameters<typeof ev>) => assert.deepEqual(ev(...a).map(p => p.status), [s, s], JSON.stringify(a));
+  es('PASS', [[4, 4, 8, 8, 8, 8]]); es('PASS', [[2, 2, 6, 6, 6, 2]]); // exactly 0.75 and 0.5
+  es('CHECK', [[4, 4, 5.8, 5.8, 5.8, 4]]); es('CHECK', [[2, 1.8, 8, 8, 8, 8]]); // just below one of the two limits (pooled runs can be fractions)
+  es('CHECK', [[4, 4, 4, 8, 4, 4]]); // one busy moment is no peak
+  es('FAIL', [[0, 0, 8, 8, 8, 8]]); es('CHECK', [[0, 1, 8, 8, 8, 8]]); es('FAIL', [[2, 2, 2, 2, 2, 2]]);
+  es('PASS', [[0, 0, 8, 8, 8, 8]], [[0, 0, 8, 8, 8, 8]]); // vanilla opens empty too
+  es('HOLLOW', [[3, 3, 3, 3, 3, 3]], [[3, 3, 3, 3, 3, 3]]); es('PASS', [[4, 4, 4, 4, 4, 4]], [[4, 4, 4, 4, 4, 4]]);
+  es('HOLLOW', [[4, 4, 8, 8, 8, 8]], undefined, 13); // the opening hour itself was not sampled
+  assert.match(ev([[4, 4, 4, 4, 4, 4]])[0].why, /^event peak 8\.0 \/ 4\.0, start 4\.0 \/ 4\.0; run one more pair$/);
+  // the second pair is pooled: 4 and 8 of 8 = 0.75
+  es('PASS', [[4, 4, 4, 4, 4, 4], [4, 4, 8, 8, 8, 8]], [[4, 4, 8, 8, 8, 8], [4, 4, 8, 8, 8, 8]]);
+  // a good street does not hide an empty festival
+  const fest = [{ ...tour[0] }, { ...tour[1], event: true, from: 14 }];
+  assert.equal(noticeAll(fest, [run('m', k(9), [0, 0, 9, 9, 9, 9])], [van]).verdict, 'FAIL');
   // HOLLOW: no run, a place missing (named), other kind of day, no shared hour, only guests measured
   assert.equal(st([]), 'HOLLOW HOLLOW HOLLOW HOLLOW 3'); assert.equal(st([van], []), 'HOLLOW HOLLOW HOLLOW HOLLOW 3');
   assert.equal(st([run('m', k(6), [])]), 'PASS HOLLOW INFO HOLLOW 3'); assert.match(notice(tour[1], [run('m', k(6), [])], [van]).why, /no samples in m$/);
