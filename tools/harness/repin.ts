@@ -55,18 +55,25 @@ export function fixesTarget(oldName: string, set: string, byName: Map<string, Bu
 }
 // N12: a variant of the old set (<oldset>-x) differs from its plain package in some switches; the target must carry the same values for
 // them, else the premise is lost. Returns the missing-variant text, or undefined when fine (not a variant, or no tuning records).
+// A nested variant (<oldset>-s2-mrp) is compared with every '-' prefix that has a tuning record (<oldset>-s2 and <oldset>): against the
+// nearest one only, the switches -s2 itself set would go unnoticed.
+// mutant: ["variant gap never found", "return bad.size ? ", "return false ? "]
+// mutant: ["gap ignored in repinText", "if (gap) { plan.refuse.push(gap); continue; }", ""]
+// mutant: ["nearest plain package only", "if (!plain) continue;", "if (!plain || i < parts.length - 1) continue;"]
+// mutant: ["outermost plain package only", "if (!plain) continue;", "if (!plain || i > 1) continue;"]
 export function variantGap(oldName: string, to: string, byName: Map<string, Build>): string | undefined {
   const old = byName.get(oldName)?.tuning, tgt = byName.get(`ts3fixes.package.${to}`)?.tuning;
   if (!old) return undefined;
-  const parts = oldName.split('-'); // the plain package: longest '-' prefix of the old name that has a tuning record
+  const parts = oldName.split('-'), bad = new Set<string>();
   for (let i = parts.length - 1; i >= 1; i--) {
     const plain = byName.get(parts.slice(0, i).join('-'))?.tuning;
     if (!plain) continue;
-    const diff = [...new Set([...Object.keys(old), ...Object.keys(plain)])].filter(k => JSON.stringify(old[k] ?? false) !== JSON.stringify(plain[k] ?? false));
-    const bad = diff.filter(k => JSON.stringify((tgt ?? {})[k] ?? false) !== JSON.stringify(old[k] ?? false));
-    return bad.length ? `${oldName} sets ${bad.join(', ')} but ts3fixes.package.${to} does not: build the variant, builds.ts add, register again` : undefined;
+    for (const k of new Set([...Object.keys(old), ...Object.keys(plain)])) {
+      const v = JSON.stringify(old[k] ?? false);
+      if (v !== JSON.stringify(plain[k] ?? false) && v !== JSON.stringify(tgt?.[k] ?? false)) bad.add(k);
+    }
   }
-  return undefined;
+  return bad.size ? `${oldName} sets ${[...bad].join(', ')} but ts3fixes.package.${to} does not: build the variant, builds.ts add, register again` : undefined;
 }
 // what one unit (job object or the queue's non-job keys) changes: [old, new] string pairs on JSON text fragments
 function unitPairs(u: any, set: string, byName: Map<string, Build>, plan: Plan, skipTags: Set<string>) {
@@ -456,6 +463,16 @@ function selfTest() {
   const tb3 = [...tb, { name: 'ts3fixes.package.new3', tuning: { kA: true, kV: true, kN: 0 } }], tm3 = new Map(tb3.map(b => [b.name, b]));
   assert.match(variantGap('ts3fixes.package.old1-arrive', 'new3', tm3)!, /kV/); assert.equal(variantGap('ts3fixes.package.old1-arrive', 'new1-arrive', tm3), undefined);
   assert.equal(variantGap('ts3fixes.package.old1', 'new3', tm3), undefined); assert.equal(variantGap('ts3fixes.package.unknown-x', 'new3', tm3), undefined);
+  // nested variant: -s2 sets kV, -mrp on top sets kN. A target with only kN lost kV, one with only kV lost kN; both named for the plain set
+  const tn = (name: string, kV: boolean, kN: number): Build => ({ name: `ts3fixes.package.${name}`, tuning: { kA: true, kV, kN } });
+  const tmN = (...b: Build[]) => new Map([tn('old1', true, 0), tn('old1-s2', false, 0), tn('old1-s2-mrp', false, 7), ...b].map(x => [x.name, x]));
+  const nested = 'ts3fixes.package.old1-s2-mrp';
+  assert.match(variantGap(nested, 'new4-mrp', tmN(tn('new4-mrp', true, 7)))!, /sets kV but/);
+  assert.match(variantGap(nested, 'new4-s2', tmN(tn('new4-s2', false, 0)))!, /sets kN but/);
+  assert.match(variantGap(nested, 'new4', tmN(tn('new4', true, 0)))!, /sets kN, kV but/);
+  assert.equal(variantGap(nested, 'new4-s2-mrp', tmN(tn('new4-s2-mrp', false, 7))), undefined);
+  // -mrp turns a switch of -s2 back to the plain value: only the nearest package shows it as part of the premise
+  assert.match(variantGap('ts3fixes.package.old1-s2-back', 'new4', tmN(tn('old1-s2-back', true, 7), tn('new4', false, 7)))!, /sets kV but/);
   r = repinText(q([job('a', { fixesPackage: 'game-copy/ts3fixes.package.old1-arrive' })]), 'new3', tb3);
   assert.equal(r.status, 'skip'); assert.match(r.why, /missing tuning variant.*build the variant/); assert.equal(r.text, undefined);
   r = repinText(q([job('a', { fixesPackage: 'game-copy/ts3fixes.package.old1-arrive' }), job('b')]), 'new1', tb); j = JSON.parse(r.text!);
