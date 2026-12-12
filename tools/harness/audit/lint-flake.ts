@@ -1,8 +1,13 @@
 // docs/1011 rule 59 (detect), moment gate/start: a selftest check that FAILED in one stamp and passed in a later full stamp of the same
 // branch while its own file did not change is a flake candidate (memory prevent-flakes: fix it, never rerun it). Stamps are
-// <main checkout>/probe-out/selftest/<sha>.json. `node lint-flake.ts [--write]` prints the lines (--write appends them to flakes.md).
+// <main checkout>/probe-out/selftest/<sha>.json. The audit prints ONE summary line (count), never one per candidate (docs/1014 §6 #3:
+// 116 lines at every chain start). `node tools/harness/audit/lint-flake.ts [--verbose] [--write]`: the summary, --verbose the list,
+// --write rewrites probe-out/selftest/flakes.md with the list.
+// mutant: ["one line per flake again", "list.length ? [{ rule: 'flake'", "list.length > 1e9 ? [{ rule: 'flake'"]
+// mutant: ["count wrong", "${list.length} flake candidate", "1 flake candidate"]
+// mutant: ["file change ignored", "changed(list[i].sha, later.sha, c) === false", "true"]
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
 import { git } from './lint-util.ts';
@@ -28,10 +33,15 @@ export function flakes(stamps: Stamp[], changed: (a: string, b: string, file: st
 const stampDir = (repo: string) => { const g = git(repo, ['rev-parse', '--git-common-dir'])?.trim(); return g ? join(resolve(repo, g), '..', 'probe-out', 'selftest') : join(repo, 'probe-out', 'selftest'); };
 const readStamps = (dir: string): Stamp[] => existsSync(dir) ? readdirSync(dir).filter(f => /^[0-9a-f]{40}\.json$/.test(f)).flatMap(f => { try { return [JSON.parse(readFileSync(join(dir, f), 'utf8')) as Stamp]; } catch { return []; } }) : [];
 export const line = (f: { check: string; branch: string; failedAt: string; passedAt: string }) => `${f.check}: FAIL ${f.failedAt} then PASS ${f.passedAt} on ${f.branch} with the check's file unchanged`;
+type Flake = ReturnType<typeof flakes>[number];
+export const summary = (list: Flake[]): Finding[] => list.length ? [{ rule: 'flake', kind: 'proposal', msg: `${list.length} flake candidate(s) in the selftest stamps (fix the root cause, prevent-flakes; do not rerun) | do: node tools/harness/audit/lint-flake.ts --verbose` }] : [];
+const found = (repo: string): Flake[] => {
+  const changed = (a: string, b: string, file: string) => { const o = git(repo, ['diff', '--name-only', a, b, '--', file]); return o === null ? undefined : o.trim() !== ''; };
+  return flakes(readStamps(stampDir(repo)), changed);
+};
 export function audit(ctx: AuditCtx): Finding[] {
   if (ctx.moment !== 'gate' && ctx.moment !== 'start') return [];
-  const changed = (a: string, b: string, file: string) => { const o = git(ctx.repo, ['diff', '--name-only', a, b, '--', file]); return o === null ? undefined : o.trim() !== ''; };
-  return flakes(readStamps(stampDir(ctx.repo)), changed).map(f => ({ rule: 'flake', kind: 'proposal' as const, msg: `flake candidate ${line(f)}; fix the root cause (prevent-flakes), do not rerun` }));
+  return summary(found(ctx.repo));
 }
 
 if (process.argv.includes('--self-check') && /lint-flake\.ts$/.test(process.argv[1] ?? '')) {
@@ -48,9 +58,13 @@ if (process.argv.includes('--self-check') && /lint-flake\.ts$/.test(process.argv
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), S('2', '2', []), S('3', '3', ['FAIL tools/a.ts']), S('4', '4', [])], same).length, 1, 'one line per check and branch');
   assert.match(line({ check: 'tools/a.ts', branch: 'b', failedAt: 'x', passedAt: 'y' }), /^tools\/a\.ts: FAIL x then PASS y/);
   assert.equal(audit({ moment: 'write', repo: '.', base: 'master', queues: [] }).length, 0, 'gate/start only');
+  const many = Array.from({ length: 116 }, (_, i) => ({ check: `tools/a${i}.ts`, branch: 'b', failedAt: 'x', passedAt: 'y' }));
+  const sm = summary(many); assert.equal(sm.length, 1, '116 candidates: one line'); assert.match(sm[0].msg, /^116 flake candidate\(s\).*--verbose$/); assert.equal(sm[0].kind, 'proposal');
+  assert.deepEqual(summary([]), [], 'no candidates: no line');
   console.log('lint-flake self-check ok');
 } else if (process.argv[1] && /lint-flake\.ts$/.test(process.argv[1])) {
-  const repo = process.cwd(), fs = audit({ moment: 'gate', repo, base: 'master', queues: [] });
-  for (const f of fs) console.log(f.msg);
-  if (process.argv.includes('--write') && fs.length) appendFileSync(join(stampDir(repo), 'flakes.md'), fs.map(f => `- ${f.msg}\n`).join(''));
+  const repo = process.cwd(), list = found(repo);
+  for (const f of summary(list)) console.log(f.msg);
+  if (process.argv.includes('--verbose')) for (const f of list) console.log(`  ${line(f)}`);
+  if (process.argv.includes('--write')) writeFileSync(join(stampDir(repo), 'flakes.md'), `# Flake candidates (lint-flake.ts, rule 59)\n\n${list.map(f => `- ${line(f)}\n`).join('')}`);
 }

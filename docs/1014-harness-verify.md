@@ -160,6 +160,19 @@ The first three change behaviour at 2026-12-13 12:00 PHT, when the print-only da
 
 No game run is needed for any of these.
 
+**Status 2026-12-12 (branch `bugfix/audit-stoppers-1212`):** 1 to 3 fixed. (1) Rule 34 has one estimator (audit/history.ts); a V
+needs the history-backed minutes alone over the budget, timeout-only estimates stay P (fixture: the three-queue chain of 7.7 h with
+15 min from history is a P); night budget from `chain.ts start --cutoff HH:MM` / `test-audit.ts --cutoff`; chain waiver
+`"auditWaive": { "chain:34": "<reason>" }`. (2) `queue-live` matches only `node [flags] [path/]queue.ts <file>` (13 new table rows:
+fold-queue, queue-merge, grep, sed, wc, git diff, git add, cat, PowerShell path). (3) Rule 59 prints one count line,
+`lint-flake.ts --verbose` lists, `--write` rewrites `flakes.md`. Until 4 to 9 are merged `PROMOTE_AT` (audit/env.ts) is
+**2026-12-15 12:00 PHT** (was 12-13), the stopgap of the pre-mortem below.
+
+Fix pre-mortem: a night chain started without `--cutoff` still gets the day budget (a P/V against 240 min, never a missed block);
+a live queue.ts started through `npx`/`tsx` or `node -e` is no longer refused (no such use in the repo); a `chain:34` waiver in
+one queue waives the whole chain's budget line (intended: the chain has no file of its own). Static review of the fix: diff read
+against §2 rows 34, 59, 71 and §4; nothing under `native/` or `mods/`, no switch, no queue changed.
+
 ## Pre-mortem
 
 - A verdict here may be wrong where the check was a read of the code, not a run: 47, 50, 52, 65, 72, 75 and the in-use marker.

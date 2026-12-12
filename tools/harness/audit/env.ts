@@ -22,12 +22,12 @@ export type Env = {
   head: string;                    // HEAD of the queue's tree (harness fixes must be in it)
   repros: Map<string, { id: string; steps: any[] }>;
   now: Date;
-  budgetMin: number;
   coverage?: (q: { name: string; path: string }) => string[] | null; // world-coverage.ts lines; null = tool not on this tree
 };
 
 // New V rules print as P until this time (docs/1011 §3.4: one day of chains as print-only first)
-export const PROMOTE_AT = new Date('2026-12-13T12:00:00+08:00');
+// moved from 2026-12-13 12:00 until all docs/1014 §6 must-fix items are merged (docs/1014 pre-mortem stopgap)
+export const PROMOTE_AT = new Date('2026-12-15T12:00:00+08:00');
 export const finding = (rule: string, kind: Finding['kind'], queue: string, msg: string, e: Pick<Env, 'now'>, promote = true): Finding =>
   kind === 'violation' && promote && e.now < PROMOTE_AT ? { rule, kind: 'proposal', queue, msg: `${msg} (violation from ${PROMOTE_AT.toISOString().slice(0, 16)}Z)` } : { rule, kind, queue, msg };
 
@@ -72,6 +72,6 @@ export function envFor(ctx: AuditCtx): Env {
     try { execFileSync(process.execPath, [wc, '--quiet', '--queues', q.name, '--root', ctx.repo], { encoding: 'utf8', windowsHide: true, timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }); return []; }
     catch (e: any) { return String(e.stdout ?? '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 5); }
   };
-  const env: Env = { builds, base, ledger, ancestor, head, repros, now: new Date(Number(process.env.TS3_AUDIT_NOW_MS) || Date.now()), budgetMin: Number(process.env.TS3_AUDIT_BUDGET_MIN) || 240, coverage };
+  const env: Env = { builds, base, ledger, ancestor, head, repros, now: new Date(Number(process.env.TS3_AUDIT_NOW_MS) || Date.now()), coverage };
   cache.set(k, env); return env;
 }

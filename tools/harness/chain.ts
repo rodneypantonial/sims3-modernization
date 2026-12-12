@@ -1,5 +1,5 @@
 // A chain of game test queues run one at a time, outside any AI session (replaces the hand-written probe-out/queue/chain-*.sh).
-//   node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>[?--only=a,b]...   detach, print PID and log path
+//   node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] [--cutoff HH:MM] <queue-spec>[?--only=a,b]...   detach, print PID and log path
 //     --after: wait until each named chain has ended, stopped or died before the first queue (Phase B after Phase A lanes)
 //   node tools/harness/chain.ts status <name>                                   current queue, done / left, exit codes
 //   node tools/harness/chain.ts stop <name>                                     kill the chain and its queue child, by PID only
@@ -267,16 +267,19 @@ ${SP}'a', ['b'], {
   const ai = rest.indexOf('--after'), after = ai >= 0 ? rest.splice(ai, 2)[1]?.split(',').filter(Boolean) ?? [] : [];
   if (ai >= 0 && !after.length) { console.error('--after needs <chain>[,<chain>]'); process.exit(2); }
   for (const a of after) if (!readState(paths(a).state)) { console.error(`--after: no chain "${a}" (${paths(a).state})`); process.exit(2); }
+  // --cutoff HH:MM: a night chain, the audit budget (rule 34) runs to the cutoff instead of the day budget
+  const ci = rest.indexOf('--cutoff'), cutoff = ci >= 0 ? rest.splice(ci, 2)[1] : undefined;
+  if (ci >= 0 && !/^\d\d:\d\d$/.test(cutoff ?? '')) { console.error('--cutoff needs HH:MM'); process.exit(2); }
   const stopOnFail = rest.includes('--stop-on-fail'), noPreflight = rest.includes('--no-preflight'), [name, ...specs] = rest.filter(a => a !== '--stop-on-fail' && a !== '--no-preflight');
-  if (!name || !/^[\w.-]+$/.test(name) || !specs.length) { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>[?--only=a,b]...'); process.exit(2); }
+  if (!name || !/^[\w.-]+$/.test(name) || !specs.length) { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] [--cutoff HH:MM] <queue-spec>[?--only=a,b]...'); process.exit(2); }
   const p = paths(name), old = readState(p.state);
   if (old && !old.ended && !old.stopped && alive(old.pid)) { console.error(`chain ${name} already runs (pid ${old.pid})`); process.exit(2); }
   const queues: Q[] = specs.map(spec => { const { base, flags } = splitFlags(spec), { cwd, queue } = parseSpec(base); const f = resolve(cwd, queue); if (!existsSync(f)) { console.error(`queue not found: ${f}`); process.exit(2); } return { spec: base, cwd, queue, status: 'wait' as const, ...(flags.length ? { flags } : {}) }; });
   // preflight.ts at arm time: a FAIL refuses to arm the chain (--no-preflight skips; the run still checks each queue before it starts)
   if (!noPreflight) for (const q of queues) { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); if (failed(rows)) { console.error(`refusing to arm ${name}: preflight FAIL in ${q.queue}`); for (const l of preflightReport(rows)) console.error(`  ${l}`); process.exit(2); } }
   // test-audit.ts at arm time (docs/1011 §3.2, chain-start rules over all queues in order): a V line refuses to arm; no flag skips it
-  const au = spawnSync(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...queues.map(q => resolve(q.cwd, q.queue))], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
-  if (au.status === 2) { console.error(`refusing to arm ${name}: test-audit V line(s) above (fix them, or a queue-level "auditWaive": { "<rule>": "<reason>" })`); process.exit(2); }
+  const au = spawnSync(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...(cutoff ? ['--cutoff', cutoff] : []), ...queues.map(q => resolve(q.cwd, q.queue))], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
+  if (au.status === 2) { console.error(`refusing to arm ${name}: test-audit V line(s) above (fix them, or a queue-level "auditWaive": { "<rule>": "<reason>" }; a chain line: "chain:<rule>")`); process.exit(2); }
   mkdirSync(QUEUE_DIR, { recursive: true });
   writeState(p.state, { name, pid: 0, stopOnFail, ...(after.length ? { after } : {}), started: stamp(), queues });
   restartGuard(p.log);
@@ -300,4 +303,4 @@ ${SP}'a', ['b'], {
   const did = [s.child ? `queue ${s.child}: ${killPid(s.child) ? 'killed' : 'not running'}` : '', s.pid ? `chain ${s.pid}: ${killPid(s.pid) ? 'killed' : 'not running'}` : ''].filter(Boolean);
   markStopped(s, stamp()); writeState(p.state, s); rmSync(p.lock, { recursive: true, force: true });
   console.log(did.join('; ') || 'nothing running'); console.log('a running game is not closed here: node tools/harness/track.ts stop --after-job is the clean stop');
-} else { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] <queue-spec>[?--only=a,b]... | status <name> | stop <name> | resume <name> | --self-test'); process.exit(2); }
+} else { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] [--cutoff HH:MM] <queue-spec>[?--only=a,b]... | status <name> | stop <name> | resume <name> | --self-test'); process.exit(2); }

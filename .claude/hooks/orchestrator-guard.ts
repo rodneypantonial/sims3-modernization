@@ -175,7 +175,11 @@ export const HYGIENE: Hygiene[] = [
     msg: 'hygiene: never --no-verify / --no-gpg-sign; fix the failing hook' },
   { id: 'hooks-path', rule: 0, kind: 'refuse', raw: true, re: /\bgit\b[^\n]*(?:-c\s+["']?core\.hooksPath|\bconfig\b[^\n]*core\.hooksPath)/i,
     msg: 'hygiene: do not change core.hooksPath (it bypasses the repo hooks)' },
-  { id: 'queue-live', rule: 71, kind: 'refuse', re: /\bqueue\.ts\s+(?!--)\S+(?![^\n]*--(?:dry-run|self-check))/i,
+  // only node running queue.ts itself (file name queue.ts, not fold-queue.ts / queue-merge.ts) with a queue file; grep / git / cat naming it pass
+  // mutant: ["queue-live matches fold-queue.ts", "(?:\\S*[\\\\/])?queue\\.ts", "\\S*queue\\.ts"]
+  // mutant: ["queue-live without node", "\\bnode(?:\\s+--?[\\w-]+(?:=\\S+)?)*\\s+", "\\b"]
+  // mutant: ["queue-live refuses dry-run", "(?![^\\n]*--(?:dry-run|self-check))/i", "/i"]
+  { id: 'queue-live', rule: 71, kind: 'refuse', re: /\bnode(?:\s+--?[\w-]+(?:=\S+)?)*\s+(?:\S*[\\/])?queue\.ts\s+(?!--)\S+(?![^\n]*--(?:dry-run|self-check))/i,
     msg: 'hygiene 71: queues run outside the session through chain.ts (docs/283); a sub-agent may only run queue.ts <file> --dry-run or --self-check' },
   // rule 64 REFUSE since 2026-12-12 (Rodney: "Do as the doc says. Manage the risks.", docs/1011 pre-mortem "Hook denials block a legitimate
   // command"): only the agent's own command text is matched, so a script FILE run by bash (chain/queue/backlog/build .sh) is never refused.
@@ -443,6 +447,11 @@ function selfCheck(): number {
     ['git -c core.hooksPath=/dev/null commit -m x', 'hooks-path'], ['git config core.hooksPath x', 'hooks-path'], ['git config user.name x', null],
     ['node tools/harness/queue.ts probe-out/queue/a.json', 'queue-live'], ['node tools/harness/queue.ts a.json --dry-run', null], ['node tools/harness/queue.ts --self-check', null],
     ['node tools/harness/queue.ts a.json --self-check', null], ['node tools/harness/chain.ts start x', null],
+    ['node --no-warnings tools/harness/queue.ts q.json', 'queue-live'], ['cd w && node tools/harness/queue.ts a.json', 'queue-live'], ['node .\\tools\\harness\\queue.ts a.json', 'queue-live'],
+    ['node tools/harness/queue.ts a.json --dry-run; node tools/harness/queue.ts b.json', 'queue-live'], ['node tools/harness/queue.ts a.json | tail -3', 'queue-live'],
+    ['node tools/harness/fold-queue.ts tools/harness/queues/a.json --out b.json', null], ['node tools/harness/queue-merge.ts a.json b.json', null],
+    ['grep -n budget tools/harness/queue.ts | head', null], ['sed -n 1,20p tools/harness/queue.ts | cut -c1-80', null], ['wc -l queue.ts chain.ts', null],
+    ['git diff -- tools/harness/queue.ts tools/harness/chain.ts', null], ['git add tools/harness/queue.ts docs/x.md', null], ['cat tools/harness/queue.ts', null],
     ['sleep 61', 'sleep-long'], ['sleep 300', 'sleep-long'], ['sleep 2m', 'sleep-long'], ['Start-Sleep -Seconds 120', 'sleep-long'], ['Start-Sleep 90', 'sleep-long'],
     ['sleep 60', null], ['sleep 30', null], ['sleep 5', null], ['sleep 1.5', null], ['Start-Sleep -Seconds 30', null], ['Start-Sleep -s 45', null], ['Start-Sleep -Milliseconds 500', null],
     ['bash probe-out/queue/chain-x.sh', null], ['bash tools/build-all.sh', null], ['node tools/harness/waitfor.ts chain-end x --timeout 3h --label c', null],

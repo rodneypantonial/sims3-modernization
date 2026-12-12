@@ -3,8 +3,11 @@
 //            it. Never for timing / measuring jobs, `repeat`, release validation queues. Rule 83: a job whose note names a crash fix needs
 //            two PASS rows (the second clean run is never proposed for a drop).
 //   rule 34  wall time: estimate per job = median minutes of the job id in history, else of its run kind + save, else queue-merge estMin
-//            (`[est N min]` / profile minutes + load / timeoutMin). Chain sum over the budget (TS3_AUDIT_BUDGET_MIN, default 240) = proposal
-//            with the cheapest cuts first; a queue whose own estimate (queue-merge) is off history by more than 15% = proposal.
+//            (`[est N min]` / profile minutes + load / timeoutMin). Sum over the budget = proposal with the cheapest cuts first. At chain
+//            start it is a violation only when the history-backed part alone is over: timeout-only estimates never refuse a chain
+//            (docs/1014 §6 #1). Budget: minutes to the night cutoff (--cutoff HH:MM / TS3_AUDIT_CUTOFF, night-plan.ts), else
+//            TS3_AUDIT_BUDGET_MIN (default 240). Waiver for the chain finding: "auditWaive": { "chain:34": "<reason>" } in any queue.
+//            A queue whose own estimate (queue-merge) is off history by more than 15% = proposal.
 //   rule 38  a rerun queue runs its smallest job first.
 //   rule 44  the index keeps no killed row, no row without `end`, no VOID row (cancel, noise, refused before the game) and no N/A row that
 //            never launched (under 0.5 min: SKIPPED-FIXED, save missing): they are no data.
@@ -13,6 +16,12 @@
 // and mtime. Proposals only: nothing here changes a queue.
 //   node tools/harness/audit/history.ts --self-check [--mutants]   fixtures; --mutants: every MUTANTS entry must fail the self-check
 //   node tools/harness/audit/history.ts --stats                    index size, per-kind counts (reads the real history)
+// mutant: ["timeout estimates make V", "hard = ctx.moment === 'start' && histMin > live.budgetMin", "hard = ctx.moment === 'start'"]
+// mutant: ["history part never V", "hard = ctx.moment === 'start' && histMin > live.budgetMin", "hard = false"]
+// mutant: ["cutoff ignored", "if (!m) return { min: Number(env.TS3_AUDIT_BUDGET_MIN) || BUDGET_MIN };", "return { min: Number(env.TS3_AUDIT_BUDGET_MIN) || BUDGET_MIN };"]
+// mutant: ["cutoff today when past", "if (d <= now) d.setDate(d.getDate() + 1);", ""]
+// mutant: ["kind median not history", "histMin += est.filter(e => e.from !== 'queue')", "histMin += est.filter(e => e.from === 'job')"]
+// mutant: ["budget ignored", "if (total > live.budgetMin) {", "if (false) {"]
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -21,6 +30,7 @@ import { basename, dirname, join } from 'node:path';
 import { judge } from '../verdict.ts';
 import { estMin } from '../queue-merge.ts';
 import type { AuditCtx, AuditQueue, Finding } from './types.ts';
+import { finding } from './env.ts';
 
 export const BUDGET_MIN = 240;        // docs/1011 §3.1: a day chain's budget unless TS3_AUDIT_BUDGET_MIN says otherwise
 export const DRIFT = 0.15;            // estimate vs history: the package-5 target is "within 15%"
@@ -87,7 +97,21 @@ export type Live = {
   newerThan: (path: string, iso: string) => boolean;               // file changed after a row ended (agent package, ini base)
   reproHash: (id: string, build?: string) => string | undefined;   // repros.json entry now (no build) or at a harness commit
   budgetMin: number;
+  cutoff?: string;                                                 // night chain: the HH:MM the budget runs to
+  now?: Date;                                                      // promotion clock (env.ts finding)
 };
+export const rules = [
+  { id: '32', n: 32, moments: 'write,start (P)', source: 'docs/1011 §4 package 5' },
+  { id: '34', n: 34, moments: 'write(P),start(V history only)', source: 'docs/1011, docs/1014' },
+  { id: '38', n: 38, moments: 'write,start (P)', source: 'docs/1011 §4 package 5' },
+];
+// next local HH:MM after now (same as night-plan.ts nextAt; not imported: night-plan.ts runs git at load)
+export function budgetOf(env: Record<string, string | undefined>, now: Date): { min: number; cutoff?: string } {
+  const m = /^(\d\d):(\d\d)$/.exec(env.TS3_AUDIT_CUTOFF ?? '');
+  if (!m) return { min: Number(env.TS3_AUDIT_BUDGET_MIN) || BUDGET_MIN };
+  const d = new Date(now); d.setHours(Number(m[1]), Number(m[2]), 0, 0); if (d <= now) d.setDate(d.getDate() + 1);
+  return { min: Math.round((d.getTime() - now.getTime()) / 60000), cutoff: m[0] };
+}
 const exempt = (q: AuditQueue, j: any): string => j.repeat || j.times ? 'repeat'
   : /release|validat|verify/i.test(q.name) ? 'release validation'
   : /timing|abba/i.test(q.name) || q.json?.timing || j.timing || j.run?.profile?.ab || (j.run?.profile && !reproIds(j.run).length) || /profile/.test(j.id) ? 'timing or measuring' : '';
@@ -109,12 +133,13 @@ export function samePass(q: AuditQueue, j: any, rows: HRow[], live: Live): HRow[
 export function check(ctx: AuditCtx, rows: HRow[], live: Live): Finding[] {
   if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];
   const out: Finding[] = [];
-  let total = 0, fromHist = 0, njobs = 0, cut = 0;
+  let total = 0, histMin = 0, fromHist = 0, njobs = 0, cut = 0;
   const cuts: string[] = [];
   for (const q of ctx.queues) {
     const jobs: any[] = Array.isArray(q.json) ? q.json : q.json?.jobs ?? [];
     const est = jobs.map(j => estimate(j, rows));
     total += est.reduce((s, e) => s + e.min, 0); fromHist += est.filter(e => e.from !== 'queue').length; njobs += jobs.length;
+    histMin += est.filter(e => e.from !== 'queue').reduce((s, e) => s + e.min, 0);
     // rule 32 (+83: a crash fix needs a second clean run)
     const drops: string[] = [];
     jobs.forEach((j, i) => {
@@ -144,9 +169,10 @@ export function check(ctx: AuditCtx, rows: HRow[], live: Live): Finding[] {
     }
   }
   if (total > live.budgetMin) {
-    const subj = ctx.queues.length === 1 ? ctx.queues[0].name : 'chain';
-    out.push({ rule: '34', kind: 'proposal', queue: ctx.queues.length === 1 ? ctx.queues[0].name : undefined,
-      msg: `budget ${subj}: ~${Math.round(total)} min expected (${fromHist} of ${njobs} jobs from history), budget ${live.budgetMin} min, over by ${Math.round(total - live.budgetMin)} | do: ${cuts.length ? `${cuts.join('; ')} (-${Math.round(cut)} min), then ` : ''}fold / trim (rules 28-31), then split onto the second laptop` });
+    const subj = ctx.queues.length === 1 ? ctx.queues[0].name : 'chain', hard = ctx.moment === 'start' && histMin > live.budgetMin;
+    const why = `${live.cutoff ? `to the ${live.cutoff} cutoff` : 'day'}${hard ? '' : `; ${Math.round(histMin)} min of it from history, the rest timeout-only (never a violation)`}`;
+    const msg = `budget ${subj}: ~${Math.round(total)} min expected (${fromHist} of ${njobs} jobs from history), budget ${live.budgetMin} min (${why}), over by ${Math.round(total - live.budgetMin)} | do: ${cuts.length ? `${cuts.join('; ')} (-${Math.round(cut)} min), then ` : ''}fold / trim (rules 28-31), then split onto the second laptop`;
+    out.push(finding('34', hard ? 'violation' : 'proposal', subj, msg, { now: live.now ?? new Date() })); // selftest-pure-ok: fixtures without now only test P lines
   }
   return out;
 }
@@ -187,6 +213,7 @@ export function loadHistory(repo: string): HRow[] {
   return rows;
 }
 export function liveOf(repo: string): Live {
+  const now = new Date(Number(process.env.TS3_AUDIT_NOW_MS) || Date.now()); // selftest-pure-ok: live budget clock, fixtures pass now
   const shas = new Map<string, string | undefined>(), at = new Map<string, any[] | undefined>();
   const reproAt = (build?: string) => {
     const k = build ?? '';
@@ -198,7 +225,7 @@ export function liveOf(repo: string): Live {
     sha: p => { if (!shas.has(p)) { const f = at2(p); shas.set(p, f ? createHash('sha256').update(readFileSync(f)).digest('hex') : undefined); } return shas.get(p); },
     newerThan: (p, iso) => { const f = at2(p); return !f || statSync(f).mtimeMs > Date.parse(iso); },
     reproHash: (id, build) => { const e = reproAt(build)?.find((r: any) => r.id === id); return e ? createHash('sha256').update(stable(e)).digest('hex') : undefined; },
-    budgetMin: Number(process.env.TS3_AUDIT_BUDGET_MIN) || BUDGET_MIN,
+    ...(({ min, cutoff }) => ({ budgetMin: min, cutoff }))(budgetOf(process.env, now)), now,
   };
 }
 export function audit(ctx: AuditCtx): Finding[] {
@@ -211,6 +238,7 @@ const J = (o: any) => ({ queue: 'q1', job: 'a', end: '2026-12-10T01:00:00.000Z',
   verdict: ['PASS: repro events fired'], pass: true, ini: { 'CrashReport.Enabled': 1, 'X.On': 1 }, buildCheck: { asiSha: 'aa11', fixesSha: 'ff22' }, build: 'b1', ...o });
 const live = (o: Partial<Live> = {}): Live => ({ sha: p => p.endsWith('.asi') ? 'aa11zz' : p.endsWith('.package') ? 'ff22' : undefined, newerThan: () => false,
   reproHash: () => 'h1', budgetMin: 240, ...o });
+const LATE = new Date('2026-12-16T00:00:00Z'); // after env.ts PROMOTE_AT
 const Q = (jobs: any[], name = 'q-1212'): AuditQueue => ({ name, path: `tools/harness/queues/${name}.json`, json: { jobs } });
 const JOB = { id: 'a', asi: 'game-copy/x.asi', fixesPackage: 'game-copy/x.package', save: 'S', ini: { 'X.On': 1 }, run: { repro: 'r1' }, timeoutMin: 60 };
 const ctx = (queues: AuditQueue[], moment: AuditCtx['moment'] = 'write'): AuditCtx => ({ moment, queues, repo: '.', base: 'master' });
@@ -269,10 +297,29 @@ function selfCheck() {
   // rule 34 budget + drift
   const big = Array.from({ length: 5 }, (_, i) => ({ ...JOB, id: `x${i}`, save: `S${i}`, timeoutMin: 60 }));
   const b = check(ctx([Q(big)]), [], live()).filter(f => f.rule === '34');
-  assert.equal(b.length, 1); assert.match(b[0].msg, /~300 min expected \(0 of 5 jobs from history\), budget 240 min, over by 60/);
+  assert.equal(b.length, 1); assert.match(b[0].msg, /~300 min expected \(0 of 5 jobs from history\), budget 240 min \(day; 0 min of it from history, the rest timeout-only \(never a violation\)\), over by 60/);
   assert.equal(check(ctx([Q(big.slice(0, 4))]), [], live()).filter(f => f.rule === '34').length, 0, '240 min fits');
   const c2 = check(ctx([Q(big.slice(0, 3), 'qa'), Q(big.slice(3), 'qb')], 'start'), [], live()).filter(f => f.rule === '34');
-  assert.equal(c2.length, 1, 'chain sums its queues'); assert.equal(c2[0].queue, undefined); assert.match(c2[0].msg, /^budget chain/);
+  assert.equal(c2.length, 1, 'chain sums its queues'); assert.equal(c2[0].queue, 'chain'); assert.match(c2[0].msg, /^budget chain/);
+  assert.equal(c2[0].kind, 'proposal', 'timeout-only estimates never make a violation');
+  // docs/1014 §6 #1: the three-queue chain of 12-12 ("7.7 h against 4.0 h"), mostly timeoutMin; the history-backed part is small
+  const tq = (n: string, k: number) => Q(Array.from({ length: k }, (_, i) => ({ ...JOB, id: `${n}-${i}`, save: `${n}${i}`, timeoutMin: 160 })), n);
+  const hrow = rowOf(J({ job: 'fold-smoke-1211-0', minutes: 15 }))!;
+  const c3 = check(ctx([tq('fold-smoke-1211', 1), tq('qx', 1), tq('qy', 1)], 'start'), [hrow], live({ now: LATE })).filter(f => f.rule === '34' && /budget/.test(f.msg));
+  assert.equal(c3.length, 1); assert.equal(c3[0].kind, 'proposal', '7.7 h of timeouts vs 4.0 h is a P, not a V: ' + c3[0].msg); assert.match(c3[0].msg, /15 min of it from history/);
+  const hist = Array.from({ length: 5 }, (_, i) => rowOf(J({ job: `x${i}`, minutes: 60 }))!);
+  const hv = check(ctx([Q(big.slice(0, 3), 'qa'), Q(big.slice(3), 'qb')], 'start'), hist, live({ now: LATE })).filter(f => f.rule === '34');
+  assert.equal(hv[0].kind, 'violation', 'history medians over the budget refuse the chain');
+  assert.equal(check(ctx([Q(big.slice(0, 1), 'qa'), Q(big.slice(1, 2), 'qb')], 'start'), [rowOf(J({ job: 'zz', save: 'S0', minutes: 300 }))!], live({ now: LATE })).find(f => f.rule === '34')!.kind, 'violation', 'a run-kind median is history too'); assert.equal(hv[0].queue, 'chain');
+  assert.equal(check(ctx([Q(big.slice(0, 3), 'qa'), Q(big.slice(3), 'qb')], 'write'), hist, live({ now: LATE })).find(f => f.rule === '34')!.kind, 'proposal', 'write moment: always P');
+  assert.equal(check(ctx([Q(big.slice(0, 3), 'qa'), Q(big.slice(3), 'qb')], 'start'), hist, live({ now: LATE, budgetMin: 300 })).filter(f => f.rule === '34').length, 0, '300 min fits a 300 min budget');
+  // budget: night cutoff vs day
+  const at = new Date(2026, 11, 12, 23, 45);
+  assert.deepEqual(budgetOf({ TS3_AUDIT_CUTOFF: '07:45' }, at), { min: 480, cutoff: '07:45' }, 'night: minutes to the next cutoff');
+  assert.deepEqual(budgetOf({ TS3_AUDIT_CUTOFF: '07:45', TS3_AUDIT_BUDGET_MIN: '100' }, at).min, 480, 'cutoff wins over the day budget');
+  assert.deepEqual(budgetOf({ TS3_AUDIT_BUDGET_MIN: '300' }, at), { min: 300 }); assert.deepEqual(budgetOf({}, at), { min: 240 });
+  assert.deepEqual(budgetOf({ TS3_AUDIT_CUTOFF: '7:45' }, at), { min: 240 }, 'bad cutoff falls back to the day budget');
+  assert.match(check(ctx([Q(big)], 'start'), [], live({ budgetMin: 200, cutoff: '07:45' }))[0]?.msg ?? '', /to the 07:45 cutoff/);
   assert.match(check(ctx([Q([...big, JOB])]), one, live()).find(f => f.rule === '34' && /budget/.test(f.msg))!.msg, /q-1212: drop a \(-12 min\)/, 'cheapest cut first');
   const drift = check(ctx([Q([JOB])]), [rowOf(J({ minutes: 20 }))!], live({ reproHash: () => undefined })).filter(f => f.rule === '34');
   assert.match(drift[0].msg, /queue-merge says 60 min, history median 20 min/);
@@ -302,12 +349,18 @@ const MUTANTS: [string, string, string][] = [
   ['crash fix needs one run', "/crash/i.test(j.note ?? '') ? 2 : 1", '1'],
   ['repeat not exempt', 'j.repeat || j.times ? \'repeat\'', 'j.times ? \'repeat\''],
   ['budget ignored', 'if (total > live.budgetMin) {', 'if (false) {'],
+  ['timeout estimates make V', "hard = ctx.moment === 'start' && histMin > live.budgetMin", "hard = ctx.moment === 'start'"],
+  ['history part never V', "hard = ctx.moment === 'start' && histMin > live.budgetMin", 'hard = false'],
+  ['V at write too', "hard = ctx.moment === 'start' && histMin", 'hard = true && histMin'],
+  ['cutoff ignored', "if (!m) return { min: Number(env.TS3_AUDIT_BUDGET_MIN) || BUDGET_MIN };", "return { min: Number(env.TS3_AUDIT_BUDGET_MIN) || BUDGET_MIN };"],
+  ['cutoff today when past', 'if (d <= now) d.setDate(d.getDate() + 1);', ''],
+  ['kind median not history', "histMin += est.filter(e => e.from !== 'queue')", "histMin += est.filter(e => e.from === 'job')"],
   ['drift threshold off', '&& Math.abs(said - had) > DRIFT * had', ''],
   ['rerun order not checked', "if (order.some((o, i) => o.id !== jobs[i].id))", 'if (false)'],
   ['median wrong', 'return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;', 'return s[0];'],
 ];
 function mutants() {
-  const me = import.meta.filename, text = readFileSync(me, 'utf8'), cut = text.indexOf('\n// ---- mutants ----'), head = text.slice(0, cut);
+  const me = import.meta.filename, text = readFileSync(me, 'utf8').replace(/\r\n/g, '\n'), cut = text.indexOf('\n// ---- mutants ----'), head = text.slice(0, cut).replace(/^\/\/ mutant:.*\n/gm, ''); // run-mutants.ts marker lines hold the same from-text
   let bad = 0;
   MUTANTS.forEach(([name, from, to], i) => {
     if (!head.includes(from)) { console.log(`MUTANT ${i + 1} NOT APPLIED (text moved): ${name}`); bad++; return; }
