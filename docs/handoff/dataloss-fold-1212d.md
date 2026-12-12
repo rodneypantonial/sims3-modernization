@@ -65,3 +65,14 @@ No refusal, retry or other behaviour change. The household, travel and town-move
 - Limit: the report counts page-ins, so a refill row whose check still waits at a save is counted there and again at its check.
 
 Waits for a moment without a game queue: `node tools/harness/queue.ts --self-check`, then `node tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts`, then the dry runs. Never import queue.ts from a script: it runs its main part.
+
+### The five "surviving" mutants (2026-12-13): stale markers, no survivor
+The records say `not-found`: the code had changed, the marker's text no longer matched, so the mutant never ran. No test was missing, none is equivalent. Markers now match the code. The four in CloudedTravelHold and CloudedSaveGuardCore are killed; the one in CloudedSaveGuard has NOT run yet (next line).
+- `CloudedTravelHold.cs`: "a hold that threw lets the trip go" (a marker over several lines, the file has CRLF; the line has its own comment now).
+- `CloudedSaveGuardCore.cs`: "I/O error is no partial load", "fault is no partial load", "empty lot is a partial load" (`kRcShort` had joined the condition).
+- `CloudedSaveGuard.cs`: "a short page-in counts as in" (the result is now decided in `int verdict`).
+
+Runs: CloudedTravelHold 14/14, CloudedSaveGuardCore 40/40, CloudedSaveBarrier 14/14 killed. `CloudedSliced.cs` has no `// mutant:` markers; its mutants are in `tools/selftest/cloudedsliced/run.ts` (7/7 killed), so `--run-mutants` writes no record for it and the gate's mutation row may ask for one.
+Next agent: version, build set, registry, docs/51, index, PLAN, ledger, full selftest, gate.
+CloudedSaveGuard.cs: the run (about 113 mutants, 8 of them new) was stopped by a 550 s limit, no result and no record. The file was checked afterwards: no mutant left in it. Run it in the background without that limit; it also clears a journal the stopped run may have left:
+`node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveGuard.cs --check "node tools/selftest/saveguard/run.ts"`

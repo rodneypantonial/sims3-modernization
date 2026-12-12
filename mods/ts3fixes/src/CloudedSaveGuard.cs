@@ -19,7 +19,7 @@ using Sims3.SimIFace;
 // mutant: ["a throwing repaired line stops the page-in end", "catch (Exception x) { SgThrew(k.Id, \"repaired line\", x); }", "finally { }"]
 // mutant: ["a check that threw is never judged", "SgThrew(k.Id, \"check\", x); SgJudge(k, null, null, 0);", "SgThrew(k.Id, \"check\", x);"]
 // mutant: ["partial load not kept out", "sSgPartial[k.Id] = 1;", ""]
-// mutant: ["a short page-in counts as in", "return sSgOff ? rc : CloudedSaveGuardCore.kRcShort;", "return rc;"]
+// mutant: ["a short page-in counts as in", "int verdict = sSgOff ? rc : CloudedSaveGuardCore.kRcShort;", "int verdict = rc;"]
 // mutant: ["every -21 is short", "if (!SgPageShort(e, null, 0)) return rc;", "SgPageShort(e, null, 0);"]
 // mutant: ["an equal count is whole", "if (!(rc == 0 || rc == -21) || !sRcLots", "if (rc != -21 || !sRcLots"]
 // mutant: ["an unreadable short lot counts as in", "&& !SgValid(o))) return rc;", "&& false)) return rc;"]

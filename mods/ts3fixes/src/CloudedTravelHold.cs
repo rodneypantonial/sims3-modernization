@@ -3,7 +3,7 @@
 // mutant: ["a trip leaves with a lot out", "if (!ThWaitTry(\"travel\")) return false;", "ThWaitTry(\"travel\");"]
 // mutant: ["a refusal for another reason counts as ok", "== kThDry;", "!= 11;"]
 // mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
-// mutant: ["a hold that threw lets the trip go", "ThLog(\"STUCK \" + why + \" threw \" + x.GetType().Name + \": \" + x.Message); return false; }\n        }\n\n        static void ThTask()", "return true; }\n        }\n\n        static void ThTask()"]
+// mutant: ["a hold that threw lets the trip go", "return false; }   // the trip stays", "return true; }"]
 // mutant: ["a caller that cannot wait goes unheld", "bool ok = !SbBusy() && ThAttempt();", "bool ok = true;"]
 // mutant: ["a throw strands the player abroad", "catch (Exception x) { go = true;", "catch (Exception x) {"]
 // mutant: ["a throw stops edit town", "ThTry(\"edit other town\");", "ThHold(\"edit other town\");"]
@@ -98,7 +98,7 @@ namespace Ts3Fixes
         static bool ThTry(string why)
         {
             try { return ThHold(why); }
-            catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return false; }
+            catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return false; }   // the trip stays
         }
 
         static void ThTask()
