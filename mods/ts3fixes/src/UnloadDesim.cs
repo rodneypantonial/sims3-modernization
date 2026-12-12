@@ -86,7 +86,7 @@ namespace Ts3Fixes
             foreach (Sim s in all) { try { Sim p = s == null ? null : s.Parent as Sim; if (p != null) carriers[p] = true; } catch (Exception) { } }
             foreach (Sim s in all)
             {
-                if (s == null || s.HasBeenDestroyed) continue;
+                if (s == null || s.HasBeenDestroyed || RkStays(lot.LotId, s)) continue;   // as ClearArea
                 if (UdAction(s, lot, false, carriers) == UnloadDesimCore.kKeep) refs += "keep " + s.FullName + "; ";
             }
             return refs.Length > 0;
@@ -106,7 +106,7 @@ namespace Ts3Fixes
             foreach (Sim s in all) { try { Sim p = s == null ? null : s.Parent as Sim; if (p != null) carriers[p] = true; } catch (Exception) { } }
             foreach (Sim s in all)
             {
-                if (s == null || s.HasBeenDestroyed) continue;
+                if (s == null || s.HasBeenDestroyed || RkStays(lot.LotId, s)) continue;   // docs/1003: NPCs inside a kept rabbit hole stay inside
                 int a = UdAction(s, lot, clouded, carriers);
                 if (a == UnloadDesimCore.kIgnore) continue;
                 acts.Add(a);
@@ -367,7 +367,7 @@ namespace Ts3Fixes
         }
         static void UdReinstate()
         {
-            int made = 0, failed = 0;
+            int made = 0, failed = 0, held = 0;
             int[] skip = new int[8];
             foreach (Household h in new List<Household>(Household.sHouseholdList))
             {
@@ -377,13 +377,29 @@ namespace Ts3Fixes
                 foreach (SimDescription d in new List<SimDescription>(h.AllSimDescriptions))
                 {
                     int r = UdRsDecide(d, home);
+                    if (r == UnloadDesimCore.kRsClouded && UdRsHoldFar(d, home)) { held++; continue; }   // docs/370 §10.2 + docs/410 S6
                     if (r != UnloadDesimCore.kRsYes) { skip[r]++; continue; }
                     if (UdRsMake(d, home, 1)) made++; else failed++;
                 }
             }
             string c = "desim: reinstate count made=" + made + " failed=" + failed + " travel-return=" + sUdRsTravel;
             for (int r = UnloadDesimCore.kRsScope; r <= UnloadDesimCore.kRsOdd; r++) c += " " + UnloadDesimCore.RsName(r) + "=" + skip[r];
+            c += " far-held=" + held;   // docs/410 S6, appended so older regexes still match
             ShortcutLog(c); CbDiag(c);
+        }
+        // docs/370 §10.2 + docs/410 S6 (cloudedsaveloadnpc): a resident with no Sim of an out home (deferred on this save load, or
+        // clouded) is held far at home when the far-first gate is open, so it goes live when a viewer comes near instead of staying
+        // de-simmed until EA needs it. Scope, away, dead and odd keep their answers (Reinstate with the home taken as loaded).
+        static bool UdRsHoldFar(SimDescription d, Lot home)
+        {
+            try
+            {
+                int rs = UnloadDesimCore.Reinstate(d.CreatedSim != null, IsPlayerDesc(d), false, UdAway(d, home),
+                    !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost), d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend);
+                if (!UnloadDesimCore.HoldAtLoad(true, rs, ShortcutOn("cloudedsaveloadnpc"), UhOn(), Ft4AgeOk(d) && Ft4CareerOk(d))) return false;
+                return UhHoldAtLoad(d, home);
+            }
+            catch (Exception) { return false; }   // unreadable: de-simmed as before
         }
         static bool sUdRsTravel;   // this load came in as a travel load (return home); log only
         // the next frame after the pass: each failed make once more if still eligible, then one count line

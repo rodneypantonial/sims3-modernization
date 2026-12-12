@@ -1927,7 +1927,7 @@ namespace Ts3Fixes
         // [5142-5149] farsurface (FarSurface.cs, docs/900 FX-1; reserved by hand 2026-12-04, free in source, registry, reservations and open PRs):
         // calls answered / "not available" / park refusals by scope / callbacks registered / callbacks dropped / wrong-thread calls /
         // version mismatches reported by a caller / errors (must be 0).
-        const int kCounterSlots = 7000;  // covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05), was 5320; 6000-6002 cloudedrecloudunits (docs/370 §78.2); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
+        const int kCounterSlots = 10000;  // covers the maintainer block 9200-9999 (2026-12-11; 9200-9231 liveness + livecensus, 9232-9235 nraas, 9236-9243 rhcloud), was 7000 for 6000-6999 (docs/registry.md, 2026-12-05), was 5320; 6000-6002 cloudedrecloudunits (docs/370 §78.2); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
         // [5090-5099] familybath (FamilyBath.cs, docs/686 §44; reserved 2026-11-27): household members let in / would / joined Sim accepted /
         // modest / not family / door locked by the player / let in on screen / errors / lines / planner asks answered open.
         // [4590-4595] readwalk (ReadWalk.cs, docs/686 §22): walks to the sit slot instead of the 3-5 m walk / while the child gets in / would, off /
@@ -2271,6 +2271,9 @@ namespace Ts3Fixes
                 case "familybathlog": return Instantiator.kFamilyBathLog;  // FamilyBath.cs: one line per new answer; counts the would-be passes with the switches off
                 case "unloaddesim": return Instantiator.kCloudedDesimStub;  // UnloadDesim.cs: Sim-blocked unload stub (docs/370 sec. 42)
                 case "unloaddesimfar": return Instantiator.kUnloadDesimFar;  // UnloadDesim.cs UdHandOff + FarTake.cs: far-Sim takes non-household Sims before an unload (docs/385), off
+                case "unloaddesimfarwake": return Instantiator.kUnloadDesimFarWake;  // FarSimT4.cs Ft4Frame + FarTake.cs: clouding takes wake on the clouding radius (docs/410 S3)
+                case "unloaddesimfarblock": return Instantiator.kUnloadDesimFarBlock;  // FarTake.cs UhTick: taken visitors held at home (docs/410 S4); OFF: S4 needs a liveness check (docs/1002 G4)
+                case "cloudedsaveloadnpc": return Instantiator.kCloudedSaveLoadNpc;  // CloudedSaveLoad.cs + UnloadDesim.cs: NPC homes deferred on save load (docs/370 §10.2, docs/410 S6)
                 case "unloaddesimfarsave": return Instantiator.kUnloadDesimFarSave;  // FarSimT4.cs Ft4Flush: save / travel flush keeps clouding far takes held (docs/410 S2)
                 case "farrhl1": return Instantiator.kFarRhL1;  // FarCareerL1.cs: far-rh L1 completion (docs/406 §9.6), default ON (clouding fold)
                 case "farcareer": return Instantiator.kFarCareer;  // FarCareer.cs: far-Sim career step (docs/406 §8.8), ON with the clouding fold, inert without farsimt4
@@ -3147,7 +3150,9 @@ namespace Ts3Fixes
                 case "viewerpushdelta": return Instantiator.kViewerPushDelta;  // docs/330, ON (old every-wake push when off)
                 case "viewerridehooks": return Instantiator.kViewerRideHooks;  // docs/335, off (needs viewerpushdelta)
                 case "viewerridehookshadow": return Instantiator.kViewerRideHookShadow;  // docs/335 diagnostic, off
-                case "farhold": return Instantiator.kFarHold;  // docs/358, off
+                case "farhold": return Instantiator.kFarHold || ShortcutOn("farfirst");  // docs/358, off; docs/410 S6: on with farfirst
+                case "farfirst": return Instantiator.kFarFirst;  // docs/410 S6 far-first arm, OFF until RX-9 sign-off
+                case "farsim": case "farsimt3": case "farsimt4": case "farsimoneinst": return ShortcutOn("farfirst");  // docs/410 S6: were off through the default; farsim too, else FsOn never starts the far driver (UhGate 11)
                 case "farholdshadow": return Instantiator.kFarHoldShadow;  // docs/358 diagnostic, off
                 case "farobj": return Instantiator.kFarObj;  // docs/358, off
                 case "farobjlight": return Instantiator.kFarObjLight;  // docs/358, off

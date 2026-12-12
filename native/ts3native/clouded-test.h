@@ -277,6 +277,45 @@ static void TestClouded() {
             ClKeptReset();
             assert(g_clKeptN == 0 && !g_clKeptFull && !ClKept(lot, 0xB1));
         }
+        // docs/1003 RabbitHoleCloud: the arm adds the kept id for the lot being paged out only; a keep row is a page row + CL_KEEPS
+        {
+            ClKeptReset(), g_clOutKeep = 0;
+            assert(ClRhKeepArm(false, 7, 7, 0xB1) == -1 && g_clOutKeep == 0 && !ClKept(7, 0xB1));   // switch off: nothing armed
+            assert(ClRhKeepArm(true, 0, 7, 0xB1) == -1 && ClRhKeepArm(true, 8, 7, 0xB1) == -1);   // no cycle open / another lot
+            assert(ClRhKeepArm(true, 7, 7, 0) == -1 && ClRhKeepArm(true, 7, 0, 0xB1) == -1 && g_clOutKeep == 0);
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && ClRhKeepArm(true, 7, 7, 0xB2) == 2 && ClRhKeepArm(true, 7, 7, 0xB1) == 2);
+            assert(g_clOutKeep == 7 && ClKept(7, 0xB2) && ClGateAct(2, false, false, ClKept(7, 0xB1)) == 2);   // its page-in twins the kept record
+            const ClU64 onLot[] = {0xB1, 0xB2};
+            assert(ClKeptLive(7, onLot, 2) == 2 && ClBeforeOk(2 - ClKeptLive(7, onLot, 2), ClHintBeside(0, 2)));   // only kept left: the page-in runs
+            // the jig 0xB2 died while the lot was out: counted as gone, the page-in still runs, its page record is never restored
+            assert(ClKeptLive(7, onLot, 1) == 1 && ClBeforeOk(1 - ClKeptLive(7, onLot, 1), ClHintBeside(0, 1)));
+            assert(ClKeptLive(7, onLot, 0) == 0 && ClBeforeOk(0, ClHintBeside(0, 0)) && ClGateAct(2, false, false, ClKept(7, 0xB2)) == 2);
+            // the next page-out keeps 0xB1 only: 0xB2 (dead, or an object that pages now) is out of the identity; another lot's stays
+            ClKeptAdd(9, 0xB2), g_clOutKeep = 0;
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && ClKept(7, 0xB1) && !ClKept(7, 0xB2) && ClKept(9, 0xB2));
+            // a world load: the old ids match nothing, and 0xB1 as another object of the new world is no kept one
+            ClKeptReset(), g_clOutKeep = 0;
+            assert(!ClKept(7, 0xB1) && !ClKept(9, 0xB2) && ClKeptLive(7, onLot, 2) == 0 && ClGateAct(2, false, false, ClKept(7, 0xB1)) == 0);
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1);
+            // kept now, on the mark's cloud list: kept wins on the page-in only
+            g_clCloud[0].lot = 7, g_clCloud[0].obj = 0xB1, g_clCloud[1].lot = 7, g_clCloud[1].obj = 0xB3, g_clCloudN = 2, g_clCloudGen++;
+            assert(!ClCloudsHere(2, 7, 0xB1) && ClCloudsHere(1, 7, 0xB1) && ClCloudsHere(2, 7, 0xB3) && !ClCloudsHere(0, 7, 0xB3));
+            g_clCloudN = 0, g_clCloudGen++;
+            for (int i = 0; i < CL_CLOUD_MAX; i++) g_clKept[i].lot = 9, g_clKept[i].obj = i + 1;
+            g_clKeptN = CL_CLOUD_MAX, g_clKeptFull = false, g_clKeptGen++, g_clOutKeep = 0;
+            assert(ClRhKeepArm(true, 7, 7, 0xD1) == -2 && g_clOutKeep == 0 && !g_clKeptFull);   // table full: refused, the lot stays; the twin-all rule stays off
+            g_clKeptN = 1, g_clKeptFull = true, g_clKeptGen++;
+            assert(ClRhKeepArm(true, 7, 7, 0xD1) == -2 && g_clOutKeep == 0);
+            assert(ClPageRowFlags(false) == CL_PAGED && ClPageRowFlags(true) == (CL_PAGED | CL_KEEPS));
+            // an arm is for one cycle and one lot: OutBegin drops a stale arm (an aborted cycle), OutWrite takes it only for its own lot
+            ClKeptReset(), g_clOutKeep = 0;
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && g_clOutKeep == 7);
+            ClRhArmBegin();
+            assert(g_clOutKeep == 0 && !ClRhArmTake(7));   // the aborted cycle's arm does not reach the next page-out of the lot
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && !ClRhArmTake(8) && g_clOutKeep == 0);   // another lot's write takes nothing, and clears it
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && ClRhArmTake(7) && g_clOutKeep == 0 && !ClRhArmTake(7));   // consumed once
+            ClKeptReset(), g_clOutKeep = 0;
+        }
         {   // §219 live table: per-lot rows, clear compacts only that lot, read-back by index, cap holds
             g_clKeepLiveN = 0;
             ClKeepLiveAdd(1, 0x10), ClKeepLiveAdd(2, 0x20), ClKeepLiveAdd(1, 0x11);

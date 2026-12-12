@@ -91,7 +91,7 @@ namespace Ts3Fixes
 
         // one re-clouded lot of this session
         sealed class RcKept { public ulong Container; public GameObject Item; public int Kind; public uint Slot; }
-        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; }
+        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; public bool RhKept; }
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         // D3 baseline: census lines when the lot's born page-in check passed this session
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
@@ -125,7 +125,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcKeepWant.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcKeepWant.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -136,7 +136,7 @@ namespace Ts3Fixes
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcQuitHold = false;
-            sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
+            sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset();
         }
@@ -381,6 +381,11 @@ namespace Ts3Fixes
         // live facts for CloudedCore.RecloudDecide; any walk that throws leaves its fact unknown (= refuse)
         static CloudedCore.LotFacts RcFacts(Lot lot, List<ulong> ids)
         {
+            RkScanBegin();   // docs/1003: as CbScan
+            try { return RcFactsBody(lot, ids); } finally { sRkScan = null; }
+        }
+        static CloudedCore.LotFacts RcFactsBody(Lot lot, List<ulong> ids)
+        {
             CloudedCore.LotFacts f = new CloudedCore.LotFacts();
             f.StoneLot = CbStoneLotFact(lot);   // docs/924 §4: a lot holding a live WeatherStone (or the pinned one) is never re-clouded
             Household hh = Household.ActiveHousehold;
@@ -392,7 +397,7 @@ namespace Ts3Fixes
                 w.Sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
                 w.Refs = CldSimRefs(w.Sims, out w.RefsKnown); w.ScriptRefs = CldScriptRefs(out w.ScriptKnown);
             }
-            Sim[] sims = w.Sims;
+            Sim[] sims = RkSims(lot.LotId, w.Sims);   // docs/1003: NPCs inside a kept rabbit hole stay there, never judged
             bool refsKnown = w.RefsKnown, scriptKnown = w.ScriptKnown;
             Dictionary<ulong, bool> refs = w.Refs, scriptRefs = w.ScriptRefs;
             CldFacts(f, lot, hh, LotManager.ActiveLot, CameraController.GetTarget(), sims, refs, refsKnown, GameUtils.IsFutureWorld());
@@ -1182,6 +1187,8 @@ namespace Ts3Fixes
             try { TlLightsOut(lot); } catch (Exception) { }   // docs/404 rank 2: log-only check of the holiday lights at page-out
             List<ulong> vector = new List<ulong>();
             List<string> before = RcCensus(id, vector);
+            string rkWhy = RkBegin(lot, id, vector);   // docs/1003 RabbitHoleCloud: kept rabbit holes + door jigs leave the vector (off: null, nothing trimmed)
+            if (rkWhy != null) { c[kRcRefused]++; string rkl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(rkl); ans[0] = "recloud: " + rkl; yield break; }
             if (stepped)
             {
                 // docs/399 sec. 10.2 O1-a: the household facts decide before the freeze acts (Global hold, reset, NPC user cancels): a household
@@ -1207,7 +1214,7 @@ namespace Ts3Fixes
                 string[] rw = new string[1]; int[] rn = new int[1];
                 IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);
                 while (rs.MoveNext()) yield return true;
-                if (rn[0] > 0) { vector.Clear(); before = RcCensus(id, vector); pose = RcPose(id); fieldRefs = RcRefs(vector); FpoGlobalHold(vector); }   // a reset may destroy: the census is read again, new timers held
+                if (rn[0] > 0) { vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id); fieldRefs = RcRefs(vector); FpoGlobalHold(vector); }   // a reset may destroy: the census is read again, new timers held
                 if (rw[0] != null)
                 {
                     c[kRcRefused]++;
@@ -1217,11 +1224,11 @@ namespace Ts3Fixes
                 }
             }
             // docs/370 §217.5 (a) / §217.6: a §187 keep lot re-clouds with its keep set, read now (null = not a keep op)
-            Dictionary<ulong, bool> rkKept = null; string rkKinds = null, rkWhy = null;
+            Dictionary<ulong, bool> rkKept = null; string rkKinds = null, kpWhy = null;   // merge 1212: rkWhy is the docs/1003 RkBegin answer above
             if (sRcKeepWant.ContainsKey(id))
             {
-                try { rkWhy = RkPlan(lot, vector, out rkKept, out rkKinds); } catch (Exception x) { rkWhy = "keep plan threw " + x.GetType().Name + " (unknown scope)"; }
-                if (rkWhy != null) { c[kRcRefused]++; string kl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(kl); ans[0] = "recloud: " + kl; yield break; }
+                try { kpWhy = RkPlan(lot, vector, out rkKept, out rkKinds); } catch (Exception x) { kpWhy = "keep plan threw " + x.GetType().Name + " (unknown scope)"; }
+                if (kpWhy != null) { c[kRcRefused]++; string kl = "recloud refused lot=0x" + id.ToString("X16") + ": " + kpWhy; DiagLine(kl); ans[0] = "recloud: " + kl; yield break; }
             }
             List<ulong> rkDrop = rkKept == null ? vector : CloudedCore.RecloudKeepDrop(vector, rkKept);
             string why = null;
@@ -1242,14 +1249,14 @@ namespace Ts3Fixes
                     // on the lot refuses this pass ("desim in flight"), so the page-out runs on the next pass, once the Sims are gone.
                     string refs;
                     if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
-                    else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot)) why = "desim in flight (retry)";
+                    else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && !RkStays(id, s))) why = "desim in flight (retry)";
                     else why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);   // §217.6: kept objects stay live, never a reason to refuse
                 }
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
             // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
-            if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector); pose = RcPose(id); fieldRefs = RcRefs(vector); }
+            if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id); fieldRefs = RcRefs(vector); }
             List<RcKept> kept = new List<RcKept>();
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
@@ -1261,6 +1268,7 @@ namespace Ts3Fixes
                 List<ulong> now = new List<ulong>();
                 int nn = CloudedIc.LotCount(Lo(id), Hi(id));
                 for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
+                RkTrim(id, now);   // docs/1003: kept objects are never in the page-out vector
                 if (!FrozenPageOutCore.SameIds(vector, now))   // the freeze held the lot, so a change is a game create / destroy that bypassed it: no row from a stale census
                 {
                     c[kRcRefused]++; c[kFpo + 14]++; MgMovedNote(id);
@@ -1319,6 +1327,15 @@ namespace Ts3Fixes
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail " + seeded + " (aborted " + rc + ", lot untouched)");
                 { ans[0] = "recloud: FAIL " + seeded; yield break; }
             }
+            string rkArm = RkArm(id);   // docs/1003: native marks the kept ids, the page row gets CL_KEEPS
+            if (rkArm != null)
+            {
+                rc = CloudedIc.OutAbort();
+                RcDropTokens(); CiReattach(id);
+                if (rc == -99) sRcDamaged = true;
+                DiagLine("recloud: out lot=0x" + id.ToString("X16") + " refused " + rkArm + " (aborted " + rc + ", lot untouched)");
+                { ans[0] = "recloud: refused " + rkArm; yield break; }
+            }
             RcStage("write");
             long tw0 = CbNowUs();
             rc = CloudedIc.OutWrite(before.Count, census, CloudedCore.RecloudOutSame(same, rkKept != null));
@@ -1358,7 +1375,7 @@ namespace Ts3Fixes
                 CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");   // docs/370 §217.5 (a): once per keep re-cloud
             }
             sl.RkKept = rkKept;
-            sl.Id = id; sl.Lot = lot; sl.Vector = rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
+            sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
             sl.OutsideDead = RcDeadOutside();
             sl.FxSlots = fxSlots;   // docs/370 §217.7
@@ -1376,6 +1393,7 @@ namespace Ts3Fixes
         // ---- sliced drop (docs/370 §114) ----
         class RcSlice
         {
+            public bool RhKept;   // docs/1003: a partial page-out (RabbitHoleCloud), its kept rabbit holes stay on the lot
             public ulong Id; public Lot Lot; public List<ulong> Vector, NativeOnly, OrphanFx; public List<RcKept> Kept; public List<string> KeptLayout, Before, Pose; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots;
             public Dictionary<string, string> Refs, State; public Dictionary<object, bool> OutsideDead; public uint Census; public bool Same; public string Seeded;
             public List<GameObject> Live; public Dictionary<ulong, object> LiveFrom; public int LiveCount; public long AbsorbUs;   // docs/384 §4.1 absorb index
@@ -1549,7 +1567,7 @@ namespace Ts3Fixes
             if (s.Seq >= 0 && !RcRingRead(s)) { s.Seq = -1; s.RingLost++; }   // docs/384 §4.1 r2k: the last slice's records
             long m1 = CbNowUs();
             RcDropBorn(id, s.RkKept == null ? vector : RkWith(vector, s.RkKept));   // docs/370 §112: owner-less effects the drop itself makes (EA teardown) go with the lot
-            int left = CloudedIc.LotCount(lo, hi);
+            int left = CloudedRhCloudCore.Left(CloudedIc.LotCount(lo, hi), s.RhKept ? CloudedIc.KeptOn(id) : 0);   // docs/1003: kept rabbit holes stay live (merge 1212: then §217.6 keep set below)
             if (s.RkKept != null)   // §217.6: the kept objects stay in the lot vector; one that died is a kept loss
             {
                 int live = RkLive(id, s.RkKept);
@@ -1575,7 +1593,7 @@ namespace Ts3Fixes
             int outByDrop = outNames.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedIc.Imposter(lo, hi, 1);
-            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs; rl2.State = s.State; rl2.FxSlots = s.FxSlots;
+            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs; rl2.State = s.State; rl2.FxSlots = s.FxSlots; rl2.RhKept = s.RhKept;
             rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // docs/370 §54.3: the catch-up at page-in counts from here (memory only); a frozen lot from its freeze (docs/399 sec. 4)
             sRcLots[id] = rl2;
             c[kRcOuts]++;
@@ -1706,6 +1724,7 @@ namespace Ts3Fixes
             RcLot r;
             if (!sRcLots.TryGetValue(k.Id, out r)) return;
             sRcLots.Remove(k.Id);
+            if (r.RhKept) RkIn(k.Why);   // docs/1003
             int[] c = PatchCounters();
             string why = null;
             int keptOk = 0;
@@ -2199,6 +2218,7 @@ namespace Ts3Fixes
 
         static string RcHarnessOp(string op)
         {
+            if (op.StartsWith("recloud-rh")) { string rh = RhHarness(op); if (rh != null) { DiagLine(rh); return rh; } }
             if (op == "recloud-status") return RcStatus();
             if (op == "recloud-spawn") return RcSpawn();
             if (op == "recloud-move") return RcMove();
@@ -2459,9 +2479,24 @@ namespace Ts3Fixes
         // a lot a re-cloud would refuse on its facts or objects (rabbit hole and every other pin, RcObjectsRefusal); one predicate for the harness picks
         static bool RcWouldRefuse(Lot lot)
         {
+            int d; string obj;
+            return !RcPickOk(lot, out d, out obj);
+        }
+        // the harness picks read a lot as RcOut does: with RabbitHoleCloud=1 the kept rabbit hole is left out first (docs/1003), off it refuses.
+        // The keep state is put back: a pick only asks, and a drop in progress may own it.
+        static bool RcPickOk(Lot lot, out int d, out string obj)
+        {
             List<ulong> ids = new List<ulong>();
             RcCensus(lot.LotId, ids);
-            return CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null;
+            Dictionary<ulong, bool> keep = sRkKeep; Dictionary<Sim, bool> inside = sRkInside; ulong rk = sRkLot;
+            try
+            {
+                string rkWhy = RkBegin(lot, lot.LotId, ids, true);
+                d = CloudedCore.RecloudDecide(RcFacts(lot, ids));
+                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) : null;
+                return d == CloudedCore.kCloudable && obj == null;
+            }
+            finally { sRkKeep = keep; sRkInside = inside; sRkLot = rk; }
         }
         static long sRcNpcT0;
         static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
@@ -2483,7 +2518,7 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { continue; }
                 bool far = false;
-                try { far = sFs != null && UnloadDesimCore.HoldStays(FsDistCm(lot.EntryPoint()), sFs.C.FarRadiusCm, kFt4GapCm); } catch (Exception) { }
+                try { far = sFs != null && UnloadDesimCore.HoldStays(FsDistCm(lot.EntryPoint()), UhWakeCm(), kFt4GapCm); } catch (Exception) { }
                 bool sim = false;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.LotCurrent == lot && !UdPlayer(s)) { sim = true; break; }
                 if (far && sim) return lot.LotId;
@@ -2521,13 +2556,9 @@ namespace Ts3Fixes
                     // docs/370 §157 gate 3: the vacant pick stays 250 m from the camera target and eye (a near-the-camera home is a must-load: its drop is flushed and the type change reads it STILL-OUT); EA's camera world view keeps a target 47 m from a lot on Aurora Skies, so the pick moves, not the camera
                     if (kind == "vacant" && (CldNear(CameraController.GetTarget(), lot) || CldNear(CameraController.GetPosition(), lot))) continue;
                     if (any == 0) any = lot.LotId;
-                    List<ulong> ids = new List<ulong>();
-                    RcCensus(lot.LotId, ids);
-                    if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) == CloudedCore.kCloudable)
-                    {
-                        if (RcObjectsRefusal(lot, ids) == null) return lot.LotId;
-                        if (objRefused == 0) objRefused = lot.LotId;
-                    }
+                    int d; string obj;
+                    if (RcPickOk(lot, out d, out obj)) return lot.LotId;
+                    if (d == CloudedCore.kCloudable && objRefused == 0) objRefused = lot.LotId;
                 }
                 catch (Exception) { }
             }
@@ -2563,9 +2594,7 @@ namespace Ts3Fixes
                 checkedN++;
                 try
                 {
-                    List<ulong> ids = new List<ulong>();
-                    RcCensus(lots[i].LotId, ids);
-                    if (CloudedCore.RecloudDecide(RcFacts(lots[i], ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lots[i], ids) != null) continue;
+                    if (RcWouldRefuse(lots[i])) continue;
                     best = lots[i].LotId;
                     break;
                 }

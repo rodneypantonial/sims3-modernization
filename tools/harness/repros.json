@@ -297466,6 +297466,3149 @@
     ]
   },
   {
+    "id": "clouded-tpgate-farfirst-bp",
+    "bug": "docs/370 §136 (Rodney 2026-12-07): our unseen-NPC teleports could land a Sim on a clouded lot, bypassing the destination page-in hooks H1/H2/H5/H6",
+    "fix": "ts3fixes CloudedTeleportGate.cs TgRefuse at every placement site, TgState (Clouded / Unloading / Loading / Loaded), PlaceSim backstop; far arm TgTripStart (H1) / TgRouteStart (DoRoute) / TgFarTake (FX-1 v2 TakeForUnload reason 5)",
+    "save": "menu",
+    "note": "docs/410 S6 farfirst variant (NEEDS RX-9 SIGN-OFF): NOT RUN. Far stack on (unloaddesimfar in the package, farsim/farsimt3/farhold/farsimt4 by patches, [Far] Surface=1). Arm trip: an unseen NPC gets EA VisitCommunityLot to a clouded venue; H1 takes it into far-Sim with EA fade before any Route.Plan; the lot stays clouded; the Sim is a far record; after its travel time the record moves to the lot (far-arrive). Arm unloading: a teleport toward a lot mid page-out is held until Clouded, then far-taken.",
+    "expect": "far=True read-back; far-take >= 1 at H1 (no route plan, where=trip), lot clouded + far held; unloading held then far-take; far-arrive >= 1; backstop 0, ceiling 0, far-declined 0",
+    "regexCases": {
+      "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True$": {
+        "match": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
+        ],
+        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
+        ]
+      },
+      "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True$": {
+        "match": [
+          "tpgate: trip sim=Ann Lee lot=0x7D6F001A00D62480 queued=True"
+        ],
+        "noMatch": [
+          "tpgate: trip sim=Ann Lee lot=0x7D6F001A00D62480 queued=False"
+        ]
+      },
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
+        "match": [
+          "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
+        ],
+        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=0 far-declined=1 backstop=0 held=0 ceiling=0 arrive=0 far=True"
+        ]
+      },
+      "^tpgate: lot=0x[0-9A-F]{16} state=clouded sim=.+ alive=False farheld=True$": {
+        "match": [
+          "tpgate: lot=0x7D6F001A00D62480 state=clouded sim=Ann Lee alive=False farheld=True",
+          "tpgate: lot=0xF5900035A77CC6D0 state=clouded sim=Wayne Bumble alive=False farheld=True"
+        ],
+        "noMatch": [
+          "tpgate: lot=0x7D6F001A00D62480 state=loaded sim=Ann Lee alive=False farheld=True",
+          "tpgate: lot=0x7D6F001A00D62480 state=clouded sim=Ann Lee alive=True farheld=False",
+          "tpgate: lot=0xF5900035A77CC6D0 state=clouded sim=Wayne Bumble alive=False farheld=False"
+        ]
+      },
+      "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=clouded$": {
+        "match": [
+          "tpgate: unloading sim=Ann Lee lot=0x7D6F001A00D62480 before=unloading result=refused after=clouded"
+        ],
+        "noMatch": [
+          "tpgate: unloading sim=Ann Lee lot=0x7D6F001A00D62480 before=unloading result=placed after=loaded",
+          "tpgate: unloading never seen (no answer)"
+        ]
+      },
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
+        "match": [
+          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True"
+        ],
+        "noMatch": [
+          "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True",
+          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=1 held=1 ceiling=0 arrive=1 far=True"
+        ]
+      },
+      "^tpgate: lot=0x[0-9A-F]{16} state=clouded sim=.+ alive=False farheld=(True|False)$": {
+        "match": [
+          "tpgate: lot=0xF5900035A77CC6D0 state=clouded sim=Wayne Bumble alive=False farheld=False",
+          "tpgate: lot=0xF5900035A77CC6D0 state=clouded sim=Wayne Bumble alive=False farheld=True"
+        ],
+        "noMatch": [
+          "tpgate: lot=0xF5900035A77CC6D0 state=loaded sim=Wayne Bumble alive=True farheld=False"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: refused=0 car=[0-9]+ far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True$",
+        "note": "switch read-back: far arm on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "trip"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "H1 takes the NPC (EA fade), no route"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: lot=0x[0-9A-F]{16} state=clouded sim=.+ alive=False farheld=(True|False)$",
+        "note": "lot stays clouded, Sim gone into an FX-1 far record (sFt4Desc, logged clouded-desim: far-held); polled: a Pending take is held a few frames after far-take (bp-tpgate-far 1208)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "lot"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: lot=0x[0-9A-F]{16} state=clouded sim=.+ alive=False farheld=True$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "unloading"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^tpgate: unloading begun sim=.+$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=clouded$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "mid page-out: held until Clouded, then the clouded rule (far take)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 90,
+        "note": "sim time passes for the far visit arrival (travel 1-120 sim-min)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
+        "note": "two far takes, one hold, visit arrived, backstop 0, ceiling 0"
+      }
+    ]
+  },
+  {
+    "id": "clouded-desimfar-save-farfirst-bp",
+    "bug": "docs/385: far-Sim replaces the UnloadDesim stub; Rodney 2026-12-07: far-Sim de-instantiates each non-household Sim first, the lot pages out only after far-Sim confirms",
+    "fix": "docs/410 S1/S2 (unloaddesimfarsave), docs/51 §803",
+    "save": "menu",
+    "note": "docs/410 S3/S4 + S6 farfirst variant of the save keep (NEEDS RX-9 SIGN-OFF): docs/410 S2 + Q1: far take on a re-clouded Bridgeport NPC home, paused save keeps the take held (counter 6248, no page-in), load reinstates, the home pages in with its residents",
+    "switches": [
+      "unloaddesimfarsave"
+    ],
+    "expect": "farnpc placed, recloud: begun recloud-npc, far-take x>=1 (reason=2), far-held x>=1, far-confirm x>=1, recloud out lot=, farstate held>=1 ordered>=1 order-bad=0 must0=0 errors=0",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "^clouded-desim: state fades=[0-9]+ ": {
+        "match": [
+          "clouded-desim: state fades=0 stashed=0 restored=0 beds=0 walks=0 kinds=-"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=True kept=[1-9][0-9]* ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=2 offered=1"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1",
+          "clouded-desim: far state on=False gate=farhold save-keep=True kept=2 offered=0"
+        ]
+      },
+      "cloudedborn: status left \\d+ .* deferred 0 ": {
+        "match": [
+          "cloudedborn: status left 3 marks 1 ok 1 deferred 0 holds 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1 deferred 2 holds 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+        "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimstate"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: state fades=[0-9]+ ",
+        "note": "stub coverage (Sims far refused); informational"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedFar-bp"
+        },
+        "waitS": 60,
+        "note": "paused save: Ft4Flush(save) skips the clouding takes (kept held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=True kept=[1-9][0-9]* ",
+        "note": "kept total > 0 after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedFar-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "load: desim reinstate of the held residents (why=load)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* ",
+        "note": "household untouched: no deferred lot is a household lot"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play: homes page in on demand (docs/410 Q1: residents held far at the save come back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedFar-bp2"
+        },
+        "waitS": 120,
+        "note": "second save: every deferred lot (the far-held residents' clouded home too) pages in first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 ",
+        "note": "nothing deferred after the second save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "soft": true,
+        "note": "far counters after the round trip (informational)"
+      }
+    ]
+  },
+  {
+    "id": "clouded-saveload-npc-bp",
+    "bug": "docs/370 §10.2 + docs/410 S6: NPC homes stayed loaded on a save load (far-Sim takeover not wired)",
+    "fix": "ts3fixes cloudedsaveloadnpc (CloudedSaveLoad.cs CslStage op 4 rows in the sidecar defer list, UnloadDesim.cs UdReinstate -> UhHoldAtLoad) with farfirst",
+    "save": "menu",
+    "note": "docs/410 S6 NPC homes on save load, far-first arm on: NOT RUN (2026-12-09; 12-10: vacate_home step added so the defer list has vacant homes). Bridgeport copy of clouded-saveload-sv (docs/370 §10.3): a second Steam world with many community lots; same steps, harness saves CloudedSL-bp*.",
+    "expect": "censusdump written; defer-list-written lots>0; defer-match yes; hold lots>0; saveload in lot bound>0; household deferred 0; pageone in yes equal yes; saveload-roundtrip differs 0 pending 0; deferred 0 after every save; mark npc-homes>0; reinstate far-held>0; household deferred 0; far state farfirst=True npc-homes=True",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true,
+          "cloudedsaveloadnpc": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: far-first arm + NPC homes on the defer list (switches live for the session: survive the save loads)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "note": "live far driver (sFs) up in this world; later loads start it at load (FsOn)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "switch read-back: gate open, farfirst=True npc-homes=True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2,
+          "force": true
+        },
+        "waitS": 20,
+        "note": "12-10 (docs/401): two NPC households move in with their partners through EA MoveInWithPartner (Household.Remove -> last member MoveOut + Destroy): their homes become vacant deferrable lots (Bridgeport offered 0: mark lots=0 vacant=0); never the household, a selectable Sim or an unknown scope",
+        "mustMatch": "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt), paused: the save below holds the same content",
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-bp"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "docs/410 S6: residents of deferred NPC homes held far (load-held > 0), household untouched"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone"
+          ]
+        },
+        "note": "docs/370 §10.3 gate: one deferred lot pages in on demand (not through a save) and equals the census of the save it was deferred from",
+        "mustMatch": "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes "
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-bp2"
+        },
+        "waitS": 120,
+        "note": "paused save: every deferred lot pages in first (never refused), then the next list is staged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-bp2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 2 (list of the second save): deferred again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots again",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "docs/410 S6: residents of deferred NPC homes held far (load-held > 0), household untouched"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play with deferred lots: Sims, routes and services page lots in on demand (CbTask must-load scan)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-bp3"
+        },
+        "waitS": 120,
+        "note": "save after live play: every deferred lot left pages in first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
+      "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true": {
+        "match": [
+          "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}"
+        ],
+        "noMatch": [
+          "{\"moved\":0,\"homes\":[]}",
+          "{\"moved\":1,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":false}]}"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-saveload-npc-sv",
+    "bug": "docs/370 §10.2 + docs/410 S6: NPC homes stayed loaded on a save load (far-Sim takeover not wired)",
+    "fix": "ts3fixes cloudedsaveloadnpc (CloudedSaveLoad.cs CslStage op 4 rows in the sidecar defer list, UnloadDesim.cs UdReinstate -> UhHoldAtLoad) with farfirst",
+    "save": "menu",
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    },
+    "note": "docs/410 S6 NPC homes on save load, far-first arm on: NOT RUN (2026-12-08). Harness save made in the job: new game Sunset Valley (first visit, nothing born), census + save while paused, reload (deferred + held), save again (all page in), round trip against the census, reload, live 120 s, save again.",
+    "expect": "censusdump written; defer-list-written lots>0; defer-match yes; hold lots>0; saveload in lot bound>0; household deferred 0; pageone in yes equal yes; saveload-roundtrip differs 0 pending 0; deferred 0 after every save; mark npc-homes>0; reinstate far-held>0; household deferred 0; far state farfirst=True npc-homes=True",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true,
+          "cloudedsaveloadnpc": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: far-first arm + NPC homes on the defer list (switches live for the session: survive the save loads)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "note": "live far driver (sFs) up in this world; later loads start it at load (FsOn)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "switch read-back: gate open, farfirst=True npc-homes=True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)"
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt), paused: the save below holds the same content",
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "docs/410 S6: residents of deferred NPC homes held far (load-held > 0), household untouched"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone"
+          ]
+        },
+        "note": "docs/370 §10.3 gate: one deferred lot pages in on demand (not through a save) and equals the census of the save it was deferred from",
+        "mustMatch": "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes "
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv2"
+        },
+        "waitS": 120,
+        "note": "paused save: every deferred lot pages in first (never refused), then the next list is staged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-sv2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 2 (list of the second save): deferred again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots again",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "docs/410 S6: residents of deferred NPC homes held far (load-held > 0), household untouched"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play with deferred lots: Sims, routes and services page lots in on demand (CbTask must-load scan)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv3"
+        },
+        "waitS": 120,
+        "note": "save after live play: every deferred lot left pages in first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ]
+  },
+  {
+    "id": "clouded-saveload-npc-bp-equal",
+    "bug": "docs/410 S6 data-loss check: a save made while an NPC home is still deferred must keep the home's objects and its household data",
+    "fix": "ts3fixes cloudedsaveloadnpc (CloudedSaveLoad.cs CslStage op 4 rows in the sidecar defer list, UnloadDesim.cs UdReinstate -> UhHoldAtLoad) with farfirst; save barrier refuses a normal save with a deferred lot left (CloudedCore.SaveRefuse)",
+    "save": "menu",
+    "note": "save A (NPC homes listed) -> load A (deferred) -> save B at once (still deferred) -> load B -> household digest equal -> save C -> B's lots equal the session-1 census",
+    "expect": "npc-digest marked; mark npc-homes>0; deferred 0 savefail 0 after B; npc-digest equal, differs 0; saveload-roundtrip differs 0 pending 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true,
+          "cloudedsaveloadnpc": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: far-first arm + NPC homes on the defer list (switches live for the session: survive the save loads)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "note": "live far driver (sFs) up in this world; later loads start it at load (FsOn)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "switch read-back: gate open, farfirst=True npc-homes=True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2,
+          "force": true
+        },
+        "waitS": 20,
+        "note": "12-10 (docs/401): two NPC households move in with their partners through EA MoveInWithPartner (Household.Remove -> last member MoveOut + Destroy): their homes become vacant deferrable lots (Bridgeport offered 0: mark lots=0 vacant=0); never the household, a selectable Sim or an unknown scope",
+        "mustMatch": "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt), paused: the save below holds the same content",
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npc-digest-mark"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$",
+        "note": "docs/410 S6: household data of every NPC home (members, funds, family + fridge inventory) before any save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-bp"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "docs/410 S6: residents of deferred NPC homes held far (load-held > 0), household untouched"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-bpB"
+        },
+        "waitS": 120,
+        "note": "THE CASE: a paused save made while the NPC homes are still deferred (no page-in before it): the save barrier pages every deferred lot in first; a lot that cannot is refused for a normal save (CloudedCore.SaveRefuse)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-bpB.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 2 (list of the second save): deferred again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots again",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npc-digest-check"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$",
+        "note": "gate: every NPC home's household data equals the mark after the save made while it was deferred and a load of it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "residents of deferred NPC homes held far again"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-bpC"
+        },
+        "waitS": 120,
+        "note": "paused: every lot deferred from B pages in from B's file"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
+      "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true": {
+        "match": [
+          "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}"
+        ],
+        "noMatch": [
+          "{\"moved\":0,\"homes\":[]}",
+          "{\"moved\":1,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":false}]}"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$": {
+        "match": [
+          "cloudedsaveload: npc-digest homes 7 equal 7 differs 0"
+        ],
+        "noMatch": [
+          "cloudedsaveload: npc-digest homes 7 equal 6 differs 1 [hh 0x0000000000000001 was {a} now {gone}]",
+          "cloudedsaveload: npc-digest homes 0 equal 0 differs 0",
+          "cloudedsaveload: npc-digest check no mark"
+        ]
+      },
+      "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$": {
+        "match": [
+          "cloudedsaveload: npc-digest marked homes 7"
+        ],
+        "noMatch": [
+          "cloudedsaveload: npc-digest marked homes 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-saveload-npc-sv-equal",
+    "bug": "docs/410 S6 data-loss check: a save made while an NPC home is still deferred must keep the home's objects and its household data",
+    "fix": "ts3fixes cloudedsaveloadnpc (CloudedSaveLoad.cs CslStage op 4 rows in the sidecar defer list, UnloadDesim.cs UdReinstate -> UhHoldAtLoad) with farfirst; save barrier refuses a normal save with a deferred lot left (CloudedCore.SaveRefuse)",
+    "save": "menu",
+    "note": "save A (NPC homes listed) -> load A (deferred) -> save B at once (still deferred) -> load B -> household digest equal -> save C -> B's lots equal the session-1 census",
+    "expect": "npc-digest marked; mark npc-homes>0; deferred 0 savefail 0 after B; npc-digest equal, differs 0; saveload-roundtrip differs 0 pending 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true,
+          "cloudedsaveloadnpc": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: far-first arm + NPC homes on the defer list (switches live for the session: survive the save loads)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "note": "live far driver (sFs) up in this world; later loads start it at load (FsOn)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "switch read-back: gate open, farfirst=True npc-homes=True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)"
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt), paused: the save below holds the same content",
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npc-digest-mark"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$",
+        "note": "docs/410 S6: household data of every NPC home (members, funds, family + fridge inventory) before any save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "docs/410 S6: residents of deferred NPC homes held far (load-held > 0), household untouched"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-svB"
+        },
+        "waitS": 120,
+        "note": "THE CASE: a paused save made while the NPC homes are still deferred (no page-in before it): the save barrier pages every deferred lot in first; a lot that cannot is refused for a normal save (CloudedCore.SaveRefuse)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-svB.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 2 (list of the second save): deferred again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots again",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npc-digest-check"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$",
+        "note": "gate: every NPC home's household data equals the mark after the save made while it was deferred and a load of it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "residents of deferred NPC homes held far again"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-svC"
+        },
+        "waitS": 120,
+        "note": "paused: every lot deferred from B pages in from B's file"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$": {
+        "match": [
+          "cloudedsaveload: npc-digest homes 7 equal 7 differs 0"
+        ],
+        "noMatch": [
+          "cloudedsaveload: npc-digest homes 7 equal 6 differs 1 [hh 0x0000000000000001 was {a} now {gone}]",
+          "cloudedsaveload: npc-digest homes 0 equal 0 differs 0",
+          "cloudedsaveload: npc-digest check no mark"
+        ]
+      },
+      "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$": {
+        "match": [
+          "cloudedsaveload: npc-digest marked homes 7"
+        ],
+        "noMatch": [
+          "cloudedsaveload: npc-digest marked homes 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "recloud-rabbithole-sv",
+    "bug": "docs/1003: partial re-cloud of a rabbit-hole lot (rabbit hole + door jigs live, NPCs inside stay, household inside keeps the lot)",
+    "fix": "ts3native clouded.cpp keep arm (op 14/15) + ts3fixes CloudedRabbitHoleLive.cs RkBegin / CloudedRecloud.cs",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-11). recloud-sv-move first half (game 1 marks, game 2 born and filled), then: household Sim at work keeps the lot; the lot with the most NPC workers inside re-clouds partially and stays out while they are inside; a household commute pages it in; page-in census equal; NPC careers and rabbit-hole ids unchanged; workers still come and go (sampled); counters and churn. The off arm is the same steps with RabbitHoleCloud=0 (re-clouds of rabbit-hole lots refused, sampling identical).",
+    "expect": "rhsnap, household refusal (9237), rh-keep line with kept>=1, out with workers inside, in census=equal, rhdiff differs 0, rhwork samples>=25, rhstatus errors 0 arm-failed 0",
+    "regexCases": {
+      "^recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$": {
+        "match": [
+          "recloud: rhsnap holes 14 jobs 120"
+        ],
+        "noMatch": [
+          "recloud: rhsnap holes 0 jobs 3",
+          "recloud: REFUSED unknown op recloud-rhsnap"
+        ]
+      },
+      "^recloud: REFUSED.*(rabbit-hole cloud kept|household)": {
+        "match": [
+          "recloud: REFUSED rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x0908001F397A8970",
+          "recloud: rhplayer none inside"
+        ]
+      },
+      "^recloud: begun": {
+        "match": [
+          "recloud: begun recloud:0x0908001F397A8970 inside 3",
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: rhnpc none inside",
+          "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=0 kept=3"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "^recloud: rhstay lot=0x[0-9A-F]{16} paged=(True|False) inside=[0-9]+$": {
+        "match": [
+          "recloud: rhstay lot=0x0908001F397A8970 paged=True inside=2"
+        ],
+        "noMatch": [
+          "recloud: rhstay none"
+        ]
+      },
+      "^recloud: in asked [0-9]+ started [0-9]+ ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED"
+        ]
+      },
+      "^recloud: rhdiff holes same [1-9][0-9]* differs 0 jobs same [0-9]+ differs 0 gone [0-9]+$": {
+        "match": [
+          "recloud: rhdiff holes same 14 differs 0 jobs same 118 differs 0 gone 2"
+        ],
+        "noMatch": [
+          "recloud: rhdiff holes same 13 differs 1 jobs same 118 differs 0 gone 2",
+          "recloud: rhdiff holes same 14 differs 0 jobs same 100 differs 3 gone 0",
+          "recloud: rhdiff REFUSED no snapshot"
+        ]
+      },
+      "^recloud: rhstatus on [01] day [0-9.]+ armed [0-9]+ player-inside [0-9]+ kept-other [0-9]+ inside-npc [0-9]+ kept-objects [0-9]+ arm-failed 0 exit-pagein [0-9]+ errors 0 paged-in [0-9]+ paged-in-sim [0-9]+$": {
+        "match": [
+          "recloud: rhstatus on 1 day 3.20 armed 1 player-inside 1 kept-other 0 inside-npc 2 kept-objects 3 arm-failed 0 exit-pagein 0 errors 0 paged-in 1 paged-in-sim 1"
+        ],
+        "noMatch": [
+          "recloud: rhstatus on 1 day 3.20 armed 1 player-inside 1 kept-other 0 inside-npc 2 kept-objects 3 arm-failed 1 exit-pagein 0 errors 0 paged-in 1 paged-in-sim 1",
+          "recloud: rhstatus on 1 day 3.20 armed 1 player-inside 1 kept-other 0 inside-npc 2 kept-objects 3 arm-failed 0 exit-pagein 0 errors 2 paged-in 1 paged-in-sim 1"
+        ]
+      },
+      "^recloud: rhwork samples [0-9]+ inside-sum [0-9]+ distinct [0-9]+$": {
+        "match": [
+          "recloud: rhwork samples 25 inside-sum 40 distinct 12"
+        ],
+        "noMatch": [
+          "recloud: rhwork samples 25 inside-sum 40"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhsnap"
+          ]
+        },
+        "mustMatch": "^recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$",
+        "note": "docs/1003: rabbit-hole object ids and every NPC job (career, level, pay, hours) before any re-cloud; the diff at the end must show none changed"
+      },
+      {
+        "soft": true,
+        "cmd": "go_to_work",
+        "setup": false,
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 20,
+        "optional": true,
+        "note": "household Sim to work: its commute pages the lot in when the lot is out; once inside it keeps the lot whole"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhplayer"
+          ]
+        },
+        "mustMatch": "^recloud: REFUSED.*(rabbit-hole cloud kept|household)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-rhplayer"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (REFUSED|begun)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 400,
+          "hollow": "the household Sim was not inside a rabbit hole within 400 s (the job may have been refused or the shift not started)"
+        },
+        "note": "a household Sim at work: the re-cloud of its lot is refused (kept whole, counter 9237); a begun answer here is a household violation"
+      },
+      {
+        "soft": true,
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 30,
+        "optional": true,
+        "note": "back home"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhnpc"
+          ]
+        },
+        "mustMatch": "^recloud: begun",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-rhnpc"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: begun"
+            }
+          ],
+          "everyS": 15,
+          "maxS": 900,
+          "hollow": "no rabbit-hole lot with hidden NPC workers re-clouded in 900 s (the answer names none inside or the refusal)"
+        },
+        "note": "docs/1003: the loaded rabbit-hole lot with the most NPC workers inside: partial re-cloud (rabbit hole + door jigs stay live, NPCs stay inside, the rest pages out)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "the page-out finished (slices): log lines recloud rh-keep and recloud out"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhstay"
+          ]
+        },
+        "mustMatch": "^recloud: rhstay lot=0x[0-9A-F]{16} paged=(True|False) inside=[0-9]+$",
+        "waitS": 5,
+        "note": "the lot is paged out while workers are inside (paged=True inside>0 means they stayed in)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhstay"
+          ]
+        },
+        "mustMatch": "^recloud: rhstay lot=0x[0-9A-F]{16} paged=(True|False) inside=[0-9]+$",
+        "waitS": 40,
+        "note": "again after 40 s: still out while any worker is inside, or paged in by a worker walking out (exit-pagein) or by a Sim"
+      },
+      {
+        "soft": true,
+        "cmd": "go_to_work",
+        "setup": false,
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 60,
+        "optional": true,
+        "note": "household commute to a (possibly) clouded rabbit-hole lot: the queued interaction pages the lot in before departure; no extra wait beyond the accepted one (clouded-household pagein lines, hitch p99 in the correctness run only read)"
+      },
+      {
+        "soft": true,
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 30,
+        "optional": true
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "note": "page the lot back in if nothing did yet: census=equal, no duplicates, the rabbit hole keeps its id"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in check done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhdiff"
+          ]
+        },
+        "mustMatch": "^recloud: rhdiff holes same [1-9][0-9]* differs 0 jobs same [0-9]+ differs 0 gone [0-9]+$",
+        "note": "NPC careers (career, level, pay, hours) and rabbit-hole ids unchanged by the whole cycle; gone = NPCs that left the world meanwhile (not a failure)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhwork"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-rhwork"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: rhwork samples (2[5-9]|[3-9][0-9]) "
+            }
+          ],
+          "everyS": 20,
+          "maxS": 900,
+          "hollow": "rhwork sampling did not reach 25 samples"
+        },
+        "mustMatch": "^recloud: rhwork samples [0-9]+ inside-sum [0-9]+ distinct [0-9]+$",
+        "note": "workers and students still come and go: one sample per 20 s of the NPCs inside rabbit holes; compare inside-sum and distinct with the off arm (same repro, RabbitHoleCloud=0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhstatus"
+          ]
+        },
+        "mustMatch": "^recloud: rhstatus on [01] day [0-9.]+ armed [0-9]+ player-inside [0-9]+ kept-other [0-9]+ inside-npc [0-9]+ kept-objects [0-9]+ arm-failed 0 exit-pagein [0-9]+ errors 0 paged-in [0-9]+ paged-in-sim [0-9]+$",
+        "note": "docs/1003 counters [9236..9243, 9246, 9247] and the sim day: churn = paged-in per sim day"
+      }
+    ]
+  },
+  {
     "id": "careers-settle-bp-x2",
     "bug": "docs/370 sec. 201 careers settle: a rabbit hole is never out, so every EA career path reads the vanilla object graph",
     "fix": "ts3native why 13 (ClStaysIn) + CloudedCareersSettleCore",

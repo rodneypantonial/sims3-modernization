@@ -99,6 +99,11 @@ namespace Ts3Fixes
             ulong rcGuid = sRcSavedGuid;
             bool settled = true;
             int passes = 0, net0 = 0;
+            bool notSettled = false;
+            // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
+            // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
+            SaveBarrierCore.Write ea = write;
+            write = delegate { if (CbLive() && CslSaveRefuse(travel, kind, notSettled)) return 11; return ea(); };
             uint r = 1;
             try
             {
@@ -110,7 +115,7 @@ namespace Ts3Fixes
                         try { return SbPass(travel, paged); }
                         catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name); return false; }   // never block a save
                     },
-                    delegate { SbNotSettled(sSbPassN); },
+                    delegate { notSettled = true; SbNotSettled(sSbPassN); },
                     delegate { ms = (CbNowUs() - t0) / 1000.0; SbSnapshot(travel, kind, paged); net0 = SbNet(); },
                     write,
                     delegate

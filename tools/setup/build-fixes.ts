@@ -11,6 +11,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { TYPE_S3SA, fnv64, s3saEncode, writePackage } from '../dbpf.ts';
 import { publicize } from './publicize.ts';
+import { readSources, tuningDefaultProblems } from './tuning-defaults.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const CSC = process.env.TS3_CSC ?? 'C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe'; // TS3_CSC: another C# compiler, e.g. Roslyn on Linux
@@ -332,6 +333,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />
     <kUnloadDesimFarSave value="True" />
+    <kUnloadDesimFarWake value="True" />
+    <kUnloadDesimFarBlock value="False" />
+    <kCloudedSaveLoadNpc value="True" />
     <kCloudedHouseboats value="True" />
     <kCloudedHbSail value="True" />
     <kHbDockDoubleBookFix value="True" />
@@ -527,6 +531,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarCareer value="True" />
     <kFarRhL1 value="True" />
     <kFarHold value="False" />
+    <kFarFirst value="False" />
     <kFarHoldShadow value="False" />
     <kFarObj value="False" />
     <kFarObjLight value="False" />
@@ -1259,9 +1264,7 @@ const compile = (srcDir: string, out: string, extraRefs: string[] = []) => (lint
     ...readdirSync(srcDir).filter(f => f.endsWith('.cs'))], { windowsHide: true, stdio: 'inherit', cwd: srcDir }));
 // builds.json tuning (and queue.ts tuningPinMiss) reads this XML only: a default-ON tunable missing here reads as off
 // (far-rh-l1-1210 12-10: kFarCareer / kFarRhL1 absent, repin dry-run refused, pins hand-edited)
-for (const f of readdirSync(src).filter(f => f.endsWith('.cs')))
-  for (const m of readFileSync(join(src, f), 'utf8').matchAll(/\[Tunable\]\s*public static bool (k\w+)\s*=\s*true\s*;/g))
-    if (!TUNING_XML.includes(`<${m[1]} value=`)) throw new Error(`${f}: [Tunable] ${m[1]} = true is not in TUNING_XML: add <${m[1]} value="True" />`);
+{ const bad = tuningDefaultProblems(TUNING_XML, readSources(ROOT)); if (bad.length) throw new Error(bad.join('\n')); }
 compile(src, dll);
 // what only the game's Mono finds: unresolved refs and name-only GetMethod lookups that are ambiguous in the game's
 // assemblies (one in a static initializer killed every fix in r43). Local-only: skipped without game-copy.

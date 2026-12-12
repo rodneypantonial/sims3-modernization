@@ -122,6 +122,42 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kHfOut, UnloadDesimCore.HomeForce(false, false, true, true, false), "homeforce: home already out");
         Eq(UnloadDesimCore.kHfTried, UnloadDesimCore.HomeForce(false, false, true, false, true), "homeforce: tried once");
 
+        // docs/410 S3: clouding takes wake on the clouding radius (250 m), others on R_far (300 / 450 m)
+        Eq(25000, UnloadDesimCore.WakeCm(true, true, 30000, 25000), "S3: no-placeholder hold, switch on: clouding radius");
+        Eq(45000, UnloadDesimCore.WakeCm(false, true, 45000, 25000), "S3: placeholder hold keeps R_far");
+        Eq(45000, UnloadDesimCore.WakeCm(true, false, 45000, 25000), "S3: switch off keeps R_far");
+        Eq(false, UnloadDesimCore.HoldStays(24900, UnloadDesimCore.WakeCm(true, true, 30000, 25000), 0), "S3: 249 m near");
+        Eq(true, UnloadDesimCore.HoldStays(25100, UnloadDesimCore.WakeCm(true, true, 30000, 25000), 0), "S3: 251 m far");
+        Eq(false, UnloadDesimCore.HoldStays(44900, UnloadDesimCore.WakeCm(true, false, 45000, 25000), 0), "S3 off: 449 m near (R_far 450)");
+        Eq(true, UnloadDesimCore.HoldStays(45100, UnloadDesimCore.WakeCm(true, false, 45000, 25000), 0), "S3 off: 451 m far");
+        // docs/410 S4: visitor held at home
+        Eq(true, UnloadDesimCore.HoldAtHome(true, 7, 9), "S4: home elsewhere: at home");
+        Eq(false, UnloadDesimCore.HoldAtHome(true, 0, 9), "S4: homeless: spot");
+        Eq(false, UnloadDesimCore.HoldAtHome(true, 9, 9), "S4: resident of the lot: spot");
+        Eq(false, UnloadDesimCore.HoldAtHome(false, 7, 9), "S4: off: spot");
+        // docs/370 §10.2 + docs/410 S6: NPC homes on the save defer list
+        CloudedCore.LotFacts n = NpcHome(); n.SimsOn = n.SimRefers = CloudedCore.kNo;
+        Eq(true, UnloadDesimCore.NpcHomeLift(true, true, n), "npc lift: empty NPC home, gate open");
+        Eq(false, UnloadDesimCore.NpcHomeLift(true, false, n), "npc lift: gate closed");
+        Eq(false, UnloadDesimCore.NpcHomeLift(false, true, n), "npc lift: switch off");
+        Eq(false, UnloadDesimCore.NpcHomeLift(true, true, null), "npc lift: no facts");
+        string[] facts = { "Residential", "Occupied", "HouseholdKnown", "HouseholdHome", "HouseholdProperty", "ActiveLot", "SimsOn", "SimRefers" };
+        foreach (string fn in facts)
+        {
+            System.Reflection.FieldInfo fi = typeof(CloudedCore.LotFacts).GetField(fn);
+            int keep = (int)fi.GetValue(n);
+            fi.SetValue(n, CloudedCore.kUnknown); Eq(false, UnloadDesimCore.NpcHomeLift(true, true, n), "npc lift: " + fn + " unknown refuses");
+            fi.SetValue(n, keep == CloudedCore.kYes ? CloudedCore.kNo : CloudedCore.kYes); Eq(false, UnloadDesimCore.NpcHomeLift(true, true, n), "npc lift: " + fn + " flipped refuses");
+            fi.SetValue(n, keep);
+        }
+        Eq(true, UnloadDesimCore.HoldAtLoad(true, UnloadDesimCore.kRsYes, true, true, true), "hold at load: all yes");
+        Eq(false, UnloadDesimCore.HoldAtLoad(false, UnloadDesimCore.kRsYes, true, true, true), "hold at load: home loaded");
+        Eq(false, UnloadDesimCore.HoldAtLoad(true, UnloadDesimCore.kRsScope, true, true, true), "hold at load: household / unknown scope never");
+        Eq(false, UnloadDesimCore.HoldAtLoad(true, UnloadDesimCore.kRsAway, true, true, true), "hold at load: away keeps its answer");
+        Eq(false, UnloadDesimCore.HoldAtLoad(true, UnloadDesimCore.kRsYes, false, true, true), "hold at load: switch off");
+        Eq(false, UnloadDesimCore.HoldAtLoad(true, UnloadDesimCore.kRsYes, true, false, true), "hold at load: gate closed");
+        Eq(false, UnloadDesimCore.HoldAtLoad(true, UnloadDesimCore.kRsYes, true, true, false), "hold at load: age / career refused");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

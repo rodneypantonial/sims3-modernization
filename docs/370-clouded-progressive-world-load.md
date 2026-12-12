@@ -332,8 +332,14 @@ the live reader (`load-now`, a vanilla load). **Page-in** (`CbPageIn`, all born 
 the source is the save's `.nhd` working copy (size + time pinned at load, -4 if changed), the script context runs in save-load
 mode, the queued (id, index, stack) rows are bound as EA's drain does (`ClBindRows`, `clouded: saveload in lot=.. bound N`), the
 held objects post-load in save-index order, the last deferred lot runs the leftovers and disposes the stash. **Save:** cloudedborn's
-`CbSaveHook` calls `CslSaveStep` first: every deferred lot pages in (3 passes; never refused: `cloudedsaveload: ERROR`, counter
-6077), then the next list is staged. The save holds exactly what vanilla holds; the manifest never lists a deferred row.
+`CbSaveHook` calls `CslSaveStep` first: every deferred lot pages in (3 passes, then a synchronous retry: `CloudedCore.SaveRetry`,
+the save waits on the native clock past the 1 s flush settle, ceiling 10 s, `cloudedsaveload: save retry tries=N left=M ms=T`).
+**Saves are refused only after a failed synchronous retry** (Rodney 12-11 "retry, then refuse"): a normal save with lots still
+out returns 11 (kPreSaveCallbackFailure: EA shows its own save-failed message and keeps the old file), one line
+`cloudedsaveload: ERROR N deferred lots did not page in before the save after K retries (save refused: EA keeps the old file) lots 0x..`,
+counter 6077; no silent data loss. Travel saves are unchanged (no retry, never refused, saved as loaded). Then the next list is
+staged (op-1 rows, and with `cloudedsaveloadnpc` op-4 NPC-home rows, docs/385 §9: sidecar `lw\clouded\defer\<stem>.txt` only,
+nothing of ours in the `.sims3`). The save holds exactly what vanilla holds; the manifest never lists a deferred row.
 
 **Household (rule):** household home, property, active lot and lots under or near household Sims are never listed; unknown counts
 as household. Harness op `saveload-hh` gates it: no deferred row is a household lot or under a household Sim.

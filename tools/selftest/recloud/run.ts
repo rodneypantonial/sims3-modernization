@@ -204,7 +204,7 @@ console.log(`recloud mutations: ${MUTATIONS.length} of ${MUTATIONS.length} caugh
 // docs/370 §66 wiring (the game DLLs are not loadable here, so the call sites are pinned by text; each check is also run on the
 // pre-fix text and must fail there)
 // docs/412: the save wiring lives in the barrier (CloudedSaveBarrier.cs); the checks see it with CloudedBorn.cs as one text
-const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8');
+const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8').replace(/\r\n/g, '\n') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n');
 const rc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
@@ -249,7 +249,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('if (!RecloudCore.NextCandidate(r)) return r;', 'if (!r.StartsWith("recloud: recloud refused")) return r;')]],
   ['§11.10 a proxyless object is judged by ProxyKind, not refused as unknown scope', (_b, r) => r.includes('== RecloudCore.kPxInitPending) return at + "script init pending";') && !r.includes('no script proxy (unknown scope)'),
     (b, r) => [b, r.replace('if (RecloudCore.ProxyKind(false, Simulator.GetProxyPreInit(new ObjectGuid(id)) != null) == RecloudCore.kPxInitPending) return at + "script init pending";', 'return at + "no script proxy (unknown scope)";')]],
-  ['§11.10 native-only objects dropped by id after the managed destroys (§114 sliced: one index over vector then native-only)', (_b, r) => inOrder(r, ['List<ulong> nativeOnly = RcNativeOnly(id, vector);', 'g.Destroy(); s.Destroyed++;', 'ulong no = s.NativeOnly[i - s.Vector.Count];', 'World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no));', 'int left = CloudedIc.LotCount']),
+  ['§11.10 native-only objects dropped by id after the managed destroys (§114 sliced: one index over vector then native-only)', (_b, r) => inOrder(r, ['List<ulong> nativeOnly = RcNativeOnly(id, vector);', 'g.Destroy(); s.Destroyed++;', 'ulong no = s.NativeOnly[i - s.Vector.Count];', 'World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no));', 'int left = CloudedRhCloudCore.Left(CloudedIc.LotCount']),
     (b, r) => [b, r.replace('World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no)); ', '')]],
   ['§114 sliced drop: RcStep runs one slice per step with the budget', (_b, r) => r.includes('if (sRcSlice != null) { RcSliceStep(); return; }') && r.includes('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }') && r.includes('return RcOut(id, true);'),
     (b, r) => [b, r.replace('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }', 'RcSliceTick(s, long.MaxValue); return; }')]],
@@ -332,7 +332,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209 drop note: NPC acquire only (household untouched)', 'CloudedRhGate.cs', 'if (CbCount() > 0 && od != null && RhScope(od) != CloudedRhLiveCore.kHousehold)', 'if (CbCount() > 0 && od != null)'],
     ['1209 drop note: acquire caller walk capped', 'CloudedRhGate.cs', 'if (sCkAcqWalks++ < 200) RhLjModCaller(out who, out by);', 'RhLjModCaller(out who, out by);'],
     ['1209f catch-up pick skips a lot the re-cloud refuses', 'CloudedCatchUp.cs', '&& !CxRefused(l)) { sCxPick = id; break; }', '&& true) { sCxPick = id; break; }'],
-    ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'return CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null;', 'return false;'],
+    ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) : null;', 'return false;'],
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
   ];
   let w2bad = 0;

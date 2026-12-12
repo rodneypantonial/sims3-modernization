@@ -125,6 +125,21 @@ static class HhTest
         Eq(true, CloudedCore.TransitionSave(true, true, false), "save: world change is a travel save");
         Eq(true, CloudedCore.TransitionSave(true, false, true), "save: world move is a travel save");
         Eq(false, CloudedCore.TransitionSave(false, true, false), "save: EA says no travel data: game save");
+        // docs/370 ง10.2 save barrier (CloudedBorn SaveGameHook): a normal save with a deferred lot still out is refused, travel never
+        Eq(false, CloudedCore.SaveRefuse(0, false), "save barrier: all in: saved");
+        Eq(true, CloudedCore.SaveRefuse(1, false), "save barrier: one out: normal save refused (no empty home written)");
+        Eq(true, CloudedCore.SaveRefuse(-1, false), "save barrier: unknown count: refused");
+        Eq(false, CloudedCore.SaveRefuse(1, true), "save barrier: travel save is never refused");
+        // Rodney 12-11 retry, then refuse: normal save with a lot out retries; the retry brings it in (left 0) -> saved
+        Eq(true, CloudedCore.SaveRetry(1, false, 0), "save retry: lot out: retried");
+        Eq(true, CloudedCore.SaveRetry(2, false, CloudedCore.kSaveRetryMs - 1), "save retry: just under the ceiling: retried");
+        Eq(false, CloudedCore.SaveRetry(0, false, 50), "save retry: retry paged it in: loop ends");
+        Eq(false, CloudedCore.SaveRefuse(0, false), "save retry succeeded: save goes ahead");
+        Eq(false, CloudedCore.SaveRetry(1, false, CloudedCore.kSaveRetryMs), "save retry: ceiling reached: stops");
+        Eq(true, CloudedCore.SaveRefuse(1, false), "save retry failed: save refused");
+        Eq(false, CloudedCore.SaveRetry(-1, false, 0), "save retry: unknown count: no retry (refused)");
+        Eq(false, CloudedCore.SaveRetry(1, true, 0), "save retry: travel save unchanged (no retry)");
+        Eq(false, CloudedCore.SaveRefuse(1, true), "save retry: travel save goes through");
         // ---- docs/370 ยง187 second mark pass (CloudedCore.SecondHomeGate / SecondRowGate / SameRead / SecondPassDue) ----
         int N = CloudedCore.kNo, Y = CloudedCore.kYes, U = CloudedCore.kUnknown;
         Eq(C, CloudedCore.SecondHomeGate(C, true, false, false, N), "second: NPC / vacant home, household known, nothing held: marked");

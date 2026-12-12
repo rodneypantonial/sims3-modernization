@@ -109,6 +109,10 @@ namespace Ts3Fixes
         // of them are live on the lot now (native count, objects the lot query misses included). Older ts3native: false / 0.
         public static bool IsKept(ulong id, ulong o) { return Fixes.CbLive() && CloudedNative.Version() >= 12 && CloudedNative.Mark(12, (uint)id, (uint)(id >> 32), (uint)o, (uint)(o >> 32), 0, 0) > 0; }
         public static int KeptOn(ulong id) { return Fixes.CbLive() && CloudedNative.Version() >= 12 ? Math.Max(0, CloudedNative.Mark(13, (uint)id, (uint)(id >> 32), 0, 0, 0, 0)) : 0; }
+        // docs/1003 (CL_IC_VERSION 13): [Clouded] RabbitHoleCloud read back (1 only with the native keep gate); RhKeepArm names object o
+        // of lot id as kept live by the page-out open now (>0 = kept count, <0 = refused: the lot stays). Older ts3native: off / -1.
+        public static bool RhCloudOn() { return Fixes.CbLive() && CloudedNative.Version() >= 14 && CloudedNative.Mark(15, 0, 0, 0, 0, 0, 0) == 1; }
+        public static int RhKeepArm(ulong id, ulong o) { return Fixes.CbLive() && CloudedNative.Version() >= 14 ? CloudedNative.Mark(16, (uint)id, (uint)(id >> 32), (uint)o, (uint)(o >> 32), 0, 0) : -1; }
         public static void Clock(uint gLo, uint gHi, uint tLo, uint tHi) { if (Fixes.CbLive()) CloudedNative.Clock(gLo, gHi, tLo, tHi); }
         public static int Open(string world, uint gLo, uint gHi, uint tLo, uint tHi) { return Fixes.CbLive() ? CloudedNative.Open(world, gLo, gHi, tLo, tHi) : -1; }
         public static int Quit() { return Fixes.CbLive() ? CloudedNative.Quit() : -1; }
@@ -2070,6 +2074,11 @@ namespace Ts3Fixes
         static void CbScan()
         {
             sCbMust.Clear();
+            RkScanBegin();   // docs/1003: NPCs inside kept rabbit holes do not page their lot in
+            try { CbScanBody(); } finally { sRkScan = null; }
+        }
+        static void CbScanBody()
+        {
             CbCountPendingSituations();
             Household hh = Household.ActiveHousehold;
             Lot active = LotManager.ActiveLot;
@@ -2312,6 +2321,7 @@ namespace Ts3Fixes
             if (op == "censusdump") return CslCensusDump();   // docs/370 §10.2 save-load born: vanilla census of every lot
             if (op == "saveload-roundtrip") return CslRoundTrip();   // docs/370 §10.2: deferred lots equal the vanilla census
             if (op == "saveload-hh") return CslHouseholdCheck();   // docs/370 §10.2: no household lot deferred
+            if (op == "npc-digest-mark" || op == "npc-digest-check") return CslNpcDigest(op.Substring(11));   // docs/410 S6: NPC home data equal after save + load
             if (op == "saveload-pageone") return CslPageOne();   // docs/370 §10.3: one deferred lot in on demand, equal to the saved census
             if (op != null && op.StartsWith("deadrel")) return CiDeadRelOp(op);   // docs/370 sec. 65: dead Sim relationships + family tree hash
             if (op == "ghostout" || op == "ghoststate" || op == "ghostspawn") return CiGhostOp(op);   // docs/370 sec. 65.11: ghost rule queue step

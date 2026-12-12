@@ -24,7 +24,9 @@ namespace Ts3Fixes
     //   a clouded lot in first (go-live, docs/385 §4).
     //   shortcut: a seen Sim is refused (the stub walks it off and fades it); docs/385 wants far to take it once unseen, after the
     //   walk-off. Upgrade when FS-7 gets the forced "unload" park reason (docs/385 §7 Q1).
-    //   shortcut: a taken visitor rebuilds at its spot on the clouded lot, not at its next far block. Upgrade with that FS-16 package.
+    //   docs/410 S4 (unloaddesimfarblock): a taken visitor is held at its home (its next far block), not at its spot on the clouded
+    //   lot. shortcut: home only, never work through the far career; upgrade when the far model plans blocks for T4 records.
+    //   docs/410 S3 (unloaddesimfarwake): the take and the wake use the clouding radius (kCldFarM) instead of R_far.
     //   Past the take window (3 sim-min, EA's alarm destroys after 1) the take goes back to the stub (UdStart), car back on the Sim.
     // Household, selected, unknown scope: never taken (Refused scope); HouseholdToo is not read. Never selects a Sim.
     // Leaks: one entry per pending take, dropped at held / stub / world reset. Counters [6052-6063] (docs/registry.md):
@@ -73,11 +75,34 @@ namespace Ts3Fixes
             for (int j = 0; j < kUhN; j++) k[kUh + j] = sUhN[j];
         }
 
-        // the T4 frame keeps a hold only past R_far (+ gap) of every viewer; no driver or an unreadable spot = near (stub)
+        // the T4 frame keeps a hold only past its wake radius (+ gap) of every viewer; no driver or an unreadable spot = near (stub)
         static bool UhHoldStays(Sim s)
         {
-            try { return sFs != null && UD.HoldStays(FsDistCm(s.Position), sFs.C.FarRadiusCm, kFt4GapCm); }
+            try { return sFs != null && UD.HoldStays(FsDistCm(s.Position), UhWakeCm(), kFt4GapCm); }
             catch (Exception) { return false; }
+        }
+
+        // docs/410 S3-S6 counters [6275-6278]: clouding takes woken on the clouding radius / taken visitors held at home (S4) /
+        // NPC homes put on the save's defer list / residents of an out home held far at load (docs/370 §10.2)
+        const int kUhWakeCld = 6275, kUhAtHome = 6276, kUhNpcListed = 6277, kUhLoadHeld = 6278;
+        const int kUhCldCm = (int)(kCldFarM * 100f);
+        // docs/410 S3: the wake radius of a clouding take (no placeholder): the clouding radius with unloaddesimfarwake, else R_far
+        static int UhWakeCm() { return UD.WakeCm(true, ShortcutOn("unloaddesimfarwake"), sFs.C.FarRadiusCm, kUhCldCm); }
+
+        // docs/370 §10.2 + docs/410 S6 (cloudedsaveloadnpc): a resident with no Sim of an out home is held far at its home, as a
+        // clouding take is (FS-16 record, no placeholder): the T4 frame rebuilds it when a viewer comes within the wake radius
+        // (EA's Instantiate pages the home in first), at a wake-first, or at a flush. Never a household, selected or unknown-scope
+        // Sim (the caller's Reinstate answer and IsPlayerDesc again here).
+        static bool UhHoldAtLoad(SimDescription d, Lot home)
+        {
+            if (d == null || home == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;
+            ulong id = d.SimDescriptionId;
+            if (sFt4.Has(id)) return true;
+            sFt4Desc[id] = d; sFt4Pos[id] = home.EntryPoint(); sUhNoPh[id] = true;
+            sFt4.Held(id, SimClock.CurrentTicks);
+            PatchCounters()[kUhLoadHeld]++;
+            UdLog("clouded-desim: far-held-load sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16"));
+            return true;
         }
 
         static bool UhTaken(Sim s) { foreach (UhTake t in sUhTakes) if (t.S == s) return true; return false; }
@@ -173,6 +198,11 @@ namespace Ts3Fixes
                     }
                     else
                     {
+                        // docs/410 S4: a visitor is held at its home (next far block), so its go-live leaves the clouded lot out
+                        Lot home = null;
+                        try { home = t.D.LotHome; } catch (Exception) { }
+                        ulong from = t.L != null ? t.L.LotId : t.Lot;
+                        if (UD.HoldAtHome(ShortcutOn("unloaddesimfarblock"), home != null ? home.LotId : 0, from)) { t.At = home.EntryPoint(); PatchCounters()[kUhAtHome]++; }
                         sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
                         sFt4.Held(t.Id, SimClock.CurrentTicks);
@@ -219,7 +249,7 @@ namespace Ts3Fixes
             if (lot == null) return "clouded-desim: farnpc none (no NPC home)";
             string at = "lot=0x" + id.ToString("X16");
             // a home inside R_far + gap never hands off (UhHoldStays): say so instead of a hollow run
-            if (sFs == null || !UD.HoldStays(FsDistCm(lot.EntryPoint()), sFs.C.FarRadiusCm, kFt4GapCm))
+            if (sFs == null || !UD.HoldStays(FsDistCm(lot.EntryPoint()), UhWakeCm(), kFt4GapCm))
                 return "clouded-desim: farnpc " + at + " near (no NPC home past R_far + gap, or no far driver)";
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (UhEligible(s) && s.LotCurrent == lot) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=on-lot";
             if (lot.Household != null)
@@ -253,7 +283,10 @@ namespace Ts3Fixes
             string r = "clouded-desim: far state on=" + (g == 0) + " gate=" + sUhGateName[g] + " save-keep=" + ShortcutOn("unloaddesimfarsave") + " kept=" + sFt4.Kept + " offered=" + sUhN[UhOffered] + " pending=" + sUhN[UhPending] + " held=" + sUhN[UhHeld]
                 + " refused scope=" + sUhN[UhRefScope] + " excl=" + sUhN[UhRefExcl] + " age-career=" + sUhN[UhRefAge] + " seen=" + sUhN[UhRefSeen]
                 + " timeouts=" + sUhN[UhTimeout] + " cancels=" + sUhN[UhCancel] + " confirms=" + sUhN[UhConfirm] + " must0=" + sUhN[UhMust0] + " errors=" + sUhN[UhErrors]
-                + " inflight=" + sUhTakes.Count + " ordered=" + sUhOrdered + " order-bad=" + sUhOrderBad;
+                + " inflight=" + sUhTakes.Count + " ordered=" + sUhOrdered + " order-bad=" + sUhOrderBad
+                + " farfirst=" + ShortcutOn("farfirst") + " wake-cld=" + ShortcutOn("unloaddesimfarwake") + "/" + PatchCounters()[kUhWakeCld]
+                + " at-home=" + ShortcutOn("unloaddesimfarblock") + "/" + PatchCounters()[kUhAtHome]
+                + " npc-homes=" + ShortcutOn("cloudedsaveloadnpc") + " listed=" + PatchCounters()[kUhNpcListed] + " load-held=" + PatchCounters()[kUhLoadHeld];
             CbDiag(r);
             return r;
         }

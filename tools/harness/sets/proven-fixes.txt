@@ -123,7 +123,7 @@
 # perf: viewer push ride set from hooks (docs/335 LC-4, 2026-11-23) and its diagnostic shadow, default off, NOT RUN:
 #   viewerridehooks viewerridehookshadow
 # far features (docs/358, 2026-11-26), default off, NOT RUN: FarHold parked-lot hook, FarLight pulse skip, their shadows and the pulse probe:
-#   farhold farholdshadow farobj farobjlight farobjshadow farobjpulseprobe
+#   farfirst unloaddesimfarblock farholdshadow farobj farobjlight farobjshadow farobjpulseprobe
 # far objects FO-4, FO-5, FO-7, FO-11 (docs/358 §9-§18, far stack 2026-12-06), default off, run in the far-stack queues, not a gameplay fix:
 #   farobjlot farobjlotshadow farobjapply farobjfire
 # far-stack step 3 oracle FO-6 (docs/385 §9, fold 1208z), default off, a diagnostic run in the far-stack queues, not a gameplay fix:

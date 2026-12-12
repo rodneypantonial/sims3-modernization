@@ -275,6 +275,9 @@ namespace Ts3Fixes
 
         // save barrier settle pass (docs/412 §3.2.2b): no lot stays deferred into a save (the save writes from memory, as EA's); the
         // barrier repeats the pass and logs what is left at its cap (counter 6077). Returns the lots paged in this pass.
+        // merge 1212: the lane's retry (docs/370 §10.2, Rodney 12-11) rides here: a normal save waits for lots still out, one
+        // kSaveRetryMs budget per save (sCslRetry0, set on the first pass); the refusal is CslSaveRefuse, run by the barrier's write.
+        static int sCslRetry0;
         static int CslPageInDeferred(string why)
         {
             HsBeforeSave();   // docs/394 §15: boats under way snap to their port first (CloudedHbSail.cs)
@@ -288,7 +291,21 @@ namespace Ts3Fixes
             {
                 try { CbPageIn(id, "before " + why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
             }
-            return Math.Max(0, left - CslDeferCount());
+            bool travel = why == "travel save";
+            int left0 = left;
+            if (sSbPassN <= 1) sCslRetry0 = System.Environment.TickCount;
+            int r0 = sCslRetry0, tries = 0;
+            left = CslDeferCount();
+            while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - r0)))
+            {
+                long w0 = CbNowUs(); while (CbNowUs() - w0 < 50000) { }   // no Thread in the game's mscorlib; the flush settle is wall time, a "not yet" page-in goes in once it passed
+                List<ulong> rids = new List<ulong>();
+                for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) rids.Add(id); }
+                foreach (ulong id in rids) CbPageIn(id, "retry before " + why);
+                left = CslDeferCount(); tries++;
+            }
+            if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - r0));
+            return Math.Max(0, left0 - left);
         }
 
         static void CslStage()
@@ -311,7 +328,8 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
             Dictionary<ulong, bool> sp = CbSpawned();   // as the mark: without the random fruit and spawns (docs/370 §104 R2)
-            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0;
+            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0, npcHomes = 0;
+            bool npcOn = ShortcutOn("cloudedsaveloadnpc") && UdOn(), gate = npcOn && UhOn();   // docs/370 §10.2 NPC homes (docs/410 S6)
             int[] why = new int[64];
             foreach (Lot lot in LotManager.AllLots)
             {
@@ -323,15 +341,20 @@ namespace Ts3Fixes
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     int community = lot.IsCommunityLot ? CloudedCore.kYes : CloudedCore.kNo;
                     int owned = lot.Household != null || f.PurchasableVenue != CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kNo;
-                    bool vac = CloudedCore.VacantRow(f, vacantOn) && f.Occupied == CloudedCore.kNo;   // vacant home only (no NPC homes: no de-sim on a save load)
+                    bool vac = CloudedCore.VacantRow(f, vacantOn) && f.Occupied == CloudedCore.kNo;   // vacant home (NPC homes only below, with the far-first gate open)
+                    // docs/370 §10.2 + docs/410 S6: an NPC home with no Sim on it or referring to it; its residents with no Sim are held
+                    // far at load (UdReinstate -> UhHoldAtLoad). Only the residential / occupied rules are lifted (DesimClear).
+                    bool npc = UnloadDesimCore.NpcHomeLift(npcOn, gate, f);
+                    if (npc) f.DesimClear = CloudedCore.kYes;
                     int d = CloudedCore.Decide(f, vacantOn);
-                    if (!CloudedCore.DeferListable(d, community, owned, vac)) { if (d >= 0 && d < why.Length) why[d]++; else other++; continue; }
+                    npc = npc && d == CloudedCore.kCloudable;
+                    if (!npc && !CloudedCore.DeferListable(d, community, owned, vac)) { if (d >= 0 && d < why.Length) why[d]++; else other++; continue; }
                     // docs/370 §208: a lot re-clouded this session (out now, or paged in for this save) loads whole at the next load: its
                     // deferred page-in read 0 objects from the save (EA 1208w China, bound 0 of 0, rc=-21 forever)
                     if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }
                     CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
                     if (st.Count <= 0) { empty++; continue; }
-                    if (CloudedIc.DeferStage(vac ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; FpMark(lot, lot.LotId, sp); }   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
+                    if (CloudedIc.DeferStage(vac || npc ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; if (npc) { npcHomes++; PatchCounters()[kUhNpcListed]++; } FpMark(lot, lot.LotId, sp); }   // op 4: residential row (native CL_VACANT), as born NPC homes   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
                 }
                 catch (Exception x) { ShortcutLog("cloudedsaveload: stage lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (not listed)"); }
             }
@@ -340,7 +363,7 @@ namespace Ts3Fixes
             if (empty > 0) mix += (mix.Length > 0 ? ", " : "") + "no objects " + empty;
             if (reclouded > 0) mix += (mix.Length > 0 ? ", " : "") + "re-clouded " + reclouded;
             if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;
-            string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " refused " + (mix.Length > 0 ? mix : "none");
+            string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " refused " + (mix.Length > 0 ? mix : "none") + "; npc-homes=" + npcHomes + (npcOn && !gate ? " (far gate closed)" : "");   // docs/410 S6: appended, so the lots / vacant / refused regexes keep matching
             ShortcutLog(ln); DiagLine(ln);
             FpMarkSum();   // docs/370 §145: the identity capture price, stage included
         }
@@ -360,6 +383,40 @@ namespace Ts3Fixes
             }
             uint w = CloudedIc.Census(2, 0, 0, 0, 0);
             string r = "cloudedborn: censusdump lots " + n + (w == uint.MaxValue ? " write FAILED" : " written");
+            DiagLine(r);
+            return r;
+        }
+
+        // harness gate (docs/370 §10.2 NPC homes, docs/410 S6): the household data of every NPC home (members, funds, family and fridge
+        // inventory) is equal after a save made while the home was deferred and a load of it. "mark"
+        // keeps the digest in memory (the harness reloads in the same process), "check" compares. Read only; household homes are skipped.
+        static Dictionary<ulong, string> sCslNpcDigest;
+        static string CslNpcDigest(string mode)
+        {
+            Household act = Household.ActiveHousehold;
+            Dictionary<ulong, string> now = new Dictionary<ulong, string>();
+            foreach (Household h in new List<Household>(Household.sHouseholdList))
+            {
+                if (h == null || h == act || h.LotHome == null || h.LotHome.IsWorldLot) continue;
+                List<string> m = new List<string>();
+                foreach (SimDescription d in h.AllSimDescriptions)
+                    m.Add(d.SimDescriptionId.ToString("X16"));   // a member's own inventory rides on its Sim (held far or de-simmed after the load): not compared
+                m.Sort(StringComparer.Ordinal);
+                string fam = h.SharedFamilyInventory == null || h.SharedFamilyInventory.Inventory == null ? "-" : h.SharedFamilyInventory.Inventory.NumItemsStored + "/" + h.SharedFamilyInventory.Inventory.Worth();
+                string fr = h.SharedFridgeInventory == null || h.SharedFridgeInventory.Inventory == null ? "-" : h.SharedFridgeInventory.Inventory.NumItemsStored.ToString();
+                now[h.HouseholdId] = "lot 0x" + h.LotHome.LotId.ToString("X16") + " funds " + h.FamilyFunds + " fam " + fam + " fridge " + fr + " sims " + string.Join(",", m.ToArray());
+            }
+            if (mode == "mark") { sCslNpcDigest = now; return "cloudedsaveload: npc-digest marked homes " + now.Count; }
+            if (sCslNpcDigest == null) return "cloudedsaveload: npc-digest check no mark";
+            int equal = 0; List<string> diff = new List<string>();
+            foreach (KeyValuePair<ulong, string> kv in sCslNpcDigest)
+            {
+                string got;
+                if (now.TryGetValue(kv.Key, out got) && got == kv.Value) equal++;
+                else diff.Add("hh 0x" + kv.Key.ToString("X16") + " was {" + kv.Value + "} now {" + (got ?? "gone") + "}");
+            }
+            string r = "cloudedsaveload: npc-digest homes " + sCslNpcDigest.Count + " equal " + equal + " differs " + diff.Count;
+            if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";
             DiagLine(r);
             return r;
         }
@@ -469,6 +526,26 @@ namespace Ts3Fixes
                 EndLoadOrig();
             }
             static void EndLoadOrig() { } // receives ScriptCore.LoadSaveManager.EndLoadObjects' original body
+        }
+
+        // the save barrier's write (CloudedSaveBarrier.cs SbRun) asks this first, after the settle and its retry (merge 1212: the
+        // lane's refusal, docs/370 §10.2, carried into the barrier). True = refuse a normal save while any deferred lot is still out
+        // (-1 = unknown counts as out): EA keeps the old file, so no deferred lot is ever written empty. A travel save is written as is.
+        static bool CslSaveRefuse(bool travel, string why, bool counted)
+        {
+            int left;
+            try { left = CslNative() ? CslDeferCount() : 0; } catch (Exception) { left = -1; }
+            bool refuse = CloudedCore.SaveRefuse(left, travel);
+            if (left != 0)
+            {
+                if (!counted) PatchCounters()[6077]++;
+                string lots = "";
+                try { for (int i = 0; i < CloudedIc.Count() && lots.Length < 200; i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) lots += " 0x" + id.ToString("X16"); } } catch (Exception) { }
+                string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why
+                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel: saved as loaded; not refused)") + " lots" + (lots.Length > 0 ? lots : " ?");
+                ShortcutLog(l); DiagLine(l);
+            }
+            return refuse;
         }
 
         // harness (docs/370 §212): every live object of one class name, its lot and spot; tells a lost object from one saved on
