@@ -183,13 +183,16 @@ namespace Ts3Fixes
         public static bool LaterEnds(int r) { return r != kRsClouded && r != kRsAway; }
 
         // docs/handoff/desim-return-1212.md (clouddesimreturn): a claim goes on the return list once its Sim is gone (the caller asked),
-        // when it is not far-Sim's, not listed yet, did not use up its tries and its resident can come back now or later.
+        // when it is not far-Sim's, not listed yet, did not use up its tries and the return may make it at all (DrReturnable: scope, dead, odd).
         public const int kRetMaxTries = 3, kRetRetryS = 10, kRetPageGapS = 10;   // [assumed values]
-        public static bool RetClaim(bool far, bool listed, int tries, int rs)
+        public static bool RetClaim(bool far, bool listed, int tries, bool returnable) { return !far && !listed && tries < kRetMaxTries && returnable; }
+        // Reinstate's rules with the clouded home last: a dead, odd or household Sim never pages a home in. Away is asked before an act.
+        public static int RetDecide(bool hasSim, bool player, bool homeClouded, bool dead, bool odd)
         {
-            return !far && !listed && tries < kRetMaxTries && (rs == kRsYes || rs == kRsClouded || rs == kRsAway);
+            int r = Reinstate(hasSim, player, false, false, dead, odd);
+            return r == kRsYes && homeClouded ? kRsClouded : r;
         }
-        // one list entry per pass. rs = Reinstate's answer now (scope first: household, selected, unknown = drop). busy: the home is
+        // one list entry per pass. rs = RetDecide's answer now (scope first: household, selected, unknown = drop). busy: the home is
         // being clouded or queued for it; ready = LaterReady; rate: no make yet this pass and its retry time has come; keep =
         // clouddesimkeep (a waiting resident pages its home in); pageOk: the page-in gap is over and the home is not loading already.
         public const int kRetDrop = 0, kRetMake = 1, kRetPageIn = 2, kRetAway = 3, kRetHome = 4, kRetBusy = 5, kRetSeen = 6, kRetRate = 7, kRetSteps = 8;
@@ -197,13 +200,12 @@ namespace Ts3Fixes
         public static string RetName(int s) { return s >= 0 && s < sRet.Length ? sRet[s] : "step " + s; }
         public static int RetStep(int rs, bool busy, bool ready, bool unseen, bool rate, bool keep, bool pageOk)
         {
-            if (rs == kRsAway) return kRetAway;
             if (rs != kRsYes && rs != kRsClouded) return kRetDrop;   // somebody made it, or it is not ours any more
             if (busy) return kRetBusy;
             if (rs == kRsClouded) return keep && pageOk ? kRetPageIn : kRetHome;
             if (!ready) return kRetBusy;
-            if (!unseen) return kRetSeen;
-            return rate ? kRetMake : kRetRate;
+            if (!rate) return kRetRate;   // before unseen: the caller asks the camera only for the one it may make
+            return unseen ? kRetMake : kRetSeen;
         }
 
         // docs/386 G2 (rerun-open-1209): NRaas RecoverMissingSimTask.Allowed (Overwatch's RecoverMissingSims alarm, ErrorTrap's

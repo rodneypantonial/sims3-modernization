@@ -45,14 +45,22 @@ namespace Ts3Fixes
             Array.Clear(sDrN, 0, sDrN.Length); PatchCounters()[kDr + kDrWaiting] = 0;
         }
 
-        // a resident the return may make at all: a home, not dead (an urn ghost goes back to its grave), not odd
-        static bool DrReturnable(SimDescription d)
+        // UdRsDecide for the return: scope, dead and odd are asked before the clouded home (no page-in for a Sim that is then not made);
+        // away (a scan of the home's objects) is asked only before an act
+        static int DrDecide(SimDescription d, bool hasSim, bool clouded)
         {
             try
             {
-                return d != null && DsHome(d) != null && UD.Reinstate(false, IsPlayerDesc(d), false, false, !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost),
-                    d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend) == UD.kRsYes;
+                return UD.RetDecide(hasSim, IsPlayerDesc(d), clouded, !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost),
+                    d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend);
             }
+            catch (Exception) { return UD.kRsScope; }   // unreadable = unknown scope = household: EA's
+        }
+
+        // a resident the return may make at all: a home, not dead (an urn ghost goes back to its grave), not odd
+        static bool DrReturnable(SimDescription d)
+        {
+            try { return d != null && DsHome(d) != null && DrDecide(d, false, false) == UD.kRsYes; }
             catch (Exception) { return false; }
         }
 
@@ -76,64 +84,99 @@ namespace Ts3Fixes
         static bool DrHomeBusy(ulong id)
         {
             if (RcSlicing(id) || FpoFrozen(id) || sCb2FeedLot == id || sScRunning == id || sRtPending == id || sCb2Feed.Contains(id) || sScQueue.Contains(id)) return true;
-            return sRcJob != null && (sRcJob.Contains(id.ToString("X16")) || sRcJob.StartsWith("recloud-unit"));   // a unit op names its port only
+            if (sRcJob == null) return false;
+            List<ulong> l = sRcJob.StartsWith("recloud:") ? RcParseList(sRcJob.Substring(8)) : null;
+            return l == null || l.Contains(id);   // a unit, kind or npc op does not name every lot it takes
+        }
+
+        // no make and no page-in: pause, save, travel, CAS, build / buy, Edit Town, play flow
+        static bool DrHeld()
+        {
+            return RcPaused() || sSaveBarrier || SaveInProgress() || !GameStates.IsLiveState || GameStates.IsTravelling || GameStates.IsCasState
+                || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState || GameStates.IsPlayFlowState;
         }
 
         // once a second (UdTick), instead of UdReinstateLaterTick
         static void DrTick()
         {
             long us = CbNowUs();
-            if (us - sUdRsLaterUs < 1000000 || RcPaused() || sSaveBarrier || SaveInProgress()) return;
+            if (us - sUdRsLaterUs < 1000000 || DrHeld()) return;
             sUdRsLaterUs = us;
+            Dictionary<ulong, bool> listed = new Dictionary<ulong, bool>();
+            foreach (KeyValuePair<SimDescription, Lot> e in sUdRsLater) listed[e.Key.SimDescriptionId] = true;
             foreach (KeyValuePair<ulong, DsRec> e in sDs)
             {
                 SimDescription d = e.Value.D; ulong id = e.Key;
-                int n; sDrTries.TryGetValue(id, out n);
                 if (d.CreatedSim != null) continue;   // still fading
-                Lot home = DsHome(d);
-                if (home == null || !UD.RetClaim(DrFar(e.Value), sUdRsLater.Exists(x => x.Key == d), n, UdRsDecide(d, home))) continue;
-                UdReinstateLater(d, home);
+                int n; sDrTries.TryGetValue(id, out n);
+                if (!UD.RetClaim(DrFar(e.Value), listed.ContainsKey(id), n, DrReturnable(d))) continue;
+                UdReinstateLater(d, DsHome(d));
             }
             int[] wait = new int[UD.kRetSteps];
             bool made = false;
+            SimDescription paged = null;
             for (int i = 0; i < sUdRsLater.Count; i++)
             {
                 SimDescription d = sUdRsLater[i].Key;
-                Lot home = DsHome(d) ?? sUdRsLater[i].Value;   // it may have moved
-                ulong id = d.SimDescriptionId, hid = home.LotId;
-                long due; sDrDue.TryGetValue(id, out due);
-                int rs = UdRsDecide(d, home);
-                bool busy = DrHomeBusy(hid), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid));
-                int s = UD.RetStep(rs, busy, ready, rs == UD.kRsYes && !busy && ready && DrUnseen(home), !made && us >= due, KoOn(), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
+                int s;
+                try { s = DrOne(d, us, ref made); }
+                catch (Exception x) { s = DrFail(d, us, "threw " + x.GetType().Name); }   // one bad entry never stops the others
+                if (i >= sUdRsLater.Count || sUdRsLater[i].Key != d) return;   // the world went away during the make
                 wait[s]++;
-                if (s == UD.kRetPageIn)
-                {
-                    sDrPageAt = us + UD.kRetPageGapS * 1000000L;
-                    DrAdd(kDrPageIn);
-                    DrLog("pagein home=0x" + hid.ToString("X16") + " for=" + d.FullName);
-                    if (SpiOn() && !CslDeferred(hid)) SpiWantLot(hid, CloudedSlicedCore.kPrioRing, us, 0, false, "desim return"); else CbPageIn(hid, "desim return");
-                }
-                else if (s == UD.kRetDrop) sUdRsLater.RemoveAt(i--);
-                else if (s == UD.kRetMake)
-                {
-                    made = true;
-                    bool claim = sDs.ContainsKey(id);
-                    sDrMaking = id;
-                    Sim sim;
-                    try { sim = UdRsInstantiate(d, home); } finally { sDrMaking = 0; }
-                    if (sim != null) { sUdRsLater.RemoveAt(i--); if (!claim) DrAdd(kDrLoadMade); DrLog("made sim=" + d.FullName + " lot=0x" + hid.ToString("X16") + (claim ? "" : " why=load")); continue; }
-                    int n; sDrTries.TryGetValue(id, out n); sDrTries[id] = ++n;
-                    sDrDue[id] = us + UD.kRetRetryS * 1000000L;
-                    bool end = n >= UD.kRetMaxTries;
-                    if (end) { DrAdd(kDrGaveUp); sUdRsLater.RemoveAt(i--); }   // the claim stays: the next save still makes it, else the next load
-                    DrLog("make failed sim=" + d.FullName + " lot=0x" + hid.ToString("X16") + " try=" + n + (end ? " (gave up, left to the load-time return)" : ""));
-                }
+                if (s == UD.kRetPageIn) paged = d;
+                else if (s == UD.kRetDrop || s == UD.kRetMake) sUdRsLater.RemoveAt(i--);
             }
+            int at = paged == null ? -1 : sUdRsLater.FindIndex(e => e.Key == paged);
+            if (at >= 0) { KeyValuePair<SimDescription, Lot> e = sUdRsLater[at]; sUdRsLater.RemoveAt(at); sUdRsLater.Add(e); }   // a home that does not come in never blocks the next one
             PatchCounters()[kDr + kDrWaiting] = sDrN[kDrWaiting] = sUdRsLater.Count;
-            string l = DrState(wait);
+            string l = DrState(null);   // the wait reasons change with the camera: shown, but no reason for a new line
             if (l == sDrLast) return;
             sDrLast = l;
-            DrLog(l);
+            DrLog(DrState(wait));
+        }
+
+        // one waiting resident; the step taken (kRetMake = made)
+        static int DrOne(SimDescription d, long us, ref bool made)
+        {
+            Lot home = DsHome(d);
+            if (home == null) return UD.kRetDrop;   // moved out: never made at the old address
+            ulong id = d.SimDescriptionId, hid = home.LotId;
+            long due; sDrDue.TryGetValue(id, out due);
+            int rs = DrDecide(d, d.CreatedSim != null, CbIndex(hid) >= 0);
+            bool busy = DrHomeBusy(hid), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)), rate = !made && us >= due;
+            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && DrUnseen(home), rate, KoOn(), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
+            if ((s == UD.kRetPageIn || s == UD.kRetMake) && UdAway(d, home)) return UD.kRetAway;
+            if (s == UD.kRetPageIn)
+            {
+                sDrPageAt = us + UD.kRetPageGapS * 1000000L;
+                DrAdd(kDrPageIn);
+                DrLog("pagein home=0x" + hid.ToString("X16") + " for=" + d.FullName);
+                if (SpiOn() && !CslDeferred(hid)) SpiWantLot(hid, CloudedSlicedCore.kPrioRing, us, 0, false, "desim return"); else CbPageIn(hid, "desim return");
+            }
+            else if (s == UD.kRetMake)
+            {
+                made = true;
+                bool claim = sDs.ContainsKey(id);
+                sDrMaking = id;
+                Sim sim;
+                try { sim = UdRsInstantiate(d, home); } finally { sDrMaking = 0; }
+                if (sim == null) return DrFail(d, us, "no Sim");
+                if (!claim) DrAdd(kDrLoadMade);
+                DrLog("made sim=" + d.FullName + " lot=0x" + hid.ToString("X16") + (claim ? "" : " why=load"));
+            }
+            return s;
+        }
+
+        // a failed make: again after kRetRetryS, kRetMaxTries in all, then the claim stays: the next save still makes it, else the next load
+        static int DrFail(SimDescription d, long us, string why)
+        {
+            ulong id = d.SimDescriptionId;
+            int n; sDrTries.TryGetValue(id, out n); sDrTries[id] = ++n;
+            sDrDue[id] = us + UD.kRetRetryS * 1000000L;
+            bool end = n >= UD.kRetMaxTries;
+            if (end) DrAdd(kDrGaveUp);
+            DrLog("make failed sim=" + d.FullName + " " + why + " try=" + n + (end ? " (gave up, left to the load-time return)" : ""));
+            return end ? UD.kRetDrop : UD.kRetRate;
         }
 
         static void DrLog(string s) { if (sDrLines++ < 400) DiagLine("desimreturn: " + s); }
@@ -174,8 +217,8 @@ namespace Ts3Fixes
                     if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && s.SimDescription != null && KoLivesAt(s.SimDescription, lot)) { who = "a resident is at home: " + s.FullName; break; }
                 if (who == null && DrOn())
                 {
-                    foreach (DsRec r in sDs.Values) if (!DrGaveUp(r.D.SimDescriptionId) && KoLivesAt(r.D, lot) && DrReturnable(r.D)) { who = "a removed resident waits to return: " + r.D.FullName; break; }
-                    if (who == null) foreach (KeyValuePair<SimDescription, Lot> e in sUdRsLater) if (KoLivesAt(e.Key, lot)) { who = "a resident waits to return: " + e.Key.FullName; break; }
+                    foreach (DsRec r in sDs.Values) if (!DrGaveUp(r.D.SimDescriptionId) && KoLivesAt(r.D, lot) && DrReturnable(r.D) && !DrFar(r) && !UdAway(r.D, lot)) { who = "a removed resident waits to return: " + r.D.FullName; break; }
+                    if (who == null) foreach (KeyValuePair<SimDescription, Lot> e in sUdRsLater) if (KoLivesAt(e.Key, lot) && !UdAway(e.Key, lot)) { who = "a resident waits to return: " + e.Key.FullName; break; }
                 }
                 if (who != null) DrAdd(kDrKept);
                 return who;
