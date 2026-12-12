@@ -1,6 +1,7 @@
 {
   "note": "Rerun of the jobs whose repro was wrong, second fault list of 12-12 (docs/handoff/repro-fixes-1212.md): save and reload first. Rewind off: these jobs failed on a wrong wait or a wrong expected answer in the repro, not on a lot that a rewind could isolate.",
   "rewind": "off",
+  "rewindGroupBySave": true,
   "stopQueueOnFail": false,
   "independentJobs": true,
   "gateBranch": "merge/integration-1212c",
