@@ -102,7 +102,7 @@ async function selfCheck() {
     writeFileSync(par, `import { spawn } from 'node:child_process';\nimport { guardExit, killTree, track } from ${JSON.stringify(pathToFileURL(me).href)};\nguardExit();\n` +
       `const c = track(spawn(process.execPath, [${JSON.stringify(mid)}, '--self-check'], { stdio: ['ignore', 'pipe', 'inherit'] }));\n` +
       `c.stdout.on('data', d => { const m = /GC (\\d+)/.exec(String(d)); if (!m) return; console.log('PIDS ' + c.pid + ' ' + m[1]);\n` +
-      `  const how = process.argv[2]; if (how === 'exit') process.exit(0); if (how === 'signal') process.emit('SIGINT'); if (how === 'timeout') { killTree(c.pid); setTimeout(() => process.exit(0), 6000); } });\nsetInterval(() => {}, 1000);\n`);
+      `  const how = process.argv[2]; if (how === 'exit') process.exit(0); if (how === 'signal') process.emit('SIGINT'); if (how === 'timeout') killTree(c.pid); });\nsetInterval(() => {}, 1000);\n`);
     const scenario = (how: string, mut = '') => new Promise<{ pids: number[]; parent: number }>((res, rej) => {
       const p = spawn(process.execPath, [par, how], { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PROCTREE_MUTANT: mut, NODE_NO_WARNINGS: '1' } });
       let buf = ''; const t = setTimeout(() => { killTree(p.pid!); rej(new Error(`scenario ${how} timed out: ${buf}`)); }, 20000);
@@ -110,7 +110,7 @@ async function selfCheck() {
     });
     const cleanup = (r: { pids: number[]; parent: number }) => { for (const p of [...r.pids, r.parent]) try { process.kill(p, 'SIGKILL'); } catch { /* gone */ } };
     const run = async (how: string, mut = '') => { const r = await scenario(how, mut); const g = await gone(r.pids, mut ? 2500 : 8000); cleanup(r); return g; };
-    // timeout while the parent lives: killTree takes the grandchild too (child.kill() alone would not: that was the gate-check leak)
+    // timeout while the parent lives (it never ends on its own: its exit would take the tree along on Windows and hide a killTree that does nothing): killTree takes the grandchild too (child.kill() alone would not: that was the gate-check leak)
     ok(await run('timeout'), 'timeout: grandchild must be gone after killTree of the child');
     ok(!await run('timeout', 'tree'), 'mutant tree: grandchild must survive (mutant not killed)');
     // the parent ends (exit / signal handler): everything it tracked is gone
