@@ -1,6 +1,6 @@
 # Handoff: feature/folds-1212d (2026-12-12)
 
-Forgotten finished features on top of merge/integration-1212d @99814c158. Worktree `.claude/worktrees/folds-1212d`. NOTHING is compiled and no selftest has run (quiet machine: no 0.36.348-int1212c game job was running). `game-copy` is not linked in the worktree yet. Not registered, not gated, not merged into 1212d.
+Forgotten finished features on top of merge/integration-1212d @99814c158. Worktree `.claude/worktrees/folds-1212d`. merge/integration-1212d e8593fa72 is merged in. Not registered, not gated, not merged into 1212d.
 
 ## In (groups 1-9)
 | Group | Source | State | Game check |
@@ -24,8 +24,30 @@ Forgotten finished features on top of merge/integration-1212d @99814c158. Worktr
 ## Out
 - Group 10 unpausewatch (77ab7490b, 5057a7b5b): over 45 minutes. docs/369 is taken by ea169-feature-parity-gap, counters 1952-1961 belong to clouded-born-mark-1204 here (the code uses 1952-1973), so both need renumbering in code, agent, docs and repros. 5057a7b5b also rewrites some Fixes.cs comment bytes: take only its added lines. The player-facing defaults are only proposed.
 
-## householdexempt rows
-Groups 2 and 3 need none: sweep.ts reads only Clouded*, FarSim*, UnloadDesim* and *Trip* files. `run.ts --list` (no compile) shows 7 UNLISTED sites that come from the base, not from these folds: CloudedBorn.cs:1443, CloudedFrozenPageOut.cs:788 and 789, CloudedRabbitHoleLive.cs:519, CloudedRecloudTrigger.cs:174, 262 and 340. sites.json also names CloudedStoneRecloud.cs, which is not in the base. The selftest is red until merge/integration-1212d fixes both.
+## Compiled and tested (2026-12-12, second agent)
+native (build.cmd, full selftest), ts3fixes (plain package) and ts3agent compile; no source change was needed.
+
+| Selftest | Result |
+|---|---|
+| recloud | ok, 167 s |
+| recloudtrigger | ok after a stale shape regex (250 m, now RtOutM()); 138/138 mutants |
+| frozenpageout | ok; 300/300 mutants after two superseded and two stale anchors |
+| cloudedarrive | ok, with mutants |
+| householdexempt | ok, 456 sites, 87/87 mutants; the 7 sites were read again in the code, no gap |
+| burnttilefloor | ok; 11/11 mutants (new) |
+| rhexitshare, keepkinds, csldeferredcatchup, rhcloud, farsimshells, cloudedcensus, routefailflagfix | ok |
+| genericcatchup | ok, 19/19 mutants |
+| native: stack guard, dxdiag cache | ok |
+| native: QtDiag, quit-esp line | ok, new TestClQtDiag in clouded-test.h |
+| ea-ini, fix-repro-check, fixes-require, queue, dogfood, check-live-map, tuning-defaults | ok |
+
+CloudedStoneRecloud.cs in householdexempt/sites.json is `absentOk`, not a failure.
+
+Open mutants and tests:
+- No test pins the `RhExitShareWorldLoad()` call in UserDiag.cs or its switch read; rhexitshare covers the core only.
+- No mutants for the game-bound files BurntTileFloor.cs, HiddenSafeSpot.cs (owresethiddenhhx) and OverwatchNotice.cs, and none for TestClQtDiag's native code.
+- CloudedCore.cs random mutants were not run here (cloudedcensus takes 150 s per run); its new rows are covered by the cloudedcensus and genericcatchup mutants.
+- The `-on` / `-homes` / `-noauto` packages, `node tools/selftest-all.ts` in full and the gate were not run.
 
 ## reflect_call N/A is HOLLOW
 A reflect_call step without `mustMatch` and without `naOk` now fails HOLLOW when its answer starts with N/A. Found by a script over repros.json and the C# sources (method body plus helpers one call deep; deeper helpers are not seen): 22 check methods can answer N/A, 40 repros use them without a `mustMatch`. An N/A there was a silent PASS before. None of them is in the 19 queue files (69 jobs) that name 1212c or 1212d in the main checkout and all worktrees, so no `naOk` was added. Repros whose result can change:
@@ -54,7 +76,7 @@ A reflect_call step without `mustMatch` and without `naOk` now fails HOLLOW when
 - `Fixes.VirtualHomeWalkCheck`: vhomewalk-check
 
 ## Open
-1. When a 0.36.348-int1212c job runs: link game-copy with the repo's tool, compile native, ts3fixes and agent at low priority, then run burnttilefloor, routefailflagfix, keepkinds, householdexempt, cloudedcensus, fixes-require / queue.ts self-checks, ea-ini.ts self-check, release dogfood self-check, check-live-map (927 hooks, ok) and the native selftest (TestInterpStackGuard, TestDxDiagCache).
+1. Full `node tools/selftest-all.ts` on this head, then fold into 1212d, version line, packages and gate (docs/handoff/integration-1212d.md "After that").
 2. Repin and run the game checks marked missing or not run above.
 3. Group 10 as its own lane.
 
