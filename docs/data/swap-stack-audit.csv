@@ -1091,6 +1091,10 @@ PpHook.RunHook,Easel.PaintPortrait,Run,PortraitPose.cs,RunOrig,yes,Easel+PaintPo
 PosturePopHook.SetHook,Sim,set_Posture,PosturePop.cs,SetOrig,yes,Sim::set_Posture > Backpack+HoldingBackpackPosture::OnExitPosture > StateMachineClient::RequestState,PosturePop,"keep, stub remap (SavedStacks.cs)"
 PrivacyRoomHook.InHook,GenericPrivacySituation,SimIsInPrivacySituation,PrivacyRoom.cs,InOrig,no,no path to a yield in 1 overload(s),PrivacyRoom,keep
 PrivacyShooHook.InitHook,sPvClear,Init,PrivacyShoo.cs,InitOrig,?,not found in the index: sPvClear::Init,PrivacyShoo,"keep, stub remap (SavedStacks.cs)"
+RmFireHook.PlanHook,Fire,PlanRouteToExtinguish,ReachMemo.cs,PlanOrig,yes,Fire::PlanRouteToExtinguish > GameObject::CreateRoute > .. 8 .. > StateMachineClient::RequestState,reachmemofire (docs/721),"keep, stub remap (SavedStacks.cs)"
+RmdHook.SinkHook,Sink,CanRouteToSink,ReachMemoDish.cs,SinkOrig,yes,Sink::CanRouteToSink > GameObject::CreateRoute > .. 8 .. > StateMachineClient::RequestState,reachmemodish (docs/721 §6),"keep, stub remap (SavedStacks.cs)"
+RmdHook.CounterHook,SinkCounter,CanRouteToSink,ReachMemoDish.cs,CounterOrig,yes,SinkCounter::CanRouteToSink > SurfaceUtil::CanRouteToObjectOnSurface > .. 11 .. > StateMachineClient::RequestState,reachmemodish (docs/721 §6),"keep, stub remap (SavedStacks.cs)"
+RmdHook.DwHook,Dishwasher,CanRouteToDishwasher,ReachMemoDish.cs,DwOrig,yes,Dishwasher::CanRouteToDishwasher > Dishwasher::CreateRoute > .. 9 .. > StateMachineClient::RequestState,reachmemodish (docs/721 §6),"keep, stub remap (SavedStacks.cs)"
 WrmHook.PlanHook,Windows,PlanRouteToExtinguish,WindowReachMemo.cs,PlanOrig,no,no path to a yield in 1 overload(s),windowreachmemo (docs/714),keep
 WrmHook.TestHook,Windows,TestCanBeSetOnFire,WindowReachMemo.cs,TestOrig,no,no path to a yield in 1 overload(s),windowreachmemo (docs/714),keep
 NleLoopHook.LoopHook,InteractionInstance,UpdateLoop,NpcLoopExit.cs,LoopOrig,yes,InteractionInstance::UpdateLoop > AcademicCourse+FunAcademicTone::Update > .. 7 .. > StateMachineClient::RequestState,NpcLoopExit,"keep, stub remap (SavedStacks.cs)"

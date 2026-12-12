@@ -52,7 +52,10 @@ namespace Ts3Fixes
                 IaNote(0, Vector3.Invalid, r, rflT0);  // after BtAfter: iafailmemo sees the final result (boattrip may turn a failed boat plan into a working one)  // note: start and ms are read after BtAfter
                 r = LfsAfterPlan(0, Vector3.Invalid, r);  // ladderfootshoo (LadderFoot.cs, docs/183 §9), off by default
                 r = SnrAfterPlan(this, 0, r);  // stairadj (StairNear.cs, docs/876), off by default
-                return BuAfterPlan(this, 0, r);  // blockeduse's way out (BlockedUse.cs, docs/686 §10), off by default
+                r = BuAfterPlan(this, 0, r);  // blockeduse's way out (BlockedUse.cs, docs/686 §10), off by default
+                if (sRmdProbe.Count != 0) RmdNote(Follower != null ? Follower.Target as Sims3.Gameplay.Actors.Sim : null, r);  // reachmemodish's probe result (ReachMemoDish.cs)
+                return r;
+                return r;
             }
 
             // marked: this plan carries unseenfbplan's cut mark (an argument, not a static: UfPre's holds sleep before they plan)

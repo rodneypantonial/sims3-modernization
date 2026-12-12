@@ -348,6 +348,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWindowReachMemo value="False" />
     <kWindowReachMemoHh value="False" />
     <kWindowReachMemoMinutes value="30" />
+    <kReachMemoFire value="False" />
+    <kReachMemoFireHh value="False" />
+    <kReachMemoDish value="False" />
+    <kReachMemoDishHh value="False" />
+    <kReachMemoMinutes value="30" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
     <kWildLotSkipWalkHours value="8" />
