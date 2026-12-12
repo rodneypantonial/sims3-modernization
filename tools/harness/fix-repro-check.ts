@@ -124,6 +124,8 @@ export const EXEMPT: Record<string, string> = {
   celebimpresshh: 'household scope of celebimpress (docs/701 2.3): the same rule (CelebrityFansCore.ImpressScope, tools/selftest/celebrityfans), needs celebimpress on; repro celebrity-impress-seated covers the NPC arm',
   autographfanhh: 'household scope of autographfan (docs/701): the same rule (CelebrityFansCore.AskTest / FollowEnds, tools/selftest/celebrityfans) behind HhSharedCore.Scope; repro autograph-fan-test covers the NPC arm',
   lanewaitspothh: 'household gate of lanewaitspot (docs/686 §49), same stair_trial A/B; rule LaneWaitSpotCore.Decide in tools/selftest/lanewaitspot',
+  clouddesimreturn: 'the unload stub gives its NPCs back (off; on in the -on variant): judged by queue desim-return-1212 (repro clouded-desim-return)',
+  clouddesimkeep: 'occupied homes stay in (off; on in the -on variant): judged by queue desim-return-1212, line "stays in" / homes-kept',
   cloudedrecloudhomes: 'docs/416 sec. 6 NPC homes in the re-cloud trigger (off; on in the -homes variant): judged by the in-play trigger queues, not a repro step',
   cloudedrecloudauto: 'docs/416 in-play re-cloud trigger: judged by queues recloud-trigger-c1/c2/c3-1211 (repros recloud-auto-out-sv, -hh-sv, -stale-sv); queue.ts switches it with the job flag recloudAuto, not a repro step',
   cloudedcensus: DIAG + ' (docs/370 P1: must-load census lines at world load, changes nothing; set on at startup by the census package variant, queue clouded-census-1204)',
