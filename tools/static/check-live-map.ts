@@ -111,6 +111,9 @@ export function scan(files: Map<string, string>) {
         for (const ch of t.replace(/"(?:[^"\\]|\\.)*"/g, '')) { if (ch === '{') depth++; else if (ch === '}') depth--; }
         if (t) prev = t;
       }
+      // "// live-swaps: Hook n" in the Apply body: the swaps a healthy install has when they are chained (a && b, if (ok))
+      // and so not counted above (npcpartyhost had 0: the check passed with no hook installed, far-review-1212 M1)
+      for (const o of body.matchAll(/\/\/ live-swaps: (\w+) (\d+)/g)) { const h = hooks.get(o[1]); if (h) h.swaps = Math.max(h.swaps, Number(o[2])); }
     });
   }
   for (const h of hooks.values()) {
@@ -216,6 +219,8 @@ function selfCheck() {
           new Type[] { typeof(int).MakeByRefType(), typeof(bool) },
           typeof(BHook), "H", "O");
       if (ShortcutOn("cc")) Patch(typeof(T), "G", typeof(CHook), "H", "O");
+      // live-swaps: CHook 2
+      // live-swaps: BHook 1
       Patch(typeof(T), "M2", typeof(BHook), "H2", "O2"); }
     public class BHook { public void H() { if (!ShortcutOn("bb")) return; } }
     public class CHook { public void H() { Other.Step(1); } }
@@ -231,6 +236,8 @@ function selfCheck() {
   const hb = scan(f).get('BHook')!;
   assert.equal(hb.swaps, 2);
   assert.deepEqual([...hb.switches], ['bb']);
+  // live-swaps marker: raises a chained hook's count (CHook 0 -> 2), never lowers a counted one (BHook stays 2)
+  assert.equal(scan(f).get('CHook')!.swaps, 2);
   // switch on the Patch's guard line (cc) and one in another class's method the hook calls (dd), not that class's other method (zz)
   assert.deepEqual([...scan(f).get('CHook')!.switches].sort(), ['cc', 'dd']);
   // non-match: T is not a class of ours, so no hook for it

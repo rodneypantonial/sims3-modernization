@@ -405,6 +405,7 @@ namespace Ts3Fixes
         static void ApplyLiveness()
         {
             if (!Instantiator.kNpcPartyHostWake) return;   // ApplyTuned: no hook at all while off
+            // live-swaps: LgPartyHook 3   (tools/static/check-live-map.ts: the three swaps below are chained, docs/1002 sec. 6.1)
             bool ok = Patch(typeof(NpcParty), "ChooseHostAndGuests", new Type[] { typeof(List<SimDescription>), typeof(Party.PartyType), typeof(SimDescription).MakeByRefType(), typeof(List<SimDescription>).MakeByRefType() },
                 typeof(LgPartyHook), "ChHook", "ChOrig")
                 && Patch(typeof(NpcParty), "ScheduleUniversityWelcomeParty", Type.EmptyTypes, typeof(LgPartyHook), "WelcomeHook", "WelcomeOrig");
