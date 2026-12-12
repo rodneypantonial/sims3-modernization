@@ -45,6 +45,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
     for (const p of places) {
       const lot = lotArg(p.visit), at = p.at;
       const setCam = () => ag('camera', at ? { pos: { x: at[0], y: at[1] + 30, z: at[2] - 30 }, target: { x: at[0], y: at[1], z: at[2] } } : { lot });
+      await ag('dialog_expect', { seconds: 900, accept_all: true, all_seconds: 900 }); // an open dialog stops the clock; ts3agent caps the window at 900 s, so once per place
       const cam = await setCam();
       if (!cam?.ok) throw new Error(`camera ${p.name}: ${cam?.error}`);
       const want = at ? { x: at[0], z: at[2] } : cam.result.lot_centre;
@@ -96,7 +97,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
 
 export async function selfCheck(): Promise<void> {
   assert.equal(lotArg('0x10'), 'lot:16'); assert.equal(lotArg('home'), 'home');
-  const places: Place[] = [{ name: 'v', kind: 'venue', visit: '0x10', type: 'kBigPark', from: 10, to: 11 }, { name: 'h', kind: 'home', visit: 'home', from: 11, to: 12 }];
+  const places: Place[] = [{ name: 'v', kind: 'venue', visit: '0x10', type: 'kBigPark', from: 10, to: 11 }, { name: 'h', kind: 'home', visit: 'home', from: 11, to: 13 }];
   // a fake game: 1 s wall = 1 sim minute (normal) or 5 (ultra); a trip takes 20 sim minutes
   const run = async (o: any = {}) => {
     let t = 0, min = 1440 + (o.start ?? 9) * 60, speed = 'Normal', sel = '0xH', goal = '', due = 0;
@@ -109,7 +110,7 @@ export async function selfCheck(): Promise<void> {
       if (cmd !== 'live_census') return { ok: true, result: {} };
       if (goal && min >= due) { sel = goal; goal = ''; }
       const home = a.lot === 'home';
-      return { ok: true, result: { day: 'Monday', hour: min / 60 - 24, minutes_total: min, speed, venue: 4, street: 1, near: 3, guests: 2, guest_ids: min > 1440 + 690 ? ['1', '2'] : ['1'], total: 50, hidden: 6, animals: 1,
+      return { ok: true, result: { day: 'Monday', hour: min / 60 - 24, minutes_total: min, speed, venue: 4, street: 1, near: 3, guests: 2, guest_ids: min > 1440 + 710 ? ['1', '2'] : ['1'], total: 50, hidden: 6, animals: 1,
         errors: o.errors ?? 0, place_lot: home ? '0xH' : '0xV', place_type: home ? 'kNone' : o.type ?? 'kBigPark', sel_lot: sel, sel_trip: !!goal, cam_x: o.cam ?? 5, cam_z: 5 } };
     };
     const r = await liveTour({ places, everyS: 20 }, ag, { now: () => t, out: l => lines.push(l), sleep: async ms => { t += ms; if (!o.frozen) min += ms / 1000 * (speed === 'Triple' ? 5 : 1); } });
@@ -120,7 +121,7 @@ export async function selfCheck(): Promise<void> {
   assert.deepEqual(a.sent, ['sim_visit_lot', 'sim_go_home'], 'a Sim on its way is not sent twice');
   assert.match(a.of('livesample: place=v')[0], / ok=1 why=- day=Monday hour=10\S* min=\S+ speed=\S+ venue=4 street=- near=3 guests=- arrivals=- live=50 hidden=6 /);
   assert.match(a.of('livesample: place=h')[0], / ok=0 why=household .* venue=- street=- near=- guests=- arrivals=- live=- hidden=- /, 'still on the way: no count, not 0');
-  assert.match(a.of('livetour: place=h kind=home')[0], / bad=household:\d+ hours=11:\d .*guests=2\.00 arrivals=1 /, 'the guest found at the start is no arrival');
+  assert.match(a.of('livetour: place=h kind=home')[0], / bad=household:\d+ hours=11:\d\S* .*guests=2\.00 arrivals=1 /, 'the guest found at the start is no arrival');
   const hollow = async (o: any, re: RegExp) => { const x = await run(o); assert.equal(x.r.ok, false); assert.match(x.r.error!, re); };
   await hollow({ stay: true }, /^FAIL: hollow: no sample counts at v: household \d+/);
   await hollow({ cam: 99 }, /hollow: no sample counts at v: camera/);

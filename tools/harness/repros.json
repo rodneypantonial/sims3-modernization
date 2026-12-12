@@ -327194,6 +327194,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "again for the second load (ts3agent caps the window at 900 s); live_tour renews it per place"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -327237,15 +327246,6 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 3600,
-          "accept_all": true,
-          "all_seconds": 3600
-        },
-        "note": "the autopilot accepts dialogs for the whole tour (an open dialog stops the clock)"
       },
       {
         "cmd": "clock_hour",
