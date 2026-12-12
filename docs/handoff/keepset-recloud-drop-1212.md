@@ -34,3 +34,10 @@
 - Selftests green: recloud (162/162 mutants), frozenpageout, cloudinggates (138/138). triage-diff `--self-check` ok (49 entries, new `cases.whenNoMatch`).
 - Docs: docs/370 §223 (static review, CbMark verdict, pre-mortem), docs/51 §842, PLAN.md; CbMark comment line added (source comment only; the built package predates it, srcDigest is provenance only).
 - Open: items 2-4 (CloudedSpawnGateCheck seed-keep/verify-keep, repro + queue, reload step), then gate-check, full selftest-all, mutants. Fix reaches: needs fold.
+
+## Update 2026-12-12 (live repro agent)
+- Items 2-4 done, nothing run in game. Ops in `CloudedSpawnGateCheck.cs`: `seed-keep`, `verify-keep`, `in-keep`, `back-keep`. `seed-keep` takes the last fed lot that is an NPC home with keep kind `vehicle`, refuses household / selected / unknown scope before it creates anything, and checks that the AshPile is in the drop list. Too-early seeding: the pass compares count / census / worth with the mark (`SameRead`, `SecondRowGate`) and skips a changed lot [verified in code].
+- Set rebuilt and registered again (lineage `keepset-recloud-drop-1212`, `--no-repin`): ts3fixes b4df5dee7631, `-on` 225309e3a255; asi, ini and agent unchanged. Control `-ctl` 4713e34a9fd5 = `CloudedRecloud.cs` of bd5323e43 + the same ops; no lineage on purpose (it would count as the newest set). The plain integration-1212b package has no seed op, so it cannot run the repro. Never fold `-ctl`.
+- Repro `clouded-keepset-drop-sv`, queue `tools/harness/queues/keepset-recloud-drop-1212.json`: `sv-keepset-drop-fixed` (~14 min), `sv-keepset-drop-control` (~10 min, `expectFail`) [inferred from the 8.9 min triaged run]. Not armed. `expectFail` accepts any FAIL: read the control row, it must name verify-keep FAIL oneshot=1 damaged=1. A seed that did not land is hollow.
+- Dry-run green. test-audit: one P line `superseded` (the `-on` variant is read as a newer set of the lineage), a false positive; do not repin to `-on`.
+- Open: run the queue, full selftest-all, mutants with run-mutants.ts of 694d32ec7 (not on this branch), fold.
