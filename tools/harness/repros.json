@@ -331979,14 +331979,8 @@
         "args": {
           "speed": "ultra"
         },
-        "waitS": 180
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
+        "waitS": 180,
+        "note": "ultra stays on through the census and force-arm, as in farsim-fs16-level: a park needs the Sim to reach its park point"
       },
       {
         "cmd": "reflect_call",
@@ -332008,7 +332002,26 @@
           ]
         },
         "waitS": 90,
-        "note": "after the share is read: makes the go-live and save parts sure to have a held NPC"
+        "note": "after the share is read, at ultra: makes the go-live and save parts sure to have a held NPC"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "throws unless at least one forced Sim parked: names a miss here, not at held expect fixed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the T4 arms and their checks run at normal speed (1 sim-min per s), see farsim-fs16-level"
       },
       {
         "cmd": "reflect_call",
