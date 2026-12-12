@@ -641,7 +641,7 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold; Sim sel = Sim.ActiveActor;
                 long h = RecloudTriggerCore.Mix(0, hh == null ? 0 : (long)hh.HouseholdId);
                 h = RecloudTriggerCore.Mix(h, sel == null ? 0 : (long)sel.ObjectId.Value);
-                h = RecloudTriggerCore.Mix(h, RecloudTriggerCore.CamNear(CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), kCldFarM) ? 1 : 0);
+                h = RecloudTriggerCore.Mix(h, RecloudTriggerCore.CamNear(CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), RtCamM()) ? 1 : 0);
                 long set = 0;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
@@ -666,7 +666,7 @@ namespace Ts3Fixes
 
         static long RcGenSim(Sim s, Lot lot)
         {
-            bool near = RecloudTriggerCore.Near(CldDist(s.Position, lot), kCldFarM);
+            bool near = RecloudTriggerCore.Near(CldDist(s.Position, lot), RtOutM());
             SimRoutingComponent rc = s.SimRoutingComponent;
             int end = RecloudTriggerCore.kEndNone;
             if (rc == null) end = RecloudTriggerCore.kEndUnknown;
@@ -675,7 +675,7 @@ namespace Ts3Fixes
                 Route r = rc.GetCurrentRoute();
                 uint n = r == null ? 0 : r.GetNumSegments();
                 Vector3 e;
-                end = n > 0 && r.GetSegmentEndPoint(n - 1, out e) ? (RecloudTriggerCore.Near(CldDist(e, lot), kCldFarM) ? RecloudTriggerCore.kEndNear : RecloudTriggerCore.kEndFar) : RecloudTriggerCore.kEndUnknown;
+                end = n > 0 && r.GetSegmentEndPoint(n - 1, out e) ? (RecloudTriggerCore.Near(CldDist(e, lot), RtOutM()) ? RecloudTriggerCore.kEndNear : RecloudTriggerCore.kEndFar) : RecloudTriggerCore.kEndUnknown;
             }
             bool targets = false;
             InteractionQueue q = s.InteractionQueue;

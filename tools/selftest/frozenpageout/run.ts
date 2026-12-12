@@ -148,7 +148,9 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(ri.includes('if (!FrozenPageOutCore.PostCount(before, after))') && ri.includes('if (!g.HasBeenDestroyed && FpoBusy(g)) { why[0] = FrozenPageOutCore.StillBusy(g.GetType().Name);') && ri.indexOf('PostCount') > ri.indexOf('SetObjectToReset'), 'S3: post-reset checks (still busy, lot grew)');
   need(ri.includes('catch (Exception x) { refuse = "frozen: reset scan threw ') && /yield return true;\s*if \(refuse != null\)/.test(ri) && /catch \(Exception x\) \{ why\[0\] = "frozen: reset threw/.test(ri), 'S3: own yield point after the scan; a throwing reset refuses');
   need(ar.includes('RcSlicing(id) || FpoFrozen(id) || (sRcJob != null && sRcClearLot == id)') && tg.includes('RcSlicing(id) || FpoFrozen(id) || (sRcJob != null && sRcClearLot == id)'), 'S3: CaState / TgState see a frozen lot as Unloading');
-  need(/static bool FpoArriveCancel\(Lot lot, Sim sim\)\s*\{\s*if \(lot == null \|\| !FpoInF\(lot\.LotId\) \|\| !IsPlayerSim\(sim\)\) return false;/.test(fp) && tg.indexOf('FpoArriveCancel(lot, sim)') > tg.indexOf('static int TgHold(') && tg.indexOf('FpoArriveCancel(lot, sim)') < tg.indexOf('TpGateCore.Holds(st) || !Simulator'), 'S3: only a household / selected / unknown-scope Sim ends F from the teleport gate, before it would wait');
+  // docs/416 sec. 1: a household / selected / unknown-scope Sim always ends F; an NPC only when the job is the in-play trigger's (else it is held)
+  need(/static bool FpoArriveCancel\(Lot lot, Sim sim\)\s*\{\s*if \(lot == null \|\| !FpoInF\(lot\.LotId\)\) return false;\s*bool player = IsPlayerSim\(sim\);\s*if \(!player && !RtOurs\(lot\.LotId\)\) return false;[^\n]*\n\s*PatchCounters\(\)\[kFpo \+ 26\]\+\+;\s*FpoFCancel\(lot\.LotId, player \? "household" : "npc arrives \(retry\)"\);\s*return true;/.test(fp), 'S3: a household / selected / unknown-scope Sim always ends F; an NPC only for a job of the in-play trigger');
+  need(tg.indexOf('FpoArriveCancel(lot, sim)') > tg.indexOf('static int TgHold(') && tg.indexOf('FpoArriveCancel(lot, sim)') < tg.indexOf('TpGateCore.Holds(st) || !Simulator'), 'S3: the teleport gate asks FpoArriveCancel before it would wait');
   need(ar.includes('if (FpoInF(lot.LotId)) PatchCounters()[kFpo + 25]++;') && ar.indexOf('kFpo + 25') < ar.indexOf('RcSliceFlushLot(lot, "arrive")'), 'S3: arrival at a lot in F is counted and flushed (F ends) as for any lot being clouded');
   // ---- S4 ----
   const fe = fp.slice(fp.indexOf('static bool FpoEnd(RcSlice s, int left)'), fp.indexOf('static string FpoDropGate('));
@@ -480,6 +482,9 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'scan throw ignored', 'catch (Exception x) { refuse = "frozen: reset scan threw', 'catch (Exception x) { refuse = null; string dropped = "frozen: reset scan threw'],
     ['CloudedArrive.cs', 'arrive does not see F', 'RcSlicing(id) || FpoFrozen(id) || (sRcJob', 'RcSlicing(id) || (sRcJob'],
     ['CloudedTeleportGate.cs', 'tpgate does not see F', 'RcSlicing(id) || FpoFrozen(id) || (sRcJob', 'RcSlicing(id) || (sRcJob'],
+    ['CloudedFrozenPageOut.cs', 'a household arrival waits unless the job is the trigger\'s', 'if (!player && !RtOurs(lot.LotId)) return false;', 'if (!RtOurs(lot.LotId)) return false;'],
+    ['CloudedFrozenPageOut.cs', 'an NPC ends F of any job', 'if (!player && !RtOurs(lot.LotId)) return false;', ''],
+    ['CloudedFrozenPageOut.cs', 'a household arrival is not seen as one', 'bool player = IsPlayerSim(sim);\n            if (!player && !RtOurs', 'bool player = false;\n            if (!player && !RtOurs'],
     ['CloudedTeleportGate.cs', 'teleport household waits for F', 'if (FpoArriveCancel(lot, sim)) st = TgState(lot);', ''],
     ['CloudedFrozenPageOut.cs', 'NPC arrival ends F', '|| !FpoInF(lot.LotId) || !IsPlayerSim(sim)) return false;', '|| !FpoInF(lot.LotId)) return false;'],
     ['CloudedFrozenPageOut.cs', 'household arrival does not end F', '|| !FpoInF(lot.LotId) || !IsPlayerSim(sim)) return false;', '|| !FpoInF(lot.LotId) || IsPlayerSim(sim)) return false;'],

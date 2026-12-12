@@ -23,12 +23,44 @@ static class TriggerTest
         Eq(false, RecloudTriggerCore.Runs(true, true, false, false, false, true, true, q), "damaged");
         Eq(false, RecloudTriggerCore.Runs(true, true, false, false, false, false, false, q), "unknown household scope");
         Eq(false, RecloudTriggerCore.Runs(true, true, false, false, false, false, true, q - 1), "harness op within the quiet time");
-        // distance: ring release 370 m for anchors, 390 m for camera target and eye
-        Eq(true, RecloudTriggerCore.Far(370f, 390f, 390f, F), "exactly at the release radii: far");
-        Eq(false, RecloudTriggerCore.Far(369.9f, X, X, F), "anchor inside the release radius");
-        Eq(false, RecloudTriggerCore.Far(X, 389.9f, X, F), "camera target inside");
-        Eq(false, RecloudTriggerCore.Far(X, X, 389.9f, F), "camera eye inside");
-        Eq(true, RecloudTriggerCore.Far(X, X, X, F), "nothing near");
+        // distance settings: default, invalid = default, larger as is, smaller raised to the page-in ring in force + 20 m
+        float D = RecloudTriggerCore.kOutM, C = RecloudTriggerCore.kCamOutM, N = float.NaN, P = float.PositiveInfinity;
+        float ring = RecloudTriggerCore.RingM(F), cam70 = RecloudTriggerCore.CamRingM(F, 250f), cam300 = RecloudTriggerCore.CamRingM(F, 456.5f);
+        Eq(370f, D, "default household distance"); Eq(390f, C, "default camera distance");
+        Eq(310f, ring, "household ring = preload ring"); Eq(330f, cam70, "camera ring, vanilla Lot LOD = preload ring");
+        Eq(456.5f, cam300, "camera ring, Lot LOD 300 = must-load ring");
+        Eq(370f, RecloudTriggerCore.DistM(370f, D, ring), "household default used");
+        Eq(390f, RecloudTriggerCore.DistM(390f, C, cam70), "camera default used");
+        foreach (float bad in new float[] { N, P, float.NegativeInfinity, 0f, -5f }) Eq(370f, RecloudTriggerCore.DistM(bad, D, ring), "invalid " + bad + ": default");
+        Eq(330f, RecloudTriggerCore.DistM(200f, D, ring), "household under the bound: 330");
+        Eq(330f, RecloudTriggerCore.DistM(1f, D, ring), "household far under the bound: 330");
+        Eq(331f, RecloudTriggerCore.DistM(331f, D, ring), "household just over the bound: kept");
+        Eq(350f, RecloudTriggerCore.DistM(200f, C, cam70), "camera under the bound: 350");
+        Eq(900f, RecloudTriggerCore.DistM(900f, D, ring), "larger: used as it is");
+        Eq(476.5f, RecloudTriggerCore.DistM(390f, C, cam300), "Lot LOD 300: the default is raised past the 456 m ring");
+        Eq(476.5f, RecloudTriggerCore.DistM(N, C, cam300), "Lot LOD 300, invalid: default, then raised");
+        Eq(600f, RecloudTriggerCore.DistM(600f, C, cam300), "Lot LOD 300, larger setting: kept");
+        // the distances in use decide
+        Eq(true, RecloudTriggerCore.Far(370f, 390f, 390f, 370f, 390f), "exactly at the distances: far");
+        Eq(false, RecloudTriggerCore.Far(369.9f, X, X, 370f, 390f), "anchor inside");
+        Eq(false, RecloudTriggerCore.Far(X, 389.9f, X, 370f, 390f), "camera target inside");
+        Eq(false, RecloudTriggerCore.Far(X, X, 389.9f, 370f, 390f), "camera eye inside");
+        Eq(false, RecloudTriggerCore.Far(X, 400f, 400f, 370f, 476.5f), "Lot LOD raised in mid-game: the same camera is now inside");
+        Eq(true, RecloudTriggerCore.Far(X, X, X, 370f, 390f), "nothing near");
+        // minimum live time after a page-in, and at most 3 triggered outs in a rolling hour
+        Eq(300.0, RecloudTriggerCore.LiveLeftS(0, false), "just paged in: 300 s left");
+        Eq(1.0, RecloudTriggerCore.LiveLeftS(299, false), "299 s: 1 s left");
+        Eq(0.0, RecloudTriggerCore.LiveLeftS(300, false), "300 s: none left");
+        Eq(0.0, RecloudTriggerCore.LiveLeftS(0, true), "harness now: waived");
+        const long Sec = 1000000;
+        long H = 10000 * Sec;
+        Eq(0.0, RecloudTriggerCore.CapLeftS(new long[0], H), "no out yet: free");
+        Eq(0.0, RecloudTriggerCore.CapLeftS(new long[] { H, H }, H), "two outs: free");
+        Eq(3590.0, RecloudTriggerCore.CapLeftS(new long[] { H - 10 * Sec, H, H }, H), "three outs: until the oldest is an hour old");
+        Eq(1.0, RecloudTriggerCore.CapLeftS(new long[] { H - 3599 * Sec, H, H }, H), "oldest 3599 s ago: 1 s");
+        Eq(0.0, RecloudTriggerCore.CapLeftS(new long[] { H - 3600 * Sec, H, H }, H), "oldest an hour ago: free");
+        Eq(3500.0, RecloudTriggerCore.CapLeftS(new long[] { H - 3600 * Sec, H - 100 * Sec, H, H }, H), "only the last three count");
+        Eq(2, RecloudTriggerCore.InHour(new long[] { H - 3600 * Sec, H - 3599 * Sec, H }, H), "outs in the last hour");
         // verdicts
         double I = RecloudTriggerCore.kIdleS, T = RecloudTriggerCore.kIdleTightS;
         Eq(120.0, I, "idle = preload dwell");
@@ -67,14 +99,15 @@ static class TriggerTest
         Eq(false, RecloudTriggerCore.Mix(1, 5) == m0, "mix: seed counts");
         Eq(false, RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(0, 1), 2) == RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(0, 2), 1), "mix: order counts");
         Eq(false, RecloudTriggerCore.Mix(0, 0x0102) == RecloudTriggerCore.Mix(0, 0x0201), "mix: byte order within a word counts");
-        // stamp bands (refusal inputs, not positions): anchors flip at 350 m, camera target / eye at 370 m (release radii - 20 m)
+        // stamp bands (refusal inputs, not positions): 20 m inside the distances in use (350 m / 370 m at the defaults)
         Eq(20f, RecloudTriggerCore.kStampMarginM, "stamp margin 20 m");
-        Eq(true, RecloudTriggerCore.Near(349.9f, F), "anchor 349.9 m: near");
-        Eq(false, RecloudTriggerCore.Near(350f, F), "anchor 350 m: band edge, far");
-        Eq(RecloudTriggerCore.Near(360f, F), RecloudTriggerCore.Near(1000f, F), "walking about between 360 m and 1 km: no flip");
-        Eq(true, RecloudTriggerCore.CamNear(369.9f, X, F), "camera target 369.9 m: near");
-        Eq(true, RecloudTriggerCore.CamNear(X, 369.9f, F), "camera eye 369.9 m: near");
-        Eq(false, RecloudTriggerCore.CamNear(370f, 370f, F), "camera band edge: far");
+        Eq(true, RecloudTriggerCore.Near(349.9f, D), "anchor 349.9 m: near");
+        Eq(false, RecloudTriggerCore.Near(350f, D), "anchor 350 m: band edge, far");
+        Eq(RecloudTriggerCore.Near(360f, D), RecloudTriggerCore.Near(1000f, D), "walking about between 360 m and 1 km: no flip");
+        Eq(true, RecloudTriggerCore.CamNear(369.9f, X, C), "camera target 369.9 m: near");
+        Eq(true, RecloudTriggerCore.CamNear(X, 369.9f, C), "camera eye 369.9 m: near");
+        Eq(false, RecloudTriggerCore.CamNear(370f, 370f, C), "camera band edge: far");
+        Eq(true, RecloudTriggerCore.CamNear(400f, 400f, 476.5f), "Lot LOD raised during a job: the camera band flips (stale, retry)");
         long w = RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, false, false, false);
         Eq(true, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, false, false, false), "sim word is a function");
         Eq(false, w == RecloudTriggerCore.SimWord(8, false, RecloudTriggerCore.kEndFar, false, false, false), "sim word: Sim id");
