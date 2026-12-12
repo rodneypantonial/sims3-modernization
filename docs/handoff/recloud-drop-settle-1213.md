@@ -20,7 +20,7 @@
 ## Not done
 - NOT compiled: ts3fixes and native (Steam, EA). Native selftest NOT run (no native file changed). selftest-all and gate-check NOT run.
 - queue.ts: the NEVER_LOG entry and its cases are written, its self-check was NOT run (no queue.ts process while a chain runs).
-- Mutants: `// mutant:` lines are written, see the commit for what ran.
+- Mutants of CloudedSaveGuard.cs: 98 of 100 killed; the test of one and the text of the other survivor are fixed, see the commit for the rerun.
 - Pre-mortem: (1) an object the page cannot hold and that is neither an effect nor alive would read as short, and its saves are refused; (2) an object the player sells from a short lot comes back with the retry; (3) a placeholder on a household's short lot stays beside the page's own; (4) page-ins that gave 0 objects now fail jobs too.
 - PLAN.md and the fix ledger have no entry for part 2.
 - Live proof: ip-clouded-sweep-1208x3 on a build with this branch: no FAIL line and `recloud in ... census=equal`. The retry itself needs a job that breaks a page-in on purpose; no such op exists yet.

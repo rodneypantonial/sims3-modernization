@@ -337,7 +337,7 @@ namespace Ts3Fixes
             // never complete: bounded loads, one last line, the save tries again and is refused
             open(); for (int i = 0; i < 8; i++) { if (i < 6 && sSgPartial.ContainsKey(10) && sCbBackoff[10] != long.MaxValue) sCbBackoff.Clear(); PageIn(page, 0); }
             Ok(sC[9336] == c6 + 1 + CloudedSaveGuardCore.kShortLoads && Lines("FAIL page-in short") == CloudedSaveGuardCore.kShortLoads && Lines("ERROR short page-in not repaired lot=0x000000000000000A found=1 stored=22 loads=4") == 1 && sC[9338] == c8 + 1, "short for good: " + (sC[9336] - c6 - 1) + " loads, one last line");
-            Ok(SgWait(10) && !SgWait(11) && Rows.Contains(10) && Live.Count == 1, "short for good: still marked, still out");
+            sCbBackoff[11] = long.MaxValue; Ok(SgWait(10) && !SgWait(11) && Rows.Contains(10) && Live.Count == 1, "short for good: still marked, still out");
             sSaveBarrier = true; SgBegin(); Ok(!SgWait(10) && PageIn(page, 0) == S && SgRefuse(false, "save") && SgOut().Contains(10) && Lines("FAIL page-in short") == CloudedSaveGuardCore.kShortLoads, "short for good: the save loads again, is refused, no more lines");
             Ok(PageIn(page, all) == 0 && SgOut().Count == 0 && !SgRefuse(false, "save"), "short for good: the save's load heals it");
             // whole lots native answers -21 for: effects, an object kept elsewhere, a replaced one
