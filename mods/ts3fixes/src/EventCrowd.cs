@@ -137,7 +137,7 @@ namespace Ts3Fixes
         // harness read-back (LivenessOp "eventcrowd")
         static string EcStatus()
         {
-            string s = "eventcrowd: state on=" + (EcOn() ? 1 : 0) + " events=" + sEcEv.Count + " ours=" + sEc.Count + " nospot=" + sEc.K[EventCrowdCore.ENoSpot]
+            string s = "eventcrowd: state on=" + (EcOn() ? 1 : 0) + " events=" + sEcEv.Count + " ours=" + sEc.Count + " nospot=" + sEc.K[EventCrowdCore.ENoSpot] + " proxy-home-skips=" + sEc.K[EventCrowdCore.EProxyHome]
                 + " errors=" + sEc.K[EventCrowdCore.Errors] + " player=" + sEc.K[EventCrowdCore.Player];
             foreach (EcEvent e in sEcEv.Values) s += " | " + EcLine(e) + " need=" + e.Need + " open=" + (e.Open ? 1 : 0);
             return s;
@@ -177,7 +177,13 @@ namespace Ts3Fixes
                 bool odd = !d.IsValidDescription || !d.IsHuman || !d.TeenOrAbove || d.IsDead || d.IsGhost || d.IsPregnant || d.IsGenie || d.IsImaginaryFriend
                     || d.AssignedRole != null || d.HasActiveRole || d.CreatedByService != null;
                 bool away = d.IsEnrolledInBoardingSchool() || ParentsLeavingTownSituation.IsSimOnFreeVacation(d.SimDescriptionId) || d.IsAwayForPassport || d.IsTravelingForPassport;
-                return EventCrowdCore.MayTake(false, odd, away, EcIdle(d));
+                if (!EventCrowdCore.MayTake(false, odd, away, EcIdle(d))) return false;
+                // far-review M3: its home is out as a vehicle proxy, so SimDescription.Instantiate would page the home in inside the bring
+                // (UdDescHook -> CbProxyHome); the test of FarSimSearch.cs FqFar.Place. A crowd never pages a lot in.
+                Lot home = d.LotHome;
+                if (!EventCrowdCore.HomePagesIn(home != null, home != null && CbOut(home), home != null && CbIsProxy(home.LotId, CloudedReaderProxyCore.kPxVehicle))) return true;
+                sEc.K[EventCrowdCore.EProxyHome]++;
+                return false;
             }
             catch (ResetException) { throw; }
             catch (Exception) { sEc.K[EventCrowdCore.Errors]++; return false; }
