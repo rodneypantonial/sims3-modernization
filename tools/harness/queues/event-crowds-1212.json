@@ -3,9 +3,18 @@
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": true,
-  "gateBranch": "feature/festival-repro-1212",
+  "gateBranch": "merge/integration-1212d",
   "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
+    "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kEventCrowd",
+        "ts3fixes: settings on: kEventAwardKeep, kEventCrowd, kEventCrowdRing"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kEventAwardKeep, kEventCrowdRing"
+      ]
+    },
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedA, kCloudedBorn, kCloudedZ",
@@ -176,7 +185,7 @@
     },
     {
       "id": "ev-on",
-      "note": "[est 20 min] ours: clouding on with clouded homes, far-Sim on with G1-G3; add npcpartyhost and eventcrowd to the build when they are in",
+      "note": "[est 20 min] ours: clouding on with clouded homes, far-Sim on with G1-G3; eventcrowd and npcpartyhost are on in the package",
       "asi": "game-copy/ts3native.asi.integration-1212d",
       "iniBase": "game-copy/ts3native.ini.integration-1212d",
       "fixesPackage": "game-copy/ts3fixes.package.integration-1212d-main",
@@ -202,6 +211,7 @@
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
         "^ts3fixes: liveness hour: ": 1

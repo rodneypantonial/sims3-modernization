@@ -3,7 +3,7 @@
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": false,
-  "gateBranch": "feature/liveness-ratio-1212",
+  "gateBranch": "merge/integration-1212d",
   "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "jobs": [
     {

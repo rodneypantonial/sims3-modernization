@@ -8,7 +8,7 @@
 //     Else it must be in EXEMPT below with a reason. A switch only ever set off (a precondition) does not count.
 // (2) no repro referenced by a queue (tools/harness/queues/*.json "repro" / "repros") still holds a `<...>` placeholder.
 // (3) EXEMPT names exist (no stale entries) and are not also covered (drop the exemption once a repro lands).
-// (4) repros.json regexes compile and every regexCases regex is a step's mustMatch (fixes-require.ts reproRegexErrors).
+// (4) repros.json regexes compile and every regexCases regex is one a step checks (fixes-require.ts reproRegexErrors).
 //   node tools/harness/fix-repro-check.ts               check the repo; exit 1 on a gap
 //   node tools/harness/fix-repro-check.ts --self-check  fixtures, then the repo check
 import assert from 'node:assert/strict';
@@ -125,7 +125,11 @@ export const EXEMPT: Record<string, string> = {
   autographfanhh: 'household scope of autographfan (docs/701): the same rule (CelebrityFansCore.AskTest / FollowEnds, tools/selftest/celebrityfans) behind HhSharedCore.Scope; repro autograph-fan-test covers the NPC arm',
   lanewaitspothh: 'household gate of lanewaitspot (docs/686 §49), same stair_trial A/B; rule LaneWaitSpotCore.Decide in tools/selftest/lanewaitspot',
   cloudedrecloudhomes: 'docs/416 sec. 6 NPC homes in the re-cloud trigger (off; on in the -homes variant): judged by the in-play trigger queues, not a repro step',
-  cloudedrecloudauto: 'docs/416 in-play re-cloud trigger: judged by queues recloud-trigger-c1/c2/c3-1211 (repros recloud-auto-out-sv, -hh-sv, -stale-sv); queue.ts switches it with the job flag recloudAuto, not a repro step',
+  farrebuildunseen: 'docs/handoff/far-rebuild-1212.md M3: default off; no forced trigger yet (clouded-desim-return-far-sv brings NPCs back but leaves this switch off); rule selftest unloaddesim; switched on by test package integration-1212d-main, which the liveness-visible-1212 jobs lvv-bp-main / lvv-sv-main run in play; not run yet',
+  clouddesimwake: 'docs/handoff/far-rebuild-1212.md M4: default off; no forced trigger yet (needs a household call to, or a due ageing of, an NPC the unload stub removed; age_up needs a live Sim); rule selftest unloaddesim; switched on by test package integration-1212d-main, which the liveness-visible-1212 jobs lvv-bp-main / lvv-sv-main run in play; not run yet',
+  clouddesimtied: 'docs/handoff/far-rebuild-1212.md M4: default off; no forced trigger yet (needs a pregnant, romantic, invited or phoned NPC on a lot that unloads); rule selftest unloaddesim; switched on by test package integration-1212d-main, which the liveness-visible-1212 jobs lvv-bp-main / lvv-sv-main run in play; not run yet',
+  farsimbuffs: 'docs/handoff/far-buff-rule-1212.md: default off; no forced trigger yet (needs an NPC with a plain timed moodlet to go far and return); rule and put-back selftest farsimbuffs; switched on by test package integration-1212d-main, which the liveness-visible-1212 jobs lvv-bp-main / lvv-sv-main run in play; not run yet',
+  farsimoccult: 'docs/handoff/far-search-1212.md M5: default off = occults refused, the safe side, and off in every test package; stays off until a round-trip repro exists; rule FarSimWhoCore in selftest farsimsearch',
   cloudedcensus: DIAG + ' (docs/370 P1: must-load census lines at world load, changes nothing; set on at startup by the census package variant, queue clouded-census-1204)',
   ladderkeep: 'docs/992: built from code + logs (37 of 147 ladder uses stopped in the approach and walked it again), not yet run in game; needs a second Sim moving at the ladder foot during the approach (spool job s2230-ladderkeep); rule LadderKeepCore in tools/selftest/ladderkeep',
   ladderkeephh: 'household gate of ladderkeep (docs/992), same rule and selftest',

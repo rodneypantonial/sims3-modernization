@@ -24,7 +24,6 @@ const goesOut = (l, on, waitS) => on
   ? { ...isOut(l), waitS, until: { ...isOut(l), all: [{ path: '', equals: true }], everyS: 10, maxS: 900, progress: { cmd: 'native_log', args: { match: '^ts3fixes: recloud' }, maxS: 600 } }, note: `${l.name} goes out by the trigger after the household left it` }
   : { ...isOut(l), waitS, mustMatch: '^false$', note: `control: ${l.name} stays loaded, same wait` };
 const STATUS0 = '^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0';
-const INEQ = l => `recloud in lot=${hex(l)} census=equal `;
 const reload = name => [
   { cmd: 'save_game', args: { name }, waitS: 60, note: 'the save pages every changed out lot in' },
   { cmd: 'main_menu', waitS: 5, until: { cmd: 'game_state', all: [{ path: 'in_world', equals: false }], everyS: 3, maxS: 600 } },
@@ -39,7 +38,7 @@ const visits = on => [...start, readBack('RtOn', on), readBack('RtHomesOn', fals
   go(PARK), cam(PARK), { ...inNow(PARK, 'the Sim stands on it'), waitS: 30 },
   go(BEACH), cam(BEACH), inNow(BEACH, 'the Sim stands on it'),
   goesOut(LIB, on, LEFT), goesOut(PARK, on, 1), mark('rcauto-beach'),
-  { ...go(LIB), ...(on ? { expectLog: [INEQ(LIB)] } : {}) }, cam(LIB), { ...inNow(LIB, 'second visit'), waitS: 30 },
+  go(LIB), cam(LIB), { ...inNow(LIB, 'second visit'), waitS: 30 },
   go(null), cam(null), goesOut(BEACH, on, LEFT), mark('rcauto-home'),
   ...reload(on ? 'Rtvisits-on' : 'Rtvisits-ctl'), mark('rcauto-reload')];
 const JAMIE = 'Jamie Jolina', jAt = (name, hollow) => ({ cmd: 'sim_where', args: { sim: JAMIE }, all: [{ path: 'lot', equals: name }], everyS: 5, maxS: 420, hollow, progress: { cmd: 'sim_where', args: { sim: JAMIE }, path: 'x', maxS: 180 } });
@@ -47,19 +46,17 @@ const homes = [...start, readBack('RtOn', true), readBack('RtHomesOn', true), { 
   go(JHOME), cam(JHOME), { ...inNow(JHOME, 'the household visits it'), waitS: 30 },
   { cmd: 'sim_visit_lot', args: { sim: JAMIE, lot: `lot:${LIB.id}`, autonomous: false }, mustMatch: '"queued":true', waitS: 5, until: jAt('Papyrus Memorial Library', 'the resident never left for the library'), note: 'the resident leaves for the library' },
   go(null), cam(null), goesOut(JHOME, true, LEFT),
-  { cmd: 'sim_go_home', args: { sim: JAMIE }, waitS: 5, expectLog: [], until: jAt('House Plan B - 2br, 1ba', 'the resident never came home'), note: 'the resident returns: the home pages in before she is on it' },
+  { cmd: 'sim_go_home', args: { sim: JAMIE }, waitS: 5, until: jAt('House Plan B - 2br, 1ba', 'the resident never came home'), note: 'the resident returns: the home pages in before she is on it' },
   { ...inNow(JHOME, 'the resident is back'), waitS: 60 },
   { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.RtHhOut', args: [] }, mustMatch: '^0$', note: 'no household lot is out' },
   { cmd: 'sim_where', args: { sim: JAMIE }, mustMatch: '"lot":"House Plan B - 2br, 1ba"', note: 'she stays at home one sim hour later' },
   ...reload('Rtvisits-home')];
-for (const s of homes) if (s.expectLog && !s.expectLog.length) delete s.expectLog;
 const sc = { [STATUS0]: { match: ['recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0'], noMatch: ['recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0'] },
   '^true$': { match: ['true'], noMatch: ['false'] }, '^false$': { match: ['false'], noMatch: ['true'] }, '^0$': { match: ['0'], noMatch: ['1', '-1', '10'] },
   '"queued":true': { match: ['{"queued":true,"lot":"x"}'], noMatch: ['{"queued":false,"test":"Def_TestFailed"}'] },
   '"lot":"House Plan B - 2br, 1ba"': { match: ['{"sim":"Jamie Jolina","lot":"House Plan B - 2br, 1ba"}'], noMatch: ['{"sim":"Jamie Jolina","lot":"Papyrus Memorial Library"}'] },
-  '^ts3fixes: recloud': { match: ['ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812'], noMatch: ['ts3fixes: cloudedborn: pagein ok'] },
-  [INEQ(LIB)]: { match: [`ts3fixes: recloud in lot=${hex(LIB)} census=equal objects=256/256`], noMatch: [`ts3fixes: recloud in lot=${hex(LIB)} census=differs objects=255/256`] } };
-const used = steps => { const t = new Set(); const walk = o => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'mustMatch' || k === 'match') t.add(v); else if (k === 'expectLog') v.forEach(x => t.add(x)); else walk(v); } }; walk(steps);
+  '^ts3fixes: recloud': { match: ['ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812'], noMatch: ['ts3fixes: cloudedborn: pagein ok'] } };
+const used = steps => { const t = new Set(); const walk = o => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'mustMatch' || k === 'match') t.add(v); else walk(v); } }; walk(steps);
   return Object.fromEntries([...t].map(k => { if (!sc[k]) throw new Error('no case ' + k); return [k, sc[k]]; })); };
 const R = (id, note, expect, steps) => ({ id, memory: true, save: 'menu', bug: 'docs/416 in-play re-cloud trigger: lots the household visited must go out again and come back the same', fix: 'ts3fixes integration-1212d (kCloudedRecloudAuto, kCloudedRecloudHomes)', note: 'NOT RUN (2026-12-12). ' + note, expect, regexCases: used(steps), steps });
 const repros = [
@@ -73,7 +70,7 @@ const tail = rpText.lastIndexOf(EOL + ']');
 if (!SELF) writeFileSync(rpPath, rpText.slice(0, tail) + ',' + EOL + repros.map(o => JSON.stringify(o, null, 2).split('\n').map(l => '  ' + l).join(EOL)).join(',' + EOL) + rpText.slice(tail));
 
 const S = k => `^ts3fixes: settings on: (.*, )?${k}(, |$)`, NAT = '^ts3native 0[.]36[.]351-int1212d ', A = '^ts3fixes: recloud-auto: ', L = '0x[0-9A-F]{16}';
-const START = `${A}start lot=${L} `, outOf = l => `${A}lot=${l ? hex(l) : L} out `, CENSUS = `^ts3fixes: recloud in lot=${L} census=differs`, EQ = l => `^ts3fixes: ${INEQ(l)}`;
+const START = `${A}start lot=${L} `, outOf = l => `${A}lot=${l ? hex(l) : L} out `, CENSUS = `^ts3fixes: recloud in lot=${L} census=differs`, EQ = l => `^ts3fixes: recloud in lot=${hex(l)} census=equal `;
 const NIN = `${A}in lot=${L} .*n-in=(9|[1-9][0-9]+) `, HOUR = `${A}lot=${L} out .*hour=([4-9]|[1-9][0-9]+) `, HHREF = `^ts3fixes: recloud refused lot=${L}: (active lot|household|unknown fact)`;
 const outL = (l, n, h) => `ts3fixes: recloud-auto: lot=${hex(l)} out home=0 n=${n} hour=${h} answer=recloud: recloud out lot=${hex(l)} objects=8`;
 const inL = n => `ts3fixes: recloud-auto: in lot=${hex(LIB)} home=0 n-out=${n} n-in=${n} out-s=300 why=near a household Sim`;
@@ -81,7 +78,7 @@ const qc = { [NAT]: { match: ['ts3native 0.36.351-int1212d 2026-12-12 21:00:00']
   ...Object.fromEntries(['kCloudedRecloud', 'kCloudedRecloudAuto', 'kCloudedRecloudHomes'].map(k => [S(k), { match: [`ts3fixes: settings on: kCloudedBorn, ${k}, kCloudedVacant`], noMatch: [`ts3fixes: settings on: kCloudedBorn, ${k}X`] }])),
   [START]: { match: ['ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=493 idle-s=130 tight=0 out-m=370 cam-m=390'], noMatch: [outL(BEACH, 1, 1)] },
   ...Object.fromEntries([LIB, PARK, BEACH, JHOME].map(l => [outOf(l), { match: [outL(l, 1, 1)], noMatch: [outL(l === LIB ? PARK : LIB, 1, 1), `ts3fixes: recloud-auto: lot=${hex(l)} retry answer=x`] }])),
-  [EQ(LIB)]: sc[INEQ(LIB)], [EQ(JHOME)]: { match: [`ts3fixes: recloud in lot=${hex(JHOME)} census=equal objects=112/112`], noMatch: [`ts3fixes: recloud in lot=${hex(JHOME)} census=differs objects=111/112`] },
+  [EQ(LIB)]: { match: [`ts3fixes: recloud in lot=${hex(LIB)} census=equal objects=256/256`], noMatch: [`ts3fixes: recloud in lot=${hex(LIB)} census=differs objects=255/256`] }, [EQ(JHOME)]: { match: [`ts3fixes: recloud in lot=${hex(JHOME)} census=equal objects=112/112`], noMatch: [`ts3fixes: recloud in lot=${hex(JHOME)} census=differs objects=111/112`] },
   [CENSUS]: { match: [`ts3fixes: recloud in lot=${hex(LIB)} census=differs objects=255/256`], noMatch: [`ts3fixes: recloud in lot=${hex(LIB)} census=equal objects=256/256`] },
   [NIN]: { match: [inL(9), inL(12)], noMatch: [inL(8), inL(1)] }, [HOUR]: { match: [outL(LIB, 4, 4), outL(LIB, 10, 10)], noMatch: [outL(LIB, 4, 3)] },
   [HHREF]: { match: [`ts3fixes: recloud refused lot=${hex(LIB)}: household home`], noMatch: [`ts3fixes: recloud refused lot=${hex(LIB)}: walk stale, x`] },
