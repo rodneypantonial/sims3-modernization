@@ -38,6 +38,7 @@ namespace Ts3Fixes
         static BuffNames sFnrPlain, sFnrEnd;
         static int sFnrBase, sFnrBase2;
         sealed class FnrMember { public ulong Id; public string Name, Job; public int Rels, Inv, Skills, Traits; }
+        const float kFnrBuffMin = 2880f;   // two sim days: the forced park runs at ultra speed for 90 real seconds
         static readonly List<FnrMember> sFnrSnap = new List<FnrMember>();
 
         public static string FarReproCheck(string what)
@@ -94,6 +95,7 @@ namespace Ts3Fixes
                     && !IsPlayerDesc(s.SimDescription) && Ft4AgeOk(s.SimDescription) && Ft4CareerOk(s.SimDescription)
                     && FsExcl(s) == FM.XNone && FsDistCm(s.Position) > sFs.C.FarRadiusCm) l.Add(s);
             l.Sort(FsCmpSim);
+            foreach (Sim s in l) if (s.LotCurrent != null && s.LotCurrent == s.LotHome) return s;   // T4 demotes a Sim on its home lot
             return l.Count > 0 ? l[0] : null;
         }
 
@@ -147,7 +149,7 @@ namespace Ts3Fixes
                 if (want == FarBuffCore.kCarry && t != typeof(Buff)) continue;   // no class of its own: no code at all
                 int o = FbOver(t, true) | FbOver(b.GetType(), false);
                 if (b.mBuff.AttemptAutoSolve && b.mBuff.SolveCommodity != CommodityKind.None) o |= 2;
-                if (FarBuffCore.One(600f, (o & 4) == 0, (o & 1) != 0, (o & 2) != 0) != want) continue;
+                if (FarBuffCore.One(kFnrBuffMin, (o & 4) == 0, (o & 1) != 0, (o & 2) != 0) != want) continue;
                 name = b.Guid;
                 return true;
             }
@@ -173,6 +175,17 @@ namespace Ts3Fixes
                 if (what.EndsWith("expect broken")) return (FRC.RebuildOff(FrbOn(), k[kFrb], k[kFrb + 1], k[kFrb + 2]) ? "as expected: " : "WRONG: ") + st;
                 if (what.EndsWith("expect fixed")) return (FRC.RebuildOk(FrbOn(), k[kFrb], k[kFrb + 2], FnrHouseholdHeld()) ? "as expected: " : "WRONG: ") + st;
                 return "armed: " + st;
+            }
+            if (mode == "rebuild-wake-arm")
+            {
+                foreach (ulong id in sFt4.Ids())
+                {
+                    SimDescription d;
+                    if (!sFt4Desc.TryGetValue(id, out d) || d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;
+                    Ft4Wake(d, T4.KAlarm);   // the wake-first entry a due alarm uses: it never waits
+                    return "armed: woke " + d.FullName + ", has a Sim " + (d.CreatedSim != null) + "; " + FnrRebuildState();
+                }
+                return "WRONG: no held far Sim to wake (hollow)";
             }
             if (mode == "rebuild-wait") return (FRC.RebuildWaitOk(FrbOn(), k[kFrb], k[kFrb + 1], k[kFrb + 2], FnrHouseholdHeld()) ? "as expected: " : "WRONG: ") + FnrRebuildState();
 
@@ -259,14 +272,14 @@ namespace Ts3Fixes
                 foreach (object o in LotManager.AllLots)
                 {
                     Lot l = o as Lot;
-                    if (l == null || !l.IsCommunityLot || !EcFestival(l.GetMetaAutonomyVenueType()) || CbIndex(l.LotId) >= 0) continue;
+                    if (l == null || !l.IsCommunityLot || !EcFestival(l.GetMetaAutonomyVenueType())) continue;
                     MetaAutonomyTuning t = MetaAutonomyManager.GetTuning(l.GetMetaAutonomyVenueType());
                     CameraController.FocusOnLot(l.LotId, 20f, 45f, 0f);
                     float h = SimClock.HoursPassedOfDay;
                     return "armed: festival lot=0x" + l.LotId.ToString("X16") + " venue=" + l.GetMetaAutonomyVenueType() + " open=" + (t != null && EcOpenAt(t, h, 0f) ? 1 : 0)
-                        + " hours=" + (t != null && t.HasHours() ? t.HourOpen + "-" + t.HourClose : "none") + " hour=" + (int)h + " crowd-on=" + (EcOn() ? 1 : 0);
+                        + " out=" + (CbIndex(l.LotId) >= 0 ? 1 : 0) + " hours=" + (t != null && t.HasHours() ? t.HourOpen + "-" + t.HourClose : "none") + " hour=" + (int)h + " crowd-on=" + (EcOn() ? 1 : 0);
                 }
-                return "WRONG: no loaded festival lot (hollow: Seasons, and the season must have run a day)";
+                return "WRONG: no festival lot (hollow: Seasons, and the season must have run a day)";
             }
             if (mode == "festival")
             {
@@ -334,7 +347,7 @@ namespace Ts3Fixes
                 string line = h.Name + ": members " + sFnrSnap.Count + " bodies " + bodies + " at-home " + atHome + " twins " + twins + " far " + far + " claims " + claim + " fading " + fading
                     + " parked " + parked + " job-diff " + jobDiff + " rel-diff " + relDiff + " inv-diff " + invDiff + " skill-trait-diff " + skillDiff + " motives " + motives
                     + " active " + (Household.ActiveHousehold == h ? 1 : 0) + " home-loaded " + (h.LotHome != null && CbIndex(h.LotHome.LotId) < 0 ? 1 : 0) + " paused-at-removal " + (sFnrPaused ? 1 : 0);
-                if (mode == "switch-state") return (FRC.SwitchReady(Household.ActiveHousehold == h, far, claim, parked) ? "armed: " : "WRONG: (hollow: nobody of the family is far, removed or parked) ") + line;
+                if (mode == "switch-state") return "armed: " + line + " ready " + (FRC.SwitchReady(Household.ActiveHousehold == h, far, claim, parked) ? 1 : 0);   // never throws: a step polls it
                 sFnrRace = 0;
                 return (FRC.SwitchOk(Household.ActiveHousehold == h, sFnrSnap.Count, bodies, atHome, twins, far, claim, parked, jobDiff, relDiff, invDiff, skillDiff, motives, h.LotHome != null && CbIndex(h.LotHome.LotId) < 0) ? "as expected: " : "WRONG: ") + line;
             }
@@ -387,7 +400,7 @@ namespace Ts3Fixes
                 if (a == null || b == null) return "WRONG: fewer than two NPCs the far model would take now (hollow)";
                 sFnrSim = a; sFnrId = a.SimDescription.SimDescriptionId; sFnrSim2 = b; sFnrId2 = b.SimDescription.SimDescriptionId;
                 sFnrBase = k[kFb + 3]; sFnrBase2 = k[kFb + 5];
-                if (!a.BuffManager.AddElement(sFnrPlain, 600f, Origin.None) || !b.BuffManager.AddElement(sFnrEnd, 600f, Origin.None)) return "WRONG: EA refused the moodlet (" + sFnrPlain + " on " + a.FullName + " or " + sFnrEnd + " on " + b.FullName + ")";
+                if (!a.BuffManager.AddElement(sFnrPlain, kFnrBuffMin, Origin.None) || !b.BuffManager.AddElement(sFnrEnd, kFnrBuffMin, Origin.None)) return "WRONG: EA refused the moodlet (" + sFnrPlain + " on " + a.FullName + " or " + sFnrEnd + " on " + b.FullName + ")";
                 BuffInstance bi = FnrBuff(a, sFnrPlain);
                 sFnrLeft0 = bi != null ? bi.TimeoutCount : 0f; sFnrMin0 = SimClock.ElapsedTime(TimeUnit.Minutes);
                 string noA = FscForce(a, now), noB = FscForce(b, now);

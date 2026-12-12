@@ -1,7 +1,8 @@
 namespace Ts3Fixes
 {
     // Verdict rules of FarReproChecks.cs (harness only, docs/handoff/far-newrepros-1212.md). No game types:
-    // offline selftest tools/selftest/farrepro. hhHeld = household Sims found in any of our tables; it must be 0 everywhere.
+    // offline selftest tools/selftest/farrepro. check for the mutants: node tools/selftest/farrepro/run.ts
+    // hhHeld = household Sims found in any of our tables; it must be 0 everywhere.
     public static class FarReproCore
     {
         // farrebuildunseen off: nothing counted

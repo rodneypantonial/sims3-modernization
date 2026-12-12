@@ -334044,5 +334044,2680 @@
         ]
       }
     }
+  },
+  {
+    "id": "far-tie-bp",
+    "bug": "far-test-review 1.9: a Sim tied to the household (boss, coworker, romantic, best friend of a household Sim) must never go far; no repro tested the tie itself",
+    "fix": "ts3fixes FarSimShadow.cs FsExcl (FTie), harness FarReproChecks.cs (docs/handoff/far-newrepros-1212.md); switches farsim + farsimt3 + farhold + farsimt4, default off",
+    "save": "Baseline-BP",
+    "note": "NOT RUN (2026-12-12, built without a game run). An NPC the far model would take now becomes best friend of the selected Sim (the relationship a player builds by socials; set by the harness, EA LTR.ForceChangeState, labelled). Its forced go-far must answer \"excluded tie\", the census must count a tie, it keeps its body for 180 s at ultra. Control: the relationship goes back and the same Sim is forced far. Also reads the old / new moodlet rule counts of farcensus. Hollow (FAIL) when no NPC is far enough.",
+    "expect": "tie: refused as \"excluded tie\", body kept, census tie >= 1; control: the same Sim parks or is held without the tie; household Sims refused",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "far stack on (docs/355 §8.7), shadow off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver up; boundary passes sample the viewer points"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tie-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: tie on .+ \\(best friend of .+, was .+\\), excl tie \\(tie-arm\\)$",
+        "note": "picks the nearest-id NPC with no exclusion past R_far (never household, selected or unknown scope); the tie must show at once"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tie expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 \\(tie expect fixed\\)$",
+        "note": "the forced go-far (dwell skipped) is refused for the tie and for no other reason"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 household=[1-9][0-9]* why .*\\btie=[1-9][0-9]*( .*)? \\| clouded-desim: far buffcensus far-old=[0-9]+ far-new=[0-9]+ buff-end=[0-9]+ buff-other=[0-9]+ buff-carry=[0-9]+ rule-on=0$",
+        "note": "read only: the census names the tie; the second half is the old / new moodlet rule count (counters 9340-9344), farsimbuffs off here"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 180,
+        "note": "180 s at ultra: the tied Sim must stay live"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tie-keep expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 \\(tie-keep expect fixed\\)$",
+        "note": "still a body, never parked, held or far"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tie-clear-arm"
+          ]
+        },
+        "waitS": 90,
+        "mustMatch": "^armed: control, forced go-far of .+ without the tie \\(tie-clear-arm\\)$",
+        "note": "CONTROL: the relationship goes back to what it was; the same Sim is forced far (90 s at ultra to park)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tie-control expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "control: without the tie the Sim parked, is held or has a far record"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "household expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "NEGATIVE household check: a forced go-far of every household Sim is refused; nothing of the household parked or owned"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimt4": false,
+          "farsimt3": false,
+          "farhold": false,
+          "farsimdrift": false,
+          "farsim": false
+        },
+        "note": "back to the defaults (off)"
+      }
+    ],
+    "regexCases": {
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow stopped"
+        ]
+      },
+      "^armed: tie on .+ \\(best friend of .+, was .+\\), excl tie \\(tie-arm\\)$": {
+        "match": [
+          "armed: tie on Ann Bee (best friend of Cy Dee, was no relationship), excl tie (tie-arm)",
+          "armed: tie on Ann Bee (best friend of Cy Dee, was Friend), excl tie (tie-arm)"
+        ],
+        "noMatch": [
+          "armed: tie on Ann Bee (best friend of Cy Dee, was Friend), excl none (tie-arm)",
+          "WRONG: no NPC the far model would take now (hollow) (tie-arm)"
+        ]
+      },
+      "^as expected: .+ body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 \\(tie expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 (tie expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: Ann Bee body True, forced go-far answered \"accepted\", far or parked False, household held 0 (tie expect fixed)",
+          "as expected: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked False, household held 1 (tie expect fixed)"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 household=[1-9][0-9]* why .*\\btie=[1-9][0-9]*( .*)? \\| clouded-desim: far buffcensus far-old=[0-9]+ far-new=[0-9]+ buff-end=[0-9]+ buff-other=[0-9]+ buff-carry=[0-9]+ rule-on=0$": {
+        "match": [
+          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=4 near=30 tie=1 timedBuff=30 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0",
+          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why tie=2 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=4 near=30 timedBuff=30 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0",
+          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why tie=1 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=1",
+          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=1 household=3 why tie=1 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0",
+          "clouded-desim: far census none (no far driver)"
+        ]
+      },
+      "^as expected: .+ body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 \\(tie-keep expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 (tie-keep expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked True, household held 0 (tie-keep expect fixed)"
+        ]
+      },
+      "^armed: control, forced go-far of .+ without the tie \\(tie-clear-arm\\)$": {
+        "match": [
+          "armed: control, forced go-far of Ann Bee without the tie (tie-clear-arm)"
+        ],
+        "noMatch": [
+          "WRONG: control refused without the tie: not far (120 m) (hollow when \"not far\") (tie-clear-arm)"
+        ]
+      }
+    }
+  },
+  {
+    "id": "far-buffs-bp",
+    "bug": "far-review M6 / far-buff-rule-1212.md to-do 1: farsimbuffs never ran in the game: a plain timed moodlet must be carried over the far hold (minutes left = before minus time away), a moodlet with an end effect must refuse the Sim; also the first proof that the game's Mono answers DeclaringType as FbOverrides expects",
+    "fix": "ts3fixes FarBuff.cs / FarBuffCore.cs, switch farsimbuffs, default off; harness FarReproChecks.cs (docs/handoff/far-newrepros-1212.md)",
+    "save": "Baseline-BP",
+    "note": "NOT RUN (2026-12-12, built without a game run). Two NPCs the far model would take get a moodlet from the harness (EA BuffManager.AddElement, 2 sim days; labelled, a player gives NPCs moodlets only through play): one with no class of its own (plain), one from a short list of harmless end-effect classes. The plain one is forced far, parks, is held without a body and woken through the due-alarm entry; its moodlet must be back with the minutes that are left. Hollow (FAIL) when the plain Sim is never held (T4 demotes only on the home lot; the pick prefers a Sim at home).",
+    "expect": "plain: accepted, held, moodlet back, left = before - away (10 min tolerance), counter 9327 +1, 9329 +0; end effect: \"excluded timedBuff\", body kept, moodlet kept; household held 0",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "farsimbuffs": true
+        },
+        "waitS": 2,
+        "note": "far stack on + farsimbuffs on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver up; boundary passes sample the viewer points"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 .* \\| clouded-desim: far buffcensus far-old=[0-9]+ far-new=[0-9]+ buff-end=[0-9]+ buff-other=[0-9]+ buff-carry=[0-9]+ rule-on=1$",
+        "note": "read only, switch read-back (rule-on=1): far-new >= far-old is read from the job log"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "the forced go-far and its park run at ultra"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "buff-arm"
+          ]
+        },
+        "waitS": 90,
+        "mustMatch": "^armed: .+ with \\S+ \\(class 1, left [1-9][0-9]* min\\) forced \"accepted\"; .+ with \\S+ \\(class 3\\) forced \"excluded timedBuff\" \\(buff-arm\\)$",
+        "note": "class 1 = carried, class 3 = end effect, as the game's own FbOver reads them (DeclaringType proof); the end-effect Sim is refused, the plain one goes far"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "throws unless a forced Sim parked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "T4 arms and checks at normal speed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 8"
+          ]
+        },
+        "waitS": 10,
+        "note": "the next 8 demotes skip the dwell"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "buff-held expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ held True, moodlet kept True, has a Sim False, household held 0 \\(buff-held expect fixed\\)$",
+        "note": "no body, the moodlet waits in the hold"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 20,
+        "note": "20 sim minutes away"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "buff-wake-arm"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^armed: woke .+, has a Sim True \\(buff-wake-arm\\)$",
+        "note": "the wake-first entry of a due alarm (forced, labelled)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "buff-back expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ back True with \\S+ left [1-9][0-9]* min, want [1-9][0-9]* \\(was [1-9][0-9]*, away [1-9][0-9]*\\), put back \\+[1-9][0-9]*, errors \\+0; end-effect Sim kept its body True and its moodlet True, household held 0 \\(buff-back expect fixed\\)$",
+        "note": "minutes left = before minus time away; the end-effect Sim was never taken"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "household expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "NEGATIVE household check: every household Sim is refused as player scope even with the dwell skipped"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimbuffs": false,
+          "farsimt4": false,
+          "farsimt3": false,
+          "farhold": false,
+          "farsimdrift": false,
+          "farsim": false
+        },
+        "note": "back to the defaults (off)"
+      }
+    ],
+    "regexCases": {
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow stopped"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 .* \\| clouded-desim: far buffcensus far-old=[0-9]+ far-new=[0-9]+ buff-end=[0-9]+ buff-other=[0-9]+ buff-carry=[0-9]+ rule-on=1$": {
+        "match": [
+          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=9 near=30 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=1"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=9 near=30 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0",
+          "clouded-desim: far census none (no far driver)"
+        ]
+      },
+      "^armed: .+ with \\S+ \\(class 1, left [1-9][0-9]* min\\) forced \"accepted\"; .+ with \\S+ \\(class 3\\) forced \"excluded timedBuff\" \\(buff-arm\\)$": {
+        "match": [
+          "armed: Ann Bee with Fascinated (class 1, left 2880 min) forced \"accepted\"; Cy Dee with Embarrassed (class 3) forced \"excluded timedBuff\" (buff-arm)"
+        ],
+        "noMatch": [
+          "WRONG: Ann Bee with Fascinated (class 1, left 2880 min) forced \"accepted\"; Cy Dee with Embarrassed (class 3) forced \"accepted\" (buff-arm)",
+          "WRONG: Ann Bee with Fascinated (class 2, left 2880 min) forced \"excluded timedBuff\"; Cy Dee with Embarrassed (class 3) forced \"excluded timedBuff\" (buff-arm)",
+          "WRONG: fewer than two NPCs the far model would take now (hollow) (buff-arm)"
+        ]
+      },
+      "^as expected: .+ held True, moodlet kept True, has a Sim False, household held 0 \\(buff-held expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Bee held True, moodlet kept True, has a Sim False, household held 0 (buff-held expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: Ann Bee held False, moodlet kept False, has a Sim True (hollow when it never parked: parked True), household held 0 (buff-held expect fixed)"
+        ]
+      },
+      "^armed: woke .+, has a Sim True \\(buff-wake-arm\\)$": {
+        "match": [
+          "armed: woke Ann Bee, has a Sim True (buff-wake-arm)"
+        ],
+        "noMatch": [
+          "armed: woke Ann Bee, has a Sim False (buff-wake-arm)",
+          "WRONG: the moodlet Sim is not held (hollow) (buff-wake-arm)"
+        ]
+      },
+      "^as expected: .+ back True with \\S+ left [1-9][0-9]* min, want [1-9][0-9]* \\(was [1-9][0-9]*, away [1-9][0-9]*\\), put back \\+[1-9][0-9]*, errors \\+0; end-effect Sim kept its body True and its moodlet True, household held 0 \\(buff-back expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Bee back True with Fascinated left 2498 min, want 2500 (was 2880, away 380), put back +1, errors +0; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: Ann Bee back True with Fascinated left -1 min, want 2500 (was 2880, away 380), put back +0, errors +0; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)",
+          "as expected: Ann Bee back True with Fascinated left 2498 min, want 2500 (was 2880, away 380), put back +1, errors +1; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)"
+        ]
+      }
+    }
+  },
+  {
+    "id": "far-rebuild-unseen-bp",
+    "bug": "far-review M6: farrebuildunseen never ran in the game: a held NPC must get its body back at a spot no camera or household Sim sees; a wake that may wait does so for 20 s, then uses the least visible spot and logs it",
+    "fix": "ts3fixes FarSimRebuild.cs (docs/handoff/far-rebuild-1212.md), switch farrebuildunseen, default off; harness FarReproChecks.cs (docs/handoff/far-newrepros-1212.md)",
+    "save": "Baseline-BP",
+    "note": "NOT RUN (2026-12-12, built without a game run). Off arm first (counters 9300-9302 stay 0). On: a held NPC is woken through the due-alarm entry (never waits): an unseen spot must be counted and no least visible one (a least visible spot here is a finding, far-review far-rebuild 6). Then the camera goes to the home of a held NPC (restore-arm): the approach wake must wait (9301) and build after 20 s (FORCED: the camera sits on the only spots, so the least visible spot is the expected end here).",
+    "expect": "off: spot 0 waits 0 least 0; on: spot >= 1, least 0 after the alarm wake; waits >= 1 after the approach; household held 0",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "farrebuildunseen": false
+        },
+        "waitS": 2,
+        "note": "off arm: far stack on, farrebuildunseen off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver up; boundary passes sample the viewer points"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "rebuild expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: farrebuild: state unseen=0 .* spot=0 waits=0 least=0 ",
+        "note": "off: nothing counted"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farrebuildunseen": true
+        },
+        "waitS": 2,
+        "note": "on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "the forced go-far and its park run at ultra, as in farsim-fs16-level"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "force-arm 4"
+          ]
+        },
+        "waitS": 90,
+        "note": "forced go-far through the real path (stress, labelled): NPCs only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "throws unless at least one forced Sim parked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "T4 arms and checks run at normal speed (1 sim-min per s)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 4"
+          ]
+        },
+        "waitS": 5,
+        "note": "the next 4 demotes skip the 30 sim-min dwell; every other T4 rule applies"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "held expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "throws unless at least one placeholder is held and whole (hollow otherwise)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "rebuild-wake-arm"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^armed: woke .+, has a Sim True; farrebuild: state unseen=1 ",
+        "note": "the wake-first entry of a due alarm (forced, labelled): no wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "rebuild expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: farrebuild: state unseen=1 .* spot=[1-9][0-9]* waits=[0-9]+ least=0 .* household-held=0 \\(rebuild expect fixed\\)$",
+        "note": "built at an unseen spot; a least visible spot is a FAIL to look at"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 4"
+          ]
+        },
+        "waitS": 30,
+        "note": "hold again (the woken Sim or another parked one)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "restore-arm"
+          ]
+        },
+        "waitS": 40,
+        "note": "FORCED approach: the camera goes to the home lot of a held NPC; the approach wake waits up to 20 real s for an unseen spot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "rebuild-wait expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: farrebuild: state unseen=1 .* waits=[1-9][0-9]* least=[0-9]+ .* household-held=0 \\(rebuild-wait expect fixed\\)$",
+        "note": "it waited, then built (least visible, or a spot that became unseen). Hollow (FAIL) when restore-arm found nobody held"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "household expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "NEGATIVE household check: every household Sim is refused as player scope even with the dwell skipped"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farrebuildunseen": false,
+          "farsimt4": false,
+          "farsimt3": false,
+          "farhold": false,
+          "farsimdrift": false,
+          "farsim": false
+        },
+        "note": "back to the defaults (off)"
+      }
+    ],
+    "regexCases": {
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow stopped"
+        ]
+      },
+      "^as expected: farrebuild: state unseen=0 .* spot=0 waits=0 least=0 ": {
+        "match": [
+          "as expected: farrebuild: state unseen=0 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect broken)"
+        ],
+        "noMatch": [
+          "WRONG: farrebuild: state unseen=1 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect broken)",
+          "as expected: farrebuild: state unseen=0 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0"
+        ]
+      },
+      "^armed: woke .+, has a Sim True; farrebuild: state unseen=1 ": {
+        "match": [
+          "armed: woke Ann Bee, has a Sim True; farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wake-arm)"
+        ],
+        "noMatch": [
+          "armed: woke Ann Bee, has a Sim False; farrebuild: state unseen=1 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0",
+          "WRONG: no held far Sim to wake (hollow) (rebuild-wake-arm)"
+        ]
+      },
+      "^as expected: farrebuild: state unseen=1 .* spot=[1-9][0-9]* waits=[0-9]+ least=0 .* household-held=0 \\(rebuild expect fixed\\)$": {
+        "match": [
+          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=0 least=1 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect fixed)",
+          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect fixed)",
+          "as expected: farrebuild: state unseen=0 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect fixed)"
+        ]
+      },
+      "^as expected: farrebuild: state unseen=1 .* waits=[1-9][0-9]* least=[0-9]+ .* household-held=0 \\(rebuild-wait expect fixed\\)$": {
+        "match": [
+          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=1 least=1 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)",
+          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=2 waits=1 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)"
+        ]
+      }
+    }
+  },
+  {
+    "id": "far-partyback-bp",
+    "bug": "far-review M4 / M6: the put-back of far NPC party hosts (EA's RemoveInvalidHosts drops a host for having no Sim) had no proof in a game run",
+    "fix": "ts3fixes Liveness.cs LgHostsBack / LgPartyHook.RiHook (docs/1002 G3), switch npcpartyhost, default off; harness FarReproChecks.cs (docs/handoff/far-newrepros-1212.md). The counter and DiagLine of the put-back are added on bugfix/far-mustfix-1212 (slot 9228-9231); see the queue note",
+    "save": "Baseline-BP",
+    "note": "NOT RUN (2026-12-12, built without a game run). Held far NPCs are offered to EA's own NpcParty.RemoveInvalidHosts (private; reflection, FORCED: no player step starts an NPC party). Off: EA drops every one. On: the hook puts the far hosts back (NPC only). Then one forced NPC party with a T4 host through EA's own start (LivenessOp npcparty-t4, as world-liveness-party-bp).",
+    "expect": "off: put back 0; on: put back >= 1, player 0; the party op answers ok with woke >= 1 and player 0; household held 0",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "npcpartyhost": false
+        },
+        "waitS": 2,
+        "note": "off arm: far stack on, npcpartyhost off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver up; boundary passes sample the viewer points"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "the forced go-far and its park run at ultra, as in farsim-fs16-level"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "force-arm 4"
+          ]
+        },
+        "waitS": 90,
+        "note": "forced go-far through the real path (stress, labelled): NPCs only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "throws unless at least one forced Sim parked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "T4 arms and checks run at normal speed (1 sim-min per s)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 4"
+          ]
+        },
+        "waitS": 5,
+        "note": "the next 4 demotes skip the 30 sim-min dwell; every other T4 rule applies"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "held expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "throws unless at least one placeholder is held and whole (hollow otherwise)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "party-back expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: far hosts offered [1-9][0-9]*, kept by EA's list 0, put back 0, player 0, npcpartyhost False, household held 0 \\(party-back expect broken\\)$",
+        "note": "off: EA drops every host without a Sim"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "npcpartyhost": true
+        },
+        "waitS": 2,
+        "note": "on: the three party hooks"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "party-back expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: far hosts offered [1-9][0-9]*, kept by EA's list [1-9][0-9]*, put back [1-9][0-9]*, player 0, npcpartyhost True, household held 0 \\(party-back expect fixed\\)$",
+        "note": "on: far hosts stay on EA's list; none of them is household scope"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessOp",
+          "args": [
+            "npcparty-t4:2"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^npcparty-t4: ok host=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} guests \\d+ candidates [1-9]\\d* woke [1-9]\\d* player 0$",
+        "note": "FORCED (stress, labelled): EA's own NPC party start with the far hosts as candidates; the chosen host is woken at home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "household expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "NEGATIVE household check: every household Sim is refused as player scope even with the dwell skipped"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "npcpartyhost": false,
+          "farsimt4": false,
+          "farsimt3": false,
+          "farhold": false,
+          "farsimdrift": false,
+          "farsim": false
+        },
+        "note": "back to the defaults (off)"
+      }
+    ],
+    "regexCases": {
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow stopped"
+        ]
+      },
+      "^as expected: far hosts offered [1-9][0-9]*, kept by EA's list 0, put back 0, player 0, npcpartyhost False, household held 0 \\(party-back expect broken\\)$": {
+        "match": [
+          "as expected: far hosts offered 3, kept by EA's list 0, put back 0, player 0, npcpartyhost False, household held 0 (party-back expect broken)"
+        ],
+        "noMatch": [
+          "WRONG: far hosts offered 3, kept by EA's list 2, put back 2, player 0, npcpartyhost False, household held 0 (party-back expect broken)",
+          "as expected: far hosts offered 3, kept by EA's list 2, put back 2, player 0, npcpartyhost True, household held 0 (party-back expect broken)"
+        ]
+      },
+      "^as expected: far hosts offered [1-9][0-9]*, kept by EA's list [1-9][0-9]*, put back [1-9][0-9]*, player 0, npcpartyhost True, household held 0 \\(party-back expect fixed\\)$": {
+        "match": [
+          "as expected: far hosts offered 3, kept by EA's list 2, put back 2, player 0, npcpartyhost True, household held 0 (party-back expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: far hosts offered 3, kept by EA's list 0, put back 0, player 0, npcpartyhost True, household held 0 (party-back expect fixed)",
+          "as expected: far hosts offered 3, kept by EA's list 2, put back 2, player 1, npcpartyhost True, household held 0 (party-back expect fixed)",
+          "as expected: far hosts offered 3, kept by EA's list 2, put back 2, player 0, npcpartyhost True, household held 1 (party-back expect fixed)"
+        ]
+      },
+      "^npcparty-t4: ok host=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} guests \\d+ candidates [1-9]\\d* woke [1-9]\\d* player 0$": {
+        "match": [
+          "npcparty-t4: ok host=0x0123456789ABCDEF lot=0x0908001F397A8970 guests 6 candidates 3 woke 1 player 0"
+        ],
+        "noMatch": [
+          "npcparty-t4: REFUSED no T4 host (t4 0)",
+          "npcparty-t4: ok host=0x0123456789ABCDEF lot=0x0908001F397A8970 guests 6 candidates 3 woke 0 player 0",
+          "npcparty-t4: ok host=0x0123456789ABCDEF lot=0x0908001F397A8970 guests 6 candidates 3 woke 1 player 1"
+        ]
+      }
+    }
+  },
+  {
+    "id": "far-claims-tied-sv",
+    "bug": "far-review M6: clouddesimwake and clouddesimtied never ran in the game, and farrebuildunseen never ran on the return path: an NPC the unload stub removed must get its body before EA's code reads it (career level, due alarm); an NPC in a romance with a household Sim must keep its body and its lot",
+    "fix": "ts3fixes FarSimRebuild.cs (docs/handoff/far-rebuild-1212.md), switches clouddesimwake, clouddesimtied, farrebuildunseen, default off; harness FarReproChecks.cs (docs/handoff/far-newrepros-1212.md)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-12, built without a game run). Prefix of clouded-desim-return-far-sv (new game Sunset Valley, Monday 06:00, household held at home, far stack + clouddesimreturn). An NPC stands on the NPC home that clouds next; the harness makes it a romantic interest of the selected Sim (EA LTR.ForceChangeState, labelled: the relationship a player builds by flirting). The re-cloud of that lot must leave the Sim and the lot alone (counter 9305, log \"farrebuild: tied\"). CONTROL: the relationship goes back and the same lot clouds, the Sim is taken. Then a second home clouds; one NPC the stub removed is woken through EA's own career call (or the due-alarm entry when it has no job). Hollow (FAIL) when the stub removed nobody.",
+    "expect": "tied: body kept, lot loaded, 9305 +1 romance; control: lot out, Sim taken; claim: one body, 9303 +1, 9304 +0; return path: spot >= 1; household never offered (must0 0), household held 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-claims-tied"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "farrebuildunseen": true,
+          "clouddesimwake": true,
+          "clouddesimtied": true
+        },
+        "waitS": 1,
+        "note": "switches of this repro on (all default off): farrebuildunseen, clouddesimwake, clouddesimtied"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "fixed weekday and hour: residents are at home"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stands"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-claims-tied",
+          "live": true
+        },
+        "max": 3000,
+        "note": "live total before the removal"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "an eligible NPC stands on the NPC home that clouds next (harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: tied .+ lot=0x[0-9A-F]{16} why=romance \\(romance with .+\\) \\(tied-arm\\)$",
+        "note": "the NPC on that lot is now a romantic interest of the selected Sim; UdTieWhy must answer romance"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-recloud-arm"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "the lot is asked to cloud: ClearArea must keep it for the tied Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ body True, lot loaded True, taken False, lots kept \\+[1-9][0-9]* \\(.*romance:[1-9][0-9]*.*\\), household held 0 \\(tied expect fixed\\)$",
+        "note": "body kept, lot still loaded, counted once for romance"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-clear-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: tie cleared on .+ why=none \\(tied-clear-arm\\)$",
+        "note": "CONTROL: the relationship goes back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-recloud-arm"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "control: the same lot is asked again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-control expect fixed"
+          ]
+        },
+        "waitS": 5,
+        "note": "control: the lot is out and the Sim was taken (far record or claim). A FAIL here = the first half proves nothing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "soft": true,
+        "note": "a second home, for claims"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "the second NPC home clouds: far takes whom it may, the stub removes the others (claims)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "claim-arm"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^armed: claim wake of .+ by (EA career level|direct wake), has a Sim True \\(claim-arm\\)$",
+        "note": "EA's own Career.PromoteIfShould on a removed NPC (the FS-8 level hook wakes first); without a job the due-alarm entry (forced, labelled)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "claim expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ has a Sim True, bodies 1, claims woken \\+[1-9][0-9]*, failed \\+0, still a claim False, household held 0 \\(claim expect fixed\\)$",
+        "note": "one body, counter 9303 +1, 9304 +0"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "far-claims-tied",
+          "minHeld": 0
+        },
+        "max": 3000,
+        "note": "held = NPCs who had a Sim and have none now"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "homes-in",
+          "name": "far-claims-tied"
+        },
+        "max": 3000,
+        "note": "the clouded homes page in: residents come back through the return lists (farrebuildunseen return path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "rebuild"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farrebuild: state unseen=1 wake=1 tied=1 spot=[1-9][0-9]* .* claim-failed=0 .* household-held=0 \\(rebuild\\)$",
+        "note": "switch read-back of all three and the counters: an unseen spot was used, no claim wake failed. least > 0 is logged (\"farrebuild: least-visible\"), read it in the job log"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "check",
+          "name": "far-claims-tied",
+          "skip": [
+            "age_days",
+            "job",
+            "rel"
+          ]
+        },
+        "max": 3000,
+        "note": "every held NPC has a Sim, one body per resident, nobody lost"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True .* refused scope=[0-9]+ .* must0=0 errors=0 ",
+        "note": "NEGATIVE household check: no household Sim was ever offered to the hand-off (must0 0), errors 0"
+      }
+    ],
+    "regexCases": {
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=0 keep=0 removed=0",
+          "desimreturn: state on=1 keep=1 removed=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow stopped"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^armed: tied .+ lot=0x[0-9A-F]{16} why=romance \\(romance with .+\\) \\(tied-arm\\)$": {
+        "match": [
+          "armed: tied Ann Bee lot=0x0908001F397A8970 why=romance (romance with Cy Dee) (tied-arm)"
+        ],
+        "noMatch": [
+          "WRONG: tied Ann Bee lot=0x0908001F397A8970 why=none (romance with Cy Dee) (tied-arm)",
+          "WRONG: no NPC on lot 0x0908001F397A8970 (hollow; run farnpc first) (tied-arm)"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts",
+          "recloud: recloud out lot=0x6C1100337D1DB570"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "^as expected: .+ body True, lot loaded True, taken False, lots kept \\+[1-9][0-9]* \\(.*romance:[1-9][0-9]*.*\\), household held 0 \\(tied expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Bee body True, lot loaded True, taken False, lots kept +1 (pregnant:0,carried:0,phone:0,romance:1,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: Ann Bee body False, lot loaded False, taken True, lots kept +0 (pregnant:0,carried:0,phone:0,romance:0,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)",
+          "as expected: Ann Bee body True, lot loaded True, taken False, lots kept +1 (pregnant:0,carried:0,phone:0,romance:1,guest:0,household-heading:0,unknown:0), household held 1 (tied expect fixed)"
+        ]
+      },
+      "^armed: tie cleared on .+ why=none \\(tied-clear-arm\\)$": {
+        "match": [
+          "armed: tie cleared on Ann Bee why=none (tied-clear-arm)"
+        ],
+        "noMatch": [
+          "WRONG: tie cleared on Ann Bee why=phone (tied-clear-arm)"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "^armed: claim wake of .+ by (EA career level|direct wake), has a Sim True \\(claim-arm\\)$": {
+        "match": [
+          "armed: claim wake of Ann Bee by EA career level, has a Sim True (claim-arm)",
+          "armed: claim wake of Ann Bee by direct wake, has a Sim True (claim-arm)"
+        ],
+        "noMatch": [
+          "armed: claim wake of Ann Bee by EA career level, has a Sim False (claim-arm)",
+          "WRONG: no claim of the stub that may return (hollow); farrebuild: state unseen=1 wake=1 tied=1 spot=1 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=1 elders=0 old=0 claims=2 household-held=0 (claim-arm)"
+        ]
+      },
+      "^as expected: .+ has a Sim True, bodies 1, claims woken \\+[1-9][0-9]*, failed \\+0, still a claim False, household held 0 \\(claim expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Bee has a Sim True, bodies 1, claims woken +1, failed +0, still a claim False, household held 0 (claim expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: Ann Bee has a Sim False, bodies 0, claims woken +0, failed +1, still a claim True, household held 0 (claim expect fixed)",
+          "as expected: Ann Bee has a Sim True, bodies 2, claims woken +1, failed +0, still a claim False, household held 0 (claim expect fixed)"
+        ]
+      },
+      "^armed: farrebuild: state unseen=1 wake=1 tied=1 spot=[1-9][0-9]* .* claim-failed=0 .* household-held=0 \\(rebuild\\)$": {
+        "match": [
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=1 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=1 elders=0 old=0 claims=2 household-held=0 (rebuild)"
+        ],
+        "noMatch": [
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=0 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=1 elders=0 old=0 claims=2 household-held=0 (rebuild)",
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=1 waits=0 least=0 claims-woken=1 claim-failed=1 tied-lots=1 elders=0 old=0 claims=2 household-held=0 (rebuild)"
+        ]
+      },
+      "^clouded-desim: far state on=True .* refused scope=[0-9]+ .* must0=0 errors=0 ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=False offered=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "far-switch-household-sv",
+    "bug": "far return table F10 (docs/handoff/far-return-table-1212.md row 5f): the player switches to a family whose members are far, removed by the unload stub or parked; never tested. Every member must be complete, at home, at once, with one body",
+    "fix": "EA makes every missing member at the entry point; ours: FarSimShadow.cs scope poll, DesimReturn.cs (stands still for the household). Harness FarReproChecks.cs (docs/handoff/far-newrepros-1212.md)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-12, built without a game run). Prefix of clouded-desim-return-far-sv. The family of the NPC home that clouds next is marked (job, relationships, inventory, skills and traits of each member read as the control), its home clouds (far takes whom it may, the stub removes the others), then the player switches to it. Checked 5 s after the switch and again after 30 sim minutes. Hollow (FAIL) when nobody of the family was far, removed or parked.",
+    "expect": "after the switch: every member one body, at home, no far record, claim or park left; job, relationships, inventory, skills and traits as before; motives there; home loaded",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-switch"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true
+        },
+        "waitS": 1,
+        "note": "switches of this repro on (all default off): "
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "fixed weekday and hour: residents are at home"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stands"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-switch",
+          "live": true
+        },
+        "max": 3000,
+        "note": "live total before the removal"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "switch-mark"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: switch target .+ lot=0x[0-9A-F]{16} members [1-9][0-9]* \\(switch-mark\\)$",
+        "note": "the family of the NPC home that clouds next; control values read now"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "soft": true,
+        "note": "an eligible resident stands on that lot (harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "switch-recloud-arm"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "the marked home clouds"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "switch-state"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "^armed: .+: members [1-9][0-9]* .* active 0 .* ready 1 \\(switch-state\\)$",
+        "note": "at least one member is far, removed or parked (else hollow)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "Edit Town pauses the game"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@fixes:FarReproHousehold"
+        },
+        "waitS": 5,
+        "note": "Edit Town \"Change Active Household\" to the marked family (EA's own entry, as the other switch_household repros); needs the ts3agent of this branch (@fixes: selector)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "switch expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+: members ([1-9][0-9]*) bodies \\1 at-home \\1 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives \\1 active 1 home-loaded 1 paused-at-removal [01] \\(switch expect fixed\\)$",
+        "note": "at once: complete, at home, one body each"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "30 sim minutes: no late fade or second body"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "switch expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+: members ([1-9][0-9]*) bodies \\1 at-home \\1 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives \\1 active 1 home-loaded 1 paused-at-removal [01] \\(switch expect fixed\\)$",
+        "note": "still complete"
+      }
+    ],
+    "regexCases": {
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=0 keep=0 removed=0",
+          "desimreturn: state on=1 keep=1 removed=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow stopped"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^armed: switch target .+ lot=0x[0-9A-F]{16} members [1-9][0-9]* \\(switch-mark\\)$": {
+        "match": [
+          "armed: switch target Bee lot=0x0908001F397A8970 members 3 (switch-mark)"
+        ],
+        "noMatch": [
+          "WRONG: no NPC home with a family to re-cloud (hollow) (switch-mark)",
+          "armed: switch target Bee lot=0x0908001F397A8970 members 0 (switch-mark)"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts",
+          "recloud: recloud out lot=0x6C1100337D1DB570"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "^armed: .+: members [1-9][0-9]* .* active 0 .* ready 1 \\(switch-state\\)$": {
+        "match": [
+          "armed: Bee: members 3 bodies 1 at-home 0 twins 0 far 1 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 1 active 0 home-loaded 0 paused-at-removal 0 ready 1 (switch-state)"
+        ],
+        "noMatch": [
+          "armed: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 0 home-loaded 1 paused-at-removal 0 ready 0 (switch-state)"
+        ]
+      },
+      "^as expected: .+: members ([1-9][0-9]*) bodies \\1 at-home \\1 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives \\1 active 1 home-loaded 1 paused-at-removal [01] \\(switch expect fixed\\)$": {
+        "match": [
+          "as expected: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: Bee: members 3 bodies 2 at-home 2 twins 0 far 0 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 2 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Bee: members 3 bodies 3 at-home 2 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Bee: members 3 bodies 3 at-home 3 twins 1 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
+        ]
+      }
+    }
+  },
+  {
+    "id": "far-switch-race-sv",
+    "bug": "far return table F9 (must-fix, household): the player switches to a family within one sim minute of a stub removal. EA counts the fading Sim as present and makes no new one; the fade then destroys a household Sim and nothing makes it again",
+    "fix": "NOT FIXED on merge/integration-1212d a51a05941 (planned: end the fade as the save does, DesimSave.cs:118-130; bugfix/far-mustfix-1212). Harness FarReproChecks.cs (docs/handoff/far-newrepros-1212.md)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-12, built without a game run). EXPECTED TO FAIL until F9 is fixed: a FAIL of the last step with \"bodies\" below \"members\" is the bug shown, a PASS is the fix proven. Far stack off, clouddesimreturn on, so the stub removes the residents. The harness pauses the game at the first stub removal in the marked family (one armed line in DsNote), the player switches to the family while paused, then one sim minute and more passes. Hollow (step timeout) when no resident stood on the lot.",
+    "expect": "after the fix: every member one body, at home, no claim left",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-switch-race"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": false,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true
+        },
+        "waitS": 1,
+        "note": "switches of this repro on (all default off): "
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "fixed weekday and hour: residents are at home"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stands"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-switch-race",
+          "live": true
+        },
+        "max": 3000,
+        "note": "live total before the removal"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "switch-mark"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: switch target .+ lot=0x[0-9A-F]{16} members [1-9][0-9]* \\(switch-mark\\)$",
+        "note": "the family of the NPC home that clouds next"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "switch-race-arm"
+          ]
+        },
+        "waitS": 1,
+        "note": "the next stub removal in that family pauses the game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "switch-recloud-arm"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "switch-state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " paused-at-removal 1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "the marked home clouds; the game stops at the removal, inside the fade"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@fixes:FarReproHousehold"
+        },
+        "waitS": 5,
+        "note": "Edit Town \"Change Active Household\" to the marked family (EA's own entry, as the other switch_household repros); needs the ts3agent of this branch (@fixes: selector)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "ten sim minutes: the fade of the old Sim ends"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "switch expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+: members ([1-9][0-9]*) bodies \\1 at-home \\1 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives \\1 active 1 home-loaded 1 paused-at-removal [01] \\(switch expect fixed\\)$",
+        "note": "F9: a member destroyed by the fade shows as bodies < members"
+      }
+    ],
+    "regexCases": {
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=0 keep=0 removed=0",
+          "desimreturn: state on=1 keep=1 removed=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "^armed: switch target .+ lot=0x[0-9A-F]{16} members [1-9][0-9]* \\(switch-mark\\)$": {
+        "match": [
+          "armed: switch target Bee lot=0x0908001F397A8970 members 3 (switch-mark)"
+        ],
+        "noMatch": [
+          "WRONG: no NPC home with a family to re-cloud (hollow) (switch-mark)",
+          "armed: switch target Bee lot=0x0908001F397A8970 members 0 (switch-mark)"
+        ]
+      },
+      " paused-at-removal 1 ": {
+        "match": [
+          "armed: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 1 fading 1 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 0 home-loaded 1 paused-at-removal 1 ready 1 (switch-state)"
+        ],
+        "noMatch": [
+          "armed: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 0 home-loaded 1 paused-at-removal 0 ready 0 (switch-state)"
+        ]
+      },
+      "^as expected: .+: members ([1-9][0-9]*) bodies \\1 at-home \\1 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives \\1 active 1 home-loaded 1 paused-at-removal [01] \\(switch expect fixed\\)$": {
+        "match": [
+          "as expected: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: Bee: members 3 bodies 2 at-home 2 twins 0 far 0 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 2 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Bee: members 3 bodies 3 at-home 2 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Bee: members 3 bodies 3 at-home 3 twins 1 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
+        ]
+      }
+    }
+  },
+  {
+    "id": "far-eventcrowd-sv",
+    "bug": "far-review M6 / far-test-review 4.2: eventcrowd is tested nowhere: with far Sims and unloaded homes a festival stays thin; the crowd code must bring EA's own number of Sims from far, removed and parked NPCs, never a household Sim",
+    "fix": "ts3fixes EventCrowd.cs / EventCrowdCore.cs (docs/handoff/event-crowds-1212.md), switch eventcrowd, default off; harness FarReproChecks.cs (docs/handoff/far-newrepros-1212.md)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-12, built without a game run). Prefix of clouded-desim-return-far-sv up to the far driver, then the season steps of event-festival-fall-sv (fall forced once, two clock jumps so a season day has passed [the 3:00 set change is that author's reading of EA, not re-read]). The camera goes to the festival lot as a player would look at it; the game runs at ultra until the festival is open, then at normal speed until the crowd code has brought at least one Sim. Needs Seasons. Hollow (FAIL) when no festival lot exists or it never opens.",
+    "expect": "one event, brought >= 1 (far, removed, parked or homeless), errors 0, player 0, household held 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-eventcrowd"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "eventcrowd": true
+        },
+        "waitS": 1,
+        "note": "switches of this repro on (all default off): eventcrowd"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "fixed weekday and hour: residents are at home"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 96,
+          "season": "fall",
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "fall, forced once (every later clock move uses clock_hour: test_env would force the season again)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "past the second 3:00 of fall: the festival set is up"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "to the opening hour"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "festival-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: festival lot=0x[0-9A-F]{16} venue=FallFestival open=[01] out=[01] hours=\\S+ hour=[0-9]+ crowd-on=1 \\(festival-arm\\)$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "festival-arm"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " open=1 out=0 "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "progress": {
+            "cmd": "time",
+            "path": "hour",
+            "maxS": 120
+          }
+        },
+        "note": "the camera looks at the fall festival (switch read-back crowd-on=1); polled until it is open and loaded"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "the crowd arrives at normal speed: one Sim a second at most"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessOp",
+          "args": [
+            "eventcrowd"
+          ]
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "eventcrowd"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^eventcrowd: state on=1 events=[1-9].* back-(far|removed|parked|homeless)=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "until the crowd code has brought a Sim (up to 7 sim hours)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "festival expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: brought [1-9][0-9]*; eventcrowd: state on=1 events=[1-9][0-9]* ours=[0-9]+ nospot=[0-9]+ errors=0 player=0 .*, household held 0 \\(festival expect fixed\\)$",
+        "note": "NEGATIVE household check inside: player 0 (no household, selected or unknown-scope Sim taken), household held 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice in the world after the crowd (the census moves counter 9315; no gate reads it)"
+      }
+    ],
+    "regexCases": {
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=0 keep=0 removed=0",
+          "desimreturn: state on=1 keep=1 removed=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow stopped"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^armed: festival lot=0x[0-9A-F]{16} venue=FallFestival open=[01] out=[01] hours=\\S+ hour=[0-9]+ crowd-on=1 \\(festival-arm\\)$": {
+        "match": [
+          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=0 out=0 hours=8-23 hour=9 crowd-on=1 (festival-arm)",
+          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=1 out=1 hours=8-23 hour=9 crowd-on=1 (festival-arm)"
+        ],
+        "noMatch": [
+          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=0 out=0 hours=8-23 hour=9 crowd-on=0 (festival-arm)",
+          "WRONG: no festival lot (hollow: Seasons, and the season must have run a day) (festival-arm)",
+          "armed: festival lot=0x7D6F001A00D62480 venue=SummerFestival open=0 out=0 hours=8-23 hour=9 crowd-on=1 (festival-arm)"
+        ]
+      },
+      " open=1 out=0 ": {
+        "match": [
+          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=1 out=0 hours=8-23 hour=9 crowd-on=1 (festival-arm)"
+        ],
+        "noMatch": [
+          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=0 out=0 hours=8-23 hour=9 crowd-on=1 (festival-arm)",
+          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=1 out=1 hours=8-23 hour=9 crowd-on=1 (festival-arm)"
+        ]
+      },
+      "^eventcrowd: state on=1 events=[1-9].* back-(far|removed|parked|homeless)=[1-9]": {
+        "match": [
+          "eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=2 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1"
+        ],
+        "noMatch": [
+          "eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=0 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1",
+          "eventcrowd: state on=0 events=0 ours=0 nospot=0 errors=0 player=0"
+        ]
+      },
+      "^as expected: brought [1-9][0-9]*; eventcrowd: state on=1 events=[1-9][0-9]* ours=[0-9]+ nospot=[0-9]+ errors=0 player=0 .*, household held 0 \\(festival expect fixed\\)$": {
+        "match": [
+          "as expected: brought 2; eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=2 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1, household held 0 (festival expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: brought 0; eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=0 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1, household held 0 (festival expect fixed)",
+          "as expected: brought 2; eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=1 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=2 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=1 need=7 open=1, household held 0 (festival expect fixed)",
+          "as expected: brought 2; eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=1 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=2 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1, household held 0 (festival expect fixed)"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=9 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=1 household=3 why x=1"
+        ]
+      }
+    }
   }
 ]
