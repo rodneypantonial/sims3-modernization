@@ -20,6 +20,7 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 - Missing build tool or SDK: install it (project venv or portable copy first, system install only if needed) and say what and where; never stop at a design because a tool is missing.
 - Build asi, ini, ts3fixes, ts3agent from the merged master into `game-copy/*.<set-name>`, register them in builds.json, `node tools/builds.ts check` each.
 - `node tools/selftest-all.ts` 0 FAIL and the native selftest (known flakes: vanilla.ts during a game job, selftest.cpp timing asserts, offload3-closure / autonomy-tier2 timeouts under load: rerun once, say so).
+  `node tools/selftest-all.ts --failed` reruns only what failed in the last stamp (partial stamp); input lanes carry lane-mode stamps (TIMING deferred), the fold head needs the one full `--timing` run.
 
 ## Repin queues
 - Copy each queue to `*-<set>.json` pinned to the set. Also update every version read-back (`^ts3native 0\.36\.NNN-<tag> `) and its `regexCases`: `match` lines carry the set's version, `noMatch` lines another build's. Dry-run every queue (`node tools/harness/queue.ts <file> --dry-run`); a regexCases error is a FAIL of your work.
@@ -29,7 +30,7 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 - Game jobs run on Apex latest + RTX Remix bridge only (Bin state `apex` via tools/turbo-compat.ts snapshot -> state -> restore); no plain-DXVK arms (Rodney 2026-11-15).
 - Backups: never copy the user folder by hand; each queue.ts backs it up (`tools/harness/backup-docs.ts`), and `agent-merge.cjs finish` and the queue end rotate them (docs/283 §7).
 - Write `probe-out/queue/chain-<name>.sh` modelled on the existing chain scripts, first line after `cd`: `node tools/harness/cleanup.ts gate || exit 1` (docs/283): wait for TS3W.exe to exit, `tools/builds.ts check` the pins, install the agent package to build/ with a backup, smoke first (stop on FAIL), then RUN FIRST queues, correctness, reruns. No timing queues unless the prompt says (they need a quiet machine and Rodney's OK). Give the ETA in PHT (logs are UTC; PHT = UTC+8). Do not start it unless told.
-- Commit: `<gitmoji> <summary>`, body, last line exactly `Assisted with AI`. Never --no-verify. No push.
+- Commit: `<gitmoji> <summary>`, body, last line exactly `Assisted with AI`. Never --no-verify. Then push to the dev remote with the token helper after each commit (`git -c credential.helper= -c 'credential.helper=!f(){ echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' push dev <branch>`, never print the token; gate-check row `pushed`, `agent-merge.cjs finish` refuses an unpushed branch, docs/1015 F4). Push the gate notes too (`push dev refs/notes/gates`, docs/1015 N3). Never the public repo.
 
 ## Shell hygiene (Claude Code's built-in Bash check prompts on these; every prompt stalls an unattended agent)
 - Stage Atlas builds with `node tools/stage-build.ts <name>` (boundless-atlas; `--from <worktree>`, `--to <dir under game-copy>`) and self-check with `node tools/asi-selfcheck.ts <folder>`.

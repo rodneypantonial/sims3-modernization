@@ -17,6 +17,13 @@ import { join } from 'node:path';
 import { QUEUE_DIR } from './hold.ts';
 import type { State } from './chain.ts';
 
+// mutant: ["age cutoff flipped", "o.now - c.mtime > MAX_AGE_H * H", "o.now - c.mtime < MAX_AGE_H * H"]
+// mutant: ["active window start exclusive", "s < e ? h >= s && h < e : h >= s || h < e", "s < e ? h > s && h < e : h >= s || h < e"]
+// mutant: ["resume limit flipped", "o.now - last < RESUME_EVERY_H * H", "o.now - last > RESUME_EVERY_H * H"]
+// mutant: ["superseded by older chain", "stampMs(x.started) > died", "stampMs(x.started) < died"]
+// mutant: ["after follower supersedes", "!x.after?.includes(s.name) && ", ""]
+// mutant: ["child alive ignored", "if (s.child && o.alive(s.child))", "if (false && o.alive(s.child))"]
+// mutant: ["from any pid", "Number(pid) === s.child && ", ""]
 export const MAX_AGE_H = 18, RESUME_EVERY_H = 24;
 const H = 3600000;
 export const stampMs = (s?: string) => (s ? Date.parse(s.replace(' ', 'T') + 'Z') : NaN); // chain.ts stamps are UTC "YYYY-MM-DD HH:MM:SS"

@@ -1,5 +1,8 @@
 // Fold tests by world (docs/handoff/fold-tests-by-world-1211.md): queue files -> one queue with world + switch-set groups.
 //   node tools/harness/fold-queue.ts <queue.json> [...] --out <queue.json> --repros-out <repros.json> [--cap 8] [--only id,id] [--repros <repros.json>]
+//   node tools/harness/fold-queue.ts <queue.json> [...] --apply [--out <stem or file>] [--cap 8] [--only id,id]
+//     --apply: the folded queue goes to a NEW file (<first input>-fold.json, or -fold-2 ... when that exists: an existing or running queue is never
+//     touched), its repros are appended to repros.json (ids that are there with other content: refused), then the queue's own dry-run runs and the path is printed.
 //   node tools/harness/fold-queue.ts --self-check [--mutants]
 // A group (job key foldGroup, at most --cap jobs) is one game session: the shared prefix of its world, a rewind before every job that
 // stays in the world, then the snapshot is dropped and the jobs that save and reload share one save + reload (rewindAt "Final": a new
@@ -10,6 +13,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+// mutant: ["apply ignored","if (values.apply) {","if (false) {"]
+// mutant: ["repros not appended","const added = appendRepros(values.repros ? resolve(values.repros) : H('repros.json'), f.repros);","const added: string[] = [];"]
+// mutant: ["fold suffix dropped",".replace(/-fold$/, '') + '-fold', out",".replace(/-fold$/, ''), out"]
+import { appendRepros, finish, freshPath, writeNew } from './apply-queue.ts';
 import { groupCut, leavesWorld, playCuts, snapCut } from './queue-rewind.ts';
 import { commonIni, iniValues, leaverLast } from './snapshot-worlds.ts';
 
@@ -205,10 +212,10 @@ function selfCheck(mutants = false) {
 }
 
 if (import.meta.main) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, 'repros-out': { type: 'string' }, repros: { type: 'string' }, cap: { type: 'string', default: '8' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, mutants: { type: 'boolean' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, 'repros-out': { type: 'string' }, repros: { type: 'string' }, cap: { type: 'string', default: '8' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, mutants: { type: 'boolean' }, apply: { type: 'boolean' } } });
   if (values['self-check']) selfCheck(values.mutants);
   else {
-    if (!positionals.length || !!values.out !== !!values['repros-out']) { console.error('usage: fold-queue.ts <queue.json> [...] [--out <queue.json> --repros-out <repros.json>] [--cap 8] [--only id,id] | --self-check'); process.exit(2); }
+    if (!positionals.length || (!values.apply && !!values.out !== !!values['repros-out']) || (values.apply && values['repros-out'])) { console.error('usage: fold-queue.ts <queue.json> [...] [--out <queue.json> --repros-out <repros.json>] [--cap 8] [--only id,id] | <queue.json> [...] --apply [--out <stem>] | --self-check'); process.exit(2); }
     const list = JSON.parse(readFileSync(values.repros ? resolve(values.repros) : H('repros.json'), 'utf8')) as Repro[], R = new Map(list.map(r => [r.id, r]));
     const qs = positionals.map(p => JSON.parse(readFileSync(resolve(p), 'utf8')));
     const only = values.only?.split(','), regexCases: Record<string, { match: string[]; noMatch: string[] }> = {};
@@ -223,6 +230,13 @@ if (import.meta.main) {
     console.log(`${f.groups.filter(g => g.length === 1).length} job(s) in their own session; every job and check present`);
     console.log(show('before (one load per job)', before(jobs)));
     console.log(show('after', cost(f)));
+    if (values.apply) {
+      const stem = resolve(values.out ?? positionals[0]).replace(/\.json$/, '').replace(/-fold$/, '') + '-fold', out = freshPath(stem);
+      const added = appendRepros(values.repros ? resolve(values.repros) : H('repros.json'), f.repros);
+      writeNew(out, JSON.stringify({ note: `fold-queue.ts --apply from ${positionals.length} queue file(s)`, rewind: 'auto', rewindGroupBySave: false, independentJobs: true, stopQueueOnFail: false, regexCases, jobs: f.jobs }, null, 1) + '\n');
+      console.log(`appended ${added.length} repro(s) to repros.json`);
+      process.exit(finish(out));
+    }
     if (values.out) {
       const kept = list.filter(r => !f.repros.some(x => x.id === r.id));
       writeFileSync(resolve(values.out), JSON.stringify({ note: `fold-queue.ts from ${positionals.length} queue file(s)`, rewind: 'auto', rewindGroupBySave: false, independentJobs: true, stopQueueOnFail: false, regexCases, jobs: f.jobs }, null, 1) + '\n');

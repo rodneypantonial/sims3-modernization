@@ -1,8 +1,11 @@
 // Pin rules of docs/1011 §2.1: 6 unregistered pin, 16 lane pin without gateBranch, 7 superseded set (lineage), 3 stale version
 // read-back regex, 8 ledger fix missing from the pinned build. Moments write, start and register.
 import type { AuditCtx, Finding } from './types.ts';
-import { type Build, type Env, envFor, finding, jobsOf, pinsOf, setTag } from './env.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","export const audit = (ctx: AuditCtx) => check(ctx, envFor(ctx));","export const audit = (ctx: AuditCtx) => [];"]
+import { type Build, type Env, envFor, finding, folderPin, jobsOf, PIN_KEYS, pinsOf, setTag } from './env.ts';
 // self-check: node tools/harness/test-audit.ts --self-check covers this module
+// mutant: ["folder pin unresolved", "if (n) res.set(k, n);", ""]
+// mutant: ["folder pin without entry quiet", "if (n === null) once(", "if (false) once("]
 // mutant: ["setup fixes counted", "fix.kind === 'setup' ||", "false ||"]
 // mutant: ["lane gate not enforced", "inBase && !inBase.has(p) && !gate", "false"]
 // mutant: ["pinReason ignored for lineage", "b.lineage && !j.pinReason", "b.lineage"]
@@ -26,7 +29,15 @@ export function check(ctx: AuditCtx, e: Env): Finding[] {
     const once = (key: string, f: () => Finding) => { if (!seen.has(key)) { seen.add(key); out.push(f()); } };
     const jobs = jobsOf(q.json), missing = new Map<string, { fix: any; jobs: string[] }>();
     for (const j of jobs) {
-      for (const p of pinsOf(j)) {
+      // folder pins resolve to the builds.json entry with the same sha256 (docs/1014 #7), then every pin rule reads them like a named pin
+      const res = new Map<string, string>();
+      for (const k of PIN_KEYS) {
+        const f = folderPin(j[k]), n = f && e.folder ? e.folder(f) : undefined;
+        if (n === null) once(`6 ${f}`, () => finding('unregistered-pin', 'violation', q.name, `folder pin ${f} matches no docs/data/builds.json entry by sha256 | fix: node tools/builds.ts add ${f} --name <ts3native.asi|ts3fixes.package|ts3agent.package>.<set> (or pin a registered set)`, e, false));
+        if (n) res.set(k, n);
+      }
+      const pins = [...pinsOf(j), ...res.values()];
+      for (const p of pins) {
         const b = byName.get(p);
         if (!b) { once(`6 ${p}`, () => finding('unregistered-pin', 'violation', q.name, `${p} is not in docs/data/builds.json | fix: node tools/builds.ts add game-copy/${p} --name ${p} (or repin to a registered set)`, e, false)); continue; }
         if (inBase && !inBase.has(p) && !gate) once(`16 ${p}`, () => finding('lane-gate', 'violation', q.name, `${p} is registered on this branch only (not at ${ctx.base}) and the queue names no gateBranch | fix: add "gateBranch": "<lane branch>" (or "gateWaived": "<reason>")`, e));
@@ -35,13 +46,13 @@ export function check(ctx: AuditCtx, e: Env): Finding[] {
           if (newer) once(`7 ${p}`, () => finding('superseded', 'violation', q.name, `pins ${setTag(p)}, lineage ${b.lineage} has ${setTag(newer.name)} | fix: node tools/harness/repin.ts ${setTag(newer.name)} --queues ${q.name}`, e));
         }
       }
-      const asi = byName.get(pinsOf({ asi: j.asi })[0] ?? '');
+      const asi = byName.get(pinsOf({ asi: j.asi })[0] ?? res.get('asi') ?? '');
       if (asi?.version) for (const key of Object.keys({ ...j.logRequire, ...j.regexCases })) {
         const m = VER.exec(key), v = m && unesc(m[1]);
         if (v && /^\d+\.\d+\.\d+/.test(v) && v !== asi.version) once(`3 ${key}`, () => finding('stale-version', 'violation', q.name, `job ${j.id}: read-back /${key}/ names ${v}, the pinned ${asi.name} is ${asi.version} | fix: node tools/harness/repin.ts ${setTag(asi.name)} --queues ${q.name}`, e));
       }
       if (j.pinReason) continue;
-      const commits = pinsOf(j).map(p => byName.get(p)?.commit).filter((c): c is string => !!c);
+      const commits = pins.map(p => byName.get(p)?.commit).filter((c): c is string => !!c);
       for (const fix of e.ledger) {
         // only fixes that reached the base ref: a ledger row of an unmerged lane is not owed to this queue yet
         if (fix.kind === 'setup' || !fix.commit || e.ancestor(fix.commit, ctx.base) !== true || !fix.scope.split(',').map(s => s.trim()).some(s => s === 'all' || q.name.includes(s))) continue;

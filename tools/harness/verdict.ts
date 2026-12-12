@@ -33,6 +33,14 @@ export type Kind = 'PASS' | 'FAIL' | 'HOLLOW' | 'VOID' | 'MISMATCH';
 export type SwitchV = { sw: string; kind: Kind; why: string; unclear?: boolean };
 export type JobVerdict = { queue: string; job: string; kind: Kind; suggest: string; switch: string; why: string; unclear?: boolean; voidErr?: boolean; measuring?: boolean; switches: SwitchV[]; sweep?: string[] };
 export const SUGGEST: Record<Kind, string> = { PASS: 'suggest ON', FAIL: 'suggest OFF', MISMATCH: 'suggest OFF', HOLLOW: 'RERUN', VOID: 'RERUN' };
+// mutant: ["lower bound zero counts", "Number(m[3]) >= (m[2] === '>' ? 0 : 1)", "Number(m[3]) >= 0"]
+// mutant: ["timeout not a fail", "row.crashed || row.timedOut || (row.pass === true", "row.crashed || (row.pass === true"]
+// mutant: ["stale asi accepted", "typeof job?.asi === 'string' && !same(job.asi, row.asi)", "typeof job?.asi === 'string' && same(job.asi, row.asi)"]
+// mutant: ["mismatch counter zero counts", "misKey(k) && v > 0", "misKey(k) && v >= 0"]
+// mutant: ["noise hides real fail", "if (noise && real.length)", "if (real.length)"]
+// mutant: ["unmoved counter at zero passes", "!(v > 0)).map", "!(v >= 0)).map"]
+// mutant: ["one calls counter is enough", "names.every(n => CALLS.test(n))", "names.some(n => CALLS.test(n))"]
+// mutant: ["no verdict lines unclear dropped", "'no verdict lines', { unclear: true, switches }", "'no verdict lines', { switches }"]
 const RANK: Kind[] = ['MISMATCH', 'FAIL', 'HOLLOW', 'VOID', 'PASS'];
 
 // counters (name -> delta) of a row: /native deltas plus ts3fixes activity (after - before, as fixes:<name>)
@@ -292,6 +300,13 @@ function selfTest() {
   assert.equal(J(zero, prof({ fixesRequire: 'doormirror_builds>=1' })).kind, 'HOLLOW');
   assert.equal(J(zero, prof({ fixesRequire: 'other_x>=1,doormirror_builds>=1' })).kind, 'HOLLOW'); // the named family doormirror never worked, even though other_x moved
   assert.equal(J(zero, prof({ fixesRequire: 'other_x<5000' })).kind, 'PASS'); // upper bound only: not a proof counter
+  assert.deepEqual(proofNames('a>=0,b>=1,c>0,d>=-1,e<5'), ['b', 'c'], 'lower bounds: >= 1 or > 0 only');
+  assert.equal(J({ timedOut: true, verdict: ['PASS: profile'] }).kind, 'FAIL', 'a timeout fails even when the queue said pass');
+  const flat = { fixActivity: { counters: { zz_made: { before: 3, after: 3 }, yy_made: { before: 0, after: 2 }, yy_calls: { before: 0, after: 5 } } }, verdict: ['PASS: profile'] };
+  assert.equal(J(flat, prof({ fixesRequire: 'zz_made>=1' })).kind, 'HOLLOW', 'counter unchanged (before = after): no proof');
+  assert.equal(J({ counters: { delta: { zzmade: 0 } }, verdict: ['PASS: profile'] }, prof({ fixesRequire: 'zzmade>=1' })).kind, 'HOLLOW', 'proof counter present but 0: did not move');
+  assert.equal(J(flat, prof({ fixesRequire: 'yy_calls>=1' })).kind, 'HOLLOW', 'only _calls proof counters');
+  assert.equal(J(flat, prof({ fixesRequire: 'yy_calls>=1,yy_made>=1' })).kind, 'PASS', 'a work counter beside a calls counter is proof');
   // proof counter absent from the row's fixActivity, but profile-world printed its PASS line (bookcarry-crowd-check-rc1119, 12-11)
   const bc = { verdict: ['PASS: profile 12 min', 'PASS: repro events fired'] }, bcJob = prof({ repro: 'book-carry-check', fixesRequire: 'bookcarry_ended>=1' });
   assert.equal(J(bc, bcJob, '01:35:15 PASS: fixes counters bookcarry_ended>=1\n').kind, 'PASS');

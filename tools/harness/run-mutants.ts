@@ -11,7 +11,8 @@
 // Default check for a .ts: node tools/selftest-all.ts --only <file> --timing --no-lock (its own self-check; ./tools/selftest-pure.txt
 // class does not matter). Other files: give --check "<cmd>" (run in the repo root, exit 0 = pass).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,6 +79,33 @@ export function runMutants(file: string, o: RunOpts): { killed: number; survived
   return { killed: n('killed'), survived: n('survived') + n('not-found'), invalid: n('invalid'), results };
 }
 
+// docs/1015 (12-12): a killed run (taskkill /F) skips the exit handler and left MUTATED files in the worktree. Before each mutant
+// write a journal (<mutDir>/inflight/<hash of path>.json: file, original text, hashes of the mutants written) is on disk; the
+// next run repairs a file whose content is still one of its mutants, and gate-check refuses a file equal to a recorded mutant
+// (mutation records keep mutantHashes). Hashes ignore CRLF so a committed (LF) mutant still matches.
+export const textHash = (t: string) => createHash('sha1').update(t.replace(/\r\n/g, '\n')).digest('hex');
+export const inflightDir = (mutDir: string) => join(mutDir, 'inflight');
+// mutant: ["repair skips a left mutant", "if (j.mutants.includes(textHash(cur)))", "if (false)"]
+export function repairInflight(mutDir: string): string[] {
+  const d = inflightDir(mutDir), out: string[] = [];
+  if (!existsSync(d)) return out;
+  for (const n of readdirSync(d).filter(x => x.endsWith('.json'))) {
+    const p = join(d, n); let j: { file: string; orig: string; mutants: string[] };
+    try { j = JSON.parse(readFileSync(p, 'utf8')); } catch { continue; }
+    const cur = existsSync(j.file) ? readFileSync(j.file, 'utf8') : undefined;
+    if (cur === undefined || textHash(cur) === textHash(j.orig)) { rmSync(p, { force: true }); continue; }
+    if (j.mutants.includes(textHash(cur))) { writeFileSync(j.file, j.orig); rmSync(p, { force: true }); out.push(`restored ${j.file} (a killed mutant run left a mutant in it)`); }
+    else out.push(`left ${j.file}: changed since a killed mutant run and not one of its mutants; check it by hand, then delete ${p}`);
+  }
+  return out;
+}
+// journal first, then the mutant: a kill between the two leaves a journal and an unmutated file (repair drops the journal)
+// mutant: ["no journal before a mutant write", "if (t !== orig) {", "if (false) {"]
+export const journaledWrite = (jp: string, file: string, orig: string, hashes: string[]) => (f: string, t: string) => {
+  if (t !== orig) { hashes.push(textHash(t)); mkdirSync(dirname(jp), { recursive: true }); writeFileSync(jp, JSON.stringify({ file, orig, mutants: hashes })); }
+  writeFileSync(f, t);
+};
+
 // CLI body shared with gate-check --run-mutants: <root> is the repo/worktree the file lives in
 export function runMutantsCli(root: string, rel: string, checkCmd: string | undefined, blobSha: (p: string) => string, mutDir: string, dry = false): number {
   const abs = resolve(root, rel);
@@ -90,13 +118,16 @@ export function runMutantsCli(root: string, rel: string, checkCmd: string | unde
     void f;
     return { pass: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
   };
+  for (const l of repairInflight(mutDir)) console.log(`run-mutants: ${l}`);
+  const jp = join(inflightDir(mutDir), `${textHash(abs)}.json`), hashes: string[] = [];
   let res;
-  try { res = runMutants(abs, { check, invalid: /COMPILE FAIL|SyntaxError/, log: s => console.log(s) }); } catch (e) { console.error(`run-mutants: ${(e as Error).message}`); return 2; }
+  try { res = runMutants(abs, { check, write: journaledWrite(jp, abs, readFileSync(abs, 'utf8'), hashes), invalid: /COMPILE FAIL|SyntaxError/, log: s => console.log(s) }); } catch (e) { console.error(`run-mutants: ${(e as Error).message}`); return 2; }
   if (blobSha(rel) !== blob) { console.error('run-mutants: the file was not restored to its original content'); return 2; }
+  rmSync(jp, { force: true });
   console.log(`mutants of ${rel}: ${res.killed} killed, ${res.survived} survived, ${res.invalid} invalid (not counted)`);
   if (!dry) {
     mkdirSync(mutDir, { recursive: true });
-    writeFileSync(join(mutDir, `${blob}.json`), JSON.stringify({ file: rel, killed: res.killed, survived: res.survived, equivalent: [], ran: true, mutants: res.results, at: new Date().toISOString() }));
+    writeFileSync(join(mutDir, `${blob}.json`), JSON.stringify({ file: rel, killed: res.killed, survived: res.survived, equivalent: [], ran: true, mutants: res.results, mutantHashes: hashes, at: new Date().toISOString() }));
     console.log(`mutation record written (${blob.slice(0, 10)})`);
   }
   return res.survived || !res.killed ? 1 : 0;
@@ -134,6 +165,14 @@ function selfCheck() {
     ok(/no '\/\/ mutant:/.test(t), 'no markers throws');
     writeFileSync(f, 'const z = 1;\n// mutant: ["m", "z = 1", "z = 2"]\n'); t = '';
     ok(runMutants(f, { check: () => ({ pass: true, out: '' }) }).survived === 1 && readFileSync(f, 'utf8') === 'const z = 1;\n// mutant: ["m", "z = 1", "z = 2"]\n', 'always-pass check = survived, restored');
+    // a killed run: journal written, mutant on disk, no restore; the next run's repair puts the original back
+    { const md = join(dir, 'mut'), g = join(dir, 'k.ts'), o = 'const k = 1;\n', hs: string[] = [], jp = join(inflightDir(md), 'x.json');
+      writeFileSync(g, o); journaledWrite(jp, g, o, hs)(g, 'const k = 2;\n');
+      ok(readFileSync(g, 'utf8') === 'const k = 2;\n' && existsSync(jp), 'journal on disk before the mutant');
+      const rep = repairInflight(md); ok(readFileSync(g, 'utf8') === o && !existsSync(jp) && /restored/.test(rep[0] ?? ''), `repair restores a left mutant: ${rep}`);
+      journaledWrite(jp, g, o, hs)(g, 'const k = 3;\n'); writeFileSync(g, 'hand edit\n');
+      ok(/check it by hand/.test(repairInflight(md)[0] ?? '') && readFileSync(g, 'utf8') === 'hand edit\n', 'a hand-edited file is left alone, reported');
+      ok(textHash('a\r\nb') === textHash('a\nb'), 'hash ignores CRLF'); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   console.log('run-mutants self-check ok');
 }
