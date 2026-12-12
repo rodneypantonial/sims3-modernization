@@ -2,6 +2,7 @@
 // 10 min, 23 slot spool (`pack`) only for short independent repro checks. Pure over the queue json; prints nothing.
 import assert from 'node:assert/strict';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","{ return ctx.queues.flatMap(q => check(q.name, q.json)); }","{ return []; }"]
 import { isTiming, jobsOf } from './lint-util.ts';
 
 export const rules = [

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","if (process.env.TS3_AUDIT_PROCS) return check(ctx.queues, JSON.parse(process.env.TS3_AUDIT_PROCS));","if (process.env.TS3_AUDIT_PROCS) return [];"]
 import { isTiming, jobsOf } from './lint-util.ts';
 
 export const rules = [
@@ -41,7 +42,7 @@ export function check(queues: { name: string; json: any }[], ps0: Proc[], self =
 export function audit(ctx: AuditCtx): Finding[] {
   if (ctx.moment !== 'start') return [];
   let ps: Proc[];
-  if (process.env.TS3_AUDIT_PROCS) return check(ctx.queues, JSON.parse(process.env.TS3_AUDIT_PROCS)); // test-only input (test-audit.ts wiring self-check)
+  if (process.env.TS3_AUDIT_PROCS) return check(ctx.queues, JSON.parse(process.env.TS3_AUDIT_PROCS)); // test-only input (test-audit.ts wiring self-check). shortcut: the live realProcs() path has no fake, so the audit() dead marker covers this branch only; upgrade if realProcs gains an injectable source
   try {
     const out = execFileSync(process.execPath, ['--input-type=module', '-e', `import {realProcs} from ${JSON.stringify(new URL('../track.ts', import.meta.url).href)}; console.log(JSON.stringify(realProcs().map(p=>({pid:p.pid,ppid:p.ppid,name:p.name,cmd:p.cmd}))))`], { encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
     ps = JSON.parse(out.trim().split('\n').pop()!);

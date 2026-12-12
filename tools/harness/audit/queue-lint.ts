@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { estMin } from '../queue-merge.ts';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","export const audit = (ctx: AuditCtx) => check(ctx, envFor(ctx));","export const audit = (ctx: AuditCtx) => [];"]
 import { type Env, envFor, finding, jobsOf } from './env.ts';
 // self-check: node tools/harness/test-audit.ts --self-check covers this module
 // mutant: ["smoke stop not enforced", "j.stopQueueOnFail !== true", "j.stopQueueOnFail === true"]

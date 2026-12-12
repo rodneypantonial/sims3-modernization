@@ -21,6 +21,7 @@ import { basename, dirname, join } from 'node:path';
 import { judge } from '../verdict.ts';
 import { estMin } from '../queue-merge.ts';
 import type { AuditCtx, AuditQueue, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return check(ctx, loadHistory(ctx.repo), liveOf(ctx.repo));","return [];"]
 
 export const BUDGET_MIN = 240;        // docs/1011 §3.1: a day chain's budget unless TS3_AUDIT_BUDGET_MIN says otherwise
 export const DRIFT = 0.15;            // estimate vs history: the package-5 target is "within 15%"

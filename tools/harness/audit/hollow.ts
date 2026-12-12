@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { agentOpsFrom, reachProblems } from '../reach-check.ts';
 import { loadHistory, reproIds, type HRow } from './history.ts';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return check(ctx, loadHistory(ctx.repo), warns);","return [];"]
 
 export const LAST = 3, HOLLOW_OF_LAST = 2; // docs/1011 §3.1 threshold: 2 of the last 3 rows
 const bad = (r: HRow) => r.kind === 'HOLLOW' || r.kind === 'N/A' || !!r.unreached;

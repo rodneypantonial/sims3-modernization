@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return check(files, mj,","return check([], mj,"]
 import { git, jobsOf } from './lint-util.ts';
 
 export const rules = [{ id: 'save-matrix', n: 25, moments: 'gate', source: 'memory save-change-test-matrix' }];
