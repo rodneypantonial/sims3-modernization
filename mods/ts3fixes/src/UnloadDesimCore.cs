@@ -192,9 +192,11 @@ namespace Ts3Fixes
             int r = Reinstate(hasSim, player, false, false, dead, odd);
             return r == kRsYes && homeClouded ? kRsClouded : r;
         }
+        // a home pages in only for a Sim we removed (a claim): one the file holds without a Sim has none in vanilla either
+        public static bool RetLoadsHome(bool keep, bool claim) { return keep && claim; }
         // one list entry per pass. rs = RetDecide's answer now (scope first: household, selected, unknown = drop). busy: the home is
         // being clouded or queued for it; ready = LaterReady; rate: no make yet this pass and its retry time has come; keep =
-        // clouddesimkeep (a waiting resident pages its home in); pageOk: the page-in gap is over and the home is not loading already.
+        // RetLoadsHome (a waiting resident pages its home in); pageOk: the page-in gap is over and the home is not loading already.
         public const int kRetDrop = 0, kRetMake = 1, kRetPageIn = 2, kRetAway = 3, kRetHome = 4, kRetBusy = 5, kRetSeen = 6, kRetRate = 7, kRetSteps = 8;
         static readonly string[] sRet = { "drop", "make", "pagein", "wait-away", "wait-home", "wait-busy", "wait-seen", "wait-rate" };
         public static string RetName(int s) { return s >= 0 && s < sRet.Length ? sRet[s] : "step " + s; }

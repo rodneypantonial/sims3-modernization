@@ -206,6 +206,8 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kRetPageIn, UnloadDesimCore.RetStep(C, false, false, false, false, true, true), "ret step: home pages in");
         Eq(UnloadDesimCore.kRetHome, UnloadDesimCore.RetStep(C, false, false, false, true, false, true), "ret step: keep off, waits for the home");
         Eq(UnloadDesimCore.kRetHome, UnloadDesimCore.RetStep(C, false, false, false, true, true, false), "ret step: page-in gap");
+        Eq(true, UnloadDesimCore.RetLoadsHome(true, true), "ret home: a Sim we removed"); Eq(false, UnloadDesimCore.RetLoadsHome(true, false), "ret home: no Sim in the file = none in vanilla");
+        Eq(false, UnloadDesimCore.RetLoadsHome(false, true), "ret home: keep off");
         Eq("wait-seen", UnloadDesimCore.RetName(UnloadDesimCore.kRetSeen), "ret name"); Eq("step 8", UnloadDesimCore.RetName(8), "ret name: unknown");
 
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");

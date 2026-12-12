@@ -18,6 +18,8 @@ namespace Ts3Fixes
     //   kCloudedHomesKeepOccupied (clouddesimkeep): the re-clouds the game starts itself (second mark pass, save-complete, docked
     //     houseboats, the in-play trigger) leave a home loaded while a resident is on it or a removed one waits; a home that is out
     //     with a waiting resident pages in, one per kRetPageGapS. Harness re-clouds are not asked.
+    // Only a claim (sDs) keeps a home loaded or pages one in. EA makes no resident at a load (docs/324 sec. 5.3), so one that the file
+    // holds without a Sim has none in vanilla either: it waits until somebody else brings its home in (desim-return-1212.md, Vanilla).
     // Household, selected and unknown-scope Sims: never on the list (UdRsDecide -> IsPlayerDesc, errors = household). Nothing is
     // written to a save: the claims are memory only, and DsBeforeSave makes or arms every claim before EA writes, as before.
     // Counters 9248-9255 (cumulative): removed, returned, returned by others, waiting (gauge), gave up, load entries made, home
@@ -77,8 +79,8 @@ namespace Ts3Fixes
 
         static bool DrGaveUp(ulong id) { int n; return sDrTries.TryGetValue(id, out n) && n >= UD.kRetMaxTries; }
 
-        // the claim is far-Sim's: a record, or a take whose record is written this frame
-        static bool DrFar(DsRec r) { return sFt4.Has(r.D.SimDescriptionId) || sFt4Desc.ContainsKey(r.D.SimDescriptionId) || sUhTakes.Exists(t => t.S == r.Old); }
+        // the claim is far-Sim's: a record, a take whose record is written this frame, or a directly saved NPC DvTick still holds
+        static bool DrFar(DsRec r) { return sDvHold.Contains(r.D) || sFt4.Has(r.D.SimDescriptionId) || sFt4Desc.ContainsKey(r.D.SimDescriptionId) || sUhTakes.Exists(t => t.S == r.Old); }
 
         // a page-out of the lot runs or is queued: a Sim made there now would be removed again
         static bool DrHomeBusy(ulong id)
@@ -144,7 +146,7 @@ namespace Ts3Fixes
             long due; sDrDue.TryGetValue(id, out due);
             int rs = DrDecide(d, d.CreatedSim != null, CbIndex(hid) >= 0);
             bool busy = DrHomeBusy(hid), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)), rate = !made && us >= due;
-            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && DrUnseen(home), rate, KoOn(), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
+            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && DrUnseen(home), rate, UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id)), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
             if ((s == UD.kRetPageIn || s == UD.kRetMake) && UdAway(d, home)) return UD.kRetAway;
             if (s == UD.kRetPageIn)
             {
@@ -216,10 +218,7 @@ namespace Ts3Fixes
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                     if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && s.SimDescription != null && KoLivesAt(s.SimDescription, lot)) { who = "a resident is at home: " + s.FullName; break; }
                 if (who == null && DrOn())
-                {
                     foreach (DsRec r in sDs.Values) if (!DrGaveUp(r.D.SimDescriptionId) && KoLivesAt(r.D, lot) && DrReturnable(r.D) && !DrFar(r) && !UdAway(r.D, lot)) { who = "a removed resident waits to return: " + r.D.FullName; break; }
-                    if (who == null) foreach (KeyValuePair<SimDescription, Lot> e in sUdRsLater) if (KoLivesAt(e.Key, lot) && !UdAway(e.Key, lot)) { who = "a resident waits to return: " + e.Key.FullName; break; }
-                }
                 if (who != null) DrAdd(kDrKept);
                 return who;
             }

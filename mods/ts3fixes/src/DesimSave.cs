@@ -33,12 +33,17 @@ namespace Ts3Fixes
             try
             {
                 if (s == null || s.SimDescription == null || UdPlayer(s)) return;
-                DsRec r = new DsRec(); r.D = s.SimDescription; r.Old = s;
-                if (!sDs.ContainsKey(r.D.SimDescriptionId)) DrNote(r.D);
-                sDs[r.D.SimDescriptionId] = r;
-                if (!sDsEver.Contains(r.D.SimDescriptionId)) sDsEver.Add(r.D.SimDescriptionId);
+                DsClaim(s.SimDescription, s);
+                if (!sDsEver.Contains(s.SimDescription.SimDescriptionId)) sDsEver.Add(s.SimDescription.SimDescriptionId);
             }
             catch (Exception) { }
+        }
+        // this NPC has no Sim because of us. old = its Sim if that one still fades, else null
+        static void DsClaim(SimDescription d, Sim old)
+        {
+            DsRec r = new DsRec(); r.D = d; r.Old = old;
+            if (!sDs.ContainsKey(d.SimDescriptionId)) DrNote(d);
+            sDs[d.SimDescriptionId] = r;
         }
         // any creation of the Sim ends our claim: if EA removes it later, that is EA's
         static void DsBuilt(SimDescription d)
