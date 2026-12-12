@@ -65,6 +65,17 @@ function selfCheck() {
   console.log('judge self-check ok');
 }
 
+// markers for gate-check --run-mutants (same as MUTANTS below; keep both in step)
+// mutant: ["no hollow J","f.rule === '40' && /^hollow-risk/.test(f.msg)","false"]
+// mutant: ["unproven also J","/^hollow-risk/.test(f.msg)","true"]
+// mutant: ["no budget J","f.rule === '34' && /^budget/.test(f.msg)","false"]
+// mutant: ["budget without history also J"," && !/\\(0 of \\d+ jobs from history\\)/.test(f.msg)",""]
+// mutant: ["threshold 1","BAD_ROWS = 2","BAD_ROWS = 1"]
+// mutant: ["whole history is one chain","newest - Date.parse(r.end) <= CHAIN_HOURS * 3600e3","true"]
+// mutant: ["plain FAIL counts","(r.kind === 'FAIL' && !!r.unreached)","r.kind === 'FAIL'"]
+// mutant: ["other queues counted","r.queue === q.name","true"]
+// mutant: ["gate moment audited","if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];",""]
+// mutant: ["J blocks","kind: 'judge'","kind: 'violation'"]
 // ---- mutants ----
 const MUTANTS: [string, string, string][] = [
   ['no hollow J', "f.rule === '40' && /^hollow-risk/.test(f.msg)", 'false'],
@@ -75,7 +86,7 @@ const MUTANTS: [string, string, string][] = [
   ['whole history is one chain', 'newest - Date.parse(r.end) <= CHAIN_HOURS * 3600e3', 'true'],
   ['plain FAIL counts', "(r.kind === 'FAIL' && !!r.unreached)", "r.kind === 'FAIL'"],
   ['other queues counted', 'r.queue === q.name', 'true'],
-  ['gate moment audited', "if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];\n  const out", 'const out'],
+  ['gate moment audited', "if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];", ''],
   ['J blocks', "kind: 'judge'", "kind: 'violation'"],
 ];
 function mutants() {

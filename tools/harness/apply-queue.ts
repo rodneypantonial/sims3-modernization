@@ -86,6 +86,13 @@ function selfCheck() {
     console.log('apply-queue self-check ok');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
+// markers for gate-check --run-mutants (same as MUTANTS below; keep both in step)
+// mutant: ["no suffix when the file exists","for (let i = 2; taken(p); i++)","for (let i = 2; false; i++)"]
+// mutant: ["write overwrites","{ flag: 'wx' }","{ flag: 'w' }"]
+// mutant: ["conflicting repro overwritten","if (JSON.stringify(had) !== JSON.stringify(r)) throw","if (false) throw"]
+// mutant: ["repro appended twice","if (had) {","if (false) {"]
+// mutant: ["failed dry-run exits 0","return d.ok ? 0 : 1;","return 0;"]
+// mutant: ["dry-run flag dropped","resolve(path), '--dry-run'","resolve(path)"]
 // ---- mutants ----
 const MUTANTS: [string, string, string][] = [
   ['no suffix when the file exists', 'for (let i = 2; taken(p); i++)', 'for (let i = 2; false; i++)'],

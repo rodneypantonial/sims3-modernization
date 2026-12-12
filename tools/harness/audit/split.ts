@@ -59,6 +59,15 @@ function selfCheck() {
   assert.equal(check({ ...C(jobs), queues: [{ name: 'q', path: 'q.json', json: jobs }] }, cfg, 'main', est).length, 1, 'array queue');
   console.log('split self-check ok');
 }
+// markers for gate-check --run-mutants (same as MUTANTS below; keep both in step)
+// mutant: ["this machine own share named","m => m !== me","m => true"]
+// mutant: ["no skip when nothing is theirs","if (!theirs.length) continue;",""]
+// mutant: ["dropped world moved","keep = jobs.filter(j => !theirs.includes(j))","keep = jobs.filter(j => by(me).includes(j))"]
+// mutant: ["saving not summed","theirs.reduce((s, j) => s + est(j), 0)","0"]
+// mutant: ["repro id not anchored","/^clouded-sweep-([a-z]+)$/","/clouded-sweep-([a-z]+)/"]
+// mutant: ["gate moment audited","if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];",""]
+// mutant: ["unknown machine gets a share","if (!mine || !others.length) return [];","if (!others.length) return [];"]
+// mutant: ["array queue not read","Array.isArray(q) ? q : ",""]
 // ---- mutants ----
 const MUTANTS: [string, string, string][] = [
   ['this machine own share named', 'm => m !== me', 'm => true'],
@@ -66,7 +75,7 @@ const MUTANTS: [string, string, string][] = [
   ['dropped world moved', 'keep = jobs.filter(j => !theirs.includes(j))', 'keep = jobs.filter(j => by(me).includes(j))'],
   ['saving not summed', 'theirs.reduce((s, j) => s + est(j), 0)', '0'],
   ['repro id not anchored', '/^clouded-sweep-([a-z]+)$/', '/clouded-sweep-([a-z]+)/'],
-  ['gate moment audited', "if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];\n  const sets", 'const sets'],
+  ['gate moment audited', "if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];", ''],
   ['unknown machine gets a share', 'if (!mine || !others.length) return [];', 'if (!others.length) return [];'],
   ['array queue not read', 'Array.isArray(q) ? q : ', ''],
 ];
