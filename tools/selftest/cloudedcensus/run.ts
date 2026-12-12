@@ -287,6 +287,9 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  // docs/370 §224 keep row beside a hold KeepPlan never saw
+  ['keep pins: any lot key counts as checked', 'if (checkedKeys == null || !checkedKeys.Contains(k)) return false;', ''],
+  ['keep pins: one checked key covers the lot', 'if (checkedKeys == null || !checkedKeys.Contains(k)) return false;', 'if (checkedKeys != null && checkedKeys.Contains(k)) return true;'],
   // docs/370 §220.4 MovieSetPiece pairing
   ['movieset: any set pairs', 'kPar[j] != mPar[i] || !kSlotted[j]', '!kSlotted[j]'],
   ['movieset: any class pairs', 'kCls[j] != kMovieSetPiece || ', ''],

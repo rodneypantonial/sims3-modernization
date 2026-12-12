@@ -1274,6 +1274,14 @@ static class CloudedCensusTest
         }
         // docs/370 §56 keep plan: rabbit holes and role givers load alone; children / parents follow; other pins refuse
         Check(CloudedCore.KeepKind("rabbit hole") && CloudedCore.KeepKind("role giver") && !CloudedCore.KeepKind("urnstone") && !CloudedCore.KeepKind(null), "keep kinds: rabbit hole, role giver only");
+        // docs/370 §224: every pin key of the lot must have been checked per object
+        {
+            var rh = new System.Collections.Generic.List<string> { "rabbit hole" };
+            Check(CloudedCore.KeepPinsCovered(rh, rh), "§224 rabbit hole checked per object: keep row");
+            foreach (string hold in new[] { "urnstone", "adventure key", "tomb treasure roll", "named warp" })
+                Check(!CloudedCore.KeepPinsCovered(new System.Collections.Generic.List<string> { "rabbit hole", hold }, rh), "§224 rabbit hole beside a " + hold + " hold: no keep row");
+            Check(!CloudedCore.KeepPinsCovered(rh, null) && CloudedCore.KeepPinsCovered(null, null), "§224 nothing checked refuses; no mark walk: KeepPlan decides");
+        }
         bool[] kp = CloudedCore.KeepPlan(new[] { -1, -1, -1 }, new[] { true, false, false }, new[] { true, false, false });
         Check(kp != null && kp[0] && !kp[1] && !kp[2], "rabbit hole alone kept, the rest clouds");
         kp = CloudedCore.KeepPlan(new[] { -1, 0, -1 }, new[] { true, false, false }, new[] { true, false, false });

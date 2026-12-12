@@ -11,6 +11,7 @@ const files = {
   nat: readFileSync(join(ROOT, 'native', 'ts3native', 'clouded.cpp'), 'utf8'),
   born: readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8'),
   core: readFileSync(join(SRC, 'CloudedCore.cs'), 'utf8'),
+  second: readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8'),
 };
 type F = typeof files;
 function checks(f: F): [string, boolean][] {
@@ -42,6 +43,8 @@ function checks(f: F): [string, boolean][] {
     ['§219.9: keep rows drop the twin EA\'s tail kept', f.born.includes('else CbDropKeepTwins(lot, id, dropped);')],
     ['§219.9: the paired lot object (twin) is destroyed, not the original', f.born.includes('tw = GameObject.GetObject<GameObject>(new ObjectGuid(pair[i]));') && f.born.includes('try { tw.Destroy(); }')],
     ['§219.9: household or unknown-scope lot never touched', f.born.includes('if (lot == null || lot.Household != null || !sCbKeepLive.TryGetValue(id, out live) || live.Count == 0) return;')],
+    ['§224: both marks hand the lot\'s pin keys to the keep plan', f.born.includes('cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet, f.Pins);') && f.second.includes('CbKeepCloud(lot, wbKnown, spawnerQuiet, f.Pins);')],
+    ['§224: an uncovered hold refuses before the keep plan', /if \(!CloudedCore\.KeepPinsCovered\(lotPins, checkedKeys\)\) return null;\r?\n\s*bool\[\] keep = CloudedCore\.KeepPlan\(/.test(f.born)],
     ['§219.9: drop line', f.born.includes('CbDiag("cloudedborn: keep-twin drop lot=0x"')],
   ];
 }
@@ -70,6 +73,9 @@ const mutants: [string, (f: F) => F][] = [
   ['off-lot data object not adopted', f => ({ ...f, core: f.core.replace('return onThisLot || (offAnyLot && standsHere);', 'return onThisLot;') })],
   ['§219.9: kept twin not dropped (France r2 extra door)', f => ({ ...f, born: f.born.replace('else CbDropKeepTwins(lot, id, dropped);', '') })],
   ['§219.9: original dropped instead of the twin', f => ({ ...f, born: f.born.replace('tw = GameObject.GetObject<GameObject>(new ObjectGuid(pair[i]));', 'tw = w[i];') })],
+  ['§224: first mark drops the pin keys', f => ({ ...f, born: f.born.replace('spawnerQuiet, f.Pins);', 'spawnerQuiet, null);') })],
+  ['§224: second pass drops the pin keys', f => ({ ...f, second: f.second.replace('spawnerQuiet, f.Pins);', 'spawnerQuiet, null);') })],
+  ['§224: guard not asked', f => ({ ...f, born: f.born.replace('if (!CloudedCore.KeepPinsCovered(lotPins, checkedKeys)) return null;', '') })],
   ['§219.9: household lot touched', f => ({ ...f, born: f.born.replace('if (lot == null || lot.Household != null || !sCbKeepLive', 'if (lot == null || !sCbKeepLive') })],
 ];
 for (const [name, m] of mutants) {

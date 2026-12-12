@@ -30,3 +30,23 @@ docs/413 §4 retired it because the live-id rule was expected to bring a dead da
 6. Gate: full `--timing` selftest, mutants, `gate-check.ts --branch merge/integration-1212c --base master --full-timing`.
 
 Running processes of this agent: none.
+
+## Second agent (2026-12-12, stopped at the context cap; the harness-landing hold was on the whole time)
+**Nothing compiled, no selftest, mutant or dry run started, no build, no queue.**
+
+- `KeepPinsCovered`: needed, taken over (docs/370 §224). Confirmed in this branch's code: `CldFacts` also pins by `CbSpecialHold`, `BuMarkHold` and (future world) `CwtPin`; `CbKeepCloud` checked hook pins and vehicle holds only, then both marks clear `PinnedObject`. The guard compares `f.Pins` with the keys checked per object. Files: CloudedBorn.cs, CloudedSecondMark.cs, CloudedRecloudKeep.cs (passes null), CloudedCore.cs. The branch's vehicle code and `IsKept` replay skip are not taken over.
+- Checks written, NOT RUN: cloudedcensus cases + 2 mutants; identitykeep 2 wiring checks + 3 mutants (the handoff's four §219.7 mutants were there already).
+- `game-copy` junction made in this worktree (node `symlinkSync` junction).
+- Read: `1212b-on` differs from `1212b` only by `kCloudedHbSailLive=true`. The new `kCloudedDestroyGate` / `kCloudedEpVenueRecloud` are already True in the tuning XML, so `-on` needs only `--on kCloudedHbSailLive=true --tag integration-1212c-on`. `builds.ts` is `tools/builds.ts` (`add` takes asi / ts3fixes; ini and agent rows by hand).
+
+Next, after the hold:
+1. Compile native (`native/ts3native/build.cmd <out>`), `tools/setup/build-fixes.ts` (`TS3_BUILD_DIR`, `--tag`), ts3agent. Low priority while a game job runs.
+2. Selftests of "Left" point 2 plus the new mutants.
+3. Set `integration-1212c`: standard, `-on`; `-ctl` (CloudedRecloud.cs without the §223 fix, test ops kept); `-nowbd` = this source without the `CbWbdSnapTake();` call before `WbCompleteOrig()` (control for the identity test, source restored after the build). Controls without lineage. `register integration-1212c --lineage integration --no-repin`, then read back version and hashes.
+4. Smoke queue, not armed, `"rewind": false`: (a) `clouded-integ-france` with the standard set and `-nowbd` (same repro in merge/repro-fixes-1212); pass = a `tomb treasure replay` line with `made=[1-9]`, control = `made=0` only; (b) `clouded-keepset-drop-sv` and `clouded-keepset-drop-sv-ctl` (not in merge/repro-fixes-1212, they live here; that merge must keep them); (c) `clouded-saveload-sv` (page-in, save, reload; it has no re-cloud step, so check that (b) covers the page-out). Patterns: queues `ea-idkeep-france-rerun3-1211`, `keepset-recloud-drop-1212`. regexCases, version read-backs to 0.36.348, `gateBranch`, dry-run.
+5. `clouded-saveload-sv` differs in merge/repro-fixes-1212: use it by name only, the fixed version comes with that merge.
+6. PLAN.md, docs/index.md, fix ledger: §224 not entered yet.
+
+Files for the Lenovo EA build (shared source, no EA addresses touched by §224): CloudedBorn.cs, CloudedCore.cs, CloudedSecondMark.cs, CloudedRecloudKeep.cs, CloudedRecloud.cs, CloudedReentryCore.cs, CloudedSpawnGate.cs, CloudedSpawnGateCheck.cs, CloudedVenues.cs, Instantiator.cs, tools/setup/build-fixes.ts, native clouded.cpp, clouded-sliced.inl, clouded-sliced-ops.inl, clouded-test.h, ts3native.cpp (version line), ReproHandlers.cs. Do not build from this commit for release: it has not been compiled.
+
+Running processes of this agent: none.

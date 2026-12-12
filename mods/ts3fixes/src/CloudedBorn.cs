@@ -302,8 +302,10 @@ namespace Ts3Fixes
             }
             CbDiag("cloudedborn: wbd-snap objects=" + sCbWbdSnap.Count + " off-lot=" + off);
         }
-        static List<ObjectGuid> CbKeepCloud(Lot lot, bool wbKnown, bool spawnerQuiet)
+        // lotPins = the mark's pin keys of the lot (f.Pins; null = no mark walk, the live re-cloud): CloudedCore.KeepPinsCovered
+        static List<ObjectGuid> CbKeepCloud(Lot lot, bool wbKnown, bool spawnerQuiet, List<string> lotPins)
         {
+            List<string> checkedKeys = new List<string>();
             List<GameObject> objs = new List<GameObject>();
             foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !(g is Sim)) objs.Add(g);
             int n = objs.Count;
@@ -322,11 +324,14 @@ namespace Ts3Fixes
                     GameObject g = objs[i];
                     string key;
                     pins[i] = CldHookPin(g, false, out key) != null;   // no apartment-unit lift on a keep lot (shell pins stay: conservative)
+                    if (pins[i]) checkedKeys.Add(key);
                     // docs/990 §3.3: a lifted vehicle's §50 hold (CldFacts) pins too, so a vehicle the kind does not keep still refuses
                     if (!pins[i] && CloudedCore.OwnablesLift && g is Sims3.Gameplay.Objects.Vehicles.Vehicle)
                     {
                         Lot owner = g.GetOwnerLot();
-                        pins[i] = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId)) != null;
+                        key = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId));
+                        pins[i] = key != null;
+                        if (pins[i]) checkedKeys.Add(key);
                     }
                     string k = CbKeepKind(g, lot, hhExempt, partners);
                     kind[i] = k != null;
@@ -337,6 +342,7 @@ namespace Ts3Fixes
                 }
             }
             finally { sCldLiftWb = sCldLiftSpawner = -1; }
+            if (!CloudedCore.KeepPinsCovered(lotPins, checkedKeys)) return null;
             bool[] keep = CloudedCore.KeepPlan(parent, kind, pins);
             if (keep == null) return null;
             sCbKeepKinds = string.Join("+", kinds.ToArray());
@@ -623,7 +629,7 @@ namespace Ts3Fixes
                     List<ObjectGuid> cloudIds = null;
                     if ((r == CloudedCore.kPinned || r == CloudedCore.kWeatherStoneLot) && hbUnit == 0 && CbKeepOn())   // §215: the stone lot tries its keep row
                     {
-                        cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet);
+                        cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet, f.Pins);
                         if (cloudIds != null)
                         {
                             f.PinnedObject = null; if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;

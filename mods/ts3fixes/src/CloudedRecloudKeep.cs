@@ -53,7 +53,7 @@ namespace Ts3Fixes
             kept = null; kinds = null;
             Household hh = Household.ActiveHousehold;
             bool wbKnown = sCbWbData >= 0 && !Sims3.SimIFace.Environment.HasEditInGameModeSwitch;
-            List<ObjectGuid> cloud = hh == null ? null : CbKeepCloud(lot, wbKnown, CwtSpawnerQuiet(false));
+            List<ObjectGuid> cloud = hh == null ? null : CbKeepCloud(lot, wbKnown, CwtSpawnerQuiet(false), null);
             string k = cloud == null ? null : sCbKeepKinds;
             if (!CloudedCore.RecloudKeepGate(RkOn(), RkNativeOn(), hh != null, hh == null || RkHouseholdLot(lot, hh), RkExemptSimOn(lot), k))
                 return "keep set refused (kinds " + (k ?? "-") + ", household / selected / unknown scope or switch)";

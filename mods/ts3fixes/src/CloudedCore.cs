@@ -813,6 +813,16 @@ namespace Ts3Fixes
             return kept < n ? keep : null;
         }
 
+        // docs/370 §224: KeepPlan sees only the pins checked object by object (hook pins, vehicle holds). The mark also pins by holds
+        // outside them (§70 special holds, §71.4 urn holds, a world type pin); a keep row clears the lot's pin, so a lot with such a
+        // key gets none. lotPins null = no mark walk (KeepPlan alone decides).
+        public static bool KeepPinsCovered(List<string> lotPins, List<string> checkedKeys)
+        {
+            if (lotPins == null) return true;
+            foreach (string k in lotPins) if (checkedKeys == null || !checkedKeys.Contains(k)) return false;
+            return true;
+        }
+
         // docs/1000 §4 id ledger of one born / re-clouded lot (docs/370 §219.1): role per id (W stream, S spawn, N native-only) and
         // aliases (a W id -> the live survivor). Built once per lot at the mark / page-in, flat dictionaries, nothing per frame. It
         // replaces the hidden counts (§33 HiddenNow, §193 CarriedHidden): an N row is subtracted only while its id is in the lot

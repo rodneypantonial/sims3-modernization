@@ -9793,3 +9793,13 @@ Store worlds come from `clouded-holders-store-1205.csv` (docs/375).
 - Selftests green on this head: recloud (162/162 mutants, 38 wiring), frozenpageout, cloudinggates (138/138, 16/16), cloudedspawngate, keepkinds, hbsail, cloudedalarmcarry; full selftest-all not run. Open: repro + queue (handoff items 2-4).
 
 Live repro (2026-12-12, not run yet): `CloudedSpawnGateCheck seed-keep` puts an AshPile on a fed vehicle-keep NPC home before its re-cloud; `verify-keep` wants oneshot 1 and damaged 0, `back-keep` the page-in without the AshPile. Repro `clouded-keepset-drop-sv`, queue `keepset-recloud-drop-1212.json` (fixed build and a control without the fix). The control runs `clouded-keepset-drop-sv-ctl` with inverted checks: it PASSes only when the defect shows (verify-keep FAIL, oneshot>=1, damaged=1).
+
+## 224. Keep row beside a hold the keep plan never checked (2026-12-12, `merge/integration-1212c`, from `feature/unpin-vehicles-1211`, NOT COMPILED, checks NOT RUN)
+
+- Gap [verified, code]: the mark's `CldFacts` pins a lot by hook pins, §50 vehicle holds, `CbSpecialHold` (§70: named warp, adventure key, tomb treasure roll), `BuMarkHold` (§71.4 urn) and, in a future world, `CwtPin`. `CbKeepCloud` read only the hook pins and the vehicle holds per object. When it returned a keep set, the caller cleared `PinnedObject`, so a lot with a kept rabbit hole, role giver, vehicle or stone lost its other hold and was born clouded with the held object out.
+- `CwtPin` is in the same gap: the mark sets `sCwtMarkFuture` around `CldFacts` only, so the pin reads null inside `CbKeepCloud`.
+- Fix: `CloudedCore.KeepPinsCovered(f.Pins, checkedKeys)` in `CbKeepCloud`: a lot pin key that no per-object check returned refuses the keep row. Both marks (`CbMark`, second pass) pass `f.Pins`. The live re-cloud (`RkPlan`) passes null: it runs only for lots the second pass already let through. No switch: it only keeps more lots loaded (vanilla).
+- Different from the source branch: no keep-kind exemption. Vehicles are checked per object here, so their hold keys count as checked only when the object was seen. Its vehicle code and the `IsKept` replay skip are not taken over.
+- Household: the guard only refuses to cloud; the `hhExempt` rules are unchanged.
+- Pre-mortem: (1) fewer keep rows on lots with such a hold, seen as a lower `born keep` count and a pin line with the hold's key; (2) an apartment shell lift in `CldFacts` can name another key than the unlifted check here (class outside the catalogue only): refused, conservative [inferred].
+- Selftest: cloudedcensus (cases + 2 mutants), identitykeep (wiring + 3 mutants).

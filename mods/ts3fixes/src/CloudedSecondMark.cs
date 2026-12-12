@@ -124,7 +124,7 @@ namespace Ts3Fixes
                     string keepKinds = null;
                     if (r == CloudedCore.kPinned && RkOn() && HbUnitAtMark(lot.LotId) == 0)
                     {
-                        List<ObjectGuid> cl = CbKeepCloud(lot, wbKnown, spawnerQuiet);
+                        List<ObjectGuid> cl = CbKeepCloud(lot, wbKnown, spawnerQuiet, f.Pins);
                         if (cl != null && CloudedCore.RecloudKeepKinds(sCbKeepKinds))
                         {
                             f.PinnedObject = null; if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;
