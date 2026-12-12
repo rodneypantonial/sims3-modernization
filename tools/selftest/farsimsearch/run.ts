@@ -29,4 +29,11 @@ has(src('FarSimShadow.cs'), 'if (FqOppTie(act, s)) return true;', 'a Sim named b
 has(src('FarSimT4.cs'), 'return Ft4HumanAgeOk(d) && FwOccultOk(d);', 'every take asks the occult rule');
 has(src('FarSimT4.cs'), 'if (sFt4AsPlaced != id && FrbAt(', 'farrebuildunseen does not move the footpath a search chose');
 has(src('FarSimWho.cs'), 'd.OccultManager != null, d.OccultManager != null ? (uint)d.OccultManager.CurrentOccultTypes : 0u, d.IsAlien', 'occult by EA\'s manager');
+// far-review-1212, far-search findings 1 and 2
+const who = src('FarSimWho.cs');
+has(who, 'catch (Exception) { PatchCounters()[kFwhoErrors]++; }', 'a failed refusal count has its own slot');
+assert.ok(!who.includes('FqErrors'), 'the refusal count does not touch the search\'s must-be-0 error slot');
+const errSlot = Number(/const int kFwhoErrors = (\d+)/.exec(who)![1]);
+assert.ok(errSlot >= 9291 && errSlot <= 9299, `refusal-count error slot ${errSlot} is free in the far-search reserve (9256-9265 search, 9266-9288 reasons, 9289-9290 page-in)`);
+has(q, 'if (foot && d.CreatedSim == null && sFt4.Has(id)) { if (had) sFt4Pos[id] = old; else sFt4Pos.Remove(id); }', 'a failed search wake does not leave the footpath as the record\'s place');
 console.log('farsimsearch: cores and hook lines ok');

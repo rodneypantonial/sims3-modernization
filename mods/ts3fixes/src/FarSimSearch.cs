@@ -89,8 +89,17 @@ namespace Ts3Fixes
             }
             public override void MakeLive(SimDescription d, int place, Vector3 at)
             {
-                if (place == FS.PFootpath) { sFt4Pos[d.SimDescriptionId] = at; sFt4AsPlaced = d.SimDescriptionId; }
-                try { Ft4Wake(d, -1); } finally { sFt4AsPlaced = 0; }
+                ulong id = d.SimDescriptionId;
+                Vector3 old;
+                bool had = sFt4Pos.TryGetValue(id, out old), foot = place == FS.PFootpath;
+                if (foot) { sFt4Pos[id] = at; sFt4AsPlaced = id; }
+                try { Ft4Wake(d, -1); }
+                finally
+                {
+                    sFt4AsPlaced = 0;
+                    // the rebuild failed: the record keeps its own place, not the footpath (far-review far-search 2)
+                    if (foot && d.CreatedSim == null && sFt4.Has(id)) { if (had) sFt4Pos[id] = old; else sFt4Pos.Remove(id); }
+                }
             }
         }
 
