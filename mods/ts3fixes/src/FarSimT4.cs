@@ -113,6 +113,23 @@ namespace Ts3Fixes
 
         static readonly Ft4Ops sFt4Ops = new Ft4Ops();
 
+        // log only: where the viewers were when a held Sim got its body back (the proof that the go-live was not seen)
+        static int sFt4GoLines;
+        static void Ft4GoLog(SimDescription d, int kind)
+        {
+            if (sFt4GoLines++ >= 200) return;
+            try
+            {
+                Sim s = d.CreatedSim;
+                Vector3 p = s.Position;
+                double cam = Math.Min(Ft4DistM(p, CameraController.GetPosition()), Ft4DistM(p, CameraController.GetTarget())), hh = 99999;
+                foreach (Sim h in Household.ActiveHousehold.AllActors) if (h != null && !h.HasBeenDestroyed) hh = Math.Min(hh, Ft4DistM(p, h.Position));
+                DiagLine("farsimt4: golive sim=" + d.FullName + " kind=" + kind + " onscreen=" + World.IsObjectOnScreen(s.ObjectId) + " cam=" + (int)cam + "m household=" + (int)hh + "m rfar=" + sFs.C.FarRadiusCm / 100 + "m");
+            }
+            catch (Exception e) { DiagLine("farsimt4: golive unread " + e.GetType().Name); }
+        }
+        static double Ft4DistM(Vector3 a, Vector3 b) { double dx = a.x - b.x, dz = a.z - b.z; return Math.Sqrt(dx * dx + dz * dz); }
+
         // Wake first, from any task (FS-8 level hook, Hook A, FS-14 story entries): rebuild before EA's code reads the Sim.
         static void Ft4Wake(SimDescription d, int kind)
         {
@@ -128,6 +145,7 @@ namespace Ts3Fixes
                     return;
                 }
                 int r = sFt4.Wake(d.SimDescriptionId, kind, sFt4Ops);
+                if (r == 1) Ft4GoLog(d, kind);
                 if (r == 2) { DsClaim(d, null); UdReinstateLater(d, d.LotHome); }   // the record is gone: the bounded reinstate makes the Sim at home
                 if (r == 2 || (r == 1 && sFt4Lines++ < kFt4LogCap))
                 {   // ts3native.log too: bp-tpgate-far 1208k could not tell which rule woke a far take (ring only)

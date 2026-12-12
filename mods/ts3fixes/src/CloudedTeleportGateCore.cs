@@ -50,6 +50,10 @@ namespace Ts3Fixes
             return farOn && npc && unseen && !sameLot && st == kClouded;
         }
 
+        // a queued trip to a Clouded lot waits for H1 (no page-in by the born scan) only while the far rule accepts the NPC and the
+        // interaction has not started: a started one is past H1
+        public static bool QueuedTake(bool farTakes, bool started) { return farTakes && !started; }
+
         // far-Sim scope (TgFarTake, TgTripStart, TgRouteStart): player = UdPlayer (household, selected or unknown scope; HouseholdToo
         // never lifts it: a far take is a fake); never the lot the Sim already stands on
         public static bool FarScope(bool farOn, bool player, bool sameLot) { return farOn && !player && !sameLot; }

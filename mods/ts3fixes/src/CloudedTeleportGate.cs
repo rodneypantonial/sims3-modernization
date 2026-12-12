@@ -222,6 +222,20 @@ namespace Ts3Fixes
             return TpGateCore.FarState(TgState(lot)) && TownieUnseen(a, null);
         }
 
+        // born scan (UnloadDesim.cs ClearArea): the trip that H2 left queued must not page the lot in before H1 takes the NPC
+        // (bp-fargate-open-tpgate 1212: pagein-for why=heading, then npc-refused via=run). H1 pages in itself when the take fails.
+        static bool TgTripQueued(Sim s, Lot lot)
+        {
+            try
+            {
+                if (!TgFarCandidate(s, lot)) return false;
+                InteractionInstance run = s.InteractionQueue.GetCurrentInteraction();   // null until the head interaction reaches H1
+                GameObject t = run == null ? null : run.Target as GameObject;
+                return TpGateCore.QueuedTake(TgFarRule(s) == UnloadDesimCore.kTakeOk, t != null && (t == lot || t.LotCurrent == lot));
+            }
+            catch (Exception) { return false; }
+        }
+
         // DoRoute catch-all (BlockedUse.cs BuRouteHook, after a successful plan, before the walk): a route to a point on a Clouded
         // lot whose interaction did not target the lot. true = taken, the walk does not run.
         static bool TgRouteStart(Sim s, Route r)

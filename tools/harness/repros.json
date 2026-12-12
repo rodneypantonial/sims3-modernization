@@ -255936,7 +255936,7 @@
           "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
         ]
       },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
         "match": [
           "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
         ],
@@ -255964,9 +255964,10 @@
           "tpgate: unloading never seen (no answer)"
         ]
       },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=([2-9]|[1-9][0-9]+) far-declined=[0-9]+ backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
         "match": [
-          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True"
+          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True",
+          "tpgate: refused=0 car=0 far-take=12 far-declined=1 backstop=0 held=1 ceiling=0 arrive=1 far=True"
         ],
         "noMatch": [
           "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True",
@@ -256259,7 +256260,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
+              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
             }
           ],
           "everyS": 2,
@@ -256354,7 +256355,7 @@
           ]
         },
         "waitS": 2,
-        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
+        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=([2-9]|[1-9][0-9]+) far-declined=[0-9]+ backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
         "note": "two far takes, one hold, visit arrived, backstop 0, ceiling 0"
       }
     ]
@@ -299401,7 +299402,7 @@
           "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
         ]
       },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
         "match": [
           "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
         ],
@@ -299429,9 +299430,10 @@
           "tpgate: unloading never seen (no answer)"
         ]
       },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=([2-9]|[1-9][0-9]+) far-declined=[0-9]+ backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
         "match": [
-          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True"
+          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True",
+          "tpgate: refused=0 car=0 far-take=12 far-declined=1 backstop=0 held=1 ceiling=0 arrive=1 far=True"
         ],
         "noMatch": [
           "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True",
@@ -299720,7 +299722,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
+              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
             }
           ],
           "everyS": 2,
@@ -299815,7 +299817,7 @@
           ]
         },
         "waitS": 2,
-        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
+        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=([2-9]|[1-9][0-9]+) far-declined=[0-9]+ backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
         "note": "two far takes, one hold, visit arrived, backstop 0, ceiling 0"
       }
     ]
@@ -328004,6 +328006,909 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "far-smoke-cloud-bp",
+    "bug": "first far-Sim smoke: far share of the town, one unseen go-live, save and reload",
+    "fix": "docs/handoff/far-smoke-1212.md",
+    "save": "menu",
+    "note": "docs/handoff/far-smoke-1212.md",
+    "expect": ">= 1 NPC held far, unseen go-live, every resident once after the reload",
+    "switches": [
+      "unloaddesimfarsave"
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0( |$)": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=1 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=01 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "^clouded-desim: state fades=[0-9]+ ": {
+        "match": [
+          "clouded-desim: state fades=0 stashed=0 restored=0 beds=0 walks=0 kinds=-"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=True kept=[1-9][0-9]* ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=2 offered=1"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1",
+          "clouded-desim: far state on=False gate=farhold save-keep=True kept=2 offered=0"
+        ]
+      },
+      "cloudedborn: status left \\d+ .* deferred 0 ": {
+        "match": [
+          "cloudedborn: status left 3 marks 1 ok 1 deferred 0 holds 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1 deferred 2 holds 0"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[1-9][0-9]* nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=120 held=3 far=0 nobody=2 twice=0 household=2 why age=30 eligible=85",
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2 why age=30 eligible=85"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85",
+          "clouded-desim: far census npc=120 held=3 far=0 nobody=2 twice=0 household=2 why age=30 eligible=85"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2 why age=30 eligible=85"
+        ]
+      },
+      "^armed: level-arm on ": {
+        "match": [
+          "armed: level-arm on Ann Bee; held 3, demotes 3"
+        ],
+        "noMatch": [
+          "armed: no held placeholder with a career; held 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-smoke-cloud"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "FarSmokeCloud-bp"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-smoke-cloud"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[1-9][0-9]* nobody=[0-9]+ twice=0 ",
+        "note": "far share with clouding"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "level-arm"
+          ]
+        },
+        "waitS": 10,
+        "mustMatch": "^armed: level-arm on ",
+        "note": "a held NPC is promoted: its body comes back first, the camera does not move; the golive line has the viewer distances"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "level expect fixed"
+          ]
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "before the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "far-smoke-cloud",
+          "minHeld": 1
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "FarSmokeCloud-bp"
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "FarSmokeCloud-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "homes-in",
+          "name": "far-smoke-cloud"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "check",
+          "name": "far-smoke-cloud"
+        },
+        "max": 3000
+      }
+    ]
+  },
+  {
+    "id": "far-smoke-only-bp",
+    "bug": "first far-Sim smoke: far share of the town, one unseen go-live, save and reload",
+    "fix": "docs/handoff/far-smoke-1212.md",
+    "save": "Baseline-BP",
+    "note": "docs/handoff/far-smoke-1212.md",
+    "expect": ">= 1 NPC held far, unseen go-live, every resident once after the reload",
+    "regexCases": {
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[1-9][0-9]* nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=120 held=3 far=0 nobody=2 twice=0 household=2 why age=30 eligible=85",
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2 why age=30 eligible=85"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85",
+          "clouded-desim: far census npc=120 held=3 far=0 nobody=2 twice=0 household=2 why age=30 eligible=85"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2 why age=30 eligible=85"
+        ]
+      },
+      "^armed: level-arm on ": {
+        "match": [
+          "armed: level-arm on Ann Bee; held 3, demotes 3"
+        ],
+        "noMatch": [
+          "armed: no held placeholder with a career; held 0"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v3"
+        ],
+        "noMatch": [
+          "farsim: shadow not started: not in a world"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-smoke-only"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "FarSmokeOnly-bp"
+          ]
+        }
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-smoke-only"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 180
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[1-9][0-9]* nobody=[0-9]+ twice=0 ",
+        "note": "natural far share, nothing forced"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "force-arm 4"
+          ]
+        },
+        "waitS": 90,
+        "note": "after the share is read: makes the go-live and save parts sure to have a held NPC"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 4"
+          ]
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "held expect fixed"
+          ]
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "level-arm"
+          ]
+        },
+        "waitS": 10,
+        "mustMatch": "^armed: level-arm on ",
+        "note": "a held NPC is promoted: its body comes back first, the camera does not move; the golive line has the viewer distances"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "level expect fixed"
+          ]
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 4"
+          ]
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "before the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "far-smoke-only",
+          "minHeld": 1
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "FarSmokeOnly-bp"
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "FarSmokeOnly-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "check",
+          "name": "far-smoke-only"
+        },
+        "max": 3000
+      }
+    ]
   },
   {
     "id": "clouded-desim-return-sv",

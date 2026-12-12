@@ -87,6 +87,14 @@ namespace Ts3Fixes
             return kTakeOk;
         }
 
+        // harness "farcensus": the first reason a Sim is not far without a body, in TakeRule's order. Seen splits into seen / near,
+        // and near into homeNear when the home itself is inside R_far + gap (such a resident can never be held there).
+        public static string CensusWhy(int excl, string exclName, bool ageOk, bool careerOk, bool seen, bool near, bool homeNear)
+        {
+            int r = TakeRule(true, false, excl, ageOk, careerOk, seen, near);
+            return r == kRefExcl ? exclName : r == kRefAgeCareer ? (ageOk ? "career" : "age") : r == kRefSeen ? (homeNear ? "homeNear" : seen ? "seen" : "near") : homeNear ? "homeNear" : "eligible";
+        }
+
         // a far hold stays only past R_far + gap of every viewer (gap: the same hysteresis as the T4 demote rule, FarSimT4Core.Eligible)
         public static bool HoldStays(int distCm, int farCm, int gapCm) { return distCm > farCm + gapCm; }
 

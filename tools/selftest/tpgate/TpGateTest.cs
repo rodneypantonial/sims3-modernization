@@ -37,6 +37,9 @@ static class TpGateTest
         Eq(false, TpGateCore.TripTake(true, true, true, true, TpGateCore.kClouded), "same lot");
         Eq(false, TpGateCore.TripTake(true, true, true, false, TpGateCore.kLoading), "loading: sliced rules");
         Eq(false, TpGateCore.TripTake(true, true, true, false, TpGateCore.kLoaded), "loaded: vanilla");
+        Eq(true, TpGateCore.QueuedTake(true, false), "queued trip the far arm takes: no page-in");
+        Eq(false, TpGateCore.QueuedTake(false, false), "far refuses: page in");
+        Eq(false, TpGateCore.QueuedTake(true, true), "started trip: page in");
         Eq(1f, TpGateCore.TravelMin(10f), "travel floor");
         Eq(5f, TpGateCore.TravelMin(300f), "travel 300 m");
         Eq(120f, TpGateCore.TravelMin(100000f), "travel cap");

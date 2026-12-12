@@ -176,6 +176,10 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.SaveResume(true, false, false, true, false), "resume: far"); Eq(true, UnloadDesimCore.SaveResume(true, false, false, false, true), "resume: home out");
         Eq(false, UnloadDesimCore.SaveResume(true, false, false, false, false), "resume: home in"); Eq(false, UnloadDesimCore.SaveResume(true, true, false, true, true), "resume: household");
         Eq(false, UnloadDesimCore.SaveResume(true, false, true, true, true), "resume: seen"); Eq(false, UnloadDesimCore.SaveResume(false, false, false, true, true), "resume: not our Sim");
+        Eq("tie", UnloadDesimCore.CensusWhy(4, "tie", false, true, true, true, true), "census: exclusion first"); Eq("age", UnloadDesimCore.CensusWhy(0, "none", false, false, true, true, true), "census: age");
+        Eq("career", UnloadDesimCore.CensusWhy(0, "none", true, false, true, true, true), "census: career"); Eq("homeNear", UnloadDesimCore.CensusWhy(0, "none", true, true, false, true, true), "census: home near");
+        Eq("seen", UnloadDesimCore.CensusWhy(0, "none", true, true, true, true, false), "census: seen"); Eq("near", UnloadDesimCore.CensusWhy(0, "none", true, true, false, true, false), "census: near");
+        Eq("homeNear", UnloadDesimCore.CensusWhy(0, "none", true, true, false, false, true), "census: out, home near"); Eq("eligible", UnloadDesimCore.CensusWhy(0, "none", true, true, false, false, false), "census: eligible");
         Eq(true, UnloadDesimCore.LaterReady(true, false, false), "later: ready"); Eq(false, UnloadDesimCore.LaterReady(false, false, false), "later: no native answer");
         Eq(false, UnloadDesimCore.LaterReady(true, true, false), "later: sliced page-in"); Eq(false, UnloadDesimCore.LaterReady(true, false, true), "later: checks pending");
 
