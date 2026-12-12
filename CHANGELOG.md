@@ -2,6 +2,53 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
+## v0.3.5 (unreleased, contributor release)
+
+A contributor release on top of v0.3.4. It adds the contributor fixes that have in-game proof (a check that shows the bug with the switch off and gone with it on, or a natural run where the fix fired); fixes without that proof ship off. The lot clouding code still ships off.
+
+### Download
+
+- `ts3native-v0.3.5.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native @VERSION@`.
+- `ts3native-ea169-v0.3.5.zip` (EA app 1.69.47): `ts3native.asi`, `ts3native.ini` and an EA `ts3fixes.package`; replace all three.
+- `ts3fixes.package`: replace the v0.3.4 file.
+- Same setup as before (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
+
+### New, on by default (by Dalexlol unless named)
+
+- **Pet idle re-arm (PR #1024, by IceFlovver).** A pet that fell back into its default idle after a load or a reset gets its breathe/idle loop back (`kPetIdleRearm`, `kPetIdleVersion`).
+- **Basement visitors (PR #1017).** NPC visitors are greeted on a basement level like on the ground floor; Sims in water are left to the game (`kBasementGreet`).
+- **Turning while walking (PR #895).** Sims no longer keep a leftover walk style that made them turn on the spot (`kTurnRealWalk`).
+- **NPC loop exit (PR #1028).** An NPC stuck in a loop interaction past the game's own timeout is let out (`kNpcLoopExit`). Household Sims are not touched.
+- **Fire and window routes (PRs #1019, #1025, #1021).** The game's repeated route planning to an unreachable window fire, sink or dishwasher is remembered for a short time, and forgotten when you build or buy on the lot (`kWindowReachMemo`, `kReachMemoDish`). Household Sims are not touched.
+- **Selection and build UI (PR #1034).** The selected Sim and the build UI keep their level after a build edit (`kHudSelectKeep`).
+- **Houseboat helm (PR #1037).** A houseboat captain who waits at the helm for ever is sent on after an hour when you cannot see the boat (`kHouseboatHelmEnd`).
+- **Gardening and fridges (PRs #1046, #1030).** A Sim whose route to a plant fails is no longer sent to the same plant over and over, and tends it by walking through movable objects when that is the only blocker (`kTendSkip`, `kTendClip`); a failed fridge route goes to the next fridge (`kFridgeSkip`). Your household Sims keep the game's behavior.
+- **Service Sims (PRs #1047, #1052).** Fade-out walks of service Sims check that the Sim is in the world; leaving service Sims and timer alarms no longer leave data behind.
+- **Upper bunk beds (PR #1059).** "Make Bed" on the upper bunk now walks to the bed and finishes instead of never starting. EA bug fix, for every Sim including your household (`kBunkMakeBed`, `kBunkMakeBedHousehold`).
+- **Buffs held by inventory items (PR #1057).** A buff that the game keeps paused while an inventory item is carried is released when the item is gone; this runs for NPCs. Your household is left to the game (`kInventoryBuffSweep`).
+- **Wishes (PR #1013).** Ten EA wish bugs fixed, each with an in-game check (off broken, on fixed): empty-liking wishes, trait roots, the nurturing tree, photo sales, the full-moon listener, the school gate, promise decay, the geyser rift wish, learn-skill zero checks and wish-list nodes. They repair wish state the game already gets wrong; household Sims get the repair, nothing is skipped, capped or faked (`kWishLikingEmpty`, `kWishTraitRootHh`, `kWishNurturingHh`, `kWishPhotoSaleHh`, `kWishFullMoonHh`, `kWishSchoolGateHh`, `kWishPromiseDecayHh`, `kWishGeyserRiftHh`, `kWishLearnSkillHh`, `kWishNoListHh`).
+- **Reach: cheer, scare, come and see, dance (PRs #997, #1003, #1004).** An NPC whose walk to a ring round a Sim is closed by objects (birthday cheer, scare), to come and see something, or to a stereo, jukebox, speaker, DJ booth or karaoke while dancing, now gets as close as the game allows after a short grace. Your household and selected Sim are never moved (`kReachMore`, `kReachProp`, `kReachPlay`).
+- **Doors (PR #1007).** An NPC walking to a door, arch or gate no longer stops dead for every Sim in the way. Your household keeps the game's own behaviour (`kDoorStop`).
+- **Social jigs (PR #1022).** An NPC whose route is blocked only by another pair's social jig walks through the jig after the grace. Your household is left to the game (`kSocialJigClip`).
+- **Door greetings (PR #1039).** The front-door greeting step also runs in the pre-planned route callback, so an NPC visitor is not left ungreeted at the door (`kPrePlanCallbackGreet`).
+- **Visible plans no longer wait on a finished route job (PR #1040).** With `jobyieldready`, a plan whose own route job is already done is collected at once instead of waiting for another Sim's job; only the collect tick moves, the route is the same (`kReadyOwnDone`, with a `ts3native` part).
+
+### Still off
+
+- The household variants of every new fix except `kBunkMakeBedHousehold`.
+- `kReachDoor` (door openings in the older reach fixes): not proven. The fire put-out reach (`kFireClip`) works exactly as in v0.3.4: the part of PR #1003 that moved it onto the shared reach step is not in this release.
+- `kReachMemoFire`, `kReachMemoFireHh` (PR #1021, fire put-out memo): its in-game proof ran an earlier build.
+- `kWishDateRootHh` and `kWishPetGateHh`: they rewrite saved wish state of household Sims at load; no save test yet. Seven wish fixes with no in-game result yet: `kWishFortuneBranch`, `kWishFightWinner`, `kWishCanineLittle`, `kWishFashionAdvice`, `kWishGolfRange`, `kWishLifetimeLoad`, `kWishMealSubject`.
+- `kDoorSeatOpen`, `kFrontRoomOnce` (no real case found); `posturecastguard`, `petreactionclips`, `houseboatwait`, `stalelevel`, `levelpin` (no proof yet); the log-only switches `petidletrace`, `npcstallendlog`, `houseboatwaitlog`.
+
+### Known issues
+
+- Everything listed under v0.3.4's known issues still applies.
+
+### Thanks
+
+- Thank you, Dalexlol (alexvixell35-stack), for almost every fix in this release, and IceFlovver for the pet idle fix.
+
 ## v0.3.4 (2026-12-11, contributor release)
 
 A contributor release on top of v0.3.3. It adds the contributor fixes that have in-game proof (a check that shows the bug with the switch off and gone with it on, or a natural run where the fix fired), and they ship on. A second group has an in-game check or an offline test of its decision logic (a self-test that catches changes to the rule) and ships on too. Contributor fixes with neither are not in this release. The lot clouding work is in the code but every part of it stays off (`[Clouded] Born=0`, all `kClouded*` tunables false). There is no new overall speed number in this release: no new timing run was made for it, so the v0.3.1 table in the README stands.
