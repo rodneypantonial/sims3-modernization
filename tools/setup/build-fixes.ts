@@ -1136,6 +1136,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStandWaitLogLines value="300" />
     <kStandWaitLocked value="True" />
     <kStandWaitLockedHousehold value="True" />
+    <kDoorStopStep value="False" />
+    <kDoorStopStepHousehold value="False" />
+    <kBadSpotStep value="False" />
+    <kBadSpotStepHousehold value="False" />
+    <kBadSpotStepSites value="radial social phone idle" />
     <kStandWaitLockedCycles value="2" />
     <kShareLanes value="True" />
     <kShareLanesHousehold value="False" />

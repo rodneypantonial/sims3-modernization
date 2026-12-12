@@ -225290,6 +225290,1591 @@
     ]
   },
   {
+    "id": "doorstopstep-force",
+    "bug": "A player log (2026-12-11, v0.3.4): a household Sim's walk stopped on the door spot itself, 16.9 m short of its goal, and he took a phone call standing there; every plan through that door failed FailedBecauseDestinationPortalLocked until the player's Go Here moved him (docs/2009). A cell phone's RouteToPhone is `return true`: nothing in the game moves a caller out of a doorway.",
+    "fix": "ts3fixes DoorStopStep.cs (rules DoorStopStepCore.cs): doorstopstep (+ doorstopstephh for household and selected Sims), default off, read at load: a walk that answered false inside a door's portal short of its goal marks the Sim; at PhoneCell.RouteToPhone or its next LoopIdle it walks to the nearest free spot just beyond the lane's ends (docs/2009).",
+    "save": "any world with a vacant empty lot (the household is made by the repro)",
+    "switches": [
+      "doorstopstep",
+      "doorstopstephh"
+    ],
+    "note": "UNVERIFIED (2026-12-12, written from code, not yet run). Stage: an inner door between two rooms (the same layout as laneplanclip-force on the fork); Ben's Go Here through it as the player's order, cancelled by a polling task (TEST-ONLY aid, DoorStopStepCheck cut) the moment he is inside the portal; then a player-directed CallChat on his cell phone. Off arm: doorstopstep set off after load (compare mode): 'would step' and Ben calls in the portal. On arm: he steps out of the portal first. HOLLOW, not FAIL, when the cancel lets him finish the door (where: not marked).",
+    "expect": "off: 'doorstopstep: off: would step off: Ben Doorstop (household, CallChat ...) in the portal of ...', would >= 1, Ben in the portal. on: 'doorstopstep: stepped off (the player's order runs after it): Ben Doorstop ...', stepped at a phone use >= 1 (household >= 1, player's orders >= 1), Ben out of the portal; errors 0.",
+    "regexCases": {},
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "doorstopstep": false,
+          "doorstopstephh": false
+        }
+      }
+    ],
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Doorstop",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ana",
+              "last": "Doorstop",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Neat"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Doorstop",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Loner"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "timeoutS": 120,
+        "note": "Edit Town: two young adults (Ben walks and calls; Ana is his callee if nobody else may be called)"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Doorstop"
+        },
+        "waitS": 30,
+        "timeoutS": 120,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nothing but the orders moves the household"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "household": "Doorstop",
+          "set": 20000
+        },
+        "waitS": 1,
+        "note": "funds for the walls and two doors"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E E E",
+            "E E E",
+            "w D w",
+            "E E E",
+            "E E E",
+            "E X E"
+          ],
+          "house": true,
+          "margin": 0,
+          "margin_top": 0,
+          "roof": false,
+          "lights": 0,
+          "sim_timeout_s": 120
+        },
+        "waitS": 3,
+        "timeoutS": 600,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 400
+        },
+        "note": "back room (tiles z0-z1) | one real door (map D) between tiles 1,1 and 1,2 | hall z3-z5, house door on the +z wall. The waiter stands on tile 1,4: the map door is the nearest door"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "Build and Buy paused the clock"
+      },
+      {
+        "cmd": "lot_layout",
+        "args": {
+          "query": "door"
+        },
+        "max": 400,
+        "note": "setup gate: two doors on the lot",
+        "until": {
+          "cmd": "lot_layout",
+          "args": {
+            "query": "door"
+          },
+          "all": [
+            {
+              "path": "objects.1.position.y",
+              "atLeast": -10000
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "on at load yes",
+        "note": "load: the switch was on at load (the PhoneCell.RouteToPhone swap made)"
+      },
+      {
+        "cmd": "patches",
+        "setup": true,
+        "args": {
+          "doorstopstep": false,
+          "doorstopstephh": true,
+          "laneidlenudge": false,
+          "laneidlenudgehh": false,
+          "laneplanclip": false,
+          "laneplancliphh": false,
+          "routefaillog": true
+        },
+        "waitS": 1,
+        "note": "off: switches (the package loaded doorstopstep on: compare mode when set off)"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Doorstop"
+        },
+        "waitS": 1,
+        "note": "reset: Ben idle"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "doorstopstep-off"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ben Doorstop",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ben is not on his tile",
+        "note": "off: Ben on the tile just south of the inner door (the map's D wall line); the front door (X) is two tiles further"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "stage:Ben Doorstop"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "stage: Ben Doorstop at .* before ",
+        "setup": true,
+        "hollow": "no door between two rooms with room on both sides",
+        "note": "off: the inner door; Ben set before its near lane end, his goal past the far end"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "cut"
+          ]
+        },
+        "max": 1500,
+        "waitS": 15,
+        "mustMatch": "cut: GoHere queued",
+        "note": "off: Go Here past the door as the player's order, the player's cancel once Ben is inside the portal"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "where:Ben Doorstop"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "in the portal of .*marked True",
+        "setup": true,
+        "hollow": "the cancel did not stop Ben inside the portal (he finished the door first or was never in it): the stage, not the fix",
+        "note": "off: Ben stopped in the portal and was marked (the walk end the fix reads)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "call"
+          ]
+        },
+        "max": 1500,
+        "waitS": 30,
+        "mustMatch": "call: CallChat queued",
+        "setup": true,
+        "hollow": "EA refused every CallChat for Ben (relationship, hour or phone)",
+        "note": "off: a cell phone call queued for Ben where he stands (player-directed CallChat)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "off: would step [1-9]",
+        "note": "off: the counters"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "where:Ben Doorstop"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "in the portal of",
+        "note": "off: where Ben took the call"
+      },
+      {
+        "cmd": "patches",
+        "setup": true,
+        "args": {
+          "doorstopstep": true,
+          "doorstopstephh": true,
+          "laneidlenudge": false,
+          "laneidlenudgehh": false,
+          "laneplanclip": false,
+          "laneplancliphh": false,
+          "routefaillog": true
+        },
+        "waitS": 1,
+        "note": "on: switches (the package loaded doorstopstep on: compare mode when set off)"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Doorstop"
+        },
+        "waitS": 1,
+        "note": "reset: Ben idle"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "doorstopstep-on"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ben Doorstop",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ben is not on his tile",
+        "note": "on: Ben on the tile just south of the inner door (the map's D wall line); the front door (X) is two tiles further"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "stage:Ben Doorstop"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "stage: Ben Doorstop at .* before ",
+        "setup": true,
+        "hollow": "no door between two rooms with room on both sides",
+        "note": "on: the inner door; Ben set before its near lane end, his goal past the far end"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "cut"
+          ]
+        },
+        "max": 1500,
+        "waitS": 15,
+        "mustMatch": "cut: GoHere queued",
+        "note": "on: Go Here past the door as the player's order, the player's cancel once Ben is inside the portal"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "where:Ben Doorstop"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "in the portal of .*marked True",
+        "setup": true,
+        "hollow": "the cancel did not stop Ben inside the portal (he finished the door first or was never in it): the stage, not the fix",
+        "note": "on: Ben stopped in the portal and was marked (the walk end the fix reads)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "call"
+          ]
+        },
+        "max": 1500,
+        "waitS": 30,
+        "mustMatch": "call: CallChat queued",
+        "setup": true,
+        "hollow": "EA refused every CallChat for Ben (relationship, hour or phone)",
+        "note": "on: a cell phone call queued for Ben where he stands (player-directed CallChat)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "stepped at a phone use [1-9]\\d* .*\\(household [1-9]\\d*, player's orders [1-9]",
+        "note": "on: the counters"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "where:Ben Doorstop"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "not in a door's portal",
+        "note": "on: where Ben took the call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "errors 0",
+        "note": "end: doorstopstep errors 0"
+      }
+    ]
+  },
+  {
+    "id": "badspotstep-force",
+    "bug": "Soak logs 2026-12-10..12 (177 runs, 802 lane-holder episodes): Sims hold door lane ends in in-place uses EA places where they stand or on a ring that ignores portals: MopPuddle 99, no interaction 90, SocialInteractionB 80, SocialInteractionA 52, ReactionInteraction 14, ComeAndSee 11, phone 8 (docs/2003 §1). The native Route.IsOkToIdleAtCurrentLocation reads no lane; RadialRangeDestination has no exclusion.",
+    "fix": "ts3fixes BadSpotStep.cs (rules BadSpotStepCore.cs): badspotstep (+ badspotstephh), default off, read at load, sites kBadSpotStepSites (radial social phone idle): a ring walk planned onto a door lane or stair end gets the nearest free ring spot; a social's partner, a cell phone caller and an idle Sim with no interaction on one step off first (doorstopstep's short walk) (docs/2003).",
+    "save": "any world with a vacant empty lot (the household is made by the repro)",
+    "switches": [
+      "badspotstep",
+      "badspotstephh"
+    ],
+    "note": "UNVERIFIED (2026-12-12, written from code; first run 12-12 VOID: the place aid set Ben on the door's own spot, where EA's Phone.Call.MoveToSafePositionBeforeCall wanders him itself, and the off half checked his position). Stage: the laneplanclip-force layout (an inner door between two rooms); Ben set 0.2 m beyond the lane end away from the door's spot (beside the door, not in its frame); second run 12-12 VOID at the off idle case: the rule took the placed Ben as 'not standing' (now on feet = standing or socializing; did: keeps every outcome since place; where checks on feet after 3 s) (TEST-ONLY aid BadSpotStepCheck place), one site at a time (sites aid): idle with no interaction, a player-directed CallChat, Ana's player-ordered Chat with Ben (Ben is the partner), then Ana on the lane end mops a puddle placed there (her 1 m ring walk). Each case reads Ben's own outcome (did:): off half (badspotstep set off after load) 'off: would step off ... at <site>'; on half 'stepped off ... at <site>' and, for the idle case, Ben off the bad spot. Positions are checked before each use (setup), not after it in the off half: EA's own phone and social code may move him there. The ring step is natural: HOLLOW for that site when EA's ring end misses the lane.",
+    "expect": "off: would >= 1, Ben 'on a bad spot (door ...)' after idle / call / social. on: stepped at a social >= 1, at a phone use >= 1, at an idle >= 1 (household >= 1, player's orders >= 1 for the call), Ben 'not on a bad spot' each time; ring end moved or kept counted when Ana's ring end lands in the portal; errors 0.",
+    "regexCases": {},
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "badspotstep": false,
+          "badspotstephh": false
+        }
+      }
+    ],
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Badspot",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ana",
+              "last": "Badspot",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Neat"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Badspot",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Loner"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "timeoutS": 120,
+        "note": "Edit Town: two young adults (Ben stands in the doorway; Ana starts the social, mops, and is the callee if nobody else may be called)"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Badspot"
+        },
+        "waitS": 30,
+        "timeoutS": 120,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nothing but the orders moves the household"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "household": "Badspot",
+          "set": 20000
+        },
+        "waitS": 1,
+        "note": "funds for the walls and two doors"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E E E",
+            "E E E",
+            "w D w",
+            "E E E",
+            "E E E",
+            "E X E"
+          ],
+          "house": true,
+          "margin": 0,
+          "margin_top": 0,
+          "roof": false,
+          "lights": 0,
+          "sim_timeout_s": 120
+        },
+        "waitS": 3,
+        "timeoutS": 600,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 400
+        },
+        "note": "back room (tiles z0-z1) | one real door (map D) between tiles 1,1 and 1,2 | hall z3-z5, house door on the +z wall. The waiter stands on tile 1,4: the map door is the nearest door"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "Build and Buy paused the clock"
+      },
+      {
+        "cmd": "lot_layout",
+        "args": {
+          "query": "door"
+        },
+        "max": 400,
+        "note": "setup gate: two doors on the lot",
+        "until": {
+          "cmd": "lot_layout",
+          "args": {
+            "query": "door"
+          },
+          "all": [
+            {
+              "path": "objects.1.position.y",
+              "atLeast": -10000
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "on at load yes",
+        "note": "load: the switch was on at load (the PhoneCell.RouteToPhone swap made)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "on at load yes, sites radial social phone idle",
+        "note": "load: on at load, every site"
+      },
+      {
+        "cmd": "patches",
+        "setup": true,
+        "args": {
+          "badspotstep": false,
+          "badspotstephh": true,
+          "doorstopstep": false,
+          "doorstopstephh": false,
+          "laneidlenudge": false,
+          "laneidlenudgehh": false,
+          "laneplanclip": false,
+          "laneplancliphh": false,
+          "routefaillog": true
+        },
+        "waitS": 1,
+        "note": "off: switches (the package loaded badspotstep on: compare mode when set off)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "badspotstep-off"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:idle"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 8",
+        "setup": true,
+        "note": "off: idle site only"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Badspot"
+        },
+        "waitS": 1,
+        "note": "off idle: reset"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ben Badspot",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ben Badspot is not on the tile",
+        "note": "off idle: by the inner door"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "place:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 3,
+        "mustMatch": "place: .* bad spot door",
+        "setup": true,
+        "hollow": "no inner door between two rooms, or the lane end is not a bad spot (BssBad)",
+        "note": "off idle: Ben Badspot set on the door's near lane end (a Sim standing in the doorway)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "where:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 20,
+        "mustMatch": "on feet yes",
+        "setup": true,
+        "hollow": "Ben not on his feet 3 s after place (posture in the line)",
+        "note": "off idle: Ben settled on his feet 3 s after place (standing or socializing, the rule's own test; place's line is the bad-spot check: the idle site may act at once)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: off: would step off: Ben Badspot [^|]* at idle",
+        "note": "off idle: Ben Badspot's outcome at the idle site"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:phone"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 4",
+        "setup": true,
+        "note": "off: phone site only"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Badspot"
+        },
+        "waitS": 1,
+        "note": "off phone: reset"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ben Badspot",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ben Badspot is not on the tile",
+        "note": "off phone: by the inner door"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "place:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 3,
+        "mustMatch": "place: .* bad spot door",
+        "setup": true,
+        "hollow": "no inner door between two rooms, or the lane end is not a bad spot (BssBad)",
+        "note": "off phone: Ben Badspot set on the door's near lane end (a Sim standing in the doorway)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "where:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "on a bad spot \\(.*on feet yes",
+        "setup": true,
+        "hollow": "Ben not on the lane end after place",
+        "note": "off phone: Ben on the lane end and on his feet before the call is queued"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "call:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 30,
+        "mustMatch": "call: CallChat queued",
+        "setup": true,
+        "hollow": "EA refused every CallChat for Ben (relationship, hour or phone)",
+        "note": "off phone: a player-directed CallChat on Ben's cell phone where he stands"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: off: would step off: Ben Badspot [^|]* at phone",
+        "note": "off phone: Ben Badspot's outcome at the phone site"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:social"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 2",
+        "setup": true,
+        "note": "off: social site only"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ana Badspot"
+        },
+        "waitS": 1,
+        "note": "off social: Ana idle"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Badspot"
+        },
+        "waitS": 1,
+        "note": "off social: reset"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ben Badspot",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ben Badspot is not on the tile",
+        "note": "off social: by the inner door"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "place:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 3,
+        "mustMatch": "place: .* bad spot door",
+        "setup": true,
+        "hollow": "no inner door between two rooms, or the lane end is not a bad spot (BssBad)",
+        "note": "off social: Ben Badspot set on the door's near lane end (a Sim standing in the doorway)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "where:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "on a bad spot \\(.*on feet yes",
+        "setup": true,
+        "hollow": "Ben not on the lane end after place",
+        "note": "off social: Ben on the lane end and on his feet before the Chat is queued"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "social:Ana Badspot|Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 30,
+        "mustMatch": "social: Chat .* queued",
+        "setup": true,
+        "hollow": "EA refused the Chat",
+        "note": "off social: Ana's Chat with Ben as the player's order; Ben, beside the door, is the partner"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: off: would step off: Ben Badspot [^|]* at social",
+        "note": "off social: Ben Badspot's outcome at the social site"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:radial"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 1",
+        "setup": true,
+        "note": "off: radial site only"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Badspot"
+        },
+        "waitS": 1,
+        "note": "off radial: Ben idle"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ana Badspot"
+        },
+        "waitS": 1,
+        "note": "off radial: reset"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ana Badspot",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ana Badspot is not on the tile",
+        "note": "off radial: by the inner door"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "place:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 3,
+        "mustMatch": "place: .* bad spot door",
+        "setup": true,
+        "hollow": "no inner door between two rooms, or the lane end is not a bad spot (BssBad)",
+        "note": "off radial: Ana Badspot set on the door's near lane end (a Sim standing in the doorway)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "mop:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 30,
+        "mustMatch": "mop: puddle at .*\\(1 m out from the lane end\\), MopPuddle queued",
+        "setup": true,
+        "note": "off radial: a puddle on that spot and Ana's autonomous MopPuddle (a 1 m ring walk round a puddle 1 m out along the lane, in that room: the ring passes through Ana's lane end)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: [^;]*(ring end|would move the ring end)",
+        "setup": true,
+        "hollow": "MopPuddle never planned a ring walk for Ana",
+        "note": "off radial: MopPuddle walked (any ring outcome for Ana)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: off: would move the ring end: Ana Badspot",
+        "setup": true,
+        "hollow": "EA's ring end missed the lane end (did: ring end fine): the radial case not staged",
+        "note": "off radial: EA's ring end on the lane end Ana stands on, counted as would"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "unmop:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 2,
+        "mustMatch": "unmop: puddle removed",
+        "setup": true,
+        "note": "off radial: stage cleared (Ana's mop cancelled, the puddle removed, Ana set 3.5 m away across the door): the next case's Sim has nobody beside him"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "off: would [1-9]",
+        "note": "off: the counters"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:all"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 15",
+        "note": "off: every site again"
+      },
+      {
+        "cmd": "patches",
+        "setup": true,
+        "args": {
+          "badspotstep": true,
+          "badspotstephh": true,
+          "doorstopstep": false,
+          "doorstopstephh": false,
+          "laneidlenudge": false,
+          "laneidlenudgehh": false,
+          "laneplanclip": false,
+          "laneplancliphh": false,
+          "routefaillog": true
+        },
+        "waitS": 1,
+        "note": "on: switches (the package loaded badspotstep on: compare mode when set off)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "badspotstep-on"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:idle"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 8",
+        "setup": true,
+        "note": "on: idle site only"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Badspot"
+        },
+        "waitS": 1,
+        "note": "on idle: reset"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ben Badspot",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ben Badspot is not on the tile",
+        "note": "on idle: by the inner door"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "place:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 3,
+        "mustMatch": "place: .* bad spot door",
+        "setup": true,
+        "hollow": "no inner door between two rooms, or the lane end is not a bad spot (BssBad)",
+        "note": "on idle: Ben Badspot set on the door's near lane end (a Sim standing in the doorway)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "where:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 20,
+        "mustMatch": "on feet yes",
+        "setup": true,
+        "hollow": "Ben not on his feet 3 s after place (posture in the line)",
+        "note": "on idle: Ben settled on his feet 3 s after place (standing or socializing, the rule's own test; place's line is the bad-spot check: the idle site may act at once)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: stepped off[^|]*: Ben Badspot [^|]* at idle",
+        "note": "on idle: Ben Badspot's outcome at the idle site"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "where:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "not on a bad spot",
+        "note": "on idle: Ben after the step"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:phone"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 4",
+        "setup": true,
+        "note": "on: phone site only"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Badspot"
+        },
+        "waitS": 1,
+        "note": "on phone: reset"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ben Badspot",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ben Badspot is not on the tile",
+        "note": "on phone: by the inner door"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "place:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 3,
+        "mustMatch": "place: .* bad spot door",
+        "setup": true,
+        "hollow": "no inner door between two rooms, or the lane end is not a bad spot (BssBad)",
+        "note": "on phone: Ben Badspot set on the door's near lane end (a Sim standing in the doorway)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "where:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "on a bad spot \\(.*on feet yes",
+        "setup": true,
+        "hollow": "Ben not on the lane end after place",
+        "note": "on phone: Ben on the lane end and on his feet before the call is queued"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "call:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 30,
+        "mustMatch": "call: CallChat queued",
+        "setup": true,
+        "hollow": "EA refused every CallChat for Ben (relationship, hour or phone)",
+        "note": "on phone: a player-directed CallChat on Ben's cell phone where he stands"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: stepped off[^|]*: Ben Badspot [^|]* at phone",
+        "note": "on phone: Ben Badspot's outcome at the phone site"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:social"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 2",
+        "setup": true,
+        "note": "on: social site only"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ana Badspot"
+        },
+        "waitS": 1,
+        "note": "on social: Ana idle"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Badspot"
+        },
+        "waitS": 1,
+        "note": "on social: reset"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ben Badspot",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ben Badspot is not on the tile",
+        "note": "on social: by the inner door"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "place:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 3,
+        "mustMatch": "place: .* bad spot door",
+        "setup": true,
+        "hollow": "no inner door between two rooms, or the lane end is not a bad spot (BssBad)",
+        "note": "on social: Ben Badspot set on the door's near lane end (a Sim standing in the doorway)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "where:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "on a bad spot \\(.*on feet yes",
+        "setup": true,
+        "hollow": "Ben not on the lane end after place",
+        "note": "on social: Ben on the lane end and on his feet before the Chat is queued"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "social:Ana Badspot|Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 30,
+        "mustMatch": "social: Chat .* queued",
+        "setup": true,
+        "hollow": "EA refused the Chat",
+        "note": "on social: Ana's Chat with Ben as the player's order; Ben, beside the door, is the partner"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ben Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: stepped off[^|]*: Ben Badspot [^|]* at social",
+        "note": "on social: Ben Badspot's outcome at the social site"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:radial"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 1",
+        "setup": true,
+        "note": "on: radial site only"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ben Badspot"
+        },
+        "waitS": 1,
+        "note": "on radial: Ben idle"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ana Badspot"
+        },
+        "waitS": 1,
+        "note": "on radial: reset"
+      },
+      {
+        "cmd": "place_sim",
+        "setup": true,
+        "args": {
+          "sim": "Ana Badspot",
+          "layout_tile": [
+            1,
+            2
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "mustMatch": "\"off_by_m\":0(\\.\\d+)?[,}]",
+        "hollow": "Ana Badspot is not on the tile",
+        "note": "on radial: by the inner door"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "place:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 3,
+        "mustMatch": "place: .* bad spot door",
+        "setup": true,
+        "hollow": "no inner door between two rooms, or the lane end is not a bad spot (BssBad)",
+        "note": "on radial: Ana Badspot set on the door's near lane end (a Sim standing in the doorway)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "mop:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 30,
+        "mustMatch": "mop: puddle at .*\\(1 m out from the lane end\\), MopPuddle queued",
+        "setup": true,
+        "note": "on radial: a puddle on that spot and Ana's autonomous MopPuddle (a 1 m ring walk round a puddle 1 m out along the lane, in that room: the ring passes through Ana's lane end)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: [^;]*(ring end|would move the ring end)",
+        "setup": true,
+        "hollow": "MopPuddle never planned a ring walk for Ana",
+        "note": "on radial: MopPuddle walked (any ring outcome for Ana)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "did:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 0,
+        "mustMatch": "did: ring end moved: Ana Badspot",
+        "setup": true,
+        "hollow": "EA's ring end missed the lane end (did: ring end fine): the radial case not staged",
+        "note": "on radial: EA's ring end on the lane end Ana stands on, moved to a free ring spot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "unmop:Ana Badspot"
+          ]
+        },
+        "max": 1500,
+        "waitS": 2,
+        "mustMatch": "unmop: puddle removed",
+        "setup": true,
+        "note": "on radial: stage cleared (Ana's mop cancelled, the puddle removed, Ana set 3.5 m away across the door): the next case's Sim has nobody beside him"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "errors 0",
+        "note": "on: the counters"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "sites:all"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "mustMatch": "sites: mask 15",
+        "note": "on: every site again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "stepped at a social [1-9]\\d*, at a phone use [1-9]\\d*, at an idle [1-9]",
+        "note": "on: stepped at a social, a phone use and an idle (ring end moved is natural: EA's ring end may miss the lane)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BadSpotStepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "mustMatch": "errors 0",
+        "note": "end: errors 0"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
