@@ -1,5 +1,5 @@
 // [EaCrashFixes] DeviceListLock (default 1): one lock around EA's device-listener list (docs/handoff/stale-device-listener-1213.md,
-// docs/51 §847, counters v237 dl*). Included by ts3native.cpp after cullrace.cpp.
+// docs/51 §847). Included by ts3native.cpp after cullrace.cpp.
 //
 // EA bug [verified disassembly, Steam 1.67]: add 0x610500 and remove 0x610550 (both thiscall, ret 4) change the list at device
 // wrapper +0xE4 (next) / +0xE8 (prev) without a lock; SimBuilders are added on the sim thread and removed on main. A lost node is
@@ -12,6 +12,21 @@
 // during them is not proven free of deadlocks, and a copy of the list could call a listener that was freed meanwhile.
 // Renderer bookkeeping only: no Sim state, household rules do not apply.
 
+// Mutants, run with: node tools/harness/run-mutants.ts native/ts3native/devlist.cpp --check "<build and run devlist-test.h alone>"
+// mutant: ["no lock", "if (!TryEnterCriticalSection(&g_dlLock)) {", "if (false) {"]
+// mutant: ["no check at add", "repaired = DlCheck(", "repaired = !add && DlCheck("]
+// mutant: ["no check at remove", "repaired = DlCheck(", "repaired = add && DlCheck("]
+// mutant: ["prev damage missed", "if (p[1] != (DWORD)(uintptr_t)last) ok = false;", ""]
+// mutant: ["leaving node rescued", "tail - 1 != leaving && ", ""]
+// mutant: ["reused tail rescued", "tail[0] == (DWORD)(uintptr_t)head &&", ""]
+// mutant: ["unmapped tail read", "Readable(tail - 1, 12) && ", ""]
+// mutant: ["tail without vtable rescued", "Readable((const void*)(uintptr_t)tail[-1], 4)", "true"]
+// mutant: ["prev not rebuilt", " p[1] = (DWORD)(uintptr_t)last;", ";"]
+// mutant: ["tail not rebuilt", "head[1] = (DWORD)(uintptr_t)last;", ""]
+// mutant: ["armed on 1.69", "if (!verified)", "if (false)"]
+// mutant: ["every repair logged", "InterlockedIncrement(&k.repairs) == 1", "InterlockedIncrement(&k.repairs) >= 1"]
+// mutant: ["totals line at every call", "(at && now - at < 60000) ||", ""]
+
 static const DWORD DL_ADD = TS3A(0x00610500), DL_REMOVE = TS3A(0x00610550);
 // The one place to switch the hook on for EA 1.69 (second value): only after both functions are compared with a decrypted 1.69 image.
 static volatile bool g_dlVerified = TS3A_PICK(true, false, true);
@@ -22,6 +37,9 @@ typedef DWORD(__fastcall* DlFn)(u8* device, void* edx, DWORD* node);
 static DlFn g_dlAddOrig, g_dlRemoveOrig;
 static CRITICAL_SECTION g_dlLock;  // set up by ApplyDevList before the hooks go live
 static DWORD g_dlAddTid, g_dlRemoveTid;  // last add / remove, under the lock
+struct DlTotals { volatile LONG adds, addsSim, removes, removesSim, waits, repairs, rescued; };
+static DlTotals g_dl;  // for the "devlist:" log lines and the selftest
+static volatile LONG g_dlLogAt;
 
 struct DlBad { LONG forward; DWORD tail, last, addTid, removeTid; bool rescued; };
 
@@ -42,7 +60,7 @@ static bool DlCheck(u8* device, const DWORD* leaving, DlBad* bad) {
     if (ok && head[1] == (DWORD)(uintptr_t)last) return false;
     *bad = {n, head[1], (DWORD)(uintptr_t)last, g_dlAddTid, g_dlRemoveTid, false};
     DWORD* const tail = (DWORD*)(uintptr_t)head[1];
-    if (!tailSeen && tail != head && Readable(tail - 1, 12) && tail - 1 != leaving && tail[0] == (DWORD)(uintptr_t)head && tail[-1] &&
+    if (!tailSeen && tail != head && Readable(tail - 1, 12) && tail - 1 != leaving && tail[0] == (DWORD)(uintptr_t)head &&
         Readable((const void*)(uintptr_t)tail[-1], 4)) {
         last[0] = (DWORD)(uintptr_t)tail;
         bad->rescued = true;
@@ -53,14 +71,22 @@ static bool DlCheck(u8* device, const DWORD* leaving, DlBad* bad) {
     return true;
 }
 
+// At most one line a minute, written by the add / remove that finds the minute over (the first one writes at once).
+static void DlSummary() {
+    const LONG at = g_dlLogAt, now = (LONG)(GetTickCount() | 1);  // 0 = no line yet
+    if ((at && now - at < 60000) || InterlockedCompareExchange(&g_dlLogAt, now, at) != at) return;
+    Log("devlist: adds %ld (sim %ld), removes %ld (sim %ld), waits %ld, repairs %ld, rescued %ld", g_dl.adds, g_dl.addsSim, g_dl.removes, g_dl.removesSim,
+        g_dl.waits, g_dl.repairs, g_dl.rescued);
+}
+
 static DWORD DlRun(u8* device, void* edx, DWORD* node, bool add) {
-    Ts3nCounters& k = ts3native_counters;
+    DlTotals& k = g_dl;
     const DWORD self = GetCurrentThreadId();
-    DlBad bad;
+    DlBad bad = {};
     bool repaired = false;
     DWORD rv = 0;
     if (!TryEnterCriticalSection(&g_dlLock)) {
-        InterlockedIncrement(&k.dlWaits);
+        InterlockedIncrement(&k.waits);
         EnterCriticalSection(&g_dlLock);
     }
     __try {
@@ -70,30 +96,21 @@ static DWORD DlRun(u8* device, void* edx, DWORD* node, bool add) {
     } __finally {
         LeaveCriticalSection(&g_dlLock);
     }
-    InterlockedIncrement(add ? &k.dlAdds : &k.dlRemoves);
-    if (self == CrSimTid()) InterlockedIncrement(add ? &k.dlAddsSim : &k.dlRemovesSim);
+    InterlockedIncrement(add ? &k.adds : &k.removes);
+    if (self == CrSimTid()) InterlockedIncrement(add ? &k.addsSim : &k.removesSim);
     if (repaired) {
-        if (bad.rescued) InterlockedIncrement(&k.dlRescued);
-        if (InterlockedIncrement(&k.dlRepairs) == 1)  // once: later ones only count
+        if (bad.rescued) InterlockedIncrement(&k.rescued);
+        if (InterlockedIncrement(&k.repairs) == 1)  // once: later ones only count
             Log("devlist: REPAIRED the device listener list at %s of node %p (vtable 0x%08lX) on tid %lu: tail 0x%08lX, last of %ld forward 0x%08lX, "
                 "lost tail %s; last add tid %lu, last remove tid %lu, sim tid %lu",
                 add ? "add" : "remove", node, node[0], self, bad.tail, bad.forward, bad.last, bad.rescued ? "linked again" : "dropped", bad.addTid,
                 bad.removeTid, CrSimTid());
     }
+    DlSummary();
     return rv;
 }
 static DWORD __fastcall DlAddHook(u8* device, void* edx, DWORD* node) { return DlRun(device, edx, node, true); }
 static DWORD __fastcall DlRemoveHook(u8* device, void* edx, DWORD* node) { return DlRun(device, edx, node, false); }
-
-// Called from the 60 s totals tick (hitchsum.cpp): one line when the counters moved.
-static void DlSummary() {
-    static LONG last = -1;
-    const Ts3nCounters& k = ts3native_counters;
-    if (!k.dlOn || last == k.dlAdds + k.dlRemoves) return;
-    last = k.dlAdds + k.dlRemoves;
-    Log("devlist: adds %ld (sim %ld), removes %ld (sim %ld), waits %ld, repairs %ld, rescued %ld", k.dlAdds, k.dlAddsSim, k.dlRemoves, k.dlRemovesSim,
-        k.dlWaits, k.dlRepairs, k.dlRescued);
-}
 
 static bool DlArm(bool verified) {
     if (!verified) { Log("SKIP devlist: device listener lock off: 1.69 not verified"); return false; }
@@ -106,7 +123,8 @@ static bool DlArm(bool verified) {
     return InstallDetour("device listener add", DL_ADD, kDlAddPrologue, sizeof kDlAddPrologue, (void*)DlAddHook, &g_dlAddOrig) &&
            InstallDetour("device listener remove", DL_REMOVE, kDlRemovePrologue, sizeof kDlRemovePrologue, (void*)DlRemoveHook, &g_dlRemoveOrig);
 }
-static void ApplyDevList(const wchar_t* ini) {
-    if (GetPrivateProfileIntW(L"EaCrashFixes", L"DeviceListLock", 1, ini) != 1) return;
-    if (DlArm(g_dlVerified)) ts3native_counters.dlOn = 1, Log("OK   devlist: device listener add / remove run under one lock");
+static bool ApplyDevList(const wchar_t* ini) {
+    if (GetPrivateProfileIntW(L"EaCrashFixes", L"DeviceListLock", 1, ini) != 1 || !DlArm(g_dlVerified)) return false;
+    Log("OK   devlist: device listener add / remove run under one lock");
+    return true;
 }
