@@ -36,6 +36,8 @@ export function listProcs(): P[] {
 }
 
 // pids of orphaned watchers in `ps`; never `self` or its ancestors
+// mutant: ["reap kills nothing","kill ? f.filter(p => kf(p)).length + l.length : 0","0"]
+// mutant: ["reused pid parent trusted","q && !(ms(q) > ms(p)) ? q : undefined","q"]
 export function findOrphans(ps: P[], now = Date.now(), self = process.pid): number[] {
   const by = new Map(ps.map(p => [p.pid, p]));
   const mine = new Set<number>();
