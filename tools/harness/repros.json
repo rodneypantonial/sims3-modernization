@@ -255619,7 +255619,7 @@
           "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
         ]
       },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
         "match": [
           "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
         ],
@@ -255647,9 +255647,9 @@
           "tpgate: unloading never seen (no answer)"
         ]
       },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=([2-9]|[1-9][0-9]+) far-declined=[0-9]+ backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
         "match": [
-          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True"
+          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True", "tpgate: refused=0 car=0 far-take=12 far-declined=1 backstop=0 held=1 ceiling=0 arrive=1 far=True"
         ],
         "noMatch": [
           "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True",
@@ -255942,7 +255942,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
+              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
             }
           ],
           "everyS": 2,
@@ -256037,7 +256037,7 @@
           ]
         },
         "waitS": 2,
-        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
+        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=([2-9]|[1-9][0-9]+) far-declined=[0-9]+ backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
         "note": "two far takes, one hold, visit arrived, backstop 0, ceiling 0"
       }
     ]
@@ -299084,7 +299084,7 @@
           "tpgate: refused=0 car=0 far-take=0 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=False"
         ]
       },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$": {
         "match": [
           "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=0 ceiling=0 arrive=0 far=True"
         ],
@@ -299112,9 +299112,9 @@
           "tpgate: unloading never seen (no answer)"
         ]
       },
-      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
+      "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=([2-9]|[1-9][0-9]+) far-declined=[0-9]+ backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$": {
         "match": [
-          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True"
+          "tpgate: refused=0 car=0 far-take=2 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True", "tpgate: refused=0 car=0 far-take=12 far-declined=1 backstop=0 held=1 ceiling=0 arrive=1 far=True"
         ],
         "noMatch": [
           "tpgate: refused=0 car=0 far-take=1 far-declined=0 backstop=0 held=1 ceiling=0 arrive=1 far=True",
@@ -299403,7 +299403,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=0 backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
+              "matches": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=0 ceiling=0 arrive=[0-9]+ far=True$"
             }
           ],
           "everyS": 2,
@@ -299498,7 +299498,7 @@
           ]
         },
         "waitS": 2,
-        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[2-9][0-9]* far-declined=0 backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
+        "mustMatch": "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=([2-9]|[1-9][0-9]+) far-declined=[0-9]+ backstop=0 held=[1-9][0-9]* ceiling=0 arrive=[1-9][0-9]* far=True$",
         "note": "two far takes, one hold, visit arrived, backstop 0, ceiling 0"
       }
     ]

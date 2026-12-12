@@ -109,6 +109,7 @@ namespace Ts3Fixes
                 if (s == null || s.HasBeenDestroyed || RkStays(lot.LotId, s)) continue;   // docs/1003: NPCs inside a kept rabbit hole stay inside
                 int a = UdAction(s, lot, clouded, carriers);
                 if (a == UnloadDesimCore.kIgnore) continue;
+                if (a == UnloadDesimCore.kPageIn && TgTripQueued(s, lot)) continue;   // never a household Sim: those answer kKeep
                 acts.Add(a);
                 if (a == UnloadDesimCore.kKeep) { keep++; if (keep <= 3) refs += "keep " + s.FullName + "; "; }
                 else if (a == UnloadDesimCore.kPageIn) { pin++; UdLog("clouded-desim: pagein-for sim=" + s.FullName + " lot=0x" + lot.LotId.ToString("X16") + " why=heading (" + reason + ")"); }
@@ -146,7 +147,7 @@ namespace Ts3Fixes
             try { t = FarSurface.TakeForUnload(s, lot.LotId, UnloadDesimCore.ReasonCode(reason), out refuse); }
             catch (Exception) { t = FarTake.Refused; }   // the surface never throws; counted as refused if it does
             if (t == FarTake.Taken || t == FarTake.Pending) return false;
-            if (t == FarTake.Refused) UdLog("clouded-desim: far-fallback sim=" + s.FullName + " why=" + UnloadDesimCore.RefName(refuse) + " (stub)");
+            if (t == FarTake.Refused) UdLog("clouded-desim: far-fallback sim=" + s.FullName + " why=" + UnloadDesimCore.RefName(refuse) + (refuse == UnloadDesimCore.kRefExcl ? "/" + TgExclName(s) : "") + " (stub)");
             return UdStart(s, lot);
         }
 
