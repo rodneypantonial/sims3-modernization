@@ -246,7 +246,7 @@ function runsSelfCheck() {
   ok(r.killed === 1 && reapRuns(false, [row(10, 0, 'node.exe', st(GONE), 1)], ctx).killed === 0, 'dry-run kills nothing');
   ok(kindOf(row(1, 0, 'node.exe', 'node x.ts', 0)) === undefined && kindOf(row(1, 0, 'tail.exe', 'tail selftest-all.ts', 0)) === undefined, 'kinds');
   ok(logsOf('node a.ts > "C:/x/a b.log" 2>&1').includes('C:/x/a b.log') && !logsOf('x 2>&1 > /dev/null').length && logsOf('x | tee out.log', 'C:/w')[0] === 'C:/w/out.log', 'logsOf');
-  ok(norm('/c/Users/X\\y') === 'c:/users/x/y', 'norm msys');
+  ok(norm('/c/Users/Someone\\y') === 'c:/users/someone/y', 'norm msys');
   console.log('runs self-check ok');
 }
 
