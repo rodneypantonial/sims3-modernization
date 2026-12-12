@@ -1090,6 +1090,121 @@
       "noMatch": [
         "ts3fixes: cloudedborn: objdiff-sum lot=0xADE500295BB04C30 via=pagein basis=classcount missing=1 extra=0 changed=0 rows=1"
       ]
+    },
+    "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": {
+      "match": [
+        "ts3fixes: cloudedborn: fp mark lots=26 objects=1200 us=101915 over=0 held=1200"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: fp mark lots=0 objects=0 us=0 over=0 held=0"
+      ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=1 ReproWiden=0 (docs/539 §13.9): package idle close unchanged (EA order)",
+        "OK   clouded: born keep objects (create 0x939B60 at 0xC71067 gated): 1 call sites"
+      ]
+    },
+    "recloud: FAIL frozen-check": {
+      "match": [
+        "ts3fixes: recloud: FAIL frozen-check lot=0x4522001BE6BBCA40 census=181 dropped=181 game-destroyed=[3CF400F63949B270]"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: frozen-check lot=0x08F3005343EB3EF0 census=241 dropped=241 ok"
+      ]
+    },
+    "^ts3native 0.36.344-cc1208zf ": {
+      "match": [
+        "ts3native 0.36.344-cc1208zf 2026-12-12 04:06:18"
+      ],
+      "noMatch": [
+        "ts3native 0.36.347-int1212b 2026-12-12 19:08:51"
+      ]
+    },
+    "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": {
+      "match": [
+        "ts3fixes: cloudedborn: kept lot=0x0908001D2809F2B0 spawns=1 hidden=0 classes WeatherStone"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: spawn lot=0x0908001D21C2C960 class WeatherStone left 3"
+      ]
+    },
+    "^ts3fixes: cloudedborn: spawn lot=0x[0-9A-F]{16} class ": {
+      "match": [
+        "ts3fixes: cloudedborn: spawn lot=0x0908001D21C2C960 class WeatherStone left 3"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: kept lot=0x0908001D2809F2B0 spawns=1 hidden=0 classes WeatherStone"
+      ]
+    },
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* wbd=\\d+": {
+      "match": [
+        "ts3fixes: cloudedborn: arch-twins lot=0x6C11001AFEEEF710 arch=2 layer=2 dropped=2 busy=0 wbd=0"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: kept lot=0x0908001D2809F2B0 spawns=1 hidden=0 classes WeatherStone"
+      ]
+    },
+    "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0": {
+      "match": [
+        "ts3fixes: cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: roundtrip listed 0 equal 0 differs 1 pending 0 ruled 0 via save 0 pagein 0 row 0"
+      ]
+    },
+    "^ts3fixes: cloudedhooks: disagree ": {
+      "match": [
+        "ts3fixes: cloudedhooks: disagree type=Sims3.Gameplay.Objects.Wildflower classlist=none hooks=Wildflower"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedhooks: type=Sims3.Gameplay.Core.Mailbox hook=H3 rule=RP"
+      ]
+    },
+    "^(SKIP|FAIL) (clouded|treedrop):": {
+      "match": [
+        "SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 (thunk not installed, every deferred lot pages in at a save)"
+      ],
+      "noMatch": [
+        "OK   clouded: born keep objects (create 0x939B60 at 0xC71067 gated): 1 call sites"
+      ]
+    },
+    "^ts3fixes: (cloudedborn|clouded-ids|recloud) lines capped at ": {
+      "match": [
+        "ts3fixes: cloudedborn lines capped at 400"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedhooks lines capped at 400",
+        "ts3fixes: ufplan: lines capped at 30000"
+      ]
+    },
+    "^ts3fixes: clouded-ids: first lot=0x[0-9A-F]{16} .* unpaired=[1-9]": {
+      "match": [
+        "ts3fixes: clouded-ids: first lot=0xF590003350CDCE20 when=pagein kept=95 remade=2 unpaired=1 remade-classes Sims3.Gameplay.Abstracts.RabbitHoleDoorJig"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-ids: first lot=0x6C11001EB472B610 when=pagein kept=3 remade=2 unpaired=0 remade-classes Sims3.Gameplay.Abstracts.RabbitHoleDoorJig"
+      ]
+    },
+    "clouded: born manifest-written lots=[1-9]": {
+      "match": [
+        "clouded: born manifest-written lots=1 result=0 clock=0000000000007092"
+      ],
+      "noMatch": [
+        "clouded: born manifest-fail lots=-1 result=0 clock=0000000000007092"
+      ]
+    },
+    "^OK   pkglock: ": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it"
+      ],
+      "noMatch": [
+        "pkglock: Mode 0, idle closes run 4, deferred 0",
+        "OK   clouded: born keep objects (create 0x939B60 at 0xC71067 gated): 1 call sites"
+      ]
     }
   },
   "jobs": [

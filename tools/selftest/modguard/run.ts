@@ -53,7 +53,7 @@ for (const [re, l, want] of cases) if (re.test(l ?? '') !== want) fail(`regex ${
 // the harness op line is written by ModGuard.cs (game side): its format pinned below
 const emitted = [...lines, 'recloud: frozen path=dirty lot=0x7D6F001A00D62480', 'recloud: guard-test kind=move phase=F lot=0x7D6F001A00D62480 obj=ChairDining'];
 for (const [name, sw] of [['clouded-modguard-m-1210', ['kCloudedModGuardLog', 'kCloudedFrozenPageOut']], ['clouded-modguard-g-1210', ['kCloudedModGuardG1', 'kCloudedModGuardG2', 'kCloudedFrozenPageOut']]] as [string, string[]][]) {
-  const qf = join(ROOT, 'tools', 'harness', 'queues', name + '.json');
+  const qf = join(ROOT, 'tools', 'harness', 'queues', 'archive', name + '.json');
   if (!existsSync(qf)) { fail('queue missing: ' + name); continue; }
   const q = JSON.parse(readFileSync(qf, 'utf8'));
   for (const j of q.jobs as { id: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; scriptErrorsMax?: number }[]) {

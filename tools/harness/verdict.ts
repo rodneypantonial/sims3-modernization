@@ -204,8 +204,10 @@ export function findJsonl(name: string, roots: string[], date?: string): { file?
   return top.length > 1 ? { problem: `ambiguous: ${top.length} same-date results files in several checkouts (${top.map(h => h.f).join(' | ')}); pass the .jsonl path` } : { file: top[0].f };
 }
 export const newestJsonl = (name: string, roots: string[], date?: string): string | undefined => findJsonl(name, roots, date).file;
+// mutant: ["archived queue json not found", "['', 'archive', 'lenovo']) { const f", "['']) { const f"]
 export function loadQueueJson(name: string, roots: string[]): any {
-  for (const r of roots) { const f = join(r, 'tools', 'harness', 'queues', `${name}.json`); if (existsSync(f)) try { return JSON.parse(readFileSync(f, 'utf8')); } catch { /* next */ } }
+  // archive/, lenovo/: results of a moved queue keep their pin and counter rules
+  for (const r of roots) for (const s of ['', 'archive', 'lenovo']) { const f = join(r, 'tools', 'harness', 'queues', s, `${name}.json`); if (existsSync(f)) try { return JSON.parse(readFileSync(f, 'utf8')); } catch { /* next */ } }
   return undefined;
 }
 export function chainQueues(name: string, roots: string[]): string[] | undefined {
@@ -393,6 +395,8 @@ function selfTest() {
     fs.writeFileSync(join(t, 'probe-out/queue/qq-2026-11-29.jsonl'), rows.map(r => JSON.stringify(r)).join('\n') + '\n');
     fs.writeFileSync(join(t, 'probe-out/queue/qq-2026-11-28.jsonl'), '{"job":"a","pass":false,"verdict":["FAIL: old"]}\n');
     fs.writeFileSync(join(t, 'docs/data/results/2026-11-29-queue-qq.md'), '# q');
+    fs.mkdirSync(join(t, 'tools/harness/queues/archive')); fs.writeFileSync(join(t, 'tools/harness/queues/archive/old.json'), '{"jobs":[{"id":"z"}]}');
+    assert.equal(loadQueueJson('old', [t])?.jobs[0].id, 'z', 'an archived queue still gives its rules');
     fs.writeFileSync(join(t, 'tools/harness/queues/qq.json'), JSON.stringify({ jobs: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }));
     fs.writeFileSync(join(t, 'probe-out/queue/chain-nightx.json'), JSON.stringify({ queues: ['qq', 'qq2'] }));
     const r = resolve3(join(t, 'docs/data/results/2026-11-29-queue-qq.md'));
