@@ -1,6 +1,6 @@
 # Save writes a lot empty while it is only our page (2026-12-12)
 
-Status: cause read in the source and in the log of one run; fix WIP (compiles, not run, gate not done; see the last section). This branch (`bugfix/save-paged-empty-1212`, from `merge/integration-1212d` a51a05941) holds this handoff and the harness rule only.
+Status: cause read in the source and in the log of one run; fix built (compiles, not run in the game, gate not done; see "Fourth session"). This branch (`bugfix/save-paged-empty-1212`, from `merge/integration-1212d` a51a05941) holds this handoff and the harness rule only.
 
 ## Sequence (job sv-core-saveload, ts3native 0.36.348-int1212c, 2026-12-12 22:45-23:00 PHT; ts3native.log line numbers)
 
@@ -114,3 +114,20 @@ Built: the mutant repair above; the release check (`PINNED_TUNING` in `tools/rel
 Open: a refusal holds for one save only. The next save has no page-in to judge, so it writes the short lot. Decide whether a lost lot stays refused.
 
 Selftest plan: put the Sg block between `// >>> save guard` and `// <<<` and compile it with stubs, so SgOut / SgRetry / SgRefuse are run and not only matched by text. Markers are `// mutant: ["name","from","to"]` lines in the file, run with `gate-check.ts --run-mutants <file> --check "<cmd>"`.
+
+## Fourth session (2026-12-12): the guard is built
+
+Built and compiled, **not run in the game**: `CloudedSaveGuard.cs` (moved out of `CloudedSaveBarrier.cs`), `CloudedSaveGuardCore.cs`, hook points in `CbFinish` and `RcFinish`, the load line in `CbWorldLoaded`. Log: `save-guard: lot=0x.. lost=N source=M first ID16:class,..` (by ids) or `objects=N source=M` (deferred lot, by count). Selftest `saveguard` runs both files on a model world (56 checks; mutants 19/19 and 31/31 killed); `householdexempt` green with 87/87 mutants.
+
+Refusal: `CloudedSaveGuardCore.kRefuseWhileShort = true`, a short lot refuses **every** normal save until it is whole or the world quits. `false` = only the first save. Rodney decides. The constant covers short lots only; a lot that is still out is always refused.
+
+Differences from the design:
+- No separate file part with markers: the guard is its own file, so the selftest compiles it whole.
+- One new object replaces one lost object, not every lost object of its class.
+- "One new page-in attempt before each refusal" exists only for lots that are out (`SgRetry`, up to 10 s). A short lot is already in and its page is used up, so the guard looks at the lot again instead. The player can save again only if the lost objects are replaced or the world is reloaded.
+- The re-cloud census of the last save is read from the copy taken before `RcSaveBegin` clears it (`sSgSaved`).
+- A lot that cannot be read at the write is refused (unknown counts as out).
+
+Open:
+- False refusals now last. Not excluded: a Sim uses something up (food) between page-in and check; a native-only object without an owner that a page-in does not make again (`<no script>` line); a player bulldozes a short lot he does not own. The first game run must show no `save-guard: lot=` line on healthy saves.
+- Gate not done: no game run, full `selftest-all`, build registration, queue and PLAN.md are still to do. Not folded into an integration branch.
