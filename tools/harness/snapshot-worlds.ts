@@ -57,7 +57,8 @@ export function planLines(p: PlanJob[]): string[] {
 // jobs that load a save another job of the queue writes (and that they did not write themselves before): they need that job's result
 // mutant: ["own save before the load counted as a need", " && !writes.has(name(s.args?.file))", ""]
 // mutant: ["a job needs its own save", "k !== i && ", ""]
-// mutant: ["job start save ignored", "j.save && j.save !== 'menu' ?", "false ?"]
+// mutant: ["job start save ignored", "j.save && j.save !== 'menu' ? [", "false ? ["]
+// mutant: ["world of a job with a save read from its steps", "j.save && j.save !== 'menu' ? String", "false ? String"]
 // mutant: ["save extension kept", ".replace(/\\.sims3$/i, '')", ""]
 // mutant: ["save name case matters", ".toLowerCase()", ""]
 export function saveDeps(jobs: any[], repros: Map<string, any>): string[] {
@@ -136,6 +137,7 @@ function selfCheck() {
   assert.deepEqual(saveDeps([job('1', 'w'), job('2', 'l')], sr), ['2 loads a of 1']);
   assert.deepEqual(saveDeps([job('1', 'w'), job('2', 'w')], sr), [], 'each job writes the save before it loads it');
   assert.deepEqual(saveDeps([job('1', 'w'), job('2', 'late')], sr), ['2 loads a of 1'], 'a save after the load does not count');
+  assert.equal(worldOf({ save: 'A' }, [{ cmd: 'load_world', args: { file: 'B' } }]), 'A', 'the job start save names the world');
   assert.deepEqual(saveDeps([job('1', 'w'), job('2', 'x', { save: 'A' })], sr), ['2 loads a of 1'], 'the job start save counts');
   assert.deepEqual(saveDeps([job('2', 'late')], sr), [], 'a save no other job writes is a fixture');
   assert.equal('independentJobs' in withFlags({ independentJobs: true, jobs: [job('1', 'w'), job('2', 'l')] }, sr), false);
