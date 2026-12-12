@@ -7,12 +7,17 @@ Deadline Sun 13 Dec 20:00 PHT. No posting; draft texts below are for Rodney.
 
 | PR | Group | State | Switches |
 |---|---|---|---|
-| #1059 bunkmakebed | 1 | imported (8fb1fe5f0), selftest ok | see decisions |
-| #1057 inventorybuffsweep | 1 | imported (a8c01a359), selftest ok 42 + 22/22 mutants | see decisions |
-| #1021 reachmemo | 1 | stacked on #1019 (lane A); waits for lane A | all OFF |
-| #1013 wish fixes | 1 | todo | |
-| #1007 doors | 1 | todo | |
-| #997 #1003 #1004 #1022 #1039 #1040 | 2 | todo | |
+| #1059 bunkmakebed | 1 | imported 8fb1fe5f0, selftest ok | bunkmakebed ON, bunkmakebedhh ON: pure EA bug fix (upper bunk Make Bed never walked), household repro PASS |
+| #1057 inventorybuffsweep | 1 | imported a8c01a359, selftest 42 + 22/22 mutants | inventorybuffsweep ON (NPCs); inventorybuffsweephh OFF: could release a legit buff if an item sits where the pass does not look, soak ledger I-958-3 open |
+| #1013 nineteen wish fixes | 1 | imported, selftest 93/93 | ON (own in-game off BROKEN / on FIXED): wishlikingempty, wishtraitroothh, wishnurturinghh, wishphotosalehh, wishfullmoonhh, wishpetgatehh, wishdateroothh, wishschoolgatehh, wishpromisedecayhh, wishgeyserrifthh, wishlearnskillhh, wishnolisthh. OFF (code-verified + live-path only, no behavioural result; lifetimeload never seen in game): wishfortunebranch, wishfightwinner, wishcaninelittle, wishfashionadvice, wishgolfrange, wishlifetimeload, wishmealsubject |
+| #997 reachmore | 2 | imported 3fa188cdd as the delta over #990. ReachAssist.cs / ReachAssistCore.cs identical to the PR (CR ignored) = IN | reachmore ON (scare s2418, cheer s2440/41); reachmorehh OFF (new clip/ring walk for household) |
+| #1003 reachprop / reachdoor | 2 | imported a6255cd93. Fix files = PR versions (local was byte for byte the PR's base) = IN | reachprop ON, reachdoor ON (s2443); hh OFF. RISK: FireReach.cs / FireClip.cs now go through ReachAssist (fireclip is ON from v0.3.4); the fire doorway path is not proven (s2426 partial, no off case possible); ReachAssist near step now tries doorway places first for every policy (reachuse2 included) |
+| #1004 reachplay | 2 | imported 29e881cc6, same method = IN | reachplay ON (dance stereo/jukebox/speaker/DJ/karaoke, s2441 s2443 s2501 s2502 s2545); reachplayhh OFF; crib and household child put-down not proven |
+| #1007 doors | 1 | TODO (stacked on #1003 #1004 #963) | |
+| #1021 reachmemo | 1 | stacked on #1019 (lane A imports it). Wait for lane A, then apply diff pr/1019..pr/1021 | all OFF: proven run s2606 was an earlier build, later commits (base-switch gating, room-group key) not run in game |
+| #1022 socialjigclip | 2 | TODO | |
+| #1039 preplancbgreet | 2 | TODO | |
+| #1040 readyowndone | 2 | TODO (native jobyield.cpp, needs ts3native build) | |
 
 ## Group 3: evidence missing, no import (draft asks for the contributor)
 
@@ -52,7 +57,9 @@ Overlaps: #1036 / #1049 / #1066 / #1067 all touch NpcStallEnd.cs; #1058 / #1070 
 
 ## Decisions Group 1 / 2 (filled in as each import lands)
 
-(see below, appended per PR)
+Method for stacked Group 2 PRs: public and local histories differ and the PR diffs carry the whole stack, so a plain apply conflicts. Used: (1) check that the local fix files equal the PR's stack base (git diff --ignore-cr-at-eol base-ref HEAD -- file empty); (2) if so copy the PR's version of the fix files (tool: scratchpad takepr.cjs, keeps the file's line endings); (3) add the plumbing (Fixes.cs cases / counter comments, Instantiator tunables, build-fixes rows, CheckLiveMap, PatchHandlers list, proven-fixes, docs index / registry, swap-stack-audit rows, repros.json entries) by hand. Fixes.cs is CRLF in master: re-check line endings after every edit (git apply --3way writes LF). kCounterSlots is 9530 and covers all counters imported so far.
+
+Build and selftest status: targeted selftests green (bunkmakebed, invbuffsweep, wishcontent 93/93, reachassist 117/117, fireclip 36/36, proven-fixes, fix-repro-check, swap-stack-audit, tuned-gate-check). NOT yet run: the ts3fixes build against assemblies-ea169, the EA asi build, selftest-all, mutants, per-PR results files. Counters/docs conflicts with lane A: both lanes touch kCounterSlots, Fixes.cs counter comments, build-fixes.ts, PatchHandlers names list, proven-fixes.txt and PLAN.md/CHANGELOG: expect textual conflicts on merge.
 
 ## Next commands
 
