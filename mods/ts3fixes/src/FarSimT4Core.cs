@@ -49,6 +49,13 @@ namespace Ts3Fixes
             return -1;
         }
 
+        // F4: approach wakes (KNear), one per real second. A clock that went back does not block.
+        // mutant: ["near wake: no rate limit","nowUs - lastUs >= kNearGapUs","nowUs - lastUs >= 0"]
+        // mutant: ["near wake: never the first","lastUs < 0 || ",""]
+        // mutant: ["near wake: clock going back blocks","nowUs < lastUs || ",""]
+        public const long kNearGapUs = 1000000;
+        public static bool NearMay(long nowUs, long lastUs) { return lastUs < 0 || nowUs < lastUs || nowUs - lastUs >= kNearGapUs; }
+
         public interface IOps
         {
             bool HasSim(ulong id);          // the description has a Sim object (any path)

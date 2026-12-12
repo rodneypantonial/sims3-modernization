@@ -22,3 +22,7 @@ if (clear < 0 || destroy < 0 || clear > destroy || t4.indexOf('s.Destroy();', de
   console.error('FAIL farsimt4: FarSimT4.cs must clear the reserved vehicle before its single s.Destroy()');
   process.exit(1);
 }
+// F4 (docs/handoff/far-household-1212.md): approach wakes go through the one-per-second rule; scope wakes do not.
+for (const part of ['bool near = T4.NearMay(us, sFt4NearUs);', 'if (k < 0 || (k == T4.KNear && !near)) continue;', 'if (k == T4.KNear) { near = false; sFt4NearUs = us; }']) {
+  if (!t4.includes(part)) { console.error('FAIL farsimt4: FarSimT4.cs approach wake rate limit: ' + part); process.exit(1); }
+}

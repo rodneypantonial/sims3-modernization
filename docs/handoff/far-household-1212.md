@@ -40,8 +40,23 @@ f300e40bf). No game run, no native change. Markers: **[V]** read in our source, 
 - Limit: the harness check `FarSimSearchCheck("find")` still asks the far source only; `"control"` now also needs no open claim.
 - [inferred] the Sim made on the footpath then acts as any live NPC beside a clouded home (row 3 of the table, F8).
 
+### F4 hitch: approach wakes of far records, one per real second
+- `Ft4Frame` (FarSimT4.cs) had a budget of 2 builds per far frame for `KNear` (inside the wake radius or on screen). Now rule
+  `FarSimT4Core.NearMay`: one per real second (`CbNowUs`), the first at once, a clock that went back does not block. Scope, age and
+  invalid wakes stay at once; the `farrebuildunseen` wait is asked as before. `kFt4PerFrame` is gone.
+- Effect to expect [inferred]: after a camera jump onto N held far Sims the last one is back after about N seconds; an on-screen
+  EA placeholder stays a placeholder until its turn.
+- Selftest `farsimt4`: 5 cases, 3 mutants (3 killed), 3 source pins; the `unloaddesim` pin of the wait line follows.
+
+### Selftest repair
+- `directsave` pin "items: notes go with the world" failed since F5 (`sUdCar.Clear()` stands between the two resets it matched as
+  neighbours); the pin now allows statements between them.
+
 ## Left
-- F4 (FarSimT4.cs:47, :238: approach wakes 1 per second).
+- Nothing of F4, F5, F7, F9. Open: no game run of any of the four; F10 (repro for the household switch) is not written; the
+  `"find"` harness check covers the far source only.
+- `node tools/selftest-all.ts` stops on this base with "UNCLASSIFIED tools/selftest/burnttilefloor/run.ts" (older than this branch,
+  not changed here: the line `tools/selftest/burnttilefloor/run.ts PURE` is missing in tools/selftest-pure.txt).
 
 ## Checks
 - `node tools/selftest/unloaddesim/run.ts`, `farsim*`, `householdexempt`, `desimsave`; ts3fixes build for Steam and EA with an absolute

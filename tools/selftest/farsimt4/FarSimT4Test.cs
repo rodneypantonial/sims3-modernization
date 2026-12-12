@@ -70,6 +70,13 @@ static class FarSimT4Test
         Check(C.MustWake(true, false, false, false, 90000, 45000) == C.KScope, "aged into elder");
         Check(C.MustWake(false, false, true, false, 90000, 45000) == C.KScope, "invalid description");
 
+        // F4: approach wakes, one per real second
+        Check(C.NearMay(5, -1), "near wake: the first one at once");
+        Check(!C.NearMay(1500000, 1000000), "near wake: not twice within a second");
+        Check(!C.NearMay(1000000, 1000000), "near wake: not twice in one frame");
+        Check(C.NearMay(2000000, 1000000), "near wake: again after one second");
+        Check(C.NearMay(500000, 1000000), "near wake: a clock that went back does not block");
+
         // wake first
         C t = new C();
         Ops o = new Ops();
