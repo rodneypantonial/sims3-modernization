@@ -172,7 +172,7 @@ async function selfCheck(mutants: boolean) {
       const ps = [{ file: 'x.ts', audit: () => [], rules: [{ id: 'rewind', n: 9, moments: '', source: '' }] }];
       const f: Finding = { rule: 'rewind', kind: 'violation', queue: 'q', msg: 'm' };
       assert.ok(waived(f, [Q('q', { auditWaive: { 9: 'old queue' } })], ps)); assert.ok(waived(f, [Q('q', { auditWaive: { rewind: 'x' } })], ps));
-      assert.ok(!waived(f, [Q('q', {})], ps)); assert.ok(!waived(f, [Q('q', { auditWaive: { 9: 1 } })], ps), 'a waiver needs a reason string');
+      assert.ok(!waived(f, [Q('q', {})], ps)); assert.ok(!waived(f, [Q('q', { auditWaive: { 9: 1 } })], ps), 'a waiver needs a reason string'); assert.ok(!waived(f, [Q('q', { auditWaive: { rewind: true } })], ps), 'by id too');
       const fc: Finding = { rule: '34', kind: 'violation', queue: 'chain', msg: 'm' }, p34 = [{ file: 'h.ts', audit: () => [], rules: [{ id: '34', n: 34, moments: '', source: '' }] }];
       assert.ok(waived(fc, [Q('a', {}), Q('b', { auditWaive: { 'chain:34': 'long night' } })], p34), 'chain-level waiver in any queue of the chain');
       assert.ok(!waived(fc, [Q('a', { auditWaive: { 34: 'queue only' } })], p34), 'a queue waiver does not waive the chain');
