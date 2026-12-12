@@ -717,12 +717,16 @@ static void freeMidRead(Sess& S, ULONG_PTR base) {  // the tool's thread frees w
 static void caseFreed(const char* exe) {  // whole allocations freed between the map and their read (live: error 299, page now state 10000)
   Toy t; if (!t.start(exe, "")) return;
   DWORD old;
-  freedPriv = (ULONG_PTR)VirtualAllocEx(t.S.p, nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+  // top-down, both: the toy's main loop frees and re-allocates a 64 KB block ~8000 times/s bottom-up (first fit), so a range
+  // taken low (in a block's slot between its free and its alloc, under load) is re-taken by the toy as soon as the snapshot
+  // thaws it, and the re-allocation below fails (selftest-all 12-12: freedPriv 3200000, view 3290000 = 8 blocks apart)
+  freedPriv = (ULONG_PTR)VirtualAllocEx(t.S.p, nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE | MEM_TOP_DOWN, PAGE_READWRITE);
   CHECK(freedPriv && VirtualProtectEx(t.S.p, (void*)(freedPriv + 0x1000), 0x1000, PAGE_READONLY, &old));  // two regions, one allocation
   HANDLE sec = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 0x2000, nullptr);
   PVOID vb = nullptr; SIZE_T vs = 0;
-  CHECK(sec && NtMapViewOfSection_(sec, t.S.p, &vb, 0, 0, nullptr, &vs, 2, 0, PAGE_READWRITE) >= 0);
+  CHECK(sec && NtMapViewOfSection_(sec, t.S.p, &vb, 0, 0, nullptr, &vs, 2, MEM_TOP_DOWN, PAGE_READWRITE) >= 0);
   freedView = (ULONG_PTR)vb;
+  { ToyState b = t.state(); bool above = true; for (uint32_t x : b.blk) above &= x < freedPriv && x < freedView; CHECK(above); }  // blocks only move down: out of reach
   testBeforeRead = freeMidRead;
   Result s = snapshot(t.S);
   testBeforeRead = nullptr;
