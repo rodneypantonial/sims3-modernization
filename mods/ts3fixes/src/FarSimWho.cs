@@ -29,7 +29,7 @@ namespace Ts3Fixes
                 bool age = Ft4HumanAgeOk(d), occult = FwOccultOk(d), career = d != null && Ft4CareerOk(d);
                 int[] k = PatchCounters();
                 k[kFw + FW.Reason(x, age, occult, career)]++;
-                if (x == FM.XTimedBuff) FbCount(s);   // FarBuff.cs
+                if (x == FW.kBuff) FbCount(s);   // FarBuff.cs
                 if (FW.OnlyBuff(x, age, occult, career)) k[kFw + FW.ROnlyBuff]++;
             }
             catch (Exception) { PatchCounters()[kFq + FqErrors]++; }

@@ -24,7 +24,7 @@ namespace Ts3Fixes
         sealed class FbRec { public BuffInstance B; public float Left, At; }
         static readonly Dictionary<ulong, List<FbRec>> sFbHeld = new Dictionary<ulong, List<FbRec>>();
         static readonly Dictionary<Type, int> sFbOver = new Dictionary<Type, int>();   // 0 plain, 1 end effect, 2 other, 4 unreadable
-        static FieldInfo sFbLast;
+        static FieldInfo sFbLastTime;
 
         static bool FbOverrides(Type t, Type root, string name, params Type[] args)
         {
@@ -78,8 +78,8 @@ namespace Ts3Fixes
             try
             {
                 if (s.BuffManager == null) return null;
-                if (sFbLast == null) sFbLast = typeof(Sims3.Gameplay.Autonomy.Autonomy).GetField("mLastTime", BindingFlags.Instance | BindingFlags.NonPublic);
-                float now = SimClock.ElapsedTime(TimeUnit.Minutes), last = sFbLast != null && s.Autonomy != null ? (float)sFbLast.GetValue(s.Autonomy) : 0f;
+                if (sFbLastTime == null) sFbLastTime = typeof(Sims3.Gameplay.Autonomy.Autonomy).GetField("mLastTime", BindingFlags.Instance | BindingFlags.NonPublic);
+                float now = SimClock.ElapsedTime(TimeUnit.Minutes), last = sFbLastTime != null && s.Autonomy != null ? (float)sFbLastTime.GetValue(s.Autonomy) : 0f;
                 foreach (BuffInstance b in s.BuffManager.Buffs)
                 {
                     if (b == null || b.TimeoutCount <= 0f) continue;
