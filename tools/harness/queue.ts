@@ -336,7 +336,8 @@ import { EXE as REWIND_EXE, pidOf, REWIND_ON, REWIND_PICK } from './rewind-smoke
 const rewindExe = () => rewindExeState(REWIND_EXE);
 import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
-import { clearJob, MAIN_ROOT, markJob, registerOwner, waitHold } from './hold.ts';
+import { clearJob, MAIN_ROOT, markJob, QUEUE_DIR, registerOwner, waitHold } from './hold.ts';
+import { repinBoundary } from './repin.ts';
 import { skipFixedGate } from './skip-fixed.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
 import { resumeDue, sweepState } from './clouded-sweep.ts';
@@ -4902,6 +4903,12 @@ for (const [n, j] of jobs.entries()) {
   prevCrashed = row.crashed;
   earlier.push(row);
   if (stopWhy) { log(`STOP: ${stopWhy}${next ? `; resume: node tools/harness/queue.ts ${file} --from ${next.id}` : ''}`); exitCode = 1; break; }
+  // auto-repin (repin.ts --auto, docs/1010): a newer build of this queue's lineage was registered while it ran; stop at this job boundary,
+  // the remaining job ids go into the marker and chain.ts runs them next from the repinned copy (never mid-job, this file untouched)
+  {
+    const rp = repinBoundary(QUEUE_DIR, resolve(file), jobs.map(x => x.id), n, !!values['dry-run']);
+    if (rp) { log(`REPIN: ${rp.set} supersedes this queue's build; stop after ${j.id}, ${rp.remaining!.length} job(s) move to ${rp.repinned}`); appendFileSync(md, `\nStopped after ${j.id}: auto-repin to ${rp.set}; ${rp.remaining!.join(', ')} run from ${basename(rp.repinned)}.\n`); break; }
+  }
   // AI budget (best effort): pause at >= 80% in either window, or at the percent in probe-out/queue/ai-pause-pct (a day's raised line)
   try {
     const pausePct = (() => { try { return Number(readFileSync(join(ROOT, 'probe-out', 'queue', 'ai-pause-pct'), 'utf8').trim()) || 80; } catch { return 80; } })();

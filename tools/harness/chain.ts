@@ -22,6 +22,7 @@ import { readDeferred } from './skip-fixed.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 import { GAME_EXE, gameRunning } from './game-exe.ts';
 import { checkLine, guardStart, restore as playerRestore } from './player-baseline.ts';
+import { pendingNext } from './repin.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
 const stamp = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -62,7 +63,7 @@ const readState = (f: string): State | null => { try { return JSON.parse(readFil
 const writeState = (f: string, s: State) => { writeFileSync(f + '.tmp', JSON.stringify(s, null, 1)); renameSync(f + '.tmp', f); };
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 
-export type Deps = { afterBusy?: (names: string[]) => string; idle: () => string; runQueue: (q: Q, onPid: (pid: number) => void) => Promise<number>; sleep: (ms: number) => Promise<void>; log: (m: string) => void; save: (s: State) => void; lock: () => boolean; unlock: () => void; pollMs: number; preflight?: (q: Q) => string; propagate?: (q: Q) => string };
+export type Deps = { afterBusy?: (names: string[]) => string; idle: () => string; runQueue: (q: Q, onPid: (pid: number) => void) => Promise<number>; sleep: (ms: number) => Promise<void>; log: (m: string) => void; save: (s: State) => void; lock: () => boolean; unlock: () => void; pollMs: number; preflight?: (q: Q) => string; propagate?: (q: Q) => string; repinNext?: (q: Q) => Q | undefined };
 export async function runChain(s: State, d: Deps): Promise<State> {
   for (let n = 0; s.after?.length && d.afterBusy; n++) {
     const why = d.afterBusy(s.after); if (!why) break;
@@ -89,6 +90,9 @@ export async function runChain(s: State, d: Deps): Promise<State> {
     }
     q.status = 'done'; q.end = stamp(); s.child = undefined; d.save(s);
     d.log(`end ${q.queue} exit=${q.exit}`);
+    // auto-repin (repin.ts --auto): the queue stopped at a job boundary for a newer build; its remaining jobs run next from the repinned copy
+    const rp = d.repinNext?.(q);
+    if (rp) { s.queues.splice(s.queues.indexOf(q) + 1, 0, rp); d.save(s); d.log(`repin: ${rp.flags?.[1]} from ${rp.queue} next`); }
     if (q.exit !== 0 && s.stopOnFail) { d.log(`stop: ${q.queue} failed and --stop-on-fail`); break; }
   }
   s.ended = stamp(); s.child = undefined; d.save(s); d.log('chain done');
@@ -126,6 +130,7 @@ function realDeps(name: string): Deps {
     },
     unlock: () => rmSync(p.lock, { recursive: true, force: true }),
     propagate: q => propagateHook(q),
+    repinNext: q => pendingNext(QUEUE_DIR, q.cwd, q.queue),
     preflight: q => { try { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); return failed(rows) ? preflightReport(rows).filter(l => /^s+FAIL/.test(l)).map(l => l.trim()).join(' | ') : ''; } catch (e) { return `preflight error: ${e}`; } },
     // player baseline (docs/handoff/player-baseline-1205.md): this checkout's guard around every queue, whatever the worktree's queue.ts;
     // the queue's own guard is off (TS3_PLAYER_GUARD=0). A refused start (a killed run's record not restorable) = exit 4, queue not run
@@ -215,6 +220,12 @@ ${SP}'a', ['b'], {
   { const q: Q = { spec: 's', cwd: join(ROOT, 'no-such-dir-chain-selftest'), queue: 'x.json', status: 'wait' }; // never ROOT: the failure path runs git merge --abort in cwd (aborted a live merge 12-12)
     assert.equal(propagateHook(q, () => ({ status: 0, stdout: 'log\nRESULT x: merged abc\n' }) as any), 'x: merged abc');
     assert.match(propagateHook(q, () => ({ status: null, stdout: '', error: new Error('spawnSync node ETIMEDOUT') }) as any), /^WARNING propagate\.ts failed \(spawnSync node ETIMEDOUT\): queue runs on its existing pin$/); }
+  { // auto-repin: a queue that stopped at a job boundary hands its remaining jobs to the repinned copy, run right after it
+    const m = mkD([0, 0, 0, 0]), ran: string[] = []; const run0 = m.d.runQueue; m.d.runQueue = (q, p) => { ran.push(`${q.queue}${q.flags ? ' ' + q.flags.join(' ') : ''}`); return run0(q, p); };
+    m.d.repinNext = q => q.queue === 'a.json' ? { spec: '/r:a-rp-n.json?--only=x,y', cwd: '/r', queue: 'a-rp-n.json', status: 'wait', flags: ['--only', 'x,y'] } : undefined;
+    const r = await runChain(mkS(false), m.d);
+    assert.deepEqual(ran, ['a.json', 'a-rp-n.json --only x,y', 'b.json', 'c.json'], 'repinned remainder runs next, then the rest');
+    assert.ok(r.queues.every(q => q.status === 'done')); assert.ok(m.ev.some(e => /^repin: x,y from a-rp-n\.json next$/.test(e))); }
   { pfBad = 'a.json'; const m = mkD([]), r = await runChain(mkS(true), m.d); pfBad = '';
     assert.deepEqual(r.queues.map(q => q.status), ['done', 'wait', 'wait'], 'preflight FAIL + --stop-on-fail stops'); }
   { const m = mkD([0, 0, 0]); let w = 2; m.d.afterBusy = n => (w-- > 0 ? n.join(' ') : ''); const s = mkS(false); s.after = ['p']; await runChain(s, m.d);
