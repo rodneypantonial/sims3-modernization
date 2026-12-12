@@ -110,4 +110,5 @@ async function selfCheck() {
   } finally { if (WIN) killUnder(tmp); try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* AV */ } }
   console.log('proctree self-check ok');
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--self-check')) await selfCheck();
+// not awaited: the check imports reap-watchers.ts, which imports this file and would wait for it forever; a rejection still exits 1
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--self-check')) void selfCheck();
