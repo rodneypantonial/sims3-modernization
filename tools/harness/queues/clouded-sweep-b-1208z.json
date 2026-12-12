@@ -4,6 +4,15 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
+      ]
+    },
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedA, kCloudedBorn, kCloudedZ",

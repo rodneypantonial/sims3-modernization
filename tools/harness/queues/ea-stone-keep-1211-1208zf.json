@@ -4,6 +4,14 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": {
+      "match": [
+        "ts3fixes: recloud in lot=0x0812000000000123 census=differs objects=14/13"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud in lot=0x0812000000000123 census=equal objects=13/13"
+      ]
+    },
     "^ts3native 0\\.36\\.346-int1212 ": {
       "match": [
         "ts3native 0.36.346-int1212 (x86) loaded",

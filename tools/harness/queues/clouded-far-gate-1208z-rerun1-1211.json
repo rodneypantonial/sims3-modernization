@@ -5,6 +5,24 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
+    "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedSlicedPageIn",
+        "ts3fixes: settings on: kCloudedSlicedPageIn, kCloudedSlicedBudgetMs=2"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedSlicedPageInX",
+        "ts3fixes: settings on: kCloudedBorn"
+      ]
+    },
+    "clouded-desim: far-held sim=": {
+      "match": [
+        "ts3fixes: clouded-desim: far-held sim=Kai Leiko lot=0xF59000345CBEAE40"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: pagein-for sim=Sunny Bakshi lot=0x0908002170D57180 why=instantiate"
+      ]
+    },
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedBorn, kUnloadDesimFar"

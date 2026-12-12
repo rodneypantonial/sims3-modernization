@@ -5,6 +5,140 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
+    "clouded: born manifest-fail": {
+      "match": [
+        "clouded: born manifest-fail lots=-1 result=0 clock=0"
+      ],
+      "noMatch": [
+        "clouded: born manifest-written lots=1"
+      ]
+    },
+    "cloudedborn: roundtrip .* differs [1-9]": {
+      "match": [
+        "cloudedborn: roundtrip listed 31 equal 30 differs 1 pending 0 [x]"
+      ],
+      "noMatch": [
+        "cloudedborn: roundtrip listed 31 equal 31 differs 0 pending 0"
+      ]
+    },
+    "clouded: born manifest-read .* world file changed": {
+      "match": [
+        "clouded: born manifest-read lots=3 of 3 (not empty 0, not found 0) world file changed: refill from the current file born.0000000000004de6.txt"
+      ],
+      "noMatch": [
+        "clouded: born manifest-read lots=3 of 3 (not empty 0, not found 0) born.0000000000004de6.txt"
+      ]
+    },
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": {
+      "match": [
+        "ts3fixes: cloudedborn: arch-twins lot=0x6C11001AF257C5D0 arch=1 layer=1 dropped=0 busy=1"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: arch-twins lot=0x6C11001AF257C5D0 arch=1 layer=1 dropped=1 busy=0"
+      ]
+    },
+    "clouded-desim: household-touched": {
+      "match": [
+        "ts3fixes: clouded-desim: household-touched sim=Ann Bee (refused)",
+        "clouded-desim: household-touched sim=0x1",
+        "clouded-desim: household-touched sim=Bella Goth (refused)",
+        "ts3fixes: clouded-desim: household-touched sim=X (refused)"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: walkoff sim=Ann Bee lot=0x08F3005343EB3F30 ms=900 result=destroyed unseen",
+        "clouded-desim: stub sim=0x1",
+        "clouded-desim: lot=0x1 sims=1 walkoff=0 refs=recloud",
+        "ts3fixes: clouded-desim: lot=0x0000000000000012 sims=2"
+      ]
+    },
+    "cloudedborn: careers .*differs [1-9]": {
+      "match": [
+        "cloudedborn: careers equal 1 differs 2 missing 0"
+      ],
+      "noMatch": [
+        "cloudedborn: careers equal 3 differs 0 missing 0"
+      ]
+    },
+    "cloudedborn: careers REFUSED": {
+      "match": [
+        "cloudedborn: careers REFUSED no baseline"
+      ],
+      "noMatch": [
+        "cloudedborn: careers stored 3 held 0"
+      ]
+    },
+    "cloudedborn: careers equal \\d+ differs [1-9]": {
+      "match": [
+        "cloudedborn: careers equal 40 differs 2 missing 0"
+      ],
+      "noMatch": [
+        "cloudedborn: careers equal 40 differs 0 missing 0"
+      ]
+    },
+    "cloudedborn: careers load-drop": {
+      "match": [
+        "ts3fixes: cloudedborn: careers load-drop sim=A B scope 2 job LawEnforcement:4 owner=9080021898D6D70 gone rec-lot=0x0000000000000000 by CareerManager.OnLoadFixup"
+      ],
+      "noMatch": [
+        "cloudedborn: careers equal 99 differs 0"
+      ]
+    },
+    "cloudedborn: careers leave-(run|parked) .* by (Corrections\\.FixCareer|Career\\.RepairOrig)": {
+      "match": [
+        "ts3fixes: cloudedborn: careers leave-run sim=Renee Littler scope 2 job Journalism:6 owner=none rec-lot=0x0000000000000000 by Career.RepairOrig by=native reason kDebug"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: careers leave-run sim=Violet Atkins scope 2 job Business:5 owner=F87500F6297A0AC0 in lot=0xFFFFFFFFFFFFFFFF rec-lot=0x0000000000000000 by Occupation.RetireNoConfirmation by=native reason kRetired"
+      ]
+    },
+    "cloudedborn: rhsettle .* ok=False": {
+      "match": [
+        "cloudedborn: rhsettle rabbit-holes=18 locations=25 rows-out=0 keep-rows-out=0 named=60 household=3 owner-gone=0 unbound=0 waiting=2 ok=False"
+      ],
+      "noMatch": [
+        "cloudedborn: rhsettle rabbit-holes=18 locations=25 rows-out=0 keep-rows-out=0 named=60 household=3 owner-gone=0 unbound=0 waiting=0 ok=True"
+      ]
+    },
+    "cloudedborn: rhsettle threw": {
+      "match": [
+        "cloudedborn: rhsettle threw NullReferenceException"
+      ],
+      "noMatch": [
+        "cloudedborn: rhsettle rabbit-holes=18 locations=25 rows-out=0 keep-rows-out=0 named=60 household=3 owner-gone=0 unbound=0 waiting=0 ok=True"
+      ]
+    },
+    "cloudedborn: rhhh (park|read before init)": {
+      "match": [
+        "ts3fixes: cloudedborn: rhhh park sim=Peyton Suzuki job=False school=True"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhhh no park (not one known out row: multi-building career, old hold) sim=Peyton Suzuki"
+      ]
+    },
+    "cloudedborn: rabbit-hole hold ": {
+      "match": [
+        "ts3fixes: cloudedborn: rabbit-hole hold sim=Peyton Suzuki job=False school=True"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: active-lot at world-load new-game True travelling False active 0xFFFFFFFFFFFFFFFF"
+      ]
+    },
+    "cloudedborn: proxy lot=.* pins=.*rabbit hole": {
+      "match": [
+        "ts3fixes: cloudedborn: proxy lot=0x6C11003475223B90 objects=53 record=0x00010240 pins=rabbit hole"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: proxy lot=0xF59000354AE64BD0 objects=104 record=0x00000100 pins=resident vehicle"
+      ]
+    },
+    "farsimt4: .*must be 0": {
+      "match": [
+        "ts3fixes: farsimt4: 1 description(s) with no Sim after the save flush (must be 0)"
+      ],
+      "noMatch": [
+        "ts3fixes: farsimt4: Ann Bee is a placeholder on the home lot (T4)"
+      ]
+    },
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
         "ts3fixes: settings on: kCastFill, kCloudedBorn, kCloudedVacant",

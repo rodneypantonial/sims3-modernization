@@ -4,6 +4,49 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
+    "clouded-catchup: state lot=0x[0-9A-F]{16} .* fruit-off-harvest=0 .* fires=0 born=False .* on=True": {
+      "match": [
+        "clouded-catchup: state lot=0x0908001D21C2C960 plants=8 stages=Mature:7,Harvest:1 dead=0 weeds=0 fruit=5 fruit-off-harvest=0 dormant=8 leafless=8 season=Winter/frost50.00 seasonlog=10 food=0 spoiled=0 spots=4/4 tanks=0 dirt=0 fires=0 born=False day=4.53 on=True"
+      ],
+      "noMatch": [
+        "clouded-catchup: state lot=0x0908001D21C2C960 plants=8 stages=Mature:7,Harvest:1 dead=0 weeds=0 fruit=5 fruit-off-harvest=3 dormant=8 leafless=8 season=Winter/frost50.00 seasonlog=10 food=0 spoiled=0 spots=4/4 tanks=0 dirt=0 fires=0 born=False day=4.53 on=True",
+        "clouded-catchup: state lot=0x0908001D21C2C960 plants=8 stages=Mature:7,Harvest:1 dead=0 weeds=0 fruit=5 fruit-off-harvest=0 dormant=8 leafless=8 season=Winter/frost50.00 seasonlog=10 food=0 spoiled=0 spots=4/4 tanks=0 dirt=0 fires=0 born=True day=4.53 on=True"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUpSeasonJump(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedShopStock, kCloudedNpcParty, kCloudedSpawnerCatchUp, kCloudedCatchUpFishTankDirt, kCloudedCatchUpCoopEggs, kCloudedCatchUpFishingSpots, kCloudedCatchUpPlausible, kCloudedCatchUpFireDamp, kCloudedCatchUpSeasonJump, kCloudedProtestPage, kCloudedHolidayLights, kCloudedCatchUpCost, kCloudedCatchUpFrameUs=2000, kCloudedGenericCatchUp, kCloudedCatchUpStaleOnce, kCloudedStoneCleanup, kCloudedAlarmPark, kCloudedAlarmCarry"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kUnseenLegSnap, kPhotoBoothFunds, kVisitArrive, kVisitOnLot, kGoHomeWalk, kIceCreamDirect, kNearVenue, kBirdTvNull, kBirthRoute, kPutDownPlace, kBubblePipeGuard, kSocialFinish, kFilterGridLeak, kCompositorGhost, kCasPuckEvents, kFamCursorLeak, kCasExitSweep, kSeasonListener, kCasFilterGrid, kGenealogyCycle, kSpouseUnlink, kCompositorLeak, kCasRowLeak, kDanceFloorListGuard"
+      ]
+    },
+    "^ts3fixes: clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Plant.EvaluatePlantGrowth:[0-9]+.* season-skip=[1-9][0-9]* season-grow=[0-9]+ season-upd=[1-9][0-9]*": {
+      "match": [
+        "ts3fixes: clouded-catchup: lot=0x0908001DD57AED50 mechanisms=FishingSpot.ActivateSpawner:2,Plant.EvaluatePlantGrowth:6 dt=72.0h fires=0 moved=2 plants=6 plants-without-alarm=0 objs=20->20 lost=0 season-skip=3 season-grow=2 season-upd=4 slices=1 cache=hit:0,read:8,evict:0,size:8/8 cache-leak=0"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-catchup: lot=0x0908001DD57AED50 mechanisms=none dt=0.0h fires=0 moved=2 plants=0 plants-without-alarm=0 objs=20->20 lost=0 season-skip=0 season-grow=0 season-upd=0 slices=1 cache=hit:0,read:8,evict:0,size:8/8 cache-leak=0"
+      ]
+    },
+    "clouded-catchup: state lot=0x[0-9A-F]{16} .* dormant=[0-9]+ leafless=[0-9]+ season=Winter/frost[0-9.]+ seasonlog=([2-9]|[1-9][0-9]+) .* born=False .* on=True": {
+      "match": [
+        "clouded-catchup: state lot=0x0908001D21C2C960 plants=8 stages=Mature:7,Harvest:1 dead=0 weeds=0 fruit=5 fruit-off-harvest=0 dormant=8 leafless=8 season=Winter/frost50.00 seasonlog=10 food=0 spoiled=0 spots=4/4 tanks=0 dirt=0 fires=0 born=False day=4.53 on=True",
+        "clouded-catchup: state lot=0x0908001D21C2C960 plants=8 stages=Mature:7,Harvest:1 dead=0 weeds=0 fruit=5 fruit-off-harvest=0 dormant=8 leafless=8 season=Winter/frost50.00 seasonlog=2 food=0 spoiled=0 spots=4/4 tanks=0 dirt=0 fires=0 born=False day=4.53 on=True"
+      ],
+      "noMatch": [
+        "clouded-catchup: state lot=0x0908001C9C3DC200 plants=1 stages=Mature:1 dead=0 weeds=0 fruit=0 food=0 spoiled=0 born=False day=0.35 on=True",
+        "clouded-catchup: state lot=0x0908001D21C2C960 plants=8 stages=Mature:7,Harvest:1 dead=0 weeds=0 fruit=5 fruit-off-harvest=0 dormant=8 leafless=8 season=Winter/frost50.00 seasonlog=1 food=0 spoiled=0 spots=4/4 tanks=0 dirt=0 fires=0 born=False day=4.53 on=True"
+      ]
+    },
+    "clouded-catchup: state lot=.* season=none": {
+      "match": [
+        "clouded-catchup: state lot=0x0908001D21C2C960 plants=8 stages=Mature:7,Harvest:1 dead=0 weeds=0 fruit=5 fruit-off-harvest=0 dormant=8 leafless=8 season=none seasonlog=0 food=0 spoiled=0 spots=4/4 tanks=0 dirt=0 fires=0 born=False day=4.53 on=True"
+      ],
+      "noMatch": [
+        "clouded-catchup: state lot=0x0908001D21C2C960 plants=8 stages=Mature:7,Harvest:1 dead=0 weeds=0 fruit=5 fruit-off-harvest=0 dormant=8 leafless=8 season=Winter/frost50.00 seasonlog=10 food=0 spoiled=0 spots=4/4 tanks=0 dirt=0 fires=0 born=False day=4.53 on=True"
+      ]
+    },
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedA, kCloudedBorn, kCloudedZ",
@@ -432,8 +475,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFireDamp(, |$)": 1,
         "clouded-catchup: state lot=0x[0-9A-F]{16} .* fruit-off-harvest=0 .*spots=[0-9]+/[1-9][0-9]* .*fires=0 born=False .* on=True": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUpSeasonJump(, |$)": 1,
-        "^ts3fixes: clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(S*,)?Plant.EvaluatePlantGrowth:[0-9]+.* season-skip=[1-9][0-9]* season-grow=[0-9]+ season-upd=[1-9][0-9]*": 1,
-        "clouded-catchup: state lot=0x[0-9A-F]{16} .* dormant=[0-9]+ leafless=[0-9]+ season=Winter/frost[0-9.]+ seasonlog=[2-9] .* born=False .* on=True": 2,
+        "^ts3fixes: clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Plant.EvaluatePlantGrowth:[0-9]+.* season-skip=[1-9][0-9]* season-grow=[0-9]+ season-upd=[1-9][0-9]*": 1,
+        "clouded-catchup: state lot=0x[0-9A-F]{16} .* dormant=[0-9]+ leafless=[0-9]+ season=Winter/frost[0-9.]+ seasonlog=([2-9]|[1-9][0-9]+) .* born=False .* on=True": 2,
         "clouded-catchup: state lot=0x[0-9A-F]{16} .* fruit-off-harvest=0 .* fires=0 born=False .* on=True": 1
       },
       "logForbid": {

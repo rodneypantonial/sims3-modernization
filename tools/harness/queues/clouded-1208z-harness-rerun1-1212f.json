@@ -7,6 +7,254 @@
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
+    "frozen: reset (left|grew|threw|scan threw)": {
+      "match": [
+        "frozen: reset left Sims3.Gameplay.Objects.Plumbing.Toilet in use",
+        "frozen: reset grew the lot 20 -> 21",
+        "frozen: reset scan threw NullReferenceException (unknown scope)"
+      ],
+      "noMatch": [
+        "frozen: reset excluded Sims3.Gameplay.Objects.Plumbing.Toilet (in use)"
+      ]
+    },
+    "global (hold|rehold|end) threw": {
+      "match": [
+        "recloud: frozen lot=0x0908001DD57AED50 global hold threw NullReferenceException"
+      ],
+      "noMatch": [
+        "frozen: household user on Sims3.Gameplay.Objects.Plumbing.Toilet"
+      ]
+    },
+    "^ts3fixes: cloudedborn: mark blockers world \\S+ ": {
+      "match": [
+        "ts3fixes: cloudedborn: mark blockers world NewDowntownWorld (every failing rule, lots) a Sim is on the lot 24, a Sim refers to the lot 31, pinned object 76, | pin classes: world builder data 72, "
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: mark world NewDowntownWorld lots 2 vacant-later True no-count 0 refused: world lot 1",
+        "+ urnstone 1, | sole blocker: pinned object rabbit hole 9, "
+      ]
+    },
+    "^ts3fixes: cloudedborn: mark world \\S+ lots (1[0-9]|[2-9][0-9]|[1-9][0-9]{2,}) ": {
+      "match": [
+        "ts3fixes: cloudedborn: mark world NewDowntownWorld lots 12 vacant-later True no-count 0"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: mark world NewDowntownWorld lots 9 vacant-later True no-count 0"
+      ]
+    },
+    "cloudedborn: careers stored [1-9]": {
+      "match": [
+        "cloudedborn: careers stored 120 held 0"
+      ],
+      "noMatch": [
+        "cloudedborn: careers stored 0 held 0",
+        "cloudedborn: careers REFUSED no baseline"
+      ]
+    },
+    "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": {
+      "match": [
+        "OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
+      ],
+      "noMatch": [
+        "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=1: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
+      ]
+    },
+    "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": {
+      "match": [
+        "ts3fixes: cloudedborn: rhsettle rabbit-holes=15 locations=31 rows-out=0 keep-rows-out=14 named=88 household=2 owner-gone=0 unbound=0 waiting=0 ok=True"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhsettle rabbit-holes=15 locations=31 rows-out=0 keep-rows-out=14 named=88 household=2 owner-gone=35 unbound=0 waiting=0 ok=False",
+        "cloudedborn: rhsettle rabbit-holes=0 locations=0 rows-out=0 keep-rows-out=0 named=0 household=0 owner-gone=0 unbound=0 waiting=0 ok=False"
+      ]
+    },
+    "clouded: born stays-in lots=[1-9]": {
+      "match": [
+        "clouded: born stays-in lots=14 (rabbit-hole row or keep row without the keep load: loaded whole, docs/370 §201)"
+      ],
+      "noMatch": [
+        "clouded: born stays-in lots=0 (rabbit-hole row or keep row without the keep load: loaded whole, docs/370 §201)"
+      ]
+    },
+    "cloudedborn: mark world .* keep-lots [1-9]": {
+      "match": [
+        "ts3fixes: cloudedborn: mark world SunsetValley lots 26 keep-lots 13 proxy-lots 0 vacant-later True no-count 0 ensure-only 0 refused: world lot 1, pinned object 3, no objects 1, home-capable lot, household unknown at the mark 61; pin hook H7 urnstone 2; pin resident vehicle 1"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: mark world NewDowntownWorld lots 53 keep-lots 0 proxy-lots 18 vacant-later True no-count 0 ensure-only 0 refused: world lot 1, purchasable venue type 17, pinned object 2, no objects 4, untagged venue type (counted from objects at world load) 4; pin resident vehicle 1; pin urnstone 1"
+      ]
+    },
+    "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0": {
+      "match": [
+        "ts3fixes: cloudedborn: careers equal 100 differs 0 missing 0 jobs 62 held 0 regen 0 picks 6"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: careers equal 19 differs 41 missing 0 jobs 59 held 0 regen 88 picks 7 first F5900033BA9E8C10 Katelyn Missoni Katelyn Missoni PTDaySpaReceptionist:1@FFFFFFFFFFFFFFFF/-20000,-20000/- -> -/-"
+      ]
+    },
+    "cloudedborn: replay (lot=0x[0-9A-F]{16} step [^ ]+ threw |step .+ FAIL )": {
+      "match": [
+        "ts3fixes: cloudedborn: replay lot=0x0908001FDB5CDC40 step Counter threw NullReferenceException: x",
+        "ts3fixes: cloudedborn: replay step tomb FAIL TargetException: Unable to invoke an invalid target. lot=0x6C11001AFEEEF710",
+        "ts3fixes: cloudedborn: replay step EP-B fixups FAIL InvalidOperationException: BarProfessional: NullReferenceException: x lot=0x0908001FDB5CDC40"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: pagein lot=0x0908001FDB5CDC40 why=x rc=0 census=equal",
+        "ts3fixes: cloudedborn: apartment-replay lot=0x0908001FDB5CDC40 households=1 sims=2",
+        "ts3fixes: cloudedborn: day-replay lot=0x0908001FDB5CDC40 cleanup=unknown-scope"
+      ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} (threw|FAIL) ": {
+      "match": [
+        "ts3fixes: clouded-catchup: lot=0x090800218A79BDF0 threw TargetException",
+        "ts3fixes: clouded-catchup: lot=0x090800218A79BDF0 FAIL TargetException: Unable to invoke an invalid target."
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-catchup: lot=0x7D6F0019FAF78910 mechanisms=none dt=0.0h fires=0 moved=0 plants=0 plants-without-alarm=0 threw=2",
+        "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 marked=14"
+      ]
+    },
+    "cloudedborn: mark replays world-builder data unknown": {
+      "match": [
+        "ts3fixes: cloudedborn: mark replays world-builder data unknown (pin kept), spawner quiet"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: mark replays world-builder data none in world, spawner quiet",
+        "ts3fixes: cloudedborn: mark replays world-builder data yes, spawner quiet"
+      ]
+    },
+    "cloudedborn: careers .*differs [1-9]": {
+      "match": [
+        "cloudedborn: careers equal 1 differs 2 missing 0"
+      ],
+      "noMatch": [
+        "cloudedborn: careers equal 3 differs 0 missing 0"
+      ]
+    },
+    "cloudedborn: careers REFUSED": {
+      "match": [
+        "cloudedborn: careers REFUSED no baseline"
+      ],
+      "noMatch": [
+        "cloudedborn: careers stored 3 held 0"
+      ]
+    },
+    "cloudedborn: rabbit-hole rebind .*dropped=[1-9]": {
+      "match": [
+        "cloudedborn: rabbit-hole rebind jobs=3 bound=2 dropped=1"
+      ],
+      "noMatch": [
+        "cloudedborn: rabbit-hole rebind jobs=3 bound=3 dropped=0"
+      ]
+    },
+    "cloudedborn: rabbit-hole rebind .* ceiling": {
+      "match": [
+        "cloudedborn: rabbit-hole rebind jobs=3 bound=3 dropped=0 ceiling"
+      ],
+      "noMatch": [
+        "cloudedborn: rabbit-hole rebind jobs=3 bound=3 dropped=0"
+      ]
+    },
+    "cloudedborn: rhgate (threw|missed)": {
+      "match": [
+        "ts3fixes: cloudedborn: rhgate threw NullReferenceException gate leave job",
+        "ts3fixes: cloudedborn: rhgate missed sim=A B slot taken x held y"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhgate parked hh 1 inst 0 unseen 4 held 0 runs 3 yields 0 unholds 0 binds 2 lends 1 missed 0 ok True park True"
+      ]
+    },
+    "cloudedborn: rhgate peers threw": {
+      "match": [
+        "ts3fixes: cloudedborn: rhgate peers threw InvalidCastException"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhgate parked hh 0"
+      ]
+    },
+    "cloudedborn: rhleave (threw|step threw)": {
+      "match": [
+        "ts3fixes: cloudedborn: rhleave threw NullReferenceException leave job",
+        "ts3fixes: cloudedborn: rhleave step threw InvalidCastException"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhleave deferred sim=A B job Political:6 reason kJobBecameInvalid by Corrections.FixCareer scope 2"
+      ]
+    },
+    "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": {
+      "match": [
+        "ts3fixes: cloudedborn: rhhh read before init sim=Vita Alto why=leave job",
+        "cloudedborn: rhhh read before init sim=A B why=leave school"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhhh read before init sim=A B why=holiday bonus"
+      ]
+    },
+    "cloudedborn: rhleave (unhooked|partial) type=": {
+      "match": [
+        "ts3fixes: cloudedborn: rhleave unhooked type=X.Y method=LeaveJobNow pool full",
+        "ts3fixes: cloudedborn: rhleave partial type=X.Y (its own LeaveJobNow ran before the gate)"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhleave hooked type=X.Y method=LeaveJobNow slot=RhSLjn00 mod"
+      ]
+    },
+    "cloudedborn: careers load-drop": {
+      "match": [
+        "ts3fixes: cloudedborn: careers load-drop sim=A B scope 2 job LawEnforcement:4 owner=9080021898D6D70 gone rec-lot=0x0000000000000000 by CareerManager.OnLoadFixup"
+      ],
+      "noMatch": [
+        "cloudedborn: careers equal 99 differs 0"
+      ]
+    },
+    "cloudedborn: careers leave-(run|parked) .* by (Corrections\\.FixCareer|Career\\.RepairOrig)": {
+      "match": [
+        "ts3fixes: cloudedborn: careers leave-run sim=Renee Littler scope 2 job Journalism:6 owner=none rec-lot=0x0000000000000000 by Career.RepairOrig by=native reason kDebug"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: careers leave-run sim=Violet Atkins scope 2 job Business:5 owner=F87500F6297A0AC0 in lot=0xFFFFFFFFFFFFFFFF rec-lot=0x0000000000000000 by Occupation.RetireNoConfirmation by=native reason kRetired"
+      ]
+    },
+    "cloudedborn: rhsettle .* ok=False": {
+      "match": [
+        "cloudedborn: rhsettle rabbit-holes=18 locations=25 rows-out=0 keep-rows-out=0 named=60 household=3 owner-gone=0 unbound=0 waiting=2 ok=False"
+      ],
+      "noMatch": [
+        "cloudedborn: rhsettle rabbit-holes=18 locations=25 rows-out=0 keep-rows-out=0 named=60 household=3 owner-gone=0 unbound=0 waiting=0 ok=True"
+      ]
+    },
+    "cloudedborn: rhsettle threw": {
+      "match": [
+        "cloudedborn: rhsettle threw NullReferenceException"
+      ],
+      "noMatch": [
+        "cloudedborn: rhsettle rabbit-holes=18 locations=25 rows-out=0 keep-rows-out=0 named=60 household=3 owner-gone=0 unbound=0 waiting=0 ok=True"
+      ]
+    },
+    "cloudedborn: rhhh (park|read before init)": {
+      "match": [
+        "ts3fixes: cloudedborn: rhhh park sim=Peyton Suzuki job=False school=True"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhhh no park (not one known out row: multi-building career, old hold) sim=Peyton Suzuki"
+      ]
+    },
+    "cloudedborn: rabbit-hole hold ": {
+      "match": [
+        "ts3fixes: cloudedborn: rabbit-hole hold sim=Peyton Suzuki job=False school=True"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: active-lot at world-load new-game True travelling False active 0xFFFFFFFFFFFFFFFF"
+      ]
+    },
+    "cloudedborn: proxy lot=.* pins=.*rabbit hole": {
+      "match": [
+        "ts3fixes: cloudedborn: proxy lot=0x6C11003475223B90 objects=53 record=0x00010240 pins=rabbit hole"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: proxy lot=0xF59000354AE64BD0 objects=104 record=0x00000100 pins=resident vehicle"
+      ]
+    },
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedBorn, kUnloadDesimFar"

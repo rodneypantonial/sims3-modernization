@@ -4,6 +4,16 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.integration-1212",
  "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedBorn, kCloudedSlicedPageIn",
+    "ts3fixes: settings on: kCloudedSlicedPageIn, kCloudedSlicedBudgetMs=2"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedSlicedPageInX",
+    "ts3fixes: settings on: kCloudedBorn"
+   ]
+  },
   "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
    "match": [
     "ts3fixes: settings on: kCloudedBorn, kUnloadDesimFar"
