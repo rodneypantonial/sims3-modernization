@@ -147,3 +147,56 @@ Replace the "missing" entry of the liveness jobs by this item once the queue exi
 - A vanilla job has no asi or ts3fixes to match, so `--expect` can never call it met as it is now: that needs a rule there or its own item with a waiver.
 - A job PASS only means that the run measured something. The ratio verdict is a separate command: keep "liveness-ratio.ts PASS on the four jobs" in `missing` until it is read.
 - The stub return is judged by its own queue (bugfix/desim-return-1212), not here.
+
+## Build session 1 (2026-12-12, evening): NO CODE YET, only places, hours and API facts. Stopped on the context limit
+Nothing of points 1-5 and 7 is built, nothing was compiled or run. Everything below is read from files; the next agent can write code from it without reading the sources again.
+
+### Census op (point 1): `live_census` in ts3agent, one read-only sample; the harness step `live_tour` polls it every 20 s
+- Place: new `mods/ts3agent/src/plugin/Handlers/LiveCensusHandlers.cs` (`static partial class Handlers`), `Dispatcher.Register("live_census", LiveCensus)` beside
+  `sims_activity` in `HarnessHandlers.cs:70`; `RequireLive()` first. Args: `lot` (id of the place), `x`, `z` (default `CameraController.GetTarget()`), `r` (60).
+- Loop `Sims3.Gameplay.Queries.GetObjects<Sim>()` (no limit of 400). Household = `s.IsSelectable` or `s.Household == Household.ActiveHousehold` or no `SimDescription`: never counted.
+- Not visible, so not counted (count each reason): `HasBeenDestroyed`; `!InWorld`; `WasHiddenForLowAutonomy`; `GetHiddenFlags() != HiddenFlags.Nothing`; `SimInRabbitHolePosture`;
+  `InTransit(s)` (HarnessHandlers.cs:428). [v] `WasHiddenForLowAutonomy` (public field of `Sim`) covers both cases that matter: EA sets it when it turns an NPC indoors on a
+  low-detail home lot transparent (`SimUpdate.cs:288-294`), and our park sets it too (`FarSimPark.cs:94`, `Hide`). So one rule works in every arm, also without our mod.
+  This answers the open question in "Signs" about parked Sims. A far Sim without an object (T4) is not in the query at all.
+- Return: `venue`, `street` (`LotCurrent` null or `IsWorldLot`), `near`, `guests` (on the household home lot, `LotHome` is another lot), `guest_ids` (for arrivals), `total`,
+  `hidden` per reason, `errors`, animals apart (`!SimDescription.IsHuman`: strays are random), `sel_lot` (lot id of the selected Sim), `place_type` (`CommercialLotSubType`), camera target, and `minutes_total`, `hour`, `day`, speed as in `TimeInfo`.
+- Step: add `live_tour` to `LOCAL_OPS` (reach-check.ts:9) and to the dispatch at repro.ts:208, like `npc_ledger` (`(args, ag) => {ok, result?, error?}`).
+- Existing ops for the trip: `clock_hour {hour}`, `sim_visit_lot {sim, lot:"lot:<id>", autonomous:false}` (says `test` and `why` when refused), `sim_go_home {sim}`,
+  `camera {lot:"lot:<id>"}` or `camera {pos, target}`, `keep_alive` (household needs), `set_speed`. Normal speed in counted hours (1 sim hour = about 60 s, so 3 samples), ultra only while moving [inferred].
+- A sample counts only when the selected Sim and the camera are at the place and `place_type` is the expected one; a block (one sim hour) needs at least 2 samples.
+
+### Places (point 2), chosen offline
+Source: lot records (`0xD063545B`) of the installed `.world` files (first corner and angle), venue types from `docs/data/clouded-world-scan-1206-today.csv`,
+hours from the XML resource `Venues` in `Game/Bin/Gameplay/GameplayData.package` (column for "player's Sim is here"). EA's table is not copied here.
+| World | Place | Lot | Hours |
+|---|---|---|---|
+| Bridgeport | venue A, big park (`kBigPark`) | `0xF5900033BA9E8C60`, corner 574, 1527 | 12-15 |
+| Bridgeport | venue B, dive bar (`kEP3_DiveBarCriminal`) | `0xF5900033BA9E8B20`, corner 432, 1319 | 19-22 |
+| Bridgeport | street, crossing between park A, museum, gym and dance club | camera target 580, 35, 1533 | 10-12 |
+| Sunset Valley | venue A, Central Park | `0x7D6F001A00D62480`, corner 956, 1032 | 12-15 |
+| Sunset Valley | venue B, gym | `0x6C11001D27D24720`, corner 1032, 980 | 17-19 |
+| Sunset Valley | street, crossing between Central Park, City Hall, gym and diner | camera target 1026, 43, 1026 | 10-12 |
+| both | home | `home` | 15-19 in Bridgeport, 19-22 in Sunset Valley |
+- Start with `clock_hour` 9; the hour 9-10 is not counted. Visits are acceptable from 5 to 24 [v: code defaults in `VisitSituation.cs:862,866`; a tuning file can change them, not checked].
+- EA wants a crowd at all these hours at each venue; both Bridgeport venues are plain community lots, not apartment shells.
+- Not checked: that a street point is really road (worked out from the corners of the lots around it), and the Sunset Valley venue types: that world file has no type, so read `place_type` live in the smoke.
+- Central Park is the Seasons festival lot: with a festival up its crowd is not the park crowd. The library `0x6C11001CC6D05A30` (12-15) is the replacement.
+
+### Repros (point 3)
+- `world-liveness-bp` exists in repros.json, but keeps the camera at home for 2 days: replace its steps. The other Sunset Valley repros (118 with the same first steps) start with `save: "menu"`: `game_state` until the
+  mod dialog is accepted, `dialog_expect {seconds:1800, accept_all:true, all_seconds:1800}`, `load_world {file:"Sunset Valley.world", state:"PlayFlow"}` until `picker_state`
+  controller and model_ready, then `picker_play` until live and target_active. Copy the steps from `clouded-pagein-cost-sv`.
+- A first new game only writes the cloud marks. Lots are born clouded from the second new game on, so that repro loads the world twice (`main_menu` between). Do the same in ALL arms, also vanilla, with no Ts3Fixes call.
+- No step was found that fixes the weekday. Log `day` per sample and let the ratio tool refuse arms whose days differ.
+
+### Ratio tool and number of pairs (points 4 and 6)
+- Samples 20 s apart show the same Sims, so they are not independent. Hours of one visit are related too: use the whole visit (one place, one run) as the unit for the spread across runs; hour blocks only inside a run.
+- With c = spread of the visit means between runs of the same arm (standard deviation / mean) and n pairs (one main + one vanilla run each):
+  can-show D = 2.49 x c x sqrt(2 / n), so n = 2 x (2.49 x c / D)^2. For D = 20 %: n = 310 x c^2, rounded up. Nothing has measured c.
+- One smoke gives no spread between runs. The first two pairs give a rough c; until then no number of pairs is a result.
+- Two vanilla runs over 10 % apart = inconclusive, as decided. With c = 20 % that happens in most pairs of vanilla runs by chance alone, so expect it often.
+
+### Still to do, in this order
+1. `live_census` + `live_tour`, then compile (only when the gate of 1212c is closed: at 20:34 local time the hold was set and no job ran). 2. Repros. 3. `liveness-ratio.ts` (today: livecensus lines, OFF 0 passes), self-check, mutant markers.
+4. Queue and a 10-minute smoke (one job with, one without our mod; each: one venue hour and one street hour, sum of `venue` and `street` above 0). 5. `--expect` for a vanilla job: verdict.ts on bugfix/triage-states-1212 was not read, so the needed change is still only the rule named above.
