@@ -198,7 +198,8 @@ export function chainQueues(name: string, roots: string[]): string[] | undefined
     const f = join(r, 'probe-out', 'queue', `chain-${name}.json`);
     if (!existsSync(f)) continue;
     const j = JSON.parse(readFileSync(f, 'utf8')), l = Array.isArray(j) ? j : (j.queues ?? j.jobs ?? []);
-    return l.map((x: any) => typeof x === 'string' ? x : x.queue ?? x.name).filter(Boolean);
+    // chain.ts writes the queue as a path (tools/harness/queues/<name>.json, maybe ?job=...): the jsonl is named after the queue name
+    return l.map((x: any) => typeof x === 'string' ? x : x.queue ?? x.name).filter(Boolean).map((q: string) => basename(q.split('?')[0]).replace(/\.json$/, ''));
   }
   return undefined;
 }
@@ -366,6 +367,8 @@ function selfTest() {
     assert.deepEqual(v.map(x => `${x.job}:${x.kind}`), ['a:PASS', 'b:PASS', 'c:VOID']); // last row per job; c has no row
     assert.equal(newestJsonl('qq', [t]), join(t, 'probe-out/queue/qq-2026-11-29.jsonl'));
     assert.deepEqual(chainQueues('nightx', [t]), ['qq', 'qq2']);
+    fs.writeFileSync(join(t, 'probe-out/queue/chain-pathx.json'), JSON.stringify({ queues: [{ queue: 'tools/harness/queues/qq.json' }, 'tools/harness/queues/qq2.json?only=a'] }));
+    assert.deepEqual(chainQueues('pathx', [t]), ['qq', 'qq2']); // chain.ts stores queue paths
     assert.equal(chainQueues('nope', [t]), undefined);
     assert.equal(verdictQueue('qq2', undefined, undefined)[0].kind, 'VOID');
   } finally { fs.rmSync(t, { recursive: true, force: true }); }
