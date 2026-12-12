@@ -9,7 +9,7 @@
 //   >= WARN (180k) allow + warning; >= CAP (200k) deny all but git add/commit/push/status/diff/log, docs/handoff + scratchpad writes, handoff reads, TaskStop/SendMessage.
 // Fail open: any hook error or unknown input allows, with a stderr note.
 // Turn budget: main's Bash/PowerShell/Read calls per user turn (input `prompt_id`), above BUDGET all tools but memory writes deny.
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
 
@@ -21,7 +21,7 @@ const WARN = 180_000, CAP = 200_000;
 const CAP_REASON = 'context cap 200k: commit WIP + write docs/handoff/<lane>.md, then report and stop (AGENTS.md token discipline)';
 
 type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; tool_input?: Record<string, any> };
-type Ctx = { subCtx: (input: Input) => number | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number };
+type Ctx = { subCtx: (input: Input) => number | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void };
 type Verdict = { allow: true; note?: string } | { allow: false; reason: string };
 const ALLOW: Verdict = { allow: true };
 const deny = (reason = REASON): Verdict => ({ allow: false, reason });
@@ -177,10 +177,16 @@ export const HYGIENE: Hygiene[] = [
     msg: 'hygiene: do not change core.hooksPath (it bypasses the repo hooks)' },
   { id: 'queue-live', rule: 71, kind: 'refuse', re: /\bqueue\.ts\s+(?!--)\S+(?![^\n]*--(?:dry-run|self-check))/i,
     msg: 'hygiene 71: queues run outside the session through chain.ts (docs/283); a sub-agent may only run queue.ts <file> --dry-run or --self-check' },
-  { id: 'sleep-long', rule: 64, kind: 'warn', re: /\b(?:sleep\s+|Start-Sleep(?:\s+-(?:s\w*|Seconds))?\s+)(?:6[1-9]|[7-9]\d|\d{3,})(?![\d.])|\bsleep\s+\d+[mhd]\b/i,
-    msg: 'hygiene 64: sleep over 60 s blocks the agent; use run_in_background and wait for the completion notification, or node tools/harness/waitfor.ts' },
-  { id: 'sleep-loop', rule: 64, kind: 'warn', re: /\b(?:while|until|for)\b[\s\S]*\b(?:sleep|Start-Sleep)\b/i,
-    msg: 'hygiene 64: no sleep/poll loops; use run_in_background or node tools/harness/waitfor.ts (one per agent)' },
+  // rule 64 REFUSE since 2026-12-12 (Rodney: "Do as the doc says. Manage the risks.", docs/1011 pre-mortem "Hook denials block a legitimate
+  // command"): only the agent's own command text is matched, so a script FILE run by bash (chain/queue/backlog/build .sh) is never refused.
+  // mutant: ["sleep-long back to warn", "id: 'sleep-long', rule: 64, kind: 'refuse'", "id: 'sleep-long', rule: 64, kind: 'warn'"]
+  // mutant: ["sleep-loop back to warn", "id: 'sleep-loop', rule: 64, kind: 'refuse'", "id: 'sleep-loop', rule: 64, kind: 'warn'"]
+  { id: 'sleep-long', rule: 64, kind: 'refuse', re: /\b(?:sleep\s+|Start-Sleep(?:\s+-(?:s\w*|Seconds))?\s+)(?:6[1-9]|[7-9]\d|\d{3,})(?![\d.])|\bsleep\s+\d+[mhd]\b/i,
+    msg: 'hygiene 64: no sleep over 60 s (its sleep.exe outlives the agent). Allowed: one-off pause `sleep <=60` (`Start-Sleep -s <=60`); to wait for something, ONE background `node tools/harness/waitfor.ts <kind> ... --timeout <t> --label <x>`, e.g. `waitfor.ts file <path>`, `waitfor.ts pid-exit <pid>`, `waitfor.ts chain-end <name>`, `waitfor.ts log <file> <re> --timeout 30m`; or run the long command itself with run_in_background. Escape (logged to probe-out/hook-overrides.log): prefix TS3_HOOK_ALLOW=<id>:<reason>' },
+  // a sleep inside a loop body: bash do ... done, PowerShell while/until/for/foreach/do { ... Start-Sleep }
+  // mutant: ["loop body not required", "\\bdo\\b(?:(?!\\bdone\\b)[\\s\\S])*?", "[\\s\\S]*"]
+  { id: 'sleep-loop', rule: 64, kind: 'refuse', re: /\b(?:while|until|for)\b[^\n]*?\bdo\b(?:(?!\bdone\b)[\s\S])*?\b(?:sleep|Start-Sleep)\b|\b(?:while|until|for|foreach|do)\b[^{\n]*\{(?:[^{}]|\{[^{}]*\})*\bStart-Sleep\b/i,
+    msg: 'hygiene 64: no sleep/poll loops (orphan sleep shells). Allowed: one-off pause `sleep <=60` (`Start-Sleep -s <=60`); to wait for something, ONE background `node tools/harness/waitfor.ts <kind> ... --timeout <t> --label <x>`, e.g. `waitfor.ts file <path>`, `waitfor.ts pid-exit <pid>`, `waitfor.ts chain-end <name>`, `waitfor.ts log <file> <re> --timeout 30m`; or run the long command itself with run_in_background. Escape (logged to probe-out/hook-overrides.log): prefix TS3_HOOK_ALLOW=<id>:<reason>' },
   { id: 'selftest-timeout', rule: 0, kind: 'warn', re: /\btimeout\b[^|\n]*\bselftest-all\b|\bwait-process\b[^\n]*selftest-all/i,
     msg: 'hygiene: no external timeout around selftest-all (it kills the child checks, false FAILs); use --max-hours / --lock-timeout' },
   { id: 'name-kill', rule: 66, kind: 'warn', re: /\btaskkill\b[^\n]*\s\/IM\b|\bStop-Process\b[^\n]*\s-Name\b|\b(?:pkill|killall)\b/i,
@@ -190,6 +196,13 @@ export const HYGIENE: Hygiene[] = [
   { id: 'main-checkout-switch', rule: 77, kind: 'warn', re: /\bgit\b(?![^\n]*\s-C\s+\S*worktrees)[^\n]*\b(?:(?:checkout|switch)\s+(?!--(?:\s|$))\S|reset\s+--hard)/i,
     msg: 'hygiene 77: the main checkout stays on master; run checkout/switch/reset --hard only inside your own worktree (git -C <worktree>)' },
 ];
+// Logged escape for a refused rule row (not the rule-0 global safety rows): `TS3_HOOK_ALLOW=<id>:<reason> <command>` (bash) or
+// `$env:TS3_HOOK_ALLOW='<id>:<reason>'; ...` (PowerShell). Every use is appended to probe-out/hook-overrides.log for the auditor.
+// mutant: ["empty reason accepted", "([\\w-]+):([^\\s'\";&|]+))", "([\\w-]+):([^'\";&|]*))"]
+export function hookAllow(cmd: string): { id: string; reason: string } | null {
+  const m = /\bTS3_HOOK_ALLOW\s*=\s*(?:(['"])([\w-]+):([^'"\n]*\S[^'"\n]*)\1|([\w-]+):([^\s'";&|]+))/.exec(cmd);
+  return m ? { id: m[2] ?? m[4], reason: (m[3] ?? m[5]).trim() } : null;
+}
 const isGitCommit = (c: string) => /\bgit\b[^\n]*\bcommit\b/.test(c);
 const stripText = (c: string) => c.replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b/g, '').replace(/"[^"]*"|'[^']*'/g, '""');
 export function hygieneHits(cmd: string): Hygiene[] {
@@ -204,7 +217,13 @@ export function decide(input: Input, ctx: Ctx): Verdict {
     if (n !== null && n >= CAP) return capVerdict(input, ctx);
     const hits = input.tool_name === 'Bash' || input.tool_name === 'PowerShell' ? hygieneHits(String(input.tool_input?.command ?? '')) : [];
     const refused = hits.find((h) => h.kind === 'refuse');
-    if (refused) return deny(refused.msg);
+    if (refused) {
+      const esc = hookAllow(String(input.tool_input?.command ?? ''));
+      // mutant: ["escape for any id", "esc?.id === refused.id && refused.rule", "esc && refused.rule"]
+      if (!(esc?.id === refused.id && refused.rule > 0 && hits.every((h) => h.kind !== 'refuse' || h.id === refused.id))) return deny(refused.msg);
+      ctx.override?.(`${new Date().toISOString()}\t${input.agent_id ?? input.agent_type ?? '?'}\t${refused.id}\t${esc.reason}\t${String(input.tool_input?.command ?? '').replace(/\s+/g, ' ').slice(0, 300)}`);
+      hits.splice(hits.indexOf(refused), 1, { ...refused, msg: `hygiene ${refused.rule}: ${refused.id} let through by TS3_HOOK_ALLOW (${esc.reason}); logged to probe-out/hook-overrides.log` });
+    }
     const notes = hits.map((h) => h.msg);
     if (n !== null && n >= WARN) notes.push(`context ~${Math.round(n / 1000)}k: finish now - commit WIP + handoff (docs/handoff/<lane>.md), then report and stop. Hard cap 200k.`);
     return notes.length ? { allow: true, note: notes.join(' | ') } : ALLOW;
@@ -272,6 +291,7 @@ function realCtx(): Ctx {
   return {
     off: existsSync(join(root, '.claude', 'orchestrator-off')) || (!!process.env.CLAUDE_PROJECT_DIR && existsSync(join(process.env.CLAUDE_PROJECT_DIR, '.claude', 'orchestrator-off'))),
     home: homedir(), tmp: tmpdir(), env: process.env, subCtx: subCtxFromInput,
+    override: (l) => { try { const d = join(process.env.CLAUDE_PROJECT_DIR || root, 'probe-out'); mkdirSync(d, { recursive: true }); appendFileSync(join(d, 'hook-overrides.log'), l + '\n'); } catch { /* best effort */ } },
     lines: (f) => { try { if (statSync(f).size > 4_000_000) return 1e9; return readFileSync(f, 'utf8').split('\n').length; } catch { return null; } },
     bump: (s, p) => {
       mkdirSync(dir, { recursive: true });
@@ -424,9 +444,14 @@ function selfCheck(): number {
     ['node tools/harness/queue.ts probe-out/queue/a.json', 'queue-live'], ['node tools/harness/queue.ts a.json --dry-run', null], ['node tools/harness/queue.ts --self-check', null],
     ['node tools/harness/queue.ts a.json --self-check', null], ['node tools/harness/chain.ts start x', null],
     ['sleep 61', 'sleep-long'], ['sleep 300', 'sleep-long'], ['sleep 2m', 'sleep-long'], ['Start-Sleep -Seconds 120', 'sleep-long'], ['Start-Sleep 90', 'sleep-long'],
-    ['sleep 60', null], ['sleep 5', null], ['sleep 1.5', null], ['Start-Sleep -Seconds 30', null],
+    ['sleep 60', null], ['sleep 30', null], ['sleep 5', null], ['sleep 1.5', null], ['Start-Sleep -Seconds 30', null], ['Start-Sleep -s 45', null], ['Start-Sleep -Milliseconds 500', null],
+    ['bash probe-out/queue/chain-x.sh', null], ['bash tools/build-all.sh', null], ['node tools/harness/waitfor.ts chain-end x --timeout 3h --label c', null],
+    ['node tools/harness/waitfor.ts file C:/x/done.txt --timeout 30m', null], ['node tools/harness/waitfor.ts pid-exit 123 --timeout 1h', null],
+    ['for f in a b; do node tools/harness/waitfor.ts file $f --timeout 5m; done', null], ['for f in *.log; do grep x $f; done; sleep 5', null],
+    ['while read l; do echo $l; done < f; sleep 30', null], ['foreach ($f in $x) { Write-Host $f }; Start-Sleep 5', null],
     ['while true; do sleep 5; done', 'sleep-loop'], ['until [ -f x ]; do sleep 2; done', 'sleep-loop'], ['for i in 1 2 3; do sleep 1; done', 'sleep-loop'],
-    ['while ($true) { Start-Sleep 2 }', 'sleep-loop'], ['git log | grep while', null], ['sleep 5; echo until', null],
+    ['while ($true) { Start-Sleep 2 }', 'sleep-loop'], ['while ! test -f x; do\n  sleep 30\ndone', 'sleep-loop'], ['do { Start-Sleep -s 10 } until (Test-Path x)', 'sleep-loop'],
+    ['foreach ($i in 1..9) { if (Test-Path x) { break }; Start-Sleep 5 }', 'sleep-loop'], ['until grep -q done x.log; do sleep 60; done', 'sleep-loop'], ['git log | grep while', null], ['sleep 5; echo until', null],
     ['timeout 600 node tools/selftest-all.ts', 'selftest-timeout'], ['timeout 900 node tools/selftest-all.ts --only a', 'selftest-timeout'], ['node tools/selftest-all.ts --max-hours 3', null], ['timeout 30 git status', null],
     ['taskkill /F /IM node.exe', 'name-kill'], ['taskkill /T /F /PID 123', null], ['Stop-Process -Name node', 'name-kill'], ['Stop-Process -Id 4', null], ['pkill node', 'name-kill'], ['killall x', 'name-kill'],
     ['bash -c "nohup bash probe-out/queue/chain-x.sh"', 'launcher-cmdline'], ['bash -c "echo hi"', null], ['bash probe-out/queue/chain-x.sh', null],
@@ -438,8 +463,18 @@ function selfCheck(): number {
   t('hygiene table: unique ids', new Set(HYGIENE.map((h) => h.id)).size === HYGIENE.length);
   const subB = (command: string, n: number | null = null) => decide({ session_id: 's', agent_id: 'a', agent_type: 'x', tool_name: 'Bash', tool_input: { command } }, mk({ subCtx: () => n }));
   t('hygiene: refuse row denies subagent', !subB('tail -f x.log').allow && /watch\.ts/.test((subB('tail -f x.log') as any).reason));
-  t('hygiene: warn row allows with note', (() => { const v = subB('sleep 120') as any; return v.allow && /waitfor/.test(v.note); })());
-  t('hygiene: warn + context note joined', (() => { const v = subB('sleep 120', 185_000) as any; return v.allow && /waitfor/.test(v.note) && /finish now/.test(v.note); })());
+  t('hygiene: warn row allows with note', (() => { const v = subB('taskkill /F /IM x.exe') as any; return v.allow && /own PIDs/.test(v.note); })());
+  t('hygiene: warn + context note joined', (() => { const v = subB('taskkill /F /IM x.exe', 185_000) as any; return v.allow && /own PIDs/.test(v.note) && /finish now/.test(v.note); })());
+  // rule 64 refusals name the allowed forms; main session untouched; escape: matching id + reason only, logged
+  t('hygiene 64: sleep 120 refused, names waitfor + sleep <=60', (() => { const v = subB('sleep 120') as any; return !v.allow && /waitfor\.ts file/.test(v.reason) && /pid-exit/.test(v.reason) && /chain-end/.test(v.reason) && /sleep <=60/.test(v.reason) && /TS3_HOOK_ALLOW/.test(v.reason); })());
+  t('hygiene 64: loop refused', !subB('until [ -f x ]; do sleep 2; done').allow);
+  const ovr: string[] = []; const subO = (command: string) => decide({ session_id: 's', agent_id: 'a', agent_type: 'x', tool_name: 'Bash', tool_input: { command } }, mk({ subCtx: () => null, override: (l) => ovr.push(l) }));
+  t('escape: matching id + reason allowed and logged', (() => { const v = subO('TS3_HOOK_ALLOW=sleep-long:bisect-needs-90s sleep 90') as any; return v.allow && /let through/.test(v.note) && ovr.length === 1 && /\tsleep-long\tbisect-needs-90s\t/.test(ovr[0]); })());
+  t('escape: PowerShell form', subO("$env:TS3_HOOK_ALLOW='sleep-loop:vendor wait'; while ($true) { Start-Sleep 2 }").allow && ovr.length === 2);
+  t('escape: other id refused', !subO('TS3_HOOK_ALLOW=sleep-loop:x sleep 90').allow && ovr.length === 2);
+  t('escape: empty reason refused', !subO('TS3_HOOK_ALLOW=sleep-long: sleep 90').allow && !subO('TS3_HOOK_ALLOW=sleep-long sleep 90').allow);
+  t('escape: never for rule-0 rows', !subO('TS3_HOOK_ALLOW=no-verify:x git commit --no-verify -m y').allow && ovr.length === 2);
+  t('escape: a second refused row stays refused', !subO('TS3_HOOK_ALLOW=sleep-long:x sleep 90; tail -f y.log').allow);
   t('hygiene: clean command quiet', (() => { const v = subB('msbuild x') as any; return v.allow && !v.note; })());
   t('hygiene: PowerShell checked', !decide({ agent_id: 'a', tool_name: 'PowerShell', tool_input: { command: 'tail -f x' } }, mk()).allow);
   t('hygiene: Read tool not checked', decide({ agent_id: 'a', tool_name: 'Read', tool_input: { command: 'tail -f x', file_path: 'x' } }, mk()).allow);

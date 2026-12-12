@@ -46,6 +46,7 @@ import { parseArgs } from 'node:util';
 import { CDB_MARK, extractStacks, hasStacks } from './dump-stacks.ts';
 import { removeWorktree } from '../worktree-clean.ts';
 import { classify, realProcs, type Proc } from './track.ts';
+import { markRunning, runningIn } from '../selftest-lock.ts';
 import { BASELINE_BACKUP, backup as backupDocs, backupRoots, collect as collectFiles, listBackups, type Entry } from './backup-docs.ts';
 
 const win = process.platform === 'win32';
@@ -172,6 +173,9 @@ function salvage(w: string, main: string, log: (m: string) => void): void {
 function blocker(w: Wt, x: Ctx, refs: string, named: boolean, dropped = false): string {
   if (w.locked) return `git-locked (${w.locked}): git worktree unlock when the agent is done`;
   if (referenced(refs, w.path)) return 'referenced by a running chain / queue / process';
+  // mutant: ["selftest marker ignored", "if (run) return `selftest running", "if (false) return `selftest running"]
+  // a selftest whose cwd is the worktree is not in any command line: its marker (selftest-lock.ts markRunning) names it
+  const run = runningIn(join(x.main, 'probe-out', 'selftest'), w.path); if (run) return `selftest running in it (${run})`;
   if (!named) {
     const user = userInfo().username, rs = (() => { try { return JSON.parse(read(join(x.main, 'docs', 'data', 'registry-reservations.json'))).reservations ?? []; } catch { return []; } })();
     const r = rs.find((r: any) => r.worktree && low(String(r.worktree).replace('<user>', user)) === low(w.path) && x.now - Date.parse(r.at) < 24 * H);
@@ -657,6 +661,11 @@ function selfCheck(): number {
     assert.ok(!existsSync(join(main, 'game-copy', 'rb', 'apex-done')), 'separate-repo merged worktree removed with its own git');
     for (const [n, re] of [['rawout', /probe-out not digested: queue\/qq-1126-hitches\.jsonl/], ['unmerged', /not merged/], ['dirty', /uncommitted/], ['chained', /referenced by a running chain/], ['chaints', /referenced by a running chain/], ['reserved', /agent reservation doc-1/], ['lockedwt', /git-locked/]] as const)
       assert.ok(existsSync(wt(n)) && lines.some(l => l.includes(wt(n)) && re.test(l)), `kept ${n}`);
+    // a live selftest marker keeps a merged clean worktree (its cwd only); released -> it goes
+    g(main, 'worktree', 'add', '-q', wt('strun'), '-b', 'b/strun'); g(wt('strun'), 'commit', '--allow-empty', '-qm', 'x'); g(main, 'merge', '-q', 'b/strun');
+    const relRun = markRunning(join(main, 'probe-out', 'selftest'), wt('strun'));
+    lines.length = 0; runAll(ctx(), 'worktrees'); assert.ok(existsSync(wt('strun')) && lines.some(l => l.includes(wt('strun')) && /selftest running in it \(pid /.test(l)), 'kept strun (live selftest marker)');
+    relRun(); lines.length = 0; runAll(ctx(), 'worktrees'); assert.ok(!existsSync(wt('strun')), 'marker released: worktree removed');
     // digested (named in docs) -> goes
     lines.length = 0; mkdirSync(join(main, 'docs'), { recursive: true }); writeFileSync(join(main, 'docs', 'r.md'), 'see qq-1126-hitches.jsonl'); runAll(ctx(), 'worktrees');
     assert.ok(!existsSync(wt('rawout')), 'digested probe-out: worktree removed');

@@ -32,7 +32,7 @@ import { pathToFileURL } from 'node:url';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { guardExit, killTree, track } from './proctree.ts';
-import { armMaxHours, deferTiming, isPartial, loadTrapOnly, trapOnlyViolations, parseMaxHours, changedFiles, classOf, TIMING_CMD, workTree, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp, unclassified, suggestClass, lastFailed } from './selftest-lock.ts';
+import { armMaxHours, deferTiming, isPartial, loadTrapOnly, trapOnlyViolations, parseMaxHours, changedFiles, classOf, TIMING_CMD, workTree, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp, markRunning, foreignCheckout, unclassified, suggestClass, lastFailed } from './selftest-lock.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
 const ROOT = resolve(import.meta.dirname, '..');
@@ -585,6 +585,9 @@ async function main() {
   const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, timing: { type: 'boolean' }, 'defer-timing': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' }, failed: { type: 'boolean' } } });
   if (values['self-check']) return selfCheck();
   armMaxHours('selftest-all', parseMaxHours(values['max-hours']));   // default 3 h wall clock, 0 = off
+  const foreign = foreignCheckout(ROOT);
+  if (foreign) { console.log(`FAIL ${ROOT} is not its own git checkout (git resolves to ${foreign}): worktree removed or not registered; nothing run, no stamp`); process.exit(1); }
+  markRunning(sharedDir(ROOT), ROOT);   // cleanup.ts keeps this worktree while we run (released by the exit handler's releaseAll)
   const t0 = Date.now();
   const files: string[] = [];
   for (const d of SCAN) walk(join(ROOT, d), files);

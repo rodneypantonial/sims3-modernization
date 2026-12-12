@@ -236,6 +236,8 @@ ${SP}'a', ['b'], {
     assert.deepEqual(seen, ['wait', 'wait', 'wait'], 'propagate runs before the queue is marked run'); assert.equal(r.queues[1].propagate, 'b: BLOCKED abc: conflict');
     assert.equal(summary(r).at(-1), 'propagate: b: BLOCKED abc: conflict'); }
   { const q: Q = { spec: 's', cwd: join(ROOT, 'no-such-dir-chain-selftest'), queue: 'x.json', status: 'wait' }; // never ROOT: the failure path runs git merge --abort in cwd (aborted a live merge 12-12)
+    // mutant: ["self-test cwd is ROOT", "cwd: join(ROOT, 'no-such-dir-chain-selftest')", "cwd: ROOT"]
+    assert.notEqual(spawnSync('git', ['rev-parse', '--git-dir'], { cwd: q.cwd, windowsHide: true }).status, 0, 'propagate failure path self-test cwd is in no git checkout (its merge --abort must never hit ROOT)');
     assert.equal(propagateHook(q, () => ({ status: 0, stdout: 'log\nRESULT x: merged abc\n' }) as any), 'x: merged abc');
     assert.match(propagateHook(q, () => ({ status: null, stdout: '', error: new Error('spawnSync node ETIMEDOUT') }) as any), /^WARNING propagate\.ts failed \(spawnSync node ETIMEDOUT\): queue runs on its existing pin$/); }
   { // auto-repin: a queue that stopped at a job boundary hands its remaining jobs to the repinned copy, run right after it

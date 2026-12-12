@@ -34,7 +34,7 @@ export function sharedDir(root: string): string {
 const readLock = (f: string): LockInfo | undefined => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return undefined; } };
 
 export type AcquireOpts = { file: string; worktree: string; timeoutMs: number; pollMs?: number; notifyMs?: number; maxAgeMs?: number; alive?: (pid: number) => boolean; log?: (s: string) => void; pid?: number;
-  check?: string; queueDir?: string; priority?: boolean };
+  check?: string; queueDir?: string; priority?: boolean; openWx?: (f: string) => number };
 let seq = 0;
 // Exclusive lock, one TIMING check per hold (selftest-all). With queueDir, waiters take a FIFO ticket (<ms>-<pid>-<n> files): only the
 // oldest live ticket may take the lock, so a run that just released queues behind the others and runs interleave check by check.
@@ -45,12 +45,47 @@ export const acquireLock = (o: AcquireOpts) => take(o, [o.file], o.queueDir);
 // shortcut: no FIFO among slot waiters (a slot frees every few s); add tickets if a run is ever seen starving.
 export const acquireSlot = (o: AcquireOpts & { n: number }) => take(o, Array.from({ length: o.n }, (_, i) => join(o.file, `slot-${i}`)));
 
+// Worktree-in-use marker (2026-12-12): a node process whose cwd (not its command line) is a worktree is invisible to cleanup.ts, which
+// removed auto-repin's worktree under a running selftest. selftest-all writes <shared>/running/<worktree>-<pid>.json {pid, root, start}
+// for its whole run; cleanup.ts / agent-merge finish keep a worktree while a marker's pid lives. Older than 24 h = recycled pid, stale.
+// mutant: ["dead pid counts as running", "if (m && alive(m.pid) && now", "if (m && now"]
+// mutant: ["other worktree's marker matches", "low(m.root) === low(resolve(wt))", "true"]
+const low = (p: string) => resolve(p).replaceAll('\\', '/').toLowerCase();
+export function markRunning(dir: string, root: string, pid = process.pid): () => void {
+  const f = join(dir, 'running', `${basename(root)}-${pid}.json`);
+  mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify({ pid, root: resolve(root), start: new Date().toISOString() }));
+  const rel = () => { held.delete(rel); rmSync(f, { force: true }); };
+  held.add(rel); return rel;
+}
+// A worktree dir whose .git is gone (removed under a running check, or never registered) is not its own checkout: every git -C <dir>
+// call then falls through to the enclosing MAIN checkout (its changed files, HEAD, tree stamp), so a run there reported and stamped
+// another tree's checks (12-12, chain-resume-1212). '' = own checkout (or no git at all), else the toplevel git resolves to.
+// mutant: ["foreign toplevel accepted", "low(top) === low(root) ? '' : top", "''"]
+export function foreignCheckout(root: string): string {
+  const r = spawnSync('git', ['-C', root, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', windowsHide: true });
+  const top = r.status === 0 ? r.stdout.trim() : '';
+  return !top || low(top) === low(root) ? '' : top;
+}
+// '' = no live selftest run in worktree wt, else "pid N since <start>"
+export function runningIn(dir: string, wt: string, alive = pidAlive, now = Date.now()): string {
+  let names: string[] = []; try { names = readdirSync(join(dir, 'running')); } catch { return ''; }
+  for (const n of names.filter(n => n.startsWith(`${basename(wt)}-`))) {
+    const m = readLock(join(dir, 'running', n)) as (LockInfo & { root: string }) | undefined;
+    if (m && alive(m.pid) && now - Date.parse(m.start) < 86_400_000 && low(m.root) === low(resolve(wt))) return `pid ${m.pid} since ${m.start}`;
+  }
+  return '';
+}
+
 // Machine-wide cap on heavy workers (gate-check dry-run workers of every gate-check at once; 2026-12-12): at most TS3_HEAVY_SLOTS (default 4)
 // hold a slot in <shared dir>/heavy; a waiter is one sleeping process polling once a second. Dead holders' slots are reclaimed (take).
 export const HEAVY_SLOTS = Math.max(1, Math.floor(Number(process.env.TS3_HEAVY_SLOTS)) || 4);
 export const acquireHeavy = (root: string, worktree: string, timeoutMs = 3_600_000, extra: Partial<AcquireOpts & { n: number }> = {}) =>
   acquireSlot({ file: join(sharedDir(root), 'heavy'), n: HEAVY_SLOTS, worktree, timeoutMs, notifyMs: 300_000, check: 'heavy', log: s => console.error(s), ...extra });
 
+// Windows: creating a slot/lock file another process is deleting (delete-pending, or a scanner handle) fails EPERM/EACCES/EBUSY,
+// not EEXIST; 2026-12-11 such an EPERM on probe-out/selftest/slow/slot-0 aborted a whole run. That file is busy: try the next one, then wait.
+// mutant: ["EPERM aborts the run", "new Set(['EPERM', 'EACCES', 'EBUSY'])", "new Set(['EACCES', 'EBUSY'])"]
+const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
 async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise<() => void> {
   const alive = o.alive ?? pidAlive, log = o.log ?? console.log, poll = o.pollMs ?? 1000, notify = o.notifyMs ?? 60_000, pid = o.pid ?? process.pid, maxAge = o.maxAgeMs ?? 7_200_000;
   mkdirSync(dirname(files[0]), { recursive: true });
@@ -77,10 +112,10 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
       let h: LockInfo | undefined, retry = false;
       if (atHead()) for (const f of files) {
         try {
-          const fd = openSync(f, 'wx'); writeFileSync(fd, JSON.stringify(mine)); closeSync(fd);
+          const fd = (o.openWx ?? (p => openSync(p, 'wx')))(f); writeFileSync(fd, JSON.stringify(mine)); closeSync(fd);
           const rel = () => { held.delete(rel); const c = readLock(f); if (c?.pid === pid && c.start === mine.start) try { unlinkSync(f); } catch { /* gone */ } };
           held.add(rel); return rel;
-        } catch (e: any) { if (e.code !== 'EEXIST') throw e; }
+        } catch (e: any) { if (BUSY.has(e.code)) continue; if (e.code !== 'EEXIST') throw e; }
         const c = readLock(f);
         // unreadable lock = another process mid-write: treat as held for now, unless the file is old
         if (stale(c, f)) {
@@ -363,6 +398,20 @@ function selfCheck() {
     const lg2: string[] = [];
     const rs = await acquireSlot({ file: fsd, n: 2, worktree: 'j', check: 'k', timeoutMs: 1000, pollMs: 5, pid: 907, alive: p => p !== 4243, log: s => lg2.push(s) });
     ok(readLock(join(fsd, 'slot-0'))?.pid === 907 && /took over stale lock of pid 4243/.test(lg2.join()), 'dead slot recovered'); rs();
+    // running marker: live pid in this worktree = running; dead pid, other worktree of the same name, released = not
+    const rd = join(tmp, 'rm'), wtA = join(tmp, 'a', 'wt1'), wtB = join(tmp, 'b', 'wt1');
+    const relM = markRunning(rd, wtA);
+    ok(/^pid \d+ since /.test(runningIn(rd, wtA)) && runningIn(rd, wtB) === '' && runningIn(rd, wtA, () => false) === '', 'marker: live / other root / dead pid');
+    relM(); ok(runningIn(rd, wtA) === '' && readdirSync(join(rd, 'running')).length === 0, 'marker removed on release');
+    // a plain dir inside a repo is a foreign checkout; the repo itself is not
+    const fr = mkdtempSync(join(tmpdir(), 'selftest-lock-fr-')); mkdirSync(join(fr, 'sub'), { recursive: true }); execFileSync('git', ['init', '-q', fr]);
+    const frSub = foreignCheckout(join(fr, 'sub')), frTop = foreignCheckout(fr); rmSync(fr, { recursive: true, force: true });
+    ok(frTop === '' && low(frSub) === low(fr), `foreign checkout: ${frSub}`);
+    // a slot file mid-delete by another run (Windows EPERM on create) is busy, not fatal: the next open succeeds
+    const fsb = join(tmp, 'slowbusy'); let busy = 2;
+    const rb = await acquireSlot({ file: fsb, n: 1, worktree: 'b', check: 'b', timeoutMs: 2000, pollMs: 5, log: none,
+      openWx: p => { if (busy-- > 0) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }); return openSync(p, 'wx'); } }).catch(e => String(e));
+    ok(typeof rb === 'function' && busy < 0, `EPERM on slot create waits, not throws: ${typeof rb === 'function' ? 'acquired' : rb}`); if (typeof rb === 'function') rb();
     // runPhases: TIMING checks run inside the exclusive lock, SLOW inside a slot, PURE first
     const seen: string[] = [], rpd = join(tmp, 'rp');
     await runPhases({ files: ['p', 's', 't'], classOf: f => f === 'p' ? 'PURE' : f === 's' ? 'SLOW' : 'TIMING', heavy: () => false, slowN: 1,

@@ -120,7 +120,7 @@ function selfCheck() {
       '// mutant: ["add to minus", "a + b", "a - b"]', '// mutant: ["unused const", "dead = 5", "dead = 6"]', '// mutant: ["syntax", "const x", "const x ="]', '// mutant: ["gone", "no such text", "y"]',
       "if (add(2, 3) !== 5) { console.error('bad add'); process.exit(1); }", 'void x; void dead;', ''].join('\n');
     writeFileSync(f, body);
-    const check = (file: string) => { const r = spawnSync(process.execPath, [file], { encoding: 'utf8' }); return { pass: r.status === 0, out: `${r.stdout}${r.stderr}` }; };
+    const check = (file: string) => { const r = spawnSync(process.execPath, [file], { encoding: 'utf8', windowsHide: true }); return { pass: r.status === 0, out: `${r.stdout}${r.stderr}` }; };
     const r = runMutants(f, { check, invalid: /SyntaxError/ });
     ok(readFileSync(f, 'utf8') === body, 'file restored');
     ok(r.killed === 1 && r.survived === 2 && r.invalid === 1, `counts killed 1, survived 2 (one survivor + one not-found), invalid 1: ${JSON.stringify(r)}`);
