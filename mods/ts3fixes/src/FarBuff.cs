@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.ActorSystems;
+using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
@@ -57,6 +58,8 @@ namespace Ts3Fixes
             {
                 if (b == null) continue;
                 int o = b.mBuff == null ? 4 : FbOver(b.mBuff.GetType(), true) | FbOver(b.GetType(), false);
+                // the put-back would search an auto-solve action and queue it on the Sim (BuffManager.AddBuff), also inside the save flush
+                if (b.mBuff != null && b.mBuff.AttemptAutoSolve && b.mBuff.SolveCommodity != CommodityKind.None) o |= 2;
                 worst = Math.Max(worst, FB.One(b.TimeoutCount, (o & 4) == 0, (o & 1) != 0, (o & 2) != 0));
             }
             return worst;
@@ -127,5 +130,12 @@ namespace Ts3Fixes
             sFbHeld.Remove(id);
             FbBack(d, l);
         }
+
+        // mutant: ["record kept after the put-back", "sFbHeld.Remove(id);", ""]
+        // mutant: ["moodlet the Sim has already added again", "if (s.BuffManager.HasElement(r.B.Guid)) continue;", ""]
+        // mutant: ["failed read counts as plain", "r = 4; Patch", "r = 0; Patch"]
+        // mutant: ["no class counts as plain", "b.mBuff == null ? 4", "b.mBuff == null ? 0"]
+        // mutant: ["auto-solve moodlet carried", "None) o |= 2;", "None) o |= 0;"]
+        // mutant: ["carried with the switch off", "if (!ShortcutOn(\"farsimbuffs\")) return null;", ""]
     }
 }
