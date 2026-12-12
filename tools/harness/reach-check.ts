@@ -5,6 +5,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// mutant: ["missing save passes","save !== 'menu' && !ctx.saveOk(save)","save !== 'menu' && false"]
+// mutant: ["missing world passes","if (!ctx.worldOk(w))","if (false)"]
+// mutant: ["unknown op passes","!ctx.agentOps.has(c) && !LOCAL_OPS.has(c)","false"]
+// mutant: ["harness ops of the save tests not known",", 'page_files', 'lot_census', 'save_lot'",""]
+// mutant: ["hollow warn ignores the until-wait","CHECK_OPS.has(n.cmd) && !n.until","CHECK_OPS.has(n.cmd)"]
 // Ops the harness (repro.ts) or ts3native answer itself, so no ts3agent Register("...") exists for them (counted 2026-12-11).
 export const LOCAL_OPS = new Set(['recloud_all', 'window_minimize', 'window_restore', 'native_set', 'native_mark', 'native_check', 'power_cells', 'screenshot', 'delete_scratch', 'clouded_sweep', 'npc_ledger', 'stage_save', 'save_hash', 'save_check', 'carry_diff', 'page_files', 'lot_census', 'save_lot']);
 // steps whose answer is a check of in-world state; right after picker_play the world may still be settling
@@ -55,6 +60,7 @@ function selfCheck() {
   assert.match(reachProblems('menu', [{ cmd: 'load_world', args: { file: 'B.world' } }], ctx)[0].msg, /world B\.world not installed/);
   assert.match(reachProblems('menu', [{ cmd: 'nope_op' }], ctx)[0].msg, /nope_op not registered/);
   assert.equal(reachProblems('menu', [{ cmd: 'screenshot' }], ctx).length, 0, 'harness-local op is fine');
+  assert.equal(reachProblems('menu', ['page_files', 'lot_census', 'save_lot'].map(cmd => ({ cmd })), ctx).length, 0, 'save-test ops are fine');
   const hollow = reachProblems('menu', [{ cmd: 'picker_play' }, { cmd: 'reflect_call' }], ctx);
   assert.deepEqual(hollow.map(r => r.level), ['WARN'], 'check right after play, no until');
   assert.equal(reachProblems('menu', [{ cmd: 'picker_play' }, { cmd: 'reflect_call', until: {} }], ctx).length, 0, 'until-wait: no warn');

@@ -3844,7 +3844,7 @@ the option-B inventory fix 4a42969) moved into ts3fixes: `mods/ts3fixes/src/Clou
   `PagedState` (flags: 8 paged, 16 same). Page `page.<id>.<gen>.pkg` + 64-byte `.hdr` (CRC-32, length) in `ClDir()`;
   `ClPageInImpl` takes the page for a `CL_PAGED` row (header check instead of the world-file size/time). A `CL_SAME` row is
   written as a plain 5-column born row (`same` is ignored when the set has no `.world` source). Save backstop: a paged row still
-  clouded at save keeps its page and logs `clouded: save kept paged lot=..`. Addresses re-read with capstone on Steam 1.67:
+  clouded at save keeps its page and logs `clouded: save kept paged lot=..` (no longer accepted since §225: the save is retried, then refused). Addresses re-read with capstone on Steam 1.67:
   writer `0x7D3EC0` / `0x7D3F70` / `0x7D4420`, table save `0x7D6710`, set mode `0x936DB0`, script save begin `0x94ED90` and
   end `0x94F3D0` (vtable +0x1C, `ret 4`, new: used by `OutAbort`), lot save `0xC6F520`, package `0x4A8F70` (docs/68 row).
   Selftest `--clouded`: page name round trip, next generation, `CL_SAME` rows as born rows, header CRC; 5 mutations FAIL.
@@ -5340,6 +5340,7 @@ The line now goes out under the `cloudedborn:` key, and the differs line says `r
 Classified as unknown until the c1205c8 run.
 
 ## 86. EA's CleanupObjectsNotOnLot on page-in; a refused save page-in keeps its page census (2026-12-06, build ts3fixes.clouded-integ-1205c9, not run)
+**Part (2) is replaced by §225 (2026-12-12):** a lot that is only our page at a normal save is written empty, so such a save is now retried and then refused; `PagedSaveCensus` is reached by a travel save only.
 c1205c8 sv-smoke step 27: `roundtrip listed 46 equal 44 differs 2` [verified, log].
 (1) 0x6C11001B51A4D8B0 `save objects 259/291 inv 26/26`; born page-in `differs rc=-21 objects=291/259 ... diff extra
 Boatx9,Carx5,Ponyx7,Rabbitx5,Rocketx6`, `oow n=32 [Rabbit inv=0 owner=none mgr=lot parent=none ...]`. Cause [verified decompiled,
@@ -9818,3 +9819,29 @@ Live repro (2026-12-12, not run yet): `CloudedSpawnGateCheck seed-keep` puts an 
 - Household: the guard only refuses to cloud; the `hhExempt` rules are unchanged.
 - Pre-mortem: (1) fewer keep rows on lots with such a hold, seen as a lower `born keep` count and a pin line with the hold's key; (2) an apartment shell lift in `CldFacts` can name another key than the unlifted check here (class outside the catalogue only): refused, conservative [inferred].
 - Selftest: cloudedcensus (cases + 2 mutants), identitykeep (wiring + 3 mutants).
+
+## 225. Save guard: no save while a lot exists only as our page (2026-12-12, `bugfix/save-paged-empty-1212`, build `0.36.350-savepaged1212`, NOT RUN in game)
+
+Full history and open points: `docs/handoff/save-empty-lot-1212.md`. First game run: `docs/handoff/save-empty-lot-run-1212.md`.
+
+- Defect [read in the source and in the log of one run, 0.36.348-int1212c]: a save during the drop step of a re-cloud finishes the drop (`flushed-by=save`), so the lot exists only as our page. The page-in right after it is refused by the 1 s wait after a flush (`RecloudCore.kFlushSettleUs`), the barrier counted that as settled, and EA wrote the lot with no objects. The same job filled it again from our page on reload, so objects are lost when the page is missing or our mod is off.
+- Rule: every lot that EA's file needs must be in the game at the write. This replaces "a paged row still clouded at save keeps its page" (§86 part 2 and the save backstop of the re-cloud page store).
+- `SgOut`: a row that is deferred, a page or born, and not carried, counts as out. The settle pass, the retry and the refusal use this one answer.
+- `SgRetry`: last step of each settle pass, with frames in between (EA empties its script destroy queue in the script tick, not by wall time); up to `kSaveRetryMs` 10 s, a travel save `kSaveRetryTravelMs` 30 s.
+- `SgJudge`: when the save's page-in check finishes (`CbFinish`, `RcFinish`), an object of the source is lost when its id is not on the lot, `Objects.IsValid` is false and no new object of its class replaces it. A deferred lot has no ids and is judged by count.
+- `SgRefuse`, right before the write: a normal save is refused (EA keeps the old file and shows its save-failed dialog) while a lot is out or short. A lot the guard cannot read counts as short, but a lot whose Lot object is missing is of unknown scope and is only logged (F9). `CloudedSaveGuardCore.kRefuseWhileShort = true`: a short lot refuses every normal save until it is whole or the world quits. Rodney decides on that constant.
+- Household: a short household lot or a lot of unknown scope is only logged; the player can change that lot, and a refusal would stop his saving. A household lot that is still out has no such rule and refuses the save (F1).
+- Travel: EA never reads the result, so a travel save cannot be refused. After the 30 s the lot is written empty and only our page holds it (counter 9334 and a log line).
+- `EndLoadHook`: no second load-now while a hold exists.
+- Harness: `NEVER_LOG` in `tools/harness/queue.ts` fails every job that logs `clouded: save kept paged`; the one control job names it in `neverLogControl`. `tools/publish-public.ts` refuses a package without `kCloudedSaveComplete=True`.
+- Tests without the game: `saveguard` (both guard files on a model world, with mutants), `householdexempt` (retry limits), `cloudinggates`. In the game: queue `save-empty-lot-1212.json` (healthy saves, save and travel during a page-out, the control, a refused save). The full save matrix on this build is `save-empty-lot-matrix-1212.json`: written and dry-run only, it still has to run before the merge to master.
+- Static review: independent, read-only, of 661e0bb02 (2026-12-13, branch `review/save-empty-lot-1212` 11557907e, text in `docs/handoff/save-empty-lot-review-1212.md`; nothing compiled or run by the reviewer). Verdict: **first game run yes** (harness copies of saves only, Sunset Valley), **release no**. The original defect is closed in the source.
+- Pre-mortem (the review's table, shortened):
+  1. A lot stays out for good (foreign objects -7, a household-born lot, a page that loads 0 objects): every normal save waits 10 s and is refused until the world is reloaded, the session is lost (F1, medium).
+  2. A false "lost" on a healthy lot: with `kRefuseWhileShort = true` no save works any more (F2, F5, low to medium, not measured on this build).
+  3. A page-in ends with -20 or an I/O error after part of the objects loaded: the row is gone, no check is queued, the lot is written short without a refusal (F3, low).
+  4. A lot loses objects at a page-in during play: the guard judges only page-ins of a save, so the next save writes it short (F4, low to medium).
+  5. A second save starts while the first one yields frames: the inner save ends the barrier for the outer one (F7, low).
+  6. Save and quit: what EA does after the refusal is not read; the old file stays, the session may be gone (F8, unknown).
+  7. Travel: after 30 s the lot is written empty (known, low).
+- Open findings, none fixed in this build; the fixes go to `bugfix/save-paged-empty-fix2-1212`: **F1 and F2 block a release.** F3 to F8 are due before a release (F6 ranks the likely false alarms, so the healthy job must show no `save-guard: lot=` line; F8 also covers Save As). F9 to F12 are minor: scope of an unreadable lot, retry log spam and backoff, a swallowed task reset, the `Sg` name clash.

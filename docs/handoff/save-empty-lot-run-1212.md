@@ -33,3 +33,17 @@ Gate command: `node tools/harness/gate-check.ts --branch bugfix/save-paged-empty
 6. Repeat the dry run of the queue after the merge.
 
 Gate green: push, then rename the script from `.hold` to `backlog/started/<UTC stamp>-27a-save-empty-lot-1212.sh` (under `backlog/` the watchdog would start it a second time) and start it detached with `startChain` from `tools/harness/track.ts`. It sets the pause itself and waits for 27's next job end. 27 gone = it runs at once. Then check in its log: `script 27 paused`, `backup ok`, `job 1`.
+
+## State 2026-12-13 00:25 PHT: still NOT released; this commit is meant to be the final one
+Read this section first, it replaces the list above. Do not commit again before the last job has started: everything below works without a commit.
+
+- **docs: written.** docs/370 §225 has the design, the pre-mortem and the static review (independent, 11557907e; file `save-empty-lot-review-1212.md` copied unchanged). Verdict: first game run yes, release no (F1 and F2 block a release). Fixes go to `bugfix/save-paged-empty-fix2-1212`, not here.
+- **test-audit save-matrix: written.** `save-empty-lot-matrix-1212.json`, one full-matrix job on Sunset Valley pinned to this build, dry run rc 0. **Not run in the game and not part of 27a**; it takes a full backup of the user folder at its start. It must run before a merge to master. The rule only asks that the queue exists.
+- **mutation:** real runs: `CloudedCore.cs` 6/6 killed (`--check "node tools/selftest/cloudedcensus/run.ts --quick"`; those 6 do not touch this branch's change, the changed `SaveRetry` lines are mutated inside `householdexempt/run.ts`), `precheck.ts` 6/6. `reach-check.ts`, `release-defaults-check.ts` and `publish-public.ts` have new markers; their run was in progress at this commit. `queue.ts` and `repro.ts` were not started for their current content.
+- **old queues:** `clouded-1208v-rerun1-1210-1208x3` dry-runs rc 0 after the 1212c merge (repaired there, 0c3e1245e); nothing archived or changed here. The other changed queues were not dry-run one by one, the gate does that.
+- **selftest, gate: not run on this commit.**
+
+Next:
+1. `git status` must be clean (a killed mutant run leaves a mutant; the next `--run-mutants` repairs it). Missing records: `node tools/harness/gate-check.ts --run-mutants <file>`, one file after the other, in the background (about 40 s per mutant for `precheck.ts`).
+2. `selftest-all.ts` in full, low priority, then the gate command above.
+3. PASS: release 27a as described above and check `script 27 paused`, `backup ok`, `job 1` in its log. 27 was on `clouded-far-gate-1208z-rerun2-1212` (1 job left) at 00:21.

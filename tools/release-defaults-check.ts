@@ -13,6 +13,12 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
+// mutant: ["allow-list ignored on the ini","master.ini[k] !== v && !allow.has(k)","master.ini[k] !== v"]
+// mutant: ["switched-off tuning passes","if (x !== 'True') bad.push","if (false) bad.push"]
+// mutant: ["pinned tuning missing in the package passes","filter(([k, v]) => tuning[k] !== v)","filter(([k, v]) => tuning[k] !== undefined && tuning[k] !== v)"]
+// mutant: ["pinned tuning never checked","{ kCloudedSaveComplete: 'True' }","{}"]
+// mutant: ["pinned ini key passes","ini[k] !== undefined && ini[k] !== v","false"]
+// mutant: ["test-only key passes","TEST_ONLY.filter(k => iniOn(ini[k] ?? '0'))","TEST_ONLY.filter(() => false)"]
 const ROOT = resolve(import.meta.dirname, '..');
 
 export function parseIni(text: string): Record<string, string> {

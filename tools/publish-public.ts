@@ -34,6 +34,7 @@ import { defaultBranch } from './default-branch.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 // built from pieces so this file survives its own scrub
+// mutant: ["package without the save switch published","    bad.push(...pinnedTuningOff(","    void (pinnedTuningOff("]
 // mutant: ["made-up name scrubbed", "Public|Default|someone)", "Public|Default)"]
 // mutant: ["kept name matches as a prefix", "Public|Default|someone)(?:[^\\w~.-]|$))", "Public|Default|someone))"]
 const SCRUB: [RegExp, string][] = [[new RegExp('rod' + 'ne\\b', 'gi'), '<user>'], [new RegExp('LAPTOP' + '-M15', 'gi'), '<pc>'], [new RegExp('ALRPan' + 'tonial1', 'gi'), '<pc2>'], [new RegExp('RPan' + 'tonial', 'gi'), '<user>'], // host before user: the host name contains the user name
@@ -515,6 +516,7 @@ function selfCheck(): void {
   const pkg = (shortcut: string, flip = '') => Buffer.from('DBPF' + SHORTCUTS.map(k => `<k${k}Shortcut value="${shortcut}" />`).join('') +
     tunables.map(t => `<${t} value="${on.has(t) !== (t === flip) ? 'True' : 'False'}" />`).join(''));
   assert.deepEqual(verifyPackage(pkg('True'), repoIni, repoTun), [], 'package ok');
+  assert.match(readFileSync(import.meta.filename, 'utf8').replace(/\r/g, ''), /\n    bad\.push\(\.\.\.pinnedTuningOff\(parseTuning\(/, 'publish checks the pinned tuning of the package');
   assert.equal(verifyPackage(pkg('False'), repoIni, repoTun).length, 4, 'shortcuts off refused');
   assert.match(verifyPackage(pkg('True', tunables[0]), repoIni, repoTun).join(), new RegExp(tunables[0]), 'wrong tunable refused');
 
