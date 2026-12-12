@@ -302069,6 +302069,10 @@
           "cloudedhouseboats: household boats owned=0 home=boat"
         ]
       },
+      "done=True": {
+        "match": ["secondpass pending=False feed=0 running=0x0000000000000000 done=True"],
+        "noMatch": ["secondpass pending=False feed=39 running=0x08F300536B484D40 done=False", "secondpass pending=True feed=0 running=0x0000000000000000 done=False"]
+      },
       "^recloud: begun recloud-unit-npc$": {
         "match": [
           "recloud: begun recloud-unit-npc"
@@ -302305,10 +302309,38 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "secondpass"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "1211 FAIL (recloud: REFUSED busy with recloud:0x08F300536B484CF0): the born second pass feeds its 43 lots one re-cloud op after the other in the same tick, so recloud-unit-npc finds the slot busy until the feed is done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud-unit-npc"
           ]
         },
         "mustMatch": "^recloud: begun recloud-unit-npc$",
+        "mustMatchRetryS": 90,
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -302396,6 +302428,7 @@
           ]
         },
         "mustMatch": "^recloud: begun recloud-unit-npc$",
+        "mustMatchRetryS": 90,
         "until": {
           "cmd": "reflect_call",
           "args": {

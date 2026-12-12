@@ -33,3 +33,15 @@ Left, in order:
 - game-copy/ts3native.ini.clouded-cost-1208z on disk (568ecb889fef) is not the builds.json hash (52f88ee22bfb): the 1208z agent changed it
   after registering; the hold script skips that pin check.
 - Left: item 5 (shipped ini sets RecloudKeep/KeepObjects) and item 6 (sailing lane).
+
+## Triage 12-12: first live run FAIL (harness race), bugfix/hbdock-wait-secondpass-1212
+- 12-11 19:25Z run: step `recloud-unit-npc` answered `recloud: REFUSED busy with recloud:0x08F300536B484CF0`; every later event is collateral.
+  Cause: with a played family the born second pass (CloudedSecondMark.Cb2FeedStep) feeds its 43 lots to the re-cloud, the next op starting in
+  the same tick the last one answers, so the slot is never free to the harness until the feed is done. The busy flag clears per lot (log:
+  begun / refused / out per lot). Not our bug, not a fix result.
+- Fix: repro waits for `secondpass ... done=True` (maxS 900) before the first `recloud-unit-npc`; both unit steps retry 90 s (live feed race).
+  verdict.ts chainQueues took chain.ts's queue path as the name, so `verdict.ts <chain>` was always VOID: basename now (hbsail backlog gate).
+- Rerun: queue clouded-hbdock-live-rerun1-1212, backlog 27-hbdock-live-rerun1.sh.hold; 29-hb-sailing-live waits for its PASS.
+- Pre-mortem: the second pass may not reach done=True in 900 s on a slow load (many route-cancel retries): the step then FAILs with the feed
+  count, a harness result, rerun with a longer maxS. The live feed may hold the slot past 90 s: same FAIL text as 12-11, then lengthen the retry.
+- Static review: no game code changed; regex `done=True` has cases on real Cb2Status lines; verdict.ts mutants 3/3 killed.
