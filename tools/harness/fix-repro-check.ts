@@ -119,6 +119,7 @@ export const EXEMPT: Record<string, string> = {
   servicechurnlog: DIAG,
   servicewarm: 'load-time top-up of the service NPC pools (docs/910 §7): measured by new-game load A/B (counters 5900-5908), not a forced live-mode repro',
   lanewaitspot: 'docs/686 §49: stair_trial A/B s716 (docs/871 cases, agent step on post/stairstack-1128, not on main yet); a forced repro needs that step',
+  basementgreethh: 'household gate of basementgreet (docs/748): same BgAfter path, only the switch name differs (IsPlayerSim); repro basement-greet drives basementgreet with an NPC, rule BasementSweepCore.DecideGreet in tools/selftest/basementsweep',
   celebwaitreacthh: 'household scope of celebwaitreact (docs/701): the same rule (CelebrityFansCore.WaitStale, tools/selftest/celebrityfans) behind HhSharedCore.Scope; repro celebrity-wait-stale covers the NPC arm',
   celebimpresshh: 'household scope of celebimpress (docs/701 2.3): the same rule (CelebrityFansCore.ImpressScope, tools/selftest/celebrityfans), needs celebimpress on; repro celebrity-impress-seated covers the NPC arm',
   autographfanhh: 'household scope of autographfan (docs/701): the same rule (CelebrityFansCore.AskTest / FollowEnds, tools/selftest/celebrityfans) behind HhSharedCore.Scope; repro autograph-fan-test covers the NPC arm',
