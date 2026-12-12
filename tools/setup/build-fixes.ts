@@ -1136,6 +1136,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStandWaitLogLines value="300" />
     <kStandWaitLocked value="True" />
     <kStandWaitLockedHousehold value="True" />
+    <kNearPortalClip value="False" />
+    <kNearPortalClipHousehold value="False" />
+    <kNearPortalClipMinutes value="1.5" />
     <kStandWaitLockedCycles value="2" />
     <kShareLanes value="True" />
     <kShareLanesHousehold value="False" />
