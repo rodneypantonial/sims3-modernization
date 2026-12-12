@@ -1460,6 +1460,7 @@ namespace Ts3Fixes
                     // on the lot refuses this pass ("desim in flight"), so the page-out runs on the next pass, once the Sims are gone.
                     string refs;
                     if (RtOurs(id)) why = RtNpcHold(lot);   // docs/416 sec. 1: before ClearArea, which then finds nobody to clear
+                    if (why == null && KoOurs(id)) why = KoHold(lot);   // clouddesimkeep: an occupied home stays in; a harness op is not asked
                     if (why != null) { }
                     else if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
                     else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && !RkStays(id, s))) why = "desim in flight (retry)";

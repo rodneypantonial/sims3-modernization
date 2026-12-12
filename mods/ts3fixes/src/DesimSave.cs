@@ -33,11 +33,17 @@ namespace Ts3Fixes
             try
             {
                 if (s == null || s.SimDescription == null || UdPlayer(s)) return;
-                DsRec r = new DsRec(); r.D = s.SimDescription; r.Old = s;
-                sDs[r.D.SimDescriptionId] = r;
-                if (!sDsEver.Contains(r.D.SimDescriptionId)) sDsEver.Add(r.D.SimDescriptionId);
+                DsClaim(s.SimDescription, s);
+                if (!sDsEver.Contains(s.SimDescription.SimDescriptionId)) sDsEver.Add(s.SimDescription.SimDescriptionId);
             }
             catch (Exception) { }
+        }
+        // this NPC has no Sim because of us. old = its Sim if that one still fades, else null
+        static void DsClaim(SimDescription d, Sim old)
+        {
+            DsRec r = new DsRec(); r.D = d; r.Old = old;
+            if (!sDs.ContainsKey(d.SimDescriptionId)) DrNote(d);
+            sDs[d.SimDescriptionId] = r;
         }
         // any creation of the Sim ends our claim: if EA removes it later, that is EA's
         static void DsBuilt(SimDescription d)
@@ -47,6 +53,7 @@ namespace Ts3Fixes
             if (d == null || !sDs.TryGetValue(d.SimDescriptionId, out r)) return;
             if (r.Old != null && d.CreatedSim == r.Old) return;   // EA's Instantiate gave back the Sim still fading: the fade alarm will take it, so the claim stays
             sDs.Remove(d.SimDescriptionId);
+            DrBuilt(d);
         }
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }

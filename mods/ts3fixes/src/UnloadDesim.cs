@@ -115,6 +115,8 @@ namespace Ts3Fixes
                 else touch.Add(s);
             }
             if (!UnloadDesimCore.LotClear(acts)) { if (pin > 0) refs += "heading " + pin; return false; }
+            // the lot is out and an NPC stands on it: this answer pages the lot in, so removing the Sim would only lose it (clouddesimreturn)
+            if (clouded && touch.Count > 0 && DrOn()) { refs += "on the clouded lot " + touch.Count; return false; }
             int walk = 0;
             foreach (Sim s in touch)
             {
@@ -359,10 +361,13 @@ namespace Ts3Fixes
             catch (Exception) { return UnloadDesimCore.kRsScope; }   // unreadable = unknown scope = household: EA's
         }
         // one make; logs it; a failure goes to the retry list while AfterTry says so
+        static Sim UdRsInstantiate(SimDescription d, Lot home)
+        {
+            try { return d.VirtualLotHome != null ? d.Instantiate(home) : d.Instantiate(home.EntryPoint()); } catch (Exception) { return null; }
+        }
         static bool UdRsMake(SimDescription d, Lot home, int tries)
         {
-            Sim s = null;
-            try { s = d.VirtualLotHome != null ? d.Instantiate(home) : d.Instantiate(home.EntryPoint()); } catch (Exception) { s = null; }
+            Sim s = UdRsInstantiate(d, home);
             int next = UnloadDesimCore.AfterTry(s != null, tries);
             if (next == UnloadDesimCore.kRtRetry) sUdRsRetry.Add(new KeyValuePair<SimDescription, Lot>(d, home));
             UdLog("desim: reinstate sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16") + " why=load" + (tries > 1 ? " retry" : "") + UnloadDesimCore.TryTail(next));
@@ -457,7 +462,12 @@ namespace Ts3Fixes
                 try { DvLoad(); } catch (Exception x) { UdLog("directsave: load threw " + x.GetType().Name + ": " + x.Message); }
                 try { UdReinstate(); } catch (Exception x) { UdLog("desim: reinstate threw " + x.GetType().Name + ": " + x.Message); }
             }
-            if (sUdRsLater.Count > 0 && !sUdRsPending && GameStates.IsLiveState)
+            if (DrOn())
+            {
+                if ((sUdRsLater.Count > 0 || sDs.Count > 0 || sDrLast != null) && !sUdRsPending && GameStates.IsLiveState)
+                    try { DrTick(); } catch (Exception x) { UdLog("desimreturn: tick threw " + x.GetType().Name + ": " + x.Message); }
+            }
+            else if (sUdRsLater.Count > 0 && !sUdRsPending && GameStates.IsLiveState)
                 try { UdReinstateLaterTick(); } catch (Exception x) { sUdRsLater.Clear(); UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }
             UhTick();   // docs/385 far takes in flight
             try { DvTick(); } catch (Exception x) { UdLog("directsave: tick threw " + x.GetType().Name); }
@@ -490,7 +500,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); DsReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); DsReset(); DrReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out

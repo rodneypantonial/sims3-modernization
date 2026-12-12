@@ -456,5 +456,6 @@
  {"file":"CloudedRecloudTrigger.cs","text":"Household ah = Household.ActiveHousehold;","cls":"read","test":"recloudtrigger shape + mutant (homes: null = unknown household, no home is a candidate)"},
  {"file":"CloudedRecloudTrigger.cs","text":"if (RkExemptSimOn(lot)) return \"home: a household-scope Sim lives there (unknown counts)\";","cls":"exempt","test":"recloudtrigger shape + mutant (homes: a household-scope resident keeps the home)"},
  {"file":"CloudedRecloudTrigger.cs","text":"l.Home = lot != null && lot.Household != null; if (l.Home) sRtHomeOuts++;","cls":"read","test":"counter and log text only"},
- {"file":"CloudedArrive.cs","text":"if (RtOurs(lot.LotId) && !IsPlayerSim(sim) && FpoArriveCancel(lot, sim)) return; // docs/416 sec. 1: NPC only: the lot stays live, no far take; a household-scope Sim keeps the flush and retry below","cls":"exempt","test":"recloudtrigger shape + mutant (a household-scope arrival keeps the flush and retry)"}
+ {"file":"CloudedArrive.cs","text":"if (RtOurs(lot.LotId) && !IsPlayerSim(sim) && FpoArriveCancel(lot, sim)) return; // docs/416 sec. 1: NPC only: the lot stays live, no far take; a household-scope Sim keeps the flush and retry below","cls":"exempt","test":"recloudtrigger shape + mutant (a household-scope arrival keeps the flush and retry)"},
+ {"file":"DesimReturn.cs","text":"return UD.RetDecide(hasSim, IsPlayerDesc(d), clouded, !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost),","cls":"exempt","test":"unloaddesim RetDecide / RetStep (scope = drop) + mutants; householdexempt PlayerDesc"}
 ]
