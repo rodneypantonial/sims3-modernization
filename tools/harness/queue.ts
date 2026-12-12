@@ -344,6 +344,9 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["world coverage hook dropped", "if (hookNeeded(jobs)) { const wc", "if (false) { const wc"]
 // mutant: ["world coverage not quiet", "world-coverage.ts'), '--quiet']", "world-coverage.ts'), '--update']"]
 // mutant: ["world coverage diff not logged", "if (wc.stdout?.trim()) log(wc.stdout.trim())", "if (false) log(wc.stdout.trim())"]
+// mutant: ["missing pins waived without --no-preflight", "!!values['dry-run'] && !!values['no-preflight']", "!!values['dry-run']"]
+// mutant: ["missing pins never waived", "!!values['dry-run'] && !!values['no-preflight']", "false"]
+// mutant: ["--only not passed to the audit", "resolve(file) + (values.only || values.from ?", "resolve(file) + (false ?"]
 // mutant: ["audit exit override ignored", "process.env.TS3_AUDIT_EXIT !== '0' ? 2", "true ? 2"]
 import { skipFixedGate } from './skip-fixed.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';

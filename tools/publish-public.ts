@@ -34,6 +34,8 @@ import { defaultBranch } from './default-branch.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 // built from pieces so this file survives its own scrub
+// mutant: ["made-up name scrubbed", "Public|Default|someone)", "Public|Default)"]
+// mutant: ["kept name matches as a prefix", "Public|Default|someone)(?:[^\\w~.-]|$))", "Public|Default|someone))"]
 const SCRUB: [RegExp, string][] = [[new RegExp('rod' + 'ne\\b', 'gi'), '<user>'], [new RegExp('LAPTOP' + '-M15', 'gi'), '<pc>'], [new RegExp('ALRPan' + 'tonial1', 'gi'), '<pc2>'], [new RegExp('RPan' + 'tonial', 'gi'), '<user>'], // host before user: the host name contains the user name
   // any Windows home folder: back/forward/doubled slashes, 8.3 names (ABC~1); Public/Default stay, <user> and other <placeholders> never match.
   // `someone` is the made-up name for test data (queue regexCases, self-check paths): it stays, or the scrubbed copy fails its own checks (PR 1060)

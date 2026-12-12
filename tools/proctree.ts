@@ -12,6 +12,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// mutant: ["killTree does nothing", "if (!pid || MUT === 'tree') return;", "if (pid) return;"]
+// mutant: ["kill-site switch ignored", "if (!pid || MUT === 'tree') return;", "if (!pid) return;"]
+// mutant: ["posix: grandchildren missed", "grew = true; }", "}"]
+// mutant: ["posix: other trees killed", "p !== ps.pid && tree.has(pp)", "p !== ps.pid"]
+// mutant: ["posix: we stop ourselves", "if (p !== process.pid) sig(p, 'SIGSTOP');", "sig(p, 'SIGSTOP');"]
+// mutant: ["posix: not stopped before the scan", "if (p !== process.pid) sig(p, 'SIGSTOP');", ""]
+// mutant: ["posix: nothing killed", "for (const p of tree) sig(p, 'SIGKILL');", ""]
 const WIN = process.platform === 'win32';
 const MUT = process.env.PROCTREE_MUTANT ?? '';   // self-check mutants only: a kill site is switched off
 export const MUTANTS = ['tree', 'exit-handler', 'signal-handler'];
@@ -24,13 +31,15 @@ export function killTree(pid: number): void {
 
 // Linux/macOS have no tree kill. Every process is stopped before its children are listed, so none can fork behind the scan; then all are killed.
 // shortcut: a descendant whose own parent already ended belongs to init and is not found; use a process group if a caller needs that.
-function killPosix(root: number): void {
-  const tree = new Set<number>(), sig = (p: number, s: NodeJS.Signals) => { try { process.kill(p, s); } catch { /* gone */ } };
+const listPs = () => { const r = spawnSync('ps', ['-A', '-o', 'pid=,ppid='], { windowsHide: true, encoding: 'utf8', timeout: 15000 }); return { pid: r.pid, stdout: r.stdout }; };
+const signal = (p: number, s: NodeJS.Signals) => { try { process.kill(p, s); } catch { /* gone */ } };
+function killPosix(root: number, list: () => { pid: number; stdout: string } = listPs, sig: (p: number, s: NodeJS.Signals) => void = signal): void {   // list, sig: the self-check's process table
+  const tree = new Set<number>();
   const add = (p: number) => { if (p !== process.pid) sig(p, 'SIGSTOP'); tree.add(p); };   // never stop ourselves
   add(root);
   for (let grew = true; grew;) {
     grew = false;
-    const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid='], { windowsHide: true, encoding: 'utf8', timeout: 15000 });
+    const ps = list();
     for (const l of (ps.stdout ?? '').split('\n')) {
       const [p, pp] = l.trim().split(/\s+/).map(Number);
       if (p && p !== ps.pid && tree.has(pp) && !tree.has(p)) { add(p); grew = true; }
@@ -73,6 +82,17 @@ async function selfCheck() {
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   const tmp = mkdtempSync(join(tmpdir(), 'proctree-sc-'));
   const me = fileURLToPath(import.meta.url);
+  // killPosix on a made-up process table (runs on Windows too): child 11 forks 13 until it is stopped, 12 is a grandchild, 40 is another tree, 99 is ps itself
+  {
+    const sent: string[] = [], has = (s: string) => sent.includes(s);
+    const table = () => ({ pid: 99, stdout: [' 1 0', '10 1', '11 10', '12 11', `${process.pid} 10`, '40 1', '41 40', '99 10', ...(has('SIGSTOP 11') ? ['13 11'] : []), ''].join('\n') });
+    killPosix(10, table, (p, s) => { sent.push(`${s} ${p}`); });
+    const of = (s: string) => sent.filter(x => x.startsWith(s)).map(x => +x.split(' ')[1]).sort((a, b) => a - b);
+    const tree = [10, 11, 12, 13];
+    ok(of('SIGSTOP').join() === tree.join(), `posix: the tree is stopped, we are not: ${sent}`);
+    ok(of('SIGKILL').join() === [...tree, process.pid].sort((a, b) => a - b).join(), `posix: the whole tree is killed, nothing else: ${sent}`);
+    ok(sent.findIndex(x => x.startsWith('SIGKILL')) > sent.findLastIndex(x => x.startsWith('SIGSTOP')), 'posix: every stop comes before the first kill');
+  }
   try {
     mkdirSync(join(tmp, 'tools', 'harness'), { recursive: true });
     const gc = join(tmp, 'tools', 'harness', 'leak-gc.ts'), mid = join(tmp, 'tools', 'harness', 'leak-mid.ts'), par = join(tmp, 'par.ts');

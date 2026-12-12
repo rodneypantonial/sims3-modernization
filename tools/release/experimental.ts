@@ -146,6 +146,8 @@ export function runningTiming(): string {
 }
 
 // personal names / home paths (publish-public scrub list) in any file, emails in text files
+// mutant: ["personal paths not found", "leftovers(s).map(", "[].map("]
+// mutant: ["email check off", "if (text) for (const m of", "if (false) for (const m of"]
 export function personal(name: string, b: Buffer, text: boolean): string[] {
   const s = b.toString('latin1');
   const hits = leftovers(s).map(p => `${name}: matches ${p}`);

@@ -48,6 +48,14 @@ try {
   const exitOf = (env: Record<string, string | undefined>) => promisify(execFile)(process.execPath, [join(here, 'queue.ts'), bad, '--dry-run', '--no-preflight'], { maxBuffer: 64 << 20, timeout: 200000, env: { ...process.env, TS3_AUDIT_NOW_MS: String(Date.parse('2027-01-01')), ...env } }).then(() => 0, (e: any) => e.code as number);
   assert.equal(await exitOf({ TS3_AUDIT_EXIT: undefined }), 2, 'mutation: an audit violation fails the dry-run');
   assert.equal(await exitOf({ TS3_AUDIT_EXIT: '0' }), 0, 'mutation: TS3_AUDIT_EXIT=0 keeps the dry-run exit 0');
+  // a pin that is not there: only --dry-run --no-preflight goes on (CI has no game-copy); --only reaches the audit, so a left-out job's missing save is not reported
+  const noPin = join(dir, 'no-pin.json'); writeFileSync(noPin, JSON.stringify({ ...q, jobs: q.jobs.map((j: any, i: number) => i ? j : { ...j, asi: 'game-copy/no-such.asi' }) }));
+  const noSave = join(dir, 'no-save.json'); writeFileSync(noSave, JSON.stringify({ ...q, jobs: q.jobs.map((j: any, i: number) => i ? j : { ...j, save: 'Gone-wiring' }) }));
+  const plan = (f: string, ...a: string[]) => promisify(execFile)(process.execPath, [join(here, 'queue.ts'), f, '--dry-run', ...a], { maxBuffer: 64 << 20, timeout: 200000, env: { ...process.env, TS3_AUDIT_EXIT: '0', TS3_AUDIT_SAVES: dir } }).then(r => ({ code: 0, out: r.stdout + r.stderr }), (e: any) => ({ code: e.code as number, out: `${e.stdout}${e.stderr}` }));
+  const [waived, refused, left] = await Promise.all([plan(noPin, '--no-preflight'), plan(noPin), plan(noSave, '--no-preflight', '--only', q.jobs[1].id)]);
+  assert.equal(waived.code, 0, 'mutation: --dry-run --no-preflight plans without the pin'); assert.match(waived.out, /asi missing: game-copy\/no-such\.asi/);
+  assert.equal(refused.code, 2, 'mutation: --dry-run alone refuses a missing pin'); assert.match(refused.out, /queue refused before touching the game/);
+  assert.equal(left.code, 0, left.out.slice(-500)); assert.ok(!left.out.includes('save Gone-wiring'), 'mutation: the audit skips the jobs --only leaves out');
   assert.deepEqual(dropped.filter(l => l.includes('not grouped')).map(l => l.split(':')[0].replace(/^[\d:]+ /, '')).sort(), [...finals].sort(), 'mutation: grouped jobs that reload with a snapshot held run fresh (not grouped)');
 } finally { rmSync(dir, { recursive: true, force: true }); }
 console.log('queue-wiring-selftest ok (Final exempt, reload guard fires)');
