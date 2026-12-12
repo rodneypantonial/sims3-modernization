@@ -10,6 +10,7 @@ import type { AuditCtx, Finding } from './types.ts';
 import { type Env, envFor, jobsOf, pinsOf, reproIds } from './env.ts';
 // self-check: node tools/harness/test-audit.ts --self-check covers this module
 // mutant: ["fold min save ignored", "saves >= MIN_SAVE) P('fold'", "saves >= -1e9) P('fold'"]
+// mutant: ["merge min save ignored", "&& saves >= MIN_SAVE) P('merge'", "&& saves >= -1e9) P('merge'"]
 // mutant: ["suite needs one queue", "qs.length > 1) P(", "qs.length > 5) P("]
 // mutant: ["order proposal dropped", "if (saved > 0) P('order'", "if (saved > 1e9) P('order'"]
 

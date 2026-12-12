@@ -3,6 +3,7 @@
 import type { AuditCtx, Finding } from './types.ts';
 import { type Build, type Env, envFor, finding, jobsOf, pinsOf, setTag } from './env.ts';
 // self-check: node tools/harness/test-audit.ts --self-check covers this module
+// mutant: ["setup fixes counted", "fix.kind === 'setup' ||", "false ||"]
 // mutant: ["lane gate not enforced", "inBase && !inBase.has(p) && !gate", "false"]
 // mutant: ["pinReason ignored for lineage", "b.lineage && !j.pinReason", "b.lineage"]
 // mutant: ["stale version ignored", "v !== asi.version", "false"]

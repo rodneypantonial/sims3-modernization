@@ -27,6 +27,7 @@ const jsonFrag = (s: string) => JSON.stringify(s).slice(1, -1);
 const tag = (v: string) => { const m = VAL.exec(v); return m ? m[2] : undefined; };
 // a pinned unit keeps its build: pinReason (release / old-build pin, queue.ts pinWarnings) or keepPin (a baseline arm; --include-pinned keeps it too)
 const pinned = (o: any) => !!(o.pinReason || o.keepPin);
+// mutant: ["variant of other kind stamped", "&& /^ts3fixes\\./.test(b.name))", ")"]
 // mutant: ["keepPin not a pin", "!!(o.pinReason || o.keepPin)", "!!o.pinReason"]
 // mutant: ["dead chain still runs", "s.ended || s.stopped || !live(s)", "s.ended || s.stopped"]
 // mutant: ["done queue still a candidate", "q.status !== 'done') {", "true) {"]
@@ -409,6 +410,7 @@ function autoSelfTest(q: (jobs: any[], extra?: any) => string, job: (id: string,
   assert.deepEqual(superseded(B, 'new1'), ['old0', 'old1']); assert.deepEqual(superseded(B, 'old1'), ['old0']);
   assert.deepEqual(superseded(B, 'free1'), []); assert.deepEqual(superseded(B, 'lanex'), []);
   assert.deepEqual(setEntries(B, 'new1').map(b => b.name), ['ts3native.asi.new1', 'ts3native.ini.new1', 'ts3fixes.package.new1', 'ts3fixes.package.new1-arrive']);
+  assert.deepEqual(setEntries([{ name: 'ts3native.asi.new1' }, { name: 'ts3native.asi.new1-x' }, { name: 'ts3agent.package.new1-y' }, { name: 'ts3fixes.package.new1-z' }], 'new1').map(b => b.name), ['ts3native.asi.new1', 'ts3fixes.package.new1-z'], 'only ts3fixes variants <set>-* are stamped with the set');
   assert.equal(setOf('ts3fixes.lane2'), 'lane2'); assert.equal(setOf('ts3fixes.package.a-b'), 'a-b'); assert.equal(setOf('apex.x'), undefined);
   // livePins: pinReason / keepPin jobs and repin:false queues pin nothing
   assert.deepEqual(livePins(q([job('a'), job('k', { keepPin: true, asi: 'game-copy/ts3native.asi.old0' })])), ['old1']);

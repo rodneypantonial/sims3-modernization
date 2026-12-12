@@ -8,6 +8,8 @@ import type { AuditCtx, Finding } from './types.ts';
 // self-check: node tools/harness/test-audit.ts --self-check covers this module
 // mutant: ["promote date ignored", "e.now < PROMOTE_AT ?", "false ?"]
 // mutant: ["promote flag ignored", "promote && e.now", "e.now"]
+// mutant: ["jobsOf drops agentPackage", "json?.agentPackage && !j.agentPackage ?", "false ?"]
+// mutant: ["pinKeys missing fixesBuild", "'fixesPackage', 'fixesBuild', 'agentPackage'", "'fixesPackage', 'agentPackage'"]
 // mutant: ["pin name strips game-copy not", "(?:game-copy\\/)?(ts3", "(ts3"]
 
 export type Build = { name: string; kind?: string; version?: string; commit?: string; created?: string; lineage?: string };

@@ -111,6 +111,8 @@ async function selfCheck(mutants: boolean) {
       assert.deepEqual(ids(pins.check(ctx('write', { ...q, name: 'other-x' }), E())).filter(x => x === 'v:fix-missing'), [], 'scope clouded only');
       assert.equal(pins.check(ctx('write', q), E({ head: 'old' })).filter(f => f.rule === 'fix-missing').length, 2, 'harness fix missing from an old tree');
       assert.deepEqual(pins.check(ctx('write', q), E({ ancestor: () => undefined })).filter(f => f.rule === 'fix-missing'), [], 'unknown commit: no finding');
+      { const setup = { at: '', branch: 'bugfix/s', commit: 'aaaaaaa5', kind: 'setup', scope: 'all' }; // a setup fix is in no build: never owed to a pin
+        assert.deepEqual(pins.check(ctx('write', q), E({ ledger: [setup], ancestor: (c: string, of: string) => c === 'aaaaaaa5' ? of === 'master' : undefined })).filter(f => f.rule === 'fix-missing'), [], 'setup ledger rows are exempt'); }
       const two = { ...q, json: { ...q.json, jobs: [{ ...q.json.jobs[0], fixesPackage: 'game-copy/ts3fixes.package.s2' }] } };
       assert.deepEqual(pins.check(ctx('write', two), E()).filter(f => f.rule === 'fix-missing'), [], 'in one of the pinned builds (fixes package) is enough');
       const pinned = { ...q, json: { ...q.json, jobs: [{ ...q.json.jobs[0], pinReason: 'baseline' }] } };
@@ -159,7 +161,10 @@ async function selfCheck(mutants: boolean) {
     ['29 merge: equal profile jobs fold into one with several repros', () => {
       const pj = (id: string) => ({ id, asi: 'x', save: 'BP', run: { profile: { repro: id, minutes: 5 } } });
       const f = prop.check(ctx('write', Q('m', { rewind: 'auto', jobs: [pj('a'), pj('b'), pj('c')] })), E());
-      assert.ok(f.some(x => x.rule === 'merge' && /3 jobs -> 1/.test(x.msg)), JSON.stringify(f)); }],
+      assert.ok(f.some(x => x.rule === 'merge' && /3 jobs -> 1/.test(x.msg)), JSON.stringify(f));
+      const pj1 = (id: string) => ({ id, asi: 'x', save: 'BP', run: { profile: { repro: id, minutes: 1 } } }); // 2 x (1+3 load) = 8 min, merged 5: saves 3 < MIN_SAVE
+      const small = prop.check(ctx('write', Q('m', { rewind: 'auto', jobs: [pj1('a'), pj1('b')] })), E());
+      assert.ok(!small.some(x => x.rule === 'merge'), 'a merge saving under MIN_SAVE minutes is noise: ' + JSON.stringify(small)); }],
     ['core: waiver by id and by number, line format, exit codes', () => {
       const ps = [{ file: 'x.ts', audit: () => [], rules: [{ id: 'rewind', n: 9, moments: '', source: '' }] }];
       const f: Finding = { rule: 'rewind', kind: 'violation', queue: 'q', msg: 'm' };
@@ -168,6 +173,8 @@ async function selfCheck(mutants: boolean) {
       assert.equal(line(f), 'V rewind q: m'); assert.equal(exitOf([f], 'write'), 2); assert.equal(exitOf([f], 'register'), 0); assert.equal(exitOf([{ ...f, kind: 'proposal' }], 'start'), 0); }],
     ['env: pin names and set tags', () => {
       assert.equal(env.pinName('game-copy/ts3fixes.package.clouded-cost-1208z'), 'ts3fixes.package.clouded-cost-1208z'); assert.equal(env.pinName('native/ts3native.ini'), undefined);
+      assert.deepEqual([...env.PIN_KEYS], ['asi', 'iniBase', 'fixesPackage', 'fixesBuild', 'agentPackage']); assert.deepEqual(env.pinsOf({ fixesBuild: 'ts3fixes.package.s2', agentPackage: 'ts3agent.package.s2' }), ['ts3fixes.package.s2', 'ts3agent.package.s2']);
+      assert.equal(env.jobsOf({ agentPackage: 'ts3agent.package.s2', jobs: [{ id: 'a' }, { id: 'b', agentPackage: 'ts3agent.package.s1' }] }).map((j: any) => j.agentPackage).join(','), 'ts3agent.package.s2,ts3agent.package.s1', 'queue-level agentPackage fills a job without one only');
       assert.equal(env.setTag('ts3fixes.package.s2-arrive'), 's2-arrive'); assert.equal(env.setTag('ts3agent.lane-1212'), 'lane-1212'); }],
   ];
   for (const [n, f] of fixtures) { try { f(); } catch (e) { console.error(`FAIL ${n}: ${String(e).slice(0, 400)}`); process.exit(1); } }
