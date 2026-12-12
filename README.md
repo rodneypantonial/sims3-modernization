@@ -4,7 +4,7 @@ Make The Sims 3 run well on modern PCs: less in-game stutter, fewer Error 12 (ou
 
 Target: The Sims 3 **Steam** edition, patch 1.67, all expansion and stuff packs, Windows 10/11. Since v0.2.5 also the **EA app** edition, patch 1.69.47: take `ts3native-ea169-<version>.zip` instead of the Steam zip, put it in `C:\Program Files\EA Games\The Sims 3\Game\Bin` and start the game from the EA app ([EA app install](docs/PLAYERS.md#ea-app-version-16947)). Origin, disc and other patches are not supported.
 
-**Just want to play with the fixes?** Download the latest [release](https://github.com/rodneypantonial/sims3-modernization/releases) and follow [docs/PLAYERS.md](docs/PLAYERS.md): what's switched on, and how to install it in a few steps.
+**Just want to play with the fixes?** Download the latest [release](https://github.com/rodneypantonial/sims3-modernization/releases) (or from [Nexus Mods](https://www.nexusmods.com/thesims3/mods/337)) and follow [docs/PLAYERS.md](docs/PLAYERS.md): what's switched on, and how to install it in a few steps.
 
 **Save safety:** nothing of ours is stored in your saves (anything a feature must remember per save goes in a separate small text file); you can remove the mods any time and your saves keep loading (save portability test of v0.3.0); every fix has its own switch (`ts3native.ini` sections, one `ts3fixes` tuning value per fix). A few on-by-default EA bug fixes do clean the game's own leftovers, such as references to Sims who are gone, and the game saves that cleaner state as usual; the bigger save clean-ups are off. Details: [docs/PLAYERS.md, Save safety](docs/PLAYERS.md#save-safety).
 
