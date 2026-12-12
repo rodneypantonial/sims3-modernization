@@ -230305,7 +230305,27 @@
           "pageInS": 120,
           "recloudS": 120,
           "budgetS": 2700,
-          "laneSteps": [],
+          "laneSteps": [
+            {
+              "name": "egg-snap",
+              "at": "in",
+              "cmd": "egg_state",
+              "args": {
+                "lot": "{lot}",
+                "phase": "snap"
+              }
+            },
+            {
+              "name": "egg-cmp",
+              "at": "back",
+              "cmd": "egg_state",
+              "args": {
+                "lot": "{lot}",
+                "phase": "cmp"
+              },
+              "mustMatch": "problems=0( |$)"
+            }
+          ],
           "reload": [
             {
               "cmd": "main_menu",
@@ -230401,6 +230421,14 @@
         "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
       },
       {
+        "cmd": "egg_state",
+        "args": {
+          "phase": "total"
+        },
+        "mustMatch": "egg_state: total snaps=[1-9]\\d* cmps=[1-9]\\d* problems=0$",
+        "note": "G5 hollow check: at least one egg lot was snapped at page-in and compared after the re-cloud round trip, 0 problems (docs/375 sec. 6)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -230459,6 +230487,23 @@
       }
     ],
     "regexCases": {
+      "egg_state: total snaps=[1-9]\\d* cmps=[1-9]\\d* problems=0$": {
+        "match": [
+          "egg_state: total snaps=7 cmps=7 problems=0"
+        ],
+        "noMatch": [
+          "egg_state: total snaps=0 cmps=0 problems=0",
+          "egg_state: total snaps=7 cmps=7 problems=2"
+        ]
+      },
+      "problems=0( |$)": {
+        "match": [
+          "egg_state: cmp lot=123 eggs=1/1 elapsed=300 problems=0"
+        ],
+        "noMatch": [
+          "egg_state: cmp lot=123 eggs=1/1 elapsed=300 problems=1 egg 5 mHatch alarm:0 -> alarm:1"
+        ]
+      },
       "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
         "match": [
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
@@ -313021,5 +313066,495 @@
         ]
       }
     }
+  },
+  {
+    "id": "clouded-busker-tipjar-bp",
+    "bug": "docs/370 sec. 220.6 / docs/375 sec. 6: a busker tip jar is Sim-held while a non-household NPC plays (page-out census skips it), plain lot content after the NPC left; household, selected and unknown-scope buskers keep the old rule",
+    "fix": "ts3fixes CloudedCore.TipJarHeld + CloudedBorn.CbTipPlayers (0545bc4ad); ts3agent busk_probe (BuskEggHandlers.cs, test-only)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-12). Bridgeport, shape of stone-keep: fill every born lot, busk_probe start (a loaded non-household NPC plays a tip-capable instrument), save, reload, roundtrip differs 0; then again with the NPC stopped. busk_probe refuses household, selected and unknown-scope Sims. HOLLOW when no NPC stands next to an instrument (\"N/A\" answer fails the mustMatch): rerun with another world (Appaloosa Plains, Moonlight Falls).",
+    "expect": "busk: started + jar=<id> playing=1; roundtrip listed N equal N differs 0 after the save with the jar live; playing=0 and roundtrip differs 0 after the NPC left",
+    "regexCases": {
+      "^busk: started lot=\\d+ sim=\\d+ ": {
+        "match": [
+          "busk: started lot=123 sim=45 object=GuitarAcoustic interaction=Play for Tips"
+        ],
+        "noMatch": [
+          "N/A: no loaded non-household NPC next to a tip-capable instrument"
+        ]
+      },
+      "jar=[1-9]\\d* playing=1": {
+        "match": [
+          "busk: jar lot=123 sim=45 jar=678 playing=1"
+        ],
+        "noMatch": [
+          "busk: jar lot=123 sim=45 jar=0 playing=0"
+        ]
+      },
+      "playing=0": {
+        "match": [
+          "busk: jar lot=123 sim=45 jar=0 playing=0"
+        ],
+        "noMatch": [
+          "busk: jar lot=123 sim=45 jar=678 playing=1"
+        ]
+      },
+      "^busk: stopped sim=\\d+": {
+        "match": [
+          "busk: stopped sim=45"
+        ],
+        "noMatch": [
+          "N/A: no busker started by busk_probe"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles (born home lots fill)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "fill every born lot first: then the born index holds only the lot the next step re-clouds, so the harness spawn can land nowhere else",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "busk_probe",
+        "args": {
+          "op": "start"
+        },
+        "mustMatch": "^busk: started lot=\\d+ sim=\\d+ ",
+        "note": "a loaded non-household NPC plays a tip-capable instrument (tip container created by the interaction)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the performance start"
+      },
+      {
+        "cmd": "busk_probe",
+        "args": {
+          "op": "jar"
+        },
+        "mustMatch": "jar=[1-9]\\d* playing=1",
+        "note": "jar exists and the NPC plays: Sim-held tip jar"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-hold"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "clouded-savecomplete: hold",
+        "note": "docs/370 §212: hold the post-save re-cloud"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BuskPlay-bp"
+        },
+        "waitS": 60,
+        "note": "save with the busker state of this phase"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-go"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "clouded-savecomplete: go queued"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BuskPlay-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the rest fills after the reload",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "census equal for every listed lot after the reload"
+      },
+      {
+        "cmd": "busk_probe",
+        "args": {
+          "op": "start"
+        },
+        "mustMatch": "^busk: started lot=\\d+ sim=\\d+ ",
+        "note": "a loaded non-household NPC plays a tip-capable instrument (tip container created by the interaction)"
+      },
+      {
+        "cmd": "busk_probe",
+        "args": {
+          "op": "stop"
+        },
+        "mustMatch": "^busk: stopped sim=\\d+",
+        "note": "the NPC stops (interactions cancelled)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 15,
+        "note": "cleanup runs"
+      },
+      {
+        "cmd": "busk_probe",
+        "args": {
+          "op": "jar"
+        },
+        "mustMatch": "playing=0",
+        "note": "NPC no longer plays: the jar is gone or plain lot content, counted normally"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-hold"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "clouded-savecomplete: hold",
+        "note": "docs/370 §212: hold the post-save re-cloud"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BuskAfter-bp"
+        },
+        "waitS": 60,
+        "note": "save with the busker state of this phase"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-go"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "clouded-savecomplete: go queued"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BuskAfter-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the rest fills after the reload",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "census equal for every listed lot after the reload"
+      }
+    ]
   }
 ]

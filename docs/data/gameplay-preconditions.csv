@@ -333,3 +333,5 @@ scuba_dive,LotsSpecialHandlers,Live,Go Here to a dive lot then Scuba Dive Here o
 scuba_state,LotsSpecialHandlers,Any,none (read: Sim on a dive lot; scuba interaction seen),harness,,handler,none
 season_settings,HarnessHandlers,Live,Options > Seasons: enable or disable seasons and set their lengths (the same EA options path),cheat,needs Seasons (EP8); never SaveOptions; refuses to disable the last enabled season,handler + docs/408,live
 start_room_fire,StoryHandlers,Live,"none: fires come from cooking at low skill / fireplaces / candles / lightning (a whole room at once is a test setup; docs/629)",cheat,home lot,handler,live
+busk_probe,BuskEggHandlers,Live,a non-household NPC plays a tip-capable instrument (queues its tip interaction; test-only; docs/375 sec. 6),harness,,handler,live
+egg_state,BuskEggHandlers,Live,none (read: dragon egg hatch fields; docs/375 sec. 6),harness,,handler,live
