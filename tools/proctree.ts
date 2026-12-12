@@ -103,7 +103,8 @@ async function selfCheck() {
     if (!await gone(h.pids, 3000)) {
       const { leakedTools, listProcs } = await import('./harness/reap-watchers.ts');
       const l = leakedTools(listProcs(), Date.now(), 0).filter(p => h.pids.includes(p)); l.forEach(killTree);
-      ok(l.length >= 1 && await gone(h.pids), 'hard kill: the reaper finds and kills the orphan tree');
+      const clean = l.length >= 1 && await gone(h.pids); cleanup(h);   // a failed check leaves no orphan that keeps the caller's pipe open
+      ok(clean, 'hard kill: the reaper finds and kills the orphan tree');
     }
     console.log(`proctree: hard kill of the parent leaves no process behind (${WIN ? 'libuv job object' : 'reaper'})`);
   } finally { if (WIN) killUnder(tmp); try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* AV */ } }
