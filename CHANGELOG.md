@@ -8,7 +8,7 @@ A contributor release on top of v0.3.4. It adds the contributor fixes that have 
 
 ### Download
 
-- `ts3native-v0.3.5.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native @VERSION@`.
+- `ts3native-v0.3.5.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.350-v035rc1`.
 - `ts3native-ea169-v0.3.5.zip` (EA app 1.69.47): `ts3native.asi`, `ts3native.ini` and an EA `ts3fixes.package`; replace all three.
 - `ts3fixes.package`: replace the v0.3.4 file.
 - Same setup as before (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
