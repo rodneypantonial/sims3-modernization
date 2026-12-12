@@ -5,6 +5,7 @@
 //   node tools/selftest-all.ts --list          print each script's self-check (args, local-only, none) and exit
 //   node tools/selftest-all.ts --self-check    check this runner's own helpers and lists
 //   node tools/selftest-all.ts --changed --base <ref>  only the core set + self-checks whose script or sources/targets changed vs <ref> (default master); full run stays the default for merges/folds
+//   node tools/selftest-all.ts --failed       rerun only what failed in this worktree's last stamp, plus --changed; a partial stamp (the one full run before handoff stays)
 //   --max-hours <h>                             wall-clock limit (default 3, 0 = off): TIMEOUT line, exit 3, process tree killed
 //   --timing / --defer-timing                  run / skip the TIMING checks; default: skipped on a lane branch (stamp timing: 'deferred' + list), run on
 //                                              master/main/release/*/fold*/merge* (selftest-lock.ts needsFullTiming); folds, releases and timing queues need a full stamp
@@ -13,7 +14,7 @@
 // tools/selftest-clock-trap.mjs, a violation is RED) run first, no lock, cores/2 in parallel at BelowNormal priority. SLOW (the clock only
 // feeds timeouts, or just slow; static scan verifies, a violation runs as TIMING) run without the lock, cores/4 per machine via a slot
 // semaphore. TIMING (PASS depends on measured time) take the machine-wide exclusive lock for ONE check at a time (FIFO tickets), so
-// parallel runs interleave instead of one holding it for an hour. Unlisted = TIMING. Each run
+// parallel runs interleave instead of one holding it for an hour. A self-check in NO class FAILs the run at once. Each run
 // writes a result stamp <main checkout>/probe-out/selftest/<sha>.json.
 // Compile check, no script code runs: .js/.mjs/.cjs = `node --check <file>`. .ts/.mts/.cts = node:module
 // stripTypeScriptTypes (full TS parse; rejects syntax Node cannot strip, such as enum) then `node --check` on the stripped
@@ -31,7 +32,7 @@ import { pathToFileURL } from 'node:url';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { guardExit, killTree, track } from './proctree.ts';
-import { armMaxHours, deferTiming, isPartial, loadTrapOnly, trapOnlyViolations, parseMaxHours, changedFiles, classOf, TIMING_CMD, workTree, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp } from './selftest-lock.ts';
+import { armMaxHours, deferTiming, isPartial, loadTrapOnly, trapOnlyViolations, parseMaxHours, changedFiles, classOf, TIMING_CMD, workTree, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp, unclassified, suggestClass, lastFailed } from './selftest-lock.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
 const ROOT = resolve(import.meta.dirname, '..');
@@ -384,6 +385,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 };
 
 const TIMEOUT_S: Record<string, number> = {
+  'tools/selftest-all.ts': 240, // its self-check runs 8 child runs of itself end to end (~70 s alone)
   'tools/harness/queue-wiring-selftest.ts': 180, // two queue.ts --dry-run passes (~25 s each in parallel)
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
@@ -433,7 +435,11 @@ type Res = { code: number | null; out: string; timedOut: boolean; ms: number };
 // Windows PowerShell 5.1 that kitbench starts (2026-12-03).
 let TRAP_SEQ = 0;
 const TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-clock-trap.mjs')).href;
-const PURE_FILE = join(import.meta.dirname, 'selftest-pure.txt');
+// mutant: ["fail-fast off", "if (noClass.length) {", "if (noClass.length > 99999) {"]
+// mutant: ["failed names not added", "if (sel.includes(n)) pick.add(n);", "if (false) pick.add(n);"]
+// mutant: ["failed stamp not partial", "mode: values.changed || values.failed ? 'changed'", "mode: values.changed ? 'changed'"]
+// mutant: ["failed mode ignored", "if (values.changed || values.failed) {", "if (values.changed) {"]
+const PURE_FILE = process.env.SELFTEST_CLASS_FILE ?? join(import.meta.dirname, 'selftest-pure.txt');   // env: tests only
 const CHILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_NO_WARNINGS: '1' };
 for (const k of Object.keys(CHILD_ENV)) if (/^(TS3_(EXE|LAUNCH|MACHINE|BIN)|PSModulePath)$/i.test(k)) delete CHILD_ENV[k];
 const RUNNING = new Set<number>();   // running check pids, killed when the run stops early (lock timeout)
@@ -544,6 +550,20 @@ async function selfCheck() {
     const df = spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', 'tools/registry.ts', '--no-pure', '--defer-timing'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk }, encoding: 'utf8', windowsHide: true });
     ok(df.status === 0 && /^timing: deferred 1 TIMING checks/m.test(df.stdout) && /^self-checks: 0 PASS/m.test(df.stdout) && !/PASS +tools\/registry\.ts/.test(df.stdout), `deferred run (exit ${df.status}): ${df.stdout.slice(-300)}`);
     ok(/partial: isPartial\(values, sel\.length, files\.length\)/.test(readFileSync(join(ROOT, 'tools', 'selftest-all.ts'), 'utf8')), 'stamp partial comes from isPartial (--changed counts)');
+    // fail-fast class rule: a check in no class ends the run at once, naming it; nothing ran, no stamp
+    writeFileSync(join(lk, 'empty-classes.txt'), '# none\n');
+    const nc = await me(['--lock-timeout', '5'], { SELFTEST_CLASS_FILE: join(lk, 'empty-classes.txt') });
+    ok(nc.code === 1 && /UNCLASSIFIED tools\/registry\.ts +suggest \w+/.test(nc.out) && !/PASS +tools\/registry/.test(nc.out) && !/NO SUMMARY/.test(nc.out), `unclassified: FAIL at once (exit ${nc.code}): ${nc.out.slice(-300)}`);
+    // --failed: reruns the failed names of this worktree's newest stamp (proctree is not in the core set), says so, stays partial; without a stamp it does not
+    const wtName = ROOT.replaceAll('\\', '/').split('/').pop()!;
+    const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', 'tools/proctree.ts', '--only', 'tools/registry.ts', '--failed', '--timing', '--no-lock'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
+    mkdirSync(join(lk, 'fa'), { recursive: true });
+    writeFileSync(join(lk, 'fa', 'a'.repeat(40) + '.json'), JSON.stringify({ worktree: wtName, failed: ['FAIL tools/proctree.ts'], at: '2026-12-12T00:00:00Z', mode: 'full' }));
+    const f1 = fr('fa'), f0 = fr('fb');
+    ok(f1.status === 0 && /^--failed: 1 failed in the last stamp.*tools\/proctree\.ts/m.test(f1.stdout) && /PASS +tools\/proctree\.ts/.test(f1.stdout), `--failed reruns the failed check (exit ${f1.status}): ${f1.stdout.slice(-400)}`);
+    ok(f0.status === 0 && /no earlier stamp/.test(f0.stdout) && !/PASS +tools\/proctree\.ts/.test(f0.stdout), `--failed without a stamp runs --changed only (exit ${f0.status}): ${f0.stdout.slice(-300)}`);
+    const st1 = JSON.parse(readFileSync(join(lk, 'fa', readdirSync(join(lk, 'fa')).filter(n => n !== 'a'.repeat(40) + '.json' && /^[0-9a-f]{40}\.json$/.test(n))[0] ?? 'x'), 'utf8'));
+    ok(st1.mode === 'changed', `--failed stamp is partial (mode changed): ${st1.mode}`);
     const z = await me([], {}, 'tools/no-such-script.ts');
     ok(z.code === 1 && /0 scripts selected/.test(z.out), `0 scripts: FAIL, exit 1 (exit ${z.code})`);
     // clock trap reaches node children (NODE_OPTIONS) and their hit is read from the clock file even when the parent swallows their stderr
@@ -562,7 +582,7 @@ async function selfCheck() {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, timing: { type: 'boolean' }, 'defer-timing': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, timing: { type: 'boolean' }, 'defer-timing': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' }, failed: { type: 'boolean' } } });
   if (values['self-check']) return selfCheck();
   armMaxHours('selftest-all', parseMaxHours(values['max-hours']));   // default 3 h wall clock, 0 = off
   const t0 = Date.now();
@@ -571,7 +591,7 @@ async function main() {
   files.sort();
   let sel = values.only?.length ? files.filter(f => values.only!.some(g => matchesGlob(f, g))) : files;
   const base = values.base ?? 'master';
-  if (values.changed) {
+  if (values.changed || values.failed) {
     const ch = changedFiles(ROOT, base);
     const cache = new Map<string, string>();
     // a selftest dir's text is all its files (run.ts + C# / data it checks)
@@ -582,7 +602,12 @@ async function main() {
       cache.set(f, c); return c;
     };
     const pick = new Set(selectChanged(sel, ch, src));
-    console.log(`--changed vs ${base}: ${ch.length} changed files -> ${pick.size} of ${sel.length} scripts`);
+    if (values.failed) {   // docs/1011 rule 52: the checks that failed in this worktree's last stamp, plus what changed; the stamp is partial
+      const lf = lastFailed(sharedDir(ROOT), ROOT.replaceAll('\\', '/').split('/').pop()!);
+      console.log(lf ? `--failed: ${lf.names.length} failed in the last stamp of this worktree (${lf.stamp})${lf.names.length ? ': ' + lf.names.join(', ') : ''}` : '--failed: no earlier stamp for this worktree, running --changed only');
+      for (const n of lf?.names ?? []) if (sel.includes(n)) pick.add(n);
+    }
+    console.log(`--${values.failed ? 'failed' : 'changed'} vs ${base}: ${ch.length} changed files -> ${pick.size} of ${sel.length} scripts`);
     sel = sel.filter(f => pick.has(f));
   }
   const args = new Map(sel.map(f => [f, selfCheckArgs(f, readFileSync(join(ROOT, f), 'utf8'))]));
@@ -611,6 +636,13 @@ async function main() {
     const only = (v: string[]) => trapOnly.has(f) ? trapOnlyViolations(v) : v;   // -TRAP lines: the runtime trap is the proof, static covers .cs
     if (c === 'PURE') { const v = only(pureViolations(ROOT, f)); if (v.length) violated.set(f, v); }
     if (c === 'SLOW') { const v = only(slowViolations(ROOT, f)); if (v.length) slowBad.set(f, v); }
+  }
+  // fail-fast (docs/1011 rule 47): a check in no class fails the run before anything else runs, with the class the static scan suggests
+  const noClass = unclassified(sel.filter(f => args.get(f)), classes);
+  if (noClass.length) {
+    console.log(`FAIL ${noClass.length} self-check(s) in no class: add '<path> PURE|SLOW|TIMING' to tools/selftest-pure.txt (an unlisted check no longer defaults to TIMING); nothing ran`);
+    for (const f of noClass) console.log(`  UNCLASSIFIED ${f}  suggest ${TIMEOUT_S[f] ? 'TIMING (TIMEOUT_S script)' : suggestClass(pureViolations(ROOT, f).length, slowViolations(ROOT, f).length)}`);
+    st.done = true; process.exit(1);
   }
   const cls = (f: string) => values['no-pure'] ? 'TIMING' : classOf(f, classes, { heavy: !!TIMEOUT_S[f], pureBad: violated.has(f), slowBad: slowBad.has(f) });
   const isPure = (f: string) => cls(f) === 'PURE';
@@ -679,7 +711,7 @@ async function main() {
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   try {
     const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).trim();
-    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, slowN: nSlow, timingN: checks.length - nPure - nSlow, timing: deferred.length ? 'deferred' : 'run', deferred, at: new Date().toISOString(), selected: sel.length });
+    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed || values.failed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed || values.failed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, slowN: nSlow, timingN: checks.length - nPure - nSlow, timing: deferred.length ? 'deferred' : 'run', deferred, at: new Date().toISOString(), selected: sel.length });
   } catch { /* no git: no stamp */ }
   stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: isPartial(values, sel.length, files.length), pureViolations: clockUse, pure: nPure, slow: nSlow, timingN: checks.length - nPure - nSlow, timing: deferred.length ? 'deferred' : 'run', deferred });
   if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length || clockUse) process.exit(1);
