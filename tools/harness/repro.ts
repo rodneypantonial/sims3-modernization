@@ -26,11 +26,14 @@ import { deleteScratch, stageSave } from './scratch-files.ts';
 import { npcLedger } from './npc-ledger.ts';
 import { saveHashStep } from './save-hash.ts';
 import { carryDiffStep } from './carry-diff.ts';
+import { pageFilesBack, pageFilesStep, type PageMark } from './page-files.ts';
 const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
+const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
+const pageMark: PageMark = {}, startedAt = Date.now(); // page_files (page-files.ts)
 const LIB = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[];
 const [cmd, id] = process.argv.slice(2);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -112,6 +115,8 @@ function sweepDeps(a: any): Partial<SweepDeps> {
     } : undefined };
 }
 
+pageFilesBack(USER, console.log); // page folders a killed run left away, before the game loads
+process.on('exit', () => { pageFilesBack(USER, console.log); });
 console.log(`${stamp()} ${r.id}: ${r.bug}\n  fix under test: ${r.fix}`);
 if (!process.argv.includes('--no-load'))
   execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'cycle.ts'), '--save', `${r.save}.sims3`], { windowsHide: true, stdio: 'inherit' });
@@ -211,6 +216,8 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
     : s.cmd === 'save_hash' || s.cmd === 'save_check' // test-only, read-only (save-hash.ts)
     ? saveHashStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), s.cmd, args, saveHashes)
+    : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
+    ? args?.op === 'away' && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);
