@@ -49,6 +49,7 @@ const ARGS: Record<string, string[]> = {
   'tools/local-re/coverage.ts': ['--selftest'],
   'tools/local-re/score.ts': ['--selftest'],
   'tools/check-docs-code.ts': [],              // own self-check first, then scans docs/
+  'tools/check-log-paths.ts': [],              // own self-check first, then scans native/ts3native Log() lines for raw paths
   'tools/dbpf.ts': [],
   'tools/github/create-issues.ts': ['--dry-run'], // validates labels/milestones/issues.json, no gh call
   'tools/harness/fixes-require.ts': [],
@@ -78,9 +79,11 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/binder-bodies.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/mscorlib.dll' },
   'tools/offload-override-scan.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/mod-method-diff.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
+  'tools/selftest/eabugs500/run.ts': CSC,
   'tools/offload3-closure.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/uselist-writers.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/selftest/autlive/run.ts': CSC,
+  'tools/selftest/career2/run.ts': CSC,
   'tools/selftest/kitbench/run.ts': { why: 'Windows .NET Framework csc + Windows PowerShell (kit benchmark runner)' },
   'tools/selftest/boatroamcap/run.ts': CSC,
   'tools/selftest/doorshare/run.ts': CSC,
@@ -102,31 +105,41 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/dishpilecap/run.ts': CSC,
   'tools/selftest/npcstallend/run.ts': CSC,
   'tools/selftest/objfailmemo/run.ts': CSC,
+  'tools/selftest/kids/run.ts': CSC,
   'tools/selftest/owelevidle/run.ts': CSC,
+  'tools/selftest/owidlehome/run.ts': CSC,
+  'tools/selftest/situwatch/run.ts': CSC,
+  'tools/selftest/contribfix1210/run.ts': CSC,
   'tools/selftest/ownbugs/run.ts': CSC,
   'tools/selftest/perfjobmissedlistener/run.ts': CSC,
   'tools/selftest/paparazzicooldown/run.ts': CSC,
+  'tools/selftest/celebrityfans/run.ts': CSC,
   'tools/selftest/picnicexit/run.ts': CSC,
   'tools/selftest/poolfailmemo/run.ts': CSC,
   'tools/selftest/shuffleboardnpccap/run.ts': CSC,
+  'tools/selftest/sibhits/run.ts': CSC,
   'tools/selftest/socialunlinkend/run.ts': CSC,
   'tools/selftest/trashoutsidefallback/run.ts': CSC,
   'tools/selftest/burglarapt/run.ts': CSC,
   'tools/selftest/firenre/run.ts': CSC,
   'tools/selftest/firecount/run.ts': CSC,
+  'tools/selftest/fireclip/run.ts': CSC,
   'tools/selftest/blanktns/run.ts': CSC,
   'tools/selftest/easpread/run.ts': CSC,
   'tools/selftest/errortrapspread/run.ts': CSC,
   'tools/selftest/switchcache/run.ts': CSC,
   'tools/selftest/eventcost/run.ts': CSC,
   'tools/selftest/routerelax/run.ts': CSC,
+  'tools/selftest/fglfamily/run.ts': CSC,
   'tools/selftest/casdefaultskin/run.ts': CSC,
   'tools/selftest/casoccultlog/run.ts': CSC,
   'tools/selftest/caspropagateextra/run.ts': CSC,
   'tools/selftest/caspropagateoutfits/run.ts': CSC,
   'tools/selftest/castintreset/run.ts': CSC,
   'tools/selftest/elevatorlightrig/run.ts': CSC,
+  'tools/selftest/elevhold/run.ts': CSC,
   'tools/selftest/lotgameplay/run.ts': CSC,
+  'tools/selftest/frontdoornull/run.ts': CSC,
   'tools/selftest/optionsnoopapply/run.ts': CSC,
   'tools/selftest/algosweep/run.ts': CSC,
   'tools/selftest/nearestlot/run.ts': CSC,
@@ -158,14 +171,18 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/buffupdate/run.ts': CSC,
   'tools/selftest/carnoroute/run.ts': CSC,
   'tools/selftest/autonomyfailcooldown/run.ts': CSC,
+  'tools/selftest/routefailflagfix/run.ts': CSC,
   'tools/selftest/dancefloorlistdiag/run.ts': CSC,
   'tools/selftest/autlocalprobe/run.ts': CSC,
   'tools/selftest/autshadowlocal/run.ts': CSC,
   'tools/selftest/npcdriverpool/run.ts': CSC,
+  'tools/selftest/npcpop/run.ts': CSC,
   'tools/selftest/bookcarry/run.ts': CSC,
   'tools/selftest/bookhand/run.ts': CSC,
+  'tools/selftest/boxstallwait/run.ts': CSC,
   'tools/selftest/weddingcleanup/run.ts': CSC,
   'tools/selftest/actdelay/run.ts': CSC,
+  'tools/selftest/modsubclass/run.ts': CSC,
   'tools/selftest/ageupabort/run.ts': CSC,
   'tools/selftest/cloudedcensus/run.ts': CSC,
   'tools/selftest/epcensus/run.ts': CSC,
@@ -219,8 +236,10 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/tripstage/run.ts': CSC,
   'tools/selftest/ageupswap/run.ts': CSC,
   'tools/selftest/bakesale/run.ts': CSC,
+  'tools/selftest/bathtwin/run.ts': CSC,
   'tools/selftest/nullservice/run.ts': CSC,
   'tools/selftest/vacation/run.ts': CSC,
+  'tools/selftest/linestale/run.ts': CSC,
   'tools/selftest/uniformbackup/run.ts': CSC,
   'tools/selftest/convturn/run.ts': CSC,
   'tools/selftest/savecleanup/run.ts': CSC,
@@ -228,6 +247,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/menumaven/run.ts': CSC,
   'tools/selftest/minihomelot/run.ts': CSC,
   'tools/selftest/envlistexact/run.ts': CSC,
+  'tools/selftest/epcareer/run.ts': CSC,
   'tools/selftest/compatresolve/run.ts': CSC,
   'tools/selftest/typecache/run.ts': CSC,
   'tools/selftest/unseen/run.ts': CSC,
@@ -241,25 +261,36 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/camsafe/run.ts': CSC,
   'tools/selftest/alibiwalk/run.ts': CSC,
   'tools/selftest/termlenguard/run.ts': CSC,
+  'tools/selftest/stab1205/run.ts': CSC,
   'tools/selftest/cartrip/run.ts': CSC,
   'tools/selftest/elevskip/run.ts': CSC,
   'tools/selftest/elevparked/run.ts': CSC,
   'tools/selftest/poolshare/run.ts': CSC,
+  'tools/selftest/portalask/run.ts': CSC,
   'tools/selftest/standwaitsocial/run.ts': CSC,
+  'tools/selftest/standwaitnodest/run.ts': CSC,
   'tools/selftest/reactoverlay/run.ts': CSC,
   'tools/selftest/sharelanes/run.ts': CSC,
   'tools/selftest/stairflow/run.ts': CSC,
+  'tools/selftest/sprinklerbasement/run.ts': CSC,
+  'tools/selftest/stairstop/run.ts': CSC,
+  'tools/selftest/ladderkeep/run.ts': CSC,
+  'tools/selftest/stairchain/run.ts': CSC,
   'tools/selftest/blockeduse/run.ts': CSC,
   'tools/selftest/makebedboth/run.ts': CSC,
   'tools/selftest/clipwait/run.ts': CSC,
   'tools/selftest/petrelax/run.ts': CSC,
   'tools/selftest/reachuse/run.ts': CSC,
+  'tools/selftest/reachassist/run.ts': CSC,
   'tools/selftest/objshare/run.ts': CSC,
   'tools/selftest/fridgeshare/run.ts': CSC,
   'tools/selftest/woohoosnap/run.ts': CSC,
   'tools/selftest/slotretry/run.ts': CSC,
   'tools/selftest/queuewake/run.ts': CSC,
+  'tools/selftest/autqueue/run.ts': CSC,
   'tools/selftest/partnerpull/run.ts': CSC,
+  'tools/selftest/hourly/run.ts': CSC,
+  'tools/selftest/alarmquit/run.ts': CSC,
   'tools/selftest/privacyshoo/run.ts': CSC,
   'tools/selftest/readwalk/run.ts': CSC,
   'tools/selftest/sinkfree/run.ts': CSC,
@@ -268,12 +299,15 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/socialreach/run.ts': CSC,
   'tools/selftest/unstuck/run.ts': CSC,
   'tools/selftest/lanewaitspot/run.ts': CSC,
+  'tools/selftest/smooth2/run.ts': CSC,
   'tools/selftest/crowdport/run.ts': CSC,
   'tools/selftest/rhexitshare/run.ts': CSC,
   'tools/selftest/failreplanboat/run.ts': CSC,
+  'tools/selftest/vhomefadewalk/run.ts': CSC,
   'tools/selftest/unseenboatwide/run.ts': CSC,
   'tools/selftest/cleandefer/run.ts': CSC,
   'tools/selftest/seatclash/run.ts': CSC,
+  'tools/selftest/inusesweep/run.ts': CSC,
   'tools/selftest/mopclaim/run.ts': CSC,
   'tools/selftest/familybath/run.ts': CSC,
   'tools/selftest/petarrivepoint/run.ts': CSC,
@@ -286,8 +320,15 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/unseenskip/run.ts': CSC,
   'tools/selftest/facilityplan/run.ts': CSC,
   'tools/selftest/doorseat/run.ts': CSC,
+  'tools/selftest/stairnear/run.ts': CSC,
   'tools/selftest/nextplan/run.ts': CSC,
   'tools/selftest/hhshared/run.ts': CSC,
+  'tools/selftest/basementsweep/run.ts': CSC,
+  'tools/selftest/sib1205/run.ts': CSC,
+  'tools/selftest/oldsib1205/run.ts': CSC,
+  'tools/selftest/emptypick2/run.ts': CSC,
+  'tools/selftest/sib3fix1205/run.ts': CSC,
+  'tools/selftest/alarmsib1205/run.ts': CSC,
 };
 
 // No self-check, on purpose (the gap stays visible here). A new script needs a self-check or an entry with its reason.
@@ -371,6 +412,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 };
 
 const TIMEOUT_S: Record<string, number> = {
+  'tools/harness/queue-wiring-selftest.ts': 180, // two queue.ts --dry-run passes (~25 s each in parallel)
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once
@@ -390,7 +432,6 @@ const TIMEOUT_S: Record<string, number> = {
   // in the 3 light workers beside a game job and 2 more selftest-all runs (2026-12-07): heavy lane, one at a time
   'tools/harness/repro-gif.ts': 180,
   'tools/model/p5-lock-model.ts': 180,
-  'tools/pr-preflight.ts': 180,
   'tools/worktree-clean.ts': 120, // ~5 s alone: temp repo + junctions
   'tools/harness/propagate.ts': 240, // temp git repos: 73 s alone with chains running
   'tools/selftest/recloud/run.ts': 900, // csc per mutant: 102 mutants + 28 wiring, ~9 min beside a game job (2026-12-08, test audit C2)
@@ -401,6 +442,8 @@ const TIMEOUT_S: Record<string, number> = {
 };
 
 // args that run the self-check, or undefined when the script has none
+// a PURE check runs under the clock trap; so does a SLOW check listed as -TRAP (the runtime trap is its proof)
+export const isTrapped = (pure: boolean, trapOnly: boolean, cls: string) => pure || (trapOnly && cls === 'SLOW');
 // priority: explicit, logged queue jump (selftest-lock.ts)
 export const mkLockOpts = (root: string, timeoutMin: string | undefined, env: NodeJS.ProcessEnv) => ({ file: join(sharedDir(root), 'lock'), worktree: root.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(timeoutMin ?? 60) * 60_000, priority: env.TS3_SELFTEST_PRIORITY === '1' });
 export function selfCheckArgs(rel: string, src: string): string[] | undefined {
@@ -481,6 +524,7 @@ const tail = (s: string, n = 15) => s.trimEnd().split(/\r?\n/).slice(-n).map(l =
 
 async function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
+  ok(isTrapped(true, false, 'PURE') && isTrapped(false, true, 'SLOW') && !isTrapped(false, false, 'SLOW') && !isTrapped(false, true, 'TIMING'), 'trap applies to PURE and -TRAP SLOW checks only');
   ok(mkLockOpts(ROOT, undefined, { TS3_SELFTEST_PRIORITY: '1' }).priority && !mkLockOpts(ROOT, '5', {}).priority && !mkLockOpts(ROOT, '5', { TS3_SELFTEST_PRIORITY: '0' }).priority && mkLockOpts(ROOT, '5', {}).timeoutMs === 300000, 'TS3_SELFTEST_PRIORITY=1 passes through to the lock options, unset/0 does not');
   ok(selfCheckArgs('tools/a.ts', "parseArgs({ options: { 'self-check': { type: 'boolean' } } })")?.[0] === '--self-check', 'parseArgs key');
   ok(selfCheckArgs('tools/a.ts', "if (process.argv.includes('--self-test')) t();")?.[0] === '--self-test', 'argv literal');
@@ -672,7 +716,7 @@ async function main() {
     const skip = lo && (values.ci ? `local-only: ${lo.why}` : lo.needs && !existsSync(join(ROOT, lo.needs)) ? `local-only, no ${lo.needs}` : '');
     if (skip) { counts.SKIP++; console.log(`  SKIP    ${f} (${skip})`); return; }
     if (bad.includes(f)) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (does not compile)`); return; }
-    const pure = isPure(f), trapped = pure || (trapOnly.has(f) && cls(f) === 'SLOW');
+    const pure = isPure(f), trapped = isTrapped(pure, trapOnly.has(f), cls(f));
     const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60, { low: pure, trap: trapped });
     const clock = trapped ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
     if (clock) { clockUse++; counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${clock})`); return; }

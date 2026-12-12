@@ -1,0 +1,44 @@
+// queue.ts module-level rewind wiring (docs/370 §220.3a), which queue.ts --self-check does not reach: two --dry-run passes over the fold smoke queue.
+//   (1) as committed: its rewindAt "Final" jobs reload on purpose, so no "not grouped" line
+//   (2) with rewindAt dropped: the same grouped jobs reload with a snapshot held, so both print "not grouped" (kills: removing the reload guard)
+// The `rewindAt !== 'Final'` exemption is equivalent for every repro in repros.json: the Final marker sits on the reloading load_save step, so no reload
+// follows its cut. The invariant is asserted below; the exemption only guards a future Final repro that reloads after its marker.
+//   node tools/harness/queue-wiring-selftest.ts --self-check
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const smoke = join(here, 'queues', 'fold-smoke-1211.json');
+const dry = async (file: string): Promise<string[]> => {
+  const { stdout } = await promisify(execFile)(process.execPath, [join(here, 'queue.ts'), file, '--dry-run'], { maxBuffer: 64 << 20, timeout: 200000 });
+  return stdout.split('\n').filter(l => /rewind: not grouped|rewind auto: /.test(l));
+};
+if (process.argv[2] !== '--self-check') { console.error('usage: node tools/harness/queue-wiring-selftest.ts --self-check'); process.exit(2); }
+const repros = JSON.parse(readFileSync(join(here, 'repros.json'), 'utf8')) as { id: string; steps?: any[] }[];
+const RELOAD = /^(main_menu|load_world|load_save|picker_play|travel_\w+)$/;
+for (const r of repros) {
+  const m = (r.steps ?? []).findIndex(s => s?.snapshot === 'Final');
+  if (m >= 0) assert.equal((r.steps ?? []).slice(m + 1).some(s => RELOAD.test(s?.cmd ?? '') && !s.soft), false, `${r.id}: a reload after the Final marker needs the rewindAt exemption tested`);
+}
+const q = JSON.parse(readFileSync(smoke, 'utf8'));
+const finals = q.jobs.filter((j: any) => j.rewindAt === 'Final').map((j: any) => j.id);
+assert.ok(finals.length >= 2, 'the smoke queue has rewindAt Final jobs');
+for (const j of q.jobs) delete j.rewindAt;
+const dir = mkdtempSync(join(tmpdir(), 'qwire-'));
+try {
+  const plain = join(dir, 'no-final.json');
+  writeFileSync(plain, JSON.stringify(q));
+  const [asIs, dropped] = await Promise.all([dry(smoke), dry(plain)]);
+  assert.deepEqual(asIs.filter(l => l.includes('not grouped')), [], 'mutation: rewindAt Final jobs are exempt from the reload guard');
+  assert.ok(dropped.some(l => /rewind auto: 1 of 4 jobs/.test(l)), 'mutation: the jobs that reload leave their group (1 of 4 start from a rewind)');
+  // a group left with one member (the others reload and leave) is dropped: no "1 groups" left over
+  const lone = join(dir, 'lone.json'); writeFileSync(lone, JSON.stringify({ ...q, jobs: q.jobs.filter((j: any) => j.id !== 'sv-careers-settle-keep') }));
+  assert.ok((await dry(lone)).some(l => /rewind auto: 0 of 3 jobs start from a rewind \(0 groups\)/.test(l)), 'mutation: a group left with a single member is dropped');
+  assert.deepEqual(dropped.filter(l => l.includes('not grouped')).map(l => l.split(':')[0].replace(/^[\d:]+ /, '')).sort(), [...finals].sort(), 'mutation: grouped jobs that reload with a snapshot held run fresh (not grouped)');
+} finally { rmSync(dir, { recursive: true, force: true }); }
+console.log('queue-wiring-selftest ok (Final exempt, reload guard fires)');

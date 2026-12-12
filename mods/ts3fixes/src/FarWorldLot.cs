@@ -18,15 +18,15 @@ namespace Ts3Fixes
     // class stays live in this build, and this file only reads: a census of the global manager by owner kind (the data for
     // docs/346 Q2), the world-lot invariants, and lot-less vehicles that keep moving while lots are parked.
     // No switch, no hook, no timer, nothing written into EA state: everything runs only inside FarWorldLotCheck.
-    // Counters [5400-5419] (fixes-5400): 5400 census calls; as of the last census: 5401 global timers, 5402-5406 by owner kind
-    // (none, Sim, lot-less object, object on a real lot, other), 5407 lot-less owners beyond the park edge from every viewer,
-    // 5408 fires per sim day of the lot-less repeating timers, 5409 timers past due by more than 10 sim minutes (must be 0),
-    // 5410 object-owner timers whose lot is parked (docs/346 side-list rows, live), 5411 world-lot reaction broadcasters;
-    // 5412 world-lot invariant breaks (must be 0), 5413 lot-less vehicles seen by the last roaming read, 5414 of them that
-    // moved since the read before, 5415 errors (must be 0), 5416-5419 spare.
+    // Counters [5580-5599] (fixes-5580): 5580 census calls; as of the last census: 5581 global timers, 5582-5586 by owner kind
+    // (none, Sim, lot-less object, object on a real lot, other), 5587 lot-less owners beyond the park edge from every viewer,
+    // 5588 fires per sim day of the lot-less repeating timers, 5589 timers past due by more than 10 sim minutes (must be 0),
+    // 5590 object-owner timers whose lot is parked (docs/346 side-list rows, live), 5591 world-lot reaction broadcasters;
+    // 5592 world-lot invariant breaks (must be 0), 5593 lot-less vehicles seen by the last roaming read, 5594 of them that
+    // moved since the read before, 5595 errors (must be 0), 5596-5599 spare.
     public static partial class Fixes
     {
-        const int kFw = 5400;
+        const int kFw = 5580;
         static FieldInfo sFwWorld;
         static int sFwCensus, sFwTimers, sFwFar, sFwLate, sFwOnParked, sFwBcast, sFwWorldBad, sFwRoam, sFwMoved, sFwErrors;
         static long sFwPerDay;

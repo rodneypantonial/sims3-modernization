@@ -12152,12 +12152,12 @@
       "at": "2026-12-04T22:00:00.000Z"
     },
     {
-      "id": "fixes-5360",
+      "id": "fixes-5540",
       "kind": "fixes",
-      "from": 5360,
-      "to": 5379,
+      "from": 5540,
+      "to": 5559,
       "by": "alexvixell35-stack",
-      "what": "far-Sim FS-16 T4 placeholder (FarSimT4.cs), docs/340, pending RX-9 sign-off, reserved by hand: free in source, registry, reservations and open PRs | moved from 6040-6059 on 2026-12-06 (inside the maintainer block 6000-6999) into the 5320-5519 block given on #841",
+      "what": "moved from 5360-5379 on 2026-12-12 at the integration-1212 merge (clashed with master CastFill 5360-5367); far-Sim FS-16 T4 placeholder (FarSimT4.cs), docs/340, pending RX-9 sign-off, reserved by hand: free in source, registry, reservations and open PRs | moved from 6040-6059 on 2026-12-06 (inside the maintainer block 6000-6999) into the 5320-5519 block given on #841",
       "at": "2026-12-04T23:00:00.000Z"
     },
     {
@@ -12197,30 +12197,30 @@
       "at": "2026-12-04T14:10:00.000Z"
     },
     {
-      "id": "fixes-5380",
+      "id": "fixes-5560",
       "kind": "fixes",
-      "from": 5380,
-      "to": 5399,
+      "from": 5560,
+      "to": 5579,
       "by": "alexvixell35-stack",
-      "what": "far-object FO-12 traffic and seasons lot effects (FarTraffic.cs, FarTrafficCore.cs; docs/358 §16): wake before the nightly clean-up, X5 vehicles, refusals by kind; 6103-6109 spare; assigned by the coordinator, outside the contributor range, owner approval pending | moved from 6090-6109 on 2026-12-06 (inside the maintainer block 6000-6999) into the 5320-5519 block given on #841",
+      "what": "moved from 5380-5399 on 2026-12-12 at the integration-1212 merge (clashed with master PetLock 5380-5389); far-object FO-12 traffic and seasons lot effects (FarTraffic.cs, FarTrafficCore.cs; docs/358 §16): wake before the nightly clean-up, X5 vehicles, refusals by kind; 6103-6109 spare; assigned by the coordinator, outside the contributor range, owner approval pending | moved from 6090-6109 on 2026-12-06 (inside the maintainer block 6000-6999) into the 5320-5519 block given on #841",
       "at": "2026-12-04T23:59:00.000Z"
     },
     {
-      "id": "fixes-5400",
+      "id": "fixes-5580",
       "kind": "fixes",
-      "from": 5400,
-      "to": 5419,
+      "from": 5580,
+      "to": 5599,
       "by": "alexvixell35-stack",
-      "what": "far-object FO-15 world-lot and lot-less objects (FarWorldLot.cs, FarWorldLotCore.cs; docs/358 §17): census of AlarmManager.Global by owner kind, world-lot invariants, lot-less vehicles; 6126-6129 spare; assigned by the coordinator, outside the contributor range, owner approval pending | moved from 6110-6129 on 2026-12-06 (inside the maintainer block 6000-6999) into the 5320-5519 block given on #841",
+      "what": "moved from 5400-5419 on 2026-12-12 at the integration-1212 merge (clashed with master OwIdleHome 5400-5405); far-object FO-15 world-lot and lot-less objects (FarWorldLot.cs, FarWorldLotCore.cs; docs/358 §17): census of AlarmManager.Global by owner kind, world-lot invariants, lot-less vehicles; 6126-6129 spare; assigned by the coordinator, outside the contributor range, owner approval pending | moved from 6110-6129 on 2026-12-06 (inside the maintainer block 6000-6999) into the 5320-5519 block given on #841",
       "at": "2026-12-04T23:59:30.000Z"
     },
     {
-      "id": "fixes-5340",
+      "id": "fixes-5520",
       "kind": "fixes",
-      "from": 5340,
-      "to": 5359,
+      "from": 5520,
+      "to": 5539,
       "by": "alexvixell35-stack",
-      "what": "far-object FO-11 fire model (FarFire.cs, FarObjFire.cs; docs/358 §18): fire rows skipped / kept / kept for a household near, fireNearHousehold (must be 0), rows left to EA at promote, checks covered, forced seeds, seed mismatches (must be 0), test fires, errors; 6030-6039 spare; inside the far block 6000-6199 (checked free in source, registry, reservations and open PRs), owner approval pending | moved from 6020-6039 on 2026-12-06 (inside the maintainer block 6000-6999) into the 5320-5519 block given on #841",
+      "what": "moved from 5340-5359 on 2026-12-12 at the integration-1212 merge (clashed with master WildStuck 5340-5344); far-object FO-11 fire model (FarFire.cs, FarObjFire.cs; docs/358 §18): fire rows skipped / kept / kept for a household near, fireNearHousehold (must be 0), rows left to EA at promote, checks covered, forced seeds, seed mismatches (must be 0), test fires, errors; 6030-6039 spare; inside the far block 6000-6199 (checked free in source, registry, reservations and open PRs), owner approval pending | moved from 6020-6039 on 2026-12-06 (inside the maintainer block 6000-6999) into the 5320-5519 block given on #841",
       "at": "2026-12-04T23:59:00.000Z"
     },
     {
@@ -14266,6 +14266,24 @@
       "what": "coop eggs catch-up (docs/403): coops paged in, egg batches set (was 6198-6200, overlapped BathTwin 6190-6199, moved at the v0.3.4 merge-back)",
       "at": "2026-12-11T10:02:45.366Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\registry-v034-1211"
+    },
+    {
+      "id": "fixes-5490",
+      "kind": "fixes",
+      "from": 5490,
+      "to": 5501,
+      "by": "alexvixell35-stack",
+      "what": "perf/hourly-partnerpull-1205 (docs/909): outfitwaitsavedcache + verify 5490-5493, hourlyspread 5494-5495, partnerpullidle 5496-5497, alarmquitremove 5498-5499 (docs/909 §7), outfitwaitsavedcacheverify 5500-5501 (docs/909 §8, added 2026-12-05); was 6200-6211 by hand, moved 2026-12-06 out of the maintainer block into the 5320-5519 block given on #841",
+      "at": "2026-12-05T04:00:00.000Z"
+    },
+    {
+      "id": "fixes-5470",
+      "kind": "fixes",
+      "from": 5470,
+      "to": 5479,
+      "by": "alexvixell35-stack",
+      "what": "autonomyfailcooldownhh 5470-5473 + routefailflagfix 5474 (AutonomyFailCooldown.cs, RouteFailFlagCore.cs, MopUnreachable.cs; #846 / fix/plan-loops-1204); was 6180-6189 by hand, moved 2026-12-06 out of the maintainer block into the 5320-5519 block given on #841",
+      "at": "2026-12-06T13:00:00.000Z"
     }
   ]
 }
