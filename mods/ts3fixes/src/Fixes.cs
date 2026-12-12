@@ -2015,6 +2015,7 @@ namespace Ts3Fixes
         //   kept: not near / stair stops (DoPortal Continue) / by obstacle wait, change destination, replan, other, none / errors / household stops / stops after a pass.
         // [8020-8039] reachmore (ReachAssist.cs, docs/624; reserved 2026-12-06): cheer cases / scare cases / ring cases with a Sim
         // as blocker (the game's answer); 8023-8039 spare.
+        // [8300-8309] socialjigclip (SocialJigClip.cs, docs/761; slots given 2026-12-09, branch post/socialjigclip-1209): see docs/registry.md.
         // [8140-8159] doorstop / doorseatopen / frontroomonce (StairStop.cs door part, DoorSeat.cs, FrontRoom.cs, docs/737; reserved by the contributor, branch post/portals-1207): see docs/registry.md.
         // [8070-8089] reachplay (ReachPlay.cs, docs/733; reserved 2026-12-06): cases dance / crib / meet; catch cases / moved /
         // kept / would; tag cases / near / would; child put down on free floor / kept / would; errors; arrived cheer / scare /
@@ -2791,6 +2792,8 @@ namespace Ts3Fixes
                 case "doorseatopen": return Instantiator.kDoorSeatOpen;  // DoorSeat.cs (docs/737): doorseat also finds a door by its opening (routing slots), not only by its Position, off
                 case "frontroomonce": return Instantiator.kFrontRoomOnce;  // FrontRoom.cs (docs/737): the front-door room walk counts each linked room once (EA's visited table), NPC lots, off
                 case "frontroomoncehh": return Instantiator.kFrontRoomOnceHh;  // the same on the player's household lot, off
+                case "socialjigclip": return Instantiator.kSocialJigClip;  // SocialJigClip.cs (docs/761): an NPC's route that only another pair's social jig blocks walks through the jig after the grace, off
+                case "socialjigcliphh": return Instantiator.kSocialJigClipHousehold;  // SocialJigClip.cs: the same for household and selected Sims (needs socialjigclip), off
                 case "reachuse2log": return Instantiator.kReachUse2Log;  // ReachUse2.cs (docs/626): one line per act, off
                 case "fireclip": return Instantiator.kFireClip;      // ON in the v0.3.4 RC FireClip.cs (docs/629): put-out with no plan to any tile walks / clips / snaps after the grace, NPCs
                 case "firecliphh": return Instantiator.kFireClipHh;  // same for household and selected Sims, off

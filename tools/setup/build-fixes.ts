@@ -1165,6 +1165,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDoorSeatOpen value="False" />
     <kFrontRoomOnce value="False" />
     <kFrontRoomOnceHh value="False" />
+    <kSocialJigClip value="True" />
+    <kSocialJigClipHousehold value="False" />
     <kStandWaitNoDest value="True" />
     <kCelebWaitReact value="True" />
     <kAutographFan value="True" />

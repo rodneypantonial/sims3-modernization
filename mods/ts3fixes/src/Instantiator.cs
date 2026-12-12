@@ -537,6 +537,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kDoorSeatOpen = false;  // doorseatopen (docs/737): doorseat finds doors by their opening too, not only by Position
         [Tunable] public static bool kFrontRoomOnce = false;  // frontroomonce (docs/737): EA front-door room walk counts each linked room once (swap only when on at load)
         [Tunable] public static bool kFrontRoomOnceHh = false;  // frontroomoncehh: the same on the player household lot (needs frontroomonce)
+        [Tunable] public static bool kSocialJigClip = true;  // ON in the v0.3.5 RC (Rodney 2026-12-12);  socialjigclip (docs/761): an NPC whose route fails only against another pair social jig (TeachToWalk, talk, dance) walks through that jig after the shared grace
+        [Tunable] public static bool kSocialJigClipHousehold = false;  // socialjigcliphh: socialjigclip for household and selected Sims (needs socialjigclip)
         [Tunable] public static bool kSimPassHousehold = false;  // simpasshh: simpass for household and selected Sims too, as the walker and as a Sim walked through
         [Tunable] public static float kSimPassMinutes = 3f;  // simpass: sim-minutes the ignore-obstacles timer runs per start (the game's own value after a portal is 5)
         [Tunable] public static float kClipGraceMinutes = 2.5f;  // simpass, petrelax, clipwait (docs/686 §8.8): sim-minutes a Sim or pet stands in the game's wait before it walks through a Sim or pet away from a portal (2.5 = about 2-3 seconds at normal speed)

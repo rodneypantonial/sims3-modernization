@@ -323,6 +323,7 @@ namespace Ts3Fixes
             RoutePlanResult pr = k.Saved;
             if (k.Seat && here && SrGrace(sim, r, k)) return BlockedUseCore.kClip;  // the slot opened during the grace: walked as planned, options unchanged
             if (k.Assist != null && k.Assist.Grace && here && RaGraceWait(sim, r, k.Saved)) { c[kRaGrace]++; RpArrived(k.Assist.Task); return BlockedUseCore.kClip; }  // reachuse2: the shared grace (HhGraceMs)
+            if (sim.HasBeenDestroyed || sim.HasExitReason()) return BlockedUseCore.kKeep;  // cancelled or gone during a grace: the game's failure, no clip
             bool noClip = k.Assist != null && !k.Assist.ClipWalk;  // reachplay's slots (crib, a jig): the goal repair only, a normal walk
             if (here)
             {
@@ -437,7 +438,8 @@ namespace Ts3Fixes
             int RouteBlocked(Route r, bool afterWalk)
             {
                 Sim sim = OwnerSim;
-                int s = RouteUse(sim, r, afterWalk);
+                int s = RouteJig(sim, r, afterWalk);
+                if (s == kStNext) s = RouteUse(sim, r, afterWalk);
                 if (s == kStNext) s = RouteReach(sim, r, afterWalk);
                 if (s == kStNext) s = RouteReach2(sim, r, afterWalk);
                 if (s == kStNext) s = RouteView(sim, r, afterWalk);
@@ -445,6 +447,29 @@ namespace Ts3Fixes
                 if (s == kStStuck) s = RouteStuck(r);  // a failed plan the rules above leave to the game: unstuck's look first (Unstuck.cs)
                 if (s == kStEa) s = afterWalk ? kStNo : kStOrig;
                 return s;
+            }
+
+            // socialjigclip (SocialJigClip.cs, docs/761): a plan that only another pair's social jig blocks. After the grace
+            // the Sim walks with that jig's footprint ignored (Sims, objects, walls and doors still block); a goal inside
+            // the jig keeps the game's answer. No catch round the walk.
+            int RouteJig(Sim sim, Route r, bool afterWalk)
+            {
+                SjcCase j = new SjcCase();
+                bool hit = false;
+                try { hit = SjcBegin(sim, r, j); }
+                catch (ResetException) { SjcUnignore(r, j); throw; }
+                catch (Exception e)
+                {
+                    SjcError(e);
+                    try { if (j.Ignored.Count > 0) { SjcUnignore(r, j); r.PlanResult = j.Saved; } } catch (Exception) { }  // the game's answer
+                }
+                if (!hit) return kStNext;
+                if (j.Step == SocialJigClipCore.kKeep) return j.InJig ? kStEa : kStNext;
+                bool walked;
+                try { walked = RouteOrig(r); }
+                finally { SjcUnignore(r, j); }
+                if (!walked) PatchCounters()[kSjcStopped]++;
+                return walked ? kStYes : kStNo;
             }
 
             // No catch round a walk: a reset must unwind the Sim's stack.

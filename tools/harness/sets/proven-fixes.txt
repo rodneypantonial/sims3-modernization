@@ -64,6 +64,8 @@
 #   reachplayhh
 # docs/737 portals (post/portals-1207): doorstop moved to default ON in the v0.3.5 RC (proven s2480); the rest default off: doorstophh (household walks on past Sims at the door), doorseatopen and frontroomonce not proven (no real case found in 3 and 4 worlds):
 #   doorstophh doorseatopen frontroomonce frontroomoncehh
+# docs/761 socialjigclip: moved to default ON in the v0.3.5 RC (proven s2637); household variant off (a clip walk through the jig footprint):
+#   socialjigcliphh
 #   linewaitlog rhsharehh servingsharehh
 #   showertogetherhh showerpeehh showersharelog
 #   viewlenienthh viewlenientlog
