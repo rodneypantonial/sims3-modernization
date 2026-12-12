@@ -17,7 +17,7 @@
 // mutant: ["queue waiver waives the chain", "f.queue === 'chain' ? 'chain:' : ''", "''"]
 // mutant: ["--only not applied", "(!!only && !only.includes(id))", "false"]
 // mutant: ["--from not applied", "i < from ||", ""]
-// mutant: ["spec flags dropped", "return { ...q, skip: skipped(", "return { ...q, skip: [] && skipped("]
+// mutant: ["spec flags dropped", "return { ...q, skip: skipped(", "return { ...q, skip: [] || skipped("]
 // mutant: ["waiver needs no reason", "typeof w[pre + f.rule] === 'string'", "w[pre + f.rule] !== undefined"]
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -96,7 +96,8 @@ async function registerQueues(repo: string, set: string): Promise<AuditQueue[]> 
 
 async function selfCheck(mutants: boolean) {
   assert.deepEqual(skipped('--only=a,c', ['a', 'b', 'c']), ['b']); assert.deepEqual(skipped('--from=b', ['a', 'b', 'c']), ['a']); assert.deepEqual(skipped('--no-smoke', ['a']), []);
-  assert.deepEqual(queueOf(join(HERE, 'queues', readdirSync(join(HERE, 'queues')).filter(f => f.endsWith('.json'))[0]) + '?--only=no-such-job').skip?.length !== 0, true, 'spec flags reach the rules');
+  const anyQ = readdirSync(join(HERE, 'queues')).filter(f => f.endsWith('.json')).map(f => join(HERE, 'queues', f)).find(f => queueOf(f).json?.jobs?.length)!;
+  assert.deepEqual(queueOf(`${anyQ}?--only=no-such-job`).skip, queueOf(anyQ).json.jobs.map((j: any) => j.id), 'spec flags reach the rules');
   const pins = await import('./audit/pins.ts'), lint = await import('./audit/queue-lint.ts'), prop = await import('./audit/proposals.ts');
   const env = (await import('./audit/env.ts'));
   const B = (name: string, x: object = {}) => ({ name, ...x });

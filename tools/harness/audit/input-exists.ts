@@ -19,6 +19,7 @@ import type { AuditCtx, AuditQueue, Finding } from './types.ts';
 // mutant: ["vanished baseline not reported", "known.filter(n => !now.includes(n))", "[]"]
 // mutant: ["vanished baseline forgotten", "[...new Set([...known, ...now])]", "now"]
 // mutant: ["audit() dead", "if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];", "return [];"]
+// mutant: ["chain start not checked", "ctx.moment !== 'write' && ctx.moment !== 'start'", "ctx.moment !== 'write'"]
 
 export const rules = [{ id: 'input-exists', n: 86, moments: 'write,start', source: 'docs/1015 gap 10' }];
 type Repros = Map<string, { id: string; steps: any[]; save?: string }>;
@@ -85,9 +86,11 @@ if (process.argv.includes('--self-check') && /input-exists\.ts$/.test(process.ar
     for (const n of ['Baseline-BP.sims3', 'Baseline-BP.sims3.backup', 'Mine.sims3']) mkdirSync(join(a, n), { recursive: true });
     mkdirSync(join(b, 'Baseline-RV.sims3'), { recursive: true });
     assert.deepEqual(baselineGone([a, b], file), []); assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), ['Baseline-BP.sims3', 'Baseline-RV.sims3']);
-    rmSync(join(b, 'Baseline-RV.sims3'), { recursive: true }); mkdirSync(join(a, 'Baseline-New.sims3'));
+    rmSync(join(b, 'Baseline-RV.sims3'), { recursive: true }); for (const n of ['Baseline-New.sims3', 'Baseline-New2.sims3']) mkdirSync(join(a, n)); // two new for one gone: the list is written again and must keep the gone one
     assert.deepEqual(baselineGone([a, b], file), ['Baseline-RV.sims3']); assert.deepEqual(baselineGone([a, b], file), ['Baseline-RV.sims3'], 'said until it is back or taken off the list');
     process.env.TS3_AUDIT_SAVES = a;
+    mkdirSync(join(d, 'docs', 'data'), { recursive: true }); writeFileSync(join(d, 'docs', 'data', 'builds.json'), '{}');
+    for (const moment of ['write', 'start'] as const) assert.deepEqual(audit({ moment, repo: d, base: 'master', queues: [Q([gone, { id: 'bp', save: 'Baseline-BP', run: {} }])] }).map(x => /of job\(s\) (.*?) is in/.exec(x.msg)?.[1]), ['rv'], `audit() at ${moment} looks in the save folders`);
     assert.equal(audit({ moment: 'gate', repo: d, base: 'master', queues: [Q([gone])] }).length, 0, 'write and start only');
     delete process.env.TS3_AUDIT_SAVES;
   } finally { rmSync(d, { recursive: true, force: true }); }
