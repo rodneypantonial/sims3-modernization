@@ -34,6 +34,7 @@
 // mutant: ["gained item passes","if (n > n0) { fails.push","if (false) { fails.push"]
 // mutant: ["hollow item check passes","if (!base.length || compared * 2 < base.length)","if (!base.length)"]
 // mutant: ["second body passes","r => (r.bodies ?? 0) > 1","r => false"]
+// mutant: ["agent without a bodies count passes","rows.some(r => r.bodies !== undefined) ? []","true ? []"]
 // mutant: ["uncounted loss passes","n('removed') !== n('back') + n('other') + n('gone')","false"]
 // mutant: ["run without a removal passes","n('removed') < (a.min ?? 1)","false"]
 // mutant: ["homeskeep with a waiting Sim passes","a.all && n('gone') > 0","false"]
@@ -55,6 +56,8 @@ export function hold(l: Ledger, rows: Row[], minHeld: number): string {
   return l.held.length < Math.max(1, minHeld) ? `FAIL: hollow: ${l.held.length} NPC(s) held at the save, want ${Math.max(1, minHeld)}` : '';
 }
 export const twins = (rows: Row[]): string[] => rows.filter(r => (r.bodies ?? 0) > 1).map(r => `${r.name}: ${r.bodies} bodies`);
+// an agent package from before npc_records sent bodies (ec7dd712c): "nobody twice" would pass without looking
+export const noBodies = (rows: Row[]): string[] => rows.some(r => r.bodies !== undefined) ? [] : ['hollow: the agent sends no bodies count (build ts3agent from this tree)'];
 export const liveLine = (rows: Row[]): string => `live ${rows.filter(r => r.sim).length} of ${rows.length}`;
 // '' or why no held NPC counts: every home is too near a household Sim, where the NPC would not be gone in normal play
 export function homeFar(l: Ledger, rows: Row[], minHomeM: number): string {
@@ -74,6 +77,7 @@ export function returnsFails(line: string, a: { min?: number; all?: boolean; min
 export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string[] = []): string[] {
   if (!l.saved?.length || !l.held?.length) return ['hollow: no held NPC in the ledger'];
   if (!rows.length) return ['hollow: no resident read back'];
+  if (noBodies(rows).length) return noBodies(rows);
   const out: string[] = twins(rows), now = new Map(rows.map(r => [key(r), r])), held = new Set(l.held);
   if (rows.length !== l.saved.length) out.push(`residents ${l.saved.length} before, ${rows.length} after`);
   for (const b of l.saved) {
@@ -235,7 +239,7 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
     const rows = await readRows(ag);
     if (args.action === 'returns') {
       const r = await ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['desimreturn'] }), line = `${String(r.result)} ${liveLine(rows)}`;
-      const e = [...returnsFails(line, args), ...twins(rows)];
+      const e = [...returnsFails(line, args), ...twins(rows), ...noBodies(rows)];
       console.log(`npc_ledger returns: ${line}`);
       return e.length ? { ok: false, error: `${e.join('; ')}: ${line}` } : { ok: true, result: line };
     }
@@ -250,7 +254,7 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
 }
 
 if (import.meta.main && process.argv[2] === '--self-check') {
-  const R = (id: string, x: Partial<Row> = {}): Row => ({ id, name: id, active: false, household: 'h', home: 'L', job: 'Cook L2', age: 'Adult', age_days: 3, rel: { z: 'Friend 40' }, sim: true, needs: { Hunger: 50 }, ...x });
+  const R = (id: string, x: Partial<Row> = {}): Row => ({ id, name: id, active: false, household: 'h', home: 'L', job: 'Cook L2', age: 'Adult', age_days: 3, rel: { z: 'Friend 40' }, sim: true, bodies: 1, needs: { Hunger: 50 }, ...x });
   const led = (): Ledger => { const l: Ledger = { marked: {} }; mark(l, [R('a'), R('b'), R('hh', { active: true })]); assert.equal(hold(l, [R('a', { sim: false, needs: undefined }), R('b'), R('hh', { active: true })], 1), ''); return l; };
   const ok = [R('a'), R('b'), R('hh', { active: true })], sw = (x: Partial<Row>) => [R('a', x), ...ok.slice(1)];
   assert.deepEqual(led().held, ['a']);
@@ -285,6 +289,9 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     assert.deepEqual(check(led(), sw({ rel: {} }), [], ['rel']), []);
     assert.deepEqual(check(led(), sw({ bodies: 2 })), ['a: 2 bodies']);
     assert.deepEqual(check(led(), sw({ bodies: 1 })), []);
+    { const old = ok.map(r => ({ ...r, bodies: undefined }));   // an old agent: no bodies in any row
+      assert.match(check(led(), old).join(), /^hollow: the agent sends no bodies count/); assert.match(noBodies([]).join(), /hollow/); assert.deepEqual(noBodies(sw({ bodies: 0 })), []);
+      assert.deepEqual(noBodies([...old.slice(1), R('a', { bodies: 0 })]), [], 'one row with a count is enough: the agent is new'); }
     { const l: Ledger = { marked: {}, held: ['a'] };
       assert.equal(homeFar(l, [R('a', { home_m: 250 })], 250), '');
       assert.match(homeFar(l, [R('a', { home_m: 249 }), R('b', { home_m: 900 })], 250), /hollow/, 'a far home of an NPC that is not held does not count'); }

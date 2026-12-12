@@ -1,8 +1,8 @@
 {
-  "note": "DRAFT, NOT ARMED, pins are placeholders for 1212d, not dry-run. Far smoke: docs/handoff/far-smoke-1212.md",
+  "note": "DRAFT, NOT ARMED, asi / ini / ts3fixes pins are placeholders for 1212d; the agent pin is built from bugfix/far-testfix-1212 (an older agent sends no bodies count and npc_ledger check then fails as hollow), not dry-run. Far smoke: docs/handoff/far-smoke-1212.md",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.PIN-TBD",
+  "agentPackage": "game-copy/ts3agent.package.far-testfix-1212-ea169",
   "independentJobs": true,
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
@@ -836,7 +836,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.PIN-TBD",
+      "agentPackage": "game-copy/ts3agent.package.far-testfix-1212-ea169",
       "logRequire": {
         "^ts3native 0[.]36[.]341-PIN-TBD ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
@@ -954,7 +954,7 @@
       "run": {
         "repro": "far-smoke-only-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.PIN-TBD",
+      "agentPackage": "game-copy/ts3agent.package.far-testfix-1212-ea169",
       "logRequire": {
         "^ts3native 0[.]36[.]341-PIN-TBD ": 1,
         "far surface v2 on": 1,
