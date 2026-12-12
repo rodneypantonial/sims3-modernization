@@ -78,13 +78,20 @@ namespace Ts3Fixes
                 SimDescription d;
                 Sim.Placeholder p;
                 if (!sFt4Desc.TryGetValue(id, out d) || d == null) return false;
-                if (sFt4Ph.TryGetValue(id, out p) && p != null && !p.HasBeenDestroyed) p.Rematerialize();  // EA's path (P5)
+                if (sFt4Ph.TryGetValue(id, out p) && p != null && !p.HasBeenDestroyed)
+                {
+                    Vector3 spot;
+                    if (d.CreatedSim == null && FrbAt(d, p.Position, true, "placeholder", out spot) && spot != p.Position) p.SetPosition(spot);
+                    p.Rematerialize();  // EA's path (P5)
+                }
                 else if (d.CreatedSim == null && d.IsValidDescription)
                 {
                     // shortcut: our placeholder object was destroyed by someone else (lot reset?); same EA entry at the last spot
                     Vector3 at;
                     sFt4Pos.TryGetValue(id, out at);
                     if (!sUhNoPh.ContainsKey(id)) sFt4Fallback++;   // docs/385: an unload take has no placeholder by design
+                    Vector3 spot;
+                    if (FrbAt(d, at, false, "far take", out spot)) at = spot;
                     Sim s = d.Instantiate(at);
                     if (s != null) s.AttemptToPutInSafeLocation(false);
                 }
@@ -116,10 +123,10 @@ namespace Ts3Fixes
         // Wake first, from any task (FS-8 level hook, Hook A, FS-14 story entries): rebuild before EA's code reads the Sim.
         static void Ft4Wake(SimDescription d, int kind)
         {
-            if (sFt4.Count == 0 || d == null) return;
+            if (d == null) return;
+            if (sFt4.Count == 0 || !sFt4.Has(d.SimDescriptionId)) { ClwWake(d, kind); return; }   // clouddesimwake: the stub removed it
             try
             {
-                if (!sFt4.Has(d.SimDescriptionId)) return;
                 if (!T4.WakeRebuilds(GameStates.IsGameShuttingDown || GameStates.IsWorldShuttingDown, d.IsValidDescription))
                 {
                     sFt4.Drop(d.SimDescriptionId, sFt4Ops);
@@ -145,7 +152,7 @@ namespace Ts3Fixes
         {
             SimDescription d = owner as SimDescription;
             if (d == null) { Occupation o = owner as Occupation; d = o != null ? o.OwnerDescription : null; }
-            if (d != null && d.CreatedSim == null && sFt4.Has(d.SimDescriptionId) && !sFt4Due.Contains(d)) sFt4Due.Add(d);
+            if (d != null && d.CreatedSim == null && (sFt4.Has(d.SimDescriptionId) || (owner == d && ClwHas(d))) && !sFt4Due.Contains(d)) sFt4Due.Add(d);
         }
 
         static void Ft4DueWake()
@@ -204,6 +211,7 @@ namespace Ts3Fixes
                     bool cld = sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimfarwake");
                     int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
                         live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm));
+                    if (k == T4.KNear && budget > 0 && FrbWaits(d, at, live)) continue;   // farrebuildunseen
                     if (k < 0 || (k == T4.KNear && budget-- <= 0)) continue;
                     if (k == T4.KNear && cld) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
                     Ft4Wake(d, k);

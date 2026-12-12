@@ -193,6 +193,10 @@ namespace Ts3Fixes
             return r == kRsYes && homeClouded ? kRsClouded : r;
         }
         // a home pages in only for a Sim we removed (a claim): one the file holds without a Sim has none in vanilla either
+        // farrebuildunseen: a rebuild that may wait does so while every spot is seen, up to the limit. clouddesimwake: which claims a hook wakes.
+        public const int kFrbWaitS = 20;   // [assumed]
+        public static bool RebuildWaits(bool unseenSpot, long waitedUs) { return !unseenSpot && waitedUs < kFrbWaitS * 1000000L; }
+        public static bool ClaimWakes(bool hasSim, bool worldEnds, bool returnable, bool away) { return !hasSim && !worldEnds && returnable && !away; }
         public static bool RetLoadsHome(bool keep, bool claim) { return keep && claim; }
         // one list entry per pass. rs = RetDecide's answer now (scope first: household, selected, unknown = drop). busy: the home is
         // being clouded or queued for it; ready = LaterReady; rate: no make yet this pass and its retry time has come; keep =

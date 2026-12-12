@@ -363,7 +363,7 @@ namespace Ts3Fixes
         // one make; logs it; a failure goes to the retry list while AfterTry says so
         static Sim UdRsInstantiate(SimDescription d, Lot home)
         {
-            try { return d.VirtualLotHome != null ? d.Instantiate(home) : d.Instantiate(home.EntryPoint()); } catch (Exception) { return null; }
+            try { Vector3 at; return d.VirtualLotHome != null ? d.Instantiate(home) : d.Instantiate(FrbAt(d, home.EntryPoint(), true, "return", out at) ? at : home.EntryPoint()); } catch (Exception) { return null; }
         }
         static bool UdRsMake(SimDescription d, Lot home, int tries)
         {
@@ -432,6 +432,7 @@ namespace Ts3Fixes
                 if (!UnloadDesimCore.LaterEnds(r)) continue;
                 ulong hid = e.Value.LotId;
                 if (!UnloadDesimCore.LaterReady(CbLive(), SpiPipeline(hid) || RcSlicing(hid), sCbChecks.Exists(k => k.Id == hid))) continue;
+                if (r == UnloadDesimCore.kRsYes && e.Key.VirtualLotHome == null && FrbWaits(e.Key, e.Value.EntryPoint(), true)) continue;
                 sUdRsLater.RemoveAt(i);
                 if (r == UnloadDesimCore.kRsYes) UdRsMake(e.Key, e.Value, 1);
             }
@@ -500,7 +501,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); DsReset(); DrReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); DsReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out

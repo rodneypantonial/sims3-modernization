@@ -54,6 +54,7 @@ namespace Ts3Fixes
             if (r.Old != null && d.CreatedSim == r.Old) return;   // EA's Instantiate gave back the Sim still fading: the fade alarm will take it, so the claim stays
             sDs.Remove(d.SimDescriptionId);
             DrBuilt(d);
+            ClwElder(d);
         }
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
@@ -81,7 +82,10 @@ namespace Ts3Fixes
             try
             {
                 Lot home = DsHome(d);
-                d.Instantiate(attempt == 1 ? Service.GetPositionInRandomLot(home) : home.EntryPoint());
+                Vector3 at;
+                if (attempt != 1) at = home.EntryPoint();   // the last try stays as it was: a save never fails over the view
+                else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);
+                d.Instantiate(at);
             }
             catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + d.FullName + " try=" + attempt); }
             finally { sNoYield--; }

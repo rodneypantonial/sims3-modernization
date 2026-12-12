@@ -146,7 +146,7 @@ namespace Ts3Fixes
             long due; sDrDue.TryGetValue(id, out due);
             int rs = DrDecide(d, d.CreatedSim != null, CbIndex(hid) >= 0);
             bool busy = DrHomeBusy(hid), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)), rate = !made && us >= due;
-            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && DrUnseen(home), rate, UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id)), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
+            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && (FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home)), rate, UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id)), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
             if ((s == UD.kRetPageIn || s == UD.kRetMake) && UdAway(d, home)) return UD.kRetAway;
             if (s == UD.kRetPageIn)
             {

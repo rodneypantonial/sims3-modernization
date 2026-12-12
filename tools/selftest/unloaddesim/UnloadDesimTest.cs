@@ -210,6 +210,10 @@ static class UnloadDesimTest
         Eq(false, UnloadDesimCore.RetLoadsHome(false, true), "ret home: keep off");
         Eq("wait-seen", UnloadDesimCore.RetName(UnloadDesimCore.kRetSeen), "ret name"); Eq("step 8", UnloadDesimCore.RetName(8), "ret name: unknown");
 
+        Eq(true, UnloadDesimCore.RebuildWaits(false, 19999999), "rebuild: seen, waits"); Eq(false, UnloadDesimCore.RebuildWaits(false, 20000000), "rebuild: limit over"); Eq(false, UnloadDesimCore.RebuildWaits(true, 0), "rebuild: unseen spot");
+        Eq(true, UnloadDesimCore.ClaimWakes(false, false, true, false), "claim wake"); Eq(false, UnloadDesimCore.ClaimWakes(true, false, true, false), "claim wake: has a Sim"); Eq(false, UnloadDesimCore.ClaimWakes(false, true, true, false), "claim wake: world ends");
+        Eq(false, UnloadDesimCore.ClaimWakes(false, false, false, false), "claim wake: scope, dead, odd"); Eq(false, UnloadDesimCore.ClaimWakes(false, false, true, true), "claim wake: away");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }
