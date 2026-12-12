@@ -64,3 +64,8 @@ if (import.meta.main) {
   const text = `${JSON.stringify(out, null, 1)}\n`;
   if (values['dry-run']) console.log(text); else { writeFileSync(join(ROOT, 'tools', 'harness', 'dogfood.json'), text); console.log(`dogfood: ${Object.keys(out.ini).length} ini keys -> tools/harness/dogfood.json (${out.source})`); }
 }
+// mutant: ["excluded key overlaid","!EXCLUDED.has(`${s}.${k}`) && ",""]
+// mutant: ["unknown key overlaid","repo[s] && k in repo[s] && ",""]
+// mutant: ["same value overlaid"," && repo[s][k] !== v",""]
+// mutant: ["verified entry switched off","entries.filter(e => e.status === 'blocked')","entries"]
+// mutant: ["blocked entry not switched off","e.off?.ini","e.on?.ini"]

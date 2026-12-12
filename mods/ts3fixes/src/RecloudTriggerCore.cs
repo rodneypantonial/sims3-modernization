@@ -122,3 +122,9 @@ namespace Ts3Fixes
         public static bool TightEarly(bool tight, bool force, double idleS) { return tight && !force && idleS < kIdleS; }
     }
 }
+// mutant: ["gate saving","&& !saving ","&& true "]
+// mutant: ["gate unknown scope","&& hhKnown ","&& true "]
+// mutant: ["far anchor dropped","dAnchor >= outM && ",""]
+// mutant: ["exempt","if (exempt || npcHome || clouded) return kSkip;","if (npcHome || clouded) return kSkip;"]
+// mutant: ["seen","held || seen || !far","held || !far"]
+// mutant: ["cap off by one","outs.Count < kMaxOutsHour ? 0","outs.Count <= kMaxOutsHour ? 0"]

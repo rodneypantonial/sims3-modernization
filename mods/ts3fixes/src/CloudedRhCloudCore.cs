@@ -52,3 +52,9 @@ namespace Ts3Fixes
         public static int Left(int onLot, int keptLive) { return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot; }
     }
 }
+// mutant: ["unlisted hidden","!player && listed && distSq","!player && distSq"]
+// mutant: ["hide radius not squared","kHideM * kHideM","kHideM"]
+// mutant: ["another Sim on the lot ignored","other || listed + kept == 0","listed + kept == 0"]
+// mutant: ["exit of a live lot pages in","rowOut && (player || seen)","(player || seen)"]
+// mutant: ["household exit waits","(player || seen)","(seen)"]
+// mutant: ["left can go negative","keptLive > 0 && onLot >= keptLive ?","keptLive > 0 ?"]

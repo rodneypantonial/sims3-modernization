@@ -298,3 +298,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
         if (v.md) writeFileSync(v.md, "| section | shipped Enabled | rc state | reason |\n|---|---|---|---|\n" + plan.map((r) => `| [${r.section}] | ${r.shipped} | ${r.state} | ${r.reason} |`).join("\n") + "\n");
     }
 }
+// mutant: ["dependent section kept","if (!why.has(s) && dep)","if (false && dep)"]
+// mutant: ["flagged header does not flag its includers","for (const g of [f, ...(includes.get(f) ?? [])])","for (const g of [f])"]
+// mutant: ["always-off list ignored","if (ALWAYS_OFF[s]) {","if (false) {"]
+// mutant: ["ignored file zeroes its section"," && !(IGNORE_FILE[s] ?? []).includes(f)",""]
+// mutant: ["unmapped section counts as clean","sections.filter((s) => !map[s] && !EA_ONLY.has(s))","sections.filter((s) => false)"]
+// mutant: ["keyed row flags the whole file","if (!keyed.has(parseInt(m[1], 16))) add(m[2]","add(m[2]"]

@@ -95,6 +95,8 @@ static class FarSimRingTest
         long jx, jz; j.Speed(0, out jx, out jz);
         Check(jx == 0 && jz == 0, "after a jump: speed 0 (no lead from a jump)");
         for (int i = 1; i <= 4; i++) j.Sample(0, 17100 + 100 * i, 0, 300 + 100 * i);
+        j.Speed(0, out jx, out jz);
+        Check(jx == 0, "no speed during the 4-sample hold");
         j.Sample(0, 17600, 0, 800); j.Speed(0, out jx, out jz);
         Check(jx > 0, "speed comes back after the 4-sample hold");
 
@@ -126,6 +128,9 @@ static class FarSimRingTest
         Check(gf == 4 && gl == 4 && b.BudgetOver == 0, "per-frame budgets: 4 parks, 4 restores");
         b.BeginFrame();
         Check(b.TakeGoFar() && b.TakeGoLive(), "budgets reset each frame");
+        bool left = true;
+        for (int i = 1; i < 4; i++) left &= b.GoLiveLeft() && b.GoLiveLeft() && b.TakeGoLive();
+        Check(left && !b.GoLiveLeft() && b.BudgetOver == 0, "GoLiveLeft: yes until the restore budget is used up, and asking takes nothing");
 
         // ---- sweep through the machine (hysteresis, §2.5) ----
         long fars;

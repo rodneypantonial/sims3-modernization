@@ -176,3 +176,10 @@ namespace Ts3Fixes
         public void CountGoLive() { if (++GoLiveUsed > GoLiveOps) BudgetOver++; }  // line 7 check: never above the budget
     }
 }
+// mutant: ["near ring cap dropped","double lead = Math.Min(sp * LeadMs / 1000.0, max);","double lead = sp * LeadMs / 1000.0;"]
+// mutant: ["speed kept after a jump","v.Hold = 4; v.N = 0;","v.Hold = 4;"]
+// mutant: ["hold after a jump too short","v.Hold = 4; v.N = 0;","v.Hold = 3; v.N = 0;"]
+// mutant: ["anchor not moved by a scan","foreach (V v in mV) { v.AX = v.X; v.AZ = v.Z; }",""]
+// mutant: ["empty cell leaks","if (l.Count == 0) mCells.Remove(c);",""]
+// mutant: ["restore budget off by one","if (GoLiveUsed >= GoLiveOps) return false;","if (GoLiveUsed > GoLiveOps) return false;"]
+// mutant: ["ask says yes with the budget used up","return GoLiveUsed < GoLiveOps;","return GoLiveUsed <= GoLiveOps;"]
