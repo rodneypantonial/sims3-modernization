@@ -173,6 +173,28 @@ a live queue.ts started through `npx`/`tsx` or `node -e` is no longer refused (n
 one queue waives the whole chain's budget line (intended: the chain has no file of its own). Static review of the fix: diff read
 against §2 rows 34, 59, 71 and §4; nothing under `native/` or `mods/`, no switch, no queue changed.
 
+**Status 2026-12-12 (audit-gaps-1212):** 1-3 landed (above); 8 on bugfix/audit-gaps2-1212; 4-7 and 9 done on bugfix/audit-gaps-1212:
+- 4 **done**: the full-timing gate needs `ran: true`, no word-match exemption; history, hollow, lint-flake, lint-machine,
+  lint-repro, lint-save, lint-timing and lint-util carry `// mutant:` markers, run by `gate-check.ts --run-mutants`; lint-repro
+  has an assert for rule 21 (deleting the rule now fails). Every file the branch changed has a `ran: true` record.
+- 5 **done**: gate-check row `test-audit` runs this checkout's `test-audit.ts --at gate --repo <branch worktree>` with the
+  branch's saveMatrix queues; `--at gate` needs no queue and runs only plugins with a gate rule (25 save-matrix, 59 flake).
+  Self-check: a temp repo touching `native/ts3native/savewrite.cpp` FAILs, a docs-only branch PASSes.
+- 6 **done**: `builds.ts add` stamps or refuses a lineage; set builds since 11-28 backfilled.
+- 7 **done**: folder pins resolve by sha256 through builds.json. Decided 12-12: old EA/perf queues that pin unregistered
+  folders (e.g. `game-copy/asi-v027`) now get `V unregistered-pin`; they are left as they are and repinned when next queued.
+- 9 **done**: `test-audit.ts --self-check` runs every plugin's `audit()` on a real temp git repo (builds.json, repros.json, a
+  save-path commit, run rows, selftest stamps; lint-machine through the test-only `TS3_AUDIT_PROCS` input) and asserts a finding
+  per plugin and the wired set == `plugins()`; each plugin has an `audit() dead` mutant marker, all killed.
+
+Pre-mortem (audit-gaps-1212): a branch gated without a worktree FAILs the test-audit row (it cannot audit the branch tree);
+lint-flake at the gate also lists other branches' flake candidates (proposals, PASS); lint-machine's live process path is
+outside the wiring test (marked shortcut); history/hollow keep their internal MUTANTS lists next to the markers until
+bugfix/audit-stoppers-1212 lands (avoids a clash), drop one copy then.
+
+Static review (audit-gaps-1212, diff vs master against §6 rows 4, 5, 9): each row's fix is in the diff with a self-check that
+fails without it; new behaviour is harness-only, no game code, no default switch; `TS3_AUDIT_PROCS` is read only when set.
+
 ## Pre-mortem
 
 - A verdict here may be wrong where the check was a read of the code, not a run: 47, 50, 52, 65, 72, 75 and the in-use marker.
@@ -187,3 +209,18 @@ against §2 rows 34, 59, 71 and §4; nothing under `native/` or `mods/`, no swit
 Checked against dev master 29b0de4a9 in a separate worktree. The audit modules were mutated only there and restored (`git
 status` clean after). Dry-runs of two old queues were run in the main checkout and stopped at preflight. No chain, worktree,
 process, build, switch, save or game file was touched. Household rule: nothing here changes game code or a queue.
+
+## Status update 2026-12-12 (branch `bugfix/audit-gaps2-1212`, tooling only, no game run)
+
+| Item | State |
+|---|---|
+| §6 #8 rule 4 | **Done.** Cause [verified]: the managed `DiagLine("x")` literal carries no prefix; `userdiag.cpp` UdOtherLine writes it as `ts3fixes: x`, so the old rule saw `x` as a line start and never flagged `^x`. `regex-freshness.ts` now reads `DiagLine`/`DiagList` literals as tails of `ts3fixes: ` and ignores bare literals as starts; fixture from the real source (a word that only a `DiagLine` writes), 4 new mutants (17 of 17) |
+| §5 "J lines" | **Done.** `audit/judge.ts`: `J judge <queue>: ... \| agent: ts3-test-auditor` for a hollow-risk repro (rule 40), a chain over budget by history estimate (rule 34, only when history gave numbers), a queue whose last chain (rows within 12 h) had 2 or more HOLLOW / never-reached FAIL rows. History has no cause field, so a plain FAIL is not a harness FAIL [inferred limit]. Exit 0. 10 of 10 mutants killed |
+| §3 `--failed` | **Done.** One line each in ts3-lane-builder, ts3-merger, ts3-fail-triage |
+| §3 `--apply` | **Done.** `fold-queue.ts --apply` and `queue-merge.ts --apply` write a NEW file (`-fold` / `-merged`, `-2`, `-3` when the name exists; create-only write), fold appends its new repros to `repros.json` (append-only, other content under the same id refused), then the dry-run of the new file runs and its path is printed. `apply-queue.ts` holds the helpers; end-to-end self-check of both tools; 6 of 6 mutants killed |
+| §3 both-laptop split (35) | **Done.** `audit/split.ts`: P line naming the other machine's jobs with both `--only` lists; machine = `TS3_MACHINE` (default main). `world-coverage-config.json` did not hold the A / B sets docs/1011 says it holds: `split` (main = bp ip ap china mf, ea-laptop = tb rv ol) and `machines` added. 8 of 8 mutants killed |
+
+Pre-mortem of this branch: a Lenovo sweep repro with another tag is not split (add the tag to the config); `--apply` on a queue name with
+`-fold` already in it strips the suffix first; a refused repro id leaves the queue unwritten (repros are appended first, queue second, so a
+failed queue write leaves new repros behind: harmless, ids are unique). Static review: the J and split modules only read; `--apply` never
+opens an existing queue for writing (`wx`).
