@@ -302,3 +302,4 @@
 # all except the seven below) moved to default ON (no longer listed). The seven below were verified only in the decompiled
 # code plus a live-path check (hook runs), no behavioural off/on result, so they stay off until an in-game check shows the fix:
 #   wishfortunebranch wishfightwinner wishcaninelittle wishfashionadvice wishgolfrange wishlifetimeload wishmealsubject
+# preplancbgreet (#1039): moved to default ON in the v0.3.5 RC (forced repros ungreeted-frontdoor s2870 and ungreeted-celebrity: off enters, on stays outside), so no longer listed
