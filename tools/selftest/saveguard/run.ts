@@ -20,6 +20,7 @@ const shape: [string, boolean][] = [
   ['born / deferred page-in judged in CbFinish after the set-piece pairing', /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n\s*SgJudge\(k, null, st, paired\);/.test(born)],
   ['re-cloud judged in RcFinish after the boat filter, before the late kills', /static void RcFinish\((?:(?!\n        static )[^])*?HsSkip\(k\.Id\)(?:(?!\n        static )[^])*?SgJudge\(k, r\.Census, null, 0\);(?:(?!\n        static )[^])*?FpoKillAfterPageIn\(/.test(rc)],
   ['retry runs in the settle pass, the refusal in the write', /work \+= SgRetry\(travel, paged\);/.test(sb) && /CslSaveRefuse\(travel, kind, notSettled\) \| SgRefuse\(travel, kind\)\) return 11;/.test(sb.replace('| SgRefuse(travel, kind)))', '| SgRefuse(travel, kind))'))],
+  ['a deferred row is known after its row ended', /k\.Flags = CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\); k\.Defer = CslDeferred\(id\);/.test(born)],
   ['the saved census is kept before RcSaveBegin clears it', sb.indexOf('sSgSaved = rcSaved;') > 0 && sb.indexOf('sSgSaved = rcSaved;') < sb.indexOf('RcSaveBegin();')],
   ['reset at world quit', /static void SbReset\(\) \{[^\n]*SgShortReset\(\);/.test(sb)],
   ['load line at world load', /static void CbWorldLoaded\([^]{0,900}SgLoadLine\(\);/.test(born)],

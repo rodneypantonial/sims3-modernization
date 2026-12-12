@@ -352,6 +352,11 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["missing pins waived without --no-preflight", "!!values['dry-run'] && !!values['no-preflight']", "!!values['dry-run']"]
 // mutant: ["missing pins never waived", "!!values['dry-run'] && !!values['no-preflight']", "false"]
 // mutant: ["--only not passed to the audit", "resolve(file) + (values.only || values.from ?", "resolve(file) + (false ?"]
+// mutant: ["a short unjudged load is not named", "rows.filter(r => +r[2] < +r[3])", "rows.filter(r => +r[2] > +r[3])"]
+// mutant: ["the unjudged loads are not reported", "if (unjudged) row.verdict.push(", "if (false) row.verdict.push("]
+// mutant: ["a written loss is allowed", "(lost=|objects=|unreadable)': 0", "(lost=|unreadable)': 0"]
+// mutant: ["a travel save without its lots is allowed", "'cloudedsaveload: ERROR .*written as their page': 0,", ""]
+// mutant: ["the barrier's net is allowed", "'save-barrier: native net fired': 0,", ""]
 // mutant: ["never-allowed lines not checked", "const never = logForbidFails(everyLog, Object", "const never = logForbidFails('', Object"]
 // mutant: ["collisions not forbidden", "  'clouded: identity collisions=[1-9]': 0,", ""]
 // mutant: ["no collision is forbidden too", "'clouded: identity collisions=[1-9]': 0", "'clouded: identity collisions=': 0"]
@@ -1590,7 +1595,22 @@ export const NEVER_LOG: Record<string, number> = {
   'save-guard: lot=0x\\w+ .*beside-lost=[1-9]': 0,
   'recloud: FAIL page-in short lot=0x\\w+': 0,   // a bug also when the retry repairs it (CloudedSaveGuardCore.ShortLine)
   'recloud: ERROR lot=0x\\w+ is not loaded: the game still holds': 0,   // a drop the game never finished (RcDropPending)
+  // objects missing in play or at the write, household, travel and town move included (SgJudge, SgRefuse): fewer than stored, never caused by script-made extras
+  'save-guard: lot=0x\\w+ (lost=|objects=|unreadable)': 0,
+  'save-guard: ERROR lot=0x\\w+ ': 0,   // loaded only in part, or a check that threw
+  'recloud: ERROR short page-in not repaired lot=0x\\w+': 0,
+  'cloudedsaveload: ERROR .*written as their page': 0,   // still out in a travel save; a refused save writes nothing (sv-save-refused has its own rule)
+  'save-barrier: native net fired': 0,   // the barrier left a slice or page-out open
 };
+// first loads the save guard cannot judge by id: refill rows, and born or deferred rows with only counts, where an extra object may hide a lost one.
+// Healthy lots log them too (script-made objects), so this is a REPORT, never a FAIL. '' = none
+export function notJudgedLine(text: string): string {
+  const rows = [...text.matchAll(/save-guard: not judged by id lot=(0x\w+) found=(-?\d+) stored=(\d+) row=(\w+)/g)];
+  if (!rows.length) return '';
+  const n = (c: string) => rows.filter(r => r[4] === c).length, fewer = rows.filter(r => +r[2] < +r[3]);
+  return `first loads not judged by id: ${rows.length} (refill ${n('refill')}, born ${n('born')}, deferred ${n('deferred')}), fewer than stored ${fewer.length}`
+    + (fewer.length ? `: ${fewer.slice(0, 5).map(r => `${r[1]} ${r[2]}/${r[3]}`).join(', ')}` : '');
+}
 // '' = a usable neverLogControl
 export function neverLogControlBad(control: unknown, logRequire: Record<string, number> | undefined): string {
   if (!control || typeof control !== 'object' || Array.isArray(control) || !Object.keys(control).length) return 'neverLogControl must be { "<NEVER_LOG key>": "<why>" }';
@@ -2199,7 +2219,20 @@ if (values['self-check']) {
       'clouded: identity collisions=12 fails=0 already-there=3 (page-in lot=0x6C11001CBF267060; expected 0)', 'save-guard: lot=0x6C11001CBF267060 doubled=1 beside=2 first 000000000000001E:A',
       'ts3fixes: save-guard: lot=0x6C11001CBF267060 lost=0 source=3 first  beside-lost=1 first 0000000000000014:Stone kind=save (save refused: EA keeps the old file)'])
       assert.equal(neverLogVerdict(bad).length, 1, bad);
-    assert.deepEqual(neverLogVerdict('clouded: identity collisions=0 fails=0 already-there=14 (page-in lot=0x6C11001CBF267060; expected 0)\nsave-guard: lot=0x6C11001CBF267060 lost=1 source=3 first x kind=save\nrecloud doubled=3\nrecloud: short page-in repaired lot=0x08F3005353628460 found=22 stored=22 load=2\nrecloud: ERROR short page-in not repaired lot=0x08F3005353628460 found=1 stored=22 loads=4\nsave-guard: off=0 fail=0'), []);
+    for (const bad of ['ts3fixes: save-guard: lot=0x6C11001CBF267060 lost=1 source=3 first x kind=play (the next save asks)', 'save-guard: lot=0x6C11001CBF267060 lost=1 source=3 first x kind=save (household or unknown scope: not refused)',
+      'save-guard: lot=0x6C11001CBF267060 objects=2 source=3 kind=save (travel or town move: not refused)', 'save-guard: lot=0x6C11001CBF267060 unreadable (NullReferenceException) kind=save (refused before: written as it is)',
+      'save-guard: ERROR lot=0x6C11001CBF267060 loaded only in part rc=-20: its page is kept, the rest is tried again, saves are refused until it is in', 'save-guard: ERROR lot=0x6C11001CBF267060 check threw NullReferenceException: x',
+      'recloud: ERROR short page-in not repaired lot=0x08F3005353628460 found=1 stored=22 loads=4: its page is kept, the lot stays short until a save loads the rest',
+      'ts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the travel save (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest) lots 0x6C11001CBF267060 (page-in not started)',
+      'save-barrier: native net fired (sliced page-in flushed at native save)', 'ts3fixes: save-barrier: native net fired n=1 (a barrier bug: the settle left a slice or page-out open)'])
+      assert.match(neverLogVerdict(bad).join(), /^FAIL: never-allowed log lines: log \/[^;]*\/ 1 lines \(want <= 0\)$/, bad);   // one rule each
+    // the refused-save jobs (sv-save-refused, sv-save-refused-repeat) need no neverLogControl: their lines hit no rule here
+    assert.deepEqual(neverLogVerdict('save-guard: TEST MODE page-ins refused\nsave-guard: page-in refused by the harness lot=0x6C11001CBF267060 why=save\nsave-guard: kCloudedSaveRefuseShort=1 (short lot: every save refused)\nts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the save (save refused: EA keeps the old file) lots 0x6C11001CBF267060 (page-in not started)\nsave-guard: off=0 fail=1'), []);
+    const unjudged = [['refill', 1], ['born', 25], ['deferred', 22]].map(([c, n]) => `ts3fixes: save-guard: not judged by id lot=0x6C11001CBF267060 found=${n} stored=22 row=${c}`).join('\r\n');
+    assert.deepEqual(neverLogVerdict(unjudged), []);
+    assert.equal(notJudgedLine(unjudged), 'first loads not judged by id: 3 (refill 1, born 1, deferred 1), fewer than stored 1: 0x6C11001CBF267060 1/22');
+    assert.equal(notJudgedLine('save-guard: lot=0x6C11001CBF267060 found=1 stored=2 row=born'), '');
+    assert.deepEqual(neverLogVerdict('clouded: identity collisions=0 fails=0 already-there=14 (page-in lot=0x6C11001CBF267060; expected 0)\nrecloud doubled=3\nrecloud: short page-in repaired lot=0x08F3005353628460 found=22 stored=22 load=2\nsave-guard: lot=0x6C11001CBF267060 the rest of its page is in rc=0\nsave-guard: lot=0x6C11001CBF267060 paged in whole, its earlier loss was asked and is dropped\nsave-guard: off=0 fail=0'), []);
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);
@@ -2216,8 +2249,10 @@ if (values['self-check']) {
     const guard = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuard.cs'), 'utf8');
     const guardCore = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuardCore.cs'), 'utf8');
     const recloud = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8');
-    for (const [src, text] of [[recloud, '" is not loaded: the game still holds the script of dropped object'], [guardCore, '"recloud: FAIL page-in short lot=0x" + '], [cpp, 'Log("clouded: save kept paged'], [cpp, 'Log("clouded: identity collisions=%'], [guard, ' doubled=" + '], [guard, ' beside-lost=" + ']]) assert.ok(src.includes(text), `no longer logged: ${text}`);
-    assert.match(readFileSync(import.meta.filename, 'utf8'), /\n  for \(const f of neverLogVerdict\(ruleLog, j\.neverLogControl\)\) \{ row\.verdict\.push\(f\); row\.pass = false; \}/);
+    for (const [src, text] of [[recloud, '" is not loaded: the game still holds the script of dropped object'], [guardCore, '"recloud: FAIL page-in short lot=0x" + '], [cpp, 'Log("clouded: save kept paged'], [cpp, 'Log("clouded: identity collisions=%'], [guard, ' doubled=" + '], [guard, ' beside-lost=" + '],
+      [guard, '"save-guard: not judged by id lot=0x" + k.Id.ToString("X16") + " found=" + found + " stored=" + k.N + " row=" + row'], [guard, '"save-guard: ERROR lot=0x" + '], [guard, 'e.What = "objects=" + '], [guard, 'e.What = "lost=" + '], [guard, 'e.What = "unreadable'],
+      [guardCore, '"recloud: ERROR short page-in not repaired lot=0x" + '], [readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveLoad.cs'), 'utf8'), 'written as their page'], [cpp, 'Log("save-barrier: native net fired']]) assert.ok(src.includes(text), `no longer logged: ${text}`);
+    assert.match(readFileSync(import.meta.filename, 'utf8'), /\n  for \(const f of neverLogVerdict\(ruleLog, j\.neverLogControl\)\) \{ row\.verdict\.push\(f\); row\.pass = false; \}\r?\n  const unjudged = notJudgedLine\(ruleLog\);\r?\n  if \(unjudged\) row\.verdict\.push\(/);
   }
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', logForbid: { x: -1 }, run: { soak: { minutes: 1 } } }]), /logForbid/);
   { // apexLogRequire / apexLogForbid: logRequire / logForbid rules over the kept Apex log (docs/301 switch read-back)
@@ -5009,6 +5044,8 @@ for (const [n, j] of jobs.entries()) {
     if (bad.length) row.pass = false;
   }
   for (const f of neverLogVerdict(ruleLog, j.neverLogControl)) { row.verdict.push(f); row.pass = false; }
+  const unjudged = notJudgedLine(ruleLog);
+  if (unjudged) row.verdict.push(`REPORT: ${unjudged}`);
   if (j.lotTypePair) {  // docs/370 sec. 200: a re-cloud census=differs passes only when the missing ids equal the logged forbidden-left ids
     const bad = lotTypePairFails(ruleLog, j.lotTypePair.eaMissing ?? []);
     row.verdict.push(bad.length ? `FAIL: lot-type pairing: ${bad.join('; ')}` : 'PASS: lot-type pairing exact');

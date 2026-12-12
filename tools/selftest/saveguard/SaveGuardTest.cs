@@ -52,12 +52,12 @@ namespace Ts3Fixes
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
         // ---- stubs ----
-        class CbCheck { public ulong Id; public long N; public uint C, Flags; public string Why = "test"; }
+        class CbCheck { public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
         static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
         static long RcSinceFlushUs(ulong id) { return sRcDropEnd.ContainsKey(id) ? 7000 : long.MaxValue; }
-        class CbLotState { public int Count; }
+        class CbLotState { public int Count; public uint Census; }
         class RcLot { public List<string> Census; }
         static bool sSaveBarrier, sCarryRedo;
         static int AliveN; static void SbAlive() { AliveN++; }
@@ -73,7 +73,10 @@ namespace Ts3Fixes
         static uint Lo(ulong v) { return (uint)v; }
         static uint Hi(ulong v) { return (uint)(v >> 32); }
         static void ShortcutLog(string l) { Log.Add(l); }
-        static void DiagLine(string l) { }
+        static List<string> Diag = new List<string>();
+        static uint Classes = 1;   // census of the lot now, K() has 1
+        static void DiagLine(string l) { Diag.Add(l); }
+        static string Unjudged() { List<string> r = Diag.FindAll(l => l.StartsWith("save-guard: not judged by id ")); Diag.Clear(); return string.Join("|", r.ToArray()); }
         static bool ShortcutOn(string s) { return On; }
         static bool ScOn() { return Complete; }
         static bool CslNative() { return true; }
@@ -94,7 +97,7 @@ namespace Ts3Fixes
         static List<ulong> CbTreeMergedIds(ulong lot, List<ulong> saved, List<ulong> now, List<ulong> twins) { return saved.FindAll(Merged.Contains); }
         static List<ulong> CbStationsNow(ulong id, List<ulong> want, List<ulong> ids, List<ulong> drop) { drop.AddRange(Drop); return StationNull ? null : new List<ulong>(); }
         static CloudedCore.IdLedger CbCarryLedger(ulong id) { return null; }
-        static CbLotState CbStateMk(Lot lot, ulong id, Dictionary<ulong, bool> sp, string via, CloudedCore.IdLedger l) { if (Throws) throw new InvalidOperationException(); return new CbLotState { Count = Count }; }
+        static CbLotState CbStateMk(Lot lot, ulong id, Dictionary<ulong, bool> sp, string via, CloudedCore.IdLedger l) { if (Throws) throw new InvalidOperationException(); return new CbLotState { Count = Count, Census = Classes }; }
         static int Delta, TreeN, LeftN;   // count corrections of CbFinish; Delta is used up unless kept
         static void CwtPassAdjust(ulong id, CbLotState st, bool keep = false) { st.Count += Delta; if (!keep) Delta = 0; }
         static int CbPageInTreeMerged(ulong id, CbLotState st) { st.Count += TreeN; return TreeN; }
@@ -111,7 +114,7 @@ namespace Ts3Fixes
 
         static void Reset()
         {
-            Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
+            Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); Diag.Clear(); Classes = 1; How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
             Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
             Instantiator.kCloudedSaveRefuseShort = true; SgShortReset(); SgBegin(); Log.Clear();
@@ -241,6 +244,16 @@ namespace Ts3Fixes
             sSaveBarrier = true; SgBegin(); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "beside: not the last save's note");
             Reset(); sSaveBarrier = false; Live = Ls(L(20, "Stone")); SgBesideNote(10); sSaveBarrier = true; Live = src; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "beside: not noted in play");
             Reset(); CbCheck rf = K(10, 3); rf.Flags = CloudedCore.kFlagRefill; SgJudge(rf, src, null, 0); Ok(sSgShort.Count == 0, "refill");
+            // a first load nobody can judge by id is named with its counts, never refused
+            const string nj = "save-guard: not judged by id lot=0x000000000000000A found=";
+            Ok(Unjudged() == nj + OnLot + " stored=3 row=refill", "refill without CbFinish's state is named");
+            SgJudge(rf, null, new CbLotState { Count = OnLot + 7 }, 0); Ok(Unjudged() == nj + (OnLot + 7) + " stored=3 row=refill" && !SgRefuse(false, "save"), "refill is named with CbFinish's count");
+            LineThrows = true; SgJudge(rf, null, null, 0); LineThrows = false; Ok(Unjudged() == "" && Logged("refill lot=0x000000000000000A threw"), "refill: a throw stays inside");
+            sSgOff = true; SgJudge(rf, null, null, 0); Ok(Unjudged() == "", "guard off names nothing");
+            Reset(); CbCheck cn = K(10, 3); Count = 3; SgJudge(cn, null, null, 0); Ok(Unjudged() == "" && sSgShort.Count == 0, "the same classes as often: whole");
+            Count = 4; SgJudge(cn, null, null, 0); Ok(Unjudged() == nj + "4 stored=3 row=born" && !SgRefuse(false, "save"), "an extra object can hide a lost one");
+            Count = 3; Classes = 2; cn.Defer = true; SgJudge(cn, null, null, 0); Ok(Unjudged() == nj + "3 stored=3 row=deferred" && !SgRefuse(false, "save"), "another class can hide a lost object");
+            Count = 2; SgJudge(cn, null, null, 0); Ok(Unjudged() == "" && sSgShort.Count == 1, "fewer is short, not unjudged");
             Reset(); SgJudge(K(10, 3), src, null, 0); sSgOff = true; Ok(!SgRefuse(false, "save"), "guard off");
             // a check still waiting at the write is judged there, once
             Reset(); sRcLots[10] = new RcLot { Census = src }; sCbChecks.Add(K(10, 3));

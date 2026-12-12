@@ -56,6 +56,12 @@ Not small: before script init most born page-ins are -21, so the count cannot ju
 - Mutants: see the commit after this one, or run `gate-check.ts --run-mutants` for the three files with changed markers.
 - docs/51, index, PLAN, ledger, version, build set and the full selftest are for the next agent, as planned.
 
-### NEXT (asked by the main agent 2026-12-13, NOT started: context cap)
-A short first load of a born or deferred lot must be visible in every queue: a fixed line with lot and counts for all four classes of point 5, and that line in `NEVER_LOG` (queue.ts). No refusal, no retry. If healthy lots would print it because of script-made objects: a REPORT line with a count instead.
-Read so far: `SgJudge` (play) and `SgRefuse` (write) print `save-guard: lot=0x... <counts> kind=...`, household and travel included. A refill row prints nothing (`SgJudge` returns first). A lot with only counts prints nothing when an extra object hides the loss. Not checked: whether `NEVER_LOG` has the `save-guard: lot=` line.
+### Short first loads are visible (2026-12-13, built, offline only)
+No refusal, retry or other behaviour change. The household, travel and town-move cases already had a line with counts (`SgRefuse`); it was forbidden in no general rule.
+- **Forbidden in every job** (`NEVER_LOG`, harness queue tool): `save-guard: lot=0x... lost=|objects=|unreadable` (play and write), `save-guard: ERROR lot=0x...` (half loaded, or a check threw), `recloud: ERROR short page-in not repaired`, `cloudedsaveload: ERROR ... written as their page` (lots out in a travel save), `save-barrier: native net fired`. `clouded: save kept paged` was already in it. These lines mean fewer objects than stored, so extra script-made objects cannot cause them [read in code].
+- **REPORT with a count, never a FAIL**: new line `save-guard: not judged by id lot=0x... found=N stored=M row=refill|born|deferred`. Printed for every refill row (its stored count is stale) and for a born or deferred row with only counts that has an extra object or other classes. Healthy lots print it: scripts make objects the source does not count. Same count and same class census = nothing lost, no line. The prefix is not `save-guard: lot=` on purpose: healthy jobs forbid that one.
+- `sv-save-refused` and `sv-save-refused-repeat` (the latter on bugfix/backlog-1212d and bugfix/save-refused-pattern-1213): their required lines hit no new rule, so they need no `neverLogControl`. The self-check has their lines as a case. This branch still has the old `cloudedsaveload: ERROR` rule in `sv-save-refused` of save-empty-lot-1212.json, which forbids the line the job requires; the narrow rule comes with 6339ca5bb.
+- Not seen in a game log yet: the new line, and how many healthy lots print it.
+- Limit: the report counts page-ins, so a refill row whose check still waits at a save is counted there and again at its check.
+
+Waits for a moment without a game queue: `node tools/harness/queue.ts --self-check`, then `node tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts`, then the dry runs. Never import queue.ts from a script: it runs its main part.

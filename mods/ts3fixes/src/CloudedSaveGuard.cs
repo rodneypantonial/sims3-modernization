@@ -70,7 +70,14 @@ using Sims3.SimIFace;
 // mutant: ["what left later is a beside loss", "ids, SgValid), e.BesideLost);", "ids, SgValid), null);"]
 // mutant: ["doubled objects not logged", "out e.Beside)) SgDoubled(e);", "out e.Beside)) { }"]
 // mutant: ["kind not read from the stack", "return CloudedSaveGuardCore.Kind(f);", "return CloudedSaveGuardCore.kGame;"]
-// mutant: ["refill row judged", "(k.Flags & CloudedCore.kFlagRefill) != 0 || ", ""]
+// mutant: ["refill row judged", "if ((k.Flags & CloudedCore.kFlagRefill) != 0)", "if (false)"]
+// mutant: ["refill row is silent", "try { SgNotJudged(k, st != null", "if (false) try { SgNotJudged(k, st != null"]
+// mutant: ["refill: CbFinish's count not used", "st != null ? st.Count : CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), \"refill\"", "CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), \"refill\""]
+// mutant: ["guard off names rows", "if (sSgOff) return;   // harness only", ""]
+// mutant: ["an extra object hides a loss", "if (n != e.K.N || st.Census != e.K.C)", "if (st.Census != e.K.C)"]
+// mutant: ["another class hides a loss", "if (n != e.K.N || st.Census != e.K.C)", "if (n != e.K.N)"]
+// mutant: ["a whole lot is named", "if (n != e.K.N || st.Census != e.K.C)", "if (true)"]
+// mutant: ["deferred row named as born", "e.K.Defer ? \"deferred\" : \"born\"", "\"born\""]
 // mutant: ["pending check not judged", "foreach (CbCheck k in sCbChecks) if", "foreach (CbCheck k in new List<CbCheck>()) if"]
 // mutant: ["unreadable lot is written", "catch (Exception x) { bad = true;", "catch (Exception x) { bad = false;"]
 // mutant: ["household lot refused", "bool hh = CarryExempt(LotManager.GetLot(e.Id));", "bool hh = false;"]
@@ -360,7 +367,13 @@ namespace Ts3Fixes
         // deferred row with the check's state st. Never throws into the page-in: an unreadable lot is looked at again right before the write.
         static void SgJudge(CbCheck k, List<string> recloud, CbLotState st, int paired)
         {
-            if ((k.Flags & CloudedCore.kFlagRefill) != 0 || sSgOff) return;   // refill: the old count is stale
+            if (sSgOff) return;   // harness only
+            if ((k.Flags & CloudedCore.kFlagRefill) != 0)
+            {   // the old count is stale: named, never judged
+                try { SgNotJudged(k, st != null ? st.Count : CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), "refill"); }
+                catch (Exception x) { ShortcutLog("save-guard: refill lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
+                return;
+            }
             SgEntry e = new SgEntry();
             e.K = k; e.Id = k.Id; e.What = "unreadable";
             try
@@ -377,6 +390,11 @@ namespace Ts3Fixes
             string l = "save-guard: lot=0x" + k.Id.ToString("X16") + " " + e.What + " kind=play (the next save asks)";
             ShortcutLog(l); DiagLine(l);
         }
+
+        // Nothing can say by id whether this first load is whole. Healthy lots print it too (scripts make objects the source does not count), so
+        // queue.ts counts it (REPORT) and never fails on it; the prefix is not "save-guard: lot=", which healthy jobs forbid
+        static void SgNotJudged(CbCheck k, int found, string row)
+        { DiagLine("save-guard: not judged by id lot=0x" + k.Id.ToString("X16") + " found=" + found + " stored=" + k.N + " row=" + row); }
 
         // a lot that is whole against its newest source. That source may already have the loss in it (lost in play, then re-clouded)
         static void SgHealthy(ulong id)
@@ -434,7 +452,9 @@ namespace Ts3Fixes
                 int n = st.Count;
                 n += Math.Max(0, SgKeptPieces(e.Id) - paired);
                 e.What = "objects=" + n + " source=" + e.K.N;
-                return CloudedSaveGuardCore.Lower(n, e.K.N);
+                if (CloudedSaveGuardCore.Lower(n, e.K.N)) return true;
+                if (n != e.K.N || st.Census != e.K.C) SgNotJudged(e.K, n, e.K.Defer ? "deferred" : "born");   // the same classes as often: nothing is lost
+                return false;
             }
             List<ulong> ids = new List<ulong>();
             List<string> src = e.Source, live = RcCensus(e.Id, ids);
