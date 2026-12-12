@@ -38,8 +38,19 @@ NOT merged: `bugfix/desim-dead-refs-fix-1213` (second step).
 - `selftest-all.ts` (run 2, before the last fixes): 560 PASS, 2 FAIL (the two fixed above, both PASS alone afterwards), 2 SKIP
   (no call graph index), 70 TIMING deferred (lane run). The stamp was VOID (files changed during the run).
 - Native selftest (`ea-build.bat`): ok. Compile: ts3native EA ok; ts3fixes against EA 1.69 and against Steam 1.67 ok; ts3agent EA ok.
-- NOT done: full run on the final head, `--timing` (so `farsimshells` and `cloudinggates` were not run after the merge),
-  run-mutants.ts for the changed files (`compat-scan.ts`, `selftest-all.ts` have markers), `gate-check.ts`.
+- NOT done: `--timing` (so `farsimshells` and `cloudinggates` were not run after the merge),
+  run-mutants.ts for the changed files (`compat-scan.ts`, `selftest-all.ts` have markers).
+
+## Gate on f913e2c82 [run 2026-12-13, after this file's first version]
+- `node tools/selftest-all.ts` on the head: **561 PASS, 0 FAIL, 3 SKIP**, 70 TIMING deferred, stamp written (lane stamp).
+- `gate-check.ts --branch feature/far-sim-1212d --base dev/merge/integration-1212d`: **GATE FAIL** (rc 2), so no EA copy can start yet:
+  1. mutation: no record for the current version of 10 files: `mods/ts3fixes/src/EventCrowdCore.cs`, `mods/ts3fixes/src/FarReproCore.cs`, `mods/ts3fixes/src/FarSimT4Core.cs`, `mods/ts3fixes/src/UnloadDesimCore.cs`, `tools/compat-scan.ts`, `tools/harness/npc-ledger.ts`, `tools/selftest-all.ts`, `tools/setup/build-fixes.ts`, `tools/setup/tuning-defaults.ts`, `tools/static/check-live-map.ts`.
+     Run `node tools/harness/run-mutants.ts <file>` for each, one at a time on this machine (C# cores need `--check "node tools/selftest/<name>/run.ts"`).
+  2. docs: `docs/data/fix-ledger.jsonl` not touched by the far lanes (add their rows).
+  3. build+queues: the Steam originals name `*.integration-1212d` files this laptop does not have. Expected here; the check has to run on Alienware or the originals need the Steam set.
+  4. test-audit: the diff touches the save path (`DesimSave.cs`) and no `saveMatrix` job pins a build of this branch. A save matrix is blocked by the empty-lot save bug anyway.
+- WARN "side" on the merge 33ec7ef63 (7 files equal the integration side): checked for live-tour.ts, repro.ts, reach-check.ts, fix-ledger.jsonl and the smoke queue: every lane commit on them is already an ancestor of integration, nothing was dropped [run].
+- To run the no-save jobs before the gate passes, Rodney has to give a `gateWaived` reason for the queue; no agent may set it.
 
 ## Build set `far-sim-1213-ea169` (built from 39813cf39, registered, `builds.ts check` ok for each, lineage far-sim-ea169)
 | File in game-copy | sha256 |
