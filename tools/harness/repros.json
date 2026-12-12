@@ -334189,16 +334189,16 @@
           "farsim: shadow started, model v7"
         ],
         "noMatch": [
-          "farsim: shadow stopped"
+          "farsim: shadow already running"
         ]
       },
       "^armed: tie on .+ \\(best friend of .+, was .+\\), excl tie \\(tie-arm\\)$": {
         "match": [
-          "armed: tie on Ann Bee (best friend of Cy Dee, was no relationship), excl tie (tie-arm)",
-          "armed: tie on Ann Bee (best friend of Cy Dee, was Friend), excl tie (tie-arm)"
+          "armed: tie on Ann Bee (best friend of Cy Dee, was Acquaintance), excl tie (tie-arm)",
+          "armed: tie on Ann Bee (best friend of Cy Dee, was no relationship), excl tie (tie-arm)"
         ],
         "noMatch": [
-          "armed: tie on Ann Bee (best friend of Cy Dee, was Friend), excl none (tie-arm)",
+          "armed: tie on Ann Bee (best friend of Cy Dee, was no relationship), excl none (tie-arm)",
           "WRONG: no NPC the far model would take now (hollow) (tie-arm)"
         ]
       },
@@ -334207,20 +334207,21 @@
           "as expected: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 (tie expect fixed)"
         ],
         "noMatch": [
-          "WRONG: Ann Bee body True, forced go-far answered \"accepted\", far or parked False, household held 0 (tie expect fixed)",
-          "as expected: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked False, household held 1 (tie expect fixed)"
+          "WRONG: Ann Bee body True, forced go-far answered \"accepted\", far or parked True, household held 0 (tie expect fixed)",
+          "as expected: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked False, household held 1 (tie expect fixed)",
+          "as expected: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 (tie-keep expect fixed)"
         ]
       },
       "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 household=[1-9][0-9]* why .*\\btie=[1-9][0-9]*( .*)? \\| clouded-desim: far buffcensus far-old=[0-9]+ far-new=[0-9]+ buff-end=[0-9]+ buff-other=[0-9]+ buff-carry=[0-9]+ rule-on=0$": {
         "match": [
-          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=4 near=30 tie=1 timedBuff=30 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0",
-          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why tie=2 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0"
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 tie=1 seen=30 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why tie=2 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0"
         ],
         "noMatch": [
-          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=4 near=30 timedBuff=30 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0",
-          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why tie=1 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=1",
-          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=1 household=3 why tie=1 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0",
-          "clouded-desim: far census none (no far driver)"
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=5 seen=30 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 tie=1 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=1",
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why tie=1 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 tie=1"
         ]
       },
       "^as expected: .+ body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 \\(tie-keep expect fixed\\)$": {
@@ -334228,7 +334229,8 @@
           "as expected: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 (tie-keep expect fixed)"
         ],
         "noMatch": [
-          "WRONG: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked True, household held 0 (tie-keep expect fixed)"
+          "WRONG: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked True, household held 0 (tie-keep expect fixed)",
+          "as expected: Ann Bee body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 (tie expect fixed)"
         ]
       },
       "^armed: control, forced go-far of .+ without the tie \\(tie-clear-arm\\)$": {
@@ -334412,15 +334414,16 @@
           "farsim: shadow started, model v7"
         ],
         "noMatch": [
-          "farsim: shadow stopped"
+          "farsim: shadow already running"
         ]
       },
       "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 .* \\| clouded-desim: far buffcensus far-old=[0-9]+ far-new=[0-9]+ buff-end=[0-9]+ buff-other=[0-9]+ buff-carry=[0-9]+ rule-on=1$": {
         "match": [
-          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=9 near=30 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=1"
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 timedBuff=2 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=1"
         ],
         "noMatch": [
-          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=9 near=30 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0",
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 timedBuff=2 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=2 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=1",
           "clouded-desim: far census none (no far driver)"
         ]
       },
@@ -334430,8 +334433,8 @@
         ],
         "noMatch": [
           "WRONG: Ann Bee with Fascinated (class 1, left 2880 min) forced \"accepted\"; Cy Dee with Embarrassed (class 3) forced \"accepted\" (buff-arm)",
-          "WRONG: Ann Bee with Fascinated (class 2, left 2880 min) forced \"excluded timedBuff\"; Cy Dee with Embarrassed (class 3) forced \"excluded timedBuff\" (buff-arm)",
-          "WRONG: fewer than two NPCs the far model would take now (hollow) (buff-arm)"
+          "armed: Ann Bee with Fascinated (class 2, left 2880 min) forced \"accepted\"; Cy Dee with Embarrassed (class 3) forced \"excluded timedBuff\" (buff-arm)",
+          "WRONG: farsimbuffs is off (buff-arm)"
         ]
       },
       "^as expected: .+ held True, moodlet kept True, has a Sim False, household held 0 \\(buff-held expect fixed\\)$": {
@@ -334439,7 +334442,8 @@
           "as expected: Ann Bee held True, moodlet kept True, has a Sim False, household held 0 (buff-held expect fixed)"
         ],
         "noMatch": [
-          "WRONG: Ann Bee held False, moodlet kept False, has a Sim True (hollow when it never parked: parked True), household held 0 (buff-held expect fixed)"
+          "WRONG: Ann Bee held False, moodlet kept False, has a Sim True (hollow when it never parked: parked False), household held 0 (buff-held expect fixed)",
+          "as expected: Ann Bee held True, moodlet kept True, has a Sim False, household held 1 (buff-held expect fixed)"
         ]
       },
       "^armed: woke .+, has a Sim True \\(buff-wake-arm\\)$": {
@@ -334453,11 +334457,12 @@
       },
       "^as expected: .+ back True with \\S+ left [1-9][0-9]* min, want [1-9][0-9]* \\(was [1-9][0-9]*, away [1-9][0-9]*\\), put back \\+[1-9][0-9]*, errors \\+0; end-effect Sim kept its body True and its moodlet True, household held 0 \\(buff-back expect fixed\\)$": {
         "match": [
-          "as expected: Ann Bee back True with Fascinated left 2498 min, want 2500 (was 2880, away 380), put back +1, errors +0; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)"
+          "as expected: Ann Bee back True with Fascinated left 2790 min, want 2795 (was 2880, away 85), put back +1, errors +0; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)"
         ],
         "noMatch": [
-          "WRONG: Ann Bee back True with Fascinated left -1 min, want 2500 (was 2880, away 380), put back +0, errors +0; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)",
-          "as expected: Ann Bee back True with Fascinated left 2498 min, want 2500 (was 2880, away 380), put back +1, errors +1; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)"
+          "WRONG: Ann Bee back True with Fascinated left -1 min, want 2795 (was 2880, away 85), put back +0, errors +0; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)",
+          "as expected: Ann Bee back True with Fascinated left 2790 min, want 2795 (was 2880, away 85), put back +0, errors +0; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)",
+          "WRONG: Ann Bee back True with Fascinated left 2880 min, want 2795 (was 2880, away 85), put back +1, errors +0; end-effect Sim kept its body True and its moodlet True, household held 0 (buff-back expect fixed)"
         ]
       }
     }
@@ -334667,7 +334672,7 @@
           "farsim: shadow started, model v7"
         ],
         "noMatch": [
-          "farsim: shadow stopped"
+          "farsim: shadow already running"
         ]
       },
       "^as expected: farrebuild: state unseen=0 .* spot=0 waits=0 least=0 ": {
@@ -334676,7 +334681,7 @@
         ],
         "noMatch": [
           "WRONG: farrebuild: state unseen=1 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect broken)",
-          "as expected: farrebuild: state unseen=0 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0"
+          "WRONG: farrebuild: state unseen=0 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect broken)"
         ]
       },
       "^armed: woke .+, has a Sim True; farrebuild: state unseen=1 ": {
@@ -334684,7 +334689,7 @@
           "armed: woke Ann Bee, has a Sim True; farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wake-arm)"
         ],
         "noMatch": [
-          "armed: woke Ann Bee, has a Sim False; farrebuild: state unseen=1 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0",
+          "armed: woke Ann Bee, has a Sim False; farrebuild: state unseen=1 wake=0 tied=0 spot=0 waits=1 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wake-arm)",
           "WRONG: no held far Sim to wake (hollow) (rebuild-wake-arm)"
         ]
       },
@@ -334694,17 +334699,19 @@
         ],
         "noMatch": [
           "WRONG: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=0 least=1 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect fixed)",
-          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect fixed)",
-          "as expected: farrebuild: state unseen=0 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect fixed)"
+          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=0 least=1 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect fixed)",
+          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=1 (rebuild expect fixed)",
+          "WRONG: farrebuild: state unseen=1 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild expect fixed)"
         ]
       },
       "^as expected: farrebuild: state unseen=1 .* waits=[1-9][0-9]* least=[0-9]+ .* household-held=0 \\(rebuild-wait expect fixed\\)$": {
         "match": [
-          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=1 least=1 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)",
-          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=2 waits=1 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)"
+          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=2 waits=1 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)",
+          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=3 least=1 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)"
         ],
         "noMatch": [
-          "WRONG: farrebuild: state unseen=1 wake=0 tied=0 spot=1 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)"
+          "WRONG: farrebuild: state unseen=1 wake=0 tied=0 spot=2 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)",
+          "as expected: farrebuild: state unseen=1 wake=0 tied=0 spot=2 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild-wait expect fixed)"
         ]
       }
     }
@@ -334880,36 +334887,36 @@
           "farsim: shadow started, model v7"
         ],
         "noMatch": [
-          "farsim: shadow stopped"
+          "farsim: shadow already running"
         ]
       },
       "^as expected: far hosts offered [1-9][0-9]*, kept by EA's list 0, put back 0, player 0, npcpartyhost False, household held 0 \\(party-back expect broken\\)$": {
         "match": [
-          "as expected: far hosts offered 3, kept by EA's list 0, put back 0, player 0, npcpartyhost False, household held 0 (party-back expect broken)"
+          "as expected: far hosts offered 2, kept by EA's list 0, put back 0, player 0, npcpartyhost False, household held 0 (party-back expect broken)"
         ],
         "noMatch": [
-          "WRONG: far hosts offered 3, kept by EA's list 2, put back 2, player 0, npcpartyhost False, household held 0 (party-back expect broken)",
-          "as expected: far hosts offered 3, kept by EA's list 2, put back 2, player 0, npcpartyhost True, household held 0 (party-back expect broken)"
+          "WRONG: far hosts offered 2, kept by EA's list 2, put back 2, player 0, npcpartyhost True, household held 0 (party-back expect broken)",
+          "WRONG: no held far Sim to offer as a host (hollow) (party-back expect broken)"
         ]
       },
       "^as expected: far hosts offered [1-9][0-9]*, kept by EA's list [1-9][0-9]*, put back [1-9][0-9]*, player 0, npcpartyhost True, household held 0 \\(party-back expect fixed\\)$": {
         "match": [
-          "as expected: far hosts offered 3, kept by EA's list 2, put back 2, player 0, npcpartyhost True, household held 0 (party-back expect fixed)"
+          "as expected: far hosts offered 2, kept by EA's list 2, put back 2, player 0, npcpartyhost True, household held 0 (party-back expect fixed)"
         ],
         "noMatch": [
-          "WRONG: far hosts offered 3, kept by EA's list 0, put back 0, player 0, npcpartyhost True, household held 0 (party-back expect fixed)",
-          "as expected: far hosts offered 3, kept by EA's list 2, put back 2, player 1, npcpartyhost True, household held 0 (party-back expect fixed)",
-          "as expected: far hosts offered 3, kept by EA's list 2, put back 2, player 0, npcpartyhost True, household held 1 (party-back expect fixed)"
+          "WRONG: far hosts offered 2, kept by EA's list 0, put back 0, player 0, npcpartyhost True, household held 0 (party-back expect fixed)",
+          "as expected: far hosts offered 2, kept by EA's list 2, put back 2, player 1, npcpartyhost True, household held 0 (party-back expect fixed)",
+          "as expected: far hosts offered 2, kept by EA's list 0, put back 0, player 0, npcpartyhost False, household held 0 (party-back expect broken)"
         ]
       },
       "^npcparty-t4: ok host=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} guests \\d+ candidates [1-9]\\d* woke [1-9]\\d* player 0$": {
         "match": [
-          "npcparty-t4: ok host=0x0123456789ABCDEF lot=0x0908001F397A8970 guests 6 candidates 3 woke 1 player 0"
+          "npcparty-t4: ok host=0x00000000075BCD15 lot=0x0908001F397A8970 guests 3 candidates 2 woke 1 player 0"
         ],
         "noMatch": [
-          "npcparty-t4: REFUSED no T4 host (t4 0)",
-          "npcparty-t4: ok host=0x0123456789ABCDEF lot=0x0908001F397A8970 guests 6 candidates 3 woke 0 player 0",
-          "npcparty-t4: ok host=0x0123456789ABCDEF lot=0x0908001F397A8970 guests 6 candidates 3 woke 1 player 1"
+          "npcparty-t4: ok host=0x00000000075BCD15 lot=0x0908001F397A8970 guests 3 candidates 2 woke 0 player 0",
+          "npcparty-t4: ok host=0x00000000075BCD15 lot=0x0908001F397A8970 guests 3 candidates 2 woke 1 player 1",
+          "npcparty-t4: REFUSED no NpcParty ctor"
         ]
       }
     }
@@ -335418,11 +335425,11 @@
     "regexCases": {
       "^desimreturn: state on=1 keep=0 ": {
         "match": [
-          "desimreturn: state on=1 keep=0 removed=0 back=0"
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ],
         "noMatch": [
-          "desimreturn: state on=0 keep=0 removed=0",
-          "desimreturn: state on=1 keep=1 removed=0"
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ]
       },
       "done=True": {
@@ -335438,15 +335445,15 @@
           "farsim: shadow started, model v7"
         ],
         "noMatch": [
-          "farsim: shadow stopped"
+          "farsim: shadow already running"
         ]
       },
       "^clouded-desim: far state on=True ": {
         "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=False offered=0"
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
         ]
       },
       "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
@@ -335484,7 +335491,7 @@
         ],
         "noMatch": [
           "WRONG: Ann Bee body False, lot loaded False, taken True, lots kept +0 (pregnant:0,carried:0,phone:0,romance:0,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)",
-          "as expected: Ann Bee body True, lot loaded True, taken False, lots kept +1 (pregnant:0,carried:0,phone:0,romance:1,guest:0,household-heading:0,unknown:0), household held 1 (tied expect fixed)"
+          "as expected: Ann Bee body True, lot loaded True, taken False, lots kept +1 (pregnant:0,carried:0,phone:0,romance:0,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)"
         ]
       },
       "^armed: tie cleared on .+ why=none \\(tied-clear-arm\\)$": {
@@ -335492,7 +335499,8 @@
           "armed: tie cleared on Ann Bee why=none (tied-clear-arm)"
         ],
         "noMatch": [
-          "WRONG: tie cleared on Ann Bee why=phone (tied-clear-arm)"
+          "WRONG: tie cleared on Ann Bee why=romance (tied-clear-arm)",
+          "WRONG: the tied Sim is gone (tied-clear-arm)"
         ]
       },
       "^recloud: begun recloud-npc$": {
@@ -335511,7 +335519,7 @@
         ],
         "noMatch": [
           "armed: claim wake of Ann Bee by EA career level, has a Sim False (claim-arm)",
-          "WRONG: no claim of the stub that may return (hollow); farrebuild: state unseen=1 wake=1 tied=1 spot=1 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=1 elders=0 old=0 claims=2 household-held=0 (claim-arm)"
+          "WRONG: no claim of the stub that may return (hollow); farrebuild: state unseen=1 wake=1 tied=1 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (claim-arm)"
         ]
       },
       "^as expected: .+ has a Sim True, bodies 1, claims woken \\+[1-9][0-9]*, failed \\+0, still a claim False, household held 0 \\(claim expect fixed\\)$": {
@@ -335519,26 +335527,27 @@
           "as expected: Ann Bee has a Sim True, bodies 1, claims woken +1, failed +0, still a claim False, household held 0 (claim expect fixed)"
         ],
         "noMatch": [
-          "WRONG: Ann Bee has a Sim False, bodies 0, claims woken +0, failed +1, still a claim True, household held 0 (claim expect fixed)",
-          "as expected: Ann Bee has a Sim True, bodies 2, claims woken +1, failed +0, still a claim False, household held 0 (claim expect fixed)"
+          "WRONG: Ann Bee has a Sim True, bodies 2, claims woken +1, failed +0, still a claim False, household held 0 (claim expect fixed)",
+          "as expected: Ann Bee has a Sim True, bodies 1, claims woken +1, failed +1, still a claim False, household held 0 (claim expect fixed)"
         ]
       },
       "^armed: farrebuild: state unseen=1 wake=1 tied=1 spot=[1-9][0-9]* .* claim-failed=0 .* household-held=0 \\(rebuild\\)$": {
         "match": [
-          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=1 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=1 elders=0 old=0 claims=2 household-held=0 (rebuild)"
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=2 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=1 elders=0 old=0 claims=3 household-held=0 (rebuild)"
         ],
         "noMatch": [
-          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=0 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=1 elders=0 old=0 claims=2 household-held=0 (rebuild)",
-          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=1 waits=0 least=0 claims-woken=1 claim-failed=1 tied-lots=1 elders=0 old=0 claims=2 household-held=0 (rebuild)"
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=0 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild)",
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=2 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=1 (rebuild)",
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=2 waits=0 least=0 claims-woken=0 claim-failed=1 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild)"
         ]
       },
       "^clouded-desim: far state on=True .* refused scope=[0-9]+ .* must0=0 errors=0 ": {
         "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0",
-          "clouded-desim: far state on=False offered=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0",
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
         ]
       }
     }
@@ -335841,6 +335850,18 @@
         "note": "Edit Town pauses the game"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "rebuild"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farrebuild: state .* household-held=0 \\(rebuild\\)$",
+        "note": "negative check before the switch: no Sim of the played household is in a far, claim, park, moodlet or crowd table"
+      },
+      {
         "cmd": "switch_household",
         "args": {
           "household": "@fixes:FarReproHousehold"
@@ -335891,11 +335912,11 @@
     "regexCases": {
       "^desimreturn: state on=1 keep=0 ": {
         "match": [
-          "desimreturn: state on=1 keep=0 removed=0 back=0"
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ],
         "noMatch": [
-          "desimreturn: state on=0 keep=0 removed=0",
-          "desimreturn: state on=1 keep=1 removed=0"
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ]
       },
       "done=True": {
@@ -335911,24 +335932,24 @@
           "farsim: shadow started, model v7"
         ],
         "noMatch": [
-          "farsim: shadow stopped"
+          "farsim: shadow already running"
         ]
       },
       "^clouded-desim: far state on=True ": {
         "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=False offered=0"
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
         ]
       },
       "^armed: switch target .+ lot=0x[0-9A-F]{16} members [1-9][0-9]* \\(switch-mark\\)$": {
         "match": [
-          "armed: switch target Bee lot=0x0908001F397A8970 members 3 (switch-mark)"
+          "armed: switch target Alto lot=0x0908001F397A8970 members 3 (switch-mark)"
         ],
         "noMatch": [
-          "WRONG: no NPC home with a family to re-cloud (hollow) (switch-mark)",
-          "armed: switch target Bee lot=0x0908001F397A8970 members 0 (switch-mark)"
+          "armed: switch target Alto lot=0x0908001F397A8970 members 0 (switch-mark)",
+          "WRONG: no NPC home with a family to re-cloud (hollow) (switch-mark)"
         ]
       },
       "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
@@ -335953,20 +335974,31 @@
       },
       "^armed: .+: members [1-9][0-9]* .* active 0 .* ready 1 \\(switch-state\\)$": {
         "match": [
-          "armed: Bee: members 3 bodies 1 at-home 0 twins 0 far 1 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 1 active 0 home-loaded 0 paused-at-removal 0 ready 1 (switch-state)"
+          "armed: Alto: members 3 bodies 0 at-home 0 twins 0 far 1 claims 2 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 0 active 0 home-loaded 0 paused-at-removal 0 ready 1 (switch-state)"
         ],
         "noMatch": [
-          "armed: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 0 home-loaded 1 paused-at-removal 0 ready 0 (switch-state)"
+          "armed: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 0 home-loaded 0 paused-at-removal 0 ready 0 (switch-state)",
+          "armed: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 ready 0 (switch-state)"
+        ]
+      },
+      "^armed: farrebuild: state .* household-held=0 \\(rebuild\\)$": {
+        "match": [
+          "armed: farrebuild: state unseen=0 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=2 household-held=0 (rebuild)"
+        ],
+        "noMatch": [
+          "armed: farrebuild: state unseen=0 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=2 household-held=1 (rebuild)"
         ]
       },
       "^as expected: .+: members ([1-9][0-9]*) bodies \\1 at-home \\1 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives \\1 active 1 home-loaded 1 paused-at-removal [01] \\(switch expect fixed\\)$": {
         "match": [
-          "as expected: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
+          "as expected: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 1 (switch expect fixed)"
         ],
         "noMatch": [
-          "WRONG: Bee: members 3 bodies 2 at-home 2 twins 0 far 0 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 2 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
-          "as expected: Bee: members 3 bodies 3 at-home 2 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
-          "as expected: Bee: members 3 bodies 3 at-home 3 twins 1 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
+          "WRONG: Alto: members 3 bodies 2 at-home 2 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 2 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Alto: members 3 bodies 2 at-home 2 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 2 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Alto: members 3 bodies 3 at-home 3 twins 1 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
         ]
       }
     }
@@ -336217,6 +336249,18 @@
         "note": "the marked home clouds; the game stops at the removal, inside the fade"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "rebuild"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farrebuild: state .* household-held=0 \\(rebuild\\)$",
+        "note": "negative check before the switch: no Sim of the played household is in a far, claim, park, moodlet or crowd table"
+      },
+      {
         "cmd": "switch_household",
         "args": {
           "household": "@fixes:FarReproHousehold"
@@ -336255,11 +336299,11 @@
     "regexCases": {
       "^desimreturn: state on=1 keep=0 ": {
         "match": [
-          "desimreturn: state on=1 keep=0 removed=0 back=0"
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ],
         "noMatch": [
-          "desimreturn: state on=0 keep=0 removed=0",
-          "desimreturn: state on=1 keep=1 removed=0"
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ]
       },
       "done=True": {
@@ -336272,29 +336316,39 @@
       },
       "^armed: switch target .+ lot=0x[0-9A-F]{16} members [1-9][0-9]* \\(switch-mark\\)$": {
         "match": [
-          "armed: switch target Bee lot=0x0908001F397A8970 members 3 (switch-mark)"
+          "armed: switch target Alto lot=0x0908001F397A8970 members 3 (switch-mark)"
         ],
         "noMatch": [
-          "WRONG: no NPC home with a family to re-cloud (hollow) (switch-mark)",
-          "armed: switch target Bee lot=0x0908001F397A8970 members 0 (switch-mark)"
+          "armed: switch target Alto lot=0x0908001F397A8970 members 0 (switch-mark)",
+          "WRONG: no NPC home with a family to re-cloud (hollow) (switch-mark)"
         ]
       },
       " paused-at-removal 1 ": {
         "match": [
-          "armed: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 1 fading 1 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 0 home-loaded 1 paused-at-removal 1 ready 1 (switch-state)"
+          "armed: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 0 home-loaded 0 paused-at-removal 1 ready 1 (switch-state)"
         ],
         "noMatch": [
-          "armed: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 0 home-loaded 1 paused-at-removal 0 ready 0 (switch-state)"
+          "armed: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 0 home-loaded 0 paused-at-removal 0 ready 1 (switch-state)"
+        ]
+      },
+      "^armed: farrebuild: state .* household-held=0 \\(rebuild\\)$": {
+        "match": [
+          "armed: farrebuild: state unseen=0 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=2 household-held=0 (rebuild)"
+        ],
+        "noMatch": [
+          "armed: farrebuild: state unseen=0 wake=0 tied=0 spot=0 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=2 household-held=1 (rebuild)"
         ]
       },
       "^as expected: .+: members ([1-9][0-9]*) bodies \\1 at-home \\1 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives \\1 active 1 home-loaded 1 paused-at-removal [01] \\(switch expect fixed\\)$": {
         "match": [
-          "as expected: Bee: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
+          "as expected: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 1 (switch expect fixed)"
         ],
         "noMatch": [
-          "WRONG: Bee: members 3 bodies 2 at-home 2 twins 0 far 0 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 2 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
-          "as expected: Bee: members 3 bodies 3 at-home 2 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
-          "as expected: Bee: members 3 bodies 3 at-home 3 twins 1 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
+          "WRONG: Alto: members 3 bodies 2 at-home 2 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 2 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Alto: members 3 bodies 2 at-home 2 twins 0 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 2 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Alto: members 3 bodies 3 at-home 3 twins 1 far 0 claims 0 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)",
+          "as expected: Alto: members 3 bodies 3 at-home 3 twins 0 far 0 claims 1 fading 0 parked 0 job-diff 0 rel-diff 0 inv-diff 0 skill-trait-diff 0 motives 3 active 1 home-loaded 1 paused-at-removal 0 (switch expect fixed)"
         ]
       }
     }
@@ -336640,11 +336694,11 @@
     "regexCases": {
       "^desimreturn: state on=1 keep=0 ": {
         "match": [
-          "desimreturn: state on=1 keep=0 removed=0 back=0"
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ],
         "noMatch": [
-          "desimreturn: state on=0 keep=0 removed=0",
-          "desimreturn: state on=1 keep=1 removed=0"
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ]
       },
       "done=True": {
@@ -336660,62 +336714,63 @@
           "farsim: shadow started, model v7"
         ],
         "noMatch": [
-          "farsim: shadow stopped"
+          "farsim: shadow already running"
         ]
       },
       "^clouded-desim: far state on=True ": {
         "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=False offered=0"
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
         ]
       },
       "^armed: festival lot=0x[0-9A-F]{16} venue=FallFestival open=[01] out=[01] hours=\\S+ hour=[0-9]+ crowd-on=1 \\(festival-arm\\)$": {
         "match": [
-          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=0 out=0 hours=8-23 hour=9 crowd-on=1 (festival-arm)",
-          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=1 out=1 hours=8-23 hour=9 crowd-on=1 (festival-arm)"
+          "armed: festival lot=0x0908001F397A8970 venue=FallFestival open=0 out=1 hours=9-22 hour=4 crowd-on=1 (festival-arm)",
+          "armed: festival lot=0x0908001F397A8970 venue=FallFestival open=1 out=0 hours=9-22 hour=4 crowd-on=1 (festival-arm)"
         ],
         "noMatch": [
-          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=0 out=0 hours=8-23 hour=9 crowd-on=0 (festival-arm)",
-          "WRONG: no festival lot (hollow: Seasons, and the season must have run a day) (festival-arm)",
-          "armed: festival lot=0x7D6F001A00D62480 venue=SummerFestival open=0 out=0 hours=8-23 hour=9 crowd-on=1 (festival-arm)"
+          "armed: festival lot=0x0908001F397A8970 venue=FallFestival open=1 out=0 hours=9-22 hour=4 crowd-on=0 (festival-arm)",
+          "armed: festival lot=0x0908001F397A8970 venue=SummerFestival open=1 out=0 hours=9-22 hour=4 crowd-on=1 (festival-arm)",
+          "WRONG: no festival lot (hollow: Seasons, and the season must have run a day) (festival-arm)"
         ]
       },
       " open=1 out=0 ": {
         "match": [
-          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=1 out=0 hours=8-23 hour=9 crowd-on=1 (festival-arm)"
+          "armed: festival lot=0x0908001F397A8970 venue=FallFestival open=1 out=0 hours=9-22 hour=4 crowd-on=1 (festival-arm)"
         ],
         "noMatch": [
-          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=0 out=0 hours=8-23 hour=9 crowd-on=1 (festival-arm)",
-          "armed: festival lot=0x7D6F001A00D62480 venue=FallFestival open=1 out=1 hours=8-23 hour=9 crowd-on=1 (festival-arm)"
+          "armed: festival lot=0x0908001F397A8970 venue=FallFestival open=1 out=1 hours=9-22 hour=4 crowd-on=1 (festival-arm)",
+          "armed: festival lot=0x0908001F397A8970 venue=FallFestival open=0 out=0 hours=9-22 hour=4 crowd-on=1 (festival-arm)"
         ]
       },
       "^eventcrowd: state on=1 events=[1-9].* back-(far|removed|parked|homeless)=[1-9]": {
         "match": [
-          "eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=2 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1"
+          "eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=0 player=0 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=1 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=0 need=8 open=1"
         ],
         "noMatch": [
-          "eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=0 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1",
-          "eventcrowd: state on=0 events=0 ours=0 nospot=0 errors=0 player=0"
+          "eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=0 player=0 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=0 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=0 need=8 open=1",
+          "eventcrowd: state on=1 events=0 ours=3 nospot=0 errors=0 player=0"
         ]
       },
       "^as expected: brought [1-9][0-9]*; eventcrowd: state on=1 events=[1-9][0-9]* ours=[0-9]+ nospot=[0-9]+ errors=0 player=0 .*, household held 0 \\(festival expect fixed\\)$": {
         "match": [
-          "as expected: brought 2; eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=2 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1, household held 0 (festival expect fixed)"
+          "as expected: brought 1; eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=0 player=0 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=1 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=0 need=8 open=1, household held 0 (festival expect fixed)"
         ],
         "noMatch": [
-          "WRONG: brought 0; eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=0 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1, household held 0 (festival expect fixed)",
-          "as expected: brought 2; eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=0 player=1 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=2 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=1 need=7 open=1, household held 0 (festival expect fixed)",
-          "as expected: brought 2; eventcrowd: state on=1 events=1 ours=2 nospot=0 errors=1 player=0 | eventcrowd: lot=0x7D6F001A00D62480 venue=FallFestival target=9 live-before=1 back-far=2 back-removed=0 back-parked=0 back-homeless=0 at-opening=2 refused=0 player=0 need=7 open=1, household held 0 (festival expect fixed)"
+          "WRONG: brought 1; eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=1 player=0 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=1 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=0 need=8 open=1, household held 0 (festival expect fixed)",
+          "as expected: brought 1; eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=0 player=1 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=1 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=1 need=8 open=1, household held 0 (festival expect fixed)",
+          "WRONG: brought 0; eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=0 player=0 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=0 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=0 need=8 open=1, household held 0 (festival expect fixed)"
         ]
       },
       "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
         "match": [
-          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=0 household=3 why eligible=9 | clouded-desim: far buffcensus far-old=4 far-new=9 buff-end=11 buff-other=2 buff-carry=5 rule-on=0"
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0"
         ],
         "noMatch": [
-          "clouded-desim: far census npc=71 held=0 far=3 nobody=2 twice=1 household=3 why x=1"
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
+          "clouded-desim: far census none (no far driver)"
         ]
       }
     }
