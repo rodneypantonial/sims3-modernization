@@ -1,0 +1,15 @@
+# Handoff: keep-set re-cloud drop list (bugfix/keepset-recloud-drop-1212, from merge/integration-1212 bd5323e43)
+
+## Done
+- Cause [verified, code + log of job sv-pins-recloud-vehicle]: `RcOutIter` built `rkDrop` before `SgClear`; the census after `SgClear` refreshed only `vector`. Log: `spawngate cleared 0 oneshot 1 native-drop=1`, then `keep row dropped=181 kept=2`, page `objects=182`, `FAIL frozen-check ... 3CF400F63949B270=TrashPile`. An ordinary re-cloud shares one list.
+- Fix (`CloudedRecloud.cs`): `rkDrop` rebuilt from the fresh `vector` in the `SgClear` block (vehicle keep and houseboat port, so `RcPageSet`, `RkRegister`, `HsRegisterOmit`, `RcHullsOut`, `AcCapture` and the slice get it); a lost kept object refuses through the normal refusal (no damage flag). The frozen-check and the exemptions are unchanged.
+- `cloudedspawngate` selftest: order check plus two in-test text mutants (rebuild removed, refusal removed). Green alone: cloudedspawngate, keepkinds, hbsail, cloudedalarmcarry.
+
+## Open
+1. Nothing is compiled: build ts3fixes, register it (`--lineage integration`), run the other recloud / frozenpageout / cloudinggates selftests, `run-mutants.ts` (694d32ec7 or later only), gate-check.
+2. `CloudedSpawnGateCheck`: op `seed-keep` + `verify-keep`. Seed AFTER the second pass listed the lot (`sCb2Feed` and `sRcKeepWant` hold it) and BEFORE its op: an AshPile placed before the pass changes the count, `SecondRowGate` then skips the lot as changed [inferred from code]. The feed took 73 s for 36 lots, so poll at once after Play (not after the 20 s settle). Take a late lot of the feed. Refuse on `RkHouseholdLot` / `RkExemptSimOn` / no household. verify: `oneshot 1` for that lot, `sRcDamaged` false.
+3. Repro + queue (base: `clouded-recloudkeep-sv`, job in `ea-pins-recloud-1211-1208zf.json`), set integration build of this branch. Forbid `recloud: FAIL frozen-check`; require `frozen-check lot=... ok`, `damaged 0`, page-in `census=equal`. A page-in may start by itself (that lot: `pagein must-load: residential`). regexCases, wait guards (rule 22: see `bugfix/wait-progress-guards-1212`), dry-run, do not start.
+4. Reload step. The triaged run sent `load_save` without `reload` (`already in a world`) and its `until` met after 0 s on the old world, so the job said PASS. The repro on this branch has `reload: true`, but the `until` can still be met by the old world [inferred]. Use the `clouded-born-sv` pattern: `main_menu` until `in_world` false, then `load_save` without `reload`. Same for `-tb` and `-ip`. Wait for `save_in_progress` false instead of 60 s.
+5. `triage-diff.ts` known cause: `recloud: FAIL frozen-check` + `game-destroyed classes=[...=TrashPile|AshPile...]` after `spawngate cleared ... oneshot [1-9]` on the same keep lot.
+6. Not changed, check: `CbMark` (CloudedBorn.cs) builds `cloudIds` before its own `SgClear(..., "born")`, then marks those ids and logs `st.Count - ok`.
+7. PLAN.md, change ledger, docs/370 (static review, pre-mortem), full selftest: not done. Fix reaches: needs fold.
