@@ -1036,7 +1036,12 @@ namespace Ts3Fixes
             switch (kind)
             {
                 case RecloudCore.kTokObject:
-                    { IScriptProxy p = Simulator.GetProxy(new ObjectGuid(id)); live = p == null ? null : p.Target; byRef = sRcTokObject; break; }
+                    {
+                        // an object paged in earlier in this call is bound but has not run PostLoad: GetProxy answers null for it, EA's
+                        // own load path asks GetProxyPreInit (a unit's deck reads its dock's objects: 1208y unresolved=26)
+                        ObjectGuid og = new ObjectGuid(id);
+                        IScriptProxy p = CloudedHouseboatsCore.Fallback(Simulator.GetProxy(og), Simulator.GetProxyPreInit(og)); live = p == null ? null : p.Target; byRef = sRcTokObject; break;
+                    }
                 case RecloudCore.kTokSim:
                     { SimDescription d = SimDescription.Find(id); live = d == null ? null : d.CreatedSim; byRef = sRcTokSim; break; }
                 case RecloudCore.kTokDescription: live = SimDescription.Find(id); byRef = sRcTokDesc; break;
@@ -1260,7 +1265,7 @@ namespace Ts3Fixes
             List<RcKept> kept = new List<RcKept>();
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
-            if (why == null) why = RcUnitRefusal(lot);   // docs/370 §65.11: the §55 ext word (houseboat unit) is not carried through a page row
+            if (why == null) why = RcUnitRefusal(lot, rkKept);   // docs/370 §65.11: the §55 ext word (houseboat unit) is not carried through a page row
             if (why == null) kinds = RcPageSet(vector, kept, out why);
             if (stepped && why == null)
             {
@@ -2346,11 +2351,11 @@ namespace Ts3Fixes
         // a houseboat unit member (port lot, houseboat lot, or a unit at the mark): native OutWrite writes ext = 0 on a page row, so
         // the unit word (§55, lever 3c) would be lost; refused with a log line. Unreadable = refused. Only the unit op (recloud-unit,
         // docs/370 §78.2, CloudedRecloudUnit.cs) re-clouds a unit: houseboat lot, then port lot, PagedExt sets the unit word.
-        static string RcUnitRefusal(Lot lot)
+        static string RcUnitRefusal(Lot lot, Dictionary<ulong, bool> kept)
         {
             if (RcUnitLifted(lot.LotId)) return null;   // docs/370 §78.2: the unit op's own members (switch cloudedrecloudunits)
             bool unit;
-            try { unit = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null; }
+            try { unit = HbUnitAtMark(lot.LotId) > 0 || lot.GetHouseboat() != null || (lot.IsPortLot() && !HbEmptyPort(lot, kept)); }   // docs/370 §217.7
             catch (Exception) { unit = true; }
             if (!unit) return null;
             DiagLine("recloud: houseboat unit lot=0x" + lot.LotId.ToString("X16") + " refused (ext word not carried through re-cloud)");

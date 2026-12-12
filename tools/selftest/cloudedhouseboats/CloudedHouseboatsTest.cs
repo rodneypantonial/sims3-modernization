@@ -89,6 +89,38 @@ static class CloudedHouseboatsTest
         Check(CloudedHouseboatsCore.DepartSoon(false, false, false, 9999, false), "unreadable alarm: departing");
         Check(L == 150, "lead = one page-in lead (CloudedCore.kRoleLeadMinutes)");
 
+        // live feed: every condition alone refuses; near either lot refuses; departure page-in at the lead
+        Check(CloudedHouseboatsCore.FeedDue(true, true, true, false, false), "feed due");
+        Check(!CloudedHouseboatsCore.FeedDue(false, true, true, false, false), "unknown household never feeds");
+        Check(!CloudedHouseboatsCore.FeedDue(true, false, true, false, false) && !CloudedHouseboatsCore.FeedDue(true, true, false, false, false), "no home / not live");
+        Check(!CloudedHouseboatsCore.FeedDue(true, true, true, true, false) && !CloudedHouseboatsCore.FeedDue(true, true, true, false, true), "job or second pass busy");
+        Check(CloudedHouseboatsCore.FeedLot(false, false) && !CloudedHouseboatsCore.FeedLot(true, false) && !CloudedHouseboatsCore.FeedLot(false, true), "camera near dock or deck");
+        Check(CloudedHouseboatsCore.DepartPageIn(1000, 850) && !CloudedHouseboatsCore.DepartPageIn(1000, 849) && CloudedHouseboatsCore.DepartPageIn(1000, 1100), "pages in one lead before the alarm");
+
+        // early page-in keeps the original sail time
+        Check(CloudedHouseboatsCore.RearmMinutes(1000, 850) == 150f, "re-arm with the minutes left");
+        Check(CloudedHouseboatsCore.RearmMinutes(1000, 1000) == 0f && CloudedHouseboatsCore.RearmMinutes(1000, 1200) == 0f, "due passed: leave the fresh roll");
+        Check(CloudedHouseboatsCore.RearmMinutes(1000, 999.5) == 0f && CloudedHouseboatsCore.RearmMinutes(1000, 998.5) > 0f, "under 1 minute left: leave it");
+
+        // GetProxyPreInit fallback: a dock whose objects (and the objects its containers hold) are bound but not through PostLoad
+        var live = new System.Collections.Generic.Dictionary<int, string>();   // GetProxy: empty before PostLoad
+        var pre = new System.Collections.Generic.Dictionary<int, string> { { 1, "deck" }, { 2, "gangway" }, { 3, "chest" }, { 4, "inChest" } };
+        int[] tokens = { 1, 2, 3, 4 }; int lost = 0;   // 4 is held by 3 (a container)
+        foreach (int t in tokens) { string a1, b1; live.TryGetValue(t, out a1); pre.TryGetValue(t, out b1); if (CloudedHouseboatsCore.Fallback(a1, b1) == null) lost++; }
+        Check(lost == 0, "no dock reference lost, containers included");
+        live[2] = "gangwayLive";
+        Check(CloudedHouseboatsCore.Fallback(live[2], pre[2]) == "gangwayLive", "a live proxy wins over pre-init");
+        Check(CloudedHouseboatsCore.Fallback<string>(null, null) == null, "neither: unresolved stays null (counted, fails the page-in check)");
+
+        // docs/370 §217.7 EmptyPort(gangwayKept, hull, twoHulls, boatUnderway, householdSails, portHousehold): each input alone refuses
+        Check(CloudedHouseboatsCore.EmptyPort(true, false, false, false, false, false), "empty port, gangway kept: re-clouds");
+        Check(!CloudedHouseboatsCore.EmptyPort(false, false, false, false, false, false), "gangway not kept: refused");
+        for (int i = 0; i < 5; i++)
+            Check(!CloudedHouseboatsCore.EmptyPort(true, i == 0, i == 1, i == 2, i == 3, i == 4), "empty port input " + i + " refuses");
+        // docs/370 §217.7 r2 PortHeading(queueUnreadable, destUnknown, destIsThisPort, movingUnbound): a boat elsewhere does not block
+        Check(!CloudedHouseboatsCore.PortHeading(false, false, false, false), "no boat heading here: port may re-cloud");
+        for (int i = 0; i < 4; i++)
+            Check(CloudedHouseboatsCore.PortHeading(i == 0, i == 1, i == 2, i == 3), "heading input " + i + " blocks");
         Console.WriteLine(fails == 0 ? "cloudedhouseboats ok" : fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

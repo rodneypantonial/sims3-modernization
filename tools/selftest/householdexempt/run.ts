@@ -61,7 +61,9 @@ for (const s of SITES) {
 }
 for (const s of sweep()) found.set(key(s.file, s.text), (found.get(key(s.file, s.text)) ?? 0) + 1);
 for (const [k, n] of found) if ((listed.get(k) ?? 0) !== n) fail(`unlisted or changed scope site (review it, then list it in sites.json): ${k.replace('|', ': ')}`);
-for (const [k, n] of listed) if ((found.get(k) ?? 0) !== n) fail(`pinned scope site gone or changed (an exemption dropped or inverted?): ${k.replace('|', ': ')}`);
+// absentOk: a site of another lane's branch, listed identically on every branch so the folds do not conflict; checked wherever its code exists
+const absentOk = new Set(SITES.filter((s) => (s as { absentOk?: boolean }).absentOk).map((s) => key(s.file, s.text)));
+for (const [k, n] of listed) if ((found.get(k) ?? 0) !== n && !(absentOk.has(k) && !found.has(k))) fail(`pinned scope site gone or changed (an exemption dropped or inverted?): ${k.replace('|', ': ')}`);
 
 // wiring that spans lines or carries no scope word: the exact core calls of the shells
 const SHAPES: [string, string][] = [

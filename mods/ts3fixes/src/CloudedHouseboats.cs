@@ -188,6 +188,18 @@ namespace Ts3Fixes
                     }
                     return "cloudedhouseboats: pairing hulls=" + n + " ok=" + ok + " bad=" + (n - ok) + " alarm armed=" + armed + (bad.Length > 0 ? " bad hulls" + bad : "");
                 }
+                if (op == "household-boat")   // the played family: boats it owns, and whether it lives on one (the live-feed repro needs 0 / land); unknown household counts as owning
+                {
+                    Household ah = Household.ActiveHousehold;
+                    if (ah == null) return "cloudedhouseboats: household boats unknown owned=1 home=unknown";
+                    int owned = 0;
+                    foreach (Houseboat h in Sims3.Gameplay.Queries.GetObjects<Houseboat>())
+                    {
+                        Lot hb = h == null || h.HasBeenDestroyed ? null : h.GetHouseboatLot();
+                        if (hb != null && hb.Household == ah) owned++;
+                    }
+                    return "cloudedhouseboats: household boats owned=" + owned + " home=" + (ah.LotHome != null && ah.LotHome.IsHouseboatLot() ? "boat" : "land");
+                }
                 if (op == "ports")
                 {
                     int hh = 0, listed = 0, clouded = 0;
@@ -254,6 +266,50 @@ namespace Ts3Fixes
                 HbLog("cloudedhouseboats: pairing gangway=0x" + g.ObjectId.Value.ToString("X16") + " hull=" + (claim == null ? "none" : "0x" + claim.ObjectId.Value.ToString("X16"))
                     + " from the live hull's port (back-ref " + (back == null ? "none" : "0x" + back.ObjectId.Value.ToString("X16")) + ", claims " + claims + ")");
             return p == CloudedHouseboatsCore.kPairBackRef ? back : claim;
+        }
+
+        // docs/370 §217.7 r2: the lots queued Sims send a hull to (Helm.MoveToPort.Definition.DestinationPort, or the target lot of the
+        // MoveToPortLotProxy; key 0 = a port move naming no lot, which reads as unknown). null = the queues are unreadable.
+        static Dictionary<ulong, bool> HbPortHeading()
+        {
+            Dictionary<ulong, bool> q = new Dictionary<ulong, bool>();
+            try
+            {
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (s == null || s.InteractionQueue == null) continue;
+                    foreach (InteractionInstance i in s.InteractionQueue.InteractionList)
+                    {
+                        if (i == null) continue;
+                        Helm.MoveToPort.Definition d = i.InteractionDefinition as Helm.MoveToPort.Definition;
+                        Lot dest = d != null ? d.DestinationPort : i is Helm.MoveToPortLotProxy ? i.Target as Lot : null;
+                        if (d != null || i is Helm.MoveToPortLotProxy) q[dest == null ? 0UL : dest.LotId] = true;
+                    }
+                }
+            }
+            catch (Exception) { return null; }
+            return q;
+        }
+
+        // docs/370 §217.7: CloudedHouseboatsCore.EmptyPort on the live world; a read that throws reaches the caller's catch (unit: refused).
+        // The hull list is read whatever kCloudedHouseboats says, so a hull that claims this port always counts. A hull bound to this
+        // port is the hull input (docked, leaving or returning); a boat elsewhere only counts when it is heading here or unreadable.
+        static bool HbEmptyPort(Lot dock, Dictionary<ulong, bool> kept)
+        {
+            Gangway g = dock.GetGangway();
+            if (g == null || kept == null) return false;
+            Dictionary<ulong, bool> heading = HbPortHeading();
+            bool hull = g.GetHouseboat() != null, movingUnbound = false;
+            int claims = 0;
+            foreach (Houseboat h in Sims3.Gameplay.Queries.GetObjects<Houseboat>())
+            {
+                if (h == null || h.HasBeenDestroyed) continue;
+                Gangway hp = h.GetPortGangway();
+                if (hp == g) { hull = true; claims++; }
+                if (hp == null && (h.GetDriver() != null || h.InUse)) movingUnbound = true;
+            }
+            bool underway = CloudedHouseboatsCore.PortHeading(heading == null, heading != null && heading.ContainsKey(0UL), heading != null && heading.ContainsKey(dock.LotId), movingUnbound);
+            return CloudedHouseboatsCore.EmptyPort(kept.ContainsKey(g.ObjectId.Value), hull, claims > 1, underway, HbHouseholdSails(), HbPortHousehold(dock));
         }
 
         static int HbUnitAtMark(ulong id) { int u; return sHbUnit.TryGetValue(id, out u) ? u : 0; }

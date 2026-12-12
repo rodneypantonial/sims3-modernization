@@ -45,6 +45,19 @@ namespace Ts3Fixes
             // no live hull claims it: the back-reference only when its hull names no other port (fallback, the pre-394 rule)
             return backRefLive && !backRefClaimsOther ? kPairBackRef : kPairNone;
         }
+        // docs/370 §217.7 r2: a moving boat matters to a port only when it is heading here (a queued MoveToPort names this lot) or when
+        // that cannot be read (queue unreadable, a queued port move without a named lot, a hull driven or in use with no port bound).
+        // A hull bound to this port is the separate hull input of EmptyPort.
+        public static bool PortHeading(bool queueUnreadable, bool destUnknown, bool destIsThisPort, bool movingUnbound)
+        {
+            return queueUnreadable || destUnknown || destIsThisPort || movingUnbound;
+        }
+        // docs/370 §217.7: an empty port re-clouds as a keep row (its gangway stays live, so no unit word is lost). Never with a boat
+        // bound, two claims, a boat heading here or of unknown destination (PortHeading), a household claim, or the gangway outside the keep set
+        public static bool EmptyPort(bool gangwayKept, bool hull, bool twoHulls, bool boatUnderway, bool householdSails, bool portHousehold)
+        {
+            return gangwayKept && !hull && !twoHulls && !boatUnderway && !householdSails && !portHousehold;
+        }
         public static string Why(int w) { return w >= 0 && w < sWhy.Length ? sWhy[w] : "why " + w; }
 
         // the houseboat lot's household is the player's: no active household (unknown scope), the active one, or an IsActive one
@@ -101,6 +114,22 @@ namespace Ts3Fixes
             for (int i = 0; i < isPort.Length; i++) if (!isPort[i]) o[k++] = i;
             return o;
         }
+
+        // ---- live feed (CloudedHouseboatsLive.cs) ----
+        public const double kFeedRescanMinutes = 120;
+        public static bool FeedDue(bool householdKnown, bool homeSet, bool live, bool jobBusy, bool secondPassBusy)
+        {
+            return householdKnown && homeSet && live && !jobBusy && !secondPassBusy;
+        }
+        // near = the live scan's page-in distance: a lot fed inside it would page straight back in
+        public static bool FeedLot(bool dockNear, bool deckNear) { return !dockNear && !deckNear; }
+        // a clouded boat pages in one lead before its sail alarm was due
+        public static bool DepartPageIn(double dueMinute, double nowMinute) { return dueMinute - nowMinute <= kDepartLeadMinutes; }
+        // an early page-in re-arms EA's sail alarm at OnStartup with a fresh roll: put the original due time back (memory only, never the save).
+        // minutes to re-arm with, 0 = leave it (due passed or within the 1-minute floor: the fresh roll is no later than vanilla would be)
+        public static float RearmMinutes(double dueMinute, double nowMinute) { double left = dueMinute - nowMinute; return left > 1.0 ? (float)left : 0f; }
+        // a deck's tokens: a dock object bound but not yet through PostLoad answers null to GetProxy, EA's own load path asks GetProxyPreInit
+        public static T Fallback<T>(T proxy, T preInit) where T : class { return proxy != null ? proxy : preInit; }
 
         // ---- unit re-cloud (docs/370 §78.2, switch cloudedrecloudunits, default off) ----
 

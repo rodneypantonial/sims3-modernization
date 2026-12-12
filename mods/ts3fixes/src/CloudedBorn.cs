@@ -2170,6 +2170,7 @@ namespace Ts3Fixes
             MpStep();   // docs/376 §11.12 GC-11 mod placed-in-lot replay (off unless kCloudedModPlaced)
             SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
             Cb2Step();   // docs/370 §187 second mark pass once the household is known (off unless kCloudedSecondMark)
+            HlStep();   // docs/370 §174: docked NPC houseboats to the unit re-cloud, after the second pass and its feed
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen
             VnArrivalStep();   // docs/370 §203: H8 arrivals queued in EA's native lot event run here, before cloudedarrive's own waits

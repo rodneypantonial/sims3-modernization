@@ -9958,3 +9958,8 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-831-3 | 1003 §1 | Kept rabbit hole twins on page-in and EA's tail destroys the twin: same id, no duplicates | native selftest asserts [verified]; live not run | rhdiff holes same, census=equal | `holes same N differs 0` | census=differs | inferred |
 | I-831-4 | 1003 §1 | A household commute to a partial row pages the lot in before arrival (CldSimRefs + HpMust) | source read [verified, code] | `clouded-household: pagein lot=.. why=route` line | line present | Sim routes to a clouded lot | inferred |
 | I-831-5 | 1003 §4 | Churn stays low: about one out/in pair per save and per walk-out | not measured | [9247] against [9236] per sim day | low ratio | page-in per shift | inferred |
+
+## 833. EA hull-to-port: the destination lot of a queued move is readable and the hook runs before the hull sails (2026-12-11, docs/370 §217.7)
+
+- [verified, decompiled 1.67] `Helm.MoveToPort.Definition.DestinationPort` is a public `Lot`; `MoveToPortLotProxy` pushes `MoveToPort` with its target lot; `MoveToPort.Run` writes `SetPortGangway(lot.GetGangway())` before the hull sails.
+- [inferred] Reading the queued destinations of all Sims is enough to know which empty port a boat is heading to; a boat that is not bound to or queued for a port never reaches it. Check: `ea-ip-gangway-r2-1211` (no `heading` refusal on a port with another boat sailing, no clouded lot reached by a hull).
