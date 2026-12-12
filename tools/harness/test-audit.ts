@@ -52,7 +52,7 @@ export function waived(f: Finding, qs: AuditQueue[], ps: Plugin[]): boolean {
   const has = (w: any) => !!w && typeof w === 'object' && (typeof w[pre + f.rule] === 'string' || (n !== undefined && typeof w[pre + n] === 'string'));
   return pre ? qs.some(q => has(q.json?.auditWaive)) : has(qs.find(q => q.name === f.queue)?.json?.auditWaive);
 }
-export const line = (f: Finding) => `${f.kind === 'violation' ? 'V' : 'P'} ${f.rule} ${f.queue ?? '-'}: ${f.msg}`;
+export const line = (f: Finding) => `${f.kind === 'violation' ? 'V' : f.kind === 'judge' ? 'J' : 'P'} ${f.rule} ${f.queue ?? '-'}: ${f.msg}`;
 export const exitOf = (fs: Finding[], m: Moment) => fs.some(f => f.kind === 'violation') && m !== 'register' ? 2 : 0;
 
 export async function run(ctx: AuditCtx, ps?: Plugin[]): Promise<Finding[]> {
@@ -193,7 +193,8 @@ async function selfCheck(mutants: boolean) {
       assert.ok(waived(fc, [Q('a', {}), Q('b', { auditWaive: { 'chain:34': 'long night' } })], p34), 'chain-level waiver in any queue of the chain');
       assert.ok(!waived(fc, [Q('a', { auditWaive: { 34: 'queue only' } })], p34), 'a queue waiver does not waive the chain');
       assert.ok(!waived({ ...fc, queue: 'a' }, [Q('a', { auditWaive: { 'chain:34': 'x' } })], p34), 'a chain waiver does not waive a queue finding');
-      assert.equal(line(f), 'V rewind q: m'); assert.equal(exitOf([f], 'write'), 2); assert.equal(exitOf([f], 'register'), 0); assert.equal(exitOf([{ ...f, kind: 'proposal' }], 'start'), 0); }],
+      assert.equal(line(f), 'V rewind q: m'); assert.equal(exitOf([f], 'write'), 2); assert.equal(exitOf([f], 'register'), 0); assert.equal(exitOf([{ ...f, kind: 'proposal' }], 'start'), 0);
+      assert.equal(line({ ...f, kind: 'judge' }), 'J rewind q: m'); assert.equal(exitOf([{ ...f, kind: 'judge' }], 'start'), 0, 'a J line never blocks'); }],
     ['env: pin names and set tags', () => {
       assert.equal(env.pinName('game-copy/ts3fixes.package.clouded-cost-1208z'), 'ts3fixes.package.clouded-cost-1208z'); assert.equal(env.pinName('native/ts3native.ini'), undefined);
       assert.deepEqual([...env.PIN_KEYS], ['asi', 'iniBase', 'fixesPackage', 'fixesBuild', 'agentPackage']); assert.deepEqual(env.pinsOf({ fixesBuild: 'ts3fixes.package.s2', agentPackage: 'ts3agent.package.s2' }), ['ts3fixes.package.s2', 'ts3agent.package.s2']);
@@ -233,11 +234,13 @@ async function wiring() {
     w('probe-out/queue/h.jsonl', [1, 2].map(i => JSON.stringify({ queue: 'h', job: 'h', run: { repro: 'rh' }, na: true, minutes: 5, end: `2026-12-0${i}T00:00` })).join('\n'));
     w(`probe-out/selftest/${c1}.json`, JSON.stringify({ sha: c1, branch: 'lane', at: '1', mode: 'full', failed: ['FAIL tools/x.ts'] }));
     w(`probe-out/selftest/${c2}.json`, JSON.stringify({ sha: c2, branch: 'lane', at: '2', mode: 'full', failed: [] }));
+    w('docs/data/world-coverage-config.json', JSON.stringify({ split: { [process.env.TS3_MACHINE || 'main']: ['bp'], 'other-laptop': ['tb'] } }));
     const Q = (json: any, name = 'wq'): AuditQueue => ({ name, path: join(d, `${name}.json`), json });
     const C = (moment: Moment, ...queues: AuditQueue[]): AuditCtx => ({ moment, queues, repo: d, base: 'master' });
     const cases: Record<string, AuditCtx> = {
       'history.ts': C('write', Q({ jobs: [{ id: 'a', timeoutMin: 60 }, { id: 'b', timeoutMin: 10 }] }, 'w-rerun')), // 38 rerun order
       'hollow.ts': C('write', Q({ jobs: [{ id: 'h', run: { repro: 'rh' } }] })),                                 // 40 hollow-risk
+      'judge.ts': C('write', Q({ jobs: [{ id: 'h', run: { repro: 'rh' } }] })),                                  // 40 hollow-risk -> J
       'lint-flake.ts': C('gate'),                                                                                 // 59 flake
       'lint-machine.ts': C('start', Q({ jobs: [{ id: 't', run: { profile: { minutes: 10 } } }] })),              // 69, TS3_AUDIT_PROCS
       'lint-repro.ts': C('write', Q({ jobs: [{ id: 'r', run: { repro: 'rw' } }] })),                             // 21
@@ -246,6 +249,7 @@ async function wiring() {
       'pins.ts': C('write', Q({ rewind: 'auto', jobs: [{ id: 'p', asi: 'game-copy/ts3native.asi.nope' }] })),    // 6
       'proposals.ts': C('write', Q({ jobs: [{ id: 'a', sweepRewind: true }, { id: 'b', sweepRewind: true }] })), // 30
       'queue-lint.ts': C('write', Q({ jobs: [{ id: 'q' }] })),                                                   // 9
+      'split.ts': C('write', Q({ jobs: [{ id: 's', run: { repro: 'clouded-sweep-tb' } }] })),                   // 35 both-laptop split
       'regex-freshness.ts': C('write', Q({ jobs: [{ id: 'x', logRequire: { '^foo \\d+': 1 } }] })),             // 4
     };
     process.env.TS3_AUDIT_PROCS = JSON.stringify([{ pid: 1, name: 'cl.exe', cmd: 'cl.exe /c x.cpp' }]);
