@@ -55,3 +55,7 @@ Not small: before script init most born page-ins are -21, so the count cannot ju
 - The review's R1 to R5 (before release) are not touched. The new marks make R1 and R2 matter more: a half loaded lot refuses normal saves until it is in.
 - Mutants: see the commit after this one, or run `gate-check.ts --run-mutants` for the three files with changed markers.
 - docs/51, index, PLAN, ledger, version, build set and the full selftest are for the next agent, as planned.
+
+### NEXT (asked by the main agent 2026-12-13, NOT started: context cap)
+A short first load of a born or deferred lot must be visible in every queue: a fixed line with lot and counts for all four classes of point 5, and that line in `NEVER_LOG` (queue.ts). No refusal, no retry. If healthy lots would print it because of script-made objects: a REPORT line with a count instead.
+Read so far: `SgJudge` (play) and `SgRefuse` (write) print `save-guard: lot=0x... <counts> kind=...`, household and travel included. A refill row prints nothing (`SgJudge` returns first). A lot with only counts prints nothing when an extra object hides the loss. Not checked: whether `NEVER_LOG` has the `save-guard: lot=` line.
