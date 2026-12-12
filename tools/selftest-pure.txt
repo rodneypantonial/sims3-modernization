@@ -644,3 +644,4 @@ tools/selftest/recloudtrigger/run.ts PURE
 tools/selftest/farsimbuffs/run.ts SLOW
 tools/harness/gen/recloud-auto-visits-1212.mjs PURE
 tools/harness/festival-read.ts PURE
+tools/harness/live-tour.ts PURE-TRAP
