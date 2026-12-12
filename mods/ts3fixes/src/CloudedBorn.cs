@@ -791,13 +791,63 @@ namespace Ts3Fixes
 
         // the lot as the check compares it: native count, class census and worth without the random objects (Rand of them)
         // docs/370 §84: EA's load rule for one object (CloudedCore.HeldKind); the parent walk is bounded (slot chains are short)
-        static int CbHeldKind(GameObject g)
+        static int CbHeldKind(GameObject g) { return CbHeldKind(g, null); }
+        // tips: CbTipPlayers of the lot (null = no tip-jar rule, diag callers)
+        static int CbHeldKind(GameObject g, List<CloudedCore.TipPlayer> tips)
         {
             Inventory inv = g.ItemComp != null ? g.ItemComp.InventoryParent : null;
             bool carried = false;
             Sims3.Gameplay.Interfaces.IGameObject p = g.Parent;
             for (int i = 0; p != null && i < 8 && !carried; i++) { carried = p is Sim; GameObject pg = p as GameObject; p = pg != null ? pg.Parent : null; }
-            return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
+            return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried || CloudedCore.TipJarHeld(g.ObjectId.Value, tips));
+        }
+
+        // docs/370 §220.6 / docs/51 §840: the tip containers the lot's Sims play for: the private jar field of the current interaction's
+        // target (BandInstrument / DJTurntable.mTipJar, Violin.mTipsCase) or of the interaction itself (PerformerPerformForTips mTipJar /
+        // mBoomBox). Census accounting only, no Sim touched; Exempt = HouseholdExempt (household, selected, unknown scope).
+        static readonly string[] kCbTipFields = { "mTipJar", "mTipsCase", "mBoomBox" };
+        static readonly Dictionary<Type, List<System.Reflection.FieldInfo>> sCbTipFields = new Dictionary<Type, List<System.Reflection.FieldInfo>>();
+        static List<System.Reflection.FieldInfo> CbTipFieldsOf(Type t)
+        {
+            List<System.Reflection.FieldInfo> l;
+            if (sCbTipFields.TryGetValue(t, out l)) return l;
+            l = new List<System.Reflection.FieldInfo>();
+            for (Type b = t; b != null && b != typeof(object); b = b.BaseType)
+                foreach (string n in kCbTipFields)
+                {
+                    System.Reflection.FieldInfo f = b.GetField(n, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly);
+                    if (f != null) l.Add(f);
+                }
+            sCbTipFields[t] = l;
+            return l;
+        }
+        static List<CloudedCore.TipPlayer> CbTipPlayers(Lot lot)
+        {
+            List<CloudedCore.TipPlayer> r = new List<CloudedCore.TipPlayer>();
+            if (lot == null) return r;
+            foreach (Sim s in lot.GetObjects<Sim>())
+            {
+                try
+                {
+                    Sims3.Gameplay.Interactions.InteractionInstance ii = s != null ? s.CurrentInteraction : null;
+                    if (ii == null) continue;
+                    object[] hosts = { ii.Target, ii };
+                    foreach (object h in hosts)
+                    {
+                        if (h == null) continue;
+                        foreach (System.Reflection.FieldInfo f in CbTipFieldsOf(h.GetType()))
+                        {
+                            GameObject jar = f.GetValue(h) as GameObject;
+                            if (jar == null) continue;
+                            CloudedCore.TipPlayer tp = new CloudedCore.TipPlayer();
+                            tp.Jar = jar.ObjectId.Value; tp.OnLot = s.LotCurrent == lot; tp.Exempt = HouseholdExempt(s);
+                            r.Add(tp);
+                        }
+                    }
+                }
+                catch (Exception) { }   // a Sim mid-reset: its jar stays lot content (today's rule)
+            }
+            return r;
         }
 
         class CbLotState { public int Late; public CloudedCore.IdLedger N; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Raw, Foreign; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(); }
@@ -823,6 +873,7 @@ namespace Ts3Fixes
             }
             if (keep != null) s.Kept = new List<ObjectGuid>(keep);
             Dictionary<ulong, bool> queried = new Dictionary<ulong, bool>();   // §170 diag: every id the lot query lists (unlisted vector entries)
+            List<CloudedCore.TipPlayer> tips = CbTipPlayers(lot);   // §220.6 busker tip jars
             if (lot != null)
                 foreach (GameObject g in lot.GetObjects<GameObject>())
                 {
@@ -836,7 +887,7 @@ namespace Ts3Fixes
                     else if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; if (CbLateObj(g)) s.Late++; }
                     else
                     {
-                        int held = CbHeldKind(g);
+                        int held = CbHeldKind(g, tips);
                         if (held == CloudedCore.kHeldSim)   // §84: Sim content (EA's load: native keeps it, script never lists it)
                         {
                             s.SimHeld++; s.SimIds.Add(g.ObjectId.Value);
@@ -1758,9 +1809,10 @@ namespace Ts3Fixes
             ulong global = World.GlobalObjectManagerId.Value;
             int n = 0;
             List<string> parts = new List<string>();
+            List<CloudedCore.TipPlayer> tips = CbTipPlayers(lot);
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
-                if (g == null || g is Sim || g.Level != int.MaxValue || CbHeldKind(g) != CloudedCore.kLotContent) continue;
+                if (g == null || g is Sim || g.Level != int.MaxValue || CbHeldKind(g, tips) != CloudedCore.kLotContent) continue;
                 n++;
                 if (parts.Count >= 8) continue;
                 Inventory inv = g.ItemComp != null ? g.ItemComp.InventoryParent : null;
@@ -1801,8 +1853,14 @@ namespace Ts3Fixes
         // replacement (a kept spawn) sits in the same set's slot; one movieset-paired line each. Anything else still reads differs.
         static int CbPageInMovieSetPaired(ulong id, CbLotState st)
         {
-            Dictionary<ulong, ulong> par; List<ObjectGuid> keep; List<ulong> markIds; List<string> markLv;
-            if (!sCbMsPar.TryGetValue(id, out par) || !sCbKept.TryGetValue(id, out keep) || keep.Count == 0) return 0;
+            Dictionary<ulong, ulong> par = null; List<ObjectGuid> keep = null; List<ulong> markIds; List<string> markLv;
+            if (!sCbMsPar.TryGetValue(id, out par) || !sCbKept.TryGetValue(id, out keep) || keep.Count == 0)
+            {   // 1212 diag (1208z-fixes: Plumbob Pictures piece missing, no movieset-paired line): which input was absent
+                List<string> mc;
+                if (par != null || (sCbMarkClasses.TryGetValue(id, out mc) && mc != null && mc.Contains(CloudedCore.kMovieSetPiece)))
+                    CbDiag("cloudedborn: movieset-unpaired lot=0x" + id.ToString("X16") + " marked-pieces=" + (par == null ? -1 : par.Count) + " kept=" + (keep == null ? -1 : keep.Count));
+                return 0;
+            }
             sCbMarkIds.TryGetValue(id, out markIds); sCbMarkLv.TryGetValue(id, out markLv);
             ulong[] mI = new ulong[par.Count], mP = new ulong[par.Count]; bool[] mG = new bool[par.Count];
             int i = 0;
@@ -1841,6 +1899,13 @@ namespace Ts3Fixes
                 CbDiag(CloudedCore.MovieSetPairLine(id, mI[i], kI[pair[i]], mP[i]));
             }
             if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);
+            else
+            {   // 1212 diag: per marked piece gone/alive and on/off the lot, per kept row its class, set and slot
+                string d = "";
+                for (i = 0; i < mI.Length; i++) d += " m=0x" + mI[i].ToString("X") + (mG[i] ? ":gone" : ":alive") + (now.ContainsKey(mI[i]) ? ":on" : ":off") + ":set=0x" + mP[i].ToString("X");
+                for (int j = 0; j < n; j++) d += " k=0x" + kI[j].ToString("X") + ":" + (kC[j] == null ? "dead" : kC[j] == CloudedCore.kMovieSetPiece ? "piece" : "other") + ":set=0x" + kP[j].ToString("X") + (kS[j] ? ":slot" : ":noslot") + (now.ContainsKey(kI[j]) ? ":on" : ":off");
+                CbDiag("cloudedborn: movieset-unpaired lot=0x" + id.ToString("X16") + d);
+            }
             return added;
         }
 

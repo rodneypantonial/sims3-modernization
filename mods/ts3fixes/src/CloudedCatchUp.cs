@@ -132,7 +132,7 @@ namespace Ts3Fixes
             try { r = CxRun(lot, id, t0, path, late, out j); }
             catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; CxUnpark(j); }
             if (r == null) { j.Then = then; sCxJobs.Add(j); PatchCounters()[6477]++; return "pending"; }
-            CbDiag("clouded-catchup: lot=0x" + id.ToString("X16") + " " + r + (path != null ? " path=" + path : ""));
+            CbDiag("clouded-catchup: lot=0x" + id.ToString("X16") + " " + r + (path != null ? " path=" + path : "") + CxPickTag(id));
             return r;
         }
 
@@ -396,7 +396,7 @@ namespace Ts3Fixes
 
         static void CxDone(CxJob j, string r, string why)
         {
-            CbDiag("clouded-catchup: lot=0x" + j.Id.ToString("X16") + " " + r + (j.Path != null ? " path=" + j.Path : "") + (why != null ? " ended=" + why : ""));
+            CbDiag("clouded-catchup: lot=0x" + j.Id.ToString("X16") + " " + r + (j.Path != null ? " path=" + j.Path : "") + (why != null ? " ended=" + why : "") + CxPickTag(j.Id));
             if (r.StartsWith("FAIL ") && j.Late != null) { try { j.Late(); } catch (Exception) { } }
             CxThenRun(j);   // §54.10 ordering: the waiting page-in steps, after the failure verdict
         }
@@ -526,8 +526,22 @@ namespace Ts3Fixes
 
         // harness (queue clouded-catchup-1205): pick a born-candidate lot with plants in the mark game, log its state there (vanilla
         // control: the lot loaded since the new game) and after its page-in in the born game; the two state lines are compared.
+        // docs/370 §220.6: the harness pick's catch-up line ends with " pick=1" (a forbid regex names the picked lot only)
+        static string CxPickTag(ulong id) { return sCxPick != 0 && id == sCxPick ? " pick=1" : ""; }
+
+        // docs/370 §220.6: an EA spawner on the lot (InsectSpawner / RockGemMetalSpawner / SeedSpawnerRarity) can roll a Spirit onto
+        // it (SpiritMaker.MakeSpiritFromSpawner), and the Spirit's clouded-create pages the lot in before the repro's own page-in
+        static bool CxSpiritSpawner(Lot l)
+        {
+            return l.GetObjects<Sims3.Gameplay.Objects.Spawners.InsectSpawner>().Length > 0 || l.GetObjects<Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner>().Length > 0
+                || l.GetObjects<Sims3.Gameplay.Objects.Gardening.SeedSpawnerRarity>().Length > 0;
+        }
+
         static string CxCheck(string op)
         {
+            // catchuppick-nospawner[:item]: the same pick, skipping lots a spawner Spirit can page in early (season-settings r3)
+            bool noSpawner = op.StartsWith("catchuppick-nospawner");
+            if (noSpawner) op = "catchuppick" + op.Substring("catchuppick-nospawner".Length);
             if (op == "catchuppick" || op.StartsWith("catchuppick:"))
             {
                 string item = op.Length > 12 ? op.Substring(12) : null;   // docs/370 §54.6: a lot holding that item's alarm
@@ -539,7 +553,7 @@ namespace Ts3Fixes
                     Lot l = LotManager.GetLot(id);
                     // an untagged venue is must-load at world load (docs/376): its page-in never waits, so the lot is never clouded in game 2
                     if (l != null && l.Household == null && !(l.LotType != LotType.Residential && l.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined)
-                        && (item == null ? l.GetObjects<Plant>().Length > 0 : CxItemAlarms(l, item) > 0) && !CxRefused(l)) { sCxPick = id; break; }
+                        && (item == null ? l.GetObjects<Plant>().Length > 0 : CxItemAlarms(l, item) > 0) && !CxRefused(l) && !(noSpawner && CxSpiritSpawner(l))) { sCxPick = id; break; }
                 }
                 string r = "clouded-catchup: pick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " marked=" + ids.Count;
                 DiagLine(r);

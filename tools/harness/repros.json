@@ -183995,7 +183995,7 @@
           ]
         },
         "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -184454,7 +184454,7 @@
           ]
         },
         "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -184913,7 +184913,7 @@
           ]
         },
         "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -185404,7 +185404,7 @@
           ]
         },
         "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -185936,7 +185936,7 @@
           ]
         },
         "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -186468,7 +186468,7 @@
           ]
         },
         "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -281935,11 +281935,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "catchuppick"
+            "catchuppick-nospawner"
           ]
         },
         "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
-        "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot holding a fishingspot alarm"
+        "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot with plants and no Spirit spawner (docs/370 §220.6: a spawner Spirit paged the r3 pick in before step 36)"
       },
       {
         "cmd": "test_env",
@@ -292248,9 +292248,72 @@
         "note": "DailyUpdate runs EA body for the owned resort"
       },
       {
+        "cmd": "save_game",
+        "args": {
+          "name": "ResortOwn-ip"
+        },
+        "waitS": 10,
+        "note": "1212 (hollow fix): save the owned resort (harness test save) so the reload reads the born list"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "ResortOwn-ip.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "reload: clouded: born list lots>0, the owned resort stays kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-own"
+          ]
+        },
+        "mustMatch": "^cloudedresort: own lot=0x[0-9A-F]{16} fact=keep skip=False ",
+        "note": "owned resort still kept after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuenpc"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "cloudedborn: venuevisit who=npc lot=0x[0-9A-F]{16} queued=True",
+        "note": "an NPC visit pages a born venue in (pagein-native + pagein census=equal lines the queue requires)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 45,
+        "note": "page-in checks run"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
-        "note": "quit without saving (the purchase is test-only)"
+        "note": "quit (the save is a harness test save)"
       }
     ]
   },
@@ -292500,7 +292563,7 @@
           ]
         },
         "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -293401,7 +293464,8 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "RecloudKeep-sv.sims3"
+          "file": "RecloudKeep-sv.sims3",
+          "reload": true
         },
         "waitS": 10,
         "until": {
@@ -293617,7 +293681,8 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "RecloudKeep-tb.sims3"
+          "file": "RecloudKeep-tb.sims3",
+          "reload": true
         },
         "waitS": 10,
         "until": {
@@ -293823,7 +293888,8 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "RecloudKeep-ip.sims3"
+          "file": "RecloudKeep-ip.sims3",
+          "reload": true
         },
         "waitS": 10,
         "until": {
@@ -294283,8 +294349,8 @@
     "bug": "docs/924 / docs/414: the WeatherStone lot clouds as a keep row; the stone stays live in place so EA never spawns a second stone",
     "fix": "ts3fixes CloudedBorn.cs CbKeepKind \"weather stone\", CloudedCore KeepStone / StoneCalm / StoneKeptLift, CloudedWeatherStone.cs (sidecar, settle), native played.cpp op 6",
     "save": "menu",
-    "note": "Realistic (natural save with a stone), all in the home world (Sunset Valley, Seasons: the stone lives there; China is a travel world with no stone). Born mark logs keepkind kind=weather stone for the stone lot (queue logRequire); findclass WeatherStone n=1 after the fill and after save + reload (same id: the stonepin bound line must not appear after reload, logForbid in the queue). No re-cloud step: the stone lot re-cloud is refused by design (gap K3, docs/414 §3.5). Supersedes stone-pin (docs/370 §215.1). NOT RUN.",
-    "expect": "keepkind: lot=.. kind=..weather stone; findclass WeatherStone n=1 after fill and after save + reload; roundtrip differs 0",
+    "note": "Realistic (natural save with a stone), all in the home world (Sunset Valley, Seasons: the stone lives there; China is a travel world with no stone). No keepkind line (1212: unreachable on both paths, new game marks before the stone spawns, save load has no keep rows); findclass WeatherStone n=1 after the fill and after save + reload (same id: the stonepin bound line must not appear after reload, logForbid in the queue). No re-cloud step: the stone lot re-cloud is refused by design (gap K3, docs/414 §3.5). Supersedes stone-pin (docs/370 §215.1). NOT RUN.",
+    "expect": "stonepin src line; findclass WeatherStone n=1 after fill and after save + reload; roundtrip differs 0",
     "steps": [
       {
         "cmd": "game_state",

@@ -1,4 +1,5 @@
 {
+  "gateBranch": "bugfix/clouded-1208z-regex-1212",
   "name": "clouded-1208z-harness-rerun1-1212",
   "note": "Rerun of modguard-g-sv-1210 (queue pinned Central Park; repro recloud-kind:venue picks the first venue) and sm-bp-saveload (vacate_home regex key order), bugfix/clouded-1208z-harness-1212. sm-bp-saveload can still fail on household deferred 0 of 0 (hollow) or the reload-after-re-cloud load failure (our bug).",
   "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
@@ -1760,6 +1761,15 @@
       "noMatch": [
         "ts3fixes: tuned: cloudedmodguard on: UnParent patched"
       ]
+    },
+    "^diag: world load #1, .* ts3native 0\\.36\\.344-cc1208zf": {
+      "match": [
+        "diag: world load #1, uptime 4 min, ts3native 0.36.344-cc1208zf, mods 59 packages (14 script) 5869 MB"
+      ],
+      "noMatch": [
+        "diag: world load #1, uptime 4 min, ts3native 0.36.338-cc1208x, mods 59 packages (14 script) 5869 MB",
+        "diag: world load #2, uptime 4 min, ts3native 0.36.344-cc1208zf, mods 59 packages (14 script) 5869 MB"
+      ]
     }
   },
   "jobs": [
@@ -1768,7 +1778,7 @@
       "note": "docs/402 G1 + G2 correctness, NOT RUN (2026-12-10), build ts3fixes.package.mod-guard-1210-g (= mod-guard-1210 + kCloudedModGuardG1 + kCloudedModGuardG2 ON): Sunset Valley Central Park frozen re-cloud with G1 + G2 patched: everything the S4 job checks still holds.",
       "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
       "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1911,7 +1921,7 @@
       "note": "save matrix: clouded save/load round trip, far off (RC defaults), household untouched (saveload-hh) [clouded-cost-1208y] [clouded-saveload-source-1209] Bridgeport copy of sv-saveload (docs/370 §10.3): new game -> census + save -> save load deferred -> pageone equal -> save (all page in) -> round trip equal -> reload -> live -> save.",
       "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
       "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2007,7 +2017,7 @@
       "note": "docs/370 §220.3a repro, part 1: the careers-settle-bp steps twice, rewind off. Expected PASS.",
       "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
       "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2044,7 +2054,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.344-cc1208zf": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "clouded: born stays-in lots=[1-9]": 1,
@@ -2106,7 +2116,7 @@
       "note": "docs/370 §220.3a repro, part 2: same steps, rewind auto, next job same key. Before the queue.ts fix: snapshot held across the main_menu reload, LoadWorld fails. Now: log line \"not grouped\", runs fresh, PASS. rewindAt S1: the snapshot sits at the first Play, the reload comes after it.",
       "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
       "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2143,7 +2153,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.344-cc1208zf": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "clouded: born stays-in lots=[1-9]": 1,
@@ -2205,7 +2215,7 @@
       "note": "docs/370 §220.3a repro, part 2b: pair of bp-x2-held-a (a group needs two members). rewindAt S1: the snapshot sits at the first Play, the reload comes after it.",
       "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
       "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2242,7 +2252,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.344-cc1208zf": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "clouded: born stays-in lots=[1-9]": 1,

@@ -2154,6 +2154,18 @@ namespace Ts3Fixes
             return inInventory ? kHeldLot : kLotContent;
         }
 
+        // docs/370 §220.6 / docs/51 §840: a busker's tip container (BandInstrument.TipJar, Violin.CaseTipJar, PerformanceTips, DJ jar)
+        // is created at the performance start and destroyed in the interaction's Cleanup, so a reload never has it. It counts as
+        // Sim-held only while a Sim on the lot plays the instrument (or runs the interaction) whose private jar field points to it;
+        // a jar whose Sim left stays lot content, and a household / selected / unknown-scope Sim's jar (Exempt) keeps today's rule.
+        public struct TipPlayer { public bool OnLot, Exempt; public ulong Jar; }
+        public static bool TipJarHeld(ulong jar, List<TipPlayer> players)
+        {
+            if (jar == 0 || players == null) return false;
+            foreach (TipPlayer p in players) if (p.OnLot && !p.Exempt && p.Jar == jar) return true;
+            return false;
+        }
+
         // docs/370 §85: an inventory-held object is in the lot's own vector (counted by the native count) unless its object manager is
         // the global one (0 reads as global, EA's GameObject.ObjectGroupId)
         public static bool HeldInVector(ulong manager, ulong global) { return manager != 0 && manager != global; }

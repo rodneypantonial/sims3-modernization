@@ -68,10 +68,11 @@ namespace Ts3Fixes
         {
             Dictionary<ulong, CwtObj> d = new Dictionary<ulong, CwtObj>();
             List<ObjectGuid> keep; sCbKept.TryGetValue(id, out keep);
+            List<CloudedCore.TipPlayer> tips = CbTipPlayers(lot);   // §220.6: same tip-jar rule as CbState
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
                 // the objects CbState puts into the class census, nothing else
-                if (g == null || g is Sim || g is PlumbBob || (keep != null && keep.Contains(g.ObjectId)) || CbRandomObj(g) || CbHeldKind(g) == CloudedCore.kHeldSim || spawned.ContainsKey(g.ObjectId.Value)) continue;   // §104 R2: spawn-set objects are out at the mark too
+                if (g == null || g is Sim || g is PlumbBob || (keep != null && keep.Contains(g.ObjectId)) || CbRandomObj(g) || CbHeldKind(g, tips) == CloudedCore.kHeldSim || spawned.ContainsKey(g.ObjectId.Value)) continue;   // §104 R2: spawn-set objects are out at the mark too
                 CwtObj o = new CwtObj(); o.Cls = g.GetType().FullName; o.Lv = o.Cls + "@L" + g.Level;
                 d[g.ObjectId.Value] = o;
             }

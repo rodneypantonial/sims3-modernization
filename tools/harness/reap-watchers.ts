@@ -10,6 +10,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { winProcRows } from './track.ts';
 import { killTree as killWholeTree } from '../proctree.ts';
 import { dropStaleJob, QUEUE_DIR } from './hold.ts';
 import { winProcRows } from './track.ts';
