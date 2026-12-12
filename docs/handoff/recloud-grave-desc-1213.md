@@ -80,5 +80,6 @@ It pins the 1212c EA native, ini and agent with fixes from 1212d source: repin a
 - ts3fixes builds for Steam 1.67 and EA 1.69: rc 0. Queue dry-run: rc 0.
 
 ## Left
-- Read the result of the full `node tools/selftest-all.ts` (started at dc0a472e4, before the pause); run it again if it did not finish.
+- Full `node tools/selftest-all.ts`: stopped before its end (usage pause). Until then 554 PASS, 2 FAIL, both on the known list:
+  `offload-override-scan.ts`, `interaction-sweep-report.ts`. Run it again to the end.
 - Repin the queue to the EA 1212d set, then run it.
