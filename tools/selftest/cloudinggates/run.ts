@@ -428,7 +428,7 @@ const MUTS: [string, string, string, string, string][] = [
 ];
 let killed = 0;
 MUTS.forEach(([area, file, name, a0, b0], i) => {
-  const text = readFileSync(join(SRC, file), 'latin1');
+  const text = readFileSync(join(SRC, file), 'latin1').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
   const eol = (t: string) => text.includes('\r\n') ? t : t.replace(/\r\n/g, '\n');   // anchors are written CRLF (Windows checkout); LF trees too
   const a = eol(a0), b = eol(b0);
   if (text.split(a).length !== 2) { fail(`mutation anchor not unique or missing: ${area} ${name}`); return; }

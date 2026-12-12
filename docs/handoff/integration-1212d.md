@@ -1,3 +1,21 @@
+# Handoff: merge/integration-1212d (2026-12-13, stage A, fourth agent)
+
+- **Selftest fault fixed**: 11 default-off switches of this set were in neither list of tools/harness/sets/proven-fixes.txt; they are in the excluded block now (not yet proven in game).
+- **Two stale mutation anchors fixed** (runners only, no game code): farsimshells followed `int x = FarSimShadowCore.Excl(...)`; cloudinggates ignores the `// mutant:` lines, which repeat its anchors since a333be7a4. Killed 216/216 + 41/41 and 159/159 + 20/20.
+- **Liveness coverage after the move to drafts** (release 2026-12-19, only the visible world is judged):
+
+  | Moved job | Its question | Where it is answered |
+  |---|---|---|
+  | liveness-release-gate-1212, all 12 jobs | town totals, vanilla against ours | replaced by liveness-visible-1212: lvv-bp-van / lvv-bp-main, lvv-sv-van / lvv-sv-main (vanilla arm = no ts3native, no ts3fixes) |
+  | lvv-bp-hk, lvv-sv-hk | is the world fuller with homes kept | back in liveness-visible-1212-more, package -homeskeep (differs from main also in RecloudHomes off and RefuseShort on) |
+  | lvv-bp-fo, lvv-sv-fo | what far-Sim brings | **no live queue**: needs a package as -main without the far-Sim switches |
+  | lvv-bp-sw, lvv-sv-sw | our other switches without clouding and far-Sim | **no live queue**: needs a package with kCloudedBorn off |
+
+- **Open release items**: (1) liveness-visible-1212 has not run; the proof is `liveness-ratio.ts` PASS for Bridgeport and Sunset Valley, not the job PASS.
+  (2) fo and sw only find the cause after a FAIL or CHECK; build their two packages then. They prove nothing for the release by themselves.
+- `cloudedrecloudauto` exemption: hides nothing untested. integration-1212d-recloud-auto judges it (sv-rcauto-visits and -homes on, -visits-ctl off), plus tools/selftest/recloudtrigger. Not run in the game yet on this set.
+- Selftest, gate and mutant results are in the gate stamp (refs/notes/gates), not here: no commit may follow them.
+
 # Handoff: merge/integration-1212d (2026-12-13, stage A, third agent)
 
 - **Set**: name unchanged, native is now **0.36.353-int1212d** (asi and ini rebuilt and registered again; the 0.36.351 files were never run and are
