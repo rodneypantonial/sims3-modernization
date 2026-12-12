@@ -426,6 +426,8 @@ export function check(switches: string[], repros: any[], fr: any, queues: unknow
   for (const m of [coveredByFeatures(fr), q.cov]) for (const [k, v] of m) cov.set(k, [...(cov.get(k) ?? []), ...v]);
   const errs: string[] = [];
   for (const n of switches) {
+    // mutant: ["covered but exempt passes", "if (cov.has(n) && exempt[n])", "if (false)"]
+    // mutant: ["uncovered switch passes", "if (!cov.has(n) && !exempt[n])", "if (false)"]
     if (!cov.has(n) && !exempt[n]) errs.push(`${n}: no repro turns it on and no exemption`);
     if (cov.has(n) && exempt[n]) errs.push(`${n}: exempt but covered by ${cov.get(n)!.join(', ')}: drop the exemption`);
   }

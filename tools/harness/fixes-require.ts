@@ -133,6 +133,11 @@ export async function nativeWindowStep(s: { cmd: string; args?: any }, native: (
 // such line yet); beat: first wait up to untilS s for a NEW log line matching it, written right before the value's line, so a
 // once-a-minute counter line is read after the window and not before it. agent {cmd, args} + path: a number from an agent answer.
 // value_check: value - mark must meet atLeast / atMost; polled every 1 s up to untilS s. A never-fired case says "hollow": "<text>".
+// mutant: ["upper bound ignored", "&& v - m <= (a.atMost ?? Infinity)", ""]
+// mutant: ["lower bound ignored", "v - m >= (a.atLeast ?? -Infinity) &&", ""]
+// mutant: ["beat not waited for", "if (a.beat) {", "if (false) {"]
+// mutant: ["first log line read, not the last", "'gm'))].at(-1)", "'gm'))].at(0)"]
+// mutant: ["check without a mark passes", "s.cmd === 'value_check' && !marks.has(name)", "false"]
 export async function valueWindowStep(s: { cmd: string; args?: any; hollow?: string }, io: { log: () => string; ag: (cmd: string, args?: any) => Promise<any> },
   marks: Map<string, number>, pollMs = 1000): Promise<{ ok: boolean; result?: unknown; error?: string }> {
   const a = s.args ?? {}, name = String(a.name ?? ''), t0 = Date.now(), until = Number(a.untilS ?? 0) * 1000;
