@@ -134,7 +134,7 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
       && b.includes('int[] pair = CloudedCore.MovieSetPair(mI, mP, mG, now, kI, kC, kP, kS);') && b.includes('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);');
   };
   if (!msOk(born)) { console.log('FAIL §220.4: MovieSet pairing not wired'); process.exit(1); }
-  const msMut = [born.replace(' CbMovieSetMark(lot.LotId, st.Ids, st.Classes);', ''), born.replace('            CbPageInMovieSetPaired(id, st);', ''), born.replace('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);', '')];
+  const msMut = [born.replace(' CbMovieSetMark(lot.LotId, st.Ids, st.Classes);', ''), born.replace('            int paired = CbPageInMovieSetPaired(id, st);', ''), born.replace('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);', '')];
   if (msMut.some(msOk)) { console.log('FAIL §220.4 wiring mutant survived'); process.exit(1); }
   console.log('§220.4 MovieSet pairing wired, ' + msMut.length + ' mutants killed');
 }
