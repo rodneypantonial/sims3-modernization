@@ -45,3 +45,32 @@ Hold at a job boundary (`hold.ts on`, `hold.ts wait-job-end`), merge this branch
 It reaches master with the merge of merge/integration-1212. Before 2026-12-15 12:00 PHT.
 Proof job first: `clouded-rabbithole-1211 --only sv-rh-on` (~45 min): menu, born fill, job, pending, rhplayer / rhnpc and rhwork guards. It has no save wait:
 add one desimsave-fix-1211 job with a save. No `no progress` or `sameMaxS` FAIL may appear in a wait that would have been met.
+
+## Review round 2 (2026-12-12 ~17:00 PHT), supersedes the rows above where they differ
+Not ready to apply: no valid mutant run, no after-audit of all 30 queues, no dry runs on this head.
+
+- Found and fixed: the 54 `native_log` guards matched `^ts3fixes: recloud ` and so missed every `recloud: ...` line (slicing, frozen F steps). They now
+  match `^ts3fixes: recloud`. A sliced drop logs nothing between its first and last slice (RcSliceTick, from code); jobs of 133 and 147 s were met on a
+  726-object lot (1207r2 builds), so 75 s could fail a good wait under the 120-180 s caps. The limit is now cap - 5 s, at most 150 s; born fill stays 100 s.
+- Restart of the `sameMaxS` clock: cannot pass `maxS` (its clock t0 is separate and checked each poll, repro.ts and untilMet); stallGuard still runs in repro.ts.
+  All 131 older users poll CloudedBornLeft (limits 660, 300, 120). [verified in code]
+- rhwork: the sample count rises on every poll (CloudedRabbitHoleLive.cs:553), so 120 s is generous, but the guard hardly ever fires. Sim-time waits: a pause
+  over 120 s fails them. Limits still to prove live: sim-time events except portal, the two liveness waits, the re-cloud limits above.
+- Merge of 694d32ec7: resolved on `bugfix/wait-progress-merge-wip-1212` (6aab2f8c7), kept off this branch. It brings the whole pipeline-guards batch, and
+  `builds.ts --self-check` is red there: 822 set builds since 2026-11-28 have no lineage (367 derivable, 455 not). Run the mutants from that branch
+  after merging this one into it, or wait until integration takes master.
+- Liveness (open point 4) confirmed: `untilMet` calls condMet without `delta`; the Baseline-BP logs seen show minutes_total ~20350-20870, so `atLeast 2880` is met on
+  the first poll. Only world-liveness-bp and world-liveness-party-bp use delta. The run goes on to its profile cap (12 or 45 min), so data is still logged, but
+  nothing proves 2 sim days. No liveness run was found: no livecensus hour/end line in probe-out/queue, docs/1002 says NOT run.
+- bugfix/lenovo-merge-mutants-1212: real conflicts in repro.ts and repros.json among ~40 files (it carries the Lenovo EA merge). repro-loop.ts merges
+  by itself. Merge it after this branch: repros.json by id, repro.ts keep both sides.
+
+### Refusals from 2026-12-15 12:00 PHT, besides rule 22 (audit-start-1212b.txt, integration branch, 30 of 30 queues rc 0, no V line for them today)
+| Rule | Queues | Right? | Fix, estimate |
+|---|---|---|---|
+| clouded-group | 15 | right | snapshot-worlds.ts per queue, dry-run: ~45 min |
+| rewind | 11 | right for correctness queues; timing queues not checked one by one | `"rewind": "auto"` or false with a reason: ~20 min |
+| lane-gate | 7 (28 lines) | right: the 1212b set is registered on the integration branch only | gateBranch plus a gate stamp, or merge to master: ~10 min edits, gate run apart |
+| smoke-stop | 1, direct-sim-save-1211 | right | `"stopQueueOnFail": true` on bp-dsave-smoke: ~2 min |
+| superseded | 1, clouded-hbsail-live-1211 | looks like a rule bug [inferred]: integration-1212b-on is a variant of the same set | let the rule skip variants of the set: ~15 min |
+wait-progress: 84 lines in 28 queues there. After: only clouded-rabbithole-1211 was audited on this head (0 wait-progress; rewind and clouded-group remain).

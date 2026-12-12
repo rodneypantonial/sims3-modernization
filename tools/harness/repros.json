@@ -180786,9 +180786,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "re-cloud target A 0x6C1100337D1DB570: a vacant lot the play flow paged in (rc=0 random=0 census=equal in clouded-createdetect / clouded-integ-1205b logs), away from the first family's home; an answer that refuses names why (collect-all)"
@@ -180857,9 +180857,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "re-cloud A again: unchanged since its baseline, so a born row (same=1) that the save keeps clouded"
@@ -180893,9 +180893,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "re-cloud target B 0xF5900033F6B258B0 (second vacant lot; one born row at the save is enough)"
@@ -191994,9 +191994,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
@@ -225673,9 +225673,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -225811,7 +225811,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -226159,9 +226159,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -226297,7 +226297,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -226644,9 +226644,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -226782,7 +226782,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -227129,9 +227129,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -227267,7 +227267,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -227614,9 +227614,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -227752,7 +227752,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -229034,9 +229034,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -229172,7 +229172,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -233292,9 +233292,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -233430,7 +233430,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -235444,9 +235444,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -235628,7 +235628,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -236098,9 +236098,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -236271,7 +236271,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -236742,9 +236742,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -236917,7 +236917,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -237462,9 +237462,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -237679,7 +237679,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
             "maxS": 100
           }
@@ -255504,9 +255504,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "a clouded lot mid sliced page-in: held until Loaded, then placed"
@@ -255540,9 +255540,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "a lot mid page-out (recloud-npc drop): held until Clouded, then refused (far off)"
@@ -255958,9 +255958,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "mid page-out: held until Clouded, then the clouded rule (far take)"
@@ -262791,9 +262791,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         }
       },
@@ -263223,9 +263223,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         }
       },
@@ -269533,9 +269533,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 145
           }
         },
         "note": "docs/370 §78.2: a docked unit whose houseboat lot has an NPC household (its Sims de-instantiated or walked off first, desim in flight retried): houseboat lot out, then port lot (hull + gangway), unit word on both page rows; household / unknown scope refuse"
@@ -269628,9 +269628,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 145
           }
         },
         "note": "out again, so the save pages the unit in (save page-in)"
@@ -270010,9 +270010,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 150
           }
         },
         "note": "cycle 1/3: re-cloud of the first community venue (no rabbit hole) RecloudDecide accepts, festival lots skipped (sliced drop), answered after the last slice. Was Central Park 0x7D6F001A00D62480: on new-game Sunday 08:00 its Seasons festival is due (special due kind=festival), so roles / festival window / the household walk reaching the lot refuse it for good (frozen-pageout-sv-1210, 180 s of refusals)"
@@ -271603,9 +271603,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 150
           }
         },
         "note": "arm 1: move in F cancels the freeze, the lot stays live (a drop that already started flushes: the log tells the phase)"
@@ -271643,9 +271643,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 150
           }
         },
         "note": "arm 2: move before the first drop slice: the drop finishes now, the lot pages in, the move lands on the live lot"
@@ -271724,9 +271724,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 150
           }
         },
         "note": "arm 3: destroy in F cancels the freeze"
@@ -271764,9 +271764,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 150
           }
         },
         "note": "arm 4: destroy before the first drop slice: vanilla destroy + tombstone, end check forgives it"
@@ -278090,9 +278090,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         }
       },
@@ -278484,9 +278484,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         }
       },
@@ -282693,9 +282693,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -290956,9 +290956,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
@@ -293072,9 +293072,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 85
           }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
@@ -300978,9 +300978,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "the page-out finished (slices): log lines recloud rh-keep and recloud out"
@@ -301413,9 +301413,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         }
       },
@@ -301643,9 +301643,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         }
       },
@@ -302995,9 +302995,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 145
           }
         },
         "note": "docs/370 §78.2: a docked unit whose houseboat lot has an NPC household (its Sims de-instantiated or walked off first, desim in flight retried): houseboat lot out, then port lot (hull + gangway), unit word on both page rows; household / unknown scope refuse"
@@ -303091,9 +303091,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 145
           }
         },
         "note": "out again, so the save pages the unit in (save page-in)"
@@ -313618,9 +313618,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
@@ -313686,9 +313686,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
@@ -313743,9 +313743,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
@@ -314285,9 +314285,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
@@ -314353,9 +314353,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
@@ -314410,9 +314410,9 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud "
+              "match": "^ts3fixes: recloud"
             },
-            "maxS": 75
+            "maxS": 115
           }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
