@@ -228,6 +228,22 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kTieCarried, UnloadDesimCore.KeptWhy(false, true, true, 5), "kept: carried"); Eq(5, UnloadDesimCore.KeptWhy(false, true, false, 5), "kept: the tie"); Eq(0, UnloadDesimCore.KeptWhy(false, true, false, 0), "kept: older odd Sim");
         Eq("unknown", UnloadDesimCore.TieName(UnloadDesimCore.kTieUnknown), "tie names line up");
 
+        // F5: the reserved vehicle leaves a faded Sim only when EA's dispose would park or sell it
+        Eq(true, UnloadDesimCore.CarOff(true, true), "car: resident with a reserved car"); Eq(false, UnloadDesimCore.CarOff(false, true), "car: none reserved");
+        Eq(false, UnloadDesimCore.CarOff(true, false), "car: no home, EA destroys it and pays nobody");
+
+        // F9: a claim whose description the player plays now (active, fading, doomed, hasSim, skip, held)
+        Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(false, true, false, true, false, false), "switch: an NPC's fade runs on");
+        Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(false, false, false, false, false, false), "switch: an NPC with no Sim is the return's");
+        Eq(UnloadDesimCore.kHhEnd, UnloadDesimCore.HouseholdClaim(true, true, false, true, false, false), "switch: the fade of a household Sim ends");
+        Eq(UnloadDesimCore.kHhEnd, UnloadDesimCore.HouseholdClaim(true, true, false, true, true, true), "switch: ends in Edit Town too, whatever the Sim");
+        Eq(UnloadDesimCore.kHhWait, UnloadDesimCore.HouseholdClaim(true, true, true, true, false, false), "switch: destroyed, not disposed: waits");
+        Eq(UnloadDesimCore.kHhWait, UnloadDesimCore.HouseholdClaim(true, false, true, true, false, false), "switch: doomed Sim of another path: waits");
+        Eq(UnloadDesimCore.kHhMake, UnloadDesimCore.HouseholdClaim(true, false, false, false, false, false), "switch: no Sim: made at home");
+        Eq(UnloadDesimCore.kHhWait, UnloadDesimCore.HouseholdClaim(true, false, false, false, false, true), "switch: no make in Edit Town / within the second");
+        Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, false, true, false), "switch: away, dead, no home: EA's");
+        Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, true, false, false), "switch: has a Sim that does not fade");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

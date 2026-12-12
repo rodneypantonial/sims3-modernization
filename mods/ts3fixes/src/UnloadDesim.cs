@@ -187,11 +187,48 @@ namespace Ts3Fixes
                 SimDescription d = s.SimDescription;
                 DsNote(s);
                 int st = UdKeepState(s);
+                UdCarOff(s);
                 sUdFades++; string kind = d == null ? "?" : d.Species + "/" + d.Age; int kn; sUdKinds.TryGetValue(kind, out kn); sUdKinds[kind] = kn + 1;
                 UdLog("clouded-desim: fade sim=" + s.FullName + " kind=" + kind + " stash=" + st);
                 s.SetObjectToReset();   // EA DaycareSituation.ForceRemovePerson: reset, then fade-and-destroy
                 s.FadeOut(false, true);
                 if (d != null && sUdGone.Count < 64) sUdGone.Add(d);
+            }
+            catch (Exception) { }
+        }
+
+        // F5 (docs/handoff/far-household-1212.md): EA's Sim.Dispose hands the Sim's reserved vehicle to OnReservingSimDisposed. For a Sim
+        // with a home, an owned car is parked there or, with no free space (a home that is out has none), sold: SellBase pays the ACTIVE
+        // household and destroys the car [verified, EA 1.69 and Steam 1.67 IL: Sim.Dispose, CarOwnable.OnReservingSimDisposed,
+        // GameObject.SellBase]. The far take's rule (FarTake.cs, Ft4Demote): the reservation leaves the Sim before the fade and goes to the
+        // Sim the description gets next (PosHook). A Sim with no home: EA destroys the car with it and pays nobody, so that stays EA's.
+        // Never a household, selected or unknown-scope Sim: UdFade refuses those before this.
+        static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar = new Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle>();
+        static int sUdCarsOff, sUdCarsBack;
+        static void UdCarOff(Sim s)
+        {
+            try
+            {
+                Sims3.Gameplay.Objects.Vehicles.Vehicle car = s.GetReservedVehicle();
+                if (!UnloadDesimCore.CarOff(car != null, s.LotHome != null)) return;
+                sUdCar[s.SimDescription.SimDescriptionId] = car;
+                s.SetReservedVehicle(null);
+                sUdCarsOff++;
+                UdLog("clouded-desim: car-off sim=" + s.FullName + " car=" + car.GetType().Name);
+            }
+            catch (Exception) { }
+        }
+        static void UdCarBack(SimDescription d, Sim s)
+        {
+            Sims3.Gameplay.Objects.Vehicles.Vehicle car;
+            if (!sUdCar.TryGetValue(d.SimDescriptionId, out car)) return;
+            sUdCar.Remove(d.SimDescriptionId);
+            try
+            {
+                if (!FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) return;
+                s.SetReservedVehicle(car);
+                sUdCarsBack++;
+                UdLog("clouded-desim: car-back sim=" + d.FullName);
             }
             catch (Exception) { }
         }
@@ -210,7 +247,7 @@ namespace Ts3Fixes
         {
             string k = "";
             foreach (KeyValuePair<string, int> e in sUdKinds) k += (k.Length > 0 ? "," : "") + e.Key + ":" + e.Value;
-            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-") + " tied-lots=" + UdTieState();
+            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-") + " tied-lots=" + UdTieState() + " cars-off=" + sUdCarsOff + " cars-back=" + sUdCarsBack;   // appended: older regexes still match
             CbDiag(r);
             return r;
         }
@@ -471,6 +508,7 @@ namespace Ts3Fixes
             }
             else if (sUdRsLater.Count > 0 && !sUdRsPending && GameStates.IsLiveState)
                 try { UdReinstateLaterTick(); } catch (Exception x) { sUdRsLater.Clear(); UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }
+            try { DsHouseholdTick(); } catch (Exception x) { UdLog("desimsave: switched-to tick threw " + x.GetType().Name); }   // F9, before UhTick: a take sees the new Sim
             UhTick();   // docs/385 far takes in flight
             try { DvTick(); } catch (Exception x) { UdLog("directsave: tick threw " + x.GetType().Name); }
             DsResumeTick();   // after a game save: the far takes resume (DesimSave.cs)
@@ -503,7 +541,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); DsReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); DsReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out
@@ -547,6 +585,7 @@ namespace Ts3Fixes
                 if (s != null) DsBuilt((SimDescription)(object)this);
                 if (s != null && !had) DvGrant((SimDescription)(object)this, s);
                 if (s != null && !had && sUdStash.Count > 0) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
+                if (s != null && !had && sUdCar.Count > 0) UdCarBack((SimDescription)(object)this, s);   // F5: never back to the Sim that fades
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
                 return s;
             }

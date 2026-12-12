@@ -179,6 +179,9 @@ namespace Ts3Fixes
                 try
                 {
                     bool alive = t.S != null && !t.S.HasBeenDestroyed;
+                    // destroyed, EA's Dispose not run yet (it clears CreatedSim first thing [verified, Sim.Dispose IL]): one more frame.
+                    // The "built again" branch below would put the car back on that Sim, and its dispose parks or sells it (F5, F9).
+                    if (!alive && t.S != null && t.D != null && t.D.CreatedSim == t.S) continue;
                     int r = UD.PendStep(now - t.T0, alive);
                     if (r == UD.kPendWait) continue;
                     sUhTakes.RemoveAt(i);

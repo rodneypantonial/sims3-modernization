@@ -49,7 +49,7 @@ function shape(g: string, u: string, d: string, s: string): string[] {
     ['items: past the NPC purge', /DvItemsOn\(\) \? s\.Inventory\.TryToAddTemporary\(o\)/.test(u)],
     ['items: switch off leaves a purgeable item in the family inventory', /if \(!DvItemsOn\(\) && !UnloadDesimCore\.ItemBack\(/.test(u)],
     ['items: no item data in the file', !/mInventoryItemsWhileInPassport/.test(g + u + d)],
-    ['items: notes go with the world', /sUdStash\.Clear\(\); sDvGranted\.Clear\(\);/.test(u)],
+    ['items: notes go with the world', /sUdStash\.Clear\(\);[^}]*sDvGranted\.Clear\(\);/.test(u)],
   ];
   return c.filter(x => !x[1]).map(x => x[0]);
 }
