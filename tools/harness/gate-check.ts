@@ -17,6 +17,11 @@
 //    Dry-runs: at most 4 at once, low priority; dryrun-memo.ts keeps the slow log-regex verdicts by content (probe-out/gate-memo).
 //    Runs from any checkout: everything is read from <b>, the dry-runs run in the worktree that has <b> checked out, with its own queue.ts.
 //    A lane built on an unmerged fold passes --base <fold head>: against master every queue of the fold counts as changed.
+//  6 pushed     docs/1015 F4: the branch tip equals the dev remote's (ls-remote with $PERSONAL_GITHUB_TOKEN when set, else the
+//               fetched refs/remotes/dev/<b>); WARN on a lane, FAIL with --full-timing. Also WARNs when the keyed-json merge driver is unset.
+//  7 also-changed  WARN (docs/1015 F7, gap 15): other unmerged dev branches, committed in the last 3 days, that change the same tools/ files
+//  8 side       WARN (docs/1015 F5, gap 4): a merge commit in base..branch whose result for a file both parents changed equals one
+//               parent exactly (the other side's change dropped); a body line 'Side: <file>: <reason>' silences that file
 //  5 household  WARN only: added line with cap/skip/throttle/teleport/defer in .cs/.cpp, no HhExempt / HouseholdExempt within 30 lines
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { constants, setPriority, tmpdir } from 'node:os';
@@ -164,6 +169,47 @@ export function checkTip(head: string, tip: string, edits: string[]): Row {
   return { check: 'tip', status: edits.length ? 'WARN' : 'PASS', detail: edits.length ? [`the worktree has uncommitted edits the dry-runs may have read: ${edits.slice(0, 5).join('; ')}`] : ['branch tip unchanged, worktree clean'] };
 }
 
+// docs/1015 F4: local tip vs the dev remote's tip (undefined = not on dev); how = where the remote tip came from
+// mutant: ["pushed always", "if (remote === local) return", "if (true) return"]
+// mutant: ["unpushed never fails", "status: fullTiming ? 'FAIL' : 'WARN'", "status: 'WARN'"]
+export function checkPushed(branch: string, local: string, remote: string | undefined, how: string, fullTiming: boolean, driver: string | undefined): Row {
+  const drv = driver ? [] : ['merge.keyed-json.driver is not set in this clone: builds.json / repros.json merge as text (node tools/harness/cleanup.ts gate sets it)'];
+  if (remote === local) return { check: 'pushed', status: drv.length ? 'WARN' : 'PASS', detail: [`${branch} is on dev at ${local.slice(0, 10)} (${how})`, ...drv] };
+  const what = remote ? `dev has ${remote.slice(0, 10)}, local ${local.slice(0, 10)}` : 'not on dev';
+  return { check: 'pushed', status: fullTiming ? 'FAIL' : 'WARN', detail: [`${branch} ${what} (${how}): push it with the token helper (AGENTS.md); one disk must not hold the only copy`, ...drv] };
+}
+
+// docs/1015 F7: my changed tools files vs other unmerged dev branches' changed files
+// mutant: ["also-changed blind", "const hit = o.files.filter(f => mine.has(f));", "const hit: string[] = [];"]
+export function checkAlsoChanged(myFiles: string[], others: { branch: string; files: string[] }[]): Row {
+  const mine = new Set(myFiles.filter(f => f.startsWith('tools/'))), warn: string[] = [];
+  for (const o of others) {
+    const hit = o.files.filter(f => mine.has(f));
+    if (hit.length) warn.push(`${o.branch}: ${hit.slice(0, 4).join(', ')}${hit.length > 4 ? ` +${hit.length - 4}` : ''}`);
+  }
+  return { check: 'also-changed', status: warn.length ? 'WARN' : 'PASS', detail: warn.length ? ['other unmerged dev branches change the same tools files (who fixes what? merge or rebase on theirs first):', ...warn.slice(0, 10)] : [`no other unmerged dev branch of the last 3 days changes these ${mine.size} tools file(s)`] };
+}
+
+// docs/1015 F5: per merge commit, the files both parents changed since their merge base; result equal to one parent = that side taken
+export type MergeFile = { path: string; base?: string; p1?: string; p2?: string; result?: string };
+// mutant: ["side check blind", "if (f.result === f.p1 && f.p2 !== f.base) took = 'first';", "if (false) took = 'first';"]
+// mutant: ["theirs side blind", "else if (f.result === f.p2 && f.p1 !== f.base) took = 'second';", "else if (false) took = 'second';"]
+// mutant: ["Side: escape ignored", "if (took && !ok.has(f.path))", "if (took)"]
+export function checkSide(merges: { sha: string; body: string; files: MergeFile[] }[]): Row {
+  const warn: string[] = [];
+  for (const m of merges) {
+    const ok = new Set([...m.body.matchAll(/^Side: ([^:\n]+):\s*\S/gm)].map(x => x[1].trim()));
+    for (const f of m.files) {
+      if (f.p1 === f.p2) continue;   // both sides ended equal: nothing to take
+      let took = '';
+      if (f.result === f.p1 && f.p2 !== f.base) took = 'first';
+      else if (f.result === f.p2 && f.p1 !== f.base) took = 'second';
+      if (took && !ok.has(f.path)) warn.push(`${m.sha.slice(0, 10)} ${f.path}: result equals the ${took} parent, the other parent's change is dropped (3-way merge it, or add 'Side: ${f.path}: <reason>' to the commit body)`);
+    }
+  }
+  return { check: 'side', status: warn.length ? 'WARN' : 'PASS', detail: warn.length ? warn.slice(0, 12) : [`${merges.length} merge commit(s): no file took one side`] };
+}
+
 export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c)];
 
 // ---------------------------------------------------------------- real repo wiring
@@ -231,6 +277,49 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
     },
     selftestText: () => st ??= git(root, 'grep', '-h', '-I', '', branch, '--', 'tools/selftest') ,
   };
+}
+
+// the dev remote's tip of a branch: ls-remote with the token (never printed: the shell helper reads $PERSONAL_GITHUB_TOKEN), else the fetched ref
+export function devTip(root: string, branch: string): { tip?: string; how: string } {
+  if (!git(root, 'remote').split(/\s+/).includes('dev')) return { how: 'no dev remote' };
+  if (process.env.PERSONAL_GITHUB_TOKEN) try {
+    const out = execFileSync('git', ['-C', root, '-c', 'credential.helper=', '-c', 'credential.helper=!f(){ echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f', 'ls-remote', 'dev', `refs/heads/${branch}`], { encoding: 'utf8', windowsHide: true, timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] });
+    return { tip: out.split(/\s/)[0] || undefined, how: 'ls-remote' };
+  } catch { /* offline: the fetched ref */ }
+  try { return { tip: git(root, 'rev-parse', '--verify', '-q', `refs/remotes/dev/${branch}`).trim(), how: 'fetched ref, may be stale' }; } catch { return { how: 'fetched refs' }; }
+}
+
+// rows 6-8 (git only): pushed, also-changed, side
+function pipelineRows(root: string, branch: string, base: string, head: string, fullTiming: boolean, changes: Change[]): Row[] {
+  let driver: string | undefined; try { driver = git(root, 'config', '--get', 'merge.keyed-json.driver').trim() || undefined; } catch { /* unset */ }
+  const t = devTip(root, branch), rows = [checkPushed(branch, head, t.tip, t.how, fullTiming, driver)];
+  const mine = changes.filter(live).map(x => x.path);
+  const others: { branch: string; files: string[] }[] = [];
+  if (mine.some(f => f.startsWith('tools/'))) {
+    const since = Date.now() / 1000 - 3 * 86400;
+    for (const l of git(root, 'for-each-ref', 'refs/remotes/dev', '--format=%(refname:short) %(committerdate:unix)').split('\n').filter(Boolean)) {
+      const [ref, at] = l.split(' '), name = ref.replace(/^dev\//, '');
+      if (+at < since || name === branch || name === 'HEAD' || name === 'master' || name === 'dev') continue;
+      try { execFileSync('git', ['-C', root, 'merge-base', '--is-ancestor', ref, base], { stdio: 'ignore', windowsHide: true }); continue; } catch { /* unmerged */ }
+      try { execFileSync('git', ['-C', root, 'merge-base', '--is-ancestor', ref, branch], { stdio: 'ignore', windowsHide: true }); continue; } catch { /* not in mine either */ }
+      try { others.push({ branch: name, files: git(root, 'diff', '--name-only', `${base}...${ref}`).split('\n').filter(Boolean) }); } catch { /* unrelated history */ }
+    }
+  }
+  rows.push(checkAlsoChanged(mine, others));
+  const tree = new Map<string, Map<string, string>>();
+  const blobs = (ref: string) => { let m = tree.get(ref); if (!m) { m = new Map(git(root, 'ls-tree', '-r', ref).split('\n').filter(Boolean).map(l => { const [meta, p] = l.split('\t'); return [p, meta.split(' ')[2]]; })); tree.set(ref, m); } return m; };
+  const merges = git(root, 'rev-list', '--merges', `${base}..${branch}`).split('\n').filter(Boolean).map(sha => {
+    const [, p1, p2] = git(root, 'rev-list', '--parents', '-n', '1', sha).trim().split(' ');
+    let files: MergeFile[] = [];
+    try {
+      const mb = git(root, 'merge-base', p1, p2).trim(), ch = (r: string) => new Set(git(root, 'diff', '--name-only', mb, r).split('\n').filter(Boolean));
+      const a = ch(p1), both = [...ch(p2)].filter(f => a.has(f));
+      files = both.map(f => ({ path: f, base: blobs(mb).get(f), p1: blobs(p1).get(f), p2: blobs(p2).get(f), result: blobs(sha).get(f) }));
+    } catch { /* no merge base */ }
+    return { sha, body: git(root, 'log', '-1', '--format=%B', sha), files };
+  });
+  rows.push(checkSide(merges));
+  return rows;
 }
 
 function render(rows: Row[]): string {
@@ -331,6 +420,20 @@ async function selfCheck() {
   ok(checkHousehold(hh('// skip this')).status === 'PASS', 'comment ignored');
   ok(checkHousehold(hh('int x = 1;')).status === 'PASS', 'plain line ok');
   ok(render(runChecks(mk())).split('\n').length >= 5, 'render rows');
+  // F4 pushed
+  ok(checkPushed('b', 'a1', 'a1', 'ls-remote', true, 'x').status === 'PASS', 'pushed tip passes');
+  ok(checkPushed('b', 'a1', 'a1', 'ls-remote', false, undefined).status === 'WARN', 'unset merge driver warns');
+  ok(checkPushed('b', 'a1', 'b2', 'ls-remote', false, 'x').status === 'WARN' && checkPushed('b', 'a1', undefined, 'ls-remote', true, 'x').status === 'FAIL', 'unpushed: WARN on a lane, FAIL with --full-timing');
+  // F7 also-changed
+  ok(checkAlsoChanged(['tools/a.ts', 'docs/x.md'], [{ branch: 'o1', files: ['tools/a.ts'] }, { branch: 'o2', files: ['docs/x.md', 'tools/b.ts'] }]).detail.join('|') === 'other unmerged dev branches change the same tools files (who fixes what? merge or rebase on theirs first):|o1: tools/a.ts', 'also-changed: tools files only, names the branch');
+  ok(checkAlsoChanged(['tools/a.ts'], [{ branch: 'o', files: ['tools/b.ts'] }]).status === 'PASS', 'also-changed: disjoint passes');
+  // F5 side
+  const sd = (f: MergeFile, body = '') => checkSide([{ sha: 'abcdef0123', body, files: [f] }]);
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }).status === 'WARN' && /x\.cs: result equals the first parent/.test(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }).detail[0]), 'ours taken over a theirs change: WARN naming the file');
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'T' }).status === 'WARN', 'theirs taken over an ours change: WARN');
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'M' }).status === 'PASS', 'a real 3-way result passes');
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'B', result: 'O' }).status === 'PASS' && sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'O', result: 'O' }).status === 'PASS', 'one-sided change or equal sides pass');
+  ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }, 'merge\n\nSide: x.cs: theirs reverted upstream\n').status === 'PASS' && sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }, 'Side: x.cs:\n').status === 'WARN', 'Side: line with a reason silences, without one it does not');
   console.log('gate-check self-check ok');
 }
 
@@ -359,6 +462,7 @@ async function main() {
   await c.prefetch!(qs);
   const t1 = Date.now(), rows = runChecks(c), tip = git(root, 'rev-parse', v.branch).trim();
   rows.push(checkTip(c.head, tip, [...new Set([...edits, ...dirty()])]));
+  rows.push(...pipelineRows(root, v.branch, base, c.head, !!c.fullTiming, c.changes));
   console.error(`gate-check: ${qs.length} dry-run(s) ${Math.round((t1 - t0) / 1000)} s, other rows ${Math.round((Date.now() - t1) / 1000)} s`);
   const fail = rows.some(r => r.status === 'FAIL');
   if (v.json) console.log(JSON.stringify({ branch: v.branch, base, sha: c.head, pass: !fail, rows }, null, 1));
