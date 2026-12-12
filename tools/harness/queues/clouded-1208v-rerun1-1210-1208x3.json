@@ -1,6 +1,6 @@
 {
   "name": "clouded-1208v-rerun1-1210",
-  "note": "Rerun of the 1208v triage (docs/370): the not-run jobs (allon-compare bp, sv/bp careers-park-all, rv-saveload), the 3 Crystal Springs frozen-check jobs (sv-clouded-alarmcarry-1209, sv/bp-clouded-sweep-1208v), the hbdock crash job (ip-clouded-hbdock), and the 4 jobs whose repro was fixed on bugfix/repro-1208v-fails-1210 (bp-saveload + bp-careers-settle-saveload: vacate_home force / status until marks; sv-saveload: status mustMatch after page-in). All pinned to clouded-cost-1208x (version read-back ^ts3native 0.36.338-cc1208x); only the two bp jobs use agent package repro-1208v-fails-1210 (vacate_home force). NOT STARTED.",
+  "note": "Rerun of the 1208v triage (docs/370): the not-run jobs (allon-compare bp, sv/bp careers-park-all, rv-saveload), the 3 Crystal Springs frozen-check jobs (sv-clouded-alarmcarry-1209, sv/bp-clouded-sweep-1208v), the hbdock crash job (ip-clouded-hbdock), and the 4 jobs whose repro was fixed on bugfix/repro-1208v-fails-1210 (bp-saveload + bp-careers-settle-saveload: vacate_home force / status until marks; sv-saveload: status mustMatch after page-in). All pinned to clouded-cost-1208x (version read-back ^ts3native 0.36.338-cc1208x); only the two bp jobs use agent package repro-1208v-fails-1210 (vacate_home force). NOT STARTED. rv-saveload dropped 2026-12-12: Saves/Baseline-Rivervue.sims3 is gone everywhere, open question in docs/data/open-questions-archive-1212.md.",
   "rewind": "auto",
   "rewindGroupBySave": true,
   "independentJobs": true,
@@ -3167,98 +3167,6 @@
         "recloud: destroy-ring .* unexplained=[1-9]": 0,
         "unexplained=[1-9]": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0
-      },
-      "clearUserDirs": [
-        "ts3native/lw/clouded/skip"
-      ],
-      "agentPackage": "game-copy/ts3agent.package.integration-1212b"
-    },
-    {
-      "id": "rv-saveload",
-      "needs": [
-        "deferrableHomes"
-      ],
-      "note": "[clouded-saveload-source-1209] same on Rivervue from Saves/Baseline-Rivervue.sims3 (town kept in the save, docs/387). Missing save = N/A with a clear message.",
-      "asi": "game-copy/ts3native.asi.integration-1212b",
-      "iniBase": "game-copy/ts3native.ini.integration-1212b",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
-      "releaseDefaults": true,
-      "noiseCheck": false,
-      "save": "Baseline-Rivervue",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "scriptErrorsMax": 0,
-      "timeoutMin": 75,
-      "ini": {
-        "Clouded.Born": 1,
-        "Startup.DxDiagCache": 1,
-        "Clouded.Verbose": 0,
-        "Clouded.ReserveIds": 1,
-        "Clouded.KeepScriptState": 1,
-        "UserDiag.LinesPerPrefix": 8000,
-        "Clouded.SaveLoad": 1
-      },
-      "run": {
-        "repro": "clouded-saveload-rv"
-      },
-      "logRequire": {
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
-        "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "clouded: saveload defer-list-written lots=[1-9]": 1,
-        "clouded: saveload defer list .* lots=[1-9]": 1,
-        "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
-        "clouded: saveload defer-match yes ": 1,
-        "cloudedsaveload: hold lots [1-9]\\d* objects [1-9]": 1,
-        "clouded: saveload in lot=0x[0-9A-F]{16} bound [1-9]": 1,
-        "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0": 1,
-        "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
-        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-        "^ts3native 0.36.347-int1212b ": 1,
-        "^OK   clouded: saveload source recorder \\(DBPF vtable 0x00FB2600 slot \\+0x18 -> \\.nhd open\\): read back ok": 1,
-        "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
-        "clouded: saveload source snapshot ok size=[1-9]": 1,
-        "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ": 1
-      },
-      "logForbid": {
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0,
-        "clouded: born manifest-fail": 0,
-        "clouded: born mark-fail": 0,
-        "[/]Users[/][^<]": 0,
-        "cloudedborn: roundtrip .* differs [1-9]": 0,
-        "clouded: born mark-refused": 0,
-        "^ts3fixes: cloudedborn: differs lot=": 0,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
-        "^ts3fixes: cloudedborn: foreign lot=": 0,
-        "clouded: born manifest-read .* world file changed": 0,
-        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
-        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
-        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
-        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
-        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
-        "cloudedborn: holder [^ ]+ FAIL": 0,
-        "cloudedborn: (weather stone|penthouse check) threw": 0,
-        "cloudedborn: time portal replay missing": 0,
-        "cloudedborn: travel arrival threw": 0,
-        "^ts3fixes: bornscript: .*threw": 0,
-        "cloudedsaveload: ERROR": 0,
-        "cloudedsaveload: load-now": 0,
-        "cloudedsaveload: .*threw": 0,
-        "clouded: saveload defer-match NO": 0,
-        "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
-        "cloudedsaveload: household deferred [1-9]": 0,
-        "cloudedsaveload: household check (unknown|unavailable)": 0,
-        "clouded: saveload defer-list-fail": 0,
-        "cloudedsaveload: mark refused source": 0,
-        "clouded: saveload source snapshot FAILED": 0,
-        "SKIP clouded: saveload source recorder": 0,
-        "cloudedsaveload: pageone .* (in no|equal no)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

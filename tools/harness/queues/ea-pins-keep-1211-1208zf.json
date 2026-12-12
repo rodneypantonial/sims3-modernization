@@ -875,6 +875,31 @@
         "ts3fixes: settings on: kCloudedNamedWarpTargetsX",
         "ts3fixes: settings on: kCloudedKeepObjects"
       ]
+    },
+    "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": {
+      "match": [
+        "ts3fixes: cloudedborn: fp mark lots=26 objects=1200 us=101915 over=0 held=1200"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: fp mark lots=0 objects=0 us=0 over=0 held=0"
+      ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=1 ReproWiden=0 (docs/539 §13.9): package idle close unchanged (EA order)",
+        "OK   clouded: born keep objects (create 0x939B60 at 0xC71067 gated): 1 call sites"
+      ]
+    },
+    "recloud: FAIL frozen-check": {
+      "match": [
+        "ts3fixes: recloud: FAIL frozen-check lot=0x4522001BE6BBCA40 census=181 dropped=181 game-destroyed=[3CF400F63949B270]"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: frozen-check lot=0x08F3005343EB3EF0 census=241 dropped=241 ok"
+      ]
     }
   },
   "jobs": [

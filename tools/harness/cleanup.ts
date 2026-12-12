@@ -112,13 +112,16 @@ function ghState(repo: string, branch: string): string {
 }
 
 // Lowercased, /-separated text of everything a running chain or queue may still use.
+// every folder with queue jsons: a moved queue (archive/, lenovo/) keeps what it pins
+// mutant: ["archived queue pins unprotected", "['', 'archive', 'lenovo'].map", "[''].map"]
+const queueDirs = (main: string) => [...['', 'archive', 'lenovo'].map(s => join(main, 'tools', 'harness', 'queues', s)), join(main, 'probe-out', 'queue')];
 export function references(main: string, procs: Proc[]): string {
   const c = classify(procs), qd = join(main, 'probe-out', 'queue'), texts = procs.map(p => p.cmd);
   // a chain.ts chain (chain-<name>.ts, no script file): its state chain-<name>.json names the worktrees of the queues it will run (12-05: an
   // end sweep removed six merged worktrees that waiting chain.ts queues needed)
   const scripts = c.chains.flatMap(ch => [read(join(qd, ch.script)), read(join(qd, ch.script.replace(/.ts$/, '.json')))]);
   const jsons = [...scripts, ...c.queues.map(q => q.cmd)].flatMap(t => t.match(JSON_REF) ?? []).map(j => basename(j.replace(/\\/g, '/')));
-  for (const j of new Set(jsons)) texts.push(read(join(main, 'tools', 'harness', 'queues', j)), read(join(qd, j)));
+  for (const j of new Set(jsons)) texts.push(...queueDirs(main).map(d => read(join(d, j))));
   texts.push(...scripts, read(join(qd, 'job-running')));
   return low(texts.join('\n'));
 }
@@ -380,7 +383,7 @@ function doBackups(x: Ctx): number {
 export const saveFamily = (n: string) => TEMP_SAVE.exec(n)?.[1].replace(/-.*$/, '') ?? (/^ApexTest-/.test(n) ? 'ApexTest' : n.replace(/(-r?\d+)+$/, '') || n);
 export function saveRefs(main: string, now: number): Set<string> {
   const ls = (d: string) => { try { return readdirSync(d); } catch { return []; } }, texts: string[] = [read(join(main, 'PLAN.md'))];
-  for (const d of [join(main, 'tools', 'harness', 'queues'), join(main, 'probe-out', 'queue')]) for (const f of ls(d)) if (f.endsWith('.json') && now - mtime(join(d, f)) < 14 * 24 * H) texts.push(read(join(d, f)));
+  for (const d of queueDirs(main)) for (const f of ls(d)) if (f.endsWith('.json') && now - mtime(join(d, f)) < 14 * 24 * H) texts.push(read(join(d, f)));
   for (const f of ls(join(main, 'tools', 'harness'))) if (f.endsWith('.ts') || f === 'repros.json') texts.push(read(join(main, 'tools', 'harness', f)));
   for (const f of ls(join(main, 'docs'))) if (f.endsWith('.md')) texts.push(read(join(main, 'docs', f)));
   const set = new Set<string>();
@@ -545,7 +548,7 @@ function doProbe(x: Ctx, refs: string, lane?: RegExp): number {
 // Queue jsons written in the last --gc-days (tools/harness/queues, probe-out/queue): a game-copy copy they name may still run.
 function pendingRefs(x: Ctx): string {
   const t: string[] = [];
-  for (const d of [join(x.main, 'tools', 'harness', 'queues'), join(x.main, 'probe-out', 'queue')]) {
+  for (const d of queueDirs(x.main)) {
     let es: string[] = []; try { es = readdirSync(d); } catch { continue; }
     for (const f of es) if (/\.(json|sh)$/.test(f) && x.now - mtime(join(d, f)) < x.gcDays * 24 * H) t.push(read(join(d, f)));
   }
@@ -568,7 +571,7 @@ export function compatDone(csv: string): Map<string, boolean> {
 function everRefs(x: Ctx): string[] {
   const rd = (f: string) => { try { return statSync(f).size > 16e6 ? '' : read(f); } catch { return ''; } };
   const t: string[] = [rd(join(x.main, 'docs', 'data', 'builds.json'))];
-  for (const d of [join(x.main, 'tools', 'harness', 'queues'), join(x.main, 'probe-out', 'queue')]) { let es: string[] = []; try { es = readdirSync(d); } catch { continue; } for (const f of es) if (/\.(json|sh)$/.test(f)) t.push(rd(join(d, f))); }
+  for (const d of queueDirs(x.main)) { let es: string[] = []; try { es = readdirSync(d); } catch { continue; } for (const f of es) if (/\.(json|sh)$/.test(f)) t.push(rd(join(d, f))); }
   for (const d of [join(x.main, 'tools'), join(x.main, 'tools', 'harness')]) { let es: string[] = []; try { es = readdirSync(d); } catch { continue; } for (const f of es) if (/\.(ts|cjs|mjs|js)$/.test(f)) t.push(rd(join(d, f))); }
   return t.map(low);
 }
@@ -930,17 +933,18 @@ frames`); if (keep) writeFileSync(join(D, n, 'keep'), ''); if (aged) old(f); con
     assert.deepEqual(['1-a', '2-b', '3-c', '4-d', '5-none'].map(m => existsSync(join(GC, 'compat-mods', m))), [false, true, false, true, true], 'compat: recorded verdicts deleted, open/unknown/no row kept');
     { // rewind-bridge-* / apex-* / fix-review-*: 14 d + not referenced by a queue json, builds.json or tool source
       const gcd = (n: string, aged = true, git = false) => { const p = join(GC, n); mkdirSync(p, { recursive: true }); writeFileSync(join(p, 'f.bin'), 'x'); if (git) mkdirSync(join(p, '.git')); if (aged) { old(join(p, 'f.bin')); old(p); } };
-      for (const n of ['rewind-bridge-9901', 'apex-9902', 'rewind-bridge-9903', 'apex-9904', 'fix-review-9905', 'apex-9906', 'other-9907']) gcd(n, n !== 'fix-review-9905');
+      for (const n of ['rewind-bridge-9901', 'apex-9902', 'rewind-bridge-9903', 'apex-9904', 'fix-review-9905', 'apex-9906', 'other-9907', 'apex-9909', 'apex-9910']) gcd(n, n !== 'fix-review-9905');
       gcd('apex-9908', true, true);
       writeFileSync(join(main, 'tools', 'harness', 'queues', 'gcref.json'), JSON.stringify({ note: 'from game-copy/rewind-bridge-9903/install' }));
+      for (const [s, n] of [['archive', '9909'], ['lenovo', '9910']]) { mkdirSync(join(main, 'tools', 'harness', 'queues', s)); writeFileSync(join(main, 'tools', 'harness', 'queues', s, 'r.json'), `{"asi":"game-copy/apex-${n}/a.asi"}`); }
       writeFileSync(join(main, 'tools', 'harness', 'gcref.ts'), "const f = join(ROOT, 'game-copy', 'apex-9904', 'x');\n");
       writeFileSync(join(main, 'docs', 'data', 'builds.json'), JSON.stringify({ builds: [{ name: 'apex-9906' }] }));
       const procRef: Proc[] = [{ pid: 999003, ppid: 1, name: 'node.exe', cmd: 'node q.ts ' + join(GC, 'apex-9902') }];
       lines.length = 0; doGameCopy(ctx({ gcDays: 5, apply: false }), references(main, procRef), true);
       assert.ok(['rewind-bridge-9901'].every(n => existsSync(join(GC, n))) && lines.some(l => /would delete .*rewind-bridge-9901/.test(l)), 'gamecopy dry run lists, deletes nothing');
       lines.length = 0; doGameCopy(ctx({ gcDays: 5 }), references(main, procRef), true);
-      assert.deepEqual(['rewind-bridge-9901', 'apex-9902', 'rewind-bridge-9903', 'apex-9904', 'fix-review-9905', 'apex-9906', 'other-9907', 'apex-9908'].map(n => existsSync(join(GC, n))),
-        [false, true, true, true, true, true, true, true], 'gamecopy prefixes: only old + unreferenced goes (process, queue json, tool source, builds.json, young, foreign name, nested repo stay)'); }
+      assert.deepEqual(['rewind-bridge-9901', 'apex-9902', 'rewind-bridge-9903', 'apex-9904', 'fix-review-9905', 'apex-9906', 'other-9907', 'apex-9908', 'apex-9909', 'apex-9910'].map(n => existsSync(join(GC, n))),
+        [false, true, true, true, true, true, true, true, true, true], 'gamecopy prefixes: only old + unreferenced goes (process, queue json (archive/, lenovo/ too), tool source, builds.json, young, foreign name, nested repo stay)'); }
     { // outside the repo: report only
       for (const n of ['boundless-atlas', 'ba-far-1126', 'unrelated']) { mkdirSync(join(d, n), { recursive: true }); writeFileSync(join(d, n, 'f.bin'), 'xxxx'); }
       lines.length = 0; assert.equal(runAll(ctx(), 'outside'), 0);
