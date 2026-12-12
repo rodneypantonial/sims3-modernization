@@ -459,6 +459,22 @@ namespace Ts3Fixes
             ApplyWishSubjectGone();   // docs/623 ยง3 (Wishes86.cs)
             ApplyWishUpdateLost();   // docs/623 ยง4 (Wishes86.cs)
             ApplySocialWorkerPromise();   // docs/623 ยง5 (Wishes86.cs)
+            ApplyWishLikingEmpty();   // docs/923 ยง1 (WishContent.cs)
+            ApplyWishFortuneBranch();   // docs/923 ยง2 (WishContent.cs)
+            ApplyWishFightWinner();   // docs/923 ยง3 (WishContent.cs)
+            ApplyWishCanineLittle();   // docs/923 ยง4 (WishContent.cs)
+            ApplyWishFashionAdvice();   // docs/923 ยง5 (WishContent.cs)
+            ApplyWishGolfRange();       // docs/923 ยง6 (WishContent.cs)
+            ApplyWishLifetimeLoad();    // docs/923 ยง7 (WishContent.cs)
+            ApplyWishMealSubject();     // docs/923 ยง8 (WishContent.cs)
+            ApplyWishTraitRoot();       // docs/923 ง9 (WishContent.cs)
+            ApplyWishPhotoSale();       // docs/923 ง11 (WishContent.cs)
+            ApplyWishFullMoon();        // docs/923 ง12 (WishContent.cs)
+            ApplyWishPetGate();         // docs/923 ง13 (WishContent.cs)
+            ApplyWishDateRoot();        // docs/923 ง14 (WishContent.cs)
+            ApplyWishSchoolGate();      // docs/923 ง15 (WishContent.cs)
+            ApplyWishPromiseDecay();    // docs/923 ง16 (WishContent.cs)
+            ApplyWishGeyserRift();      // docs/923 ง17 (WishContent.cs)
             ApplyAlloc87();   // docs/625 (Alloc87Comparers.cs): enumcmpnobox, alarmcmpnobox
             ApplyMegaphoneRun();   // docs/608 ยง2 (WalkStyleLeak77.cs)
             ApplyDragonCurseRun();   // docs/608 ยง3 (WalkStyleLeak77.cs)
@@ -2887,6 +2903,25 @@ namespace Ts3Fixes
                 case "wishsubjectgone": return Instantiator.kWishSubjectGone;  // docs/623 ยง3 (Wishes86.cs), EA bug fix, off
                 case "wishupdatelost": return Instantiator.kWishUpdateLost;  // docs/623 ยง4 (Wishes86.cs), EA bug fix, off
                 case "socialworkerpromise": return Instantiator.kSocialWorkerPromise;  // docs/623 ยง5 (Wishes86.cs), EA bug fix, off
+                case "wishlikingempty": return Instantiator.kWishLikingEmpty;  // docs/923 ยง1 (WishContent.cs), EA bug fix, off
+                case "wishfortunebranch": return Instantiator.kWishFortuneBranch;  // docs/923 ยง2 (WishContent.cs), EA bug fix, off
+                case "wishfightwinner": return Instantiator.kWishFightWinner;  // docs/923 ยง3 (WishContent.cs), EA bug fix, off
+                case "wishcaninelittle": return Instantiator.kWishCanineLittle;  // docs/923 ยง4 (WishContent.cs), EA bug fix, off
+                case "wishfashionadvice": return Instantiator.kWishFashionAdvice;  // docs/923 ยง5 (WishContent.cs), EA bug fix, off
+                case "wishgolfrange": return Instantiator.kWishGolfRange;  // docs/923 ยง6 (WishContent.cs), EA bug fix, off
+                case "wishlifetimeload": return Instantiator.kWishLifetimeLoad;  // docs/923 ยง7 (WishContent.cs), EA bug fix, off
+                case "wishmealsubject": return Instantiator.kWishMealSubject;  // docs/923 ยง8 (WishContent.cs), EA bug fix, off
+                case "wishtraitroothh": return Instantiator.kWishTraitRootHh;  // docs/923 ง9 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishnurturinghh": return Instantiator.kWishNurturingHh;  // docs/923 ง10 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishpromisedecayhh": return Instantiator.kWishPromiseDecayHh;  // docs/923 ง16 (WishContent.cs), EA bug fix, household rule
+                case "wishgeyserrifthh": return Instantiator.kWishGeyserRiftHh;  // docs/923 ง17 (WishContent.cs), EA bug fix, household rule
+                case "wishlearnskillhh": return Instantiator.kWishLearnSkillHh;  // docs/923 ง18 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishnolisthh": return Instantiator.kWishNoListHh;  // docs/923 ง19 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishschoolgatehh": return Instantiator.kWishSchoolGateHh;  // docs/923 ง15 (WishContent.cs), EA bug fix, household rule
+                case "wishdateroothh": return Instantiator.kWishDateRootHh;  // docs/923 ง14 (WishContent.cs), EA bug fix, household rule
+                case "wishpetgatehh": return Instantiator.kWishPetGateHh;  // docs/923 ง13 (WishContent.cs), EA bug fix, household rule
+                case "wishfullmoonhh": return Instantiator.kWishFullMoonHh;  // docs/923 ง12 (WishContent.cs), EA bug fix, household rule
+                case "wishphotosalehh": return Instantiator.kWishPhotoSaleHh;  // docs/923 ง11 (WishContent.cs), EA bug fix, household-visible, off
                 case "enumcmpnobox": return Instantiator.kEnumCmpNoBox;  // docs/625 ยง2 (Alloc87Comparers.cs), exact allocation cut, off
                 case "alarmcmpnobox": return Instantiator.kAlarmCmpNoBox;  // docs/625 ยง3 (Alloc87Comparers.cs), exact allocation cut, off
                 case "alarmzeroperiod": return Instantiator.kAlarmZeroPeriod;  // docs/609 ยง6 (GameSpeed78.cs), EA bug fix (hang guard), off

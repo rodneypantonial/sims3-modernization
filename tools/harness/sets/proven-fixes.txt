@@ -288,3 +288,9 @@
 # npcpop siblings (post/npcpop-1204, docs/997 §5-§6), default off, built from code, not yet run in game: null-instantiate guard at the roommate / ghost-spawn sites; services task survives one throwing service; null new service NPC answered as "no Sim":
 # problems near stairs (docs/876, built 2026-12-05 from code, not yet run in game): stairadj, stairobjpass, stairreset off (their hh variants imported off, act only with the base switch):
 #   stairadjhh stairobjpasshh stairresethh
+# docs/923 wish content fixes (PR #1013), default off: each proven in game by its own off BROKEN / on FIXED check on Baseline-BP-Spring
+# and Baseline-IP, all on together in the wishcontent soaks; they change wish data and engine paths every Sim uses (household too), so the
+# maintainer decides on the set:
+#   wishlikingempty wishfortunebranch wishfightwinner wishcaninelittle wishfashionadvice wishgolfrange wishlifetimeload wishmealsubject
+#   wishtraitroothh wishnurturinghh wishpromisedecayhh wishgeyserrifthh wishlearnskillhh wishnolisthh wishschoolgatehh wishdateroothh
+#   wishpetgatehh wishfullmoonhh wishphotosalehh
