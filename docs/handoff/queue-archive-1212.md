@@ -82,3 +82,7 @@ Moved to archive/ (same file name, EA queues):
 - tools/harness/queues/world-steamside-1208t-rerun-ea.json to tools/harness/queues/archive/world-steamside-1208t-rerun-ea.json
 - tools/harness/queues/world-su-station-fix2h-1209-ea.json to tools/harness/queues/archive/world-su-station-fix2h-1209-ea.json
 - tools/harness/queues/world-su-station-fix2k-1210-ea.json to tools/harness/queues/archive/world-su-station-fix2k-1210-ea.json
+
+## Open at the stop (context limit)
+- Mutant runs of gate-check.ts, then verdict.ts, then cleanup.ts run in the background in this worktree and edit the file in place while they run. Do not commit those three files from the working copy until they end. No survivor so far, but no file has a full record yet. If they stopped: `node tools/harness/gate-check.ts --run-mutants tools/harness/<file>.ts`.
+- Not run: `selftest-all.ts --only` for frozenpageout, modguard, public-strip, gate-check, verdict, cleanup. Run by hand: the self-checks of gate-check.ts and cleanup.ts pass; the new verdict.ts case was not run.
