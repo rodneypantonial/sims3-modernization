@@ -448,6 +448,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kFglSocialMidHh = false; // fglsocialmidhh: household, selected and unknown Sims too
         [Tunable] public static bool kFglRopFloor = true; // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); fglropfloor (docs/931): outdoor-only PlaceObjectOnLot with no floors given starts on floor 0 (NPC tasks, not the active lot)
         [Tunable] public static bool kFglRopFloorHh = false; // fglropfloorhh: household Sims and the active household's lot too
+        [Tunable] public static bool kCarpoolSkipMemo = false; // carpoolskipmemo (SearchStallMemos.cs): the carpool skip check once per Run and per lot pair, EA's answer (exact memo, all Sims)
+        [Tunable] public static bool kMarkerLotMemo = false; // markerlotmemo (SearchStallMemos.cs): DoesLotHaveUnchartedIslandMarker per lot while the marker set is the same, EA's answer (exact memo; install at load)
         [Tunable] public static bool kFglnAdjRoomHh = false; // fglnadjroomhh: household, selected and unknown Sims too
         [Tunable] public static bool kFglnNearSpot = false;  // fglnnearspot (docs/675, relaxed rule): the nearest valid spot of the lot wins unless an indoor one lies within kFglnNearSpotMargin metres further out (EA: any indoor spot first); NPC Sims only; includes the one scan
         [Tunable] public static float kFglnNearSpotMargin = 4f;  // fglnnearspot: metres an indoor spot may be further out than the nearest spot and still win
@@ -535,6 +537,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kSimPassHousehold = false;  // simpasshh: simpass for household and selected Sims too, as the walker and as a Sim walked through
         [Tunable] public static float kSimPassMinutes = 3f;  // simpass: sim-minutes the ignore-obstacles timer runs per start (the game's own value after a portal is 5)
         [Tunable] public static float kClipGraceMinutes = 2.5f;  // simpass, petrelax, clipwait (docs/686 §8.8): sim-minutes a Sim or pet stands in the game's wait before it walks through a Sim or pet away from a portal (2.5 = about 2-3 seconds at normal speed)
+        [Tunable] public static bool kSlotSealMemo = false;  // slotsealmemo (docs/2010 §2, SlotSealMemo.cs): an NPC's Route.Plan to object slots that a failed plan from beside them showed sealed fails at once with that answer (every 8th plan verifies); armed only when True at load
         [Tunable] public static float kClipPortalNear = 1.5f;  // simpass, petrelax: metres from a door, gate, stair, ladder or elevator lane within which the walk-through needs no grace (0 = the grace everywhere)
         [Tunable] public static bool kAngleEntry = false;  // angleentry (docs/686 §8): the approach to stairs, and to a ladder climbed from below, is a plan to the lane's start point without facing; the stair walk and the climb set the Sim's facing themselves
         [Tunable] public static bool kAngleEntryHousehold = false;  // angleentryhh: angleentry for household and selected Sims too
