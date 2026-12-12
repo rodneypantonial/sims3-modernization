@@ -18,6 +18,9 @@
 //   node tools/harness/audit/history.ts --stats                    index size, per-kind counts (reads the real history)
 // mutant: ["timeout estimates make V", "hard = ctx.moment === 'start' && histMin > live.budgetMin", "hard = ctx.moment === 'start'"]
 // mutant: ["history part never V", "hard = ctx.moment === 'start' && histMin > live.budgetMin", "hard = false"]
+// mutant: ["night hint never", "cutoff || (h >= 6 && h < 20)", "true"]
+// mutant: ["night hint by day", "cutoff || (h >= 6 && h < 20)", "cutoff"]
+// mutant: ["left-out jobs in the budget", ".filter((j: any) => !q.skip?.includes(j.id))", ""]
 // mutant: ["cutoff ignored", "if (!m) return { min: Number(env.TS3_AUDIT_BUDGET_MIN) || BUDGET_MIN };", "return { min: Number(env.TS3_AUDIT_BUDGET_MIN) || BUDGET_MIN };"]
 // mutant: ["cutoff today when past", "if (d <= now) d.setDate(d.getDate() + 1);", ""]
 // mutant: ["kind median not history", "histMin += est.filter(e => e.from !== 'queue')", "histMin += est.filter(e => e.from === 'job')"]
@@ -106,6 +109,11 @@ export const rules = [
   { id: '38', n: 38, moments: 'write,start (P)', source: 'docs/1011 §4 package 5' },
 ];
 // next local HH:MM after now (same as night-plan.ts nextAt; not imported: night-plan.ts runs git at load)
+// docs/1015 gap 9: a chain armed at night (20:00-06:00 PHT) without --cutoff is measured against the day budget; say so and give the flag
+export const nightHint = (now: Date | undefined, cutoff?: string) => { // selftest-pure-ok: now comes from the caller
+  const h = now ? (now.getUTCHours() + 8) % 24 : 12;
+  return cutoff || (h >= 6 && h < 20) ? '' : 'night chain armed without --cutoff: add --cutoff 07:45 (or your own HH:MM) to chain.ts start, the budget then runs to it; else ';
+};
 export function budgetOf(env: Record<string, string | undefined>, now: Date): { min: number; cutoff?: string } {
   const m = /^(\d\d):(\d\d)$/.exec(env.TS3_AUDIT_CUTOFF ?? '');
   if (!m) return { min: Number(env.TS3_AUDIT_BUDGET_MIN) || BUDGET_MIN };
@@ -136,7 +144,7 @@ export function check(ctx: AuditCtx, rows: HRow[], live: Live): Finding[] {
   let total = 0, histMin = 0, fromHist = 0, njobs = 0, cut = 0;
   const cuts: string[] = [];
   for (const q of ctx.queues) {
-    const jobs: any[] = Array.isArray(q.json) ? q.json : q.json?.jobs ?? [];
+    const jobs: any[] = (Array.isArray(q.json) ? q.json : q.json?.jobs ?? []).filter((j: any) => !q.skip?.includes(j.id));
     const est = jobs.map(j => estimate(j, rows));
     total += est.reduce((s, e) => s + e.min, 0); fromHist += est.filter(e => e.from !== 'queue').length; njobs += jobs.length;
     histMin += est.filter(e => e.from !== 'queue').reduce((s, e) => s + e.min, 0);
@@ -171,7 +179,7 @@ export function check(ctx: AuditCtx, rows: HRow[], live: Live): Finding[] {
   if (total > live.budgetMin) {
     const subj = ctx.queues.length === 1 ? ctx.queues[0].name : 'chain', hard = ctx.moment === 'start' && histMin > live.budgetMin;
     const why = `${live.cutoff ? `to the ${live.cutoff} cutoff` : 'day'}${hard ? '' : `; ${Math.round(histMin)} min of it from history, the rest timeout-only (never a violation)`}`;
-    const msg = `budget ${subj}: ~${Math.round(total)} min expected (${fromHist} of ${njobs} jobs from history), budget ${live.budgetMin} min (${why}), over by ${Math.round(total - live.budgetMin)} | do: ${cuts.length ? `${cuts.join('; ')} (-${Math.round(cut)} min), then ` : ''}fold / trim (rules 28-31), then split onto the second laptop`;
+    const msg = `budget ${subj}: ~${Math.round(total)} min expected (${fromHist} of ${njobs} jobs from history), budget ${live.budgetMin} min (${why}), over by ${Math.round(total - live.budgetMin)} | do: ${ctx.moment === 'start' ? nightHint(live.now, live.cutoff) : ''}${cuts.length ? `${cuts.join('; ')} (-${Math.round(cut)} min), then ` : ''}fold / trim (rules 28-31), then split onto the second laptop`;
     out.push(finding('34', hard ? 'violation' : 'proposal', subj, msg, { now: live.now ?? new Date() })); // selftest-pure-ok: fixtures without now only test P lines
   }
   return out;
@@ -330,6 +338,9 @@ function selfCheck() {
   assert.equal(check(ctx([Q(big.slice(0, 3), 'qa'), Q(big.slice(3), 'qb')], 'write'), hist, live({ now: LATE })).find(f => f.rule === '34')!.kind, 'proposal', 'write moment: always P');
   assert.equal(check(ctx([Q(big.slice(0, 3), 'qa'), Q(big.slice(3), 'qb')], 'start'), hist, live({ now: LATE, budgetMin: 300 })).filter(f => f.rule === '34').length, 0, '300 min fits a 300 min budget');
   // budget: night cutoff vs day
+  for (const [iso, night] of [['2026-12-12T12:00:00Z', true], ['2026-12-12T21:59:00Z', true], ['2026-12-12T11:59:00Z', false], ['2026-12-12T22:00:00Z', false]] as const) assert.equal(/--cutoff 07:45/.test(nightHint(new Date(iso))), night, iso);
+  assert.equal(nightHint(new Date('2026-12-12T15:00:00Z'), '07:45'), '', 'cutoff given'); assert.equal(nightHint(undefined), '');
+  assert.equal(check({ ...ctx([{ ...Q(big), skip: big.map((j: any) => j.id) }], 'start') }, [], live({ budgetMin: 1 })).length, 0, 'left-out jobs cost nothing');
   const at = new Date(2026, 11, 12, 23, 45);
   assert.deepEqual(budgetOf({ TS3_AUDIT_CUTOFF: '07:45' }, at), { min: 480, cutoff: '07:45' }, 'night: minutes to the next cutoff');
   assert.deepEqual(budgetOf({ TS3_AUDIT_CUTOFF: '07:45', TS3_AUDIT_BUDGET_MIN: '100' }, at).min, 480, 'cutoff wins over the day budget');

@@ -66,7 +66,7 @@ parallel work, handoff loss. Files read (by targeted search, not line by line): 
 | N9 | handoff loss | Handoffs name running background runs by pid and a scratchpad log. The next agent can check the pid but not the log. | [handoff] three cases | `selftest-all.ts` and `gate-check.ts` write their log to `<main>/probe-out/selftest/logs/<branch>-<time>.log` themselves | 20 min |
 | N10 | handoff loss | Friction lines ("tool bug, not fixed", "by hand", "rerun once", "gone everywhere") sit in handoff docs on fold branches. Every gap in §2 was written down by the agent that hit it; nothing collected them. | [handoff] | `open-items.ts` (it already reads `docs/handoff`) lists these phrases across all dev branches | 30 min |
 | N11 | unguarded input | `builds.ts add` takes only asi and ts3fixes; ini and agent rows are added by hand. | [handoff] | add the two kinds | 30 min |
-| N12 | unguarded input | `-on` tuning variants are not rebuilt when a set is superseded. A held queue that pinned `<set>-on` gets the plain package from repin; here a `logRequire` happened to catch it. | [handoff] | `builds.ts register` lists variants of the old set with no counterpart in the new one and refuses `--auto` repin for queues that pin them | 45 min |
+| N12 | unguarded input | `-on` tuning variants are not rebuilt when a set is superseded. A held queue that pinned `<set>-on` gets the plain package from repin; here a `logRequire` happened to catch it. **Built 2026-12-12 in `repin.ts` (`variantGap`), not in register: see docs/1010 step 5.** | [handoff] | `builds.ts register` lists variants of the old set with no counterpart in the new one and refuses `--auto` repin for queues that pin them | 45 min |
 | N13 | unguarded input | Backlog scripts keep worktree path and set name in shell variables outside git; a fold that renames the worktree means 17 hand edits. | [handoff] | backlog scripts read set and worktree from the chain state; `repin.ts --auto` rewrites it | 1 h |
 | N14 | false green | `checkTip` only WARNs when the worktree has uncommitted edits the dry-runs may have read (`gate-check.ts:164`). | [verified] | FAIL under `--full-timing` | 10 min |
 | N15 | stale doc | `gate-check.ts:9` and `selftest-all.ts:18` still say the stamp is `<head sha>.json`; the key is the tree. Agents plan around "head". | [verified] | fix the two comments | 5 min |
@@ -220,3 +220,32 @@ Pre-mortem (this lane):
 - F3: never-drop means a row deleted on one side comes back; delete again after the merge.
 - F5 WARN, not FAIL: a reviewer must read it; a fold agent can ignore it. Promote to FAIL once it has run a week without false hits.
 - F7: a stale fetch misses a new branch; fetch before the gate.
+
+## 10. Built on `bugfix/pipeline-gaps2-1212` (2026-12-12): gaps 10 and 9
+
+| Gap | Where | Behaviour | Tests |
+|---|---|---|---|
+| 10 missing save | `audit/input-exists.ts`, rule 86 (write, start; also reached by `repin.ts` through its dry-run) | a job whose save is in neither Saves nor `game-copy/harness-saves`, and that no earlier job writes, is a proposal until `PROMOTE_AT`, then a violation | 9 mutants killed |
+| 10 left-out jobs | `chain.ts auditSpec`, `queue.ts --dry-run`, `test-audit.ts skipped` | `?--only=a,b&--from=x` reaches the audit; rules 34 and 86 skip the jobs left out | chain.ts 4, test-audit.ts 10 killed |
+| 10 vanished Baseline | `input-exists.ts baselineGone`, called by `cleanup.ts gate` | keeps every Baseline save name seen in `game-copy/baseline-saves.json` and WARNs when one is gone; never refuses; names only, no sha | mutants above |
+| 9 night chain | `audit/history.ts nightHint` | the rule 34 line at start between 20:00 and 06:00 PHT without `--cutoff` names the flag; it does not refuse, because the backlog scripts pass no `--cutoff` | history.ts 24 killed |
+
+Survivors of the first mutant runs, all real test gaps or a bad mutant, none from the shared-journal fault:
+- `vanished baseline forgotten`: the test added one new save for one gone, so the list had the same length and was not written again. The test now adds two.
+- `audit() dead` in `input-exists.ts`: its self-check only called `audit()` at a moment that returns nothing. It now checks write and start against a temp save folder (and a new mutant drops the start moment).
+- `audit() dead` in `history.ts`: covered by the wiring check in `test-audit.ts`, not by the file's own self-check. Run its mutants with
+  `--check "node tools/harness/audit/history.ts --self-check && node tools/harness/test-audit.ts --self-check"`; the default check always reports this one as survived.
+- `spec flags dropped` in `test-audit.ts` (found by reading, before its first run): the mutant `[] && skipped(...)` equals the original, and the assert accepted `undefined`. Both fixed.
+
+Backlog check (read-only, `--at start`, queues and pins of set integration-1212b from `merge/integration-1212`, file writes blocked):
+20 scripts clean for rules 86 and 34, 0 findings, 0 errors, 0 timeouts; `00-resume-clouded-1208z-r3` names no queue and was not checked.
+Positive control: `clouded-1208v-rerun1-1210-1208x3` without its `--only` reports Baseline-Rivervue for `rv-saveload`.
+The exit code was 2 for all 20 because of rule 73 (the live chain's own launcher); without the machine and flake rules all 20 exit 0.
+
+**Open, rule 34 proves little for these chains:** `estimate()` falls back to the median of the same run kind and save, and clouded jobs have
+`save: menu`, so any repro from the menu gets the median of 24 short menu rows (~4 min). Example: `29-x3rest` has 35 jobs, 143 min by this
+estimate and 2310 min by the queue's own timeouts. The history of these jobs is missing too (their rows were in worktrees that are gone).
+A clean budget result is therefore not evidence that a chain fits the night. Not changed here: it decides which chains start.
+
+Pre-mortem: the save check trusts names in a job's run block (`writes`), so a job that only mentions a save counts as its writer (miss, never a
+false refusal). `PROMOTE_AT` (2026-12-15 12:00 PHT) turns rule 86 into a violation: a chain with a missing save then refuses to start.

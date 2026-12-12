@@ -45,6 +45,12 @@ export function cutoffArg(rest: string[]): { cutoff?: string; error?: string } {
   const v = rest.splice(i, 2)[1];
   return !/^\d\d:\d\d$/.test(v ?? '') ? { error: '--cutoff needs HH:MM' } : { cutoff: v };
 }
+// the queue as test-audit.ts takes it: absolute path plus the spec's --only / --from, so jobs the chain leaves out never block it
+// mutant: ["audit sees every job", "f.length ? `?${f.join('&')}` : ''", "''"]
+export function auditSpec(q: { cwd: string; queue: string; flags?: string[] }): string {
+  const f = (q.flags ?? []).flatMap((k, i, a) => k === '--only' || k === '--from' ? [`${k}=${a[i + 1]}`] : []);
+  return resolve(q.cwd, q.queue) + (f.length ? `?${f.join('&')}` : '');
+}
 export function splitFlags(spec: string): { base: string; flags: string[] } {
   const i = spec.indexOf('?'); if (i < 0) return { base: spec, flags: [] };
   const flags = spec.slice(i + 1).split('&').filter(Boolean).flatMap(kv => {
@@ -289,6 +295,8 @@ ${SP}'a', ['b'], {
     const d = join(QUEUE_DIR, '..', `chain-selftest-${process.pid}`); mkdirSync(d, { recursive: true });
     try { const p = paths('t', d); writeState(p.state, mkS(false)); assert.equal(readState(p.state)!.queues.length, 3); assert.equal(readState(join(d, 'none.json')), null);
       mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(process.pid)); assert.ok(existsSync(p.lock)); } finally { rmSync(d, { recursive: true, force: true }); } }
+  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json', flags: ['--only', 'a,b', '--no-smoke', '--from', 'a'] }), `${resolve('/r', 'q.json')}?--only=a,b&--from=a`);
+  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json' }), resolve('/r', 'q.json'));
   { const r = ['x', '--cutoff', '07:45', 'q.json']; assert.deepEqual(cutoffArg(r), { cutoff: '07:45' }); assert.deepEqual(r, ['x', 'q.json'], 'pair removed');
     assert.ok(cutoffArg(['x', '--cutoff', '7:45']).error, 'HH:MM only'); assert.ok(cutoffArg(['x', '--cutoff']).error, 'value missing'); assert.deepEqual(cutoffArg(['x']), {}); }
   console.log('chain self-test ok');
@@ -312,7 +320,7 @@ ${SP}'a', ['b'], {
   // preflight.ts at arm time: a FAIL refuses to arm the chain (--no-preflight skips; the run still checks each queue before it starts)
   if (!noPreflight) for (const q of queues) { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); if (failed(rows)) { console.error(`refusing to arm ${name}: preflight FAIL in ${q.queue}`); for (const l of preflightReport(rows)) console.error(`  ${l}`); process.exit(2); } }
   // test-audit.ts at arm time (docs/1011 §3.2, chain-start rules over all queues in order): a V line refuses to arm; no flag skips it
-  const au = spawnSync(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...(cutoff ? ['--cutoff', cutoff] : []), ...queues.map(q => resolve(q.cwd, q.queue))], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
+  const au = spawnSync(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...(cutoff ? ['--cutoff', cutoff] : []), ...queues.map(auditSpec)], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
   if (au.status === 2) { console.error(`refusing to arm ${name}: test-audit V line(s) above (fix them, or a queue-level "auditWaive": { "<rule>": "<reason>" }; a chain line: "chain:<rule>")`); process.exit(2); }
   mkdirSync(QUEUE_DIR, { recursive: true });
   { const l = reapLine(); if (l) console.log(l); }

@@ -207,6 +207,28 @@
           ""
         ]
       ]
+    },
+    {
+      "file": "docs/1006-process-leaks.md",
+      "replace": [
+        [
+          ", repro-gif(?=,)",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "tools/selftest-pure.txt",
+      "replace": [
+        [
+          "^tools/harness/repro-gif\\.ts TIMING\\r?\\n",
+          ""
+        ],
+        [
+          "^tools/mts-helper/.*\\r?\\n",
+          ""
+        ]
+      ]
     }
   ]
 }
