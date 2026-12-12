@@ -2465,6 +2465,7 @@ namespace Ts3Fixes
                 case "farsimvisitt4": return Instantiator.kFarSimVisitT4;  // Liveness.cs: T4 visits to the household (docs/1002 G2)
                 case "npcpartyhost": return Instantiator.kNpcPartyHostWake;  // Liveness.cs: far NPC party host woken at home (docs/1002 G3)
                 case "clubkeep": return Instantiator.kClubKeep;  // Liveness.cs: Social Clubs ids stay T3 at most (docs/1002 G5)
+                case "eventcrowd": return Instantiator.kEventCrowd;  // EventCrowd.cs: festivals in view get EA's number of Sims from far, removed, parked and homeless Sims (docs/handoff/event-crowds-1212.md)
                 case "livecensus": return Instantiator.kLiveCensus;  // LiveCensus.cs: world-liveness census (docs/1002 §4), test-only, logs only
                 case "cloudedcensus": return Instantiator.kCloudedCensus;  // CloudedCensus.cs: must-load census at world load, logs only
                 case "doorshare": return Instantiator.kDoorShare;  // DoorShare.cs (docs/674): mark Sim-independent door answers for ts3native [RouteSnap] DoorShare, off

@@ -473,7 +473,7 @@ namespace Ts3Fixes
                 Household act = Household.ActiveHousehold;
                 // the order and the exclusion each fact names: FarSimShadowCore.Excl (scope first); each probe runs only when every
                 // earlier fact was false
-                return FarSimShadowCore.Excl(delegate(int f)
+                int x = FarSimShadowCore.Excl(delegate(int f)
                 {
                     switch (f)
                     {
@@ -508,6 +508,7 @@ namespace Ts3Fixes
                     }
                     return false;
                 });
+                return x != FM.XNone ? x : EcExcl(s);   // eventcrowd: a Sim brought to a running festival stays live
             }
             catch (Exception) { return FM.XUnknownScope; }
         }
