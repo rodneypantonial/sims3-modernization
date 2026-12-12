@@ -14,17 +14,31 @@ using Sims3.SimIFace;
 // mutant: ["a loss in play is not judged", "if ((k.Flags & CloudedCore.kFlagRefill)", "if (!sSaveBarrier || (k.Flags & CloudedCore.kFlagRefill)"]
 // mutant: ["a loss in a save counts as one in play", "if (sSaveBarrier) return;", ""]
 // mutant: ["a loss in play is not counted", "PatchCounters()[9335]++;", ""]
-// mutant: ["partial load not kept out", "sSgPartial[k.Id] = true;", ""]
+// mutant: ["partial load not kept out", "sSgPartial[k.Id] = 1;", ""]
+// mutant: ["a short page-in counts as in", "return sSgOff ? rc : CloudedSaveGuardCore.kRcShort;", "return rc;"]
+// mutant: ["every -21 is short", "if (!SgPageShort(e, null, 0)) return rc;", "SgPageShort(e, null, 0);"]
+// mutant: ["an equal count is whole", "if (!(rc == 0 || rc == -21) || !sRcLots", "if (rc != -21 || !sRcLots"]
+// mutant: ["a refused page-in is judged", "if (!(rc == 0 || rc == -21) || !sRcLots", "if (!sRcLots"]
+// mutant: ["a short page-in without a line", "ShortcutLog(l); DiagLine(l);   // FAIL page-in short", "// FAIL page-in short"]
+// mutant: ["a short page-in is not counted", "PatchCounters()[9336]++;", ""]
+// mutant: ["a repair is not told", "PatchCounters()[9337]++; ShortcutLog(r);", ""]
+// mutant: ["a lot given up on is not told", "PatchCounters()[9338]++; ShortcutLog(g);", ""]
+// mutant: ["retries without a ceiling", "if (n == CloudedSaveGuardCore.kShortLoads) sCbBackoff", "if (false) sCbBackoff"]
+// mutant: ["loads are not counted", "sSgPartial[k.Id] = ++n;", "sSgPartial[k.Id] = n;"]
+// mutant: ["no wait between retries", "sSgPartial.ContainsKey(id) && !sSaveBarrier && CbBackedOff(id)", "false"]
+// mutant: ["a save waits for the retry time", " && !sSaveBarrier && CbBackedOff(id)", " && CbBackedOff(id)"]
+// mutant: ["every lot waits for its retry time", "sSgPartial.ContainsKey(id) && !sSaveBarrier && CbBackedOff(id)", "!sSaveBarrier && CbBackedOff(id)"]
+// mutant: ["the page's own objects are placeholders", "return sRcLots.TryGetValue(lot, out r) && r.Census.Exists(", "return sRcLots.TryGetValue(lot, out r) && !r.Census.Exists("]
 // mutant: ["partial load has no entry", "SgJudge(k, null, null, 0);   // an entry", "// an entry"]
 // mutant: ["guard off still blocks a partial lot", "if (sSgOff || !CloudedSaveGuardCore.Partial", "if (!CloudedSaveGuardCore.Partial"]
 // mutant: ["partial lots kept over a world quit", "sSgPartial.Clear(); ", ""]
 // mutant: ["a half loaded lot is waited for without the native skip", "SgOut().FindAll(id => !SgHold(id)).Count", "SgOut().Count"]
 // mutant: ["a half loaded lot is never tried again", "&& CloudedIc.Reserve(15, 0, 0) != 1", ""]
-// mutant: ["every lot waits without the native skip", "return sSgPartial.ContainsKey(id) && ", "return "]
+// mutant: ["every lot waits without the native skip", "return sSgPartial.ContainsKey(id) && CloudedIc", "return CloudedIc"]
 // mutant: ["the mark outlives a whole load", "if (sSgPartial.Remove(k.Id))", "if (sSgPartial.ContainsKey(k.Id))"]
 // mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
 // mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
-// mutant: ["every retry is a new loss", "if (sSgPartial.ContainsKey(k.Id)) return;", ""]
+// mutant: ["every retry is a new loss", "SgLoadedAgain(k, n); return;", "SgLoadedAgain(k, n);"]
 // mutant: ["the lot's own half counts as spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return sp;"]
 // mutant: ["no lot has spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return new List<GameObject>();"]
 // mutant: ["a deferred lot is not loaded beside content", "if (left > 0 && (travel || sSgMove)) left = SgLastTry(paged);", ""]
@@ -109,7 +123,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sSgAsked = new Dictionary<ulong, int>();   // short lot -> the save that was first refused for it
         static int sSgSave;   // number of this save; the second write of a failed save keeps it
 
-        static readonly Dictionary<ulong, bool> sSgPartial = new Dictionary<ulong, bool>();   // half loaded: out until a later try loads the rest, or the world quits
+        static readonly Dictionary<ulong, int> sSgPartial = new Dictionary<ulong, int>();   // half loaded (lot -> loads so far): out until a later try loads the rest, or the world quits
         static readonly Dictionary<ulong, int> sSgRc = new Dictionary<ulong, int>();   // this save: lot -> result of its last refused page-in
         static readonly Dictionary<ulong, List<string>> sSgBeside = new Dictionary<ulong, List<string>>();
         static bool sSgMove;   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
@@ -137,16 +151,72 @@ namespace Ts3Fixes
         {
             if (rc == 0 || rc == -21)
             {   // the rest of a half loaded lot is in: this page-in gets its own verdict
+                int was;
+                if (sSgPartial.TryGetValue(k.Id, out was) && sRcLots.ContainsKey(k.Id))
+                {
+                    string r = CloudedSaveGuardCore.RepairedLine(k.Id, CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), k.N, was + 1);
+                    PatchCounters()[9337]++; ShortcutLog(r); DiagLine(r);
+                }
                 if (sSgPartial.Remove(k.Id)) { sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id); ShortcutLog("save-guard: lot=0x" + k.Id.ToString("X16") + " the rest of its page is in rc=" + rc); }
                 return;
             }
             sSgRc[k.Id] = rc; sSgBeside.Remove(k.Id);
             if (sSgOff || !CloudedSaveGuardCore.Partial(rc, CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)))) return;
-            if (sSgPartial.ContainsKey(k.Id)) return;   // tried again, still in part: named and counted already
-            sSgPartial[k.Id] = true;
+            int n;
+            if (sSgPartial.TryGetValue(k.Id, out n)) { SgLoadedAgain(k, n); return; }   // tried again, still in part: named and counted already
+            sSgPartial[k.Id] = 1;
             string l = "save-guard: ERROR lot=0x" + k.Id.ToString("X16") + " loaded only in part rc=" + rc + ": its page is kept, " + (SgHold(k.Id) ? "no second load, saves are refused until the world is loaded again" : "the rest is tried again, saves are refused until it is in");
             ShortcutLog(l); DiagLine(l);
             SgJudge(k, null, null, 0);   // an entry, so the write names what is missing
+        }
+
+        // counts the loads, a save's too; after the last one CbPageIn's backoff never ends and only a save loads this lot again
+        static void SgLoadedAgain(CbCheck k, int n)
+        {
+            if (n >= CloudedSaveGuardCore.kShortLoads) return;
+            sSgPartial[k.Id] = ++n;
+            if (n < CloudedSaveGuardCore.kShortLoads) return;
+            string g = CloudedSaveGuardCore.GaveUpLine(k.Id, CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), k.N, n);
+            PatchCounters()[9338]++; ShortcutLog(g); DiagLine(g);
+        }
+
+        // CbPageIn's backoff for a failed page-in (us from now); a lot given up on is asked by a save only
+        static void SgBackoff(ulong id)
+        {
+            int n; sSgPartial.TryGetValue(id, out n);
+            if (n == CloudedSaveGuardCore.kShortLoads) sCbBackoff[id] = long.MaxValue;
+        }
+
+        // the retry of a half loaded lot waits for its backoff whoever asks, except a save
+        static bool SgWait(ulong id) { return sSgPartial.ContainsKey(id) && !sSaveBarrier && CbBackedOff(id); }
+
+        // CbClearEnsure: an object of the lot's own page is no placeholder, also when EnsureLotObjects makes such a class
+        static bool SgOnPage(ulong lot, ulong obj)
+        {
+            RcLot r; ulong id;
+            return sRcLots.TryGetValue(lot, out r) && r.Census.Exists(s => CloudedSaveGuardCore.Id(s, out id) && id == obj);
+        }
+
+        // CbPageIn, right after the native load and before anything reads the lot as loaded: a re-clouded lot against the census of its
+        // page (SgPageShort, the rule of RcFinish). Not lost: effects (their lines carry no object id, their owners make them again),
+        // objects alive elsewhere (kept, taken by a Sim), replaced ones, boat objects, trees and stations EA merged.
+        // native's count cannot tell: 35 of 47 with 12 effects is whole, and an object beside the page hides a lost one. kRcShort keeps the row and its page (ClRowEnds).
+        static int SgLoaded(CbCheck k, int rc, bool sliced)
+        {
+            RcLot r;
+            if (!(rc == 0 || rc == -21) || !sRcLots.TryGetValue(k.Id, out r)) return rc;
+            SgEntry e = new SgEntry(); e.K = k; e.Id = k.Id; e.Source = r.Census;
+            try { if (!SgPageShort(e, null, 0)) return rc; }
+            catch (Exception x) { ShortcutLog("save-guard: page-in check lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); return rc; }   // RcFinish judges it again
+            PatchCounters()[9336]++;
+            int n; sSgPartial.TryGetValue(k.Id, out n);
+            string before; sRcDropEnd.TryGetValue(k.Id, out before);
+            if (n < CloudedSaveGuardCore.kShortLoads)   // a save's retries after the last one only count
+            {
+                string l = CloudedSaveGuardCore.ShortLine(k.Id, CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), k.N, e.What, rc, before, RcSinceFlushUs(k.Id), k.Why, sliced, n + 1);
+                ShortcutLog(l); DiagLine(l);   // FAIL page-in short
+            }
+            return sSgOff ? rc : CloudedSaveGuardCore.kRcShort;
         }
 
         // CbClearEnsure, right before the page loads beside objects. In play the spawns come and go by themselves: in a save only

@@ -126,7 +126,7 @@ namespace Ts3Fixes
         {
             sRcNative = -1;
             RtReset();   // docs/416
-            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcKeepWant.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -1642,6 +1642,7 @@ namespace Ts3Fixes
         static bool RcSlicing(ulong id) { return sRcSlice != null && sRcSlice.Id == id; }
         // per lot: when a reader last flushed its drop (any path: page-in, venue run / queue); one entry per lot, cleared at world reset
         static readonly Dictionary<ulong, long> sRcFlushedAt = new Dictionary<ulong, long>();
+        static readonly Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();   // how that drop ended, for the short page-in line
         // a drop the game has not finished counts as flushed just now: every page-in gate (CbPageIn, SpiStart, AfterFlush.Next) waits for it
         static long RcSinceFlushUs(ulong id) { return RcDropPending(id) ? 0 : RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()); }
         // Destroy takes the world object at once; the script handle goes at the next ScriptTick (0xD745A0 queues, 0xD80BC0 drains). Until then
@@ -1813,6 +1814,8 @@ namespace Ts3Fixes
             long m0 = CbNowUs();
             ulong id = s.Id;
             uint lo = Lo(id), hi = Hi(id);
+            RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());   // every drop end starts the page-in wait, not only a flush (ip sweep 1208x3: 1 of 22 objects)
+            sRcDropEnd[id] = s.Cancel == null ? "re-cloud drop end" : "re-cloud drop flush (" + s.Cancel + ")";
             List<ulong> vector = s.Vector;
             List<RcKept> kept = s.Kept;
             bool same = s.Same;

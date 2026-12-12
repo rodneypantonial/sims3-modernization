@@ -265,6 +265,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b.replace('RcSliceFlushAny(travel ? "travel" : "save");', ''), r]],
   ['§114 re-cloud row written resets the clouded-create baseline before the drop', (_b, r) => inOrder(r, ['rc = CloudedIc.OutWrite(', 'CdForget(id);', 'RcStage("detach");']),
     (b, r) => [b, r.replace('CdForget(id);', '')]],
+  ['a drop that ends by itself starts the page-in wait too (ip sweep 1208x3, 1 of 22 objects)', (_b, r) => inOrder(r, ['static string RcSliceEnd(RcSlice s, bool defer)', 'RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());   // every drop end', 'static void RcDropBorn(']),
+    (b, r) => [b, r.replace('RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());   // every drop end', '// every drop end')]],
   ['§205 world quit cancels a sliced drop (no flush at quit), a save flushes it first', (_b, r) => r.includes('RcSliceQuitCancel();   //') && !r.includes('RcSliceFlushAny("quit")') && _b.includes('RcSliceFlushAny(travel ? "travel" : "save");'),
     (b, r) => [b, r.replace('RcSliceQuitCancel();   //', 'RcSliceFlushAny("quit");   //')]],
   ['§205 travel save (SaveTravel skips DisposeSaveHook) goes through the barrier: flushes the drop, frozen until World.OnWorldQuit', (b, _r) => /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(b) && b.includes('if (travel) sSbTravel = true;') && b.includes('static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }'),
