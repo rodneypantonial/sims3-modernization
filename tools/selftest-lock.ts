@@ -34,7 +34,7 @@ export function sharedDir(root: string): string {
 const readLock = (f: string): LockInfo | undefined => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return undefined; } };
 
 export type AcquireOpts = { file: string; worktree: string; timeoutMs: number; pollMs?: number; notifyMs?: number; maxAgeMs?: number; alive?: (pid: number) => boolean; log?: (s: string) => void; pid?: number;
-  check?: string; queueDir?: string; priority?: boolean };
+  check?: string; queueDir?: string; priority?: boolean; openWx?: (f: string) => number };
 let seq = 0;
 // Exclusive lock, one TIMING check per hold (selftest-all). With queueDir, waiters take a FIFO ticket (<ms>-<pid>-<n> files): only the
 // oldest live ticket may take the lock, so a run that just released queues behind the others and runs interleave check by check.
@@ -45,12 +45,47 @@ export const acquireLock = (o: AcquireOpts) => take(o, [o.file], o.queueDir);
 // shortcut: no FIFO among slot waiters (a slot frees every few s); add tickets if a run is ever seen starving.
 export const acquireSlot = (o: AcquireOpts & { n: number }) => take(o, Array.from({ length: o.n }, (_, i) => join(o.file, `slot-${i}`)));
 
+// Worktree-in-use marker (2026-12-12): a node process whose cwd (not its command line) is a worktree is invisible to cleanup.ts, which
+// removed auto-repin's worktree under a running selftest. selftest-all writes <shared>/running/<worktree>-<pid>.json {pid, root, start}
+// for its whole run; cleanup.ts / agent-merge finish keep a worktree while a marker's pid lives. Older than 24 h = recycled pid, stale.
+// mutant: ["dead pid counts as running", "if (m && alive(m.pid) && now", "if (m && now"]
+// mutant: ["other worktree's marker matches", "low(m.root) === low(resolve(wt))", "true"]
+const low = (p: string) => resolve(p).replaceAll('\\', '/').toLowerCase();
+export function markRunning(dir: string, root: string, pid = process.pid): () => void {
+  const f = join(dir, 'running', `${basename(root)}-${pid}.json`);
+  mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify({ pid, root: resolve(root), start: new Date().toISOString() }));
+  const rel = () => { held.delete(rel); rmSync(f, { force: true }); };
+  held.add(rel); return rel;
+}
+// A worktree dir whose .git is gone (removed under a running check, or never registered) is not its own checkout: every git -C <dir>
+// call then falls through to the enclosing MAIN checkout (its changed files, HEAD, tree stamp), so a run there reported and stamped
+// another tree's checks (12-12, chain-resume-1212). '' = own checkout (or no git at all), else the toplevel git resolves to.
+// mutant: ["foreign toplevel accepted", "low(top) === low(root) ? '' : top", "''"]
+export function foreignCheckout(root: string): string {
+  const r = spawnSync('git', ['-C', root, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', windowsHide: true });
+  const top = r.status === 0 ? r.stdout.trim() : '';
+  return !top || low(top) === low(root) ? '' : top;
+}
+// '' = no live selftest run in worktree wt, else "pid N since <start>"
+export function runningIn(dir: string, wt: string, alive = pidAlive, now = Date.now()): string {
+  let names: string[] = []; try { names = readdirSync(join(dir, 'running')); } catch { return ''; }
+  for (const n of names.filter(n => n.startsWith(`${basename(wt)}-`))) {
+    const m = readLock(join(dir, 'running', n)) as (LockInfo & { root: string }) | undefined;
+    if (m && alive(m.pid) && now - Date.parse(m.start) < 86_400_000 && low(m.root) === low(resolve(wt))) return `pid ${m.pid} since ${m.start}`;
+  }
+  return '';
+}
+
 // Machine-wide cap on heavy workers (gate-check dry-run workers of every gate-check at once; 2026-12-12): at most TS3_HEAVY_SLOTS (default 4)
 // hold a slot in <shared dir>/heavy; a waiter is one sleeping process polling once a second. Dead holders' slots are reclaimed (take).
 export const HEAVY_SLOTS = Math.max(1, Math.floor(Number(process.env.TS3_HEAVY_SLOTS)) || 4);
 export const acquireHeavy = (root: string, worktree: string, timeoutMs = 3_600_000, extra: Partial<AcquireOpts & { n: number }> = {}) =>
   acquireSlot({ file: join(sharedDir(root), 'heavy'), n: HEAVY_SLOTS, worktree, timeoutMs, notifyMs: 300_000, check: 'heavy', log: s => console.error(s), ...extra });
 
+// Windows: creating a slot/lock file another process is deleting (delete-pending, or a scanner handle) fails EPERM/EACCES/EBUSY,
+// not EEXIST; 2026-12-11 such an EPERM on probe-out/selftest/slow/slot-0 aborted a whole run. That file is busy: try the next one, then wait.
+// mutant: ["EPERM aborts the run", "new Set(['EPERM', 'EACCES', 'EBUSY'])", "new Set(['EACCES', 'EBUSY'])"]
+const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
 async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise<() => void> {
   const alive = o.alive ?? pidAlive, log = o.log ?? console.log, poll = o.pollMs ?? 1000, notify = o.notifyMs ?? 60_000, pid = o.pid ?? process.pid, maxAge = o.maxAgeMs ?? 7_200_000;
   mkdirSync(dirname(files[0]), { recursive: true });
@@ -77,10 +112,10 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
       let h: LockInfo | undefined, retry = false;
       if (atHead()) for (const f of files) {
         try {
-          const fd = openSync(f, 'wx'); writeFileSync(fd, JSON.stringify(mine)); closeSync(fd);
+          const fd = (o.openWx ?? (p => openSync(p, 'wx')))(f); writeFileSync(fd, JSON.stringify(mine)); closeSync(fd);
           const rel = () => { held.delete(rel); const c = readLock(f); if (c?.pid === pid && c.start === mine.start) try { unlinkSync(f); } catch { /* gone */ } };
           held.add(rel); return rel;
-        } catch (e: any) { if (e.code !== 'EEXIST') throw e; }
+        } catch (e: any) { if (BUSY.has(e.code)) continue; if (e.code !== 'EEXIST') throw e; }
         const c = readLock(f);
         // unreadable lock = another process mid-write: treat as held for now, unless the file is old
         if (stale(c, f)) {
@@ -137,6 +172,8 @@ export const TIMING_CMD = 'node tools/selftest-all.ts --timing';
 export const needsFullTiming = (branch: string) => /^(master|main|HEAD|release\/.+|(fold|merge)([-/].*)?)$/.test(branch);
 // true = this run skips TIMING: --timing forces them, --defer-timing skips them, else a lane branch skips them
 export const deferTiming = (branch: string, o: { timing?: boolean; defer?: boolean }) => !o.timing && (!!o.defer || !needsFullTiming(branch));
+// a run of a subset (--only, --changed, --ci skips local-only checks, or fewer scripts selected than exist) is partial: gate-check refuses its stamp
+export const isPartial = (o: { only?: string[]; changed?: boolean; failed?: boolean; ci?: boolean }, selected: number, total: number) => !!o.only?.length || !!o.changed || !!o.failed || !!o.ci || selected < total;
 // the problem a stamp has for a gate that needs the full set ('' = none)
 export const timingDeferredProblem = (s: { timing?: string; deferred?: string[] } | undefined) =>
   s?.timing === 'deferred' ? `selftest stamp has TIMING deferred (${s.deferred?.length ?? '?'} checks): run ${TIMING_CMD} on this tree first` : '';
@@ -208,6 +245,29 @@ export function loadTrapOnly(file: string): Set<string> {
 }
 export const trapOnlyViolations = (v: string[]) => v.filter(x => /\.cs:\d+ /.test(x));
 export const loadPure = (file: string): Set<string> => new Set([...loadClasses(file)].filter(([, c]) => c === 'PURE').map(([p]) => p));
+// Fail-fast class rule (docs/1011 rule 47): a self-check in no class (PURE / SLOW / TIMING) fails the run at once; the default used to be
+// TIMING, which misfiled 102 checks. The suggestion is static: PURE when the clock scan is clean, SLOW when only timeout uses remain, else TIMING.
+// mutant: ["unclassified inverted", "!classes.has(f)", "classes.has(f)"]
+// mutant: ["suggest PURE as SLOW", "pureHits === 0 ? 'PURE'", "pureHits === 0 ? 'SLOW'"]
+// mutant: ["oldest stamp wins", "s.at > best.at", "s.at < best.at"]
+// mutant: ["other worktree's stamp", "s.worktree === worktree", "s.worktree !== worktree"]
+// mutant: ["status word kept in names", "x.replace(/^\\w+ /, '')", "x"]
+// mutant: ["tree stamps read", "/^[0-9a-f]{40}\\.json$/.test(n)", "true"]
+// mutant: ["failed run not partial", "|| !!o.changed || !!o.failed ||", "|| !!o.changed ||"]
+export const unclassified = (checks: string[], classes: Map<string, Cls>) => checks.filter(f => !classes.has(f));
+export const suggestClass = (pureHits: number, timingHits: number): string => pureHits === 0 ? 'PURE' : timingHits === 0 ? 'SLOW' : 'TIMING';
+// `--failed`: the names that FAILed or timed out in the newest stamp of this worktree (stamp.failed = ['FAIL <path>', 'TIMEOUT <path>']); undefined = no such stamp.
+export function lastFailed(dir: string, worktree: string): { names: string[]; stamp: string } | undefined {
+  let best: { at: string; names: string[]; stamp: string } | undefined;
+  try {
+    for (const n of readdirSync(dir)) {
+      if (!/^[0-9a-f]{40}\.json$/.test(n)) continue;   // the per-commit stamps (writeStamp); tree stamps carry no worktree
+      try { const s = JSON.parse(readFileSync(join(dir, n), 'utf8')); if (s.worktree === worktree && Array.isArray(s.failed) && (!best || s.at > best.at)) best = { at: s.at, names: s.failed.map((x: string) => x.replace(/^\w+ /, '')), stamp: n }; } catch { /* unreadable stamp */ }
+    }
+  } catch { /* no dir */ }
+  return best;
+}
+
 // The class a check runs as: its listed class when verified, else TIMING (a heavy TIMEOUT_S script is never PURE).
 export function classOf(f: string, classes: Map<string, Cls>, o: { heavy?: boolean; pureBad?: boolean; slowBad?: boolean }): Cls {
   const c = classes.get(f) ?? 'TIMING';
@@ -326,18 +386,32 @@ function selfCheck() {
     const ro = await acquireLock({ file: qf, queueDir: qd, worktree: 'i', check: 'y', timeoutMs: 50, pollMs: 10, pid: 805, alive: () => true, log: none });
     ok(readLock(qf)?.pid === 805 && readLock(qf)?.check === 'y', 'waited out old-style holder past timeoutMs'); ro();
     // SLOW semaphore: 6 checks of 3 runs on 2 slots: never more than 2 inside (mutant: n + 1 slots -> 3)
-    const sd = join(tmp, 'slow'); let sIn = 0, sMax = 0;
+    const fsd = join(tmp, 'slow'); let sIn = 0, sMax = 0;
     await pool([1, 2, 3, 4, 5, 6], 6, async n => {
-      const r = await acquireSlot({ file: sd, n: 2, worktree: 'w', check: `s${n}`, timeoutMs: 5000, pollMs: 5, pid: 900 + n % 3, alive: () => true, log: none });
+      const r = await acquireSlot({ file: fsd, n: 2, worktree: 'w', check: `s${n}`, timeoutMs: 5000, pollMs: 5, pid: 900 + n % 3, alive: () => true, log: none });
       sIn++; sMax = Math.max(sMax, sIn); await sleep(20); sIn--; r();
     });
     ok(sMax === 2, `slot cap: ${sMax}`);
     // a dead holder's slot is recovered
-    writeFileSync(join(sd, 'slot-0'), JSON.stringify({ pid: 4243, worktree: 'dead', start: new Date().toISOString(), check: 'z' }));
-    writeFileSync(join(sd, 'slot-1'), JSON.stringify({ pid: 906, worktree: 'live', start: new Date().toISOString(), check: 'z' }));
+    writeFileSync(join(fsd, 'slot-0'), JSON.stringify({ pid: 4243, worktree: 'dead', start: new Date().toISOString(), check: 'z' }));
+    writeFileSync(join(fsd, 'slot-1'), JSON.stringify({ pid: 906, worktree: 'live', start: new Date().toISOString(), check: 'z' }));
     const lg2: string[] = [];
-    const rs = await acquireSlot({ file: sd, n: 2, worktree: 'j', check: 'k', timeoutMs: 1000, pollMs: 5, pid: 907, alive: p => p !== 4243, log: s => lg2.push(s) });
-    ok(readLock(join(sd, 'slot-0'))?.pid === 907 && /took over stale lock of pid 4243/.test(lg2.join()), 'dead slot recovered'); rs();
+    const rs = await acquireSlot({ file: fsd, n: 2, worktree: 'j', check: 'k', timeoutMs: 1000, pollMs: 5, pid: 907, alive: p => p !== 4243, log: s => lg2.push(s) });
+    ok(readLock(join(fsd, 'slot-0'))?.pid === 907 && /took over stale lock of pid 4243/.test(lg2.join()), 'dead slot recovered'); rs();
+    // running marker: live pid in this worktree = running; dead pid, other worktree of the same name, released = not
+    const rd = join(tmp, 'rm'), wtA = join(tmp, 'a', 'wt1'), wtB = join(tmp, 'b', 'wt1');
+    const relM = markRunning(rd, wtA);
+    ok(/^pid \d+ since /.test(runningIn(rd, wtA)) && runningIn(rd, wtB) === '' && runningIn(rd, wtA, () => false) === '', 'marker: live / other root / dead pid');
+    relM(); ok(runningIn(rd, wtA) === '' && readdirSync(join(rd, 'running')).length === 0, 'marker removed on release');
+    // a plain dir inside a repo is a foreign checkout; the repo itself is not
+    const fr = mkdtempSync(join(tmpdir(), 'selftest-lock-fr-')); mkdirSync(join(fr, 'sub'), { recursive: true }); execFileSync('git', ['init', '-q', fr]);
+    const frSub = foreignCheckout(join(fr, 'sub')), frTop = foreignCheckout(fr); rmSync(fr, { recursive: true, force: true });
+    ok(frTop === '' && low(frSub) === low(fr), `foreign checkout: ${frSub}`);
+    // a slot file mid-delete by another run (Windows EPERM on create) is busy, not fatal: the next open succeeds
+    const fsb = join(tmp, 'slowbusy'); let busy = 2;
+    const rb = await acquireSlot({ file: fsb, n: 1, worktree: 'b', check: 'b', timeoutMs: 2000, pollMs: 5, log: none,
+      openWx: p => { if (busy-- > 0) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }); return openSync(p, 'wx'); } }).catch(e => String(e));
+    ok(typeof rb === 'function' && busy < 0, `EPERM on slot create waits, not throws: ${typeof rb === 'function' ? 'acquired' : rb}`); if (typeof rb === 'function') rb();
     // runPhases: TIMING checks run inside the exclusive lock, SLOW inside a slot, PURE first
     const seen: string[] = [], rpd = join(tmp, 'rp');
     await runPhases({ files: ['p', 's', 't'], classOf: f => f === 'p' ? 'PURE' : f === 's' ? 'SLOW' : 'TIMING', heavy: () => false, slowN: 1,
@@ -363,6 +437,7 @@ function selfCheck() {
     for (const b of ['bugfix/selftest-timing-reclass-1212', 'feature/x-1212', 'masterx', 'folder/x', 'my-release/x']) ok(!needsFullTiming(b) && deferTiming(b, {}), `lane branch ${b}`);
     ok(deferTiming('master', { defer: true }) && !deferTiming('feature/x', { timing: true }) && !deferTiming('feature/x', { timing: true, defer: true }), 'defer flags');
     ok(timingDeferredProblem({ timing: 'deferred', deferred: ['a', 'b'] }).includes('(2 checks)') && timingDeferredProblem({ timing: 'deferred' }).includes(TIMING_CMD), 'deferred stamp named');
+    ok(isPartial({ changed: true }, 5, 5) && isPartial({ only: ['a'] }, 5, 5) && isPartial({ ci: true }, 5, 5) && isPartial({ failed: true }, 5, 5) && isPartial({}, 4, 5) && !isPartial({}, 5, 5) && !isPartial({ only: [] }, 5, 5), 'partial: only / changed / failed / ci / fewer selected');
     ok(timingDeferredProblem({ timing: 'run' }) === '' && timingDeferredProblem({}) === '' && timingDeferredProblem(undefined) === '', 'full / old / no stamp: no deferral problem');
     // PURE static scan names .cs only (a named .ts runs under the runtime trap); the SLOW (deep) scan still names .ts
     mkdirSync(join(tmp2, 'tools'), { recursive: true });
@@ -419,6 +494,19 @@ function selfCheck() {
     // stamp
     writeStamp(join(tmp, 'st'), { sha: 'abc', branch: 'f', worktree: 'w', mode: 'full', dirty: false, ci: false, pass: 1, fail: 0, timeout: 0, skip: 0, failed: [], durationS: 1, at: 't', selected: 1 });
     ok(JSON.parse(readFileSync(join(tmp, 'st', 'abc.json'), 'utf8')).pass === 1, 'stamp');
+    // fail-fast classes + --failed
+    ok(unclassified(['tools/a.ts', 'tools/unlisted.ts'], cm).join() === 'tools/unlisted.ts', 'unclassified names the unlisted check');
+    ok(unclassified(['tools/a.ts'], cm).length === 0, 'a listed check is not unclassified');
+    ok(suggestClass(0, 0) === 'PURE' && suggestClass(2, 0) === 'SLOW' && suggestClass(2, 1) === 'TIMING', 'suggestClass');
+    const fz = join(tmp, 'fzd'), h40 = (c: string) => c.repeat(40);
+    writeStamp(fz, { sha: h40('a'), branch: 'f', worktree: 'wt1', mode: 'full', dirty: false, ci: false, pass: 1, fail: 2, timeout: 0, skip: 0, failed: ['FAIL tools/x.ts', 'TIMEOUT tools/y.ts'], durationS: 1, at: '2026-12-12T01:00:00Z', selected: 3 });
+    writeStamp(fz, { sha: h40('b'), branch: 'f', worktree: 'wt1', mode: 'changed', dirty: false, ci: false, pass: 3, fail: 1, timeout: 0, skip: 0, failed: ['FAIL tools/z.ts'], durationS: 1, at: '2026-12-12T02:00:00Z', selected: 3 });
+    writeStamp(fz, { sha: h40('c'), branch: 'f', worktree: 'wt2', mode: 'full', dirty: false, ci: false, pass: 3, fail: 1, timeout: 0, skip: 0, failed: ['FAIL tools/other.ts'], durationS: 1, at: '2026-12-12T03:00:00Z', selected: 3 });
+    writeFileSync(join(fz, 'not-a-stamp.json'), '{}');
+    writeFileSync(join(fz, 'tree.json'), JSON.stringify({ worktree: 'wt1', failed: ['FAIL tools/tree.ts'], at: '2026-12-12T09:00:00Z' }));   // a tree stamp (name is not a commit sha) is never read
+    ok(lastFailed(fz, 'wt1')?.names.join() === 'tools/z.ts', `newest stamp of this worktree wins: ${lastFailed(fz, 'wt1')?.names}`);
+    writeStamp(fz, { sha: h40('d'), branch: 'f', worktree: 'wt1', mode: 'changed', dirty: false, ci: false, pass: 1, fail: 0, timeout: 0, skip: 0, failed: [], durationS: 1, at: '2026-12-12T04:00:00Z', selected: 1 });
+    ok(lastFailed(fz, 'wt1')?.names.length === 0 && lastFailed(fz, 'nowhere') === undefined && lastFailed(join(tmp, 'none'), 'wt1') === undefined, 'a later clean stamp = nothing failed; no stamp = undefined');
   };
   run().then(() => { for (const d of [tmp, tmp2]) rmSync(d, { recursive: true, force: true }); console.log('selftest-lock self-check ok'); }, e => { console.error(e); process.exit(1); });
 }

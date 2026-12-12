@@ -330,6 +330,7 @@ import { abFixesClash } from './native-switches.ts';
 import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
 import { agentOpsFrom, reachProblems } from './reach-check.ts';
+import { hookNeeded } from './world-coverage.ts';
 import { bridgeGivenUp, bySaveGain, COMBASE_KEPT, groupBySave, groupCut, prefixKey, reloadStepAfter, SNAP_NAMES, leavesWorld, snapCut, snapPlan, type SnapName, parseRewindMode, rewindRequireFail, rewindRequireUnmet, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindExeState, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
 import { recordRefusals, REFUSALS } from './rewind-refusals.ts';
 import { EXE as REWIND_EXE, pidOf, REWIND_ON, REWIND_PICK } from './rewind-smoke.ts';
@@ -337,7 +338,14 @@ const rewindExe = () => rewindExeState(REWIND_EXE);
 import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
 import { reapLine } from './reap-watchers.ts';
-import { clearJob, MAIN_ROOT, markJob, registerOwner, waitConsole, waitHold } from './hold.ts';
+import { clearJob, MAIN_ROOT, markJob, QUEUE_DIR, registerOwner, waitConsole, waitHold } from './hold.ts';
+import { repinBoundary } from './repin.ts';
+// mutant: ["audit failure ignored", "audit.status === 2 && process.env.TS3_AUDIT_EXIT !== '0' ? 2 : 0", "0"]
+// mutant: ["repin boundary skipped", "if (rp) { log(`REPIN:", "if (false) { log(`REPIN:"]
+// mutant: ["world coverage hook dropped", "if (hookNeeded(jobs)) { const wc", "if (false) { const wc"]
+// mutant: ["world coverage not quiet", "world-coverage.ts'), '--quiet']", "world-coverage.ts'), '--update']"]
+// mutant: ["world coverage diff not logged", "if (wc.stdout?.trim()) log(wc.stdout.trim())", "if (false) log(wc.stdout.trim())"]
+// mutant: ["audit exit override ignored", "process.env.TS3_AUDIT_EXIT !== '0' ? 2", "true ? 2"]
 import { skipFixedGate } from './skip-fixed.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
 import { resumeDue, sweepState } from './clouded-sweep.ts';
@@ -3042,6 +3050,12 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
   assert.equal(apexAsiLabel('cd'.repeat(32), { sha: 'da4b80eb0bf2', asi: 'ab'.repeat(32) }), 'cdcdcdcdcdcd (NOT the fork build)');
   assert.equal(apexAsiLabel('cd'.repeat(32), null), 'cdcdcdcdcdcd (NOT the fork build)');
   assert.equal(apexAsiLabel(null, null), 'missing');
+  { // module-level hooks the pure self-check cannot run: the job loop checks the repin boundary after a job, and the sweep world-coverage hook runs the tool quietly (never blocks)
+    const code = readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+    assert.match(code, /\n\s*if \(rp\) \{ log\(`REPIN: [^\n]*break; \}/, 'job loop stops at the repin boundary');
+    assert.match(code, /\nif \(hookNeeded\(jobs\)\) \{ const wc = spawnSync\(process\.execPath, \[join\(ROOT, 'tools', 'harness', 'world-coverage\.ts'\), '--quiet'\][^\n]*if \(wc\.stdout\?\.trim\(\)\) log\(wc\.stdout\.trim\(\)\); \}/, 'sweep queues run world-coverage --quiet and log its diff');
+    assert.ok(code.indexOf('hookNeeded(jobs)') < code.indexOf('for (const j of jobs) {', code.indexOf('hookNeeded(jobs)')), 'coverage hook runs before the first job');
+  }
   console.log('self-check ok');
   process.exit(0);
 }
@@ -3295,6 +3309,8 @@ const rwRun = { rewinds: [] as number[], fresh: [] as number[], refused: 0, fail
   if (jobs.some(isTimingJob)) { const ts = timingStampProblem(jobs, (() => { try { return treeStamp(ROOT).stamp; } catch { return undefined; } })()); if (ts) (values['dry-run'] ? log(`preflight (real run only): ${ts}`) : pf.push(ts)); }
   if (pf.length) { console.error(pf.map(l => `preflight: ${l}`).join('\n')); console.error(`preflight: ${pf.length} problem(s), queue refused before touching the game`); process.exit(2); }
 }
+// sweep world coverage (docs/370 §222): a queue with a clouded sweep job prints only what differs from docs/data/world-coverage.json; never blocks
+if (hookNeeded(jobs)) { const wc = spawnSync(process.execPath, [join(ROOT, 'tools', 'harness', 'world-coverage.ts'), '--quiet'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000, windowsHide: true }); if (wc.stdout?.trim()) log(wc.stdout.trim()); }
 for (const j of jobs) {
   if (j.run.repro && !REPROS.some(r => r.id === j.run.repro)) { console.error(`${j.id}: no repro ${j.run.repro} in tools/harness/repros.json`); process.exit(2); }
   if (j.run.profile?.repro && !REPROS.some(r => r.id === j.run.profile!.repro)) { console.error(`${j.id}: no repro ${j.run.profile.repro} in tools/harness/repros.json`); process.exit(2); }
@@ -3508,7 +3524,10 @@ if (values['dry-run']) {
     console.log(`  8 /memory + /native (${['version', ...Object.keys(j.ini ?? {}).map(k => k.split('.')[0]).filter((v, i, x) => x.indexOf(v) === i)].join(', ')}) before/after; close game; ai-usage.ts G ${j.id}`);
   }
   console.log(`backup: node tools/harness/backup-docs.ts${backupFull ? ' --full' : ''} --tag ${queueName} at the start (skipped when identical); end: cleanup.ts saves --apply --harness-only, backups --apply`);
-  process.exit(0);
+  // test-audit.ts (docs/1011 §3.2): queue-write rules; a V line fails the dry-run (exit 2) unless TS3_AUDIT_EXIT=0 (repin.ts checks its
+  // own rewrite, queue-wiring-selftest checks wiring: both print the lines but do not fail on rules about other keys)
+  const audit = spawnSync(process.execPath, [H('test-audit.ts'), '--at', 'write', resolve(file)], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
+  process.exit(audit.status === 2 && process.env.TS3_AUDIT_EXIT !== '0' ? 2 : 0);
 }
 
 // user-folder backup before any game run, smoke included (CLAUDE.md, docs/283 §7): scoped; --full when a job runs the save matrix (save-path test)
@@ -5024,6 +5043,12 @@ for (const [n, j] of jobs.entries()) {
   prevCrashed = row.crashed;
   earlier.push(row);
   if (stopWhy) { log(`STOP: ${stopWhy}${next ? `; resume: node tools/harness/queue.ts ${file} --from ${next.id}` : ''}`); exitCode = 1; break; }
+  // auto-repin (repin.ts --auto, docs/1010): a newer build of this queue's lineage was registered while it ran; stop at this job boundary,
+  // the remaining job ids go into the marker and chain.ts runs them next from the repinned copy (never mid-job, this file untouched)
+  {
+    const rp = repinBoundary(QUEUE_DIR, resolve(file), jobs.map(x => x.id), n, !!values['dry-run']);
+    if (rp) { log(`REPIN: ${rp.set} supersedes this queue's build; stop after ${j.id}, ${rp.remaining!.length} job(s) move to ${rp.repinned}`); appendFileSync(md, `\nStopped after ${j.id}: auto-repin to ${rp.set}; ${rp.remaining!.join(', ')} run from ${basename(rp.repinned)}.\n`); break; }
+  }
   // AI budget (best effort): pause at >= 80% in either window, or at the percent in probe-out/queue/ai-pause-pct (a day's raised line)
   try {
     const pausePct = (() => { try { return Number(readFileSync(join(ROOT, 'probe-out', 'queue', 'ai-pause-pct'), 'utf8').trim()) || 80; } catch { return 80; } })();

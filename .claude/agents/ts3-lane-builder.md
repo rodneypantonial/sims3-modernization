@@ -35,6 +35,9 @@ Read first: AGENTS.md, PLAN.md ("Where things stand", "Next tasks"), docs/index.
 - Do not `cd` inside compound commands: use absolute paths or `git -C <dir>`.
 - Avoid `$(...)` in commands that also delete or move files.
 
+## Every fix reaches every queued test
+After the fix commits and its lane gates, it must reach the integration build. Register builds with their lineage (`builds.ts register --lineage <lineage>`, repins all not-started queues of that lineage automatically, docs/1010). The final report lists `fix reaches: <integration branch or 'needs fold'>` and every queued branch/queue that lacks the fix (the main agent hands that to the merger). Baseline arms marked `keepPin` are never repinned.
+
 ## Report (under 250 words)
 Per task: built / queued / skipped (why); switches + defaults; builds + hashes; queues (RUN FIRST / correctness / timing); risks; decisions for Rodney.
 - New TS3W.exe addresses in `native/ts3native/*.cpp|h` go through `TS3A(0x...)` (a row in both ts3addr tables, 0 if unresolved); a raw hex address fails `node tools/ts3a-raw-addr-check.ts` (part of selftest-all; non-address constants take `// ts3a-raw-ok <reason>`; the baseline file only shrinks).

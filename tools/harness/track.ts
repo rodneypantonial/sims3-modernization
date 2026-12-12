@@ -22,6 +22,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { stopState } from './chain-resume.ts';
 import { GAME_EXE } from './game-exe.ts';
 import { findOrphans } from './reap-watchers.ts';
 import { CHECKOUT, MAIN_ROOT, QUEUE_DIR, holdOwner, holdText, mayRelease, readOwners, samePath } from './hold.ts';
@@ -311,7 +312,8 @@ export async function stop(e: Env, afterJob: boolean, forceHold = false, everyth
   const all = new Set([...kids].flatMap(k => [k, ...descendants(psK, k)]).filter(pid => !c.self.has(pid)));
   for (const pid of all) e.kill(pid);
   for (const p of queues) e.kill(p.pid);
-  const reaped = reapWatchers(e, { names: queues.map(p => p.queue.replace(/\.json$/i, '')).filter(n => n !== '?') }, Date.now(), ps0);
+  for (const ch of chains) { const m = stopState(e.dir, ch.script, new Date().toISOString().replace('T', ' ').slice(0, 19)); if (m) did.push(m); } // a deliberate stop: never auto-resumed (chain-resume.ts)
+  const reaped =reapWatchers(e, { names: queues.map(p => p.queue.replace(/\.json$/i, '')).filter(n => n !== '?') }, Date.now(), ps0);
   if (reaped.length) did.push(`killed ${reaped.length} leftover tail/grep watcher(s) of the stopped queue(s) (by pid)`);
   if (chains.length || queues.length) did.push(`${afterJob ? 'stopped' : 'killed'} ${chains.map(p => `${p.script}(${p.pid})`).concat(queues.map(p => `queue ${p.queue}(${p.pid})`)).join(', ')}${all.size ? ` (${all.size} process(es) under the chains)` : ''}`);
   did.push(...trapped);
@@ -480,6 +482,11 @@ if (import.meta.main) {
       const out = await stop(e, false);
       assert.ok([10, 12, 15].every(pid => killed.includes(pid)) && !killed.includes(16), 'unrelated bash untouched');
       assert.ok(!existsSync(holdFile(e)) && out.some(l => /released hold/.test(l)) && !existsSync(join(d, 'job-running')));
+      // a killed chain.ts chain is marked stopped, so the idle-watchdog never resumes it (chain-resume.ts)
+      const ps1 = ps; ps = [{ pid: 70, ppid: 1, name: 'node.exe', cmd: 'node C:/r/tools/harness/chain.ts run night1' }]; writeFileSync(join(d, 'owners', '70'), CHECKOUT);
+      writeFileSync(join(d, 'chain-night1.json'), JSON.stringify({ name: 'night1', pid: 70, stopOnFail: false, started: 'x', queues: [{ spec: 'a', cwd: '/r', queue: 'a.json', status: 'run' }] }));
+      assert.ok((await stop(e, false)).includes('chain night1 marked stopped (never auto-resumed)') && JSON.parse(readFileSync(join(d, 'chain-night1.json'), 'utf8')).queues[0].exit === 130, 'track stop marks a chain.ts chain stopped');
+      ps = ps1;
       // stop from a worktree keeps a hold the main checkout (or no owner) set; owner, main and --force-hold release it (2026-11-23)
       const mainD = join(d, 'main'), ew: Env = { ...e, me: join(mainD, '.claude', 'worktrees', 'lc'), main: mainD };
       writeFileSync(holdFile(e), `${holdText('build-window: merge', mainD)}\n`);

@@ -44,6 +44,8 @@ tools/harness/mint-pairs.ts
 tools/harness/mods-restore.ts
 tools/harness/native-switches.ts
 tools/harness/nointro.ts
+tools/harness/audit/history.ts
+tools/harness/audit/hollow.ts
 tools/harness/reach-check.ts
 tools/harness/realism.ts
 tools/harness/scratch-files.ts
@@ -331,6 +333,7 @@ tools/harness/wait-report.ts SLOW
 tools/harness/wake-report.ts SLOW
 tools/harness/watch-stalk-report.ts SLOW
 tools/harness/watch.ts SLOW
+tools/harness/waitfor.ts SLOW
 tools/harness/weather-stats.ts SLOW
 tools/ilpatch-convert.ts SLOW
 tools/jit-exit-census.ts SLOW
@@ -536,3 +539,18 @@ tools/swap-stack-audit.ts PURE-TRAP
 tools/tuned-gate-check.ts PURE
 tools/turbo-compat.ts PURE-TRAP
 tools/worktree-clean.ts SLOW-TRAP
+tools/harness/audit/regex-freshness.ts
+tools/harness/audit/lint-util.ts SLOW
+tools/harness/audit/lint-timing.ts PURE
+tools/harness/audit/lint-repro.ts PURE
+tools/harness/audit/lint-save.ts PURE
+tools/harness/audit/lint-flake.ts PURE
+tools/harness/audit/lint-machine.ts SLOW
+tools/harness/run-mutants.ts TIMING
+tools/counter-slots.ts TIMING
+tools/harness/fold-queue.ts TIMING
+tools/harness/queue-wiring-selftest.ts TIMING
+tools/proctree.ts TIMING
+tools/harness/chain-resume.ts TIMING
+tools/harness/test-audit.ts TIMING
+tools/harness/world-coverage.ts SLOW

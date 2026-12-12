@@ -38,6 +38,9 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 - Do not `cd` inside compound commands: use absolute paths or `git -C <dir>`.
 - Avoid `$(...)` in commands that also delete or move files.
 
+## Every fix reaches every queued test
+After a fix commits and its lane gates, fold it into the current integration branch (`merge/integration-<date>`, lineage `integration`) and register the new set: `builds.ts register --lineage <lineage>` repins all not-started queues of that lineage automatically (`tools/harness/repin.ts --auto`, docs/1010): every not-started queue/backlog script that pins an older set of the lineage, with version read-backs + regexCases, dry-run each; check the register output, rerun by hand with `node tools/harness/repin.ts --auto <set>` only if it refused; the running queue switches only at a job boundary. Baseline arms marked `keepPin` are never repinned. Report any queued branch/queue still lacking a gated fix.
+
 ## Report (under 250 words)
 Merged commits, conflicts resolved, builds + hashes, chain contents + ETA, anything skipped and why.
 - New TS3W.exe addresses in `native/ts3native/*.cpp|h` go through `TS3A(0x...)` (a row in both ts3addr tables, 0 if unresolved); a raw hex address fails `node tools/ts3a-raw-addr-check.ts` (part of selftest-all; non-address constants take `// ts3a-raw-ok <reason>`; the baseline file only shrinks).

@@ -43,3 +43,19 @@ Diff reviewed against this doc: checks 1-5 map 1:1 to the lines above; `--self-c
 
 ### Static review (speed)
 Diff reviewed against this section: no row removed, the dry-run verdict is still exit code 0 and nothing else; `--self-check` covers a changed input (strings, code, regex, flag) and failing dry-runs in the parallel run; mutants killed 12 of 12 (gate-check) and 10 of 10 (dryrun-memo).
+
+## Selftest fail-fast (2026-12-12, branch `feature/selftest-failfast-1212`, docs/1011 package 2: rules 47, 52, 53)
+- **Class rule (47):** a self-check in no class of `tools/selftest-pure.txt` (PURE / SLOW / TIMING) FAILs `selftest-all.ts` at once, before compile and before any check runs, with a static suggestion per file (`UNCLASSIFIED <path>  suggest PURE|SLOW|TIMING`; a TIMEOUT_S script always TIMING). The old default (unlisted = TIMING) misfiled 102 checks. Four unlisted checks found on dev master were listed TIMING (what they ran as). `classOf` keeps TIMING as its fallback for a claim that fails verification. Tests only: `SELFTEST_CLASS_FILE` points the run at another class file.
+- **`--failed` (52):** `node tools/selftest-all.ts --failed` runs the checks named in `failed` of the newest per-commit stamp of this worktree, plus `--changed` (vs `--base`, default master). The stamp it writes has mode `changed`; the one full run before handoff stays. No stamp: it says so and runs `--changed` only. Rule 50 (a partial stamp is refused by a master merge) is the separate `gate-changed-partial-1212` branch; this one does not touch it.
+- **`--run-mutants` (53):** `tools/harness/run-mutants.ts` (called by `gate-check.ts --run-mutants <file> [--check "<cmd>"]`) reads marker lines in the file, `// mutant: ["name", "exact code text", "replacement"]`, applies each in turn (marker lines masked so `from` is found in code only), runs the file's check (default `selftest-all.ts --only <file> --timing --no-lock`), restores the file (finally, exit handler), and writes `probe-out/mutation/<blob sha>.json` with `ran: true`. Killed = check fails; survived = check passes or `from` not found; invalid (compile error) is not counted as a kill. The unmutated file must pass first. A survivor is never auto-listed as equivalent: a person edits `equivalent` in the record.
+- **Hand records:** `--record-mutation` now writes `selfReported: true`; check 2 FAILs such a record on a `--full-timing` gate (fold, merge to master, release) and names `--run-mutants`. Lane gates still accept it. Records written before this change carry neither flag and pass.
+
+### Pre-mortem (fail-fast)
+- A new self-check script arrives with no class line: the lane's first selftest run fails at once and names it; the cost is one edit, not a misfiled check.
+- The suggestion is static (clock scan), so a PURE suggestion can be wrong: the runtime clock trap still catches it as RED.
+- `--failed` after a run that crashed before writing a stamp finds the previous stamp (older failures); a later clean `--failed` stamp hides them until the full run. The full run before handoff is the safety.
+- `run-mutants.ts` edits the file in place: a killed process leaves a mutant until the next run. The exit handler restores on exit and signals; a hard kill is not covered (`git diff` shows it).
+- A mutant whose `from` appears earlier in the file than intended mutates the wrong place; the first occurrence outside marker lines is used.
+
+### Static review (fail-fast)
+Diff read against this section: `unclassified` runs after the self-check args are known, so scripts without a self-check are not asked for a class; `--failed` only widens `--changed`; hand-entered record flag read only when `fullTiming`; every new path has a self-check case (selftest-lock: unclassified, suggestClass, lastFailed; selftest-all: end-to-end fail-fast and `--failed`; run-mutants: parse, mask, counts, restore; gate-check: three record cases).

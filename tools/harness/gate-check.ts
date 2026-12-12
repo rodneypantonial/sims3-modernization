@@ -1,7 +1,9 @@
 // Build lane quality gate (AGENTS.md "Build lane quality gate", Rodney 2026-12-10): no lane is folded or live-run without it.
 //   node tools/harness/gate-check.ts --branch <b> [--base <fold head, default master>] [--json] [--no-stamp] [--full-timing: fold / merge-to-master / release gate]
 //   node tools/harness/gate-check.ts --record-mutation <file> --killed N [--survived N] [--equivalent "a,b"]   (after running the file's mutants)
+//   node tools/harness/gate-check.ts --run-mutants <file> [--check "<cmd>"]   runs the file's `// mutant: ["name","from","to"]` lines and writes the record itself (tools/harness/run-mutants.ts)
 //   node tools/harness/gate-check.ts --self-check
+// A --record-mutation record is hand-entered: selfReported true, which FAILs a --full-timing gate (fold, merge to master, release); --run-mutants records pass.
 // Exit 0 pass (WARNs allowed), 2 fail. A pass writes probe-out/gate/<branch>.json {sha}; queue.ts reads it for a queue's "gateBranch".
 // Checks (diff = base...branch):
 //  1 selftest   probe-out/selftest/<head sha>.json written by tools/selftest-all.ts (0 FAIL, full run); no stamp for the head = stale
@@ -20,10 +22,12 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { constants, setPriority, tmpdir } from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { acquireHeavy, armMaxHours, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
 import { guardExit, killTree, track } from '../proctree.ts';
+import { runMutantsCli } from './run-mutants.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
 type Row = { check: string; status: Status; detail: string[] };
@@ -57,17 +61,23 @@ export function checkSelftest(c: Ctx): Row {
   return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}${deferredP ? `; TIMING deferred (${s.deferred?.length ?? '?'} checks, lane stamp: accepted)` : ''}`] };
 }
 
+// mutant: ["hand record passes full-timing", "if (m.selfReported && c.fullTiming)", "if (false && c.fullTiming)"]
+// a .ts with nothing left once types and comments are stripped (audit/types.ts) has no logic to mutate
+export const isTypeOnly = (src: string): boolean => { try { return stripTypeScriptTypes(src, { mode: 'strip' }).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === ''; } catch { return false; } };
 export function checkMutation(c: Ctx): Row {
   const bad: string[] = [], ok: string[] = [];
   const st = c.selftestText();
   for (const f of c.changes.filter(x => live(x) && isCore(x.path))) {
     const p = f.path, base = p.split('/').pop()!.replace(/\.(cs|ts)$/, ''), src = c.read(p) ?? '';
+    // mutant: ["type-only exemption off", "if (p.endsWith('.ts') && isTypeOnly(src))", "if (false)"]
+    if (p.endsWith('.ts') && isTypeOnly(src)) { ok.push(`${p} (type-only)`); continue; }
     const selfTest = p.endsWith('.ts') ? /self-check|self-test|--selftest/.test(src) || st.includes(base) : st.includes(base);
     if (!selfTest) { bad.push(`${p}: no selftest touches it`); continue; }
     const m = c.stamp('mutation', c.blob(p));
     if (!m) { if (p.endsWith('.ts') && /\bMUTANTS\b|\bmutants\b/.test(src)) { ok.push(`${p} (inline mutants)`); continue; } bad.push(`${p}: no mutation record for this version (run its mutants, then --record-mutation ${p} --killed N)`); continue; }
     const surv = (m.survived ?? 0) - (m.equivalent?.length ?? 0);
-    if (!(m.killed >= 1)) bad.push(`${p}: 0 killed mutants`);
+    if (m.selfReported && c.fullTiming) bad.push(`${p}: mutation record is hand-entered (selfReported); run node tools/harness/gate-check.ts --run-mutants ${p}`);
+    else if (!(m.killed >= 1)) bad.push(`${p}: 0 killed mutants`);
     else if (surv > 0) bad.push(`${p}: ${surv} surviving mutant(s) not listed as equivalent`);
     else ok.push(`${p} (${m.killed} killed)`);
   }
@@ -238,6 +248,7 @@ async function selfCheck() {
   // 1 selftest
   ok(checkSelftest(mk()).status === 'FAIL', 'no stamp fails');
   ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 1 }) })).status === 'FAIL', 'fail stamp fails');
+  ok(checkSelftest(mk({ stamp: () => ({ pass: 80, fail: 0, partial: true, timing: 'run' }) })).status === 'FAIL', 'partial stamp (--changed / --only) refused');
   // TIMING deferred: a lane gate accepts it (and says so), a fold / merge / release gate (fullTiming) refuses it with the command to run
   const dst = () => ({ pass: 80, fail: 0, timing: 'deferred', deferred: ['tools/t.ts'] }), lane = checkSelftest(mk({ stamp: dst }));
   ok(lane.status === 'PASS' && /TIMING deferred \(1 checks, lane stamp: accepted\)/.test(lane.detail[0]), `lane accepts deferred: ${lane.detail}`);
@@ -251,11 +262,16 @@ async function selfCheck() {
   const core = ch('mods/ts3fixes/src/FooCore.cs');
   ok(checkMutation(mk({ changes: core })).status === 'FAIL', 'core without mutation record fails');
   ok(checkMutation(mk({ changes: core, selftestText: () => '' })).detail[0].includes('no selftest'), 'core without selftest');
+  { const tp = (src: string) => checkMutation(mk({ changes: ch('tools/t.ts'), read: () => src, selftestText: () => '' }));
+    ok(tp('// c\nexport type A = { a: number };\nimport type { B } from "./x.ts";\n').status === 'PASS' && tp('export type A = { a: number };').detail[0] === 'tools/t.ts (type-only)', 'type-only .ts needs no mutation record');
+    ok(tp('export const a = 1;').status === 'FAIL' && tp('export type A = 1;\nexport const f = () => 1;').status === 'FAIL', 'a .ts with runtime code still needs one'); }
   const mut = (m: any) => mk({ changes: core, stamp: (k, key) => k === 'mutation' && key === 'blob-mods/ts3fixes/src/FooCore.cs' ? m : undefined });
   ok(checkMutation(mut({ killed: 3, survived: 0 })).status === 'PASS', 'killed passes');
   ok(checkMutation(mut({ killed: 0, survived: 0 })).status === 'FAIL', '0 killed fails');
   ok(checkMutation(mut({ killed: 3, survived: 1 })).status === 'FAIL', 'survivor fails');
   ok(checkMutation(mut({ killed: 3, survived: 1, equivalent: ['m7'] })).status === 'PASS', 'equivalent survivor passes');
+  ok(checkMutation(mut({ killed: 3, survived: 0, selfReported: true })).status === 'PASS', 'hand-entered record passes a lane gate');
+  { const c = mut({ killed: 3, survived: 0, selfReported: true }); c.fullTiming = true; ok(checkMutation(c).status === 'FAIL' && /run-mutants/.test(checkMutation(c).detail[0]), 'hand-entered record FAILs a --full-timing gate'); c.stamp = (k: string) => k === 'mutation' ? { killed: 3, survived: 0, ran: true } : undefined; ok(checkMutation(c).status === 'PASS', 'a run record passes a --full-timing gate'); }
   ok(checkMutation(mk({ changes: ch('tools/x.ts'), read: () => 'const MUTANTS = []; --self-check' })).status === 'PASS', 'inline mutants pass');
   ok(checkMutation(mk({ changes: ch('docs/a.md') })).status === 'PASS', 'no core = pass');
   // 3 docs
@@ -320,18 +336,19 @@ async function selfCheck() {
 
 // ---------------------------------------------------------------- main
 async function main() {
-  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, 'full-timing': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, 'full-timing': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, 'run-mutants': { type: 'string' }, check: { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
   if (v['self-check']) return selfCheck();
   armMaxHours('gate-check', parseMaxHours(v['max-hours']));   // default 3 h wall clock, 0 = off
   const root = process.cwd();
+  if (v['run-mutants']) process.exit(runMutantsCli(root, v['run-mutants'], v.check, p => git(root, 'hash-object', p).trim(), join(mainRoot(root), 'probe-out', 'mutation')));
   if (v['record-mutation']) {
     const p = v['record-mutation'], blob = git(root, 'hash-object', p).trim(), dir = join(mainRoot(root), 'probe-out', 'mutation');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${blob}.json`), JSON.stringify({ file: p, killed: +(v.killed ?? 0), survived: +(v.survived ?? 0), equivalent: (v.equivalent ?? '').split(',').filter(Boolean), at: new Date().toISOString() }));
+    writeFileSync(join(dir, `${blob}.json`), JSON.stringify({ file: p, killed: +(v.killed ?? 0), survived: +(v.survived ?? 0), equivalent: (v.equivalent ?? '').split(',').filter(Boolean), selfReported: true, at: new Date().toISOString() }));
     console.log(`mutation record for ${p} (${blob.slice(0, 10)}): killed ${v.killed ?? 0}, survived ${v.survived ?? 0}`);
     return;
   }
-  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] [--full-timing] | --max-hours H (default 3, 0 = off) | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
+  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] [--full-timing] | --max-hours H (default 3, 0 = off) | --run-mutants <file> | --record-mutation <file> --killed N (hand-entered) | --self-check'); process.exit(2); }
   const base = v.base ?? 'master';
   const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
   c.fullTiming = !!v['full-timing'] || needsFullTiming(v.branch);

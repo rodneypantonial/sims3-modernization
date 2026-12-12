@@ -1,0 +1,149 @@
+// Run a file's mutants and write its mutation record (docs/1011 rule 53, docs/407): no hand-written record.
+//   node tools/harness/run-mutants.ts <file> [--check "<cmd>"] [--dry]   (gate-check.ts --run-mutants <file> calls this)
+//   node tools/harness/run-mutants.ts --self-check
+// Mutants are marker lines in the file itself, one JSON array per line, in any comment style:
+//   // mutant: ["name", "exact text from the code", "replacement text"]
+// The marker lines are masked while a mutant is applied, so the `from` text is found in the code and never in a marker. A mutant is
+// KILLED when the check fails with the mutant in, SURVIVED when it passes, INVALID when the check fails to compile (not counted as a
+// kill). The unmutated file must pass first. The file is restored always (finally, exit and signal handlers). The record is
+// probe-out/mutation/<blob sha of the unmutated file>.json {killed, survived, equivalent: [], ran: true, mutants: [...]}; a survivor
+// stays a survivor until a person lists it as equivalent in the record, so a run never hides one.
+// Default check for a .ts: node tools/selftest-all.ts --only <file> --timing --no-lock (its own self-check; ./tools/selftest-pure.txt
+// class does not matter). Other files: give --check "<cmd>" (run in the repo root, exit 0 = pass).
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+// mutant: ["survivor counted killed", "r.pass ? 'survived'", "r.pass ? 'killed'"]
+// mutant: ["marker line searched", "masked.indexOf(m.from)", "text.indexOf(m.from)"]
+// mutant: ["failing baseline ignored", "if (!base.pass) throw", "if (false) throw"]
+// mutant: ["from == to accepted", "a[1] !== '' && a[1] !== a[2]", "a[1] !== ''"]
+// mutant: ["not-found not a survivor", "survived: n('survived') + n('not-found')", "survived: n('survived')"]
+// mutant: ["marker errors ignored", "if (errors.length) throw", "if (false) throw"]
+export type Mutant = { name: string; from: string; to: string };
+const MARK = /^\s*(?:\/\/|#|--)\s*mutant:\s*(.*?)\s*$/;
+
+export function parseMutants(text: string): { mutants: Mutant[]; errors: string[] } {
+  const mutants: Mutant[] = [], errors: string[] = [];
+  text.split(/\r?\n/).forEach((l, i) => {
+    const m = MARK.exec(l); if (!m) return;
+    try {
+      const a = JSON.parse(m[1]);
+      if (Array.isArray(a) && a.length === 3 && a.every(x => typeof x === 'string') && a[1] !== '' && a[1] !== a[2]) mutants.push({ name: a[0], from: a[1], to: a[2] });
+      else errors.push(`line ${i + 1}: need ["name", "from", "to"] with from non-empty and from != to`);
+    } catch { errors.push(`line ${i + 1}: marker is not JSON`); }
+  });
+  return { mutants, errors };
+}
+
+// text with the mutant applied to the first occurrence of `from` outside marker lines; undefined = `from` not found
+export function applyMutant(text: string, m: Mutant): string | undefined {
+  const marks: string[] = [];
+  const masked = text.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');
+  const at = masked.indexOf(m.from);
+  if (at < 0) return undefined;
+  const out = masked.slice(0, at) + m.to + masked.slice(at + m.from.length);
+  return out.replace(/\u0000M(\d+)\u0000/g, (_, i) => marks[+i]);
+}
+
+export type MutantResult = { name: string; result: 'killed' | 'survived' | 'invalid' | 'not-found' };
+export type RunOpts = { check: (file: string) => { pass: boolean; out: string }; read?: (f: string) => string; write?: (f: string, t: string) => void; invalid?: RegExp; log?: (s: string) => void };
+// Runs every mutant of `file` (absolute path). Throws when the unmutated file fails its check or has no mutants.
+export function runMutants(file: string, o: RunOpts): { killed: number; survived: number; invalid: number; results: MutantResult[] } {
+  const read = o.read ?? (f => readFileSync(f, 'utf8')), write = o.write ?? ((f, t) => writeFileSync(f, t)), log = o.log ?? (() => {});
+  const orig = read(file), { mutants, errors } = parseMutants(orig);
+  if (errors.length) throw new Error(`bad mutant marker(s): ${errors.join('; ')}`);
+  if (!mutants.length) throw new Error(`no '// mutant: ["name","from","to"]' lines in ${file}`);
+  const restore = () => { try { write(file, orig); } catch { /* best effort */ } };
+  const onExit = () => restore();
+  process.on('exit', onExit);
+  const results: MutantResult[] = [];
+  try {
+    const base = o.check(file);
+    if (!base.pass) throw new Error(`the unmutated file fails its check first:\n${base.out.slice(-600)}`);
+    for (const m of mutants) {
+      const t = applyMutant(orig, m);
+      if (t === undefined) { results.push({ name: m.name, result: 'not-found' }); log(`  NOT FOUND ${m.name}`); continue; }
+      write(file, t);
+      let r: { pass: boolean; out: string };
+      try { r = o.check(file); } finally { restore(); }
+      const res = r.pass ? 'survived' : o.invalid?.test(r.out) ? 'invalid' : 'killed';
+      results.push({ name: m.name, result: res }); log(`  ${res.toUpperCase().padEnd(8)} ${m.name}`);
+    }
+  } finally { restore(); process.removeListener('exit', onExit); }
+  const n = (k: string) => results.filter(r => r.result === k).length;
+  return { killed: n('killed'), survived: n('survived') + n('not-found'), invalid: n('invalid'), results };
+}
+
+// CLI body shared with gate-check --run-mutants: <root> is the repo/worktree the file lives in
+export function runMutantsCli(root: string, rel: string, checkCmd: string | undefined, blobSha: (p: string) => string, mutDir: string, dry = false): number {
+  const abs = resolve(root, rel);
+  if (!existsSync(abs)) { console.error(`no such file: ${rel}`); return 2; }
+  const blob = blobSha(rel);
+  const check = (f: string) => {
+    const r = checkCmd
+      ? spawnSync(checkCmd, { cwd: root, shell: true, encoding: 'utf8', timeout: 3_600_000, maxBuffer: 1 << 26, windowsHide: true })
+      : spawnSync(process.execPath, [join(root, 'tools', 'selftest-all.ts'), '--only', rel, '--timing', '--no-lock'], { cwd: root, encoding: 'utf8', timeout: 3_600_000, maxBuffer: 1 << 26, windowsHide: true });
+    void f;
+    return { pass: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+  };
+  let res;
+  try { res = runMutants(abs, { check, invalid: /COMPILE FAIL|SyntaxError/, log: s => console.log(s) }); } catch (e) { console.error(`run-mutants: ${(e as Error).message}`); return 2; }
+  if (blobSha(rel) !== blob) { console.error('run-mutants: the file was not restored to its original content'); return 2; }
+  console.log(`mutants of ${rel}: ${res.killed} killed, ${res.survived} survived, ${res.invalid} invalid (not counted)`);
+  if (!dry) {
+    mkdirSync(mutDir, { recursive: true });
+    writeFileSync(join(mutDir, `${blob}.json`), JSON.stringify({ file: rel, killed: res.killed, survived: res.survived, equivalent: [], ran: true, mutants: res.results, at: new Date().toISOString() }));
+    console.log(`mutation record written (${blob.slice(0, 10)})`);
+  }
+  return res.survived || !res.killed ? 1 : 0;
+}
+
+function selfCheck() {
+  const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
+  const src = 'const a = 1;\n// mutant: ["m1", "a = 1", "a = 2"]\nconst b = a + 1;\n';
+  const p = parseMutants(src);
+  ok(p.mutants.length === 1 && p.mutants[0].name === 'm1' && !p.errors.length, 'marker parsed');
+  ok(parseMutants('// mutant: [1,2]\n// mutant: nope\n// mutant: ["n","x","x"]').errors.length === 3, 'bad markers reported (non-string, not JSON, from == to)');
+  ok(applyMutant(src, p.mutants[0]) === 'const a = 2;\n// mutant: ["m1", "a = 1", "a = 2"]\nconst b = a + 1;\n', 'from found in code, not in the marker line');
+  ok(applyMutant('x\n// mutant: ["m", "only here", "y"]\n', { name: 'm', from: 'only here', to: 'y' }) === undefined, 'a from that only occurs in a marker is not found');
+  ok(applyMutant('a\r\nb', { name: 'm', from: 'b', to: 'c' }) === 'a\r\nc', 'CRLF kept');
+  // end to end on a temp fixture: one killed, one survivor, one invalid, one not found; the file is restored
+  const dir = mkdtempSync(join(tmpdir(), 'run-mutants-'));
+  try {
+    const f = join(dir, 'fx.mjs');
+    const body = [
+      "const x = process.argv.includes('--double') ? 2 : 1;", 'const add = (a, b) => a + b;', 'const dead = 5;',
+      '// mutant: ["add to minus", "a + b", "a - b"]', '// mutant: ["unused const", "dead = 5", "dead = 6"]', '// mutant: ["syntax", "const x", "const x ="]', '// mutant: ["gone", "no such text", "y"]',
+      "if (add(2, 3) !== 5) { console.error('bad add'); process.exit(1); }", 'void x; void dead;', ''].join('\n');
+    writeFileSync(f, body);
+    const check = (file: string) => { const r = spawnSync(process.execPath, [file], { encoding: 'utf8', windowsHide: true }); return { pass: r.status === 0, out: `${r.stdout}${r.stderr}` }; };
+    const r = runMutants(f, { check, invalid: /SyntaxError/ });
+    ok(readFileSync(f, 'utf8') === body, 'file restored');
+    ok(r.killed === 1 && r.survived === 2 && r.invalid === 1, `counts killed 1, survived 2 (one survivor + one not-found), invalid 1: ${JSON.stringify(r)}`);
+    const names = Object.fromEntries(r.results.map(x => [x.name, x.result]));
+    ok(names['add to minus'] === 'killed' && names['unused const'] === 'survived' && names.syntax === 'invalid' && names.gone === 'not-found', `per-mutant: ${JSON.stringify(names)}`);
+    let t = ''; try { runMutants(f, { check: () => ({ pass: false, out: 'boom' }) }); } catch (e) { t = (e as Error).message; }
+    ok(/unmutated file fails/.test(t) && readFileSync(f, 'utf8') === body, 'a failing baseline throws, file untouched');
+    writeFileSync(f, 'const z = 1;\n// mutant: nope\n'); t = ''; try { runMutants(f, { check }); } catch (e) { t = (e as Error).message; }
+    ok(/bad mutant marker/.test(t), 'a bad marker throws');
+    writeFileSync(f, 'const z = 1;\n'); t = ''; try { runMutants(f, { check }); } catch (e) { t = (e as Error).message; }
+    ok(/no '\/\/ mutant:/.test(t), 'no markers throws');
+    writeFileSync(f, 'const z = 1;\n// mutant: ["m", "z = 1", "z = 2"]\n'); t = '';
+    ok(runMutants(f, { check: () => ({ pass: true, out: '' }) }).survived === 1 && readFileSync(f, 'utf8') === 'const z = 1;\n// mutant: ["m", "z = 1", "z = 2"]\n', 'always-pass check = survived, restored');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  console.log('run-mutants self-check ok');
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+  const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, check: { type: 'string' }, dry: { type: 'boolean' } } });
+  if (v['self-check']) selfCheck();
+  else if (!positionals[0]) { console.error('usage: run-mutants.ts <file> [--check "<cmd>"] [--dry] | --self-check'); process.exit(2); }
+  else {
+    const root = process.cwd(), g = (...a: string[]) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', windowsHide: true }).trim();
+    process.exit(runMutantsCli(root, positionals[0], v.check, p => g('hash-object', p), join(dirname(resolve(root, g('rev-parse', '--git-common-dir'))), 'probe-out', 'mutation'), !!v.dry));
+  }
+}
