@@ -300062,13 +300062,13 @@
           "recloud: REFUSED unknown op recloud-rhsnap"
         ]
       },
-      "^recloud: REFUSED.*(rabbit-hole cloud kept|household)": {
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: ": {
         "match": [
-          "recloud: REFUSED rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside"
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside"
         ],
         "noMatch": [
-          "recloud: begun recloud:0x0908001F397A8970",
-          "recloud: rhplayer none inside"
+          "recloud: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=0 kept=3",
+          "recloud: running recloud:0x6C11001B182E9ED0"
         ]
       },
       "^recloud: begun": {
@@ -300081,9 +300081,10 @@
           "recloud: REFUSED busy with recloud"
         ]
       },
-      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
+      "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}": {
         "match": [
-          "recloud: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=0 kept=3"
+          "recloud: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=0 kept=3",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: rabbit-hole cloud kept: map tag"
         ],
         "noMatch": [
           "recloud: running recloud"
@@ -300318,6 +300319,22 @@
         }
       },
       {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5,
+        "note": "a new game starts on Sunday 08:00, no work day for the household career: on to Monday"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 30,
+        "note": "Monday 10:00, inside the day shifts: the household Sim and the NPC workers go to work"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -300336,7 +300353,6 @@
           "sim": "active"
         },
         "waitS": 20,
-        "optional": true,
         "note": "household Sim to work: its commute pages the lot in when the lot is out; once inside it keeps the lot whole"
       },
       {
@@ -300348,7 +300364,7 @@
             "recloud-rhplayer"
           ]
         },
-        "mustMatch": "^recloud: REFUSED.*(rabbit-hole cloud kept|household)",
+        "mustMatch": "^recloud: begun",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -300367,7 +300383,36 @@
           "maxS": 400,
           "hollow": "the household Sim was not inside a rabbit hole within 400 s (the job may have been refused or the shift not started)"
         },
-        "note": "a household Sim at work: the re-cloud of its lot is refused (kept whole, counter 9237); a begun answer here is a household violation"
+        "note": "a household Sim at work: the re-cloud of its lot is asked for (begun = queued); the next step reads the answer"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x[0-9A-F]{16}: ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the lot with the household Sim inside is kept whole (counter 9237); an out answer here is a household violation. The on arm's reason is checked by the queue's logRequire"
       },
       {
         "soft": true,
@@ -300418,7 +300463,7 @@
             "recloud-poll"
           ]
         },
-        "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+        "mustMatch": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -300430,13 +300475,13 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+              "matches": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}"
             }
           ],
           "everyS": 2,
           "maxS": 120
         },
-        "note": "the page-out finished (slices): log lines recloud rh-keep and recloud out"
+        "note": "the page-out finished (slices): log lines recloud rh-keep and recloud out, both required by the on arm's logRequire; the off arm refuses the lot here"
       },
       {
         "soft": true,
@@ -300472,7 +300517,6 @@
           "sim": "active"
         },
         "waitS": 60,
-        "optional": true,
         "note": "household commute to a (possibly) clouded rabbit-hole lot: the queued interaction pages the lot in before departure; no extra wait beyond the accepted one (clouded-household pagein lines, hitch p99 in the correctness run only read)"
       },
       {
