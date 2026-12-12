@@ -55,6 +55,14 @@ static class NpcStallEndTest
             Check(NpcStallEndCore.Kind(k[0]) == k[1], "kind " + k[1] + ": " + k[0] + " (got " + NpcStallEndCore.Kind(k[0]) + ")");
             Check(D(false, 20, k[0], false, false, false) == NpcStallEndCore.kSkipKind, "allowed kind skipped: " + k[0]);
         }
+        // joint rule (review 12-11 H1): a household Sim as target, linked actor or co-user, or a priority above Autonomous
+        Check(!NpcStallEndCore.Joint(false, false, false, 1, 1), "autonomous, nobody exempt involved: not joint");
+        Check(!NpcStallEndCore.Joint(false, false, false, 0, 1), "priority Zero: not joint");
+        Check(NpcStallEndCore.Joint(true, false, false, 1, 1), "exempt target: joint");
+        Check(NpcStallEndCore.Joint(false, true, false, 1, 1), "exempt linked actor: joint");
+        Check(NpcStallEndCore.Joint(false, false, true, 1, 1), "exempt co-user: joint");
+        Check(NpcStallEndCore.Joint(false, false, false, 3, 1), "user-directed priority: joint");
+        Check(D(NpcStallEndCore.Joint(false, true, false, 1, 1), 20, stalls[0], false, false, false) == NpcStallEndCore.kExempt, "joint stall is exempt, not ended");
         string catchDef = stalls[0];
         // household rule: exempt always wins, at any age of the stall
         Check(D(true, 20, catchDef, false, false, false) == NpcStallEndCore.kExempt, "household / selected / unknown scope: exempt");
@@ -88,6 +96,28 @@ static class NpcStallEndTest
         for (int m = 0; m < 64; m++)
             if (NpcStallEndCore.Decide(true, (m & 1) != 0 ? 20 : 1, (m & 2) != 0 ? 0 : 3, (m & 4) != 0 ? "sleep" : null, (m & 8) != 0, (m & 16) != 0, (m & 32) != 0) == End) ends++;
         Check(ends == 0, "exempt never ended (" + ends + ")");
+        // docs/2002 §3: exempt split and npcstallendorphan
+        Check(NpcStallEndCore.ExemptKind(true, true, true, false) == NpcStallEndCore.kExHousehold, "household wins the split");
+        Check(NpcStallEndCore.ExemptKind(false, true, true, false) == NpcStallEndCore.kExPlayerJoint, "player joint before priority");
+        Check(NpcStallEndCore.ExemptKind(false, false, false, false) == NpcStallEndCore.kExPlayerJoint, "not above autonomous: doubt, player joint");
+        Check(NpcStallEndCore.ExemptKind(false, false, true, true) == NpcStallEndCore.kExPushed, "pushed in a situation");
+        Check(NpcStallEndCore.ExemptKind(false, false, true, false) == NpcStallEndCore.kExOrphan, "pushed, no situation: orphan");
+        int O = NpcStallEndCore.kExOrphan;
+        Check(NpcStallEndCore.DecideOrphan(true, O, 20, 3, null, false, false, false) == End, "orphan past the mark ends (switch on)");
+        Check(NpcStallEndCore.DecideOrphan(false, O, 20, 3, null, false, false, false) == NpcStallEndCore.kExempt, "switch off: stays exempt");
+        Check(NpcStallEndCore.DecideOrphan(true, NpcStallEndCore.kExPushed, 20, 3, null, false, false, false) == NpcStallEndCore.kExempt, "a live situation's push stays exempt");
+        Check(NpcStallEndCore.DecideOrphan(true, NpcStallEndCore.kExHousehold, 20, 3, null, false, false, false) == NpcStallEndCore.kExempt, "household stays exempt");
+        Check(NpcStallEndCore.DecideOrphan(true, NpcStallEndCore.kExPlayerJoint, 20, 3, null, false, false, false) == NpcStallEndCore.kExempt, "player joint stays exempt");
+        Check(NpcStallEndCore.DecideOrphan(true, O, 2, 3, null, false, false, false) == Wait, "orphan below the mark waits");
+        Check(NpcStallEndCore.DecideOrphan(true, O, 20, 3, "sleep", false, false, false) == NpcStallEndCore.kSkipKind, "orphan of an allowed kind kept");
+        Check(NpcStallEndCore.DecideOrphan(true, O, 20, 3, null, true, false, false) == NpcStallEndCore.kSkipKind, "busy orphan kept");
+        Check(NpcStallEndCore.DecideOrphan(true, O, 20, 3, null, false, true, false) == NpcStallEndCore.kSkipOutfit, "orphan in an outfit wait kept");
+        Check(NpcStallEndCore.DecideOrphan(true, O, 20, 3, null, false, false, true) == NpcStallEndCore.kTried, "orphan never cancelled twice");
+        int orphanEnds = 0;
+        for (int m = 0; m < 32; m++)
+            for (int ek = 0; ek < 4; ek++)
+                if (ek != O && NpcStallEndCore.DecideOrphan((m & 1) != 0, ek, 20, 3, null, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0) == End) orphanEnds++;
+        Check(orphanEnds == 0, "only an orphan is ever ended by npcstallendorphan (" + orphanEnds + ")");
         Check(NpcStallEndCore.Name(End) == "ended" && NpcStallEndCore.Name(NpcStallEndCore.kTried) == "cancel did not take", "names");
         Console.WriteLine(sFails == 0 ? "npcstallend selftest: ok" : "npcstallend selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);

@@ -867,6 +867,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDishPileCapBudget value="20" />
     <kNpcStallEnd value="True" />
     <kNpcStallEndHours value="3" />
+    <kNpcStallEndOrphan value="False" />
     <kStreetParkingListen value="True" />
     <kOwElevIdle value="True" />
     <kOwIdleHome value="True" />
@@ -1187,6 +1188,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSimPassHousehold value="False" />
     <kSimPassMinutes value="3" />
     <kClipGraceMinutes value="2.5" />
+    <kNpcClipGrace value="False" />
+    <kNpcClipGraceMinutes value="1" />
+    <kUnseenSkipWalk value="False" />
+    <kUnseenSkipMeet value="False" />
     <kClipPortalNear value="1.5" />
     <kAngleEntry value="False" />
     <kAngleEntryHousehold value="False" />

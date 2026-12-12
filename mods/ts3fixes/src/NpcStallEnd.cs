@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Objects.HobbiesSkills;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
@@ -36,6 +40,9 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kNse = 4100;
+        // docs/2002 §3 (2026-12-12): [9612-9615] exempt stalls by kind (household / player joint / pushed in a situation / pushed
+        // with no situation), [9616] orphans ended (npcstallendorphan on), [9617] orphans that would be judged (off), [9618] errors.
+        const int kNseOrphan = 9612;
         sealed class NseTrack { public WeakReference Head; public Vector3 Pos; public long Since; public int Verdict = -1; public bool Tried; }
         static readonly Dictionary<ulong, NseTrack> sNse = new Dictionary<ulong, NseTrack>();
         static readonly Dictionary<ulong, int> sNseOutfitWait = new Dictionary<ulong, int>();  // Sim object id -> outfit waits in progress (OutfitWait.cs)
@@ -88,6 +95,48 @@ namespace Ts3Fixes
             if (gone != null) foreach (ulong id in gone) sNse.Remove(id);
         }
 
+        static readonly System.Reflection.FieldInfo sNseJammers = typeof(JamController).GetField("mJammers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+        static bool NseExemptSim(Sim o, Sim self) { return o != null && o != self && (HouseholdExempt(o) || IsPlayerSim(o)); }
+
+        // The head instance involves a household / selected Sim (its target, its linked instance's actor or target, a
+        // co-user of its target object, a member of the same jam), or runs above Autonomous priority (pushed by a
+        // situation, a role or an order, not chosen by autonomy). EA's cancel also ends the linked side
+        // (FinishLinkedInteraction), so such an instance is left alone. Any doubt = exempt.
+        static bool NseJoint(Sim s, InteractionInstance head) { bool above; return NsePlayerJoint(s, head, out above) || above; }
+
+        // NseJoint's two halves (docs/2002 §3): true = a household / selected Sim takes part (or doubt); above: the instance
+        // runs above Autonomous priority.
+        static bool NsePlayerJoint(Sim s, InteractionInstance head, out bool above)
+        {
+            above = false;
+            try
+            {
+                IGameObject target = head.Target;
+                InteractionInstance linked = head.LinkedInteractionInstance;
+                bool linkedExempt = linked != null && (NseExemptSim(linked.InstanceActor, s) || NseExemptSim(linked.Target as Sim, s));
+                bool userExempt = false;
+                GameObject obj = target as GameObject;
+                if (obj != null && !(obj is Sim))
+                {
+                    List<Sim> users = obj.ActorsUsingMe;
+                    if (users != null) foreach (Sim u in new List<Sim>(users)) if (NseExemptSim(u, s)) { userExempt = true; break; }
+                    BandInstrument inst = obj as BandInstrument;
+                    JamController jam = inst != null ? inst.JamController : null;
+                    if (!userExempt && jam != null)
+                    {
+                        // the other members of the jam (each on an own instrument); the list unreadable = doubt = exempt
+                        List<JamInfo> members = sNseJammers != null ? sNseJammers.GetValue(jam) as List<JamInfo> : null;
+                        if (members == null) userExempt = true;
+                        else foreach (JamInfo j in new List<JamInfo>(members)) if (j != null && NseExemptSim(j.Actor, s)) { userExempt = true; break; }
+                    }
+                }
+                above = NpcStallEndCore.Joint(false, false, false, (int)head.GetPriority().Level, (int)InteractionPriorityLevel.Autonomous);
+                return NpcStallEndCore.Joint(NseExemptSim(target as Sim, s), linkedExempt, userExempt, 0, 1);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { return true; }
+        }
+
         static void NseSim(Sim s, long now, double limit, int[] c)
         {
             ulong id = s.ObjectId.Value;
@@ -103,16 +152,33 @@ namespace Ts3Fixes
             }
             double hours = SimClock.ConvertFromTicks(now - t.Since, TimeUnit.Hours);
             if (hours <= limit) return;
-            bool exempt = HouseholdExempt(s) || IsPlayerSim(s);  // household rule: unknown scope counts as household
+            bool household = HouseholdExempt(s) || IsPlayerSim(s);  // household rule: unknown scope counts as household
+            bool above = false, playerJoint = false;
+            if (!household) playerJoint = NsePlayerJoint(s, head, out above);  // a player Sim's joint activity or an ordered instance is never ended
+            bool exempt = household || playerJoint || above;
             string def = NseDefName(head);
-            bool busy = false;
-            if (!exempt)
-            {
-                SimDescription d = s.SimDescription;
-                busy = s.IsRouting || s.SimInRabbitHolePosture || s.Parent != null || d.AssignedRole != null || d.ToddlerOrBelow;
-            }
+            SimDescription d = s.SimDescription;
+            bool busy = !household && (s.IsRouting || s.SimInRabbitHolePosture || s.Parent != null || d.AssignedRole != null || d.ToddlerOrBelow);
             bool outfit = sNseOutfitWait.ContainsKey(id);
+            // docs/2002 §3: why an exempt stall is exempt; npcstallendorphan judges a pushed instance whose Sim has no situation left
+            int exKind = !exempt ? -1 : NpcStallEndCore.ExemptKind(household, playerJoint, above, household || playerJoint || NseInSituation(s));
             int v = NpcStallEndCore.Decide(exempt, hours, limit, exempt ? null : NpcStallEndCore.Kind(def), busy, outfit, t.Tried);
+            if (v == NpcStallEndCore.kExempt && exKind == NpcStallEndCore.kExOrphan)
+            {
+                int vo = NpcStallEndCore.DecideOrphan(ShortcutOn("npcstallendorphan"), exKind, hours, limit, NpcStallEndCore.Kind(def), busy, outfit, t.Tried);
+                if (vo == NpcStallEndCore.kEnd)
+                {
+                    t.Tried = true;
+                    t.Verdict = vo;
+                    s.InteractionQueue.CancelInteraction(head, false);  // the same EA cancel as below
+                    c[kNseOrphan + 4]++;
+                    NseLog(s.FullName + " " + def + " stuck " + hours.ToString("0.0") + " sim-h, pushed with no situation left, ended (npcstallendorphan)");
+                    return;
+                }
+                if (vo != NpcStallEndCore.kExempt) v = vo;  // the orphan answers as an autonomous stall would (wait, kept kind, tried)
+                else if (t.Verdict != v && NpcStallEndCore.DecideOrphan(true, exKind, hours, limit, NpcStallEndCore.Kind(def), busy, outfit, t.Tried) == NpcStallEndCore.kEnd)
+                    c[kNseOrphan + 5]++;  // off: would end it (once per stall: t.Verdict is set to kExempt below)
+            }
             if (v == NpcStallEndCore.kWait) return;
             if (v == NpcStallEndCore.kEnd)
             {
@@ -127,7 +193,7 @@ namespace Ts3Fixes
             t.Verdict = v;
             switch (v)
             {
-                case NpcStallEndCore.kExempt: c[kNse + 1]++; break;
+                case NpcStallEndCore.kExempt: c[kNse + 1]++; if (exKind >= 0) c[kNseOrphan + exKind]++; break;
                 case NpcStallEndCore.kSkipKind: c[kNse + 2]++; break;
                 case NpcStallEndCore.kSkipOutfit: c[kNse + 5]++; break;
                 case NpcStallEndCore.kTried:
@@ -135,6 +201,18 @@ namespace Ts3Fixes
                     NseLog(s.FullName + " " + def + " stuck " + hours.ToString("0.0") + " sim-h, cancel did not take (left to the watchdog)");
                     break;
             }
+        }
+
+        // the Sim is in at least one situation (no component or unreadable = in one: doubt keeps EA's)
+        static bool NseInSituation(Sim s)
+        {
+            try
+            {
+                SituationComponent sc = s.Autonomy != null ? s.Autonomy.SituationComponent : null;
+                return sc == null || sc.Situations == null || sc.Situations.Count > 0;
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { PatchCounters()[kNseOrphan + 6]++; return true; }
         }
 
         static string NseDefName(InteractionInstance head)
