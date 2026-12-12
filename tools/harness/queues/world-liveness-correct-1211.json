@@ -1,5 +1,7 @@
 {
   "note": "NOT ARMED. docs/1002 §6.1 world-liveness G fixes correctness on Bridgeport (Baseline-BP), Bin state apex (Apex + RTX Remix bridge, as every job). Two 12-min jobs, BP world-liveness-bp repro, scriptErrorsMax 0, switch read-back by profile.fixesOn (verified line). unloaddesimfarblock (S4) is not in this tree (far-sim-takeover lane build): left out. Gap: no step forces an NPC party, so G3 host wake is not exercised (see job notes).",
+  "rewind": "off",
+  "rewindReason": "known defect of the rewind tool: verify can pass while a thread is in the wrong wait (fix on bugfix/rewind-catch-toy-1212); 2 of 3 jobs load fresh instead",
   "stopQueueOnFail": false,
   "gateBranch": "feature/world-liveness-g-1211",
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
