@@ -11,36 +11,32 @@ namespace Ts3Fixes
     // Baseline-BP-Spring (AlcoholDrinkCost, 2026-12-12). Code that swaps one moodlet for another (remove + add) rebuilds twice
     // in the same frame, and the buffgrid switch (UiCaches.cs) cannot help: the moodlet set changed. With this switch on,
     // SimDisplay.OnBuffsChanged queues one task for the next simulator frame and later calls in the same frame only update the
-    // SimInfo it will show; the task runs the game's OnBuffsChanged once with the last one, so its own "is this still the
-    // selected Sim" test decides. Other PopulateBuffGrid callers (a Sim switch, a panel opening) stay immediate. The task runs
+    // SimInfo it will show; the task runs the game's own buffs update for that SimInfo once (HudModel.UpdateSimInfo with
+    // BuffsChange, which reads the Sim's buffs again and calls SimDisplay.OnBuffsChanged), so the game's "is this still the
+    // selected Sim" test decides. (Calling the private OnBuffsChanged by reflection fails in game: TargetException, bgt-1212b.) Other PopulateBuffGrid callers (a Sim switch, a panel opening) stay immediate. The task runs
     // while the game is paused too (a simulator task, not an alarm). Counters [kBgtQueued] rebuilds queued, [kBgtFolded]
     // calls folded into a queued one, [kBgtFailed] queued rebuilds that threw (the grid then waits for the next change).
     public static partial class Fixes
     {
         const int kBgtQueued = 9283, kBgtFolded = 9284, kBgtFailed = 9285;  // contributor block 9200-9999 (registry, #1054)
         static bool sBuffGridTickReady;
-        static MethodInfo sBgtChanged;
         static string sBgtLastError;  // the last queued rebuild's exception, for BuffGridTickCheck
 
         static void ApplyBuffGridTick()
         {
-            sBgtChanged = typeof(SimDisplay).GetMethod("OnBuffsChanged", BindingFlags.Instance | BindingFlags.NonPublic, null, new Type[] { typeof(SimInfo) }, null);
-            sBuffGridTickReady = sBgtChanged != null
-                && Patch(typeof(SimDisplay), "OnBuffsChanged", new Type[] { typeof(SimInfo) }, typeof(BuffGridTickHook), "ChangedHook", "ChangedOrig");
+            sBuffGridTickReady = Patch(typeof(SimDisplay), "OnBuffsChanged", new Type[] { typeof(SimInfo) }, typeof(BuffGridTickHook), "ChangedHook", "ChangedOrig");
             if (!sBuffGridTickReady) AppliedLog().Add("BuffGridTick: off");
         }
 
         public class BuffGridTickHook
         {
-            static SimDisplay sDisplay;   // the display and info the queued task will pass to the game's OnBuffsChanged
-            static SimInfo sInfo;
+            static SimInfo sInfo;         // the SimInfo the queued task updates (the last one this frame)
             static bool sQueued, sRunning;
 
             public void ChangedHook(SimInfo info)
             {
                 if (sRunning || !sBuffGridTickReady || !ShortcutOn("buffgridtick")) { ChangedOrig(info); return; }
                 int[] c = PatchCounters();
-                sDisplay = (SimDisplay)(object)this;
                 sInfo = info;
                 if (sQueued) { c[kBgtFolded]++; return; }
                 sQueued = true;
@@ -50,12 +46,12 @@ namespace Ts3Fixes
 
             static void Run()
             {
-                SimDisplay d = sDisplay;
                 SimInfo i = sInfo;
-                sDisplay = null; sInfo = null; sQueued = false;
-                if (d == null) return;
+                sInfo = null; sQueued = false;
+                Sims3.Gameplay.UI.HudModel hm = Sims3.Gameplay.UI.Responder.Instance == null ? null : Sims3.Gameplay.UI.Responder.Instance.HudModel as Sims3.Gameplay.UI.HudModel;
+                if (i == null || hm == null) return;
                 sRunning = true;
-                try { sBgtChanged.Invoke(d, new object[] { i }); }  // through ChangedHook, which passes it on while sRunning
+                try { hm.UpdateSimInfo(i, SimUpdateContext.BuffsChange); }  // -> SimDisplay.OnBuffsChanged -> ChangedHook, which passes it on while sRunning
                 catch (Exception e)
                 {
                     PatchCounters()[kBgtFailed]++;
