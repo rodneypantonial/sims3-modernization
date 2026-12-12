@@ -1,3 +1,16 @@
+# Handoff: merge/integration-1212d (2026-12-13, stage A, third agent)
+
+- **Set**: name unchanged, native is now **0.36.353-int1212d** (asi and ini rebuilt and registered again; the 0.36.351 files were never run and are
+  overwritten). The six ts3fixes packages and the agent are the files of 0f926b687: the cores have changed in comments only since then.
+- **Merged**: bugfix/mutants-1212d 17d6da10e and bugfix/device-listener-lock-1213 497634235 (`[EaCrashFixes] DeviceListLock=1`), no textual conflicts.
+- **Ini registration**: `builds.ts add` knew no ini or agent files, so those rows were always written by hand. It takes both now and checks the content.
+- **Read-backs**: 353 in all queues of the set. Six files used the form `0[.]36[.]351`: search for both forms at the next version.
+- **Selftest data faults fixed**: `live_census` row in gameplay-preconditions.csv; `sweep-*` block is last in repros.json again, the recloud generator inserts before it.
+- **EA 1.69**: asi and retail asi compile; selftest.exe compiles again, but stops with an access violation after the "mono thread M5" line.
+  It never compiled with the EA table before, so this is no regression. Not looked into.
+- **Native selftest (Steam)**: passed whole once; two runs before it stopped at two different P5c asserts (p5c-test.h, load-dependent) while a game ran.
+- **Waiting for a time without a game queue**: the mutation record of `tools/harness/queue.ts` (17 mutants). A queue that starts during that run exits 3.
+
 # Handoff: merge/integration-1212d (2026-12-13, ninth agent: packages built, set registered, queues dry-run)
 
 - recloud selftest: PASS (247 checks, 0 failed), probe-out/i1212d/s5-recloud.log.
