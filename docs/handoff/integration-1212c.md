@@ -175,3 +175,41 @@ Left: 1. read both results above, rerun what failed. 2. PLAN.md, docs/index.md, 
 3. At a job boundary `node tools/selftest-all.ts --timing`, then the stage A gate on the final tip. 4. Release the holds. 5. Stage B later.
 The proof-block chain ended 11:22Z. At 11:25Z the watchdog saw "busy: queue.ts ?" (a queue.ts self-check or dry run), so such runs delay 28 and the rest.
 `keepset-recloud-drop-1212` / sv-keepset-drop-fixed there is HOLLOW (old repro, expected).
+
+## Seventh agent (2026-12-12, stopped at the context cap). Replaces "Left" of the sixth. Stage A gate NOT run yet
+Done:
+- All seven queues: dry run rc 0, start audit rc 0. New eighth queue `clouded-movieset-slot-1212-rerun1-1212c` (backlog 26-int1212c-1b-movieset, needs smoke PASS), also clean.
+- Rerun1 WARNs read: the born version regex ended at `KeepObjects=<n>:`, but the asi logs `KeepObjects=%d RabbitHoleCloud=%d:` since 2394385ef. Fixed here (37d117497) and, for the
+  two backlog-30 queues, on `merge/integration-1212` (33e33156e, queue json only). `ApexTest-Town.sims3 missing` is only the guard list of queue.ts; no job loads that save.
+- docs/index.md line and fix ledger row for docs/370 §224 are in (757bf09f3). Nothing open there unless the gate's docs row names something.
+- Mutation records for stage A by real runs, 0 survived: see the final report of this agent for chain.ts and reap-watchers.ts; all others are written.
+- Trial gate without stamp (`gate-check ... --no-stamp`, log `<scratchpad>/gateA-pre2.txt`): started on 757bf09f3; it warms the dry-run memo (slow queues take 60 to 250 s each).
+
+State of the backlog: 28-direct-sim-save, 30-careers-settle-rerun2, 30-x3rest-alienware, 35-cloud-venues-rerun were renamed to `.sh.hold` for the gate only. No hold.ts hold is set.
+**If the gate is put off, rename these four back, or the game stays idle.**
+
+Commands, in order (Git Bash):
+```
+M=<repo>
+W=$M/.claude/worktrees/merge-integration-1212c
+B=$M/probe-out/queue/backlog
+# 1. quiet machine: track.ts status shows no job; no compiler, mutants or other selftest; `git -C $W status --short` empty
+(cd $M && node tools/harness/hold.ts on "gate 1212c")
+# 2. full run on the final tip (background, no short timeout)
+(cd $W && node tools/selftest-all.ts --timing --max-hours 3 > <scratchpad>/full-1212c.log 2>&1)
+#    flakes: node tools/selftest-all.ts --failed gives a partial stamp only; the gate needs the one full stamp
+# 3. stage A gate (background; the first trial took over 25 min with a busy machine)
+(cd $W && node tools/harness/gate-check.ts --branch merge/integration-1212c --base merge/integration-1212 --full-timing --max-hours 2 > <scratchpad>/gateA.txt 2>&1)
+# 4. GATE PASS: smoke first, then the rest (the scripts check smoke / hbdock PASS themselves and go back on .hold without it)
+mv $B/26-int1212c-1-smoke.sh.hold $B/26-int1212c-1-smoke.sh
+(cd $M && node tools/harness/hold.ts off)
+#    when the first job runs on 0.36.348-int1212c (version read back), in this order:
+for n in 26-int1212c-1b-movieset 26-int1212c-2-repro-fixes-rerun1 26-int1212c-3-desimsave 26-int1212c-4-far-gate 26-int1212c-5-rabbithole 26-int1212c-6-hbdock 26-int1212c-7-hbsail \
+  28-direct-sim-save 30-careers-settle-rerun2 30-x3rest-alienware 35-cloud-venues-rerun; do mv "$B/$n.sh.hold" "$B/$n.sh"; done
+```
+- The base moved: `merge/integration-1212` is 33e33156e now. The diff is against the merge base, so the changed files stay the same.
+- Any commit after step 2 changes the tree and voids the selftest stamp.
+- No mutant or dry run of queue.ts while a queue script starts: it makes the start refuse ("another queue is running", this cost the first MovieSet run).
+- 1212d (a3c216d4c base) still has to take over 1212c's tip; tell main when compiles may go on.
+- Cleanup afterwards: worktrees bugfix-mutants-1212c, bugfix-mutants-1212c-tests, bugfix-mutants2-1212c (nothing to merge). `cleanup.ts worktrees --apply` skipped the first two, cause not looked at.
+- Not fixed: preflight.ts reports such a regex only as WARN "not checkable", although the whole format was in the asi and could not match.
