@@ -355,6 +355,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />
+    <kDirectSimItems value="False" />
+    <kDirectSimSave value="False" />
     <kUnloadDesimFarSave value="True" />
     <kUnloadDesimFarWake value="True" />
     <kUnloadDesimFarBlock value="False" />

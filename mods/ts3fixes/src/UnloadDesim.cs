@@ -182,6 +182,7 @@ namespace Ts3Fixes
             {
                 if (s.HasBeenDestroyed) return;
                 SimDescription d = s.SimDescription;
+                DsNote(s);
                 int st = UdKeepState(s);
                 sUdFades++; string kind = d == null ? "?" : d.Species + "/" + d.Age; int kn; sUdKinds.TryGetValue(kind, out kn); sUdKinds[kind] = kn + 1;
                 UdLog("clouded-desim: fade sim=" + s.FullName + " kind=" + kind + " stash=" + st);
@@ -219,15 +220,16 @@ namespace Ts3Fixes
             {
                 Inventory fam = s.Household == null || s.Household.SharedFamilyInventory == null ? null : s.Household.SharedFamilyInventory.Inventory;
                 Inventory inv = s.Inventory;
-                if (fam != null && inv != null && sUdStash.Count < 512)
+                if (fam != null && inv != null)
                 {
                     List<IGameObject> moved = new List<IGameObject>();
                     foreach (IGameObject o in inv.FindAll<IGameObject>(false))
                     {
-                        if (!inv.TryToRemove(o)) continue;
-                        if (fam.TryToAdd(o)) moved.Add(o); else inv.TryToAdd(o);
+                        if (!DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(inv, s.SimDescription.SimDescriptionId, o))) continue;   // EA's starter copy, unused
+                        if (!inv.TryToRemove(o)) { inv.RemoveByForce(o); if (inv.Contains(o)) continue; }   // in use: the Sim is reset next, its interaction ends
+                        if (fam.TryToAdd(o)) moved.Add(o); else inv.TryToAddTemporary(o);   // not TryToAdd: EA destroys it there
                     }
-                    if (moved.Count > 0) sUdStash[s.SimDescription.SimDescriptionId] = moved;
+                    if (moved.Count > 0 && UnloadDesimCore.StashNoted(sUdStash.Count)) sUdStash[s.SimDescription.SimDescriptionId] = moved;
                     n = moved.Count; sUdStashed += n;
                 }
             }
@@ -249,9 +251,10 @@ namespace Ts3Fixes
                 {
                     GameObject g = o as GameObject;
                     if (g == null || g.HasBeenDestroyed || !fam.Contains(o)) continue;   // the household used or sold it meanwhile
+                    if (!DvItemsOn() && !UnloadDesimCore.ItemBack(s.IsNPC, o is INonPurgeableFromNPCInventory)) continue;
                     foreach (IGameObject x in s.Inventory.FindAllOfType(o.GetType()))
-                        if (!items.Contains(x)) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
-                    if (fam.TryToRemove(o)) { if (s.Inventory.TryToAdd(o)) sUdRestored++; else fam.TryToAdd(o); }
+                        if (DirectSaveCore.ItemDropCopy(DvItemsOn(), DvGranted(s.Inventory, s.SimDescription.SimDescriptionId, x), items.Contains(x))) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
+                    if (fam.TryToRemove(o)) { if (DvItemsOn() ? s.Inventory.TryToAddTemporary(o) : s.Inventory.TryToAdd(o)) sUdRestored++; else fam.TryToAdd(o); }
                 }
             }
             catch (Exception) { }
@@ -367,7 +370,7 @@ namespace Ts3Fixes
         }
         static void UdReinstate()
         {
-            int made = 0, failed = 0, held = 0;
+            int made = 0, failed = 0, held = 0, wait = 0, other = 0;
             int[] skip = new int[8];
             foreach (Household h in new List<Household>(Household.sHouseholdList))
             {
@@ -377,7 +380,9 @@ namespace Ts3Fixes
                 foreach (SimDescription d in new List<SimDescription>(h.AllSimDescriptions))
                 {
                     int r = UdRsDecide(d, home);
+                    if (sDvHold.Contains(d)) continue;   // DvTick holds it
                     if (r == UnloadDesimCore.kRsClouded && UdRsHoldFar(d, home)) { held++; continue; }   // docs/370 §10.2 + docs/410 S6
+                    if (r == UnloadDesimCore.kRsClouded) { UdReinstateLater(d, home); if (!sDs.ContainsKey(d.SimDescriptionId) && !sFt4.Has(d.SimDescriptionId)) { if (sDsEver.Contains(d.SimDescriptionId)) wait++; else other++; } }
                     if (r != UnloadDesimCore.kRsYes) { skip[r]++; continue; }
                     if (UdRsMake(d, home, 1)) made++; else failed++;
                 }
@@ -385,6 +390,9 @@ namespace Ts3Fixes
             string c = "desim: reinstate count made=" + made + " failed=" + failed + " travel-return=" + sUdRsTravel;
             for (int r = UnloadDesimCore.kRsScope; r <= UnloadDesimCore.kRsOdd; r++) c += " " + UnloadDesimCore.RsName(r) + "=" + skip[r];
             c += " far-held=" + held;   // docs/410 S6, appended so older regexes still match
+            ShortcutLog(c); CbDiag(c);
+            // left without a Sim by the save itself (an earlier clouding build's): waiting = clouded home, made once it is in; not-by-us = this process never removed it (EA's, or another run's: npc_ledger judges those)
+            c = "desimsave: load census simless-by-us " + (wait + failed) + " waiting=" + wait + " failed=" + failed + " not-by-us=" + other;
             ShortcutLog(c); CbDiag(c);
         }
         // docs/370 §10.2 + docs/410 S6 (cloudedsaveloadnpc): a resident with no Sim of an out home (deferred on this save load, or
@@ -402,6 +410,27 @@ namespace Ts3Fixes
             catch (Exception) { return false; }   // unreadable: de-simmed as before
         }
         static bool sUdRsTravel;   // this load came in as a travel load (return home); log only
+        // A resident with no Sim and no far record whose home was clouded at load: nothing else makes it when the home pages in, so
+        // it would stay out of the world (its SimDescription is in the save). Made by the same rules once the home is in.
+        static readonly List<KeyValuePair<SimDescription, Lot>> sUdRsLater = new List<KeyValuePair<SimDescription, Lot>>();
+        static void UdReinstateLater(SimDescription d, Lot home) { if (d != null && home != null) sUdRsLater.Add(new KeyValuePair<SimDescription, Lot>(d, home)); }
+        static long sUdRsLaterUs;   // last pass: once a second, CbIndex and the away test are not free
+        static void UdReinstateLaterTick()
+        {
+            long us = CbNowUs();
+            if (us - sUdRsLaterUs < 1000000) return;
+            sUdRsLaterUs = us;
+            for (int i = sUdRsLater.Count - 1; i >= 0; i--)
+            {
+                KeyValuePair<SimDescription, Lot> e = sUdRsLater[i];
+                int r = UdRsDecide(e.Key, e.Value);
+                if (!UnloadDesimCore.LaterEnds(r)) continue;
+                ulong hid = e.Value.LotId;
+                if (!UnloadDesimCore.LaterReady(CbLive(), SpiPipeline(hid) || RcSlicing(hid), sCbChecks.Exists(k => k.Id == hid))) continue;
+                sUdRsLater.RemoveAt(i);
+                if (r == UnloadDesimCore.kRsYes) UdRsMake(e.Key, e.Value, 1);
+            }
+        }
         // the next frame after the pass: each failed make once more if still eligible, then one count line
         static void UdReinstateRetry()
         {
@@ -425,9 +454,14 @@ namespace Ts3Fixes
             if (sUdRsPending && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState)
             {
                 sUdRsPending = false;
+                try { DvLoad(); } catch (Exception x) { UdLog("directsave: load threw " + x.GetType().Name + ": " + x.Message); }
                 try { UdReinstate(); } catch (Exception x) { UdLog("desim: reinstate threw " + x.GetType().Name + ": " + x.Message); }
             }
+            if (sUdRsLater.Count > 0 && !sUdRsPending && GameStates.IsLiveState)
+                try { UdReinstateLaterTick(); } catch (Exception x) { sUdRsLater.Clear(); UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }
             UhTick();   // docs/385 far takes in flight
+            try { DvTick(); } catch (Exception x) { UdLog("directsave: tick threw " + x.GetType().Name); }
+            DsResumeTick();   // after a game save: the far takes resume (DesimSave.cs)
             FcTick();   // docs/406 §8.8 far-Sim career step (FarCareer.cs, farcareer)
             TgTick();   // docs/370 §136 far visits arrive
             if (sUdWalks.Count == 0) return;
@@ -456,7 +490,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); DsReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out
@@ -495,8 +529,11 @@ namespace Ts3Fixes
             public Sim PosHook(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate)
             {
                 try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                bool had = ((SimDescription)(object)this).CreatedSim != null;
                 Sim s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate);
-                if (s != null && sUdStash.Count > 0) UdRestore(s);
+                if (s != null) DsBuilt((SimDescription)(object)this);
+                if (s != null && !had) DvGrant((SimDescription)(object)this, s);
+                if (s != null && !had && sUdStash.Count > 0) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
                 return s;
             }

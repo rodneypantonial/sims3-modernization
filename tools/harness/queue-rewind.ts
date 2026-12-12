@@ -50,6 +50,8 @@ export function rewindBlock(j: any, vanilla = false, steps?: any[]): string {
   if (j.rewind === false) return 'rewind: false';
   if (vanilla || j.ourMods === false) return 'no ts3native ([Rewind] Park needs it)';
   if (j.d3d9Dll) return 'd3d9Dll: not the bridge';
+  // a held snapshot keeps the save's file handles (docs/270): EA then may not load it (bp-desimsave-save 2026-12-11)
+  if (j.run?.repro && steps?.some(x => x?.cmd === 'load_save')) return 'the repro loads a save in-session';
   if (j.callSites === true) return 'callSites: true';
   if (Number(j.ini?.['ProbeSnap.CallSites'])) return 'ProbeSnap.CallSites on (int3 sites)';
   if (j.save === 'menu' && j.run?.repro && steps) return prefixKey(steps) ? '' : 'menu repro without a hard picker_play step before any clouded_sweep/delete_scratch: no in-world point to share';
@@ -370,6 +372,7 @@ async function selfCheck() {
     assert.equal(snapPlan({ cut: c, steps: pre }, { cut: fc, steps: fin('a') }), 'fresh', 'not marked: as before');
     assert.equal(snapPlan({ cut: fc, steps: fin('a'), leave: true }, { cut: fc, steps: fin('b'), leave: true }), 'rewind', 'the second final rewinds to after the reload');
   }
+  assert.match(rewindBlock(MJ('m'), false, [...born('SV'), { cmd: 'load_save', args: { file: 'x.sims3' } }]), /loads a save/);
   const mjs = [MJ('sv1'), MJ('sv2'), MJ('sv3'), MJ('bp1'), MJ('bp2'), MJ('dv1'), MJ('sv4', { sweepRewind: true })];
   const stepsOf: Record<string, any[]> = { sv1: born('SV'), sv2: recl('SV'), sv3: born('SV', bc('x')), bp1: born('BP'), bp2: born('BP', bc('y')), dv1: born('DV'), sv4: born('SV') };
   const mg = rewindGroups(mjs, () => true, j => rewindBlock(j, false, stepsOf[j.id]), j => prefixKey(stepsOf[j.id]));

@@ -9987,3 +9987,35 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - I-840-3 [inferred] An interaction cut by reset or a save/load leaves `mTipJar` and its jar alive (orphan jar in the save). Test: save mid-busk, reload, findclass TipJar.
 - I-840-4 [inferred] While a Sim busks, its `CurrentInteraction` is the play-for-tips interaction (BandInstrument / Violin / DJTurntable target, or PerformerPerformForTips), so `CbTipPlayers` finds the jar. Test: a busker census line (`simheld` holds the jar class) during a busk.
 - I-840-5 [inferred] `PerformerPerformForTips.mBoomBox` (an IPerformanceTips, created and destroyed with the jar) is a tip container of the same kind. Test: findclass on a performer's lot mid-show.
+## 835. Direct Sim save (2026-12-11, docs/1004; static, nothing built)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-835-1 | 1004 §0 | `SimDescription.SendSimHome` (no arguments) makes a missing Sim at its home lot; with a Sim present it makes none | SimDescription.cs:5234-5267 | - | - | - | verified (read) |
+| V-835-2 | 1004 §0 | EA itself saves an `AlwaysPersisted` world alarm owned by a SimDescription whose callback makes that Sim | SimDescription.cs:5316, :5337; AlarmManager.cs:997 | - | - | - | verified (read) |
+| V-835-3 | 1004 §3 | EA and NRaas sources never add an alarm with `SendSimHome` as callback, so any such alarm is ours | search of `game-copy/decompiled` and `nraas-src` | - | - | - | verified (search) |
+| V-835-4 | 1004 §4 | The working copy is closed at `0xAB12FD`; a false result of the call at `0xAB1363` leads to `0xAB1375` without the old save replaced | disassembly `0xAB12AF`-`0xAB13E2` | - | - | - | verified (read) |
+| I-835-1 | 1004 §0 | A save with these alarms, loaded without our mod, has every held NPC back within 30 sim-min | V-835-1, V-835-2 | docs/1004 stage 1 | every NPC exists once | one missing | open |
+| I-835-2 | 1004 §2 | A script Sim record with no native row loads as a Sim with no object | bind path, docs/26 §1.2 | none planned (way b dropped) | - | - | open |
+| I-835-3 | 1004 §6 | The fallback costs enough (300 ms and 5% of a save) to be worth replacing | one run: 1 held NPC, save 31.3 s | docs/1004 stage 0 | over both | under either: keep the fallback | open |
+
+## 836. Additions 2026-12-11 (docs/handoff/desimsave-1211.md, NPCs made before a save)
+
+- V-836-1 [verified, decompiled] A leftover fade alarm cannot destroy the remade Sim: the timer's callback is bound to the OLD Sim
+  object and destroys that object's own id; `GameObject.Dispose` clears it (`AlarmManager.OnDispose` nulls the callback),
+  `AlarmManager.Write` skips null callbacks, and `Simulate` drops a timer whose target has no proxy.
+- V-836-2 [verified, V-631-10 + decompiled] `Sim.Destroy` leaves `SimDescription.CreatedSim` set until the next script tick's drain,
+  and `SimDescription.Instantiate` returns a non-null `CreatedSim` as it is. So destroy + remake in one frame remakes nothing.
+- I-836-1 [inferred] `Simulator.Sleep(0)` inside the save forwarders runs that drain before it returns (EA itself sleeps there before
+  `SaveTravel`, GameStates.cs:1642). Test: mid-fade save repro logs `desimsave: ... refused 0 simless-by-us 0`, N > 0.
+- I-836-2 [inferred] `Objects.IsValid` is false right after `Destroy` (native map only, V-660-60c) and true for every live Sim.
+  Test: no `save REFUSED` line in the same repro.
+
+## 838. Direct Sim items (2026-12-12, docs/1004 §8; built, not run)
+
+- V-838-1 [verified, decompiled Inventory.RemoveInternal] `TryToRemove` returns false for an item or stack in use; `RemoveByForce` takes it
+  out the same way without that test. So an in-use item stayed on the fading Sim and `Inventory.Dispose` destroyed it.
+- I-838-1 [inferred] An NPC in the world at a save gains one starter set once it fades in a later session. Test: rounds 3 to 5 of
+  `direct-sim-save-1211` (`items-check` FAIL with `gained:`).
+- I-838-2 [inferred] An interaction whose item was taken by force ends without a script error when the Sim is reset in the same step.
+  Test: `scriptErrorsMax: 0` in the smoke and the rounds (no step forces an item in use).
