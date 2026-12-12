@@ -36,7 +36,7 @@ A contributor release on top of v0.3.4. It adds the contributor fixes that have 
 ### Still off
 
 - The household variants of every new fix except `kBunkMakeBedHousehold`.
-- `kReachDoor` (door openings in the older reach fixes): not proven. The fire put-out reach (`kFireClip`) works exactly as in v0.3.4: the part of PR #1003 that moved it onto the shared reach step is not in this release.
+- `kReachDoor` (door openings in the older reach fixes): not proven. The fire put-out reach (`kFireClip`) works exactly as in v0.3.4: the part of PR #1003 that moved it onto the shared reach step is not in this release. The kitchen-chore reach (`kReachUse2`) also keeps its v0.3.4 steps while `kReachDoor` is off.
 - `kReachMemoFire`, `kReachMemoFireHh` (PR #1021, fire put-out memo): its in-game proof ran an earlier build.
 - `kWishDateRootHh` and `kWishPetGateHh`: they rewrite saved wish state of household Sims at load; no save test yet. Seven wish fixes with no in-game result yet: `kWishFortuneBranch`, `kWishFightWinner`, `kWishCanineLittle`, `kWishFashionAdvice`, `kWishGolfRange`, `kWishLifetimeLoad`, `kWishMealSubject`.
 - `kDoorSeatOpen`, `kFrontRoomOnce` (no real case found); `posturecastguard`, `petreactionclips`, `houseboatwait`, `stalelevel`, `levelpin` (no proof yet); the log-only switches `petidletrace`, `npcstallendlog`, `houseboatwaitlog`.

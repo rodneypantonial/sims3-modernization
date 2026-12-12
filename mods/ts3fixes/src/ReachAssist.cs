@@ -20,8 +20,8 @@ namespace Ts3Fixes
     //     through the objects in the way, as reachuse's clean-up already is. Point routes: RouteReach2 in blockeduse's DoRoute
     //     hook (BlockedUse.cs). Slot routes: blockeduse's own steps (walk up, clip, snap) with this order and limits: the
     //     grace first, the snap at most kSnapSlot (BuCase.Assist).
-    //   fireclip (FireReach.cs FrAssist, docs/642): the game's own extinguish plan, policy kTaskFire (NearFirst: the
-    //     doorway before a clip walk; PlaceOk: never on a burning tile; its own grace and snap).
+    //   fireclip: policy kTaskFire (NearFirst, PlaceOk) is #1003's; its FireReach.cs caller was cut at the v0.3.5 release
+    //     merge (fireclip runs its own v0.3.4 steps, docs/629 §5), so nothing calls this policy now.
     //   reachprop / reachprophh (docs/642): EA's goals limited to the target's room with no doorway fallback (come and
     //     see), point routes through RouteReach2; policy kTaskComeSee: grace, goal repair, doorway and ring places only.
     //   reachmore / reachmorehh (docs/624): rings round a Sim, point routes through RouteReach2 as reachuse2's: a guest's
@@ -271,7 +271,7 @@ namespace Ts3Fixes
             RaRepairOptions(failed, res);
             RoutePlanResult pr = failed.Plan();
             if (ReachAssistCore.Step(p, false, pr.Succeeded() && RaPlaceOk(p, pr.mDestination), false, 0f, false, false, false) == ReachAssistCore.kRepair) return RaGo(res, ReachAssistCore.kRepair, failed, c);
-            res.Ops = RaOpenings(sim, sim.LotCurrent, goal, World.GetRoomId(goal));
+            res.Ops = RaDoors(sim, p) ? RaOpenings(sim, sim.LotCurrent, goal, World.GetRoomId(goal)) : null;
             // 4 before 3 (NearFirst: fire): a normal walk to a place in reach, the doorway first, before walking through objects
             Route near = null;
             if (p.NearFirst)
@@ -341,8 +341,13 @@ namespace Ts3Fixes
             int stand;
             Route near = RuNearPlan(sim, goal, p.MinDist, p.Reach, res.LotId, safe, RouteOrientationPreference.TowardsObject,
                 delegate(Vector3 at) { return RaStand(at, res, p.Reach); }, out stand, false);
-            return near ?? RaNearRing(sim, res, p, safe);
+            return near ?? (res.Ops != null ? RaNearRing(sim, res, p, safe) : null);
         }
+
+        // v0.3.5 release merge: reachuse2's tasks (fire, food, kitchen, carry; ON since v0.3.4) get the goal room's door
+        // openings and the ring places only where reachdoor is in scope, so with reachdoor off they run as in v0.3.4; the new
+        // tasks (cheer .. child: reachmore, reachprop, reachplay) always get them.
+        static bool RaDoors(Sim sim, ReachPolicy p) { return p.Task > ReachAssistCore.kTaskCarry || RdScope(sim) == HhSharedCore.kGo; }
 
         static bool RaPlaceOk(ReachPolicy p, Vector3 at) { return p.PlaceOk == null || BuValid(at) && p.PlaceOk(at.x, at.y, at.z); }
 

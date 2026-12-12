@@ -15,7 +15,7 @@ using Sims3.SimIFace;
 namespace Ts3Fixes
 {
     // Sibling fixes of the docs/905 leads (docs/950): the same defects as proven fixes, in other EA classes. Every switch
-    // default off. Counters 5600-5659 (5602-5604 used, 5650 repro errors; the rest spare). Forced repros: SibFixCheck (SibFixCheck.cs), repro sibfix-force.
+    // turnrealwalk ON since v0.3.5 (s1351/s1352). Counters 5600-5659 (5602-5604 used, 5650 repro errors; the rest spare). Forced repros: SibFixCheck (SibFixCheck.cs), repro sibfix-force.
     //
     // turnrealwalk [verified, decompiled; forced repro docs/950 §2]: OccultImaginaryFriend+AcceptOfferToTurnReal.Run requests
     //   the Run walk style for its route to the jig (RequestWalkStyle, the interaction's helper) and takes it back only after
