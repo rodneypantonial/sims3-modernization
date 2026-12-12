@@ -20,6 +20,8 @@ namespace Ts3Fixes
     // Stutter (docs/416 §5): a round is sliced, RecloudTriggerCore.kSliceUs of sim-thread time per step: the lot scan, then the household
     // reference walk and each household-scope routing Sim's walk (RcReacher, the page-out's own walks), then one ready lot per step is
     // pre-checked with the page-out's refusal rules, read-only (RtPreRefusal). Only a lot that passes is queued; the job re-checks all.
+    // NPC homes (kCloudedRecloudHomes, default off, docs/416 sec. 6): only a home with no Sim on it and none heading there (RtNpcHold);
+    // the trigger de-sims nobody. The page-out's home gate (Cb2HomeGate) and the live scan's own rule are asked before the job starts.
     public static partial class Fixes
     {
         const int kRt = 6265, kRt2 = 6279;
@@ -31,6 +33,22 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, long> sRtCoolUntil = new Dictionary<ulong, long>();  // lot -> not asked again before (us)
 
         // one trigger round (scan -> walks -> facts -> one pre-check per step); null between rounds
+        // per lot, this world: triggered outs (Outs: the last kMaxOutsHour, us), page-ins after them, time of the last page-in of any cause
+        sealed class RtLot { public List<long> Outs = new List<long>(); public int N, In; public long InAt = long.MinValue, OutAt; public bool Out, Home; }
+        static readonly Dictionary<ulong, RtLot> sRtLots = new Dictionary<ulong, RtLot>();
+        static int sRtHomeOuts, sRtIns, sRtLiveWait, sRtCapped;
+        static RtLot RtOf(ulong id) { RtLot l; if (!sRtLots.TryGetValue(id, out l)) sRtLots[id] = l = new RtLot(); return l; }
+
+        // CbPageIn, success: any cause (arrival, preload ring, scan, harness)
+        static void RtIn(ulong id, string why)
+        {
+            RtLot l = RtOf(id); long now = CbNowUs();
+            l.InAt = now;
+            if (!l.Out) return;
+            l.Out = false; l.In++; sRtIns++;
+            DiagLine("recloud-auto: in lot=0x" + id.ToString("X16") + " home=" + (l.Home ? 1 : 0) + " n-out=" + l.N + " n-in=" + l.In + " out-s=" + (now - l.OutAt) / 1000000 + " why=" + why);
+        }
+
         sealed class RtRound
         {
             public bool Force, Tight;
@@ -48,8 +66,11 @@ namespace Ts3Fixes
         // switch cloudedrecloudauto (tuning kCloudedRecloudAuto; the harness sets it off for every job that does not test the trigger)
         static bool RtOn() { return ShortcutOn("cloudedrecloudauto") && !sRtHarnessOff && RecloudOn(); }
 
+        // NPC homes: own switch cloudedrecloudhomes; unloaddesim is the rule that lifts a home at the page-out and keeps it out
+        static bool RtHomesOn() { return RtOn() && ShortcutOn("cloudedrecloudhomes") && UdOn(); }
+
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtPending = 0; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
+        static void RtReset() { sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtPending = 0; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
 
         static void RtMax(int slot, long us) { int[] c = PatchCounters(); int v = us > int.MaxValue ? int.MaxValue : (int)us; if (v > c[slot]) c[slot] = v; }
 
@@ -150,9 +171,11 @@ namespace Ts3Fixes
         static void RtScanSlice(RtRound p, long now, long until)
         {
             int[] c = PatchCounters();
+            Household ah = Household.ActiveHousehold;
+            bool homes = RtHomesOn(), gated = false;
             while (p.At < p.Lots.Count)
             {
-                if ((p.At & 3) == 0 && p.At > 0 && CbNowUs() >= until) return;
+                if ((gated || (p.At & 3) == 0) && p.At > 0 && CbNowUs() >= until) return;
                 Lot lot = p.Lots[p.At++];
                 if (lot == null) continue;
                 int v; float dA = float.MaxValue; double idle = 0; ulong id = 0;
@@ -162,7 +185,7 @@ namespace Ts3Fixes
                     id = lot.LotId;
                     bool clouded = CbIndex(id) >= 0 || RcIsOut(id);
                     bool exempt = FarLotExempt(lot);
-                    bool npcHome = lot.Household != null;   // NPC homes wait for far-Sim takeover (docs/410 S6); the active home is exempt
+                    bool home = lot.Household != null, npcHome = home && !homes;   // the active home is exempt
                     foreach (Vector3 a in p.Anchors) dA = Math.Min(dA, CldDist(a, lot));
                     bool held = PlHeld(id) || sCbChecks.Exists(ck => ck.Id == id);
                     bool far = RecloudTriggerCore.Far(dA, CldDist(p.Cam, lot), CldDist(p.Eye, lot), kCldFarM);
@@ -170,9 +193,22 @@ namespace Ts3Fixes
                     long at; if (!sRtBusyAt.TryGetValue(id, out at)) { at = now; sRtBusyAt[id] = now; }
                     long cool; sRtCoolUntil.TryGetValue(id, out cool);
                     idle = p.Force ? double.MaxValue : (now - at) / 1e6;
-                    v = RecloudTriggerCore.Verdict(exempt, npcHome, clouded, held, seen, far, idle, p.Tight, (cool - now) / 1e6);
+                    RtLot rl; double live = 0, cap = 0;
+                    if (sRtLots.TryGetValue(id, out rl))
+                    {
+                        if (rl.InAt != long.MinValue) live = RecloudTriggerCore.LiveLeftS((now - rl.InAt) / 1e6, p.Force);
+                        cap = RecloudTriggerCore.CapLeftS(rl.Outs, now);
+                    }
+                    v = RecloudTriggerCore.Verdict(exempt, npcHome, clouded, held, seen, far, idle, p.Tight, Math.Max((cool - now) / 1e6, Math.Max(live, cap)));
+                    if (v == RecloudTriggerCore.kWait && live > 0) sRtLiveWait++;
+                    if (v == RecloudTriggerCore.kWait && cap > 0) sRtCapped++;
                     if (v == RecloudTriggerCore.kWait && cool > now) c[kRt + 4]++;
                     if (v == RecloudTriggerCore.kReady && lot.GetSimsCount() != 0) v = RecloudTriggerCore.kWait;   // an occupied lot costs no household walk
+                    if (v == RecloudTriggerCore.kReady && home)
+                    {
+                        gated = true;   // the gate walks the lot's objects: the clock is read before the next lot
+                        if (ah == null || Cb2HomeGate(lot, CloudedCore.kCloudable, ah) != CloudedCore.kCloudable) v = RecloudTriggerCore.kSkip;
+                    }
                 }
                 catch (Exception) { v = RecloudTriggerCore.kSkip; }   // an unreadable lot is never a candidate
                 if (id == 0) continue;
@@ -217,6 +253,14 @@ namespace Ts3Fixes
             string fest = RcFestivalRefusal(lot); if (fest != null) return fest;
             Household hh = Household.ActiveHousehold; Sim selected = Sim.ActiveActor;
             if (hh == null || selected == null) return "unknown scope";
+            bool home = lot.Household != null;
+            if (home)
+            {
+                if (!RtHomesOn()) return "home: switch off";
+                int hg = Cb2HomeGate(lot, CloudedCore.kCloudable, hh);
+                if (hg != CloudedCore.kCloudable) return "home: " + CloudedCore.Name(hg);
+                if (RkExemptSimOn(lot)) return "home: a household-scope Sim lives there (unknown counts)";
+            }
             CloudedCore.LotFacts f = new CloudedCore.LotFacts();
             CldFacts(f, lot, hh, LotManager.ActiveLot, CameraController.GetTarget(), p.Sims, p.Refs, p.RefsKnown, GameUtils.IsFutureWorld());
             if (f.WorldLot != CloudedCore.kNo) return "world lot";
@@ -235,12 +279,18 @@ namespace Ts3Fixes
             f.PendingRoutes = CldB(hhRoute || p.Route.ContainsKey(lot));
             bool house = p.House.ContainsKey(lot);
             if (f.SimRefers == CloudedCore.kNo) f.SimRefers = CldB(house);
-            f.DesimClear = CloudedCore.kNo;
+            f.DesimClear = CldB(home && p.RefsKnown && !house);   // as RcFacts: lifts the home rules only; RtNpcHold above found no Sim to clear
             f.ObjectsInUse = CloudedCore.kNo;
             f.Objects = 1; f.ObjectsScanned = CloudedCore.kYes;   // shortcut: the census is the job's; it can still answer kNoObjects
             int r = CloudedCore.RecloudDecide(f);
             if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));
-            return r == CloudedCore.kCloudable ? null : CloudedCore.Name(r);
+            if (r == CloudedCore.kCloudable && home)
+            {
+                f.UntaggedVenue = CloudedCore.kNo;
+                r = CloudedCore.Decide(f, false, VnOn());   // CbScan's rule for a lot that is out: what it refuses would page straight back in
+                if (r != CloudedCore.kCloudable) return "home: would page back in: " + CloudedCore.Name(r);
+            }
+            return r == CloudedCore.kCloudable ? null : (home ? "home: " : "") + CloudedCore.Name(r);
         }
 
         // docs/416 sec. 1: the trigger never de-sims, cancels or fades anyone: a lot with a Sim on it or heading there (queued target, exit
@@ -282,10 +332,19 @@ namespace Ts3Fixes
             long now = CbNowUs();
             int a = SaveAllCore.After(sRcJobAnswer, sRtFirst, now);
             int[] c = PatchCounters();
-            if (a == 0) { c[kRt + 2]++; sRtBusyAt.Remove(id); sRtCoolUntil.Remove(id); }
+            string outs = "";
+            if (a == 0)
+            {
+                c[kRt + 2]++; sRtBusyAt.Remove(id); sRtCoolUntil.Remove(id);
+                RtLot l = RtOf(id); Lot lot = LotManager.GetLot(id);
+                l.Home = lot != null && lot.Household != null; if (l.Home) sRtHomeOuts++;
+                l.N++; l.Out = true; l.OutAt = now; l.Outs.Add(now);
+                if (l.Outs.Count > RecloudTriggerCore.kMaxOutsHour) l.Outs.RemoveAt(0);
+                outs = " home=" + (l.Home ? 1 : 0) + " n=" + l.N + " hour=" + RecloudTriggerCore.InHour(l.Outs, now);
+            }
             else { c[kRt + 3]++; sRtCoolUntil[id] = now + (long)(RecloudTriggerCore.CooldownS(a) * 1e6); }
             string ans = sRcJobAnswer ?? "none";
-            sRtLast = "lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : a == 2 ? "retry" : "stays") + " answer=" + (ans.Length > 160 ? ans.Substring(0, 160) : ans);
+            sRtLast = "lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : a == 2 ? "retry" : "stays") + outs + " answer=" + (ans.Length > 160 ? ans.Substring(0, 160) : ans);
             DiagLine("recloud-auto: " + sRtLast);
         }
 
@@ -342,7 +401,8 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 return "recloud-auto: on=" + (RtOn() ? 1 : 0) + " scans=" + c[kRt] + " starts=" + c[kRt + 1] + " outs=" + c[kRt + 2] + " refused=" + c[kRt + 3]
                     + " cool=" + c[kRt + 4] + " tight=" + c[kRt + 5] + " pre-refused=" + c[kRt2 + 2] + " tight-early=" + c[kRt2 + 3] + " tight-scans=" + c[kRt2 + 4]
-                    + " max-step-us=" + c[kRt2] + " job-max-step-us=" + c[kRt2 + 1] + " stale=" + c[kRt2 + 5] + " round=" + (sRtRound == null ? "none" : sRtRound.Order == null ? "scan" : sRtRound.W < sRtRound.Walks.Count ? "walk" : "check")
+                    + " max-step-us=" + c[kRt2] + " job-max-step-us=" + c[kRt2 + 1] + " stale=" + c[kRt2 + 5]
+                    + " homes=" + (RtHomesOn() ? 1 : 0) + " home-outs=" + sRtHomeOuts + " ins=" + sRtIns + " live-wait=" + sRtLiveWait + " capped=" + sRtCapped + " round=" + (sRtRound == null ? "none" : sRtRound.Order == null ? "scan" : sRtRound.W < sRtRound.Walks.Count ? "walk" : "check")
                     + " pending=0x" + sRtPending.ToString("X16") + " hh-out=" + RtHhOut() + " last " + sRtLast;
             }
             return "recloud-auto: REFUSED unknown op " + op;

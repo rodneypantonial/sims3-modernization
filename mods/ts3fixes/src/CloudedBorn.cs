@@ -1671,6 +1671,7 @@ namespace Ts3Fixes
                 SgPagedIn(id);   // docs/370 §106: spawns the gate blocked while clouded
                 if (k.Pc != null) k.Pc.Sg = (CbNowUs() - sg0) / 1000.0;
                 sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);
+                RtIn(id, why);   // docs/416 sec. 6: minimum live time
                 SpiCancel(id);   // docs/370 stale queued entry: a unit partner / sync / any whole page-in leaves no sliced request behind (never the flight or a Loading lot)
                 return true;
             }

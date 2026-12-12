@@ -25,6 +25,8 @@ namespace Ts3Fixes
         public const long kSliceUs = 1000;          // sim-thread budget per step of a trigger round (target: under 2 ms per step)
         public const double kCooldownS = 600;       // a refused lot is asked again after 10 min
         public const double kHarnessQuietS = 120;   // a harness re-cloud op in the last 2 min: the trigger waits (repros own the job)
+        public const double kMinLiveS = 300;        // a lot stays loaded this long after any page-in, memory tight or not [inferred, docs/51 §843]
+        public const int kMaxOutsHour = 3;          // the trigger takes one lot out at most 3 times in a rolling real hour [inferred, docs/51 §843]
         public const int kSkip = 0, kBusy = 1, kWait = 2, kReady = 3;
         static readonly string[] sNames = { "skip", "busy", "wait", "ready" };
         public static string Name(int v) { return v >= 0 && v < sNames.Length ? sNames[v] : "verdict " + v; }
@@ -43,7 +45,7 @@ namespace Ts3Fixes
         }
 
         // exempt: FarLotExempt (household home, active lot, selected Sim's lot, a household-scope Sim on it, unknown scope);
-        // npcHome: a non-active household lives there (refused until far-Sim takeover, docs/410 S6); clouded: already out or born
+        // npcHome: a non-active household lives there and kCloudedRecloudHomes is off; clouded: already out or born
         public static int Verdict(bool exempt, bool npcHome, bool clouded, bool held, bool seen, bool far, double idleS, bool tight, double cooldownLeftS)
         {
             if (exempt || npcHome || clouded) return kSkip;
@@ -54,6 +56,16 @@ namespace Ts3Fixes
 
         // after = SaveAllCore.After of the job's answer (1 stays in, 2 "(retry)"): how long the lot waits before it is asked again
         public static double CooldownS(int after) { return after == 2 ? 3 * kScanS : kCooldownS; }
+
+        // seconds of live time left after the last page-in (<= 0: none); force = the harness "now"
+        public static double LiveLeftS(double sinceInS, bool force) { return force ? 0 : kMinLiveS - sinceInS; }
+
+        // outs = this lot's triggered outs, oldest first (us): seconds until one more is allowed (<= 0: now); force keeps the cap
+        public static double CapLeftS(IList<long> outs, long now)
+        {
+            return outs.Count < kMaxOutsHour ? 0 : 3600 - (now - outs[outs.Count - kMaxOutsHour]) / 1e6;
+        }
+        public static int InHour(IList<long> outs, long now) { int n = 0; foreach (long t in outs) if (now - t < 3600L * 1000000) n++; return n; }
 
         // the ready lots, farthest from every anchor first (least likely to be wanted back); ties: lower index first
         public static List<int> Rank(IList<int> verdicts, IList<float> dAnchor)
