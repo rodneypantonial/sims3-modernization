@@ -759,7 +759,7 @@
         "ts3fixes: clouded-desim: far gate closed (first missing farhold)"
       ]
     },
-    "^ts3native 0[.]36[.]351-int1212d ": {
+    "^ts3native 0[.]36[.]353-int1212d ": {
       "match": [
         "ts3native 0.36.353-int1212d 2026-12-11 10:00:00"
       ],
@@ -800,7 +800,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]351-int1212d ": 1,
+        "^ts3native 0[.]36[.]353-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

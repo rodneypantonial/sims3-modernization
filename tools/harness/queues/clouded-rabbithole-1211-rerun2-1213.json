@@ -31,7 +31,7 @@
     "repro": "recloud-rabbithole-sv"
    },
    "logRequire": {
-    "^ts3native 0[.]36[.]351-int1212d ": 1,
+    "^ts3native 0[.]36[.]353-int1212d ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
@@ -90,7 +90,7 @@
     "repro": "recloud-rabbithole-sv-off"
    },
    "logRequire": {
-    "^ts3native 0[.]36[.]351-int1212d ": 1,
+    "^ts3native 0[.]36[.]353-int1212d ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
@@ -115,7 +115,7 @@
   }
  ],
  "regexCases": {
-  "^ts3native 0[.]36[.]351-int1212d ": {
+  "^ts3native 0[.]36[.]353-int1212d ": {
    "match": [
     "ts3native 0.36.353-int1212d loaded"
    ],

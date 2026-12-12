@@ -184,6 +184,7 @@ start_fire,StoryHandlers,Live,none: fires come from cooking at low skill / firep
 pregnancy_advance,StoryHandlers,Live,Try for Baby then 72 sim hours (to=pregnant is the conception; labor / birth jump timers = cheat),cheat,woman YA/Adult; partner YA+; household room (R-LIFE-3),handler + R-LIFE-3,live
 set_aging,StoryHandlers,Live,Options > Game Options (aging on/off and lifespan),natural,,handler + R-LIFE-1,live
 world_census,StoryHandlers,Live,none (read),harness,,handler,live
+live_census,LiveCensusHandlers,Live,none (read-only sample of the NPCs a player can see around a point or lot),harness,,handler,live
 story_day_state,StoryHandlers,Live,none (read),harness,,handler,live
 go_to_work,StoryHandlers,Live,Go To Work / the carpool,natural,work or school day and hour (ShouldBeAtWork),handler + R-DAY-1,live
 sim_fix_need,StoryHandlers,Live,clicking the matching object (or autonomy),natural,,handler,live

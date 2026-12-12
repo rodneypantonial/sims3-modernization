@@ -368,3 +368,6 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
 // mutant: ["N/A answer passes","const na = s.cmd === 'reflect_call' && !s.naOk","const na = false && !s.naOk"]
 // mutant: ["cleanup regex counts as checked","walk(v, live && k !== 'cleanup')","walk(v, live)"]
 // mutant: ["stale regexCases pass","if (!res.has(re)) { errs.push(`${e.id}: regexCases /${re}/ is no mustMatch of this entry's steps`); continue; }",""]
+// mutant: ["log_match regex not counted","(o.cmd === 'log_match' || o.cmd === 'native_log') && typeof","false && typeof"]
+// mutant: ["args.match of any command counts","(o.cmd === 'log_match' || o.cmd === 'native_log') && typeof","typeof"]
+// mutant: ["log_match cases without the m flag","multi.has(re) ? 'm' : ''","''"]

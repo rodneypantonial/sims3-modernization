@@ -66,10 +66,11 @@ const repros = [
 const ids = new Set(repros.map(r => r.id)), old = all.filter(e => ids.has(e.id)).length;
 if (SELF) { for (const r of repros) if (JSON.stringify(r) !== JSON.stringify(all.find(e => e.id === r.id))) throw new Error('repros.json differs from the generator: ' + r.id); }
 else if (old) throw new Error('repros exist already: restore repros.json first');
-const tail = rpText.lastIndexOf(EOL + ']');
+const tail = rpText.indexOf(',' + EOL + '  {' + EOL + '    "id": "sweep-');  // the sweep-* block stays last (interaction-sweep-report.ts)
+if (tail < 0) throw new Error('repros.json: no sweep-* block');
 if (!SELF) writeFileSync(rpPath, rpText.slice(0, tail) + ',' + EOL + repros.map(o => JSON.stringify(o, null, 2).split('\n').map(l => '  ' + l).join(EOL)).join(',' + EOL) + rpText.slice(tail));
 
-const S = k => `^ts3fixes: settings on: (.*, )?${k}(, |$)`, NAT = '^ts3native 0[.]36[.]351-int1212d ', A = '^ts3fixes: recloud-auto: ', L = '0x[0-9A-F]{16}';
+const S = k => `^ts3fixes: settings on: (.*, )?${k}(, |$)`, NAT = '^ts3native 0[.]36[.]353-int1212d ', A = '^ts3fixes: recloud-auto: ', L = '0x[0-9A-F]{16}';
 const START = `${A}start lot=${L} `, outOf = l => `${A}lot=${l ? hex(l) : L} out `, CENSUS = `^ts3fixes: recloud in lot=${L} census=differs`, EQ = l => `^ts3fixes: recloud in lot=${hex(l)} census=equal `;
 const NIN = `${A}in lot=${L} .*n-in=(9|[1-9][0-9]+) `, HOUR = `${A}lot=${L} out .*hour=([4-9]|[1-9][0-9]+) `, HHREF = `^ts3fixes: recloud refused lot=${L}: (active lot|household|unknown fact)`;
 const outL = (l, n, h) => `ts3fixes: recloud-auto: lot=${hex(l)} out home=0 n=${n} hour=${h} answer=recloud: recloud out lot=${hex(l)} objects=8`;
