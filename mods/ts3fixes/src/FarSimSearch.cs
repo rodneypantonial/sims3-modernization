@@ -34,23 +34,25 @@ namespace Ts3Fixes
     // the LotManager.Actors loops, acquaintances and coworkers) see only Sims with a body. A far Sim is missing: the opportunity is
     // not offered, the named Sim is not found, or EA moves a new household in.
     //   Rule: EA's answer first. When the asker is player scope, the answer is too few (FarSimSearchCore.TooFew) and somebody is
-    //   away, the first away Sim that passes EA's own test (Fits) and whose spot nobody sees is made live, and EA is asked again.
+    //   away, the first away Sim that passes EA's own test (Fits) and has an unseen place is made live, and EA is asked again.
+    //   The place never needs a page-in (FqFar.Place): its own spot when that lot is in, else an off-screen footpath near the home
+    //   (EA's query, as DsMake). No such place: EA's first answer, counted. No lot is paged in inside the search.
     //   At most one per call and one per kFqGapMin sim-minutes. Nothing fits, or it cannot be built: EA's first answer, unchanged.
     //   Nobody away, switch off, or an NPC asks: EA's answer, no test, no random number drawn (EA's search draws none either; its
     //   callers pick afterwards). A build draws from the random sequence, so the sequence differs from vanilla only after a find.
     //   Away Sims come from FqSource. Now one source: the far records (FarSimT4.cs). The Sims the unload stub removed get a second
     //   source next to their own list (DesimReturn.cs): add it to sFqSources, nothing else changes here.
-    //   shortcut: a far Sim on a clouded lot pages that lot in inside the search; the rate limit bounds it.
     //   shortcut: FindSimOfRelationshipType drops Sims by gender after this method, so a non-empty answer it then empties wakes nobody.
     // A Sim that an accepted opportunity of the household names as target or source does not go far (FqOppTie, read by FsExcl's tie
     // rule): else the Sim just found would leave again after the dwell.
     // Household, selected, unknown scope: never candidates (IsPlayerDesc per candidate; the records hold none either).
     // Counters [9256-9265]: searches with too few for a household Sim / limited / nothing fits / only seen spots / made live /
-    // found by EA's second answer / must be 0: not found by it, live in view, build failed / errors.
+    // found by EA's second answer / must be 0: not found by it, live in view, build failed / errors. [9289] a Sim fits, but only with
+    // a page-in: EA's answer kept; [9290] must be 0: a lot paged in during the build.
     public static partial class Fixes
     {
         const int kFq = 9256, kFqGapMin = 10, kFqLogCap = 20;
-        const int FqAsked = 0, FqLimited = 1, FqNoFit = 2, FqSeen = 3, FqLive = 4, FqFound = 5, FqNotFound = 6, FqInView = 7, FqFailed = 8, FqErrors = 9;
+        const int FqAsked = 0, FqLimited = 1, FqNoFit = 2, FqSeen = 3, FqLive = 4, FqFound = 5, FqNotFound = 6, FqInView = 7, FqFailed = 8, FqErrors = 9, FqNeedsPage = 33, FqPaged = 34;
         static long sFqLast = -1;
         static int sFqLines;
         static bool sFqBypass;   // harness: ask EA's own body
@@ -59,8 +61,8 @@ namespace Ts3Fixes
         {
             public abstract int Count { get; }                            // cheap: read at every search
             public abstract void Collect(List<SimDescription> into);      // the away descriptions, in a fixed order
-            public abstract bool Unseen(SimDescription d);                // nobody sees the spot it would be built at
-            public abstract void MakeLive(SimDescription d);              // build it there now; the caller reads d.CreatedSim
+            public abstract int Place(SimDescription d, out Vector3 at);  // a FarSimSearchCore.P code: where it can be built without a page-in
+            public abstract void MakeLive(SimDescription d, int place, Vector3 at);   // build it there now; the caller reads d.CreatedSim
         }
 
         sealed class FqFar : FqSource
@@ -70,12 +72,47 @@ namespace Ts3Fixes
             {
                 foreach (ulong id in sFt4.Ids()) { SimDescription d; if (sFt4Desc.TryGetValue(id, out d) && d != null) into.Add(d); }
             }
-            public override bool Unseen(SimDescription d)
+            public override int Place(SimDescription d, out Vector3 at)
             {
-                Vector3 at;
-                return sFt4Pos.TryGetValue(d.SimDescriptionId, out at) && UfPosUnseen(at, kUfSimRadiusM);
+                ulong id = d.SimDescriptionId;
+                Sim.Placeholder p;
+                bool ph = sFt4Ph.TryGetValue(id, out p) && p != null && !p.HasBeenDestroyed, known = sFt4Pos.TryGetValue(id, out at) || ph;
+                if (ph) at = p.Position;
+                Lot home = DsHome(d);
+                bool proxy = d.LotHome != null && CbOut(d.LotHome) && CbIsProxy(d.LotHome.LotId, CloudedReaderProxyCore.kPxVehicle);   // CbProxyHome's test
+                bool spotOut = !known || CbOut(LotManager.GetLotAtPoint(at)), foot = false;
+                Vector3 road = Vector3.Invalid;
+                if (spotOut && !ph && !proxy && home != null) foot = VfwRoadSpot(home.EntryPoint(), out road);
+                int r = FS.Place(proxy, ph, spotOut, foot, foot && CbOut(LotManager.GetLotAtPoint(road)));
+                if (r == FS.PFootpath) at = road;
+                return r;
             }
-            public override void MakeLive(SimDescription d) { Ft4Wake(d, -1); }
+            public override void MakeLive(SimDescription d, int place, Vector3 at)
+            {
+                if (place == FS.PFootpath) { sFt4Pos[d.SimDescriptionId] = at; sFt4AsPlaced = d.SimDescriptionId; }
+                try { Ft4Wake(d, -1); } finally { sFt4AsPlaced = 0; }
+            }
+        }
+
+        sealed class FqCand : FS.ICand
+        {
+            public SocialComponent Sc; public Sim Asker; public int Kind; public object[] Data; public LongTermRelationshipTypes Ltr;
+            public FqSource Src;
+            public readonly List<SimDescription> L = new List<SimDescription>();
+            int mPlace; Vector3 mAt;
+            public int Count { get { return L.Count; } }
+            public bool Fits(int i) { return FqFits(Sc, Asker, L[i], Kind, Data, Ltr); }
+            public bool May(int i) { return FS.MayWake(IsPlayerDesc(L[i]), L[i].CreatedSim != null, L[i].IsValidDescription); }
+            public int Place(int i) { return mPlace = Src.Place(L[i], out mAt); }
+            public bool Unseen(int i) { return UfPosUnseen(mAt, kUfSimRadiusM); }
+            public bool Make(int i)
+            {
+                int lots = CbCount();
+                Src.MakeLive(L[i], mPlace, mAt);
+                if (CbCount() < lots) FqCount(FqPaged);
+                Sim s = L[i].CreatedSim;
+                return s != null && !s.HasBeenDestroyed;
+            }
         }
 
         static readonly FqSource[] sFqSources = { new FqFar() };
@@ -187,36 +224,33 @@ namespace Ts3Fixes
                 if (a == FS.ALimited) { FqCount(FqAsked); FqCount(FqLimited); }
                 if (a != FS.ASearch) return null;
                 FqCount(FqAsked);
-                bool seen = false;
-                List<SimDescription> away = new List<SimDescription>();
+                int w = FS.WNoFit;
                 foreach (FqSource src in sFqSources)
                 {
                     if (src.Count == 0) continue;
-                    away.Clear();
-                    src.Collect(away);
-                    foreach (SimDescription d in away)
+                    FqCand c = new FqCand();
+                    c.Sc = sc; c.Asker = asker; c.Kind = kind; c.Data = data; c.Ltr = ltr; c.Src = src;
+                    src.Collect(c.L);
+                    int who, x = FS.Wake(c, out who);
+                    if (x == FS.WLive || x == FS.WFailed) sFqLast = now;
+                    if (x == FS.WFailed) { FqCount(FqFailed); return null; }
+                    if (x == FS.WLive)
                     {
-                        if (!FqFits(sc, asker, d, kind, data, ltr)) continue;
-                        bool unseen = src.Unseen(d);
-                        if (!unseen) seen = true;
-                        if (!FS.MayWake(IsPlayerDesc(d), d.CreatedSim != null, d.IsValidDescription, unseen)) continue;
-                        sFqLast = now;
-                        src.MakeLive(d);
-                        Sim s = d.CreatedSim;
-                        if (s == null || s.HasBeenDestroyed) { FqCount(FqFailed); return null; }
+                        Sim s = c.L[who].CreatedSim;
                         FqCount(FqLive);
                         if (!TownieUnseen(s, null)) FqCount(FqInView);
                         if (sFqLines++ < kFqLogCap) DiagLine("farsimsearch: " + s.FullName + " made live for a " + type + " search of " + asker.FullName + " (EA found " + count + ", max " + max + ")");
                         return s;
                     }
+                    if (x != FS.WNoFit) w = x;
                 }
-                FqCount(seen ? FqSeen : FqNoFit);
+                FqCount(w == FS.WSeen ? FqSeen : w == FS.WPageIn ? FqNeedsPage : FqNoFit);
             }
             catch (Exception) { FqCount(FqErrors); }
             return null;
         }
 
-        public class FqHook : SocialComponent
+        public class FqHook
         {
             public List<Sim> FindHook(OpportunityRelationshipTypes simType, int max, object[] data, LongTermRelationshipTypes targetLTR, Sim disallowedSim)
             {
@@ -239,7 +273,7 @@ namespace Ts3Fixes
             {
                 Sim hs = h != null ? h.CreatedSim : null;
                 if (hs == null || hs.OpportunityManager == null) continue;
-                foreach (Opportunity o in hs.OpportunityManager.List) if (o != null && (o.TargetObject == s || o.SourceObject == s)) return true;
+                foreach (Opportunity o in hs.OpportunityManager.List) if (o != null && FS.Named(true, o.TargetObject, o.SourceObject, s)) return true;
             }
             return false;
         }
@@ -265,7 +299,7 @@ namespace Ts3Fixes
             if (act != null) foreach (Sim s in act.Sims) if (s != null && !s.HasBeenDestroyed && s.SimDescription.YoungAdultOrAbove) { me = s; break; }
             if (me == null) return "WRONG: no adult household Sim";
             int[] k = PatchCounters();
-            int live = k[kFq + FqLive], bad = k[kFq + FqNotFound] + k[kFq + FqInView] + k[kFq + FqFailed] + k[kFq + FqErrors];
+            int live = k[kFq + FqLive], bad = k[kFq + FqNotFound] + k[kFq + FqInView] + k[kFq + FqFailed] + k[kFq + FqErrors] + k[kFq + FqPaged];
             if (what == "control")
             {
                 if (Ft4On() || FqAway() != 0) return "WRONG: the control needs far off and nobody away (" + FqAway() + ")";
@@ -290,10 +324,14 @@ namespace Ts3Fixes
                 FqSource far = sFqSources[0];
                 List<SimDescription> away = new List<SimDescription>();
                 far.Collect(away);
+                int noPlace = 0;
                 foreach (SimDescription d in away)
                 {
+                    Vector3 at;
                     object[] name = { d.FullNameUnlocalized };
-                    if (d.CreatedSim != null || !FqFits(sc, me, d, FS.KSpecific, name, LongTermRelationshipTypes.Undefined) || !far.Unseen(d)) continue;
+                    if (d.CreatedSim != null || !FqFits(sc, me, d, FS.KSpecific, name, LongTermRelationshipTypes.Undefined)) continue;
+                    int place = far.Place(d, out at);
+                    if (place == FS.PPageIn || !UfPosUnseen(at, kUfSimRadiusM)) { noPlace++; continue; }
                     sFqBypass = true;
                     int before;
                     try { before = sc.FindSimsOfRelationshipType(OpportunityRelationshipTypes.SpecificSim, int.MaxValue, name, LongTermRelationshipTypes.Undefined, null).Count; } finally { sFqBypass = false; }
@@ -301,11 +339,11 @@ namespace Ts3Fixes
                     sFqLast = -1;   // harness: this search is not rate limited
                     List<Sim> l = sc.FindSimsOfRelationshipType(OpportunityRelationshipTypes.SpecificSim, int.MaxValue, name, LongTermRelationshipTypes.Undefined, null);
                     Sim s = d.CreatedSim;
-                    int badNow = k[kFq + FqNotFound] + k[kFq + FqInView] + k[kFq + FqFailed] + k[kFq + FqErrors];
+                    int badNow = k[kFq + FqNotFound] + k[kFq + FqInView] + k[kFq + FqFailed] + k[kFq + FqErrors] + k[kFq + FqPaged];
                     bool ok = l.Count == 1 && s != null && l[0] == s && !s.HasBeenDestroyed && !IsPlayerSim(s) && TownieUnseen(s, null) && !sFt4.Has(d.SimDescriptionId) && k[kFq + FqLive] == live + 1 && badNow == bad;
-                    return (ok ? "as expected: " : "WRONG: ") + d.FullName + " found " + l.Count + " (EA alone 0), live " + (s != null) + ", unseen " + (s != null && TownieUnseen(s, null)) + ", made live " + (k[kFq + FqLive] - live) + ", must-be-0 " + (badNow - bad);
+                    return (ok ? "as expected: " : "WRONG: ") + d.FullName + " found " + l.Count + " (EA alone 0), live " + (s != null) + ", unseen " + (s != null && TownieUnseen(s, null)) + ", " + (place == FS.PFootpath ? "footpath" : "own spot") + ", made live " + (k[kFq + FqLive] - live) + ", must-be-0 " + (badNow - bad);
                 }
-                return "WRONG: no far Sim of " + away.Count + " to search for (hollow)";
+                return "WRONG: no far Sim of " + away.Count + " to search for, " + noPlace + " without an unseen place (hollow)";
             }
             return "WRONG: unknown mode";
         }
