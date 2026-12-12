@@ -161,13 +161,53 @@ export function capVerdict(input: Input, ctx: Ctx): Verdict {
   return deny(CAP_REASON);
 }
 
+// Hygiene table (docs/1011 rules 63, 64, 66, 71, 77), subagent Bash/PowerShell only. One row per pattern:
+//   kind 'refuse' = deny with the message (rule already approved: AGENTS.md "Watch logs with watch.ts", Waiting rule, global no --no-verify,
+//   queues run through chain.ts). kind 'warn' = allow plus a note (not yet approved as a refusal, or the hook cannot see the state).
+// Commands that run git commit are matched with quoted strings and heredoc bodies removed (a message may mention the pattern); raw rows ignore that.
+export type Hygiene = { id: string; rule: number; kind: 'refuse' | 'warn'; re: RegExp; msg: string; raw?: boolean };
+export const HYGIENE: Hygiene[] = [
+  { id: 'tail-follow', rule: 63, kind: 'refuse', re: /\btail\b[^|;&\n]*\s(?:-[a-zA-Z0-9]*[fF]\b|--follow\b)|\bGet-Content\b[^|\n]*\s-Wait\b/i,
+    msg: 'hygiene 63: no tail -f/-F or Get-Content -Wait (orphan watchers). Use: node tools/harness/watch.ts <log> --match "<regex>" --until "<end line>" --timeout 1800' },
+  { id: 'sleep-background', rule: 64, kind: 'refuse', re: /(?:\bnohup\s+sleep\b|\bsleep\s+\d[\w.]*\s*&(?![&>]))/i,
+    msg: 'hygiene 64: no background sleep shells (leaked 24 on 12-09). Run the long command itself with run_in_background, or one tools/harness/waitfor.ts' },
+  { id: 'no-verify', rule: 0, kind: 'refuse', re: /\bgit\b[^\n]*\s(?:--no-verify|--no-gpg-sign)\b/i,
+    msg: 'hygiene: never --no-verify / --no-gpg-sign; fix the failing hook' },
+  { id: 'hooks-path', rule: 0, kind: 'refuse', raw: true, re: /\bgit\b[^\n]*(?:-c\s+["']?core\.hooksPath|\bconfig\b[^\n]*core\.hooksPath)/i,
+    msg: 'hygiene: do not change core.hooksPath (it bypasses the repo hooks)' },
+  { id: 'queue-live', rule: 71, kind: 'refuse', re: /\bqueue\.ts\s+(?!--)\S+(?![^\n]*--(?:dry-run|self-check))/i,
+    msg: 'hygiene 71: queues run outside the session through chain.ts (docs/283); a sub-agent may only run queue.ts <file> --dry-run or --self-check' },
+  { id: 'sleep-long', rule: 64, kind: 'warn', re: /\b(?:sleep\s+|Start-Sleep(?:\s+-(?:s\w*|Seconds))?\s+)(?:6[1-9]|[7-9]\d|\d{3,})(?![\d.])|\bsleep\s+\d+[mhd]\b/i,
+    msg: 'hygiene 64: sleep over 60 s blocks the agent; use run_in_background and wait for the completion notification, or node tools/harness/waitfor.ts' },
+  { id: 'sleep-loop', rule: 64, kind: 'warn', re: /\b(?:while|until|for)\b[\s\S]*\b(?:sleep|Start-Sleep)\b/i,
+    msg: 'hygiene 64: no sleep/poll loops; use run_in_background or node tools/harness/waitfor.ts (one per agent)' },
+  { id: 'selftest-timeout', rule: 0, kind: 'warn', re: /\btimeout\b[^|\n]*\bselftest-all\b|\bwait-process\b[^\n]*selftest-all/i,
+    msg: 'hygiene: no external timeout around selftest-all (it kills the child checks, false FAILs); use --max-hours / --lock-timeout' },
+  { id: 'name-kill', rule: 66, kind: 'warn', re: /\btaskkill\b[^\n]*\s\/IM\b|\bStop-Process\b[^\n]*\s-Name\b|\b(?:pkill|killall)\b/i,
+    msg: 'hygiene 66: kill only your own PIDs (cmdline contains your worktree path), never by image name while a chain runs (track.ts status)' },
+  { id: 'launcher-cmdline', rule: 73, kind: 'warn', re: /\b(?:bash|sh)\s+-c\b[\s\S]*(?:chain-[\w.-]*\.sh|probe-out\/queue\/[\w.-]*\.sh|mono-loop[\w.-]*\.sh)/i,
+    msg: 'hygiene 73: a launcher whose command line names chain-*.sh / probe-out/queue/*.sh counts as a live chain in track.ts and deadlocks idle(); start it without those names' },
+  { id: 'main-checkout-switch', rule: 77, kind: 'warn', re: /\bgit\b(?![^\n]*\s-C\s+\S*worktrees)[^\n]*\b(?:(?:checkout|switch)\s+(?!--(?:\s|$))\S|reset\s+--hard)/i,
+    msg: 'hygiene 77: the main checkout stays on master; run checkout/switch/reset --hard only inside your own worktree (git -C <worktree>)' },
+];
+const isGitCommit = (c: string) => /\bgit\b[^\n]*\bcommit\b/.test(c);
+const stripText = (c: string) => c.replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b/g, '').replace(/"[^"]*"|'[^']*'/g, '""');
+export function hygieneHits(cmd: string): Hygiene[] {
+  const stripped = isGitCommit(cmd) ? stripText(cmd) : cmd;
+  return HYGIENE.filter((h) => h.re.test(h.raw ? cmd : stripped));
+}
+
 export function decide(input: Input, ctx: Ctx): Verdict {
   if (ctx.off) return ALLOW;
   if (input.agent_id || input.agent_type) {
     const n = ctx.subCtx(input);
     if (n !== null && n >= CAP) return capVerdict(input, ctx);
-    if (n !== null && n >= WARN) return { allow: true, note: `context ~${Math.round(n / 1000)}k: finish now - commit WIP + handoff (docs/handoff/<lane>.md), then report and stop. Hard cap 200k.` };
-    return ALLOW;
+    const hits = input.tool_name === 'Bash' || input.tool_name === 'PowerShell' ? hygieneHits(String(input.tool_input?.command ?? '')) : [];
+    const refused = hits.find((h) => h.kind === 'refuse');
+    if (refused) return deny(refused.msg);
+    const notes = hits.map((h) => h.msg);
+    if (n !== null && n >= WARN) notes.push(`context ~${Math.round(n / 1000)}k: finish now - commit WIP + handoff (docs/handoff/<lane>.md), then report and stop. Hard cap 200k.`);
+    return notes.length ? { allow: true, note: notes.join(' | ') } : ALLOW;
   }
   if (ctx.env.ORCHESTRATOR_GUARD_SUBAGENT === '1') return ALLOW;
   const tool = input.tool_name ?? '';
@@ -373,7 +413,39 @@ function selfCheck(): number {
   // real counter resets per prompt_id
   const rc = realCtx(); const sid = 'selfcheck-' + process.pid;
   t('bump counts', rc.bump(sid, 'a') === 1 && rc.bump(sid, 'a') === 2 && rc.bump(sid, 'b') === 1);
-  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + capSh.length + 50} cases)`);
+  // hygiene table: [command, expected id or null] (regexCases, one or more positives and negatives per row)
+  const hy: [string, string | null][] = [
+    ['tail -f probe-out/queue/x.log', 'tail-follow'], ['tail -F x.log | grep PASS', 'tail-follow'], ['tail -n 5 -f x.log', 'tail-follow'], ['tail --follow x.log', 'tail-follow'],
+    ['Get-Content x.log -Wait', 'tail-follow'], ['tail -n 20 x.log', null], ['tail -5 x.log | grep a', null], ['cat tailf.txt', null],
+    ['sleep 100 &', 'sleep-background'], ['nohup sleep 299 > /dev/null', 'sleep-background'], ['sleep 5 && echo a', null], ['sleep 5 &> o', null],
+    ['git commit --no-verify -m x', 'no-verify'], ['git -C C:/w commit -n --no-verify', 'no-verify'], ['git push --no-gpg-sign', 'no-verify'],
+    ['git commit -m "text with --no-verify in it"', null], ["git commit -F - <<'EOF'\nnever --no-verify\nEOF", null], ['echo --no-verify', null],
+    ['git -c core.hooksPath=/dev/null commit -m x', 'hooks-path'], ['git config core.hooksPath x', 'hooks-path'], ['git config user.name x', null],
+    ['node tools/harness/queue.ts probe-out/queue/a.json', 'queue-live'], ['node tools/harness/queue.ts a.json --dry-run', null], ['node tools/harness/queue.ts --self-check', null],
+    ['node tools/harness/queue.ts a.json --self-check', null], ['node tools/harness/chain.ts start x', null],
+    ['sleep 61', 'sleep-long'], ['sleep 300', 'sleep-long'], ['sleep 2m', 'sleep-long'], ['Start-Sleep -Seconds 120', 'sleep-long'], ['Start-Sleep 90', 'sleep-long'],
+    ['sleep 60', null], ['sleep 5', null], ['sleep 1.5', null], ['Start-Sleep -Seconds 30', null],
+    ['while true; do sleep 5; done', 'sleep-loop'], ['until [ -f x ]; do sleep 2; done', 'sleep-loop'], ['for i in 1 2 3; do sleep 1; done', 'sleep-loop'],
+    ['while ($true) { Start-Sleep 2 }', 'sleep-loop'], ['git log | grep while', null], ['sleep 5; echo until', null],
+    ['timeout 600 node tools/selftest-all.ts', 'selftest-timeout'], ['timeout 900 node tools/selftest-all.ts --only a', 'selftest-timeout'], ['node tools/selftest-all.ts --max-hours 3', null], ['timeout 30 git status', null],
+    ['taskkill /F /IM node.exe', 'name-kill'], ['taskkill /T /F /PID 123', null], ['Stop-Process -Name node', 'name-kill'], ['Stop-Process -Id 4', null], ['pkill node', 'name-kill'], ['killall x', 'name-kill'],
+    ['bash -c "nohup bash probe-out/queue/chain-x.sh"', 'launcher-cmdline'], ['bash -c "echo hi"', null], ['bash probe-out/queue/chain-x.sh', null],
+    ['git checkout master', 'main-checkout-switch'], ['git switch -c x', 'main-checkout-switch'], ['git reset --hard HEAD~1', 'main-checkout-switch'],
+    ['git checkout -- file.txt', null], ['git -C C:/r/.claude/worktrees/x checkout master', null], ['git status', null], ['git checkout -b y', 'main-checkout-switch'],
+  ];
+  for (const [c, want] of hy) { const ids = hygieneHits(c).map((h) => h.id); t(`hygiene(${JSON.stringify(c)}) = ${want}`, want === null ? ids.length === 0 : ids.includes(want)); }
+  t('hygiene table: every id has a positive case', HYGIENE.every((h) => hy.some(([, w]) => w === h.id)));
+  t('hygiene table: unique ids', new Set(HYGIENE.map((h) => h.id)).size === HYGIENE.length);
+  const subB = (command: string, n: number | null = null) => decide({ session_id: 's', agent_id: 'a', agent_type: 'x', tool_name: 'Bash', tool_input: { command } }, mk({ subCtx: () => n }));
+  t('hygiene: refuse row denies subagent', !subB('tail -f x.log').allow && /watch\.ts/.test((subB('tail -f x.log') as any).reason));
+  t('hygiene: warn row allows with note', (() => { const v = subB('sleep 120') as any; return v.allow && /waitfor/.test(v.note); })());
+  t('hygiene: warn + context note joined', (() => { const v = subB('sleep 120', 185_000) as any; return v.allow && /waitfor/.test(v.note) && /finish now/.test(v.note); })());
+  t('hygiene: clean command quiet', (() => { const v = subB('msbuild x') as any; return v.allow && !v.note; })());
+  t('hygiene: PowerShell checked', !decide({ agent_id: 'a', tool_name: 'PowerShell', tool_input: { command: 'tail -f x' } }, mk()).allow);
+  t('hygiene: Read tool not checked', decide({ agent_id: 'a', tool_name: 'Read', tool_input: { command: 'tail -f x', file_path: 'x' } }, mk()).allow);
+  t('hygiene: main session unaffected by table', decide({ session_id: 's', tool_name: 'Bash', tool_input: { command: 'git status' } }, mk()).allow);
+  t('hygiene: off allows', subB('tail -f x').allow === false && decide({ agent_id: 'a', tool_name: 'Bash', tool_input: { command: 'tail -f x' } }, mk({ off: true })).allow);
+  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + capSh.length + hy.length + 58} cases)`);
   return fail ? 1 : 0;
 }
 
