@@ -46,7 +46,7 @@ reachmemofirehh
 #   firegreet
 # docs/891 (v0.3.5 import: petidlerearm and petidleversion moved to default ON, off/on repros PASS on the contributor machine; petreactionclips changes pet reaction rows, no off/on verdict, stays off):
 #   petreactionclips
-# measurement / diagnostics (docs/891 �7, log only, off):
+# measurement / diagnostics (docs/891 section 7, log only, off):
 #   petidletrace
 # rinkexit (EA skater exit-queue ghost) is ON by default since the 2026-11-28 Dalexlol #765 import, so no longer listed
 # surfline (EA surf-line ghost id) is ON by default since the 2026-11-28 Dalexlol #766 import, so no longer listed
@@ -240,11 +240,11 @@ reachmemofirehh
 #   ladderkeephh spiralkeephh
 # cartrip (docs/693), default off at the 2026-12-03 import, not proven: placement proven in game (SV, BP), no CPU gain (docs/693 §5):
 #   cartrip cartriplog
-# fridgeskip (docs/895 §6), proven in game s2803; household variant not run, default off:
+# fridgeskip (docs/895 §6), proven in game s2803, moved to default ON in v0.3.5; the household variant was not run, off:
 #   fridgeskiphh
-# tendskip (docs/895 §1), built from code 2026-12-09, not yet run in game, default off until proven:
+# tendskip (docs/895 §1) moved to default ON in v0.3.5 (offline-proven, tendclip run clipr1210a shares its core); the household variant was not run, off:
 #   tendskiphh
-# tendclip (docs/895 §2), default off: proven in game 2026-12-10 by forced repro tendclip-check (run clipr1210a: off would=1 clip=0, plant kept its weeds; on clip=1 kept=0 errors=0, plant tended; the selected Sim, so tendcliphh); one repro, not moved to the set yet:
+# tendclip (docs/895 §2) proven in game 2026-12-10 by forced repro tendclip-check (run clipr1210a: off would=1 clip=0, plant kept its weeds; on clip=1 kept=0 errors=0, plant tended), moved to default ON in v0.3.5; tendcliphh (selected Sim and household) was not run, off:
 #   tendcliphh
 # docs/711 (#1037): houseboathelmend proven (Isla Paradiso A/B s2846/s2847, s2852/s2853), moved to default ON in v0.3.5; houseboatwait not proven (the stall is not in that wait); houseboatwaitlog is log only:
 #   houseboatwait houseboatwaitlog
@@ -252,7 +252,7 @@ reachmemofirehh
 #   levelpin levelpinhh
 # reachmemofire (docs/721), NPC gate of reachmemofirehh (same hook), not exercised by its repro yet:
 #   reachmemofire
-# reachmemodish (docs/721 §6), built from code 2026-12-09, not yet run in game, default off until proven (repro reachmemo-dish):
+# reachmemodish (docs/721 §6, #1025) proven in game s2665 (repro reachmemo-dish), moved to default ON in v0.3.5; the household variant was not run, off:
 #   reachmemodishhh
 # windowreachmemo (docs/714, #1019) proven in game s2591 (forced probe repro), moved to default ON in v0.3.5; the household variant was not run, off:
 #   windowreachmemohh
@@ -260,7 +260,7 @@ reachmemofirehh
 #   posturecastguard posturecastguardhh
 # npcstallendlog (docs/719 §9), default off, log only (npcstallend cancel step log), built 2026-12-11, NOT RUN:
 #   npcstallendlog
-# turnrealwalk (docs/950 §2), default off, forced-state repro only (s1351/s1352 off/on), no natural in-game case yet:
+# turnrealwalk (docs/950 §2, #895) proven by forced-state repro s1351/s1352 (off/on), moved to default ON in v0.3.5; no natural in-game case yet:
 # basementgreet (docs/748, #1017) proven in game s2532, moved to default ON in v0.3.5; basementgreethh (household, not run) stays off:
 #   basementgreethh
 # contributor PR #897 balloondepth (docs/970 §6): built from code + log evidence, not yet run in game (forced repro balloondepth-depth-limit queued):
