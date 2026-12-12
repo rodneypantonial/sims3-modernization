@@ -401,6 +401,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRhHhProSports value="True" />
     <kCloudedArrivalDefer value="True" />
     <kCloudedNativeEventDefer value="True" />
+    <kCloudedDestroyGate value="True" />
+    <kCloudedEpVenueRecloud value="True" />
     <kCloudedVenueRouteHook value="True" />
     <kCloudedRhqLength value="True" />
     <kCloudedTombs value="True" />

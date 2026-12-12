@@ -268,3 +268,47 @@ The §5 "run needed" repro, written; no game run.
 - Queue `tools/harness/queues/clouded-native-defer-1210.json`, one job `sv-clouded-native-defer-1210`, `rewind: auto` (one job: fresh start), set 1208v (asi / ini / ts3fixes main `clouded-cost-1208v`, which includes `89efc5f0f`; version read-back `0.36.335-cc1208v`, switch read-back `kCloudedNativeEventDefer`), `scriptErrorsMax 0`. logRequire: `recloud out lot=` (early step check), `native-defer kind=pagein lot=0x.. depth=[1-9]` (early check 60 s after the walk-off), switch line. logForbid: the clouded crash / fault set of the 1208v sweeps plus `clouded-desim: household-touched` and `cloudedborn: household-born lot=` (household untouched). Harness arms `sVnTeleArm` / `sCaArm` stay off (they keep the in-place order).
 - Hollow rule: if EA leaves the Sim by a script `MakeSimGoHome` (depth 0) the page-in runs in place, no native-defer line, and logRequire FAILs: read the job as HOLLOW (trigger missed), not as a defect of the defer. Then add a second trigger (autonomous leave at the end of a visit) before judging.
 - Merger: the job carries `pinReason` (agent package); when the next agent build merges `test/native-defer-repro-1210`, repin it to that set and drop `pinReason`.
+
+## 9. Built 2026-12-11: our own destroy loops raise the gate depth (branch `feature/clouded-reentry-cpark-1211`, build `ts3fixes.package.clouded-reentry-cpark-1211`, NOT RUN in game)
+
+Switch `kCloudedDestroyGate` (Instantiator.cs, ON like every clouding switch since 12-10; needs `kCloudedNativeEventDefer`). Counter 6271 `kDgDeferred` (a page-in or flush deferred while `ourdestroy` was the innermost source; also counted in 6206 extended).
+
+- Static result [verified, byte scan + capstone, Steam 1.67 TS3W.exe]: `ObjectEvents_Register 0x936BC0` has 113 rel32 call sites. Event 5 handlers: `0xC8A5B0` (push at `0xC8B329`, reaches `World_FireEvent 0x78F2B0` via `0xC8A5CE -> 0xC8A473`, event 0x13) and `0x944250` (reg `0x944B83`; component cleanup via `0x935770`, `0x862980`, `0x9441F0`, no call to `0x78F2B0` nor host slot `+0x134/+0x138` within 5 levels of direct calls). Event 6 handlers `0x942DD0`, `0x9495B0`, `0x94A500`, `0x94EA70`, `0x95B6A0`, `0x94F5A0`: none reaches managed dispatch (depth 4). So the native destroy's only managed entry is 0x13, gated by §7. [inferred] indirect (vtable) calls were not followed; managed `Dispose` runs at the next script tick (V-631-10), not nested.
+- The remaining nesting is our own managed destroy loops: EA's `Sim.Destroy`, situation exits and map-tag removal run synchronously before `base.Destroy` [inferred from the decompile paths of §2.1, not seen live]. Each loop now raises `sCbNativeEv` with source `ourdestroy` (`CloudedReentryCore.DestroyEnter / DestroyLeave`): born sites `CbClearEnsure`, `CbDropArchTwins`, `CbWbdLateKill`, `CbWbdSweep` via `CbDestroyGated`; `RcSliceTick` around its drop loop (leave in the existing finally); `FpoKillAfterPageIn`. A `CbPageIn` / flush asked inside waits for the next `CbStep` (`NevDefers`, same path as §5 / §7).
+- Household: unchanged decisions. The gate only moves a page-in one frame later; it skips nothing and decides nothing per Sim, so household, selected and unknown-scope Sims get the same page-in, one frame later (the §3 accepted rule). No `HhExempt` site: nothing realistic-only is lifted.
+- Tests: `tools/selftest/cloudinggates` area VEN (CloudedReentryCore.cs added): off raises nothing (also inside world13: the event's depth untouched), on raises depth 1 with source `ourdestroy`, Leave restores, nested inside world13 restores world13; 7 core mutants killed; shape checks pin the four born sites through `CbDestroyGated` with its finally and the `RcSliceTick` leave in the finally. `tools/selftest/frozenpageout` pin moved to the gated kill line.
+- Queue `tools/harness/queues/clouded-destroy-gate-1211.json` (NOT RUN, not armed): repro `clouded-destroy-gate-sv`, Sunset Valley, NPCs only: the §8 visitor walks to a far community lot, its home is clouded again there, then the community lot is re-clouded under it (new test-only phase `npc_home_recloud recloud-here`, refuses the household home / household-owned lots; agent `ts3agent.package.clouded-reentry-cpark-1211`). Pass: `native-defer kind=pagein ... src=ourdestroy` >= 1, switch read-backs, scriptErrorsMax 0, household-touched / household-born 0. Hollow rule: no `src=ourdestroy` line = EA de-simmed the visitor by its own fade outside our loop (trigger missed), not a defect.
+
+### 9.1 Static review (diff vs this section)
+- Every `Destroy()` in the four born loops goes through `CbDestroyGated` (shape check counts 4); the try/finally leaves on an exception.
+- `RcSliceTick`: `dg` is taken before the drop loop's try and left in the existing finally after `sMgOwn--` and the ring record; `FpoKillAfterPageIn` gets its own try/finally.
+- Off: `DestroyEnter` returns null and `DestroyLeave(null)` does nothing (selftest: also inside world13).
+- `NevDeferPageIn` / `NevDeferFlush` count 6271 when the innermost source is ours; the `ExtendedSrc` pin line kept its neighbour.
+
+### 9.2 Pre-mortem
+- A page-in asked inside our loop now answers "not in yet" for one frame; a reader that needed the lot that frame takes the accepted §3 path.
+- A destroy that throws leaves the gate in its finally; a throw between `DestroyEnter` and the try (none: one statement) would leak depth until the next world reset.
+- The trigger may be rare in play (EA's fade de-sims visitors outside our loop): the queue can be HOLLOW; 6271 stays 0 then.
+
+## 10. Built 2026-12-11: Central Park re-clouds after EA's venue placement (same branch and build, NOT RUN in game)
+
+Switch `kCloudedEpVenueRecloud` (ON, clouding rule). Counters 6272 handed, 6273 out, 6274 refused / stays in.
+
+- On a new game the B4 EP-venue targets are kept loaded at the mark (`CloudedCore.EpMarkKeep`: EA rebuilds them in `PlaceRequiredEPVenues`); in Sunset Valley that is Central Park `0x7D6F001A00D62480`. Before this they stayed paged in for the whole session.
+- `CbMark` records the kept ids (`sEvrKept`, cleared at each mark; `sEvrPlacing` = this mark ran on a placing load). `CbEpVenueHook.RequiredHook` calls `EvrQueue()` after `RequiredOrig()` (EA's placement returned), once: the kept list moves to the queue and is cleared. `CbStep` calls `EvrStep()` before `ScStep` / `RcStep`: once the game is live, no save runs and `sRcJob` is free, it hands `recloud:0x<id>` to the re-cloud job. `RcOut` keeps every household / selected / unknown-scope refusal; nothing is forced.
+- Shared re-cloud job: `sRcJob` is also taken by the save-complete feed (`ScStep`), the born second pass, lane B's auto trigger (`feature/clouded-recloud-trigger-1211`) and harness ops (`recloud-poll` refuses "busy"). `EvrStep` hands only when `sRcJob` is null (waits otherwise, never drops), remembers the op string it handed, and judges the end with `CloudedReentryCore.EpAfter`: our op still running = wait; the lot clouded (`CbIndex` / `RcIsOut`) = out; another op holding `sRcJob` = our answer was lost, hand again once, then "stays in"; else `SaveAllCore.After` on the answer (retry for "(retry)" answers within 60 s with the job's own gap). No change in CloudedRecloud.cs for this part (fold-friendly).
+- No loop: the kept list is filled only by the mark and emptied by the one `EvrQueue`; a lot is handed again only on a "(retry)" answer (60 s cap) or one lost answer. A festival-due Central Park paging straight back in (`special due`) is accepted (EA needs it); nothing re-queues it. At most one re-cloud attempt per Play.
+- Tests: cloudinggates VEN truth tables for `EpQueue` (16 rows + negative kept), `EpHand` (16 rows + due edge) and `EpAfter` (wait / lost once / lost twice / free answers); 14 core mutants killed; shape checks: `RequiredHook` calls `EvrQueue` right after `RequiredOrig`, `CbStep` calls `EvrStep` before `ScStep` and `RcStep`.
+- Queue `tools/harness/queues/clouded-epvenue-recloud-1211.json` (NOT RUN, not armed): repro `clouded-epvenue-recloud-sv` (new game on Sunset Valley, Play, 90 s at normal speed). Pass: `ep-venue recloud queued=[1-9]`, `ep-venue recloud lot=0x7D6F001A00D62480 out`, at most one answer line for that lot (no loop), no `answer lost to`, switch read-backs, scriptErrorsMax 0, household untouched.
+
+### 10.1 Static review (diff vs this section)
+- `EvrQueue` runs inside the `RequiredHook` try after `RequiredOrig()`; its own try logs a throw and never skips EA's placement.
+- `EvrStep` returns before any work while `sRcJob` holds our op; it never writes `sRcJob` while another op holds it (`EpHand` jobFree).
+- `sEvrFirst` / `sEvrLost` reset only on a fresh lot (`sEvrDue == 0`), so the 60 s retry cap and the one lost-answer retry span the retries of that lot.
+- World reset: the mark clears every field; a world change mid-op leaves `sEvrRunning` until the next mark clears it (the re-cloud job itself is cleared by the world reset in CloudedRecloud.cs).
+
+### 10.2 Pre-mortem
+- EA's placement may not return on loads where `ShouldPlaceRequiredEPVenues` is true but the hook is not bound (EA 1.69 binding): no queue line, the park stays in (today's behaviour).
+- Central Park can be refused by `RcOut` (a household Sim near it on a new game): "stays in", counted 6274; correct, not a defect.
+- A harness op that reuses the exact string `recloud:0x7D6F001A00D62480` while ours runs is read as ours (same op, same answer).
+- The festival page-in right after the re-cloud costs one page-out + page-in on a new game.

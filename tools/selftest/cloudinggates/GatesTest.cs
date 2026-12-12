@@ -177,6 +177,66 @@ static class GatesTest
             Eq(true, CloudedVenuesCore.NativeEventDefers(true, false, 1), "native defer " + caller + ": inside event");
             Eq(false, CloudedVenuesCore.NativeEventDefers(true, false, 0), "native defer " + caller + ": next CbStep runs it");
         }
+        // docs/405 §9: our own destroy loops raise the same depth (source ourdestroy); off raises nothing
+        {
+            CloudedVenuesCore.NativeEvDepth d = new CloudedVenuesCore.NativeEvDepth();
+            string t = CloudedReentryCore.DestroyEnter(false, d);
+            Eq(null, t, "destroy gate off: no token");
+            Eq(0, d.Depth, "destroy gate off: depth 0");
+            Eq(false, CloudedVenuesCore.NativeEventDefers(true, false, d.Depth), "destroy gate off: page-in runs in place");
+            CloudedReentryCore.DestroyLeave(t, d);
+            Eq(0, d.Depth, "destroy gate off: Leave keeps 0");
+            t = CloudedReentryCore.DestroyEnter(true, d);
+            Eq("", t, "destroy gate on: outer source token");
+            Eq(1, d.Depth, "destroy gate on: depth 1");
+            Eq("ourdestroy", d.Src, "destroy gate on: source named");
+            Eq(true, CloudedReentryCore.OurDestroy(d.Src), "destroy gate on: counted as ours");
+            Eq(true, CloudedVenuesCore.NativeEventDefers(true, false, d.Depth), "destroy gate on: page-in defers");
+            CloudedReentryCore.DestroyLeave(t, d);
+            Eq(0, d.Depth, "destroy gate on: Leave restores depth");
+            Eq("", d.Src, "destroy gate on: Leave restores source");
+            int dIn = -1; string sIn = null, sBack = null;
+            d.Run("world13", delegate {
+                string t2 = CloudedReentryCore.DestroyEnter(true, d);
+                dIn = d.Depth; sIn = d.Src;
+                CloudedReentryCore.DestroyLeave(t2, d);
+                sBack = d.Src;
+            });
+            Eq(2, dIn, "destroy gate nested in world13: depth 2");
+            Eq("ourdestroy", sIn, "destroy gate nested: inner source");
+            Eq("world13", sBack, "destroy gate nested: world13 back");
+            Eq(0, d.Depth, "destroy gate nested: 0 after");
+            int dOff = -1; string sOff = null;
+            d.Run("world13", delegate { CloudedReentryCore.DestroyLeave(CloudedReentryCore.DestroyEnter(false, d), d); dOff = d.Depth; sOff = d.Src; });
+            Eq(1, dOff, "destroy gate off inside world13: the event's depth untouched");
+            Eq("world13", sOff, "destroy gate off inside world13: source untouched");
+            Eq(false, CloudedReentryCore.OurDestroy("world13"), "our destroy: other source");
+            Eq(false, CloudedReentryCore.OurDestroy(""), "our destroy: outside");
+            Eq(false, CloudedReentryCore.OurDestroy(null), "our destroy: null");
+        }
+        // docs/405 §10: queue truth table (switch, placing load, EA returned, kept > 0) and hand truth table
+        for (int m = 0; m < 16; m++)
+        {
+            bool on = (m & 1) != 0, placing = (m & 2) != 0, ret = (m & 4) != 0; int kept = (m & 8) != 0 ? 1 : 0;
+            Eq(on && placing && ret && kept > 0, CloudedReentryCore.EpQueue(on, placing, ret, kept), "ep queue m=" + m);
+        }
+        Eq(false, CloudedReentryCore.EpQueue(true, true, true, -1), "ep queue: negative kept");
+        for (int m = 0; m < 16; m++)
+        {
+            bool live = (m & 1) != 0, free = (m & 2) != 0, saving = (m & 4) != 0; long due = (m & 8) != 0 ? 200 : 0;
+            Eq(live && free && !saving && 100 >= due, CloudedReentryCore.EpHand(live, free, saving, due, 100), "ep hand m=" + m);
+        }
+        Eq(true, CloudedReentryCore.EpHand(true, true, false, 100, 100), "ep hand: due reached exactly");
+        // docs/405 §10 shared sRcJob (lane B trigger, save-complete feed, harness op): wait, never drop, never loop
+        Eq(3, CloudedReentryCore.EpAfter(true, true, false, false, 1), "ep after: our op runs, wait");
+        Eq(3, CloudedReentryCore.EpAfter(true, true, true, true, 0), "ep after: our op runs even if the lot looks out");
+        Eq(0, CloudedReentryCore.EpAfter(true, false, true, false, 1), "ep after: answer lost, lot out = done");
+        Eq(2, CloudedReentryCore.EpAfter(true, false, false, false, 1), "ep after: answer lost once, hand again");
+        Eq(1, CloudedReentryCore.EpAfter(true, false, false, true, 1), "ep after: answer lost twice, stays in (no loop)");
+        Eq(0, CloudedReentryCore.EpAfter(false, false, true, false, 1), "ep after: free, lot out");
+        Eq(1, CloudedReentryCore.EpAfter(false, false, false, false, 1), "ep after: free, refused");
+        Eq(2, CloudedReentryCore.EpAfter(false, false, false, false, 2), "ep after: free, op retry");
+        Eq(0, CloudedReentryCore.EpAfter(false, false, false, true, 0), "ep after: free, answer out");
 #endif
 #if CREATE
         // ---- creation detector (CloudedCreateCore) ----

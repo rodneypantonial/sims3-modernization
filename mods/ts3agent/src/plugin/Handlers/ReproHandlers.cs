@@ -785,7 +785,7 @@ namespace Ts3Agent
         }
 
         // sim_go_home {sim}: the game's own Sim.MakeSimGoHome (GoHome, or the virtual-home trip for homeless townies)
-        // npc_home_recloud {phase: "choose" | "recloud", sim?} (docs/405 §5, test-only): the native-event-defer repro needs a visitor NPC whose home is
+        // npc_home_recloud {phase: "choose" | "recloud" | "recloud-here", sim?} (docs/405 §5, test-only): the native-event-defer repro needs a visitor NPC whose home is
         // clouded while it walks off another lot. choose: of the pick_sims picks, the first NPC (not in the active household, not selectable,
         // with its own home lot that is not the household's) becomes picked:1. recloud: asks the harness op "recloud:0x<its home>" (every
         // re-cloud gate applies; household / selected / unknown-scope Sims are refused here, never forced); poll the answer with
@@ -809,7 +809,14 @@ namespace Ts3Agent
             }
             SimDescription d = Util.FindSimDescription(a, "sim");
             if (!NpcHomeOk(d, hh)) throw new McpException("npc_home_recloud: " + d.FullName + " refused (household, selectable or no own home lot)");
-            string op = "recloud:0x" + d.LotHome.LotId.ToString("X16");
+            Lot target = d.LotHome;
+            if (phase == "recloud-here")   // docs/405 §9 destroy-gate repro: the lot the visitor stands on is dropped under it
+            {
+                target = d.CreatedSim.LotCurrent;
+                if (target == null || target.IsWorldLot || (hh != null && (target == hh.LotHome || target.Household == hh)))
+                    throw new McpException("npc_home_recloud: " + d.FullName + " stands on no lot outside the household (recloud-here refused)");
+            }
+            string op = "recloud:0x" + target.LotId.ToString("X16");
             string ans = null;
             foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
             {
@@ -820,7 +827,7 @@ namespace Ts3Agent
                 break;
             }
             if (ans == null) throw new McpException("npc_home_recloud: Ts3Fixes.Fixes.CloudedBornCheck not found");
-            r["sim"] = d.FullName; r["homeId"] = "0x" + d.LotHome.LotId.ToString("X16"); r["op"] = op; r["answer"] = ans;
+            r["sim"] = d.FullName; r["homeId"] = "0x" + d.LotHome.LotId.ToString("X16"); r["lotId"] = "0x" + target.LotId.ToString("X16"); r["op"] = op; r["answer"] = ans;
             return r;
         }
 
