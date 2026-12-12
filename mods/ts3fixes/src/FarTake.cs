@@ -138,6 +138,7 @@ namespace Ts3Fixes
                 t.Car = s.GetReservedVehicle();
                 if (t.Car != null) s.SetReservedVehicle(null);   // FS-16 rule: EA's dispose would park or sell it (Ft4Demote)
                 DsNote(s);
+                DhScrub(s);   // desimrefs: as the stub's fade
                 UdKeepState(s);
                 try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
                 s.SetObjectToReset();   // as the stub's UdFade: EA reset, then fade-and-destroy (alarm, one sim-minute)

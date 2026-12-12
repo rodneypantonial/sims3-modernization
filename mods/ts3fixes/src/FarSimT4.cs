@@ -306,6 +306,7 @@ namespace Ts3Fixes
                 }
                 List<FbRec> buffs = FbTake(s);
                 if (buffs != null) sFbHeld[id] = buffs;
+                DhScrub(s);   // desimrefs: as the stub's fade (refuses a household, selected or unknown-scope Sim itself)
                 s.Destroy();  // the parked task's finally (FpAbandon) finds nothing parked; FsGonePoll drops the record (T24)
                 if (sFt4Force > 0) sFt4Force--;
                 if (sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + d.FullName + " is a placeholder on the home lot (T4)");

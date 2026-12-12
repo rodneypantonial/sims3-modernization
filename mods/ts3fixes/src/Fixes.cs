@@ -2439,6 +2439,8 @@ namespace Ts3Fixes
                 case "farrebuildunseen": return Instantiator.kFarRebuildUnseen;  // FarSimRebuild.cs
                 case "clouddesimwake": return Instantiator.kCloudedDesimWake;  // FarSimRebuild.cs
                 case "clouddesimtied": return Instantiator.kCloudedDesimTied;  // FarSimRebuild.cs
+                case "desimrefs": return Instantiator.kDesimRefs;  // DesimRefs.cs: removed NPC bodies leave EA's exited situations and ownerless wish timers
+                case "desimsitkeep": return Instantiator.kDesimSitKeep;  // DesimRefs.cs: an NPC in a running party or welcome wagon keeps its body
                 case "clouddesimkeep": return Instantiator.kCloudedHomesKeepOccupied;  // DesimReturn.cs: our own re-clouds leave occupied homes loaded
                 case "unloaddesimfar": return Instantiator.kUnloadDesimFar;  // UnloadDesim.cs UdHandOff + FarTake.cs: far-Sim takes non-household Sims before an unload (docs/385), off
                 case "farsimsearch": return Instantiator.kFarSimSearch;  // FarSimSearch.cs: a household opportunity search may make one far Sim live

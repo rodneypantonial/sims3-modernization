@@ -27,6 +27,7 @@ const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-pa
 const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
+  desimsitkeep: 'parked, off: an NPC in a running party or welcome wagon keeps its body (DesimRefs.cs DhKeeps); a repro needs a forced NPC party on a lot that re-clouds, not built (docs/handoff/desim-dead-refs-fix-1213.md, Left)',
   unloaddesimfarwake: 'docs/385 §9 S3, default ON but inert until the far gate opens (farfirst, RX-9 unsigned); covered by the farfirst repros (clouded-tpgate-farfirst-bp, clouded-desimfar-save-farfirst-bp: far state wake-cld=True) and pure rule UnloadDesimCore.WakeCm in tools/selftest/unloaddesim',
   watchdogfailcap: 'PR #584: third route-failing reset refused, pure rule H4Core.WdFailCapRefuses with h4core selftest rows; no forced repro yet',
   watchdogocean: 'PR #584: idle-watchdog ocean-loop skip, judged by Isla Paradiso job counts of [46] resets (13/12/18 before, 0-2 after, local build); no forced repro yet',
