@@ -494,6 +494,7 @@ namespace Ts3Fixes
                             if (s.BuffManager != null) foreach (BuffInstance b in s.BuffManager.Buffs) if (b != null && b.TimeoutCount > 0f) return true;  // strict first rule
                             return false;
                         case FarSimShadowCore.FTie:
+                            if (FqOppTie(act, s)) return true;   // FarSimSearch.cs: named by a household opportunity
                             Occupation occ = d.Occupation;
                             foreach (SimDescription h in act.SimDescriptions)
                             {

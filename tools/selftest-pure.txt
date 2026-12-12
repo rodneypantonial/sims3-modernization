@@ -634,3 +634,5 @@ tools/selftest-cache.ts TIMING
 tools/harness/apply-queue.ts SLOW
 tools/harness/audit/split.ts
 tools/harness/audit/input-exists.ts SLOW
+tools/selftest/farsimsearch/run.ts PURE
+tools/selftest/recloudtrigger/run.ts PURE

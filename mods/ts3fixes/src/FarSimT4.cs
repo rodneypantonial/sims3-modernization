@@ -57,7 +57,8 @@ namespace Ts3Fixes
 
         static bool Ft4On() { return ShortcutOn("farsimt4") && FsoLive() && ShortcutOn("farhold"); }
         // Not a plumbot: Sim.Dispose runs TraitChipManager.CleanupTraitChips, which destroys every installed chip [verified, decompiled].
-        static bool Ft4AgeOk(SimDescription d) { return d != null && d.IsHuman && !d.IsEP11Bot && (d.Age == CASAgeGenderFlags.YoungAdult || d.Age == CASAgeGenderFlags.Adult); }
+        static bool Ft4AgeOk(SimDescription d) { return Ft4HumanAgeOk(d) && FwOccultOk(d); }   // + no occult, no alien (FarSimWho.cs)
+        static bool Ft4HumanAgeOk(SimDescription d) { return d != null && d.IsHuman && !d.IsEP11Bot && (d.Age == CASAgeGenderFlags.YoungAdult || d.Age == CASAgeGenderFlags.Adult); }
         static bool Ft4CareerOk(SimDescription d) { return !(d.Occupation is Medical) && !(d.Occupation is LawEnforcement); }
         static FieldInfo Ft4DescField() { return sFt4DescF ?? (sFt4DescF = typeof(Sim.Placeholder).GetField("mSimDescription", BindingFlags.Instance | BindingFlags.NonPublic)); }
 
@@ -91,9 +92,9 @@ namespace Ts3Fixes
                     sFt4Pos.TryGetValue(id, out at);
                     if (!sUhNoPh.ContainsKey(id)) sFt4Fallback++;   // docs/385: an unload take has no placeholder by design
                     Vector3 spot;
-                    if (FrbAt(d, at, false, "far take", out spot)) at = spot;
+                    if (sFt4AsPlaced != id && FrbAt(d, at, false, "far take", out spot)) at = spot;   // a search's footpath is already unseen
                     Sim s = d.Instantiate(at);
-                    if (s != null) s.AttemptToPutInSafeLocation(false);
+                    if (s != null && sFt4AsPlaced != id) s.AttemptToPutInSafeLocation(false);
                 }
                 return d.CreatedSim != null;
             }
@@ -119,6 +120,7 @@ namespace Ts3Fixes
         }
 
         static readonly Ft4Ops sFt4Ops = new Ft4Ops();
+        static ulong sFt4AsPlaced;   // FarSimSearch.cs: this rebuild stays on its footpath (EA's safe spot could land on a lot that is out)
 
         // log only: where the viewers were when a held Sim got its body back (the proof that the go-live was not seen)
         static int sFt4GoLines;

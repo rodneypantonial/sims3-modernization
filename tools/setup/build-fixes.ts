@@ -586,6 +586,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarCareer value="True" />
     <kFarRhL1 value="True" />
     <kFarHold value="False" />
+    <kFarSimSearch value="False" />
+    <kFarSimOccult value="False" />
     <kFarFirst value="False" />
     <kFarHoldShadow value="False" />
     <kFarObj value="False" />
