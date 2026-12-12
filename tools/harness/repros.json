@@ -180549,7 +180549,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -180747,7 +180752,8 @@
           ],
           "everyS": 5,
           "maxS": 300,
-          "hollow": "the play-flow page-in checks never finished (no re-cloud baseline)"
+          "hollow": "the play-flow page-in checks never finished (no re-cloud baseline)",
+          "sameMaxS": 200
         },
         "note": "every started page-in check done: each passed check is the re-cloud baseline (same=1 needs it)"
       },
@@ -180776,7 +180782,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "re-cloud target A 0x6C1100337D1DB570: a vacant lot the play flow paged in (rc=0 random=0 census=equal in clouded-createdetect / clouded-integ-1205b logs), away from the first family's home; an answer that refuses names why (collect-all)"
       },
@@ -180810,7 +180823,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         },
         "note": "the on-demand page-in check done (recloud in ... census=equal line)"
       },
@@ -180839,7 +180853,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "re-cloud A again: unchanged since its baseline, so a born row (same=1) that the save keeps clouded"
       },
@@ -180868,7 +180889,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "re-cloud target B 0xF5900033F6B258B0 (second vacant lot; one born row at the save is enough)"
       },
@@ -180897,7 +180925,8 @@
           ],
           "everyS": 10,
           "maxS": 120,
-          "hollow": "no born lot took the harness spawn in 120 s (the last answer names each lot's skip reason)"
+          "hollow": "no born lot took the harness spawn in 120 s (the last answer names each lot's skip reason)",
+          "sameMaxS": 90
         },
         "note": "the docs/370 §17 script spawn onto a born row before the save: the reload keeps it (kept line)"
       },
@@ -191741,7 +191770,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -191956,7 +191990,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
       },
@@ -225425,7 +225466,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -225623,7 +225669,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -225754,7 +225807,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -225892,7 +225952,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -226090,7 +226155,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -226221,7 +226293,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -226358,7 +226437,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -226556,7 +226640,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -226687,7 +226778,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -226824,7 +226922,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -227022,7 +227125,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -227153,7 +227263,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -227290,7 +227407,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -227488,7 +227610,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -227619,7 +227748,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -228691,7 +228827,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -228889,7 +229030,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -229020,7 +229168,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -232930,7 +233085,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -233128,7 +233288,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -233259,7 +233426,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -234951,7 +235125,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -235079,7 +235258,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 75
         },
         "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
       },
@@ -235260,7 +235440,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -235437,7 +235624,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -235574,7 +235768,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -235702,7 +235901,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 75
         },
         "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
       },
@@ -235894,7 +236094,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -236060,7 +236267,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -236197,7 +236411,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -236353,7 +236572,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "home, live mode"
       },
@@ -236514,7 +236738,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -236682,7 +236913,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -236819,7 +237057,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -236903,7 +237146,12 @@
           ],
           "everyS": 15,
           "maxS": 1500,
-          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+          "hollow": "EA placed no time portal in 25 min (intro alarm)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "wait for EA's own portal intro (no harness placement)"
       },
@@ -236945,7 +237193,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "arrived, live mode"
       },
@@ -237008,7 +237261,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "home, live mode"
       },
@@ -237099,7 +237357,12 @@
           ],
           "everyS": 15,
           "maxS": 1500,
-          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+          "hollow": "EA placed no time portal in 25 min (intro alarm)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "wait for EA's own portal intro (no harness placement)"
       },
@@ -237141,7 +237404,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "arrived, live mode"
       },
@@ -237190,7 +237458,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -237400,7 +237675,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -253851,7 +254133,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -253934,7 +254221,8 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)"
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "sameMaxS": 75
         },
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
@@ -254199,7 +254487,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -254589,7 +254882,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "Baseline-Rivervue has no active household (EA laptop 12-09: active household 0, so household deferred 0 of N could never pass): Edit Town's Change Active Household to the largest playable household; the save below carries it, so every later load has a household"
       },
@@ -254928,7 +255226,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -255126,7 +255429,8 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "hollow": "no unseen standing NPC (teen or older, not household) to teleport: the REFUSED answer counts why (busy / seen / player / young)"
+          "hollow": "no unseen standing NPC (teen or older, not household) to teleport: the REFUSED answer counts why (busy / seen / player / young)",
+          "sameMaxS": 90
         },
         "note": "precondition (bp-tpgate-refuse 1208: REFUSED no unseen npc 3 s after Play): poll until an NPC stands unseen; changes nothing"
       },
@@ -255196,7 +255500,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "a clouded lot mid sliced page-in: held until Loaded, then placed"
       },
@@ -255225,7 +255536,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "a lot mid page-out (recloud-npc drop): held until Clouded, then refused (far off)"
       },
@@ -255337,7 +255655,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -255631,7 +255954,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "mid page-out: held until Clouded, then the clouded rule (far take)"
       },
@@ -262002,7 +262332,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -262452,7 +262787,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         }
       },
       {
@@ -262565,7 +262907,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -262872,7 +263219,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         }
       },
       {
@@ -268948,7 +269302,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -269170,7 +269529,14 @@
             "matches": "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household",
             "why": "no docked houseboat unit with an NPC household that the played household does not reach (RcUnitPick)"
           },
-          "hollow": "no docked NPC houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)"
+          "hollow": "no docked NPC houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 145
+          }
         },
         "note": "docs/370 §78.2: a docked unit whose houseboat lot has an NPC household (its Sims de-instantiated or walked off first, desim in flight retried): houseboat lot out, then port lot (hull + gangway), unit word on both page rows; household / unknown scope refuse"
       },
@@ -269214,7 +269580,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         }
       },
       {
@@ -269257,7 +269624,14 @@
             "matches": "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household",
             "why": "no docked houseboat unit with an NPC household that the played household does not reach (RcUnitPick)"
           },
-          "hollow": "second unit re-cloud did not happen in 150 s"
+          "hollow": "second unit re-cloud did not happen in 150 s",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 145
+          }
         },
         "note": "out again, so the save pages the unit in (save page-in)"
       },
@@ -269393,7 +269767,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -269627,7 +270006,14 @@
             "maxS": 150
           },
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
         },
         "note": "cycle 1/3: re-cloud of the first community venue (no rabbit hole) RecloudDecide accepts, festival lots skipped (sliced drop), answered after the last slice. Was Central Park 0x7D6F001A00D62480: on new-game Sunday 08:00 its Seasons festival is due (special due kind=festival), so roles / festival window / the household walk reaching the lot refuse it for good (frozen-pageout-sv-1210, 180 s of refusals)"
       },
@@ -269668,7 +270054,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         }
       },
       {
@@ -270973,7 +271360,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -271207,7 +271599,14 @@
             "maxS": 150
           },
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
         },
         "note": "arm 1: move in F cancels the freeze, the lot stays live (a drop that already started flushes: the log tells the phase)"
       },
@@ -271240,7 +271639,14 @@
             "maxS": 150
           },
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
         },
         "note": "arm 2: move before the first drop slice: the drop finishes now, the lot pages in, the move lands on the live lot"
       },
@@ -271281,7 +271687,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         }
       },
       {
@@ -271313,7 +271720,14 @@
             "maxS": 150
           },
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
         },
         "note": "arm 3: destroy in F cancels the freeze"
       },
@@ -271346,7 +271760,14 @@
             "maxS": 150
           },
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
         },
         "note": "arm 4: destroy before the first drop slice: vanilla destroy + tombstone, end check forgives it"
       },
@@ -271387,7 +271808,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         }
       }
     ]
@@ -277319,7 +277741,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -277659,7 +278086,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         }
       },
       {
@@ -277778,7 +278212,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -278041,7 +278480,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         }
       },
       {
@@ -278160,7 +278606,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -278243,7 +278694,8 @@
           ],
           "everyS": 3,
           "maxS": 90,
-          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle"
+          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle",
+          "sameMaxS": 75
         },
         "note": "first visit: no born lots; 12-10 (1208v bp-saveload FAIL): marks 0 read 1 s after Play, so polled until the mark list exists (fails fast after 90 s)",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
@@ -281906,7 +282358,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -282232,7 +282689,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -290248,7 +290712,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -290483,7 +290952,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -292211,7 +292687,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -292394,7 +292875,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -292582,7 +293068,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -292664,7 +293157,8 @@
           ],
           "everyS": 10,
           "maxS": 300,
-          "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)"
+          "hollow": "no born lot took the harness spawn in 300 s (the last answer names each lot's skip reason)",
+          "sameMaxS": 90
         },
         "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
       },
@@ -292741,7 +293235,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 1200
+          "maxS": 1200,
+          "sameMaxS": 660
         }
       },
       {
@@ -293355,7 +293850,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -293445,7 +293945,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 300
         },
         "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
       },
@@ -293572,7 +294073,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -293662,7 +294168,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 300
         },
         "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
       },
@@ -293789,7 +294296,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -293879,7 +294391,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 300
         },
         "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
       },
@@ -294410,7 +294923,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -294737,7 +295255,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -294865,7 +295388,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 75
         },
         "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
       },
@@ -300147,7 +300671,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -300314,7 +300843,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 1200
+          "maxS": 1200,
+          "sameMaxS": 660
         }
       },
       {
@@ -300365,7 +300895,12 @@
           ],
           "everyS": 10,
           "maxS": 400,
-          "hollow": "the household Sim was not inside a rabbit hole within 400 s (the job may have been refused or the shift not started)"
+          "hollow": "the household Sim was not inside a rabbit hole within 400 s (the job may have been refused or the shift not started)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "a household Sim at work: the re-cloud of its lot is refused (kept whole, counter 9237); a begun answer here is a household violation"
       },
@@ -300405,7 +300940,12 @@
           ],
           "everyS": 15,
           "maxS": 900,
-          "hollow": "no rabbit-hole lot with hidden NPC workers re-clouded in 900 s (the answer names none inside or the refusal)"
+          "hollow": "no rabbit-hole lot with hidden NPC workers re-clouded in 900 s (the answer names none inside or the refusal)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "docs/1003: the loaded rabbit-hole lot with the most NPC workers inside: partial re-cloud (rabbit hole + door jigs stay live, NPCs stay inside, the rest pages out)"
       },
@@ -300434,7 +300974,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the page-out finished (slices): log lines recloud rh-keep and recloud out"
       },
@@ -300515,7 +301062,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         }
       },
       {
@@ -300553,7 +301101,8 @@
           ],
           "everyS": 20,
           "maxS": 900,
-          "hollow": "rhwork sampling did not reach 25 samples"
+          "hollow": "rhwork sampling did not reach 25 samples",
+          "sameMaxS": 120
         },
         "mustMatch": "^recloud: rhwork samples [0-9]+ inside-sum [0-9]+ distinct [0-9]+$",
         "note": "workers and students still come and go: one sample per 20 s of the NPCs inside rabbit holes; compare inside-sum and distinct with the off arm (same repro, RabbitHoleCloud=0)"
@@ -300592,7 +301141,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -300855,7 +301409,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         }
       },
       {
@@ -301078,7 +301639,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         }
       },
       {
@@ -301235,7 +301803,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -301347,7 +301920,12 @@
           ],
           "everyS": 10,
           "maxS": 1500,
-          "hollow": "no NPC-owned houseboat was re-clouded with its hull kept in 1500 s (the h0 line names no hull with deckout=1)"
+          "hollow": "no NPC-owned houseboat was re-clouded with its hull kept in 1500 s (the h0 line names no hull with deckout=1)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "live feed: a docked NPC-owned unit goes out, hull and gangway stay live (docs/394 §15)"
       },
@@ -301386,7 +301964,12 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "hollow": "no trip started in 180 s (sail REFUSED or the trip gate refused every hull)"
+          "hollow": "no trip started in 180 s (sail REFUSED or the trip gate refused every hull)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "the stand-in roll forced: one trip through the same gate as the NPC alarm"
       },
@@ -301414,7 +301997,12 @@
           ],
           "everyS": 2,
           "maxS": 600,
-          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s"
+          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "waitS": 4,
         "note": "H0: under way, 10 m or more, deck clouded, imposter linked (bits 1 4 8 32); the native line of the same poll must show it within 1.0 m (queue rules)"
@@ -301499,7 +302087,12 @@
           ],
           "everyS": 5,
           "maxS": 1500,
-          "failOn": "failed=[1-9]"
+          "failOn": "failed=[1-9]",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "the boat docks (a failed route snaps home and counts failed)"
       },
@@ -301569,7 +302162,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         },
         "note": "page-in check done"
       },
@@ -301689,7 +302283,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -301801,7 +302400,12 @@
           ],
           "everyS": 10,
           "maxS": 1500,
-          "hollow": "no NPC-owned houseboat was re-clouded with its hull kept in 1500 s (the h0 line names no hull with deckout=1)"
+          "hollow": "no NPC-owned houseboat was re-clouded with its hull kept in 1500 s (the h0 line names no hull with deckout=1)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "live feed: a docked NPC-owned unit goes out, hull and gangway stay live (docs/394 §15)"
       },
@@ -301840,7 +302444,12 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "hollow": "no trip started in 180 s (sail REFUSED or the trip gate refused every hull)"
+          "hollow": "no trip started in 180 s (sail REFUSED or the trip gate refused every hull)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "the stand-in roll forced: one trip through the same gate as the NPC alarm"
       },
@@ -301868,7 +302477,12 @@
           ],
           "everyS": 2,
           "maxS": 600,
-          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s"
+          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "waitS": 4,
         "note": "H0: under way, 10 m or more, deck clouded, imposter linked (bits 1 4 8 32); the native line of the same poll must show it within 1.0 m (queue rules)"
@@ -302182,7 +302796,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -302283,7 +302902,12 @@
             }
           ],
           "everyS": 10,
-          "maxS": 1500
+          "maxS": 1500,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "hollow": "the live feed took no docked NPC houseboat unit in 1500 s (feed log lines say why: none docked, camera near, job busy)"
       },
@@ -302332,7 +302956,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 300
         },
         "note": "1211 FAIL (recloud: REFUSED busy with recloud:0x08F300536B484CF0): the born second pass feeds its 43 lots one re-cloud op after the other in the same tick, so recloud-unit-npc finds the slot busy until the feed is done"
       },
@@ -302366,7 +302991,14 @@
             "matches": "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household",
             "why": "no docked houseboat unit with an NPC household that the played household does not reach (RcUnitPick)"
           },
-          "hollow": "no docked NPC houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)"
+          "hollow": "no docked NPC houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 145
+          }
         },
         "note": "docs/370 §78.2: a docked unit whose houseboat lot has an NPC household (its Sims de-instantiated or walked off first, desim in flight retried): houseboat lot out, then port lot (hull + gangway), unit word on both page rows; household / unknown scope refuse"
       },
@@ -302410,7 +303042,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         }
       },
       {
@@ -302454,7 +303087,14 @@
             "matches": "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household",
             "why": "no docked houseboat unit with an NPC household that the played household does not reach (RcUnitPick)"
           },
-          "hollow": "second unit re-cloud did not happen in 150 s"
+          "hollow": "second unit re-cloud did not happen in 150 s",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 145
+          }
         },
         "note": "out again, so the save pages the unit in (save page-in)"
       },
@@ -310335,7 +310975,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -310573,7 +311218,12 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         }
       },
       {
@@ -310700,7 +311350,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -310938,7 +311593,12 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         }
       },
       {
@@ -311031,7 +311691,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -311286,7 +311951,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -311369,7 +312039,8 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)"
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "sameMaxS": 75
         },
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
@@ -311733,7 +312404,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 3300
+          "maxS": 3300,
+          "sameMaxS": 180
         },
         "note": "2 sim days from this step (until.delta: relative to the first answer)"
       }
@@ -311809,7 +312481,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 3300
+          "maxS": 3300,
+          "sameMaxS": 180
         },
         "note": "2 sim days from this step (until.delta: relative to the first answer)"
       }
@@ -312485,7 +313158,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -312593,7 +313271,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -312683,7 +313366,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -312926,7 +313614,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -312987,7 +313682,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
         "soft": "ok"
@@ -313037,7 +313739,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
         "soft": "ok"
@@ -313158,7 +313867,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 100
+          }
         }
       },
       {
@@ -313319,7 +314033,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -313562,7 +314281,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -313623,7 +314349,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
         "soft": "ok"
@@ -313673,7 +314406,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
         "soft": "ok"
@@ -313825,7 +314565,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -314059,7 +314804,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       }
@@ -314114,7 +314863,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -314238,7 +314992,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -314470,7 +315229,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -314500,7 +315263,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -314578,7 +315345,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       }
@@ -314648,7 +315419,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -314834,7 +315610,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -315075,7 +315856,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -315186,7 +315971,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       }
@@ -315299,7 +316088,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -315540,7 +316334,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -315570,7 +316368,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -315681,7 +316483,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -315744,7 +316550,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       }
@@ -315798,7 +316608,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -315985,7 +316800,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -316110,7 +316930,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -316219,7 +317044,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -316429,7 +317259,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -316670,7 +317505,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -316700,7 +317539,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -316811,7 +317654,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -316884,7 +317731,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       }
@@ -316980,7 +317831,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -317221,7 +318077,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -317341,7 +318201,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       }
@@ -317404,7 +318268,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -317632,7 +318501,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -317704,7 +318577,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -317885,7 +318763,11 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 120
+          }
         },
         "note": "no save and no dialog left open"
       },
@@ -317962,7 +318844,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -318408,7 +319295,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -318682,7 +319574,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -318828,7 +319725,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -319274,7 +320176,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -319669,7 +320576,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -320465,7 +321377,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -320911,7 +321828,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -320981,7 +321903,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },

@@ -1,5 +1,7 @@
 {
   "note": "1208x3 all-worlds sweep, Steam half (world split with Lenovo 12-11): one full clouded sweep per world (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208x3, ALL clouding switches ON. Order SV, BP, TB, RV, IP, AP, OL, China, France, SS, SU. Jobs independent (stopQueueOnFail false, no hold after a FAIL). Per-lot rewind isolation (sweepRewind) on every job. EA covers the other 12 worlds' full sweeps; Steam smokes them in clouded-smoke-ea-half-1208x3.",
+  "rewindGroupBySave": true,
+  "independentJobs": true,
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {

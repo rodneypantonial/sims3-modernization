@@ -1,6 +1,7 @@
 {
  "note": "Clouded lot query exports under Apex lot streaming (docs/1008), CORRECTNESS ONLY (BP 10 min, collect-all after the smoke). PREREQUISITE: an Apex build that contains the lot_clouded_skip layer (PR loinyx/Sims3-ApexRadiance#215, branch feat/lot-streaming-skip-clouded) installed as Apex latest; without it the [LotCloudedSkip] On line is missing and every job FAILs. Bin state apex, every clouding switch on, repro lotstream-pan on Baseline-BP, Apex LotDetailRange 300 + LotVisibilityOverride on in every arm (layer on). Arms: alone = [Clouded] PageInRequests=0 (skip layer only), with = PageInRequests=1 (skipped lots inside the detail distance ask for a page-in). Read: lot query exports read-back + PageInRequests value, [LotCloudedSkip] On, ring lod=300 ring=456, scriptErrorsMax 0, no clouded fault / roundtrip diff, household untouched. Needs no quiet machine. HOLD: tests paused until the harness speed fixes land.",
  "gateBranch": "feature/clouded-query-export-1212",
+ "rewindGroupBySave": true,
  "stopQueueOnFail": true,
  "jobs": [
   {

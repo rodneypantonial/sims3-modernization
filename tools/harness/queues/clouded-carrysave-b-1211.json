@@ -3,6 +3,8 @@
   "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1212, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1212); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (b) mod-off load: job 1 carry-saves CloudedCS-b1, job 2 loads it with cloudedcarrysave off and CarrySave=0. 2026-12-11: save-complete skips carried lots (docs/1005 section 1); a carried lot that pages in during a save fails the job.",
   "gateBranch": "bugfix/carry-layout-1212",
   "rewind": "off",
+  "rewindReason": "no job can rewind (every job loads a save in-session); off keeps the chain in Bin state apex, as before",
+  "rewindGroupBySave": true,
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {

@@ -21,7 +21,7 @@ import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, ste
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.ts';
-import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, sameStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { classifyRefusal, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch, stageSave } from './scratch-files.ts';
 import { npcLedger } from './npc-ledger.ts';
 import { saveHashStep } from './save-hash.ts';
@@ -100,10 +100,10 @@ function sweepDeps(a: any): Partial<SweepDeps> {
         if (mm) return mm;
         if (s.waitS) await sleep(s.waitS * 1000);
         if (!s.until) continue;
-        const u = s.until, t0 = Date.now(), get = (o: any, p: string) => p ? p.split('.').reduce((x, k) => x?.[k], o) : o;
+        const u = s.until, t0 = Date.now(), base: Record<string, number> = {}, get = (o: any, p: string) => p ? p.split('.').reduce((x, k) => x?.[k], o) : o;
         for (;;) {
           const x = await ag(u.cmd, u.args ?? {});
-          if (x?.ok && u.all.every((c: any) => condMet(c, get(x.result, c.path)))) break;
+          if (x?.ok && untilAll(u.all, base, p => get(x.result, p))) break;
           if (Date.now() - t0 > (u.maxS ?? 300) * 1000) return `${s.cmd} until not met in ${u.maxS ?? 300} s`;
           await sleep((u.everyS ?? 5) * 1000);
         }
@@ -253,10 +253,13 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   if (s.until) {
     const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
     const base: Record<string, number> = {}; // cond.delta: atLeast counts from the first answer (sim minutes since this step, world-liveness)
-    const ok = (res: any) => res?.ok && u.all.every((c: any) => condMet(c.delta ? { ...c, atLeast: c.atLeast + (base[c.path] ??= get(res.result, c.path)) } : c, get(res.result, c.path)));
+    const ok = (res: any) => res?.ok && untilAll(u.all, base, p => get(res.result, p));
     let last: any = null, met = true;
     const seenMenu: { since?: number } = {}, seenModal: { title?: string; since?: number } = {}, seenSame: { v?: string; since?: number } = {};
     let unknownLogged = false;
+    const pr = u.progress, seenPr: { v?: string; since?: number } = {}, signal = pr ? progressSignal(pr, { ag, log: join(BIN, 'ts3native.log'), saves: join(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), 'Saves') }) : null;
+    const prBad = pr ? progressBad(pr, u.maxS ?? 300) : '';
+    if (prBad) await fail(`${stamp()} FAIL: harness: step ${stepNo}: ${prBad}`);
     const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
       // "naOn": {"matches","why"}: an answer matching it means the precondition does not exist in this world (e.g. no eligible houseboat unit): "N/A: not triggered: <why>: <answer>", cleanup, exit 1 (queue.ts: N/A row, never a FAIL or a hollow PASS)
@@ -277,6 +280,10 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
       // a dialog that stays up fails the wait in ~60 s with its title, not after maxS (c13 sv-smoke: World.OnWorldLoadFailed, 900 s)
       const stuck = s.cmd === 'load_world' || s.cmd === 'load_save' || u.modalMaxS ? modalStuck(seenModal, last?.result, Date.now(), u.modalMaxS ?? MODAL_MAX_S) || (s.cmd === 'load_save' ? menuDrop(seenMenu, last, Date.now()) : '') : '';
       if (stuck && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: ${stuck}`)) { met = false; break; }
+      // "progress": neither the polled values nor the signal moved for progress.maxS (repro-loop.ts progressStuck)
+      const still = pr ? progressStuck(seenPr, { ok: last?.ok, value: u.all.map((x: any) => get(last?.result, x.path)) }, await signal!(), Date.now(), pr) : '';
+      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${s.cmd} until ${JSON.stringify(u.all)}: ${still}`)) { met = false; break; }
+      if (!last?.ok) seenSame.since = undefined; // a silent game (load, blocked sim thread) is stallGuard's, as for progress
       // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §210), not after maxS
       const same = u.sameMaxS && last?.ok ? sameStuck(seenSame, get(last.result, u.all[0]?.path ?? ''), Date.now(), u.sameMaxS) : '';
       if (same && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until ${JSON.stringify(u.all)}: ${same}`)) { met = false; break; }

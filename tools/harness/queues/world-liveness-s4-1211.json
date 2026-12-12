@@ -1,5 +1,7 @@
 {
   "note": "DO NOT ARM (until world-liveness-abba-1211 PASSes). docs/1002 sec. 4 follow-up: ON stack with S4 unloaddesimfarblock ON vs OFF, ABBA ON/OFF/OFF/ON, same repro and gate. VERDICT: `node tools/harness/liveness-ratio.ts --dir <dir>` where -on- jobs are S4 on, -off- jobs are S4 off; PASS (every gated ratio >= 0.9) lets S4 ship ON. Pin: ts3fixes.package.liveness-g-1212 (2026-12-11). unloaddesimfarblock is NOT in this tree: it needs the far-sim-takeover lane build; repin fixesPackage to that (or a merged) build before arming, else the fixesOn read-back fails.",
+  "rewind": "off",
+  "rewindReason": "repeats must be independent samples: all four jobs share one start key, so rewind auto would start jobs 2-4 from job 1's snapshot",
   "stopQueueOnFail": false,
   "gateBranch": "feature/world-liveness-g-1211",
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
