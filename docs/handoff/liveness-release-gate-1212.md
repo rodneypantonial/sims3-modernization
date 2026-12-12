@@ -215,6 +215,6 @@ livetour: place=venue-a-park kind=venue samples=9 ok=8 bad=household:1 hours=12:
 - Street hours: the selected Sim stands in the park beside the crossing, so "the household is there" holds and the next place needs no trip.
 
 ### Still to do, in this order
-(Points 1 and 2 are written for Bridgeport, see "Census line"; compile and self-check are open.)
+(Points 1 and 2 are written, repros `world-liveness-visible-bp` and `world-liveness-visible-sv`, see "Census line"; open: compile ts3agent, `live-tour.ts --self-check`, mutant markers.)
 1. `live_census` + `live_tour`, then compile (only when the gate of 1212c is closed: at 20:34 local time the hold was set and no job ran). 2. Repros. 3. `liveness-ratio.ts` (today: livecensus lines, OFF 0 passes), self-check, mutant markers.
 4. Queue and a 10-minute smoke (one job with, one without our mod; each: one venue hour and one street hour, sum of `venue` and `street` above 0). 5. `--expect` for a vanilla job: verdict.ts on bugfix/triage-states-1212 was not read, so the needed change is still only the rule named above.
