@@ -137,6 +137,8 @@ export const TIMING_CMD = 'node tools/selftest-all.ts --timing';
 export const needsFullTiming = (branch: string) => /^(master|main|HEAD|release\/.+|(fold|merge)([-/].*)?)$/.test(branch);
 // true = this run skips TIMING: --timing forces them, --defer-timing skips them, else a lane branch skips them
 export const deferTiming = (branch: string, o: { timing?: boolean; defer?: boolean }) => !o.timing && (!!o.defer || !needsFullTiming(branch));
+// a run of a subset (--only, --changed, --ci skips local-only checks, or fewer scripts selected than exist) is partial: gate-check refuses its stamp
+export const isPartial = (o: { only?: string[]; changed?: boolean; ci?: boolean }, selected: number, total: number) => !!o.only?.length || !!o.changed || !!o.ci || selected < total;
 // the problem a stamp has for a gate that needs the full set ('' = none)
 export const timingDeferredProblem = (s: { timing?: string; deferred?: string[] } | undefined) =>
   s?.timing === 'deferred' ? `selftest stamp has TIMING deferred (${s.deferred?.length ?? '?'} checks): run ${TIMING_CMD} on this tree first` : '';
@@ -363,6 +365,7 @@ function selfCheck() {
     for (const b of ['bugfix/selftest-timing-reclass-1212', 'feature/x-1212', 'masterx', 'folder/x', 'my-release/x']) ok(!needsFullTiming(b) && deferTiming(b, {}), `lane branch ${b}`);
     ok(deferTiming('master', { defer: true }) && !deferTiming('feature/x', { timing: true }) && !deferTiming('feature/x', { timing: true, defer: true }), 'defer flags');
     ok(timingDeferredProblem({ timing: 'deferred', deferred: ['a', 'b'] }).includes('(2 checks)') && timingDeferredProblem({ timing: 'deferred' }).includes(TIMING_CMD), 'deferred stamp named');
+    ok(isPartial({ changed: true }, 5, 5) && isPartial({ only: ['a'] }, 5, 5) && isPartial({ ci: true }, 5, 5) && isPartial({}, 4, 5) && !isPartial({}, 5, 5) && !isPartial({ only: [] }, 5, 5), 'partial: only / changed / ci / fewer selected');
     ok(timingDeferredProblem({ timing: 'run' }) === '' && timingDeferredProblem({}) === '' && timingDeferredProblem(undefined) === '', 'full / old / no stamp: no deferral problem');
     // PURE static scan names .cs only (a named .ts runs under the runtime trap); the SLOW (deep) scan still names .ts
     mkdirSync(join(tmp2, 'tools'), { recursive: true });

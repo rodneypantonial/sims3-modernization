@@ -76,3 +76,6 @@ The merge of the fold-tests and TIMING-reclass branches had recorded the mutatio
 - Real survivors found and closed with checks: solo retry once-only (the old assert used a job with no soloRepro), lone group member dropped (new `lone.json` dry run in the wiring selftest: "0 groups"), `retryWhy` text (assert in the self-check).
 - `selftest-all.ts` (`--self-check`): 8 mutants, 8 killed (priority off / inverted, trap env without NODE_OPTIONS, clock file not read, deferral off, nested `--timing` dropped, lock timeout unit, `-TRAP` SLOW not trapped). The last survived: `trapped` is now `isTrapped()` with its own assert.
 - `queue-wiring-selftest.ts`: 4 killed (reload guard delete, guard cut 0, lone-member drop, JOB_KEYS).
+
+## Partial stamps (2026-12-12, bugfix/gate-changed-partial-1212)
+`--changed` was not counted partial, so a few-check run passed the gate [verified: master merge on a 62 PASS / 24 deferred stamp]. `isPartial` (selftest-lock.ts) marks `--only`, `--changed`, `--ci` and any run selecting fewer scripts than exist; gate-check refuses partial stamps and (fullTiming branches) deferred TIMING. Static review: no behaviour switch, tooling only. Pre-mortem: a lane branch named outside needsFullTiming still accepts deferred TIMING by design; a merge gate must run with --full-timing or a master/fold/merge branch name.

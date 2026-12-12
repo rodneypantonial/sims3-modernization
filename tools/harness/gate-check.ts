@@ -238,6 +238,7 @@ async function selfCheck() {
   // 1 selftest
   ok(checkSelftest(mk()).status === 'FAIL', 'no stamp fails');
   ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 1 }) })).status === 'FAIL', 'fail stamp fails');
+  ok(checkSelftest(mk({ stamp: () => ({ pass: 80, fail: 0, partial: true, timing: 'run' }) })).status === 'FAIL', 'partial stamp (--changed / --only) refused');
   // TIMING deferred: a lane gate accepts it (and says so), a fold / merge / release gate (fullTiming) refuses it with the command to run
   const dst = () => ({ pass: 80, fail: 0, timing: 'deferred', deferred: ['tools/t.ts'] }), lane = checkSelftest(mk({ stamp: dst }));
   ok(lane.status === 'PASS' && /TIMING deferred \(1 checks, lane stamp: accepted\)/.test(lane.detail[0]), `lane accepts deferred: ${lane.detail}`);
