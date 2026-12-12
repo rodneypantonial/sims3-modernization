@@ -114,3 +114,4 @@ Targeted selftests all green; proven-fixes, fix-repro-check, swap-stack-audit, t
 - CHANGELOG / PLAYERS bullet drafts: docs/handoff/v035-import-b-changelog-draft.md (not merged into CHANGELOG.md / docs/PLAYERS.md: lane A edits the same sections).
 - Mutants: lane B's changed *Core.cs files carry no `// mutant:` marker lines (their mutants are hand mutants inside tools/selftest/*/run.ts, run by selftest-all); only tools/selftest-all.ts has markers.
 - #1021 still held until lane A merges.
+- FINAL (2026-12-12): selftest-all 498 PASS, 0 FAIL, 0 TIMEOUT (49 TIMING deferred, 5 SKIP). run-mutants.ts tools/selftest-all.ts: 14 killed, 0 survived; file restored, tree clean. Also fixed: repros.json sweep-* block kept last. Not run: ts3fixes rebuild after the default flips (lane has no heavy compiling while a game job runs); build-fixes TUNING_XML and Instantiator defaults match (selftests).
