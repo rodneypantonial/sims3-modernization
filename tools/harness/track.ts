@@ -562,6 +562,14 @@ if (import.meta.main) {
         await Promise.race([gone, sleep(20000)]);
         assert.equal(existsSync(tf) && readFileSync(tf, 'utf8').trim(), 'restored', 'EXIT trap ran to its end under two TERMs');
         try { execFileSync('taskkill', ['/T', '/F', '/PID', String(b.pid)], { windowsHide: true, stdio: 'ignore' }); } catch { /* gone */ }
+        // the scheduled task's PATH (Windows only, no Git usr/bin): realTerm must find kill by its absolute path (mutant: kill from PATH)
+        const b2 = spawn(msys('bash'), ['-c', 'sleep 60; true'], { windowsHide: true, stdio: 'ignore', env: msysEnv() });
+        const gone2 = new Promise(r => b2.on('exit', r)), savedPath = Object.fromEntries(['PATH', 'Path'].map(k => [k, process.env[k]]));
+        await sleep(500);
+        try { process.env.PATH = process.env.Path = 'C:\\Windows\\System32'; assert.ok(realTerm(b2.pid!), 'TERM sent under a Windows-only PATH'); } finally { for (const [k, v] of Object.entries(savedPath)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
+        await Promise.race([gone2, sleep(20000)]);
+        assert.ok(b2.exitCode !== null || b2.signalCode !== null, 'bash ended after the TERM from a Windows-only PATH');
+        try { execFileSync('taskkill', ['/T', '/F', '/PID', String(b2.pid)], { windowsHide: true, stdio: 'ignore' }); } catch { /* gone */ }
       }
       // the real start path: echo, tee and node lines of the chain all land in the .out (2026-11-16: echo and tee lines were lost)
       const sh = join(d, 'chain-echo.sh'), chOut = join(d, 'chain-echo.out');

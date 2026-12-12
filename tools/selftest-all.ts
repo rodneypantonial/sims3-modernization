@@ -588,17 +588,21 @@ async function selfCheck() {
     ok(nc.code === 1 && /UNCLASSIFIED tools\/registry\.ts +suggest \w+/.test(nc.out) && !/PASS +tools\/registry/.test(nc.out) && !/NO SUMMARY/.test(nc.out), `unclassified: FAIL at once (exit ${nc.code}): ${nc.out.slice(-300)}`);
     // --failed: reruns the failed names of this worktree's newest stamp (proctree is not in the core set), says so, stays partial; without a stamp it does not
     const wtName = ROOT.replaceAll('\\', '/').split('/').pop()!;
-    const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', 'tools/proctree.ts', '--only', 'tools/registry.ts', '--failed', '--timing', '--no-lock'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
+    // the failed name must not be picked by --changed on its own, or the mutant that drops failed names survives (12-12)
+    const chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'master'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } };
+    const fx = ['tools/proctree.ts', 'tools/registry.ts', 'tools/addr-codemod.ts', 'tools/alloc-owner-tags.ts'].find(f => !chg(f)) ?? 'tools/proctree.ts';
+    const fxRe = new RegExp('PASS +' + fx.replace(/[./]/g, '\\$&'));
+    const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', fx, '--only', 'tools/registry.ts', '--failed', '--timing', '--no-lock'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
     mkdirSync(join(lk, 'fa'), { recursive: true });
-    writeFileSync(join(lk, 'fa', 'a'.repeat(40) + '.json'), JSON.stringify({ worktree: wtName, failed: ['FAIL tools/proctree.ts'], at: '2026-12-12T00:00:00Z', mode: 'full' }));
+    writeFileSync(join(lk, 'fa', 'a'.repeat(40) + '.json'), JSON.stringify({ worktree: wtName, failed: [`FAIL ${fx}`], at: '2026-12-12T00:00:00Z', mode: 'full' }));
     const f1 = fr('fa'), f0 = fr('fb');
-    ok(f1.status === 0 && /^--failed: 1 failed in the last stamp.*tools\/proctree\.ts/m.test(f1.stdout) && /PASS +tools\/proctree\.ts/.test(f1.stdout), `--failed reruns the failed check (exit ${f1.status}): ${f1.stdout.slice(-400)}`);
+    ok(f1.status === 0 && /^--failed: 1 failed in the last stamp/m.test(f1.stdout) && f1.stdout.includes(fx) && fxRe.test(f1.stdout), `--failed reruns the failed check (exit ${f1.status}): ${f1.stdout.slice(-400)}`);
     const pe: NodeJS.ProcessEnv = { Path: 'C:\\Windows' }; addGitUsr(pe, true); addGitUsr(pe, true);
     ok(pe.Path === `C:\\Windows;${GIT_USR}`, `checks get Git usr/bin on a Windows-only PATH, once: ${pe.Path}`);
     // proctree runs without a stamp only when --changed picks it on its own: proctree.ts names reap-watchers.ts, so a branch that
     // changes reap-watchers.ts selects it (2026-12-12 FAIL on pipeline-guards; not a stale master ref)
-    const byChange = (() => { try { return selectChanged(['tools/proctree.ts'], changedFiles(ROOT, 'master'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } })();
-    ok(f0.status === 0 && /no earlier stamp/.test(f0.stdout) && /PASS +tools\/proctree\.ts/.test(f0.stdout) === byChange, `--failed without a stamp runs --changed only (picked by --changed: ${byChange}; exit ${f0.status}): ${f0.stdout.slice(-300)}`);
+    const byChange = chg(fx);
+    ok(f0.status === 0 && /no earlier stamp/.test(f0.stdout) && fxRe.test(f0.stdout) === byChange, `--failed without a stamp runs --changed only (picked by --changed: ${byChange}; exit ${f0.status}): ${f0.stdout.slice(-300)}`);
     const st1 = JSON.parse(readFileSync(join(lk, 'fa', readdirSync(join(lk, 'fa')).filter(n => n !== 'a'.repeat(40) + '.json' && /^[0-9a-f]{40}\.json$/.test(n))[0] ?? 'x'), 'utf8'));
     ok(st1.mode === 'changed', `--failed stamp is partial (mode changed): ${st1.mode}`);
     const cx = spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--carry', '--only', 'tools/registry.ts'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk }, encoding: 'utf8', windowsHide: true });
