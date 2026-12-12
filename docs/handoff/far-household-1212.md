@@ -55,6 +55,10 @@ f300e40bf). No game run, no native change. Markers: **[V]** read in our source, 
 ## Left
 - Nothing of F4, F5, F7, F9. Open: no game run of any of the four; F10 (repro for the household switch) is not written; the
   `"find"` harness check covers the far source only.
+- `farcareer` pin "go-live post-hook after EA Instantiate" also failed since F5 (two more lines in `PosHook`): its window is 600
+  characters now.
+- Other `selftest-all` FAILs on this branch whose inputs the branch does not touch (not looked into): `tools/hook-sites.ts --check`,
+  `cloudedsliced` (CbPageIn `SpiCancel` pin), `swap-stack-audit`, `builds.ts`, `interaction-sweep-report` self-checks.
 - `node tools/selftest-all.ts` stops on this base with "UNCLASSIFIED tools/selftest/burnttilefloor/run.ts" (older than this branch,
   not changed here: the line `tools/selftest/burnttilefloor/run.ts PURE` is missing in tools/selftest-pure.txt).
 
