@@ -17,8 +17,9 @@ import { promisify } from 'node:util';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const smoke = join(here, 'queues', 'fold-smoke-1211.json');
+// --no-preflight: the builds a queue pins (game-copy/) exist only on a test machine; this checks the wiring, not the pins
 const dry = async (file: string): Promise<string[]> => {
-  const { stdout } = await promisify(execFile)(process.execPath, [join(here, 'queue.ts'), file, '--dry-run'], { maxBuffer: 64 << 20, timeout: 200000, env: { ...process.env, TS3_AUDIT_EXIT: '0' } });
+  const { stdout } = await promisify(execFile)(process.execPath, [join(here, 'queue.ts'), file, '--dry-run', '--no-preflight'], { maxBuffer: 64 << 20, timeout: 200000, env: { ...process.env, TS3_AUDIT_EXIT: '0' } });
   return stdout.split('\n').filter(l => /rewind: not grouped|rewind auto: /.test(l));
 };
 if (process.argv[2] !== '--self-check') { console.error('usage: node tools/harness/queue-wiring-selftest.ts --self-check'); process.exit(2); }
@@ -44,7 +45,7 @@ try {
   assert.ok((await dry(lone)).some(l => /rewind auto: 0 of 3 jobs start from a rewind \(0 groups\)/.test(l)), 'mutation: a group left with a single member is dropped');
   // the dry-run's audit exit (queue.ts, test-audit.ts at write): a queue without "rewind" is a violation (after the rule promotion date) = exit 2, unless TS3_AUDIT_EXIT=0
   const bad = join(dir, 'bad-pin.json'); { const { rewind: _r, ...noRewind } = q; writeFileSync(bad, JSON.stringify(noRewind)); }
-  const exitOf = (env: Record<string, string | undefined>) => promisify(execFile)(process.execPath, [join(here, 'queue.ts'), bad, '--dry-run'], { maxBuffer: 64 << 20, timeout: 200000, env: { ...process.env, TS3_AUDIT_NOW_MS: String(Date.parse('2027-01-01')), ...env } }).then(() => 0, (e: any) => e.code as number);
+  const exitOf = (env: Record<string, string | undefined>) => promisify(execFile)(process.execPath, [join(here, 'queue.ts'), bad, '--dry-run', '--no-preflight'], { maxBuffer: 64 << 20, timeout: 200000, env: { ...process.env, TS3_AUDIT_NOW_MS: String(Date.parse('2027-01-01')), ...env } }).then(() => 0, (e: any) => e.code as number);
   assert.equal(await exitOf({ TS3_AUDIT_EXIT: undefined }), 2, 'mutation: an audit violation fails the dry-run');
   assert.equal(await exitOf({ TS3_AUDIT_EXIT: '0' }), 0, 'mutation: TS3_AUDIT_EXIT=0 keeps the dry-run exit 0');
   assert.deepEqual(dropped.filter(l => l.includes('not grouped')).map(l => l.split(':')[0].replace(/^[\d:]+ /, '')).sort(), [...finals].sort(), 'mutation: grouped jobs that reload with a snapshot held run fresh (not grouped)');

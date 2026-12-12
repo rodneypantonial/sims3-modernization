@@ -616,13 +616,14 @@ async function selfCheck() {
     writeFileSync(join(lk, 'empty-classes.txt'), '# none\n');
     const nc = await me(['--lock-timeout', '5'], { SELFTEST_CLASS_FILE: join(lk, 'empty-classes.txt') });
     ok(nc.code === 1 && /UNCLASSIFIED tools\/registry\.ts +suggest \w+/.test(nc.out) && !/PASS +tools\/registry/.test(nc.out) && !/NO SUMMARY/.test(nc.out), `unclassified: FAIL at once (exit ${nc.code}): ${nc.out.slice(-300)}`);
+    // --base HEAD: a CI checkout has no master ref (PR 1060)
     // --failed: reruns the failed names of this worktree's newest stamp (proctree is not in the core set), says so, stays partial; without a stamp it does not
     const wtName = ROOT.replaceAll('\\', '/').split('/').pop()!;
     // the failed name must not be picked by --changed on its own, or the mutant that drops failed names survives (12-12)
-    const chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'master'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } };
+    const chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'HEAD'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } };
     const fx = ['tools/proctree.ts', 'tools/registry.ts', 'tools/addr-codemod.ts', 'tools/alloc-owner-tags.ts'].find(f => !chg(f)) ?? 'tools/proctree.ts';
     const fxRe = new RegExp('PASS +' + fx.replace(/[./]/g, '\\$&'));
-    const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', fx, '--only', 'tools/registry.ts', '--failed', '--timing', '--no-lock'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
+    const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', fx, '--only', 'tools/registry.ts', '--failed', '--base', 'HEAD', '--timing', '--no-lock'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
     mkdirSync(join(lk, 'fa'), { recursive: true });
     writeFileSync(join(lk, 'fa', 'a'.repeat(40) + '.json'), JSON.stringify({ worktree: wtName, failed: [`FAIL ${fx}`], at: '2026-12-12T00:00:00Z', mode: 'full' }));
     const f1 = fr('fa'), f0 = fr('fb');

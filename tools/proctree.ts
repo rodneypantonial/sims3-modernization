@@ -1,6 +1,6 @@
 // Process-tree hygiene for test tooling (2026-12-12): a Windows child.kill() ends only that pid, its children survive and pile up
 // (orphaned workers, rewind-toy.exe). Use:  const c = track(spawn(...)); guardExit();  ... killTree(pid) for a timeout.
-//   killTree(pid)       whole tree, synchronous (taskkill /T /F; POSIX SIGKILL of the pid)
+//   killTree(pid)       whole tree, synchronous (taskkill /T /F; Linux/macOS: the pid and its descendants from ps, SIGKILL)
 //   track(child)        remembered until it closes; guardExit() kills every tracked tree on process exit and on SIGINT/SIGTERM/SIGHUP/SIGBREAK
 //   killUnder(dir)      every process whose executable or command line is under dir (a temp build folder), nothing else
 // A hard kill (taskkill /F of the parent) skips every handler: the reaper (tools/harness/reap-watchers.ts leakedTools) kills those orphans
@@ -19,7 +19,24 @@ export const MUTANTS = ['tree', 'exit-handler', 'signal-handler'];
 export function killTree(pid: number): void {
   if (!pid || MUT === 'tree') return;
   if (WIN) spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 });
-  else try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
+  else killPosix(pid);
+}
+
+// Linux/macOS have no tree kill. Every process is stopped before its children are listed, so none can fork behind the scan; then all are killed.
+// shortcut: a descendant whose own parent already ended belongs to init and is not found; use a process group if a caller needs that.
+function killPosix(root: number): void {
+  const tree = new Set<number>(), sig = (p: number, s: NodeJS.Signals) => { try { process.kill(p, s); } catch { /* gone */ } };
+  const add = (p: number) => { if (p !== process.pid) sig(p, 'SIGSTOP'); tree.add(p); };   // never stop ourselves
+  add(root);
+  for (let grew = true; grew;) {
+    grew = false;
+    const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid='], { windowsHide: true, encoding: 'utf8', timeout: 15000 });
+    for (const l of (ps.stdout ?? '').split('\n')) {
+      const [p, pp] = l.trim().split(/\s+/).map(Number);
+      if (p && p !== ps.pid && tree.has(pp) && !tree.has(p)) { add(p); grew = true; }
+    }
+  }
+  for (const p of tree) sig(p, 'SIGKILL');
 }
 
 const KIDS = new Set<number>(), releases: (() => void)[] = [];
@@ -38,7 +55,8 @@ export function guardExit(extra?: () => void): void {
   if (MUT !== 'signal-handler') for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const) try { process.on(s, () => { stop(); process.exit(130); }); } catch { /* not on this platform */ }
 }
 
-// Processes started from a folder we are about to delete (a temp build): path match on the executable or the command line. Windows only.
+// Processes started from a folder we are about to delete (a temp build): path match on the executable or the command line.
+// Windows only: a running exe locks its folder there; Linux/macOS delete it anyway, and the only caller (rewind-smoke.ts) runs Windows exes.
 export function killUnder(dir: string): number {
   if (!WIN || !dir) return 0;
   const d = resolve(dir).replaceAll("'", "''");
@@ -85,10 +103,12 @@ async function selfCheck() {
     if (!await gone(h.pids, 3000)) {
       const { leakedTools, listProcs } = await import('./harness/reap-watchers.ts');
       const l = leakedTools(listProcs(), Date.now(), 0).filter(p => h.pids.includes(p)); l.forEach(killTree);
-      ok(l.length >= 1 && await gone(h.pids), 'hard kill: the reaper finds and kills the orphan tree');
+      const clean = l.length >= 1 && await gone(h.pids); cleanup(h);   // a failed check leaves no orphan that keeps the caller's pipe open
+      ok(clean, 'hard kill: the reaper finds and kills the orphan tree');
     }
     console.log(`proctree: hard kill of the parent leaves no process behind (${WIN ? 'libuv job object' : 'reaper'})`);
   } finally { if (WIN) killUnder(tmp); try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* AV */ } }
   console.log('proctree self-check ok');
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--self-check')) await selfCheck();
+// not awaited: the check imports reap-watchers.ts, which imports this file and would wait for it forever; a rejection still exits 1
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--self-check')) void selfCheck();
