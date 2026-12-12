@@ -7,7 +7,7 @@
 //        an Apex Radiance fork build (ApexRadiance.asi or ts3wrap.exe): sha only; version from --version or the binary's "Apex Radiance X.Y.Z"
 //   node tools/builds.ts check <file> --expect <name>                            exit 1 when the file is not that build
 //   node tools/builds.ts register <set> --lineage <l> [--no-repin]               stamp lineage on the set's entries, then repin.ts --auto <set>:
-//        every not-started queue (and a running chain's remaining jobs) on an older set of that lineage moves to <set> (docs/NNN)
+//        every not-started queue (and a running chain's remaining jobs) on an older set of that lineage moves to <set> (docs/1010)
 //   node tools/builds.ts --self-check
 // DB: docs/data/builds.json, one entry per line. asi entries are byte-identical builds (sha256 + the `ts3native X.Y.Z`
 // version string in the binary). ts3fixes packages are NOT byte-reproducible: csc writes a new PE timestamp, MVID and

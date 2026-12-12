@@ -4900,7 +4900,7 @@ for (const [n, j] of jobs.entries()) {
   prevCrashed = row.crashed;
   earlier.push(row);
   if (stopWhy) { log(`STOP: ${stopWhy}${next ? `; resume: node tools/harness/queue.ts ${file} --from ${next.id}` : ''}`); exitCode = 1; break; }
-  // auto-repin (repin.ts --auto, docs/NNN): a newer build of this queue's lineage was registered while it ran; stop at this job boundary,
+  // auto-repin (repin.ts --auto, docs/1010): a newer build of this queue's lineage was registered while it ran; stop at this job boundary,
   // the remaining job ids go into the marker and chain.ts runs them next from the repinned copy (never mid-job, this file untouched)
   if (next && !values['dry-run']) {
     const rp = takePending(QUEUE_DIR, resolve(file), jobs.slice(n + 1).map(x => x.id));

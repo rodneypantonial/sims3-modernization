@@ -144,7 +144,7 @@ export function queueDryRun(file: string): string {
   catch (e: any) { return `queue.ts --dry-run: ${e.code === 'ETIMEDOUT' ? 'timeout 600 s' : String(e.stderr || e.stdout || e.message).trim().split('\n').map(l => l.trim()).filter(l => l && !/^Node\.js v/.test(l)).slice(-3).join(' | ').slice(0, 400)}`; }
 }
 
-// ---- lineage auto-repin (docs/NNN): `builds.ts register <set> --lineage <l>` runs `repin.ts --auto <set>` ----
+// ---- lineage auto-repin (docs/1010): `builds.ts register <set> --lineage <l>` runs `repin.ts --auto <set>` ----
 // A set's entries carry `lineage` (integration, a lane name); a newer set supersedes every set of its lineage registered before it
 // (builds.json order). --auto repins each not-started queue whose live (not pinReason / keepPin) jobs pin a superseded set:
 // tools/harness/queues/*.json and probe-out/queue/backlog/*.json without results, and every waiting queue of a live chain
@@ -415,6 +415,7 @@ function autoSelfTest(q: (jobs: any[], extra?: any) => string, job: (id: string,
       [join(qq, 'lane.json')]: q([job('a', { asi: 'game-copy/ts3native.asi.lanex', iniBase: undefined, fixesPackage: undefined, logRequire: undefined, regexCases: undefined })]),
       [join(qq, 'mixed.json')]: q([job('a'), job('b', { asi: 'game-copy/ts3native.asi.lanex' })]),
       [join(qq, 'done.json')]: q([job('a')]),
+      [join(qq, 'free.json')]: q([job('a', { asi: 'game-copy/ts3native.asi.free1', iniBase: undefined, fixesPackage: undefined, logRequire: undefined, regexCases: undefined })]),
       [join(qd, 'backlog', 'bk.json')]: q([job('a')]),
       [join(wq, 'wait.json')]: q([job('a')]),
       [join(wq, 'run.json')]: q([job('r1'), job('r2'), job('r3')]),
@@ -428,7 +429,7 @@ function autoSelfTest(q: (jobs: any[], extra?: any) => string, job: (id: string,
     const same = () => Object.entries(files).every(([f, s]) => readFileSync(f, 'utf8') === s);
     const cs = candidates(root, qd);
     assert.deepEqual(cs.filter(c => c.chain).map(c => [basename(c.file), !!c.running]), [['run.json', true], ['wait.json', false]], 'live chain only, done queue out');
-    assert.equal(cs.length, 8);
+    assert.equal(cs.length, 9);
     // dry-run failure on one queue: refused, nothing written, no marker
     let checked: string[] = [];
     let r = autoRepin('new1', { root, queueDir: qd, builds: B, check: f => { checked.push(basename(f)); return basename(f) === 'bk.json' ? 'boom' : ''; } });
@@ -450,6 +451,7 @@ function autoSelfTest(q: (jobs: any[], extra?: any) => string, job: (id: string,
     assert.equal(readFileSync(join(qq, 'lane.json'), 'utf8'), files[join(qq, 'lane.json')], 'another lineage untouched');
     assert.equal(readFileSync(join(qq, 'mixed.json'), 'utf8'), files[join(qq, 'mixed.json')]); assert.ok(r.rows.some(x => x.file.endsWith('mixed.json') && /also pins lanex/.test(x.result)));
     assert.equal(readFileSync(join(qq, 'done.json'), 'utf8'), files[join(qq, 'done.json')], 'started queue untouched');
+    assert.equal(readFileSync(join(qq, 'free.json'), 'utf8'), files[join(qq, 'free.json')], 'a set without lineage is not superseded');
     assert.equal(rd(join(qd, 'backlog', 'bk.json')).jobs[0].asi, 'game-copy/ts3native.asi.new1');
     assert.equal(rd(join(wq, 'wait.json')).jobs[0].asi, 'game-copy/ts3native.asi.new1', 'chain wait queue in its worktree');
     // running queue: its file untouched, repinned copy beside it, marker
