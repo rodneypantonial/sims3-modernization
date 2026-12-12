@@ -215,3 +215,48 @@ Open, in order:
    `run-mutants.ts tools/harness/repro.ts --check "node tools/harness/repro-wiring-selftest.ts --self-check"`. Rerun any no-data of step 1.
 4. `gate-check.ts --branch bugfix/wait-progress-trial-1212 --base f56c6e98e`, then push it to dev.
 5. Live proof as in round 5, item 4.
+
+## Round 7 (2026-12-12 10:15 UTC): trial branch final, checks stopped for the landing. NOT gate-ready yet. Supersedes the open list of round 6
+Work only in the trial worktree (`.claude/worktrees/wait-progress-trial-1212`); the fold branch is merged there. Integration tip bd5323e43 is an
+ancestor, so every tested file version is also the version after the integration merge.
+
+Done: clouded-sweep-allworlds-1208x3 back to `"rewind": "auto"` (a sweep rewinds only after a FAILed lot; lots after a rewound FAIL lot count as
+unconfirmed until the rewind tool is fixed, see its note). clouded-sweep-b-1208z and the rerun1 sweeps unchanged; the other 8 queues of the
+rewind-off commit stay `off`. The snapshot-worlds.ts leftover was marker lines only, no mutant; discarded, the fold version is newer.
+
+Mutation records, by blob of the final version:
+
+| file | markers | record |
+|---|---|---|
+| repro-loop.ts | 8 | 8 killed, 0 survived (60123570cf) |
+| audit/history.ts | 21 | 21 killed, 0 survived (ecf75c1a08) |
+| run-mutants.ts | 26 marker lines | 16 killed, 0 survived (a7c3bfbcd5) |
+| snapshot-worlds.ts | 11 | not run on this version |
+| repro.ts | 12 | not run |
+| test-audit.ts | 7 | not run on this version |
+| audit/queue-lint.ts | 4 | not run on this version |
+| audit/pins.ts | 10 | not run on this version |
+| audit/env.ts | 7 | not run on this version |
+
+The older audit results (`aud/summary.txt`) are void: the run stopped after part of the set and the branch changed under it. Only
+clouded-sweep-allworlds-1208x3 was audited after its change: 4 lane-gate and 2 launcher-cmdline lines, nothing else.
+
+Open, after the hold "landing harness batch" is gone (`node tools/harness/track.ts status`), in the trial worktree, one at a time:
+1. `node tools/harness/run-mutants.ts tools/harness/snapshot-worlds.ts`; the same for audit/queue-lint.ts, audit/pins.ts, audit/env.ts, test-audit.ts;
+   `node tools/harness/run-mutants.ts tools/harness/repro.ts --check "node tools/harness/repro-wiring-selftest.ts --self-check"`.
+   Do not stop it halfway: it changes the file in place. Kill survivors with better tests, then rerun that file. repro-loop took ~8 min.
+2. Commit first, then audit the final tip: `node <main checkout>/probe-out/wait-progress-aud2.cjs <trial worktree, absolute> <out dir>` in the
+   background. It takes every merge-integration-1212 backlog script (also .hold, so 35 to 43 and carrysave-d and -e), audit plus dry run with `--only`,
+   at the deadline date; resumable, and `summary.txt` ends with `ALLDONE <tip> specs=N errors=N`. Lines with ERROR or TIPCHANGED do not count.
+   test-audit.ts has no `--only`, so it audits the whole queue. Expected: lane-gate, and launcher-cmdline from the live chain.
+   25-proof-block and 31-stairnear use other worktrees and 00-resume has no queue list: listed as SKIP. The script itself has not been run yet.
+3. `node tools/harness/gate-check.ts --branch bugfix/wait-progress-trial-1212 --base f56c6e98e` in the background. If integration moved past bd5323e43
+   with the landing, merge it here first and check that the blobs above did not change.
+4. Live proof as in round 5, item 4.
+
+Integration merge, only when 1 to 3 are green and no queue job runs (main session or merger):
+```
+git -C .claude/worktrees/merge-integration-1212 status --short          # must be empty
+git -C .claude/worktrees/merge-integration-1212 merge --no-ff bugfix/wait-progress-trial-1212 -m "🔀 Merge bugfix/wait-progress-trial-1212: progress guards, queue grouping and rewind settings, run-mutants fix" -m "Assisted with AI"
+git -C .claude/worktrees/merge-integration-1212 diff --stat bugfix/wait-progress-trial-1212   # empty when integration was still an ancestor
+```
