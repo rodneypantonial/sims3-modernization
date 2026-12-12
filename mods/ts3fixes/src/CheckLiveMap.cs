@@ -279,6 +279,8 @@ namespace Ts3Fixes
                 case "frolicexit": return EpLive(typeof(B12FeHook), 1, "sFeSustained", sFeSustained, typeof(long));
                 case "frontdoornull": return EpLive(typeof(FrontDoorNullHook), 1);
                 case "frontdoornullhh": return EpLive(typeof(FrontDoorNullHook), 1);
+                case "frontroomonce": return EpLive(typeof(FrontRoomHook), 0);
+                case "frontroomoncehh": return EpLive(typeof(FrontRoomHook), 0);
                 case "frontstageowner": return EpLive(typeof(FrontStageOwnerHook), 1);
                 case "fryertarget": return EpLive(typeof(ShFryerHook), 1);
                 case "fryertargethh": return EpLive(typeof(ShFryerHook), 1);
@@ -503,8 +505,6 @@ namespace Ts3Fixes
                 case "reachmorehh": return EpJoin(EpLive(typeof(RaFridgeHook), 0), EpLive(typeof(RaSynthHook), 0));
                 case "reachplay": return EpJoin(EpLive(typeof(PdHook), 1), EpLive(typeof(RpCatchHook), 0));
                 case "reachplayhh": return EpLive(typeof(RpCatchHook), 0);
-                case "frontroomonce": return EpLive(typeof(FrontRoomHook), 0);
-                case "frontroomoncehh": return EpLive(typeof(FrontRoomHook), 0);
                 case "reachuse2": return EpJoin(EpLive(typeof(RaFridgeHook), 0), EpLive(typeof(RaSynthHook), 0));
                 case "reachuse2hh": return EpJoin(EpLive(typeof(RaFridgeHook), 0), EpLive(typeof(RaSynthHook), 0));
                 case "reachuse2log": return EpJoin(EpJoin(EpLive(typeof(RaFridgeHook), 0), EpLive(typeof(RaSynthHook), 0)), EpLive(typeof(RpCatchHook), 0));
