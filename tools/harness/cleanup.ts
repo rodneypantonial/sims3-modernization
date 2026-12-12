@@ -48,6 +48,7 @@ import { removeWorktree } from '../worktree-clean.ts';
 import { classify, realProcs, type Proc } from './track.ts';
 import { markRunning, runningIn } from '../selftest-lock.ts';
 import { CONFIG as MERGE_DRIVER } from '../merge-driver.ts';
+import { BASELINE_LIST, baselineGone } from './audit/input-exists.ts';
 import { BASELINE_BACKUP, backup as backupDocs, backupRoots, collect as collectFiles, listBackups, type Entry } from './backup-docs.ts';
 
 const win = process.platform === 'win32';
@@ -855,6 +856,8 @@ if (import.meta.main) {
     // docs/1015 F3: the keyed-json merge driver lives in .git/config (shared by every worktree); an unset driver falls back to a silent text merge
     let cur = ''; try { cur = git(x.main, 'config', '--get', 'merge.keyed-json.driver'); } catch { /* unset: exit 1 */ }
     if (cur !== MERGE_DRIVER) try { git(x.main, 'config', 'merge.keyed-json.driver', MERGE_DRIVER); x.log('gate: set merge.keyed-json.driver (tools/merge-driver.ts)'); } catch (e) { x.log(`gate: merge driver not set: ${(e as Error).message.split('\n')[0]}`); }
+    // docs/1015 gap 10: a Baseline-* save that was here before and is gone; a warning, the queues that need it are refused by test-audit rule 86
+    try { const g = baselineGone(); if (g.length) x.log(`gate: WARN baseline save(s) gone: ${g.join(', ')}: copy back into game-copy/harness-saves, or take the name off ${BASELINE_LIST}`); } catch (e) { x.log(`gate: baseline save list not checked: ${(e as Error).message.split('\n')[0]}`); }
     x.log(`gate ok: free ${gb(free)} (auto cleanup < ${auto} GB, refuse < ${min} GB)`); process.exit(0);
   }
   const x = ctxNow(!!v.apply && !v['dry-run'], v), free = freeBytes(x.main);

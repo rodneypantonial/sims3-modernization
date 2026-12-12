@@ -7,6 +7,7 @@
 //   node tools/harness/test-audit.ts --at register <build set>              builds.ts add calls it: not-started queues on that set's lineage
 //   node tools/harness/test-audit.ts --at gate [--repo <worktree>] [<queue.json> ...]  gate-check.ts calls it: gate-moment rules only (25, 59)
 //   node tools/harness/test-audit.ts --list | --self-check [--mutants]
+//   a queue path may end in chain.ts flags (`<queue.json>?--only=a,b&--from=x`): jobs left out never count for rules 34 and 86
 //   common: [--json] [--budget-min N] [--cutoff HH:MM] [--base <ref, default master>] [--repo <dir, default this tree>]
 // Rules are plugins: every tools/harness/audit/*.ts module that exports audit(ctx: AuditCtx): Finding[] (audit/types.ts), loaded
 // in name order; optional `rules` export ({ id, n, moments, source }) feeds --list. Waivers are data: a queue key
@@ -14,6 +15,9 @@
 // finding such as rule 34). No flag skips the audit. --cutoff HH:MM (or TS3_AUDIT_CUTOFF): a night chain, budget = minutes to the cutoff.
 // mutant: ["chain waiver ignored", "pre ? qs.some(q => has(q.json?.auditWaive))", "pre ? false"]
 // mutant: ["queue waiver waives the chain", "f.queue === 'chain' ? 'chain:' : ''", "''"]
+// mutant: ["--only not applied", "(!!only && !only.includes(id))", "false"]
+// mutant: ["--from not applied", "i < from ||", ""]
+// mutant: ["spec flags dropped", "return { ...q, skip: skipped(", "return { ...q, skip: [] && skipped("]
 // mutant: ["waiver needs no reason", "typeof w[pre + f.rule] === 'string'", "w[pre + f.rule] !== undefined"]
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -40,7 +44,15 @@ export async function plugins(dir = AUDIT): Promise<Plugin[]> {
   }
   return out;
 }
+// ids a `?--only=a,b&--from=x` spec leaves out (chain.ts splitFlags grammar; queue.ts applies --from first, then --only)
+export function skipped(flags: string, ids: string[]): string[] {
+  const f = Object.fromEntries(flags.split('&').map(kv => [kv.split('=')[0], kv.slice(kv.indexOf('=') + 1)]));
+  const only = f['--only']?.split(',').map(s => s.trim()), from = f['--from'] ? ids.indexOf(f['--from']) : 0;
+  return ids.filter((id, i) => i < from || (!!only && !only.includes(id)));
+}
 export const queueOf = (p: string): AuditQueue => {
+  const at = p.indexOf('?--');
+  if (at >= 0) { const q = queueOf(p.slice(0, at)); return { ...q, skip: skipped(p.slice(at + 1), (Array.isArray(q.json) ? q.json : q.json?.jobs ?? []).map((j: any) => j.id)) }; }
   const path = resolve(p), name = basename(path).replace(/\.(json|sh|ps1|cmd)$/i, '');
   if (!/\.json$/i.test(path)) return { name, path, json: null };
   return { name, path, json: JSON.parse(readFileSync(path, 'utf8')) };
@@ -83,6 +95,8 @@ async function registerQueues(repo: string, set: string): Promise<AuditQueue[]> 
 }
 
 async function selfCheck(mutants: boolean) {
+  assert.deepEqual(skipped('--only=a,c', ['a', 'b', 'c']), ['b']); assert.deepEqual(skipped('--from=b', ['a', 'b', 'c']), ['a']); assert.deepEqual(skipped('--no-smoke', ['a']), []);
+  assert.deepEqual(queueOf(join(HERE, 'queues', readdirSync(join(HERE, 'queues')).filter(f => f.endsWith('.json'))[0]) + '?--only=no-such-job').skip?.length !== 0, true, 'spec flags reach the rules');
   const pins = await import('./audit/pins.ts'), lint = await import('./audit/queue-lint.ts'), prop = await import('./audit/proposals.ts');
   const env = (await import('./audit/env.ts'));
   const B = (name: string, x: object = {}) => ({ name, ...x });
@@ -240,6 +254,7 @@ async function wiring() {
     const cases: Record<string, AuditCtx> = {
       'history.ts': C('write', Q({ jobs: [{ id: 'a', timeoutMin: 60 }, { id: 'b', timeoutMin: 10 }] }, 'w-rerun')), // 38 rerun order
       'hollow.ts': C('write', Q({ jobs: [{ id: 'h', run: { repro: 'rh' } }] })),                                 // 40 hollow-risk
+      'input-exists.ts': C('write', Q({ jobs: [{ id: 'i', save: 'NoSuchSave-1015', run: { repro: 'rh' } }] })), // 86, TS3_AUDIT_SAVES
       'judge.ts': C('write', Q({ jobs: [{ id: 'h', run: { repro: 'rh' } }] })),                                  // 40 hollow-risk -> J
       'lint-flake.ts': C('gate'),                                                                                 // 59 flake
       'lint-machine.ts': C('start', Q({ jobs: [{ id: 't', run: { profile: { minutes: 10 } } }] })),              // 69, TS3_AUDIT_PROCS
@@ -253,6 +268,7 @@ async function wiring() {
       'regex-freshness.ts': C('write', Q({ jobs: [{ id: 'x', logRequire: { '^foo \\d+': 1 } }] })),             // 4
     };
     process.env.TS3_AUDIT_PROCS = JSON.stringify([{ pid: 1, name: 'cl.exe', cmd: 'cl.exe /c x.cpp' }]);
+    process.env.TS3_AUDIT_SAVES = d;
     const ps = await plugins();
     assert.deepEqual(ps.map(p => p.file).sort(), Object.keys(cases).sort(), 'one wiring case per plugin');
     const pin = (asi: string) => JSON.stringify(ps.find(p => p.file === 'pins.ts')!.audit(C('write', Q({ rewind: 'auto', jobs: [{ id: 'p', asi }] }))));
@@ -263,7 +279,7 @@ async function wiring() {
     // gate moment (gate-check.ts, docs/1014 #5): only the gate rules run; savewrite.cpp without a saveMatrix queue is a violation
     const gate = await run(C('gate', Q({ jobs: [{ id: 'q' }] })), ps); // the queue would give rule 9 at write
     assert.deepEqual([...new Set(gate.map(f => f.rule))].sort(), ['flake', 'save-matrix']); assert.equal(exitOf(gate, 'gate'), 2);
-  } finally { delete process.env.TS3_AUDIT_PROCS; rmSync(d, { recursive: true, force: true }); }
+  } finally { delete process.env.TS3_AUDIT_PROCS; delete process.env.TS3_AUDIT_SAVES; rmSync(d, { recursive: true, force: true }); }
 }
 
 // real mutants: edit a copy of a rule module, rerun this self-check on it, the copy must fail (docs/1011 §3.1)
