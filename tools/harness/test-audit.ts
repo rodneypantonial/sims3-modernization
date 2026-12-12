@@ -12,7 +12,7 @@
 // in name order; optional `rules` export ({ id, n, moments, source }) feeds --list. Waivers are data: a queue key
 // "auditWaive": { "<rule id or number>": "<reason>" } drops that rule's findings for the queue. No flag skips the audit.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -195,6 +195,10 @@ async function selfCheck(mutants: boolean) {
   ];
   for (const [n, f] of fixtures) { try { f(); } catch (e) { console.error(`FAIL ${n}: ${String(e).slice(0, 400)}`); process.exit(1); } }
   await wiring();
+  assert.equal(wired, 1, 'wiring() ran exactly once');
+  const usage = (...a: string[]) => String(spawnSync(process.execPath, [import.meta.filename, ...a], { encoding: 'utf8', windowsHide: true, timeout: 120000 }).stderr).includes('usage:');
+  assert.ok(usage('--at', 'write'), 'write without a queue is a usage error');
+  assert.ok(!usage('--at', 'gate'), 'gate needs no queue (gate-check.ts calls it bare)');
   // a plugin that throws reports itself instead of stopping the audit
   const bad = await run(ctx('write'), [{ file: 'bad.ts', audit: () => { throw new Error('boom'); } }]);
   assert.equal(bad[0].rule, 'plugin');
@@ -204,6 +208,7 @@ async function selfCheck(mutants: boolean) {
 
 // docs/1014 #9: every plugin's audit() runs on a real temp repo (git, builds.json, repros.json, run rows, selftest stamps) and
 // must give a finding, so a dead or stubbed audit() fails here; each plugin carries an "audit() dead" run-mutants marker.
+let wired = 0;
 async function wiring() {
   const { mkdtempSync, mkdirSync } = await import('node:fs'), { tmpdir } = await import('node:os');
   const d = mkdtempSync(join(tmpdir(), 'ta-wire-'));
@@ -211,7 +216,9 @@ async function wiring() {
   const w = (p: string, t: string) => { mkdirSync(dirname(join(d, p)), { recursive: true }); writeFileSync(join(d, p), t); };
   try {
     g('init', '-q', '-b', 'master'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 'a'); g('config', 'core.autocrlf', 'false');
-    w('docs/data/builds.json', JSON.stringify({ builds: [{ name: 'ts3native.asi.s1', version: '0.1-s1', created: '2026-12-01' }] }));
+    w('game-copy/reg/ts3native.asi', 'registered-bytes'); w('game-copy/unreg/ts3native.asi', 'other-bytes');
+    const sha = (await import('node:crypto')).createHash('sha256').update('registered-bytes').digest('hex');
+    w('docs/data/builds.json', JSON.stringify({ builds: [{ name: 'ts3native.asi.s1', version: '0.1-s1', created: '2026-12-01', sha256: sha }] }));
     w('tools/harness/repros.json', JSON.stringify([{ id: 'rw', steps: [{ cmd: 'reflect_call', until: { cmd: 'list_sims', maxS: 30 } }] }]));
     w('tools/x.ts', '0\n'); g('add', '-A'); g('commit', '-qm', 'base'); const c1 = g('rev-parse', 'HEAD');
     g('checkout', '-qb', 'lane'); w('native/ts3native/savewrite.cpp', '//\n'); g('add', '-A'); g('commit', '-qm', 'save'); const c2 = g('rev-parse', 'HEAD');
@@ -237,6 +244,10 @@ async function wiring() {
     process.env.TS3_AUDIT_PROCS = JSON.stringify([{ pid: 1, name: 'cl.exe', cmd: 'cl.exe /c x.cpp' }]);
     const ps = await plugins();
     assert.deepEqual(ps.map(p => p.file).sort(), Object.keys(cases).sort(), 'one wiring case per plugin');
+    const pin = (asi: string) => JSON.stringify(ps.find(p => p.file === 'pins.ts')!.audit(C('write', Q({ rewind: 'auto', jobs: [{ id: 'p', asi }] }))));
+    wired++;
+    assert.ok(!pin('game-copy/reg/ts3native.asi').includes('unregistered-pin'), 'folder pin with a registered sha256 resolves');
+    assert.ok(pin('game-copy/unreg/ts3native.asi').includes('unregistered-pin'), 'folder pin with an unknown sha256 is unregistered');
     for (const p of ps) assert.ok(p.audit(cases[p.file]).length > 0, `${p.file}: audit() gave no finding on the wiring repo (dead wiring)`);
     // gate moment (gate-check.ts, docs/1014 #5): only the gate rules run; savewrite.cpp without a saveMatrix queue is a violation
     const gate = await run(C('gate', Q({ jobs: [{ id: 'q' }] })), ps); // the queue would give rule 9 at write

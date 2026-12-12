@@ -49,6 +49,7 @@ if (process.argv.includes('--self-check') && /lint-flake\.ts$/.test(process.argv
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), S('2', '2', [], { mode: 'only' })], same).length, 0, 'a subset run does not prove a pass');
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), S('2', '2', [], { partial: true })], same).length, 0);
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), S('2', '2', ['FAIL tools/a.ts'])], same).length, 0, 'still failing');
+  assert.equal(flakes([S('1', '1', ['TIMEOUT tools/a.ts']), S('2', '2', ['FAIL tools/a.ts'])], same).length, 0, 'still failing under another prefix');
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), { ...S('2', '2', []), branch: 'other' }], same).length, 0, 'other branch');
   assert.equal(flakes([S('2', '2', []), S('1', '1', ['TIMEOUT tools/a.ts'])], same).length, 1, 'order by time, TIMEOUT counts');
   assert.equal(flakes([S('1', '1', ['FAIL tools/a.ts']), S('2', '2', []), S('3', '3', ['FAIL tools/a.ts']), S('4', '4', [])], same).length, 1, 'one line per check and branch');
