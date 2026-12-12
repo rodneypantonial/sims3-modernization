@@ -31,6 +31,8 @@ static const ClStubIc kClStubs[] = {  // value -1 also answers ListRow's ~0u (no
     CL_STUB(CallerFrames, -1),  // docs/370 §159.3 (ic version 10): -1 = no answer, ts3fixes reads StackTrace
     CL_STUB(Prefetch, -1),  // docs/395 (ic version 11): -1 = [Clouded] Offload / OffloadPrefetch off
     CL_STUB(RcKeep, -1),  // docs/370 §217.6 (ic version 12)
+    CL_STUB(TakeRequest, 0),  // docs/1008: 0 = no request (PageInRequests off, no module asked)
+    CL_STUB(LodDist, 0),  // docs/1007: 0 = none (managed keeps its 250 m ring); the stub row was missing on the integ fold
 };
 #undef CL_STUB
 static const void* ClStubFn(int v) {
