@@ -22,6 +22,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { stopState } from './chain-resume.ts';
 import { GAME_EXE } from './game-exe.ts';
 import { CHECKOUT, MAIN_ROOT, QUEUE_DIR, holdOwner, holdText, mayRelease, readOwners, samePath } from './hold.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
@@ -71,7 +72,8 @@ export function descendants(all: Proc[], root: number) {
 }
 
 // classification (exported for the self-check)
-const CHAIN = /([\w.-]*(?:chain-[\w.-]*|mono-loop[\w.-]*|probe-out[\\/]queue[\\/][\w.-]+)\.sh)\b/;
+// backlog/ and backlog/started/: waiters run in place from backlog/, the watchdog's own starts from started/ (idle-watchdog.ts, docs/409)
+const CHAIN = /([\w.-]*(?:chain-[\w.-]*|mono-loop[\w.-]*|probe-out[\\/]queue[\\/](?:backlog[\\/](?:started[\\/])?)?[\w.-]+)\.sh)(?![\w.-])/;
 export function classify(all: Proc[], self = process.pid) {
   // never list or kill ourselves or our ancestors (the calling shell's command line names the chain script too)
   const byPid = new Map(all.map(p => [p.pid, p])), mine = new Set<number>();
@@ -197,11 +199,11 @@ export async function waitChain(e: Env, script: string) {
 // self-check]. bash now opens the .out itself (>>, MSYS append) and every child inherits that handle. TS3_CHAIN names the chain
 // for `track.ts marker`.
 export const chainName = (script: string) => basename(script).replace(/\.(sh|ts)$/, '');
-export function startChain(script: string, outF: string, cwd: string) {
+export function startChain(script: string, outF: string, cwd: string, name = chainName(script)) {
   const git = 'C:\\Program Files\\Git\\bin\\bash.exe'; // not System32 bash.exe (WSL)
   const fwd = (p: string) => p.replace(/\\/g, '/');
   return spawn(existsSync(git) ? git : 'bash', ['-c', 'exec >>"$0" 2>&1 </dev/null; exec bash "$1"', fwd(outF), fwd(script)],
-    { cwd, detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, TS3_CHAIN: chainName(script) } });
+    { cwd, detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, TS3_CHAIN: name } });
 }
 // a marker: "<UTC time> <text>" appended to probe-out/queue/<chain>.markers (waiters read this file, not the .out)
 export function writeMarker(dir: string, chain: string, text: string, now = new Date()) {
@@ -297,7 +299,8 @@ export async function stop(e: Env, afterJob: boolean, forceHold = false, everyth
   const all = new Set([...kids].flatMap(k => [k, ...descendants(psK, k)]).filter(pid => !c.self.has(pid)));
   for (const pid of all) e.kill(pid);
   for (const p of queues) e.kill(p.pid);
-  const reaped = reapWatchers(e, { names: queues.map(p => p.queue.replace(/\.json$/i, '')).filter(n => n !== '?') }, Date.now(), ps0);
+  for (const ch of chains) { const m = stopState(e.dir, ch.script, new Date().toISOString().replace('T', ' ').slice(0, 19)); if (m) did.push(m); } // a deliberate stop: never auto-resumed (chain-resume.ts)
+  const reaped =reapWatchers(e, { names: queues.map(p => p.queue.replace(/\.json$/i, '')).filter(n => n !== '?') }, Date.now(), ps0);
   if (reaped.length) did.push(`killed ${reaped.length} leftover tail/grep watcher(s) of the stopped queue(s) (by pid)`);
   if (chains.length || queues.length) did.push(`${afterJob ? 'stopped' : 'killed'} ${chains.map(p => `${p.script}(${p.pid})`).concat(queues.map(p => `queue ${p.queue}(${p.pid})`)).join(', ')}${all.size ? ` (${all.size} process(es) under the chains)` : ''}`);
   did.push(...trapped);
@@ -328,7 +331,10 @@ export function status(e: Env) {
   L.push(`hold:        ${h ? `${h} (${ageMin(holdFile(e)).toFixed(0)} min)` : '-'}`);
   if (h) L.push(`hold owner:  ${holdOwner(h) ?? 'NONE (old hold without owner=: counts as the main checkout; a worktree releases it only with --force-hold)'}`);
   const j = jobState(e, c.alive);
-  L.push(`job:         ${j ? `${j.id} pid ${j.pid} ${j.alive ? 'alive' : 'DEAD (stale marker)'}${j.owner ? ` owner ${j.owner}` : ''}` : '-'}`);
+  // a dead marker is not a job: 'job: -' (busy checks of backlog scripts test this line), the stale marker on its own line
+  const live = j?.alive ? j : null;
+  L.push(`job:         ${live ? `${live.id} pid ${live.pid} alive${live.owner ? ` owner ${live.owner}` : ''}` : '-'}`);
+  if (j && !j.alive) L.push(`stale job:   ${j.id} pid ${j.pid} DEAD (stale marker; hold.ts wait-job-end or the reaper removes it)`);
   L.push(`game:        ${c.game.length ? `${GAME_EXE} ${c.game.map(g => g.pid).join(', ')}` : '-'}`);
   L.push(`chains:      ${c.chains.length ? c.chains.map(p => `${p.script} pid ${p.pid} since ${p.start ?? '?'}`).join('; ') : '-'}`);
   L.push(`queues:      ${c.queues.length ? c.queues.map(p => `${p.queue} pid ${p.pid}`).join('; ') : '-'}`);
@@ -372,6 +378,8 @@ if (import.meta.main) {
       const c = classify(ps, 0);
       assert.deepEqual(c.chains.map(p => [p.pid, p.script]), [[10, 'chain-mono.sh']], 'outermost chain bash only');
       assert.deepEqual(c.queues.map(p => p.queue), ['mono-x']);
+      assert.deepEqual(classify([{ pid: 90, ppid: 1, name: 'bash.exe', cmd: 'bash C:/r/probe-out/queue/backlog/started/20261211T150000Z-10-night.sh' }, { pid: 91, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/backlog/10-night.sh.txt' }], 0).chains.map(p => [p.pid, p.script]), [[90, '20261211T150000Z-10-night.sh']], 'watchdog-started backlog chain counts');
+      assert.deepEqual(classify([{ pid: 92, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/backlog/05-rc-rerun.sh' }], 0).chains.map(p => [p.pid, p.script]), [[92, '05-rc-rerun.sh']], 'waiter run in place from backlog/ counts');
       assert.deepEqual(c.tails.map(t => t.orphan), [true, false]);
       // caller chain: bash 30 (cmd names the script) -> node 31 = self: neither listed
       const caller = [...ps, { pid: 30, ppid: 1, name: 'bash.exe', cmd: 'bash -c "node track.ts switch probe-out/queue/mono-loop.sh"' }, { pid: 31, ppid: 30, name: 'node.exe', cmd: 'node track.ts' }];
@@ -392,7 +400,7 @@ if (import.meta.main) {
       assert.deepEqual(nc.filter(p => p.pid >= 70).map(p => [p.pid, p.script]), [[70, 'chain-night1.ts']]); assert.equal(chainName('chain-night1.ts'), 'chain-night1');
       // stale job-running (dead pid) + stale main.lock (no build process)
       writeFileSync(join(d, 'job-running'), 'j1 777'); mkdirSync(join(d, 'main.lock'));
-      assert.ok(status(e).some(l => /DEAD/.test(l)) && status(e).some(l => /main\.lock: .*STALE/.test(l)));
+      assert.ok(status(e).some(l => /^job:\s+-$/.test(l)) && status(e).some(l => /^stale job:.*DEAD/.test(l)) && status(e).some(l => /main\.lock: .*STALE/.test(l)));
       const did = clean(e);
       assert.ok(!existsSync(join(d, 'job-running')) && !existsSync(join(d, 'main.lock')), 'stale markers removed');
       assert.ok(did.some(l => /orphan tail/.test(l)) && killed.includes(13) && !killed.includes(14));
@@ -452,6 +460,11 @@ if (import.meta.main) {
       const out = await stop(e, false);
       assert.ok([10, 12, 15].every(pid => killed.includes(pid)) && !killed.includes(16), 'unrelated bash untouched');
       assert.ok(!existsSync(holdFile(e)) && out.some(l => /released hold/.test(l)) && !existsSync(join(d, 'job-running')));
+      // a killed chain.ts chain is marked stopped, so the idle-watchdog never resumes it (chain-resume.ts)
+      const ps1 = ps; ps = [{ pid: 70, ppid: 1, name: 'node.exe', cmd: 'node C:/r/tools/harness/chain.ts run night1' }]; writeFileSync(join(d, 'owners', '70'), CHECKOUT);
+      writeFileSync(join(d, 'chain-night1.json'), JSON.stringify({ name: 'night1', pid: 70, stopOnFail: false, started: 'x', queues: [{ spec: 'a', cwd: '/r', queue: 'a.json', status: 'run' }] }));
+      assert.ok((await stop(e, false)).includes('chain night1 marked stopped (never auto-resumed)') && JSON.parse(readFileSync(join(d, 'chain-night1.json'), 'utf8')).queues[0].exit === 130, 'track stop marks a chain.ts chain stopped');
+      ps = ps1;
       // stop from a worktree keeps a hold the main checkout (or no owner) set; owner, main and --force-hold release it (2026-11-23)
       const mainD = join(d, 'main'), ew: Env = { ...e, me: join(mainD, '.claude', 'worktrees', 'lc'), main: mainD };
       writeFileSync(holdFile(e), `${holdText('build-window: merge', mainD)}\n`);
