@@ -353,7 +353,9 @@ namespace Ts3Fixes
             sSaveBarrier = true; SgBegin(); Ok(PageIn(page, all) == 1 && Live.Count == 1 && SgRefuse(false, "save"), "no skip: the save is refused");
             // other rows and results pass
             open(); Ok(SgLoaded(K(11, 3), -21, false) == -21 && SgLoaded(K(10, 22), -7, false) == -7, "a born row and a refused load are not judged here");
-            Throws = true; Ok(SgLoaded(K(10, 22), -21, false) == -21 && Logged("page-in check lot="), "unreadable: RcFinish judges it"); Throws = false;
+            Throws = true; Ok(SgLoaded(K(10, 22), -21, false) == S && Logged("page-in check lot=") && Logged("unreadable"), "unreadable with lost ids: short");
+            foreach (string s in page) { ulong o; if (CloudedSaveGuardCore.Id(s, out o)) Alive[o] = true; }
+            Ok(SgLoaded(K(10, 22), -21, false) == -21, "unreadable with every id alive: RcFinish judges it"); Alive.Clear(); Throws = false;
             sSgOff = true; Ok(SgLoaded(K(10, 22), -21, true) == -21 && Logged("path=sliced"), "guard off: the line only"); sSgOff = false;
             Ok(SgOnPage(10, 100) && !SgOnPage(10, 900) && !SgOnPage(11, 100), "on the page");
             Reset(); CloudedIc.Skip = false; sCbBackoff.Clear(); sRcDropEnd.Clear();

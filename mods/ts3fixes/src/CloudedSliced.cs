@@ -147,7 +147,7 @@ namespace Ts3Fixes
         // queue a lot (no-op when it is not clouded or already ahead); a better priority / earlier deadline wins
         static void SpiWantLot(ulong id, int prio, long deadlineUs, float dist, bool preload, string why)
         {
-            if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id) || SgHold(id) || SgWait(id)) return;
+            if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id) || SgHold(id) || SgWait(id) || RcDropStuck(id)) return;
             if (CslDeferred(id)) return;   // docs/370 §10.2: a save-load deferred row binds against the held reader in the one-call page-in
             if (sSpiFlight == id) { if (prio < sSpiFlightWant.Prio) { sSpiFlightWant.Prio = prio; sSpiFlightWant.Preload = false; } sSpiFlightWant.DeadlineUs = Math.Min(sSpiFlightWant.DeadlineUs, deadlineUs); return; }
             SpiWant w = sSpiQueue.Find(x => x.Id == id);
@@ -350,7 +350,7 @@ namespace Ts3Fixes
             if (floorNo != null) SpiFloorWhole(id, w.Floor, floorNo);   // docs/370 §154: kept whole (P1 on: below, unit or no native slicing)
             if (floorNo != null && !SpiOn()) { CbPageIn(id, w.Why); return true; }   // P1 off: today's whole page-in
             if (HbUnitBorn(id) > 0) { CbPageIn(id, w.Why); return true; }   // docs/370 §44 units page in whole (port lot first): not sliced
-            if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + w.Why), RcSinceFlushUs(id))) { sSpiQueue.Add(w); return false; }
+            if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + w.Why), RcSinceFlushUs(id))) { if (!RcDropStuck(id)) sSpiQueue.Add(w); return false; }
             SpiFrozen f = new SpiFrozen(); f.Id = id; f.StartUs = CbNowUs(); f.Preload = w.Preload; f.Prio = w.Prio;
             Dictionary<ulong, bool> pre = SpiVector(id);
             if (w.Prio == CloudedSlicedCore.kPrioRing) { PatchCounters()[6027]++; DiagLine(CloudedSlicedCore.PreloadLine(id, w.Dist)); }

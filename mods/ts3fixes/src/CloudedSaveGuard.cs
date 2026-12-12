@@ -18,6 +18,8 @@ using Sims3.SimIFace;
 // mutant: ["a short page-in counts as in", "return sSgOff ? rc : CloudedSaveGuardCore.kRcShort;", "return rc;"]
 // mutant: ["every -21 is short", "if (!SgPageShort(e, null, 0)) return rc;", "SgPageShort(e, null, 0);"]
 // mutant: ["an equal count is whole", "if (!(rc == 0 || rc == -21) || !sRcLots", "if (rc != -21 || !sRcLots"]
+// mutant: ["an unreadable short lot counts as in", "&& !SgValid(o))) return rc;", "&& false)) return rc;"]
+// mutant: ["an unreadable whole lot is short", "&& !SgValid(o))) return rc;", "&& true)) return rc;"]
 // mutant: ["a refused page-in is judged", "if (!(rc == 0 || rc == -21) || !sRcLots", "if (!sRcLots"]
 // mutant: ["a short page-in without a line", "ShortcutLog(l); DiagLine(l);   // FAIL page-in short", "// FAIL page-in short"]
 // mutant: ["a short page-in is not counted", "PatchCounters()[9336]++;", ""]
@@ -207,7 +209,13 @@ namespace Ts3Fixes
             if (!(rc == 0 || rc == -21) || !sRcLots.TryGetValue(k.Id, out r)) return rc;
             SgEntry e = new SgEntry(); e.K = k; e.Id = k.Id; e.Source = r.Census;
             try { if (!SgPageShort(e, null, 0)) return rc; }
-            catch (Exception x) { ShortcutLog("save-guard: page-in check lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); return rc; }   // RcFinish judges it again
+            catch (Exception x)
+            {   // the page's ids decide then (a tree or station EA merged reads as lost: the page stays, nothing is lost)
+                ShortcutLog("save-guard: page-in check lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name);
+                ulong o;
+                if (!r.Census.Exists(s => CloudedSaveGuardCore.Id(s, out o) && !SgValid(o))) return rc;
+                e.What = "unreadable";
+            }
             PatchCounters()[9336]++;
             int n; sSgPartial.TryGetValue(k.Id, out n);
             string before; sRcDropEnd.TryGetValue(k.Id, out before);

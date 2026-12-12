@@ -1645,6 +1645,8 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();   // how that drop ended, for the short page-in line
         // a drop the game has not finished counts as flushed just now: every page-in gate (CbPageIn, SpiStart, AfterFlush.Next) waits for it
         static long RcSinceFlushUs(ulong id) { return RcDropPending(id) ? 0 : RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()); }
+        // reported as stuck and still pending: out of the sliced queue, where it would hold back every other lot
+        static bool RcDropStuck(ulong id) { RcLot r; return sRcLots.TryGetValue(id, out r) && r.PendTold && RcDropPending(id); }
         // Destroy takes the world object at once; the script handle goes at the next ScriptTick (0xD745A0 queues, 0xD80BC0 drains). Until then
         // EA's bind 0xD7EC50 answers 0 for the same id and the lot loader destroys the fresh object (flag at 0x94F0CB, loop at 0xC7120D)
         static bool RcDropPending(ulong id)

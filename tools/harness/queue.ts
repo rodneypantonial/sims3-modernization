@@ -1589,6 +1589,7 @@ export const NEVER_LOG: Record<string, number> = {
   'save-guard: lot=0x\\w+ doubled=[1-9]': 0,
   'save-guard: lot=0x\\w+ .*beside-lost=[1-9]': 0,
   'recloud: FAIL page-in short lot=0x\\w+': 0,   // a bug also when the retry repairs it (CloudedSaveGuardCore.ShortLine)
+  'recloud: ERROR lot=0x\\w+ is not loaded: the game still holds': 0,   // a drop the game never finished (RcDropPending)
 };
 // '' = a usable neverLogControl
 export function neverLogControlBad(control: unknown, logRequire: Record<string, number> | undefined): string {
@@ -2194,10 +2195,11 @@ if (values['self-check']) {
     assert.deepEqual(neverLogVerdict('ts3fixes: recloud save keep lot=0x6C11001BA7277F80 state=-1 same=0\nclouded: born manifest-written lots=1 result=0'), []);
     assert.deepEqual(neverLogVerdict(''), []);
     for (const bad of ['ts3fixes: recloud: FAIL page-in short lot=0x08F3005353628460 found=1 stored=22 lost=21 source=22 first x rc=-21 after=re-cloud drop end 7 ms before why=must-load: near the camera path=sliced load=1',
+      'ts3fixes: recloud: ERROR lot=0x08F3005353628460 is not loaded: the game still holds the script of dropped object 0x08F3005353628461 after 5000 ms; the lot stays out until it lets go',
       'clouded: identity collisions=12 fails=0 already-there=3 (page-in lot=0x6C11001CBF267060; expected 0)', 'save-guard: lot=0x6C11001CBF267060 doubled=1 beside=2 first 000000000000001E:A',
       'ts3fixes: save-guard: lot=0x6C11001CBF267060 lost=0 source=3 first  beside-lost=1 first 0000000000000014:Stone kind=save (save refused: EA keeps the old file)'])
       assert.equal(neverLogVerdict(bad).length, 1, bad);
-    assert.deepEqual(neverLogVerdict('clouded: identity collisions=0 fails=0 already-there=14 (page-in lot=0x6C11001CBF267060; expected 0)\nsave-guard: lot=0x6C11001CBF267060 lost=1 source=3 first x kind=save\nrecloud doubled=3\nrecloud: short page-in repaired lot=0x08F3005353628460 found=22 stored=22 load=2\nsave-guard: off=0 fail=0'), []);
+    assert.deepEqual(neverLogVerdict('clouded: identity collisions=0 fails=0 already-there=14 (page-in lot=0x6C11001CBF267060; expected 0)\nsave-guard: lot=0x6C11001CBF267060 lost=1 source=3 first x kind=save\nrecloud doubled=3\nrecloud: short page-in repaired lot=0x08F3005353628460 found=22 stored=22 load=2\nrecloud: ERROR short page-in not repaired lot=0x08F3005353628460 found=1 stored=22 loads=4\nsave-guard: off=0 fail=0'), []);
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);
@@ -2213,7 +2215,8 @@ if (values['self-check']) {
     const cpp = readFileSync(join(import.meta.dirname, '../../native/ts3native/clouded.cpp'), 'utf8');
     const guard = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuard.cs'), 'utf8');
     const guardCore = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuardCore.cs'), 'utf8');
-    for (const [src, text] of [[guardCore, '"recloud: FAIL page-in short lot=0x" + '], [cpp, 'Log("clouded: save kept paged'], [cpp, 'Log("clouded: identity collisions=%'], [guard, ' doubled=" + '], [guard, ' beside-lost=" + ']]) assert.ok(src.includes(text), `no longer logged: ${text}`);
+    const recloud = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8');
+    for (const [src, text] of [[recloud, '" is not loaded: the game still holds the script of dropped object'], [guardCore, '"recloud: FAIL page-in short lot=0x" + '], [cpp, 'Log("clouded: save kept paged'], [cpp, 'Log("clouded: identity collisions=%'], [guard, ' doubled=" + '], [guard, ' beside-lost=" + ']]) assert.ok(src.includes(text), `no longer logged: ${text}`);
     assert.match(readFileSync(import.meta.filename, 'utf8'), /\n  for \(const f of neverLogVerdict\(ruleLog, j\.neverLogControl\)\) \{ row\.verdict\.push\(f\); row\.pass = false; \}/);
   }
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', logForbid: { x: -1 }, run: { soak: { minutes: 1 } } }]), /logForbid/);
