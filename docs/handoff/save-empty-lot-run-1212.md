@@ -47,3 +47,12 @@ Next:
 1. `git status` must be clean (a killed mutant run leaves a mutant; the next `--run-mutants` repairs it). Missing records: `node tools/harness/gate-check.ts --run-mutants <file>`, one file after the other, in the background (about 40 s per mutant for `precheck.ts`).
 2. `selftest-all.ts` in full, low priority, then the gate command above.
 3. PASS: release 27a as described above and check `script 27 paused`, `backup ok`, `job 1` in its log. 27 was on `clouded-far-gate-1208z-rerun2-1212` (1 job left) at 00:21.
+
+## State 2026-12-13 01:40 PHT: last red self-checks fixed
+All came from the 1212d merges, so 1212d needs the same commit.
+- hook-sites: the three addresses of `[Interp] StackGuardKB` were not in docs/68. No double hook site: only `interpdepth.cpp` writes the two call sites.
+- swap-stack-audit: rows for `FqHook.FindHook`, `LgPartyHook.WelcomeHook`, `LgPartyHook.RiHook` (call graph; signature and static/instance checked against the metadata of the EA DLL); `BurntTileHook.LocHook` removed, the hook went with 612d67656.
+- builds: the three `recloud-trigger-1211` rows have lineage `recloud-trigger` (commits 0ba336b11 and 5ae18a320, both on `feature/clouded-recloud-trigger-1211`).
+- repros.json: 17 entries moved in front of the `sweep-*` block, same 1677 entries.
+- `gen/recloud-auto-visits-1212.mjs`: NO_SELF_CHECK entry like its sibling `recloud-trigger-1211.mjs`.
+- `lot-check.ts` takes its clock from the caller (line marked); `farsimbuffs` is SLOW: the scan reads a C# parameter named `timeout` as a clock option.

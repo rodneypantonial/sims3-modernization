@@ -70,7 +70,7 @@ export async function lotCensusStep(a: Args = {}, store: LotStore, d: { ag: (c: 
     const x = await d.ag('lot_objects', { lot: `lot:${BigInt(a.lot!)}`, samples: 5000 });
     const r: Answer = x?.ok ? judge('lot_census', a, liveCounts(x.result), store) : { ok: false, error: `lot_census: ${x?.error}` };
     if (r.ok || d.now() - t0 >= (a.maxS ?? 0) * 1000) return r;
-    await d.sleep(3000);
+    await d.sleep(3000); // selftest-pure-ok: clock and sleep come from the caller, the self-test passes fakes
   }
 }
 
