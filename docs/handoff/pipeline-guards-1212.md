@@ -31,3 +31,33 @@ every experimental run since 12-11. Both pass standalone in that worktree: machi
    audit-gaps, audit-gaps2, repin-inline; push master + `refs/notes/gates`; fast-forward the main checkout. Not public.
 4. Note: the audit-gaps-1212 worktree had uncommitted mutant leftovers (gate-check.ts runChecks without checkAudit,
    reap-watchers.ts `killed: 0`) at 13:30 PHT: restore them before finish (`git -C <wt> checkout -- <files>`).
+
+## Resolved 12-12 (finisher)
+- audit-gaps worktree: clean at start (no mutant leftovers to restore).
+- reap-watchers.ts + track.ts daily experimental FAIL: real cause is the scheduled task's PATH (Windows PATH only, no Git
+  `usr\bin`: tail, sh, kill and bash's own sleep missing; reproduced with that PATH, both pass from Git Bash). selftest-all
+  appends Git `usr\bin` to the checks' PATH (`addGitUsr`); track uses Git's kill/bash by absolute path and waits on files
+  instead of fixed sleeps; reap-watchers' real-orphan check uses per-run tagged node orphans (no other reaper kills them) and
+  now proves a foreign orphan survives our reap.
+- selftest-all "--failed without a stamp": not a stale master ref. proctree.ts names reap-watchers.ts, so a branch that
+  changes reap-watchers.ts picks proctree via `--changed`; the check compares with `selectChanged` now.
+- `// mutant:` markers in judge.ts, split.ts, apply-queue.ts (+ fold-queue, queue-merge, waitfor); "gate moment audited"
+  made single-line (its `\n` never matched a CRLF checkout). audit/types.ts: type-only change, no mutants possible.
+
+## Mutant results 12-12 (`gate-check --run-mutants`, head 5f8161a34; audit modules with `--check "node <file> --self-check && node tools/harness/test-audit.ts --self-check"`, fold-queue/queue-merge with `--check "node tools/harness/apply-queue.ts --self-check"`)
+- All killed, record written: agent-merge.cjs 1, builds 8, apply-queue 6, audit/env 7, history 21, hollow 10, judge 10,
+  lint-flake 9, lint-machine 6, lint-repro 9, lint-save 6, lint-timing 6, lint-util 4, pins 8, proposals 5, queue-lint 4,
+  regex-freshness 1, split 8, chain-resume 7, cleanup 1, fold-queue 2, night-plan 7, queue-merge 2, reap-watchers 2, repin 8,
+  run-mutants 8, test-audit 7, verdict 8, waitfor 1, merge-driver 5 (31 records written in total incl. track).
+- track.ts: 6 killed, 1 survived: almost surely "kill from PATH" (equivalent from Git Bash, where `kill` is on PATH; it only
+  differs under the scheduled task's PATH). Either list it as equivalent in its record with that reason, or kill it with a
+  self-check case that runs realTerm under a Windows-only PATH. Confirm the name in the record first.
+- gate-check.ts and selftest-all.ts: the run printed NOTHING (no result line, no record): rerun each alone
+  (`node tools/harness/gate-check.ts --run-mutants <file>`) and read the full output. Worktree was clean after the run.
+- audit/types.ts: type-only change, no mutants possible.
+
+## Open (next agent)
+1. gate-check.ts + selftest-all.ts mutant runs (above); track.ts survivor.
+2. ONE full `TS3_SELFTEST_PRIORITY=1 node tools/selftest-all.ts --timing` (not started), then `gate-check --branch
+   feature/pipeline-guards-1212 --base master --full-timing`; merge to dev master if no game job runs; `agent-merge.cjs finish`
+   for pipeline-guards, audit-gaps, audit-gaps2, repin-inline; push master + `refs/notes/gates`; ff the main checkout. Not public.
