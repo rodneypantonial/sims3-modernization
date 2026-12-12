@@ -212,7 +212,7 @@ ${SP}'a', ['b'], {
   { const m = mkD([0, 0, 0]), seen: string[] = []; m.d.propagate = q => { seen.push(q.status); return q.queue === 'b.json' ? 'b: BLOCKED abc: conflict' : ''; }; const r = await runChain(mkS(false), m.d);
     assert.deepEqual(seen, ['wait', 'wait', 'wait'], 'propagate runs before the queue is marked run'); assert.equal(r.queues[1].propagate, 'b: BLOCKED abc: conflict');
     assert.equal(summary(r).at(-1), 'propagate: b: BLOCKED abc: conflict'); }
-  { const q: Q = { spec: 's', cwd: ROOT, queue: 'x.json', status: 'wait' };
+  { const q: Q = { spec: 's', cwd: join(ROOT, 'no-such-dir-chain-selftest'), queue: 'x.json', status: 'wait' }; // never ROOT: the failure path runs git merge --abort in cwd (aborted a live merge 12-12)
     assert.equal(propagateHook(q, () => ({ status: 0, stdout: 'log\nRESULT x: merged abc\n' }) as any), 'x: merged abc');
     assert.match(propagateHook(q, () => ({ status: null, stdout: '', error: new Error('spawnSync node ETIMEDOUT') }) as any), /^WARNING propagate\.ts failed \(spawnSync node ETIMEDOUT\): queue runs on its existing pin$/); }
   { pfBad = 'a.json'; const m = mkD([]), r = await runChain(mkS(true), m.d); pfBad = '';
