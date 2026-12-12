@@ -143,3 +143,29 @@ Still to prove in game: resident leaves, home goes out, resident comes back by f
 4. Register `--lineage integration --no-repin`. Commit and hashes to the main agent, names to a4dc063995f63dda4. Tell that agent the line changes: status has `out-m= cam-m=` between `capped=` and `round=`; start and out lines end in `out-m= cam-m=`.
 5. Selftest rerun of the list above on the merged code, then the gate.
 Do not edit repros.json except through that merge.
+
+# Stage A gate, first agent (2026-12-13 03:00 PHT, stopped at the context cap). Gate and full selftest NOT run, no stamp
+Stage A = `gate-check.ts --branch merge/integration-1212d --base merge/integration-1212c --full-timing` (1212c is an ancestor, gate stamp e8cb1eca9). Looked at on 7cd02ffe9:
+- **docs** PASS. **test-audit --at gate** rc 0, no V line. The only `saveMatrix` queue of the save fix pins 0.36.350 (`save-empty-lot-matrix-1212`), so add one that pins integration-1212d (0.36.351) and dry-run it: not done. **build+queues, side, pushed**: not looked at.
+- **selftest** FAIL, no stamp. Two known reds: (1) `festival-read.ts` had no class, so the run would stop at once: fixed in this commit (PURE). (2) `fix-repro-check.ts --self-check` fails with 16 errors, NOT fixed:
+  - no repro and no exemption: eventcrowd, farrebuildunseen, clouddesimwake, clouddesimtied, farsimbuffs, farsimoccult. cloudedrecloudauto is exempt but covered by the world-liveness-bp / -sv queues: drop the exemption.
+  - regexCases that are no mustMatch of their entry: clouded-tpgate-far-bp, clouded-tpgate-farfirst-bp, recloud-auto-visits-sv (2), recloud-auto-homes-sv, far-smoke-cloud-bp (4). Read what the steps really check before removing a case; a regex that nothing uses can mean a lost check. `gen/recloud-auto-visits-1212.mjs --self-check` pins its repros to its output, so change both.
+- **mutation** FAIL, 22 files. With markers (12): festival-read, reach-check, release-defaults-check, repro-wiring-selftest, liveness-ratio, npc-ledger, repro, queue, selftest-all, CloudedCore, UnloadDesimCore, build-fixes.
+  Without markers (10): CloudedFrozenPageOutCore, CloudedRhCloudCore, CloudedTeleportGateCore, FarSimRingCore, RecloudTriggerCore, ea-ini (hand record), fix-repro-check, fixes-require, live-tour, dogfood.
+  - Take the C# ones from the mutant lists in their `tools/selftest/<name>/run.ts` (farsimring has none; `GoLiveLeft` has no test either). Put the marker lines at the END of the file: those selftests replace the first match, and a marker above the code would be hit instead. Comments only, so the registered packages still match the source.
+  - Check the markers that the branch changed: `CloudedFrozenPageOutCore.Drive` (`if (!it.Current) return kRunMore;`), `mustMatchFail` N/A rule in fixes-require.
+
+## Mutant batch: started 02:58, results NOT read to the end
+Runs in the scratch worktree `.claude/worktrees/mutants-1212d` (detached 7cd02ffe9, no game-copy link, nothing to merge, remove afterwards), one file after the other, below-normal priority; log `<scratchpad>/b2.log`, last line `ALL DONE`. Records go to the main checkout by content.
+- First result: `release-defaults-check.ts` 5 killed, 1 NOT FOUND ("pinned tuning never checked": the marker text no longer matches the code). Repair the marker, run again.
+- A file whose unmutated check fails there writes no record (repro, queue, selftest-all and build-fixes may need game-copy): run it in this worktree then.
+- If the batch died, `probe-out/mutation/inflight` holds its journal and the scratch worktree one mutant; the next `--run-mutants` repairs it. An open journal fails the gate.
+
+Traps:
+- **Never have `harness/queue.ts` in a node command line without `--self-check` or `--dry-run` while a game queue runs.** A starting queue takes it for a second queue and exits 3, and script 27a starts a queue per job. So `--run-mutants tools/harness/queue.ts` and `selftest-all.ts --only tools/harness/queue.ts` are both unsafe then. The batch calls `runMutantsCli` from a script that reads the names from a list, and checks with `queue-wiring-selftest.ts --self-check && queue.ts --self-check`.
+- The default check of `--run-mutants` compiles ts3fixes and ts3native for every mutant (30 s). `--check "node <file> --self-check"` takes under 1 s for most files.
+- `build-fixes.ts` has no `--self-check`: the call makes a real build in `build/`. This happened once here; the registered package was checked afterwards and is unchanged.
+
+Next: 1. the 16 errors and the markers, 2. missing records, 3. matrix queue, 4. targeted: householdexempt, recloudtrigger, frozenpageout, rhcloud, tpgate, 5. commit, push, `selftest-all.ts --timing` at low priority, 6. gate. After a pass no commit on this branch.
+Stage B (base master) was not counted.
+
