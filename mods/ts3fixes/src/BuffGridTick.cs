@@ -20,6 +20,7 @@ namespace Ts3Fixes
         const int kBgtQueued = 9283, kBgtFolded = 9284, kBgtFailed = 9285;  // contributor block 9200-9999 (registry, #1054)
         static bool sBuffGridTickReady;
         static MethodInfo sBgtChanged;
+        static string sBgtLastError;  // the last queued rebuild's exception, for BuffGridTickCheck
 
         static void ApplyBuffGridTick()
         {
@@ -55,7 +56,12 @@ namespace Ts3Fixes
                 if (d == null) return;
                 sRunning = true;
                 try { sBgtChanged.Invoke(d, new object[] { i }); }  // through ChangedHook, which passes it on while sRunning
-                catch (Exception) { PatchCounters()[kBgtFailed]++; }
+                catch (Exception e)
+                {
+                    PatchCounters()[kBgtFailed]++;
+                    Exception x = e.InnerException ?? e;
+                    sBgtLastError = x.GetType().Name + ": " + x.Message + " at " + (x.StackTrace ?? "").Replace('\n', ' ');
+                }
                 finally { sRunning = false; }
             }
 
@@ -72,7 +78,7 @@ namespace Ts3Fixes
         public static string BuffGridTickCheck(string mode)
         {
             int[] c = PatchCounters();
-            string ctr = "; switch " + ShortcutOn("buffgridtick") + ", ready " + sBuffGridTickReady + ", queued " + c[kBgtQueued] + ", folded " + c[kBgtFolded] + ", failed " + c[kBgtFailed];
+            string ctr = "; switch " + ShortcutOn("buffgridtick") + ", ready " + sBuffGridTickReady + ", queued " + c[kBgtQueued] + ", folded " + c[kBgtFolded] + ", failed " + c[kBgtFailed] + (sBgtLastError == null ? "" : ", last error " + (sBgtLastError.Length > 600 ? sBgtLastError.Substring(0, 600) : sBgtLastError));
             Sims3.Gameplay.Actors.Sim sim = Sims3.Gameplay.Actors.Sim.ActiveActor;
             if (sim == null || sim.BuffManager == null) return "buffgridtick: no selected Sim" + ctr;
             if (mode == "time")
