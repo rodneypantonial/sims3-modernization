@@ -26,7 +26,7 @@ Branch `bugfix/desim-dead-refs-fix-1213` (worktree `.claude/worktrees/desim-dead
 | Switches | `kDesimRefs` (`desimrefs`), `kDesimSitKeep` (`desimsitkeep`), both default off | committed |
 | Counters | 9345-9354 (registry id `fixes-9345`): sims, fade, timer-ends, gone, load, household-left, kept-bodies, no-roster, errors, dead (gauge) | committed |
 | Selftest | `tools/selftest/desimrefs/` (rule cases, walk cases, 20 source pins, 20 mutants, all killed) | committed |
-| Repros and queue | `tools/harness/repros.json` (4 entries `clouded-desim-refs-*`), `tools/harness/queues/desim-dead-refs-fix-1213.json` | WIP, dry-run not read yet |
+| Repros and queue | `tools/harness/repros.json` (4 entries `clouded-desim-refs-*`), `tools/harness/queues/desim-dead-refs-fix-1213.json` | committed; dry-run: parse and regex cases pass, 16 preflight problems, all the missing integration-1212d pins |
 
 How it works, with `desimrefs` on:
 1. At the fade (every path of ours that removes an NPC body): the Sim is taken out of every stored situation (not on EA's list, or
@@ -80,19 +80,24 @@ and reload, `kCloudedDesimStub` off), load clean of the save the repro arm wrote
 
 ## Checks run
 
-- ts3fixes build Steam 1.67 and EA 1.69 (before the merge of far-household F7/F4): both PASS, 6429067 bytes. Not rebuilt after the merge
-  and after the `stopAt` removal in the core.
+- ts3fixes build on the merged head, Steam 1.67 and EA 1.69: both PASS, 6429587 bytes. Registered in `docs/data/builds.json`:
+  `ts3fixes.package.desim-dead-refs-fix-1213` sha256 9d7c3039af83..., `ts3fixes.package.desim-dead-refs-fix-1213-ea169` sha256 c8a797ed3314...,
+  tuning digest d30e71e2f660 for both.
+- Queue dry-run: the queue parses, every regex has cases; preflight refuses it for the 16 missing placeholder pins only.
+- `fix-repro-check.ts`: exits 1 with 14 lines, none about this lane (15 lines without the new repro entries: the base is already red).
+- `fixes-require.ts --self-check`: fails on entries of other lanes (recloud-auto-homes-sv, far-smoke-cloud-bp); no line for `clouded-desim-refs-*`.
 - Selftests after the merge: desimrefs OK (20/20 pins, 20/20 mutants killed), unloaddesim OK (108 checks), directsave OK (41/41),
   householdexempt OK (inventory 498), farsimt4 OK, farsimsearch OK, farcareer OK.
-- Not run: `tools/selftest-all.ts`, `fix-repro-check.ts`, `fixes-require.ts`, the gate check.
+- Not run: `tools/selftest-all.ts`, the gate check, the native selftest (no native change).
 
 ## Left
 
-1. Read the queue dry-run; with placeholder pins it can only fail on the missing integration-1212d files (same as `desim-return-1212.json`).
-2. Rebuild both targets, register `ts3fixes.desim-dead-refs-fix-1213` (Steam and EA) in `docs/data/builds.json` with `node tools/builds.ts add`.
-3. `node tools/harness/fix-repro-check.ts`, `node tools/selftest-all.ts`, `node tools/harness/gate-check.ts --record-mutation mods/ts3fixes/src/DesimRefsCore.cs --killed 20`,
+1. Fold into integration-1212d and repin the queue (`node tools/harness/repin.ts`); the agent package must be built from the fold
+   (`PatchHandlers.cs` names the two switches).
+2. A static review by a second reader of `DesimRefs.cs` (the gone pass writes to running situations after EA's dispose).
+3. `node tools/selftest-all.ts`, `node tools/harness/gate-check.ts --record-mutation mods/ts3fixes/src/DesimRefsCore.cs --killed 20`,
    then `node tools/harness/gate-check.ts --branch bugfix/desim-dead-refs-fix-1213 --base dev/bugfix/far-household-1212`.
-4. PLAN.md, `docs/index.md` line, `docs/data/fix-ledger.jsonl`, docs/51 entries for the two [inferred] lines above.
+4. docs/51 entries for the [inferred] lines above (reserve the numbers with `node tools/registry.ts`).
 5. Game run of the queue after the fold into integration-1212d (about 55 min for the 4 jobs).
 
 ## Save-matrix cases this needs
