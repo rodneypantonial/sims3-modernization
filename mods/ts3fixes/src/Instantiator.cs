@@ -851,6 +851,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kFarSimVisitT4 = false;    // farsimvisitt4 (docs/1002 G2): T4 records draw EA-limited visits to the active household (live switch; farsimvisit stays the model switch)
         [Tunable] public static bool kNpcPartyHostWake = false; // npcpartyhost (docs/1002 G3): a far NPC party host is rebuilt at home before EA reads its Sim
         [Tunable] public static bool kClubKeep = false;         // clubkeep (docs/1002 G5): PJSims Social Clubs owners, members and performers never go T4 / far take
+        [Tunable] public static bool kEventCrowd = false;       // eventcrowd (EventCrowd.cs): a festival in view gets EA's own number of Sims, brought back from far, removed and parked Sims
         [Tunable] public static bool kLiveCensus = false;  // livecensus (docs/1002 §4): world-liveness census, test-only diagnostic, logs only
         [Tunable] public static bool kCloudedCensus = true;  // cloudedcensus (docs/370): one log line per lot with its clouded-load must-load reason at world load; changes nothing
         [Tunable] public static bool kCarTrip = false;  // cartrip (docs/693, CarTrip.cs): an NPC's car drive nobody sees (camsafe CsDecideRider) is ended mid-trip: the car is set at the leg's planned end and EA's get-out and last walk follow; never household Sims, carpools, service cars

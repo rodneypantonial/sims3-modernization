@@ -1413,6 +1413,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarSimVisitT4 value="False" />
     <kNpcPartyHostWake value="False" />
     <kClubKeep value="False" />
+    <kEventCrowd value="False" />
     <kLiveCensus value="False" />
     <kCompatStoryProgressionShim value="False" />
   </Current_Tuning>

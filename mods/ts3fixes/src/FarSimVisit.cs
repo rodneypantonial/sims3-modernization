@@ -149,6 +149,7 @@ namespace Ts3Fixes
             bool isVenue = sFsvVenue.TryGetValue(id, out venue);
             sFsvVenue.Remove(id);
             if (id == sFsvTestId) sFsvTestId = 0;
+            if (isVenue && EcGoneLive(s, id, ok)) return;   // released for a festival (EventCrowd.cs)
             // only a resume on the Sim's own task (T18 in FpSleep / FpInline); the save and travel flushes run on another task
             if (!ok || sFs == null || s == null || s.HasBeenDestroyed || Simulator.CurrentTask != s.ObjectId || !(ShortcutOn("farsimvisitlive") || (isVenue && LgFloorOn()))) return;  // docs/1002 G1: a floor venue go-live gets its push too
             if (isVenue) FsvPush(s, LotManager.GetLot(venue));

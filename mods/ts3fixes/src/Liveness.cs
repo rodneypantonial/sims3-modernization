@@ -50,7 +50,7 @@ namespace Ts3Fixes
         const ulong kLgSlotVisit = 0x1002;   // own draw slots (G2), far from FarSimModel's
 
         static bool LgFloorOn() { return ShortcutOn("farsimfloor") && sFs != null && FsoLive(); }
-        static void LgReset() { sLg.Clear(); sLgHour = -1; }
+        static void LgReset() { sLg.Clear(); sLgHour = -1; EcReset(); }
         // [9200-9215] liveness (fixes-9200, docs/registry.md): LivenessCore.K slot i at 9200 + i (FChecks .. Player), copied
         // each far frame while a G switch is on so the harness reads them; 9228-9231 spare.
         const int kLgSlots = 9200;
@@ -73,9 +73,11 @@ namespace Ts3Fixes
         static void LgFrame(long now)
         {
             sLgFrame++;
-            bool floor = LgFloorOn(), visit = ShortcutOn("farsimvisitt4") && Ft4On(), club = ShortcutOn("clubkeep");
+            bool floor = LgFloorOn(), visit = ShortcutOn("farsimvisitt4") && Ft4On(), club = ShortcutOn("clubkeep"), ev = EcOn();
+            if (ev) KMirror(sEc.K, kEcSlots, EventCrowdCore.kK);
+            else if (sEcEv.Count > 0 || sEc.Count > 0) EcReset();   // eventcrowd switched off
             if (floor || visit || club || ShortcutOn("npcpartyhost")) KMirror(sLg.K, kLgSlots, LivenessCore.kK);
-            if (!floor && !visit && !club) return;
+            if (!floor && !visit && !club && !ev) return;
             try
             {
                 int hour = (int)SimClock.HoursPassedOfDay;
@@ -86,6 +88,7 @@ namespace Ts3Fixes
                     sLgHour = hour;
                 }
                 if (sLgFrame % 10 != 0 || sFs == null || sFsViewers.Count == 0 || !sLg.BudgetOk(sLgFrame)) return;
+                if (ev && EcTick(now)) return;   // a festival in view before the floor (EventCrowd.cs)
                 if (floor && LgFloor(now)) return;
                 if (visit) LgVisits(now);
             }
@@ -103,6 +106,7 @@ namespace Ts3Fixes
         //   npcparty-t4[:<hours>]  party in <hours> sim hours (default 2); refused when EA already has a party scheduled
         public static string LivenessOp(string op)
         {
+            if (op == "eventcrowd") return EcStatus();
             if (op == null || !op.StartsWith("npcparty-t4")) return "liveness: REFUSED unknown op " + op;
             try
             {
