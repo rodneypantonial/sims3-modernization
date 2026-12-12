@@ -100,3 +100,22 @@ Built and self-checked (selftest 29 checks, build-fixes, swap-stack-audit, fix-r
 tuned-gate, ea-ini, pr-preflight). Not run in game: no agent step starts a firefighter emergency with spreading window
 fires, so a forced repro cannot show the off case. Natural test: a firefighter large fire on a tall Bridgeport
 apartment building. With the switch on, 8220 rises and the `routefail` window-goal bursts stop after the first one.
+
+## 6. Proof on the shared memo (2026-12-13, built, NOT RUN)
+
+s2591 ran the code from before the memo moved to `ReachMemo.cs` (docs/721), so it does not prove the v0.3.5 code. Repro
+`windowreachmemo-probe` (queue `v035-proof-1213-ea`, EA 1.69, Baseline-BP, both arms in one load) is the same forced probe plus:
+
+- `sRm.Count` above 0 and [8237] (stale answers dropped) rising, which only the shared memo has: after the lot's portal version
+  moves (EA's `Lot.RefreshObjectCacheUsers`, what a door lock calls) and after 30 sim-minutes the windows are asked again.
+- The firefighter's own call, `PlanRouteToExtinguish`, for an NPC and for the selected Sim, with the new agent step
+  `window_reach`. NPC: second pass from the memo, same answers. Selected Sim: never from the memo (`windowreachmemohh` is off),
+  EA plans every time. Both write one `window_reach` line to ts3native.log.
+
+The fix is managed only, so no EA address is needed. It needs the test agent `ts3agent.package.earc-v035-proof-1213`. No window
+is lit and nobody walks, so the emergency itself stays untested. Off: `kWindowReachMemo` false in `Instantiator.cs` and `False`
+in `build-fixes.ts`.
+
+Pre-mortem: the NPC may leave the world or no NPC may be in it (hollow); a lot without an unreachable window is hollow too.
+
+Static review: `window_reach` only plans routes; its windows are the ones EA lets burn (level below 2, connected to room 0).

@@ -93,3 +93,21 @@ Household (gate WARN): the flagged lines are the existing `skipped` poll flag in
 "cap" words in jobyield-test.h. readyowndone is not a cap, skip, throttle or teleport on any Sim: it lets a plan collect
 its own finished job sooner, with the same planner, job and result, so household Sims get the vanilla result with less
 wait (CLAUDE.md: proven-exact speedups stay for controlled Sims). No exemption is needed.
+
+## 8. In-game proof (2026-12-13, built, NOT RUN)
+
+`readyowndone` is on by default in v0.3.5, but ts3native's op 3 has never been seen working in a game. Rodney 2026-12-13: it
+ships on only if a repro shows that it runs. Repro `readyowndone-crowd` (queue `v035-proof-1213-ea`, EA 1.69, Baseline-BP,
+both arms in one load). It is forced stress: 20 spawned Sims get one Go Here in the same tick, several times per arm.
+
+- Off arm: [1275] must rise (plans did wait behind other Sims' jobs), [6036] and the native let-through count must not.
+- On arm: [6036] and [6037] rise, and the native `route jobs ready own:` line itself counts at least one own finished job let
+  through while another job ran. Without that the run is hollow, not a pass.
+- The native counts are not in `/native`. The steps `value_mark` / `value_check` (fixes-require.ts) read them from the once-a-minute log line
+  and wait for the next `route jobs sim waits:` line, written just before it, so a value from before the window is never used.
+- Household: one route of the selected Sim is planned again 3 times inside a wave of each arm (`route_replan`). Every on-arm
+  route must equal one of the off-arm routes (hash of path points and destination).
+
+The EA 1.69 address exists: `OK   detour Route_GetOption` is in EA logs of 0.36.338. Pre-mortem: the crowd may change the
+household route between the arms (other Sims as obstacles); that fails the job although the switch is fine, so compare the six
+`sig` values before switching it off. Off: `kReadyOwnDone` false in `Instantiator.cs` and `False` in `build-fixes.ts`.
