@@ -449,6 +449,13 @@ const TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-clock-trap.mjs'))
 const PURE_FILE = process.env.SELFTEST_CLASS_FILE ?? join(import.meta.dirname, 'selftest-pure.txt');   // env: tests only
 const CHILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_NO_WARNINGS: '1' };
 for (const k of Object.keys(CHILD_ENV)) if (/^(TS3_(EXE|LAUNCH|MACHINE|BIN)|PSModulePath)$/i.test(k)) delete CHILD_ENV[k];
+// a scheduled task (experimental.ts) starts node with the Windows PATH only: checks that spawn tail/sh/kill/ps failed there (reap-watchers,
+// track, every daily run since 12-11). Git's usr/bin goes last, so a Git Bash PATH keeps its order.
+const GIT_USR = 'C:\\Program Files\\Git\\usr\\bin';
+// mutant: ["no usr/bin for checks", "if (on && !(", "if (false && !("]
+// mutant: ["usr/bin added twice", "!(env[key] ?? '').toLowerCase()", "!('').toLowerCase()"]
+const addGitUsr = (env: NodeJS.ProcessEnv, on: boolean) => { const key = Object.keys(env).find(k => /^path$/i.test(k)) ?? 'PATH'; if (on && !(env[key] ?? '').toLowerCase().split(';').some(p => /git[\\/]usr[\\/]bin[\\/]?$/.test(p))) env[key] = `${env[key] ?? ''};${GIT_USR}`; };
+addGitUsr(CHILD_ENV, process.platform === 'win32' && existsSync(GIT_USR));
 const RUNNING = new Set<number>();   // running check pids, killed when the run stops early (lock timeout)
 // A lock or slot wait past --lock-timeout (selftest-lock.ts take): one FAIL line naming the holder; undefined for any other error.
 function lockFail(e: unknown): string | undefined {
@@ -586,7 +593,12 @@ async function selfCheck() {
     writeFileSync(join(lk, 'fa', 'a'.repeat(40) + '.json'), JSON.stringify({ worktree: wtName, failed: ['FAIL tools/proctree.ts'], at: '2026-12-12T00:00:00Z', mode: 'full' }));
     const f1 = fr('fa'), f0 = fr('fb');
     ok(f1.status === 0 && /^--failed: 1 failed in the last stamp.*tools\/proctree\.ts/m.test(f1.stdout) && /PASS +tools\/proctree\.ts/.test(f1.stdout), `--failed reruns the failed check (exit ${f1.status}): ${f1.stdout.slice(-400)}`);
-    ok(f0.status === 0 && /no earlier stamp/.test(f0.stdout) && !/PASS +tools\/proctree\.ts/.test(f0.stdout), `--failed without a stamp runs --changed only (exit ${f0.status}): ${f0.stdout.slice(-300)}`);
+    const pe: NodeJS.ProcessEnv = { Path: 'C:\\Windows' }; addGitUsr(pe, true); addGitUsr(pe, true);
+    ok(pe.Path === `C:\\Windows;${GIT_USR}`, `checks get Git usr/bin on a Windows-only PATH, once: ${pe.Path}`);
+    // proctree runs without a stamp only when --changed picks it on its own: proctree.ts names reap-watchers.ts, so a branch that
+    // changes reap-watchers.ts selects it (2026-12-12 FAIL on pipeline-guards; not a stale master ref)
+    const byChange = (() => { try { return selectChanged(['tools/proctree.ts'], changedFiles(ROOT, 'master'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } })();
+    ok(f0.status === 0 && /no earlier stamp/.test(f0.stdout) && /PASS +tools\/proctree\.ts/.test(f0.stdout) === byChange, `--failed without a stamp runs --changed only (picked by --changed: ${byChange}; exit ${f0.status}): ${f0.stdout.slice(-300)}`);
     const st1 = JSON.parse(readFileSync(join(lk, 'fa', readdirSync(join(lk, 'fa')).filter(n => n !== 'a'.repeat(40) + '.json' && /^[0-9a-f]{40}\.json$/.test(n))[0] ?? 'x'), 'utf8'));
     ok(st1.mode === 'changed', `--failed stamp is partial (mode changed): ${st1.mode}`);
     const cx = spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--carry', '--only', 'tools/registry.ts'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk }, encoding: 'utf8', windowsHide: true });

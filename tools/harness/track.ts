@@ -60,7 +60,12 @@ function msysParents() {
 }
 const realKill = (pid: number) => { try { execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 }); } catch { /* gone */ } };
 // Git Bash kill -W: SIGTERM to an MSYS bash by Windows pid; bash runs its EXIT trap at once, also while it waits on a pipeline [verified 11-27]
-const realTerm = (pid: number) => { try { execFileSync('kill', ['-W', '-s', 'TERM', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 }); return true; } catch { return false; } };
+// Git's usr/bin by absolute path: a scheduled task (experimental.ts) runs node with the Windows PATH only (no kill, no MSYS bash; 2026-12-12)
+const GIT_USR = 'C:\\Program Files\\Git\\usr\\bin', msys = (exe: string) => (process.platform === 'win32' && existsSync(join(GIT_USR, `${exe}.exe`)) ? join(GIT_USR, `${exe}.exe`) : exe);
+// MSYS tools started by a native node also need usr/bin on their PATH (bash's own sleep, echo...)
+const msysEnv = (): NodeJS.ProcessEnv => { const e = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k))); return { ...e, Path: `${GIT_USR};${process.env.PATH ?? ''}` }; };
+// mutant: ["kill from PATH", "execFileSync(msys('kill'), [", "execFileSync('kill', ["]
+const realTerm = (pid: number) => { try { execFileSync(msys('kill'), ['-W', '-s', 'TERM', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 }); return true; } catch { return false; } };
 const isQueue = (p: Proc) => /^node(\.exe)?$/i.test(p.name) && /harness[\\/]queue\.ts/.test(p.cmd) && !/--self-check|--dry-run/.test(p.cmd);
 // pids under root by Windows or MSYS parent (a subshell's exec breaks the Windows link); a "child" started before its parent is a reused pid
 export function descendants(all: Proc[], root: number) {
@@ -545,13 +550,14 @@ if (import.meta.main) {
       // the trap's sleep does not cut it (the chain template's restore() starts with trap '' INT TERM HUP)
       if (process.platform === 'win32') {
         const tsh = join(d, 'trap.sh'), tf = join(d, 'trap.out');
-        writeFileSync(tsh, [`restore() { trap '' INT TERM HUP; sleep 3; echo restored > '${tf.replace(/\\/g, '/')}'; }`, 'trap restore EXIT',
+        writeFileSync(tsh, [`restore() { trap '' INT TERM HUP; : > '${tf.replace(/\\/g, '/')}.in'; sleep 3; echo restored > '${tf.replace(/\\/g, '/')}'; }`, 'trap restore EXIT', `: > '${tf.replace(/\\/g, '/')}.ready'`,
           'echo x | while read -r l; do sleep 60; done', ''].join('\n'));
-        const b = spawn('bash', [tsh], { windowsHide: true, stdio: 'ignore' });
+        const b = spawn(msys('bash'), [tsh], { windowsHide: true, stdio: 'ignore', env: msysEnv() });
         const gone = new Promise(r => b.on('exit', r));
-        await sleep(1500);
+        const until = async (p: string) => { for (let i = 0; i < 150 && !existsSync(p); i++) await sleep(100); };   // a file, not a fixed sleep: load-proof
+        await until(`${tf}.ready`);   // trap installed
         assert.ok(realTerm(b.pid!), 'TERM sent');
-        await sleep(1000);
+        await until(`${tf}.in`);   // inside the trap (its sleep 3)
         realTerm(b.pid!);   // second TERM inside the trap's sleep
         await Promise.race([gone, sleep(20000)]);
         assert.equal(existsSync(tf) && readFileSync(tf, 'utf8').trim(), 'restored', 'EXIT trap ran to its end under two TERMs');
