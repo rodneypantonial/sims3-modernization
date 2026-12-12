@@ -341,6 +341,25 @@ namespace Ts3Fixes
                 + " npc-homes=" + ShortcutOn("cloudedsaveloadnpc") + " listed=" + PatchCounters()[kUhNpcListed] + " load-held=" + PatchCounters()[kUhLoadHeld];
             CbDiag(r);
             CbDiag(FwState());
+            foreach (string[] grp in sUhSw) CbDiag(UhSwLine(grp));
+            CbDiag("clouded-desim: far switches live-state: surface=" + (FxSurface(OnSimThread()) ? 1 : 0) + " driver=" + (sFs != null && FsoLive() ? 1 : 0) + " t4=" + (Ft4On() ? 1 : 0)
+                + " ring=" + (FrOn() ? 1 : 0) + " floor=" + (LgFloorOn() ? 1 : 0) + " crowd=" + (EcOn() ? 1 : 0) + " hbsaillive=" + (HsLiveOn() ? 1 : 0));
+            return r;
+        }
+
+        // "cloudedborn farstate", lines 3-6: what ShortcutOn answers for every switch of the far-on set (its tuning, a switch
+        // farfirst turns on, or the agent's table) and whether each part really runs, so a queue can pin every one by name.
+        // The "settings on" line of UserDiag.cs shows tunables only: farsim, farsimt3, farsimt4, farsimoneinst have none.
+        static readonly string[][] sUhSw = {
+            new[] { "core", "farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring", "farsimshadow", "farsimnraas" },
+            new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
+                "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems" },
+            new[] { "live", "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "clouddesimkeep",
+                "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes" } };
+        static string UhSwLine(string[] g)
+        {
+            string r = "clouded-desim: far switches " + g[0] + ":";
+            for (int i = 1; i < g.Length; i++) r += " " + g[i] + "=" + (ShortcutOn(g[i]) ? 1 : 0);
             return r;
         }
     }

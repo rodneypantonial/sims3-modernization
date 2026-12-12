@@ -10186,3 +10186,11 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-843-1 | 416 §6 | 300 s of live time after a page-in stops in/out cycling without keeping much memory | none, chosen | -on day run: `in lot=` out-s against the next `out` | no lot out twice within 10 min | repeated outs right after 300 s | inferred |
 | I-843-2 | 416 §6 | 3 outs per lot and hour are enough for every lot worth clouding | none, chosen | status `capped=` | 0 or few | many lots capped | inferred |
 | I-843-3 | 416 §1c | 20 m beyond the page-in ring is enough against an immediate page-in | ring radii [verified, code] | `in lot=` with a small out-s, camera at rest, Lot LOD 300 | none | any | inferred |
+
+## 847. Far-Sim -on set: farsimring with farfirst (2026-12-12, docs/handoff/far-sim-1212d.md; built, not run)
+
+| id | where | claim | basis | check | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-847-1 | handoff far-sim-1212d | With `farfirst` on, `farsimring` on as well is safe: its near scan and 4-a-frame budgets only spread go-lives and parks of non-household Sims the live driver already owns | code read (FarSimRing.cs: FrOn needs the live driver; household, selected and unknown scope are never parked, so never in the grid) | first far-on game job: counters 5303, 5304, 5309 | all three 0, `far switches live-state` shows `ring=1` | any of them above 0, or a household Sim in a ring line | inferred |
+| I-847-2 | handoff far-sim-1212d | Without `farsimring`, `farsimfloor` and `eventcrowd` still act, but only on T4 records and removed or homeless Sims; parked T3 Sims are never picked | code read (Liveness.cs LgFloor and EventCrowd.cs EcCands: the parked loop is inside `if (FrOn())`) | far-on job with `farsimring=0` set by the agent: floor wakes by kind | wakes of kind T4 only | a T3 wake | inferred |
+| I-847-3 | handoff far-sim-1212d | The game reads `kFarSimRing` from the package's tuning XML like every other bool tuning of Instantiator | same declaration and XML line as `kFarFirst`; tuning read not traced for this field | `settings on:` line of a run with `--on kFarSimRing` | `kFarSimRing` listed | not listed | inferred |

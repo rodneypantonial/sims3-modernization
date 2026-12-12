@@ -21,6 +21,23 @@ export const tuningDefaultProblems = (xml: string, sources: { f: string; text: s
   return bad;
 };
 
+// build-fixes.ts --on: kA = that False tuning True; kA=value = any tuning to that value. Throws on a name TUNING_XML does not hold.
+export const applyOn = (xml: string, names: string[]): string => {
+  for (const n of names) {
+    const [key, value] = n.split('=');
+    if (value !== undefined) { // any tuning, e.g. kAutUnseenPacePct=50 or kAutLive=False
+      const line = new RegExp(`<${key} value="[^"]*" />`);
+      if (!line.test(xml)) throw new Error(`--on: ${key} is not in TUNING_XML`);
+      xml = xml.replace(line, `<${key} value="${value}" />`);
+      continue;
+    }
+    const off = `<${n} value="False" />`;
+    if (!xml.includes(off)) throw new Error(`--on: ${n} is not a False tuning in TUNING_XML`);
+    xml = xml.replace(off, `<${n} value="True" />`);
+  }
+  return xml;
+};
+
 export const readSources = (root: string) => { const d = join(root, 'mods', 'ts3fixes', 'src'); return readdirSync(d).filter(f => f.endsWith('.cs')).map(f => ({ f, text: readFileSync(join(d, f), 'utf8') })); };
 
 if (process.argv[2] === '--self-test') {
@@ -33,6 +50,9 @@ if (process.argv[2] === '--self-test') {
   t(tuningDefaultProblems('<kOn value="True" />\n<kOff value="False" />\n<kGone value="True" />', src), 1, 'orphan XML key');
   t(tuningDefaultProblems('', [{ f: 'B.cs', text: '[Tunable] public static bool kFireGreet = true;' }]), 1, 'grandfathered name flipped to true needs XML');
   t(tuningDefaultProblems('', [{ f: 'B.cs', text: '[Tunable] public static bool kFireGreet = false;' }]), 0, 'grandfathered false needs no XML');
+  const on = applyOn('<kA value="False" />\n<kN value="5" />', ['kA', 'kN=7']);
+  if (on !== '<kA value="True" />\n<kN value="7" />') { console.error(`FAIL applyOn: ${on}`); process.exit(1); }
+  for (const bad of [['kGone'], ['kN'], ['kGone=1']]) { let threw = false; try { applyOn('<kA value="False" />\n<kN value="5" />', bad); } catch { threw = true; } if (!threw) { console.error(`FAIL applyOn accepted ${bad}`); process.exit(1); } }
   const root = resolve(import.meta.dirname, '..', '..');
   const m = /const TUNING_XML = `([^`]*)`;/.exec(readFileSync(join(root, 'tools', 'setup', 'build-fixes.ts'), 'utf8'));
   if (!m) { console.error('FAIL: no TUNING_XML in build-fixes.ts'); process.exit(1); }
