@@ -1,0 +1,217 @@
+// Runs the real CloudedSaveGuard.cs and CloudedSaveGuardCore.cs on a model world; everything else of Fixes is a stub.
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Core;
+using Sims3.SimIFace;
+
+namespace Sims3.SimIFace
+{
+    public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
+    public static class Simulator { public static void Sleep(uint n) { } }
+    public static class Objects { public static bool IsValid(ObjectGuid g) { return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
+}
+namespace Sims3.Gameplay.Abstracts
+{
+    public class GameObject
+    {
+        public bool HasBeenDestroyed;
+        public static T GetObject<T>(ObjectGuid g) where T : GameObject { GameObject o; Ts3Fixes.Fixes.Kept.TryGetValue(g.Value, out o); return o as T; }
+    }
+}
+namespace Sims3.Gameplay.Objects.Decorations.Mimics { public class MovieSetPiece : GameObject { } public class Other : GameObject { } }
+namespace Sims3.Gameplay.Core
+{
+    public class Lot { public ulong LotId; }
+    public static class LotManager { public static Lot GetLot(ulong id) { return new Lot { LotId = id }; } }
+}
+
+namespace Ts3Fixes
+{
+    static class CloudedIc
+    {
+        public static int Count() { return Fixes.Rows.Count; }
+        public static ulong Id(int i) { return Fixes.Rows[i]; }
+        public static int PagedState(uint lo, uint hi) { return Fixes.Paged.Contains(((ulong)hi << 32) | lo) ? (int)CloudedCore.kFlagPaged : 0; }
+    }
+
+    public static partial class Fixes
+    {
+        // ---- the model ----
+        public static Dictionary<ulong, bool> Alive = new Dictionary<ulong, bool>();
+        public static Dictionary<ulong, GameObject> Kept = new Dictionary<ulong, GameObject>();
+        public static List<ulong> Rows = new List<ulong>(), Paged = new List<ulong>();
+        static List<string> Live = new List<string>(), Log = new List<string>(), How = new List<string>();
+        static List<ulong> Def = new List<ulong>(), Merged = new List<ulong>(), Drop = new List<ulong>(), Exempt = new List<ulong>();
+        static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
+
+        // ---- stubs ----
+        class CbCheck { public ulong Id; public long N; public uint C, Flags; }
+        class CbLotState { public int Count; }
+        class RcLot { public List<string> Census; }
+        static bool sSaveBarrier, sCarryRedo;
+        static Dictionary<ulong, bool> sCarry = new Dictionary<ulong, bool>();
+        static List<CbCheck> sCbChecks = new List<CbCheck>();
+        static Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
+        static Dictionary<ulong, List<ulong>> sCbMarkIds = new Dictionary<ulong, List<ulong>>();
+        static Dictionary<ulong, List<string>> sCbMarkClasses = new Dictionary<ulong, List<string>>();
+        static Dictionary<ulong, List<ObjectGuid>> sCbKept = new Dictionary<ulong, List<ObjectGuid>>();
+        static Dictionary<ulong, bool> Sail;
+        static int[] sC = new int[10000];
+        static int[] PatchCounters() { return sC; }
+        static uint Lo(ulong v) { return (uint)v; }
+        static uint Hi(ulong v) { return (uint)(v >> 32); }
+        static void ShortcutLog(string l) { Log.Add(l); }
+        static void DiagLine(string l) { }
+        static bool ShortcutOn(string s) { return On; }
+        static bool ScOn() { return Complete; }
+        static bool CslNative() { return true; }
+        static bool CslDeferred(ulong id) { return Def.Contains(id); }
+        static long CbNowUs() { return DateTime.UtcNow.Ticks / 10; }
+        static int CbIndex(ulong id) { return Rows.IndexOf(id); }
+        static void In(string how, ulong id) { How.Add(how); if (--PageInAfter <= 0) Rows.Remove(id); }
+        static void RcSavePageInLot(ulong id) { In("rc", id); }
+        static bool CbPageIn(ulong id, string why) { In("cb", id); return true; }
+        static List<string> RcCensus(ulong id, List<ulong> ids)
+        {
+            if (Throws) throw new InvalidOperationException();
+            ulong v;
+            foreach (string s in Live) if (CloudedSaveGuardCore.Id(s, out v)) ids.Add(v);
+            return new List<string>(Live);
+        }
+        static Dictionary<ulong, bool> HsSkip(ulong id) { return Sail; }
+        static List<ulong> CbTreeMergedIds(ulong lot, List<ulong> saved, List<ulong> now, List<ulong> twins) { return saved.FindAll(Merged.Contains); }
+        static List<ulong> CbStationsNow(ulong id, List<ulong> want, List<ulong> ids, List<ulong> drop) { drop.AddRange(Drop); return StationNull ? null : new List<ulong>(); }
+        static CloudedCore.IdLedger CbCarryLedger(ulong id) { return null; }
+        static CbLotState CbStateMk(Lot lot, ulong id, Dictionary<ulong, bool> sp, string via, CloudedCore.IdLedger l) { if (Throws) throw new InvalidOperationException(); return new CbLotState { Count = Count }; }
+        static bool CarryExempt(Lot lot) { return Exempt.Contains(lot.LotId); }
+
+        // ---- checks ----
+        static int sBad, sN;
+        static void Ok(bool b, string what) { sN++; if (!b) { sBad++; Console.WriteLine("FAIL " + what); } }
+        static string L(ulong id, string cls) { return RecloudCore.CensusLine(id, cls); }
+        static List<string> Ls(params string[] s) { return new List<string>(s); }
+        static List<ulong> Us(params ulong[] s) { return new List<ulong>(s); }
+        static bool Logged(string part) { return Log.Exists(l => l.Contains(part)); }
+
+        static void Reset()
+        {
+            Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
+            Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = 0; Sail = null; sSgSaved = null;
+            sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
+            CloudedSaveGuardCore.kRefuseWhileShort = true; SgShortReset(); SgBegin(); Log.Clear();
+        }
+
+        static List<string> Lost(List<string> src, List<string> live, List<ulong> gone, params ulong[] valid)
+        {
+            List<ulong> ids = new List<ulong>(); ulong v;
+            foreach (string s in live) if (CloudedSaveGuardCore.Id(s, out v)) ids.Add(v);
+            return CloudedSaveGuardCore.Lost(src, ids, live, gone, o => Array.IndexOf(valid, o) >= 0);
+        }
+
+        static void Core()
+        {
+            int pg = (int)CloudedCore.kFlagPaged;
+            Ok(!CloudedSaveGuardCore.Out(true, true, pg, true), "carried is not out");
+            Ok(CloudedSaveGuardCore.Out(false, true, 0, false), "deferred is out");
+            Ok(CloudedSaveGuardCore.Out(false, false, pg, false), "paged is out");
+            Ok(CloudedSaveGuardCore.Out(false, false, 0, true) && !CloudedSaveGuardCore.Out(false, false, 0, false), "born row only in complete mode");
+            Ok(CloudedSaveGuardCore.Lower(4, 5) && CloudedSaveGuardCore.Lower(-1, 5) && !CloudedSaveGuardCore.Lower(5, 5) && !CloudedSaveGuardCore.Lower(6, 5), "lower");
+            Ok(!CloudedSaveGuardCore.Lower(-1, 0), "nothing to compare with");
+            List<string> src = Ls(L(1, "A"), L(2, "A"), L(3, "B"));
+            List<ulong> no = new List<ulong>();
+            Ok(Lost(src, src, no).Count == 0, "all there");
+            // same count, one lost: the count rule alone missed this
+            Ok(string.Join(",", Lost(src, Ls(L(1, "A"), L(2, "A"), L(9, "C")), no).ToArray()) == L(3, "B"), "another class does not replace");
+            Ok(Lost(src, Ls(L(1, "A"), L(2, "A")), no, 3).Count == 0, "alive elsewhere");
+            Ok(Lost(src, Ls(L(1, "A"), L(2, "A"), L(9, "B")), no).Count == 0, "replaced");
+            Ok(Lost(src, Ls(L(9, "A"), L(3, "B")), no).Count == 1, "one new object replaces one");
+            Ok(Lost(src, Ls(L(1, "A"), L(3, "B")), no).Count == 1, "an old object of the class is no replacement");
+            Ok(Lost(src, Ls(L(1, "A"), L(3, "B")), Us(2)).Count == 0, "removed by EA");
+            Ok(Lost(Ls(RecloudCore.EffectLine(1, 2)), Ls(), no).Count == 0, "effect lines do not count");
+            Ok(Lost(Ls(L(1, "A")), Ls(L(1, "Other")), no).Count == 0, "an object on the lot without a census line of its class");
+            Ok(CloudedSaveGuardCore.StillLost(Ls("a", "b"), null).Count == 2 && CloudedSaveGuardCore.StillLost(Ls("a", "b"), Ls("b")).Count == 1, "later look");
+            Ok(CloudedSaveGuardCore.Refuses(true, false, false) && !CloudedSaveGuardCore.Refuses(false, false, false) && !CloudedSaveGuardCore.Refuses(true, true, false) && !CloudedSaveGuardCore.Refuses(true, false, true), "refuses");
+            Ok(CloudedSaveGuardCore.kRefuseWhileShort, "default: refused as long as short");
+        }
+
+        static CbCheck K(ulong id, long n) { return new CbCheck { Id = id, N = n, C = 1 }; }
+
+        static void Game()
+        {
+            List<string> src = Ls(L(1, "A"), L(2, "B"), L(3, "C"));
+            // SgOut
+            Reset(); Rows.AddRange(Us(10, 11, 12)); Def.Add(10); sCarry[11] = true;
+            Ok(SgOut().Count == 2 && !SgOut().Contains(11), "SgOut: all but the carried one");
+            sSgOff = true; Ok(SgOut().Count == 1 && SgOut()[0] == 10, "SgOut: guard off = deferred only");
+            // SgRetry: both ways in, until the lot is in
+            Reset(); Rows.Add(10); sRcLots[10] = new RcLot { Census = src }; PageInAfter = 2;
+            List<ulong> paged = new List<ulong>();
+            Ok(SgRetry(false, paged) == 1 && Rows.Count == 0 && string.Join(",", How.ToArray()) == "rc,cb" && paged.Contains(10), "SgRetry: " + string.Join(",", How.ToArray()));
+            Reset(); Rows.Add(10); PageInAfter = 1000; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
+            Ok(SgRetry(false, paged) == 0 && How.Count >= 1 && SgOut().Count == 1, "SgRetry: ceiling, at least one attempt");
+            // re-cloud: same count, other object = refused, at every save
+            Reset(); CbCheck k = K(10, 3); Live = Ls(L(1, "A"), L(2, "B"), L(9, "X"));
+            SgJudge(k, src, null, 0);
+            Ok(SgRefuse(false, "save") && Logged("lot=0x000000000000000A lost=1 source=3 first " + L(3, "C")) && Logged("save refused"), "short re-clouded lot refused");
+            SgBegin(); Ok(SgRefuse(false, "save"), "second save refused too");
+            // what leaves later does not count, the lot heals when the lost one is replaced
+            Live = Ls(L(1, "A"), L(8, "C")); SgBegin(); Ok(!SgRefuse(false, "save") && sSgShort.Count == 0, "replaced later = whole; a later loss never refuses");
+            SgJudge(k, src, null, 0); Ok(sSgShort.Count == 1, "short again"); SgShortReset(); Ok(!SgRefuse(false, "save"), "world quit clears");
+            // two lots, the first in the list whole-hearted short, the second household
+            Reset(); Exempt.Add(10); SgJudge(K(10, 3), src, null, 0);
+            Ok(!SgRefuse(false, "save") && Logged("household or unknown scope: not refused"), "household / unknown scope only logs");
+            SgJudge(K(11, 3), src, null, 0); Ok(SgRefuse(false, "save"), "another short lot still refuses");
+            Reset(); SgJudge(K(11, 3), src, null, 0); Ok(!SgRefuse(true, "travel save") && Logged("travel: not refused"), "travel only logs");
+            // not judged
+            Reset(); sSaveBarrier = false; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "outside a save");
+            Reset(); CbCheck rf = K(10, 3); rf.Flags = CloudedCore.kFlagRefill; SgJudge(rf, src, null, 0); Ok(sSgShort.Count == 0, "refill");
+            Reset(); SgJudge(K(10, 3), src, null, 0); sSgOff = true; Ok(!SgRefuse(false, "save"), "guard off");
+            // a check still waiting at the write is judged there, once
+            Reset(); sRcLots[10] = new RcLot { Census = src }; sCbChecks.Add(K(10, 3));
+            Ok(SgRefuse(false, "save") && sSgShort.Count == 1 && SgRefuse(false, "save") && sSgShort.Count == 1, "waiting check");
+            Reset(); sRcLots[10] = new RcLot { Census = src }; Live = src; sCbChecks.Add(K(10, 3)); Ok(!SgRefuse(false, "save"), "waiting check, whole lot");
+            // unreadable
+            Reset(); Throws = true; SgJudge(K(10, 3), src, null, 0); Ok(SgRefuse(false, "save") && Logged("unreadable"), "unreadable is refused");
+            Throws = false; Live = src; Ok(!SgRefuse(false, "save"), "readable and whole again");
+            // born row: the mark is the source only with the row's census, else the count
+            Reset(); sCbMarkIds[10] = Us(1, 2, 3); sCbMarkClasses[10] = Ls("A", "B", "C");
+            k = K(10, 3); k.C = CloudedCore.ClassCensus(Ls("A", "B", "C")); Live = Ls(L(1, "A"), L(2, "B")); Count = 5;
+            SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("lost=1"), "born row by its mark");
+            SgShortReset(); k.C++; SgJudge(k, null, null, 0); Ok(!SgRefuse(false, "save"), "another source's mark is not used");
+            Count = 2; SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("objects=2 source=3"), "deferred lot by count");
+            // a reloaded re-cloud row
+            SgShortReset(); Count = 5; sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src; SgJudge(k, null, null, 0); Ok(sSgShort.Count == 1, "saved census of a re-cloud row");
+            // kept set pieces: counted once
+            Reset(); sCbKept[10] = new List<ObjectGuid> { new ObjectGuid(5), new ObjectGuid(6), new ObjectGuid(7), new ObjectGuid(8) };
+            Kept[5] = new Sims3.Gameplay.Objects.Decorations.Mimics.MovieSetPiece(); Kept[6] = new Sims3.Gameplay.Objects.Decorations.Mimics.Other();
+            Kept[7] = new Sims3.Gameplay.Objects.Decorations.Mimics.MovieSetPiece { HasBeenDestroyed = true };
+            SgJudge(K(10, 3), null, new CbLotState { Count = 2 }, 0); Ok(sSgShort.Count == 0, "kept set piece counts");
+            SgJudge(K(10, 4), null, new CbLotState { Count = 2 }, 0); Ok(sSgShort.Count == 1, "only live set pieces count");
+            SgShortReset(); SgJudge(K(10, 3), null, new CbLotState { Count = 2 }, 1); Ok(sSgShort.Count == 1, "paired set piece is in the count already");
+            // EA's own removals
+            Reset(); Live = Ls(L(1, "A"), L(2, "B")); Merged.Add(3); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "merged tree");
+            Merged.Clear(); Drop.Add(3); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "station piece");
+            StationNull = true; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 1, "station rule refused");
+            // boat objects of a port
+            Reset(); Sail = new Dictionary<ulong, bool>(); Sail[3] = true; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "kept boat object");
+            // refuse once
+            Reset(); CloudedSaveGuardCore.kRefuseWhileShort = false; SgJudge(K(10, 3), src, null, 0);
+            Ok(SgRefuse(false, "save"), "once: refused"); sCarryRedo = true; SgBegin(); Ok(SgRefuse(false, "save"), "once: the redo of the same save too");
+            sCarryRedo = false; SgBegin(); Ok(!SgRefuse(false, "save"), "once: the next save writes");
+            Exempt.Add(10); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); Exempt.Clear(); Ok(SgRefuse(false, "save"), "once: a lot that was only logged is still refused once");
+            // load line
+            Reset(); SgLoadLine(); Ok(Log.Count == 0, "no load line when on");
+            Complete = false; SgLoadLine(); Ok(Logged("ERROR kCloudedSaveComplete is OFF"), "load line when off");
+            Log.Clear(); On = false; SgLoadLine(); Ok(Log.Count == 0, "no load line without clouding");
+            Ok(SgOp("saveguard-off").Contains("off=1") && SgOp("saveguard-fail").Contains("fail=1") && SgOp("saveguard-on").Contains("off=0 fail=0") && SgOp("x").Contains("unknown"), "ops");
+        }
+
+        public static int Main()
+        {
+            Core(); Game();
+            Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
+            return sBad == 0 ? 0 : 1;
+        }
+    }
+}

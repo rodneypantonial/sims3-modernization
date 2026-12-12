@@ -432,7 +432,7 @@ namespace Ts3Fixes
                 try { if (CarryPick(id, why.StartsWith("travel"))) continue; } catch (Exception x) { ShortcutLog("clouded carry: pick threw " + x.GetType().Name); }   // docs/1001: carried lots stay out
                 try { CbPageIn(id, "before " + why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
             }
-            return Math.Max(0, left - CslDeferCount());   // what is still out: SgRetry (CloudedSaveBarrier.cs), the pass's last step
+            return Math.Max(0, left - CslDeferCount());   // what is still out: SgRetry (CloudedSaveGuard.cs), the pass's last step
         }
 
         static void CslStage()

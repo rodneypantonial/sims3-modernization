@@ -478,6 +478,7 @@ namespace Ts3Fixes
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             SpiReset();   // docs/384
             if (!CbLive()) return;
+            SgLoadLine();
             CslArm();   // docs/370 §10.1: native defers a save load only while armed
             sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbFillLastUs = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sNevPaged.Clear(); sNevFlush.Clear(); sVnArrivals.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbHeldBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset(); RzReset();
             // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
@@ -1659,7 +1660,6 @@ namespace Ts3Fixes
             finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); CslAfterDone(); }
             // loaded 0 objects: native kept the row, so the lot is still out (this used to count as in and queue a check)
             if (rc == -21 && !sSgOff && CbIndex(id) >= 0) rc = -22;
-            else if (sSaveBarrier && (rc == 0 || rc == -21)) SgWant(id, k.N, k.Flags);
             k.Rc = rc; k.Ms = spi ? spiMs : (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             int[] st;
@@ -2075,7 +2075,8 @@ namespace Ts3Fixes
             CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
             CbLeftDuringWait(id, st);   // §167: marked objects a Sim took off the lot while the check waited
             int twins = CbSettleKept(lot, id, st.Classes, st.Ids);
-            CbPageInMovieSetPaired(id, st);   // §220.4: after the spot twin rule, so the paired mark id is no layer row there
+            int paired = CbPageInMovieSetPaired(id, st);   // §220.4: after the spot twin rule, so the paired mark id is no layer row there
+            SgJudge(k, null, st, paired);   // save guard: judged once, here
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
             bool refill = (k.Flags & 4) != 0;

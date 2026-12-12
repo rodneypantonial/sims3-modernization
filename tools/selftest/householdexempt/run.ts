@@ -115,7 +115,9 @@ const SHAPES: [string, string][] = [
   // docs/370 sec. 187: second mark pass, its home / held gate, the row read in the pass, the pass-1 deferral hook
   ['CloudedBorn.cs', 'if (r == CloudedCore.kHomeUnknownHh && hbUnit == 0) Cb2Defer(lot, markSp);'],
   ['CloudedSaveBarrier.cs', 'write = delegate { if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return ea(); };'],
-  ['CloudedSaveBarrier.cs', 'while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - sSgT0)))'],
+  ['CloudedSaveGuard.cs', 'while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - sSgT0)))'],
+  ['CloudedSaveGuard.cs', 'bool hh = CarryExempt(LotManager.GetLot(e.Id));'],
+  ['CloudedSaveGuard.cs', 'bool r = CloudedSaveGuardCore.Refuses(bad, travel, hh);'],
   ['CloudedSaveLoad.cs', 'bool refuse = CloudedCore.SaveRefuse(left, travel);'],
   ['CloudedSecondMark.cs', 'if (!Cb2On() || CbTravelHome(lot)) return;'],
   ['CloudedSecondMark.cs', 'r = Cb2HomeGate(lot, r, hh);'],

@@ -97,7 +97,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
         static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; }
+        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SgShortReset(); }
 
         // native ClSavePre's nets (ClSlFlush / ClOutAbortImpl) count their fires; the barrier reads the count around the write
         static int SbNet() { try { return CloudedIc.Version() >= 3 ? (int)CloudedIc.PageInCost(100) : 0; } catch (Exception) { return 0; } }
@@ -137,6 +137,7 @@ namespace Ts3Fixes
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
             ulong rcGuid = sRcSavedGuid;
+            sSgSaved = rcSaved;   // RcSaveBegin clears the live one before the guard needs it
             bool settled = true;
             int passes = 0, net0 = 0, sims0 = SbSims(), sims1 = -1;
             bool notSettled = false;
@@ -206,92 +207,6 @@ namespace Ts3Fixes
             // d. every lot still out, for whatever reason its page-in was refused; never settled while one is
             work += SgRetry(travel, paged);
             return work > 0 || (!sSgOff && SgOut().Count > 0);
-        }
-
-        // ---- save guard (docs/handoff/save-empty-lot-1212.md): always on with clouding, no player switch ----
-        static bool sSgOff, sSgFailIn;   // harness only (saveguard-off / -fail), cleared by saveguard-on; every save logs them
-        static int sSgT0;
-        static readonly Dictionary<ulong, long> sSgWants = new Dictionary<ulong, long>();   // lot -> objects its source holds
-        static void SgWant(ulong id, uint n, uint flags) { if ((flags & CloudedCore.kFlagRefill) == 0) sSgWants[id] = n; }   // refill: the old count is stale
-
-        static void SgBegin()
-        {
-            sSgT0 = 0;
-            sSgWants.Clear();
-            foreach (CbCheck k in sCbChecks) SgWant(k.Id, k.N, k.Flags);   // paged in just before the save
-            if (sSgOff || sSgFailIn) { string l = "save-guard: TEST MODE" + (sSgOff ? " guard off" : "") + (sSgFailIn ? " page-ins refused" : ""); ShortcutLog(l); DiagLine(l); }
-        }
-
-        // the lots EA would write without their objects (saveguard-off: deferred ones only, the rule before 1212)
-        static List<ulong> SgOut()
-        {
-            List<ulong> r = new List<ulong>();
-            if (!CslNative()) return r;
-            for (int i = 0; i < CloudedIc.Count(); i++)
-            {
-                ulong id = CloudedIc.Id(i);
-                bool def = CslDeferred(id);
-                if (sSgOff ? def : CloudedSaveGuardCore.Out(sCarry.ContainsKey(id), def, CloudedIc.PagedState(Lo(id), Hi(id)), ScOn())) r.Add(id);
-            }
-            return r;
-        }
-
-        // pages in every lot still out until none is left or the ceiling. The flush wait (RecloudCore.kFlushSettleUs) is waited out here,
-        // with frames (Sleep(0)): the game finishes a drop's destroys between frames. Returns the lots paged in.
-        static int SgRetry(bool travel, List<ulong> paged)
-        {
-            int n0 = SgOut().Count, left = n0, tries = 0;
-            if (n0 == 0) return 0;
-            if (sSgT0 == 0) sSgT0 = System.Environment.TickCount | 1;
-            while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - sSgT0)))
-            {
-                long w0 = CbNowUs();
-                while (CbNowUs() - w0 < 50000) { try { Simulator.Sleep(0); } catch (Exception) { } }   // not in a task: wall time only
-                foreach (ulong id in SgOut())
-                {
-                    try
-                    {
-                        if (sRcLots.ContainsKey(id) && tries % 2 == 0) RcSavePageInLot(id);   // with its keep census
-                        else CbPageIn(id, "savecomplete");   // last-try rules (CbClearEnsure)
-                        if (CbIndex(id) < 0 && ScOn() && !paged.Contains(id)) paged.Add(id);
-                    }
-                    catch (Exception x) { ShortcutLog("save-guard: retry lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
-                }
-                left = SgOut().Count; tries++;
-            }
-            if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - sSgT0));
-            return Math.Max(0, n0 - left);
-        }
-
-        // right before EA's write, from the live counts only: a lot paged in by or just before this save with fewer objects than its
-        // source. A normal save is refused; a household or unknown-scope lot (the player may edit it) and a travel save only log.
-        static bool SgRefuse(bool travel, string kind)
-        {
-            if (sSgOff) return false;
-            bool refuse = false;
-            foreach (KeyValuePair<ulong, long> e in sSgWants)
-            {
-                int live = CloudedIc.LotCount(Lo(e.Key), Hi(e.Key));
-                if (!CloudedSaveGuardCore.Lower(live, e.Value)) continue;
-                bool hh = CarryExempt(LotManager.GetLot(e.Key));
-                if (!travel && !hh) refuse = true;
-                PatchCounters()[9333]++;
-                string l = "save-guard: lot=0x" + e.Key.ToString("X16") + " objects=" + live + " source=" + e.Value + " kind=" + kind
-                    + (travel ? " (travel: not refused)" : hh ? " (household or unknown scope: not refused)" : " (save refused: EA keeps the old file)");
-                ShortcutLog(l); DiagLine(l);
-            }
-            return refuse;
-        }
-
-        static string SgOp(string op)
-        {
-            if (op == "saveguard-off") sSgOff = true;
-            else if (op == "saveguard-fail") sSgFailIn = true;
-            else if (op == "saveguard-on") sSgOff = sSgFailIn = false;
-            else return "save-guard: unknown op " + op;
-            string r = "save-guard: off=" + (sSgOff ? 1 : 0) + " fail=" + (sSgFailIn ? 1 : 0);
-            DiagLine(r);
-            return r;
         }
 
         static void SbNotSettled(int passes)
