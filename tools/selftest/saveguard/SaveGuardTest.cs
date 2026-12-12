@@ -28,6 +28,8 @@ namespace Sims3.Gameplay.Core
 
 namespace Ts3Fixes
 {
+    static class Instantiator { public static bool kCloudedSaveRefuseShort; }
+
     static class CloudedIc
     {
         public static int Count() { return Fixes.Rows.Count; }
@@ -103,7 +105,7 @@ namespace Ts3Fixes
             Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
             Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
-            CloudedSaveGuardCore.kRefuseWhileShort = true; SgShortReset(); SgBegin(); Log.Clear();
+            Instantiator.kCloudedSaveRefuseShort = true; SgShortReset(); SgBegin(); Log.Clear();
         }
 
         static List<string> Lost(List<string> src, List<string> live, List<ulong> gone, params ulong[] valid)
@@ -135,8 +137,8 @@ namespace Ts3Fixes
             Ok(Lost(Ls(RecloudCore.EffectLine(1, 2)), Ls(), no).Count == 0, "effect lines do not count");
             Ok(Lost(Ls(L(1, "A")), Ls(L(1, "Other")), no).Count == 0, "an object on the lot without a census line of its class");
             Ok(CloudedSaveGuardCore.StillLost(Ls("a", "b"), null).Count == 2 && CloudedSaveGuardCore.StillLost(Ls("a", "b"), Ls("b")).Count == 1, "later look");
-            Ok(CloudedSaveGuardCore.Refuses(true, false, false) && !CloudedSaveGuardCore.Refuses(false, false, false) && !CloudedSaveGuardCore.Refuses(true, true, false) && !CloudedSaveGuardCore.Refuses(true, false, true), "refuses");
-            Ok(CloudedSaveGuardCore.kRefuseWhileShort, "default: refused as long as short");
+            Ok(CloudedSaveGuardCore.Refuses(true, false, false, false, false) && !CloudedSaveGuardCore.Refuses(false, false, false, false, true) && !CloudedSaveGuardCore.Refuses(true, true, false, false, true) && !CloudedSaveGuardCore.Refuses(true, false, true, false, true), "refuses");
+            Ok(!CloudedSaveGuardCore.Refuses(true, false, false, true, false) && CloudedSaveGuardCore.Refuses(true, false, false, true, true), "asked before: only the setting refuses again");
         }
 
         static CbCheck K(ulong id, long n) { return new CbCheck { Id = id, N = n, C = 1 }; }
@@ -207,12 +209,27 @@ namespace Ts3Fixes
             // boat objects of a port
             Reset(); Sail = new Dictionary<ulong, bool>(); Sail[3] = true; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "kept boat object");
             // refuse once
-            Reset(); CloudedSaveGuardCore.kRefuseWhileShort = false; SgJudge(K(10, 3), src, null, 0);
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; SgJudge(K(10, 3), src, null, 0);
             Ok(SgRefuse(false, "save"), "once: refused"); sCarryRedo = true; SgBegin(); Ok(SgRefuse(false, "save"), "once: the redo of the same save too");
-            sCarryRedo = false; SgBegin(); Ok(!SgRefuse(false, "save"), "once: the next save writes");
+            sCarryRedo = false; Log.Clear();
+            for (int i = 0; i < 2; i++) { SgBegin(); int c0 = sC[9333]; Ok(!SgRefuse(false, "save") && sC[9333] == c0 + 1 && Log.Count == i + 1 && Logged("refused before: written as it is"), "once: later save " + i + " writes, logs and counts"); }
+            // the asked lot pages in whole: entry dropped with a line, a new loss is asked again
+            Log.Clear(); Live = src; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0 && Logged("paged in whole"), "once: healthy page-in after the question");
+            Live = new List<string>(); SgJudge(K(10, 3), src, null, 0); SgBegin(); Ok(SgRefuse(false, "save"), "once: a new loss is asked again");
+            // objects back, then lost again
+            Live = src; SgBegin(); Ok(!SgRefuse(false, "save") && sSgShort.Count == 0, "once: objects back");
+            Live = new List<string>(); SgJudge(K(10, 3), src, null, 0); SgBegin(); Ok(SgRefuse(false, "save"), "once: lost again after they were back is asked again");
+            // lost, re-clouded with the loss, paged in equal: the loss was never asked, so the save still asks
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgJudge(K(10, 2), new List<string>(Live), null, 0);
+            Ok(sSgShort.Count == 1 && !Logged("paged in whole") && SgRefuse(false, "save"), "once: an equal page-in does not hide an unasked loss");
+            // a newer loss replaces the old entry
+            Live = Ls(L(1, "A")); SgJudge(K(10, 2), Ls(L(1, "A"), L(2, "B")), null, 0); Ok(sSgShort.Count == 1 && sSgShort[0].Source.Count == 2, "newest verdict replaces the old one");
+            SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); Ok(SgRefuse(false, "save"), "once: a world quit forgets who was asked");
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false;
             Exempt.Add(10); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); Exempt.Clear(); Ok(SgRefuse(false, "save"), "once: a lot that was only logged is still refused once");
             // load line
-            Reset(); SgLoadLine(); Ok(Log.Count == 0, "no load line when on");
+            Reset(); SgLoadLine(); Ok(Log.Count == 1 && Logged("kCloudedSaveRefuseShort=1 "), "only the setting when save-complete is on");
+            Log.Clear(); Instantiator.kCloudedSaveRefuseShort = false; SgLoadLine(); Ok(Logged("kCloudedSaveRefuseShort=0 "), "setting off is logged too");
             Complete = false; SgLoadLine(); Ok(Logged("ERROR kCloudedSaveComplete is OFF"), "load line when off");
             Log.Clear(); On = false; SgLoadLine(); Ok(Log.Count == 0, "no load line without clouding");
             Ok(SgOp("saveguard-off").Contains("off=1") && SgOp("saveguard-fail").Contains("fail=1") && SgOp("saveguard-on").Contains("off=0 fail=0") && SgOp("x").Contains("unknown"), "ops");

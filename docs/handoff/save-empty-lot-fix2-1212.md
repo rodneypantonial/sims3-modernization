@@ -2,7 +2,7 @@
 
 Branch `bugfix/save-paged-empty-fix2-1212` from 661e0bb02, worktree of the same name (`game-copy` junction: unlink only). Review: `save-empty-lot-review-1212.md` on `review/save-empty-lot-1212`.
 
-**State: only read and designed, NO code changed, nothing compiled (stopped at the context cap).** F8 is answered. Build the design below in order F5, F2, F3, F4, F7, F1, one commit and push each. Never commit on `bugfix/save-paged-empty-1212`.
+**State: F5 and F2 are built (2026-12-13), see the marks; the rest is design only.** F8 is answered. Build the design below in order F5, F2, F3, F4, F7, F1, one commit and push each. Never commit on `bugfix/save-paged-empty-1212`.
 
 Lenovo (dev PR #3, read 2026-12-13): no answer and no branch yet for the F1 design.
 
@@ -15,7 +15,7 @@ Lenovo (dev PR #3, read 2026-12-13): no answer and no branch yet for the F1 desi
 ## Design
 **F5 (built 2026-12-13)** `SgIsShort`, branch `Source == null` with `st == null`: after `CbStateMk` call `CwtPassAdjust`, `CbPageInTreeMerged`, `CbLeftDuringWait`, as `CbFinish` does. `CwtPassAdjust` removes its delta (`sCwtPassDeltas.Remove`): add a "keep" argument for this look, else a refused save takes the delta from the later `CbFinish`. Do not call `CbSettleKept` (it moves objects); `SgKeptPieces` stays.
 
-**F2** One setting: `[Tunable] kCloudedSaveRefuseShort = false` in `Instantiator.cs` plus the `TUNING_XML` line in `build-fixes.ts` (`tuning-defaults.ts` checks both) and `PINNED_TUNING` in `release-defaults-check.ts` = False. Test builds: `build-fixes.ts --on kCloudedSaveRefuseShort`. Remove the static `kRefuseWhileShort`.
+**F2 (built 2026-12-13, short lots only; the map for out lots comes with F1)** One setting: `[Tunable] kCloudedSaveRefuseShort = false` in `Instantiator.cs` plus the `TUNING_XML` line in `build-fixes.ts` (`tuning-defaults.ts` checks both) and `PINNED_TUNING` in `release-defaults-check.ts` = False. Test builds: `build-fixes.ts --on kCloudedSaveRefuseShort`. Remove the static `kRefuseWhileShort`.
 - Replace `e.Refused` by "asked in an earlier save": a save number that goes up in `SgBegin` unless `sCarryRedo`, and lot -> number of its first refusal. Two maps, one for short and one for out lots: a lot asked as out must still be asked when it is short later.
 - false: refuse once per lot, later saves write, log and count every time. Today `SgBegin` drops the entry, so later saves are silent; keep the entry.
 - A new verdict for the same lot replaces the old entry. A healthy one clears the entry only when it was already asked, with a log line; objects back clear it always. Reason: loss in play, then re-cloud and an equal page-in would otherwise write the loss without asking.

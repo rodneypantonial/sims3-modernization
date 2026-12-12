@@ -16,9 +16,9 @@ using Sims3.SimIFace;
 // mutant: ["pending check not judged", "foreach (CbCheck k in sCbChecks) if", "foreach (CbCheck k in new List<CbCheck>()) if"]
 // mutant: ["unreadable lot is written", "catch (Exception x) { bad = true;", "catch (Exception x) { bad = false;"]
 // mutant: ["household lot refused", "bool hh = CarryExempt(LotManager.GetLot(e.Id));", "bool hh = false;"]
-// mutant: ["travel refused", "Refuses(bad, travel, hh)", "Refuses(bad, false, hh)"]
+// mutant: ["travel refused", "Refuses(bad, travel, hh,", "Refuses(bad, false, hh,"]
 // mutant: ["last lot decides alone", "refuse |= r;", "refuse = r;"]
-// mutant: ["healed lot stays refused", "if (!bad) { sSgShort.RemoveAt(i); continue; }", "if (!bad) { }"]
+// mutant: ["healed lot stays refused", "if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); continue; }", "if (!bad) { }"]
 // mutant: ["guard off still refuses", "if (sSgOff) return false;", ""]
 // mutant: ["mark of another source used", "CloudedCore.ClassCensus(cls) == k.C", "true"]
 // mutant: ["mark never used", "CloudedCore.ClassCensus(cls) == k.C", "false"]
@@ -35,38 +35,56 @@ using Sims3.SimIFace;
 // mutant: ["waiting check without the merged trees", "CbPageInTreeMerged(e.Id, st);", ""]
 // mutant: ["waiting check without what a Sim took", "CbLeftDuringWait(e.Id, st);", ""]
 // mutant: ["CbFinish's state adjusted twice", "if (st == null)", "if (true)"]
-// mutant: ["refuse once never forgets", "if (!CloudedSaveGuardCore.kRefuseWhileShort && !sCarryRedo)", "if (false)"]
-// mutant: ["refuse once forgets in the redo", " && !sCarryRedo) sSgShort", ") sSgShort"]
-// mutant: ["refuse once forgets an unrefused lot", "RemoveAll(e => e.Refused)", "Clear()"]
-// mutant: ["short lots kept over a world quit", "static void SgShortReset() { sSgShort.Clear(); }", "static void SgShortReset() { }"]
-// mutant: ["no load line", "|| ScOn()) return;", "|| ScOn() || true) return;"]
-// mutant: ["load line always", "|| ScOn()) return;", ") return;"]
+// mutant: ["every save is the first", "if (!sCarryRedo) sSgSave++;", ""]
+// mutant: ["the redo counts as the next save", "if (!sCarryRedo) sSgSave++;", "sSgSave++;"]
+// mutant: ["asked in this save counts as asked", "asked < sSgSave", "asked <= sSgSave"]
+// mutant: ["a refusal is not remembered", "if (r && !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;", ""]
+// mutant: ["a lot that was only logged counts as asked", "if (r && !sSgAsked", "if (!sSgAsked"]
+// mutant: ["the setting is not read", "hh, before, Instantiator.kCloudedSaveRefuseShort", "hh, before, false"]
+// mutant: ["a later save is silent", "PatchCounters()[9333]++;", "if (before) continue; PatchCounters()[9333]++;"]
+// mutant: ["healed lot still counts as asked", "sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); continue;", "sSgShort.RemoveAt(i); continue;"]
+// mutant: ["healthy page-in drops an unasked loss", "if (!sSgAsked.ContainsKey(id) || ", "if ("]
+// mutant: ["healthy page-in keeps an asked loss", "SgHealthy(k.Id); return;", "return;"]
+// mutant: ["cleared lot still counts as asked", "sSgAsked.Remove(id);", ""]
+// mutant: ["old entry beside the new one", "sSgShort.RemoveAll(o => o.Id == k.Id);", ""]
+// mutant: ["short lots kept over a world quit", "sSgShort.Clear(); ", ""]
+// mutant: ["asked lots kept over a world quit", "sSgAsked.Clear(); ", ""]
+// mutant: ["no setting line", "ShortcutLog(s); DiagLine(s);", ""]
+// mutant: ["no load line", "if (ScOn()) return;", "return;"]
+// mutant: ["load line always", "if (ScOn()) return;", ""]
 namespace Ts3Fixes
 {
     // Save guard (docs/handoff/save-empty-lot-1212.md): always on with clouding, no player switch. A normal save is refused as long as a
-    // lot is out (its content exists only as our page) or short (its page-in lost objects). Rules: CloudedSaveGuardCore.
+    // lot is out (its content exists only as our page). A short lot (its page-in lost objects) refuses the first save only; later saves
+    // write it, log it and count it, unless kCloudedSaveRefuseShort (test builds). Rules: CloudedSaveGuardCore.
     public static partial class Fixes
     {
         static bool sSgOff, sSgFailIn;   // harness only (saveguard-off / -fail), cleared by saveguard-on; every save logs them
         static int sSgT0;
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
-        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost; public bool Refused; public string What; }
+        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost; public string What; }
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();   // stays over saves, until the lot is whole again or the world quits
         static Dictionary<ulong, List<string>> sSgSaved;   // sRcSaved as it was before this save
 
-        static void SgShortReset() { sSgShort.Clear(); }
+        static readonly Dictionary<ulong, int> sSgAsked = new Dictionary<ulong, int>();   // short lot -> the save that was first refused for it
+        static int sSgSave;   // number of this save; the second write of a failed save keeps it
+
+        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); }
 
         static void SgBegin()
         {
             sSgT0 = 0;
-            if (!CloudedSaveGuardCore.kRefuseWhileShort && !sCarryRedo) sSgShort.RemoveAll(e => e.Refused);
+            if (!sCarryRedo) sSgSave++;
             if (sSgOff || sSgFailIn) { string l = "save-guard: TEST MODE" + (sSgOff ? " guard off" : "") + (sSgFailIn ? " page-ins refused" : ""); ShortcutLog(l); DiagLine(l); }
         }
 
-        // loud at every world load: without save-complete a born or re-clouded lot is never paged in for the save
+        // at every world load: the setting, and loud: without save-complete a born or re-clouded lot is never paged in for the save
         static void SgLoadLine()
         {
-            if (!ShortcutOn("cloudedborn") || ScOn()) return;
+            if (!ShortcutOn("cloudedborn")) return;
+            string s = "save-guard: kCloudedSaveRefuseShort=" + (Instantiator.kCloudedSaveRefuseShort ? "1 (short lot: every save refused)" : "0 (short lot: refused once, then written)");
+            ShortcutLog(s); DiagLine(s);
+            if (ScOn()) return;
             string l = "save-guard: ERROR kCloudedSaveComplete is OFF: lots that are clouded at a save are not paged in, the save is not complete without this mod. Set it to True.";
             ShortcutLog(l); DiagLine(l);
         }
@@ -119,9 +137,23 @@ namespace Ts3Fixes
             if (!sSaveBarrier || (k.Flags & CloudedCore.kFlagRefill) != 0 || sSgOff) return;   // refill: the old count is stale
             SgEntry e = new SgEntry();
             e.K = k; e.Id = k.Id;
-            try { e.Source = recloud ?? SgSource(k); if (!SgIsShort(e, st, paired)) return; }
+            try
+            {
+                e.Source = recloud ?? SgSource(k);
+                if (!SgIsShort(e, st, paired)) { SgHealthy(k.Id); return; }
+                sSgShort.RemoveAll(o => o.Id == k.Id);   // the newest verdict; an unreadable lot is none, its entry comes beside the old one
+            }
             catch (Exception x) { ShortcutLog("save-guard: judge lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
             sSgShort.Add(e);
+        }
+
+        // a lot that is whole against its newest source. That source may already have the loss in it (lost in play, then re-clouded)
+        static void SgHealthy(ulong id)
+        {
+            if (!sSgAsked.ContainsKey(id) || sSgShort.RemoveAll(e => e.Id == id) == 0) return;   // a loss nobody was asked about stays
+            sSgAsked.Remove(id);
+            string l = "save-guard: lot=0x" + id.ToString("X16") + " paged in whole, its earlier loss was asked and is dropped";
+            ShortcutLog(l); DiagLine(l);
         }
 
         static List<string> SgSource(CbCheck k)
@@ -196,14 +228,16 @@ namespace Ts3Fixes
                 bool bad;
                 try { bad = SgIsShort(e, null, 0); }
                 catch (Exception x) { bad = true; e.What = "unreadable (" + x.GetType().Name + ")"; }
-                if (!bad) { sSgShort.RemoveAt(i); continue; }
+                if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); continue; }
                 bool hh = CarryExempt(LotManager.GetLot(e.Id));
-                bool r = CloudedSaveGuardCore.Refuses(bad, travel, hh);
-                e.Refused |= r;
+                int asked;
+                bool before = sSgAsked.TryGetValue(e.Id, out asked) && asked < sSgSave;
+                bool r = CloudedSaveGuardCore.Refuses(bad, travel, hh, before, Instantiator.kCloudedSaveRefuseShort);
+                if (r && !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;
                 refuse |= r;
                 PatchCounters()[9333]++;
                 string l = "save-guard: lot=0x" + e.Id.ToString("X16") + " " + e.What + " kind=" + kind
-                    + (travel ? " (travel: not refused)" : hh ? " (household or unknown scope: not refused)" : " (save refused: EA keeps the old file)");
+                    + (travel ? " (travel: not refused)" : hh ? " (household or unknown scope: not refused)" : r ? " (save refused: EA keeps the old file)" : " (refused before: written as it is)");
                 ShortcutLog(l); DiagLine(l);
             }
             return refuse;

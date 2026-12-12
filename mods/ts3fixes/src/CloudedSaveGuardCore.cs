@@ -21,17 +21,15 @@ using System.Globalization;
 // mutant: ["travel is refused", "isShort && !travel && !exempt", "isShort && !exempt"]
 // mutant: ["household or unknown scope is refused", "isShort && !travel && !exempt", "isShort && !travel"]
 // mutant: ["short lot is written", "return isShort && !travel", "return false && !travel"]
-// mutant: ["refuses once", "kRefuseWhileShort = true", "kRefuseWhileShort = false"]
+// mutant: ["never refused", "(always || !asked)", "always"]
+// mutant: ["the setting refuses no more than once", "(always || !asked)", "!asked"]
+// mutant: ["refused at every save", "(always || !asked)", "true"]
 namespace Ts3Fixes
 {
     // docs/handoff/save-empty-lot-1212.md: no lot is written while only our page (or the world file / the old save) holds its content.
     // Pure rules, no game types. A line is RecloudCore.CensusLine: "ID16:class".
     public static class CloudedSaveGuardCore
     {
-        // true: every normal save is refused as long as a lot is short. false: only the first one, the next save writes the lot as it is.
-        // Waits for Rodney's decision (2026-12-12). A lot that is still out is refused either way (CloudedCore.SaveRefuse).
-        public static bool kRefuseWhileShort = true;
-
         // a row of the clouded set whose content would not be in the save; carried = carry-save writes the content itself.
         // complete = kCloudedSaveComplete: plain born rows count too (off: they stay rows of the world file by that mode's design)
         public static bool Out(bool carried, bool deferred, int rowFlags, bool complete)
@@ -77,7 +75,9 @@ namespace Ts3Fixes
         // a later look at a lot found short: only what was lost then can still be lost; what left the lot since never refuses
         public static List<string> StillLost(List<string> lost, List<string> before) { return before == null ? lost : lost.FindAll(before.Contains); }
 
-        // a household or unknown-scope lot (the player may edit it) and a travel save (EA ignores the result) only log
-        public static bool Refuses(bool isShort, bool travel, bool exempt) { return isShort && !travel && !exempt; }
+        // a household or unknown-scope lot (the player may edit it) and a travel save (EA ignores the result) only log.
+        // asked = an earlier save was refused for this lot: written now, unless always (kCloudedSaveRefuseShort).
+        // A lot that is still out is refused either way (CloudedCore.SaveRefuse).
+        public static bool Refuses(bool isShort, bool travel, bool exempt, bool asked, bool always) { return isShort && !travel && !exempt && (always || !asked); }
     }
 }
