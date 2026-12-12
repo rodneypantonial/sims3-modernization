@@ -2290,9 +2290,12 @@ static bool ClManifestRow(int objects, DWORD* flags) {
 // docs/370 ยง59: with this save's own manifest (exact) nothing can have filled it since, so objects on it now are no layer content:
 // gape3 bp, two lots with only Stairs (the build managers make them at a save load; 0 in the lot vector at the save) came back
 // "not empty", were never paged in and lost 9 and 35 objects. Taken as foreign, the layer loads beside them (arch twins dropped).
+// A paged row is always taken: the save wrote the lot empty, its content is only in the page. After a trip the load may find only an
+// earlier manifest, and EA's few objects (the Stairs of ง59) would leave the lot empty for good.
+// shortcut: a lot saved whole without this mod after that manifest gets its page beside it (doubled, not lost)
 static bool ClReloadTakes(int objects, DWORD* flags, bool exact) {
     if (objects == 0) return *flags &= ~CL_FOREIGN, true;
-    if (objects > 0 && exact) *flags |= CL_FOREIGN;
+    if (objects > 0 && (exact || (*flags & CL_PAGED))) *flags |= CL_FOREIGN;
     return objects > 0 && (*flags & CL_FOREIGN);
 }
 static int ClManifestWrite() {

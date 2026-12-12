@@ -547,6 +547,8 @@ static void TestClouded() {
         // §59 gape3 bp: written empty (0 at the save), 6 Stairs at the reload, this save's own manifest: taken foreign
         f = CL_VACANT, ClManifestRow(0, &f), assert(ClReloadTakes(6, &f, true) && f == (CL_VACANT | CL_FOREIGN));
         f = 0, assert(!ClReloadTakes(-1, &f, true) && f == 0);                       // gone: still dropped with an exact manifest
+        f = CL_PAGED, assert(ClReloadTakes(6, &f, false) && f == (CL_PAGED | CL_FOREIGN));  // written as its page, earlier manifest (a trip): taken
+        f = CL_PAGED, assert(!ClReloadTakes(-1, &f, false));                         // a paged row whose lot is gone: dropped
     }
     g_clPreId = 0, g_clPreN = 0;
     // an unsaved new game has no guid: Open reports no born lots (0, the mark runs) instead of -1 (no mark, clouded-p2-1204 marks 0)
