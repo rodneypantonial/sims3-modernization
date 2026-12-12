@@ -132,6 +132,9 @@ NaN distance; never seen]; `HangAroundThenExtinguish.Init` reads the `as RouteCl
 
 ## 5. Proof status and repro
 
+docs/642 (post/reachprop-1206): FireReach now goes through ReachAssist (policy kTaskFire with NearFirst and the fire place
+test), and the place test counts the openings of the tile room's doors as no wall (s2702's "no place in reach").
+
 Built from code, not yet run in game. Offline: `node tools/selftest/fireclip/run.ts` (30 rule checks). Agent step
 `start_room_fire {max, radius, call, force, doors, outside, clear, status}` (StoryHandlers.cs), built after the player's
 case (a detonation on an upstairs double bed set two rooms on fire; five household Sims stood outside 16-20 m off and every
@@ -147,7 +150,7 @@ FireManager.CreateFire past 10; the player's log also shows exactly 10 fire tile
 showed a firefighter giving up with no clip walk: the game's radial plan picks one goal nearest the tile, and with the
 tiles round it burning that goal is on fire, which the fire policy refuses. FrPlan now tries places round the tile one by
 one (in reach, on its level, not burning, no wall to it; nearest the Sim first, at most 8 plans) when the game's pick is
-refused, for the normal and the clip steps. `clear` puts the lot's fires out between firings. EA RC job bp-onsw-fire-clip-earc1211r1 (2026-12-11) was hollow the same way: `pick: "smallest"` still took a 48-tile upstairs bedroom, 10 tiles burned, 0 doorway tiles found, fireclip cases/would/near walks 0 in both arms. `pick: "fits"` (since then the repro's pick) takes the largest indoor room of 2..`fit` (10) tiles so the cap burns all of it; `status` reports `room_full`, and the repro's until-steps fail fast (room not full or no case in 240 s = hollow). Repro `fire-clip` (repros.json) and
+refused, for the normal and the clip steps. `clear` puts the lot's fires out between firings. Repro `fire-clip` (repros.json) and
 spool jobs s2700 to s2703-fireclip-force (ABBA off/on/on/off, ~13 min,
 package built `--on kFireClip,kFireClipHh`). To read: off `cases` > 0 with `would` = cases; on `clip walks` or `normal
 place` > 0, `put out after` > 0, errors 0, snaps rare and counted.
