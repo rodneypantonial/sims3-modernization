@@ -5,5 +5,10 @@
     "class:WeatherStone": "weatherstonerelisten-check",
     "class:TipJar": "tipjar-clouded-census-todo",
     "class:DragonValleyEgg": "dragon-egg-clouded-todo"
-  }
+  },
+  "split": {
+    "main": ["bp", "ip", "ap", "china", "mf"],
+    "ea-laptop": ["tb", "rv", "ol"]
+  },
+  "machines": { "main": "Alienware (Steam)", "ea-laptop": "Lenovo (EA)" }
 }

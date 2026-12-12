@@ -555,3 +555,4 @@ tools/harness/chain-resume.ts TIMING
 tools/harness/test-audit.ts TIMING
 tools/harness/world-coverage.ts SLOW
 tools/harness/apply-queue.ts SLOW
+tools/harness/audit/split.ts
