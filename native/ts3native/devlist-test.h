@@ -1,5 +1,6 @@
 // TestDevList ([EaCrashFixes] DeviceListLock, devlist.cpp, docs/51 §847). Included by selftest.cpp; also builds alone, for the mutants
-// (markers in devlist.cpp): cl /EHsc /O2 /MT /W4 /WX /wd4505 /DDEVLIST_STANDALONE /Tp devlist-test.h
+// (markers in devlist.cpp): cl /EHsc /O2 /MT /DDEVLIST_STANDALONE /Tp devlist-test.h || echo COMPILE FAIL
+// No /WX there: a mutant that only leaves a parameter unused would count as killed by the compiler.
 // The game's add / remove are stand-ins with the same order of loads and stores and a thread switch between the steps.
 #ifdef DEVLIST_STANDALONE
 #define WIN32_LEAN_AND_MEAN
@@ -183,7 +184,15 @@ static void TestDevList() {
     g_dlAddOrig = add0, g_dlRemoveOrig = remove0, g_logTap = tap;
 }
 #ifdef DEVLIST_STANDALONE
+// a mutant can leave a list that never ends
+static DWORD WINAPI DltWatchdog(void*) {
+    Sleep(10000);
+    fputs("devlist-test: TIMEOUT\n", stderr);
+    TerminateProcess(GetCurrentProcess(), 3);
+    return 0;
+}
 int main() {
+    CloseHandle(CreateThread(NULL, 0, DltWatchdog, NULL, 0, NULL));
     _set_error_mode(_OUT_TO_STDERR), _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     const int raw = DltRace(DltAdd, DltRemove, 3000, false);
     printf("without the lock: %d of 3000 rounds broken\n", raw);
