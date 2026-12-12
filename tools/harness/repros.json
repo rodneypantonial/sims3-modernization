@@ -331347,6 +331347,18 @@
         "noMatch": [
           "armed: no held placeholder with a career; held 0"
         ]
+      },
+      "^clouded-desim: far state on=True .* held=([2-9]|[1-9][0-9]+) ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=2 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=9 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=12 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=4 pending=0 held=0 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2",
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=4 pending=0 held=2 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=2 must0=0 errors=0 inflight=0 ordered=2 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=2"
+        ]
       }
     },
     "steps": [
@@ -331652,8 +331664,7 @@
         },
         "waitS": 3,
         "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
-        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)",
-        "soft": "ok"
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
       },
       {
         "cmd": "npc_ledger",
@@ -331697,8 +331708,7 @@
             "maxS": 115
           }
         },
-        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
-        "soft": "ok"
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
       {
         "cmd": "reflect_call",
@@ -331710,6 +331720,18 @@
         },
         "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[1-9][0-9]* nobody=[0-9]+ twice=0 ",
         "note": "far share with clouding"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True .* held=([2-9]|[1-9][0-9]+) ",
+        "note": "two takes held: level-arm gives one NPC its body back, the other is still held at the save (npc_ledger save minHeld 1)"
       },
       {
         "cmd": "reflect_call",
