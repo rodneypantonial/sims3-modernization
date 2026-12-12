@@ -15,7 +15,7 @@ import { promisify } from 'node:util';
 const here = dirname(fileURLToPath(import.meta.url));
 const smoke = join(here, 'queues', 'fold-smoke-1211.json');
 const dry = async (file: string): Promise<string[]> => {
-  const { stdout } = await promisify(execFile)(process.execPath, [join(here, 'queue.ts'), file, '--dry-run'], { maxBuffer: 64 << 20, timeout: 200000 });
+  const { stdout } = await promisify(execFile)(process.execPath, [join(here, 'queue.ts'), file, '--dry-run'], { maxBuffer: 64 << 20, timeout: 200000, env: { ...process.env, TS3_AUDIT_EXIT: '0' } });
   return stdout.split('\n').filter(l => /rewind: not grouped|rewind auto: /.test(l));
 };
 if (process.argv[2] !== '--self-check') { console.error('usage: node tools/harness/queue-wiring-selftest.ts --self-check'); process.exit(2); }

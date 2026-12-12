@@ -3425,7 +3425,10 @@ if (values['dry-run']) {
     console.log(`  8 /memory + /native (${['version', ...Object.keys(j.ini ?? {}).map(k => k.split('.')[0]).filter((v, i, x) => x.indexOf(v) === i)].join(', ')}) before/after; close game; ai-usage.ts G ${j.id}`);
   }
   console.log(`backup: node tools/harness/backup-docs.ts${backupFull ? ' --full' : ''} --tag ${queueName} at the start (skipped when identical); end: cleanup.ts saves --apply --harness-only, backups --apply`);
-  process.exit(0);
+  // test-audit.ts (docs/1011 §3.2): queue-write rules; a V line fails the dry-run (exit 2) unless TS3_AUDIT_EXIT=0 (repin.ts checks its
+  // own rewrite, queue-wiring-selftest checks wiring: both print the lines but do not fail on rules about other keys)
+  const audit = spawnSync(process.execPath, [H('test-audit.ts'), '--at', 'write', resolve(file)], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
+  process.exit(audit.status === 2 && process.env.TS3_AUDIT_EXIT !== '0' ? 2 : 0);
 }
 
 // user-folder backup before any game run, smoke included (CLAUDE.md, docs/283 §7): scoped; --full when a job runs the save matrix (save-path test)

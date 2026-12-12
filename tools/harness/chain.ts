@@ -240,6 +240,9 @@ ${SP}'a', ['b'], {
   const queues: Q[] = specs.map(spec => { const { base, flags } = splitFlags(spec), { cwd, queue } = parseSpec(base); const f = resolve(cwd, queue); if (!existsSync(f)) { console.error(`queue not found: ${f}`); process.exit(2); } return { spec: base, cwd, queue, status: 'wait' as const, ...(flags.length ? { flags } : {}) }; });
   // preflight.ts at arm time: a FAIL refuses to arm the chain (--no-preflight skips; the run still checks each queue before it starts)
   if (!noPreflight) for (const q of queues) { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); if (failed(rows)) { console.error(`refusing to arm ${name}: preflight FAIL in ${q.queue}`); for (const l of preflightReport(rows)) console.error(`  ${l}`); process.exit(2); } }
+  // test-audit.ts at arm time (docs/1011 §3.2, chain-start rules over all queues in order): a V line refuses to arm; no flag skips it
+  const au = spawnSync(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...queues.map(q => resolve(q.cwd, q.queue))], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
+  if (au.status === 2) { console.error(`refusing to arm ${name}: test-audit V line(s) above (fix them, or a queue-level "auditWaive": { "<rule>": "<reason>" })`); process.exit(2); }
   mkdirSync(QUEUE_DIR, { recursive: true });
   writeState(p.state, { name, pid: 0, stopOnFail, ...(after.length ? { after } : {}), started: stamp(), queues });
   const out = openSync(p.log, 'a');
