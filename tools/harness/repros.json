@@ -313406,5 +313406,972 @@
         "note": "census equal for every listed lot after the reload"
       }
     ]
+  },
+  {
+    "id": "nraas-compat-bp-on",
+    "bug": "docs/386 G2-G4: NRaas Overwatch StuckCheck resets Sims our far-Sim T3 park holds; SP home inspection walks the objects of a clouded lot",
+    "fix": "ts3fixes NraasCompat.cs (overwatchshim, storyprogressionshim; CompatResolve rows StuckReset / InspectPass)",
+    "save": "menu",
+    "note": "docs/386 §12.5 ON arm, NOT RUN. NEEDS RX-9 SIGN-OFF (farfirst arm, as clouded-far-gate-fst1211 job 4). Bridgeport born setup from clouded-tpgate-farfirst-bp steps 0-13; modSet nraas-1211 (SP + Woohooer), Overwatch from the test install.",
+    "expect": "skip >= 1, Sim held and not moved, inspect pass hooked, household-parked 0",
+    "regexCases": {
+      "^nraas-compat: status ow=True sp=True owshim=True spshim=True held=[0-9]+ clouded=[1-9][0-9]* actors=[0-9]+ c=0/0/0/0$": {
+        "match": [
+          "nraas-compat: status ow=True sp=True owshim=True spshim=True held=0 clouded=12 actors=40 c=0/0/0/0"
+        ],
+        "noMatch": [
+          "nraas-compat: status ow=False sp=True owshim=True spshim=True held=0 clouded=12 actors=40 c=0/0/0/0",
+          "nraas-compat: status ow=True sp=True owshim=True spshim=True held=0 clouded=0 actors=40 c=0/0/0/0"
+        ]
+      },
+      " held=[1-9]": {
+        "match": [
+          "nraas-compat: status ow=True sp=True owshim=True spshim=True held=2 clouded=12 actors=40 c=0/0/0/0"
+        ],
+        "noMatch": [
+          "nraas-compat: status ow=True sp=True owshim=True spshim=True held=0 clouded=12 actors=40 c=0/0/0/0"
+        ]
+      },
+      "^nraas-compat: stuck sim=.+ invoked=True c=[0-9]+$": {
+        "match": [
+          "nraas-compat: stuck sim=Ann Lee invoked=True c=0"
+        ],
+        "noMatch": [
+          "nraas-compat: stuck none",
+          "nraas-compat: stuck no-overwatch"
+        ]
+      },
+      "^nraas-compat: parked sim=.+ held=True moved=False$": {
+        "match": [
+          "nraas-compat: parked sim=Ann Lee held=True moved=False"
+        ],
+        "noMatch": [
+          "nraas-compat: parked sim=Ann Lee held=False moved=False",
+          "nraas-compat: parked sim=Ann Lee held=True moved=True"
+        ]
+      },
+      "^nraas-compat: inspect lot=0x[0-9A-F]{16} result=True hooked=True$": {
+        "match": [
+          "nraas-compat: inspect lot=0x7D6F001A00D62480 result=True hooked=True"
+        ],
+        "noMatch": [
+          "nraas-compat: inspect lot=0x7D6F001A00D62480 result=False hooked=False",
+          "nraas-compat: inspect none lot=True mover=False"
+        ]
+      },
+      "^nraas-compat: status ow=True sp=True owshim=True spshim=True held=[0-9]+ clouded=[1-9][0-9]* actors=[0-9]+ c=[1-9][0-9]*/0/[1-9][0-9]*/[0-9]+$": {
+        "match": [
+          "nraas-compat: status ow=True sp=True owshim=True spshim=True held=1 clouded=12 actors=40 c=1/0/1/0"
+        ],
+        "noMatch": [
+          "nraas-compat: status ow=True sp=True owshim=True spshim=True held=1 clouded=12 actors=40 c=1/1/1/0",
+          "nraas-compat: status ow=True sp=True owshim=True spshim=True held=1 clouded=12 actors=40 c=0/0/1/0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "overwatchshim": true,
+          "storyprogressionshim": true
+        },
+        "waitS": 2,
+        "note": "docs/386 L2-L4 shims on (far stack on from the step before)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: status ow=True sp=True owshim=True spshim=True held=[0-9]+ clouded=[1-9][0-9]* actors=[0-9]+ c=0/0/0/0$",
+        "note": "switch read-back + both mods loaded, clouded lots present, counters 9232-9235 still 0"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 5,
+        "note": "unseen NPCs settle; the T3 park takes one",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " held=[1-9]"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "stuck"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: stuck sim=.+ invoked=True c=[0-9]+$",
+        "note": "Overwatch's own StuckCheck+ResetTask.Perform on one NPC our park holds (fails fast as 'stuck none' when nothing is parked)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "ResetTask is a 1 sim-minute alarm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "parked"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: parked sim=.+ held=True moved=False$",
+        "note": "L3: the park still holds the Sim, not moved"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "inspect"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: inspect lot=0x[0-9A-F]{16} result=True hooked=True$",
+        "note": "L4: SP inspection on a clouded lot for an NPC mover passes through the shim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: status ow=True sp=True owshim=True spshim=True held=[0-9]+ clouded=[1-9][0-9]* actors=[0-9]+ c=[1-9][0-9]*/0/[1-9][0-9]*/[0-9]+$",
+        "note": "counters: skips >= 1, household-parked 0, inspect passes >= 1"
+      }
+    ]
+  },
+  {
+    "id": "nraas-compat-bp-off",
+    "bug": "docs/386 G2-G4: NRaas Overwatch StuckCheck resets Sims our far-Sim T3 park holds; SP home inspection walks the objects of a clouded lot",
+    "fix": "ts3fixes NraasCompat.cs (overwatchshim, storyprogressionshim; CompatResolve rows StuckReset / InspectPass)",
+    "save": "menu",
+    "note": "docs/386 §12.5 OFF arm, NOT RUN. NEEDS RX-9 SIGN-OFF (farfirst arm, as clouded-far-gate-fst1211 job 4). Bridgeport born setup from clouded-tpgate-farfirst-bp steps 0-13; modSet nraas-1211 (SP + Woohooer), Overwatch from the test install.",
+    "expect": "counters 0, the mods' own bodies",
+    "regexCases": {
+      "^nraas-compat: status ow=True sp=True owshim=False spshim=False held=[0-9]+ clouded=[1-9][0-9]* actors=[0-9]+ c=0/0/0/0$": {
+        "match": [
+          "nraas-compat: status ow=True sp=True owshim=False spshim=False held=0 clouded=12 actors=40 c=0/0/0/0"
+        ],
+        "noMatch": [
+          "nraas-compat: status ow=False sp=True owshim=False spshim=False held=0 clouded=12 actors=40 c=0/0/0/0",
+          "nraas-compat: status ow=True sp=True owshim=False spshim=False held=0 clouded=0 actors=40 c=0/0/0/0"
+        ]
+      },
+      " held=[1-9]": {
+        "match": [
+          "nraas-compat: status ow=True sp=True owshim=False spshim=False held=2 clouded=12 actors=40 c=0/0/0/0"
+        ],
+        "noMatch": [
+          "nraas-compat: status ow=True sp=True owshim=False spshim=False held=0 clouded=12 actors=40 c=0/0/0/0"
+        ]
+      },
+      "^nraas-compat: stuck sim=.+ invoked=True c=[0-9]+$": {
+        "match": [
+          "nraas-compat: stuck sim=Ann Lee invoked=True c=0"
+        ],
+        "noMatch": [
+          "nraas-compat: stuck none",
+          "nraas-compat: stuck no-overwatch"
+        ]
+      },
+      "^nraas-compat: parked sim=.+ held=(True|False) moved=(True|False)$": {
+        "match": [
+          "nraas-compat: parked sim=Ann Lee held=False moved=True"
+        ],
+        "noMatch": [
+          "nraas-compat: parked none"
+        ]
+      },
+      "^nraas-compat: inspect lot=0x[0-9A-F]{16} result=.+ hooked=False$": {
+        "match": [
+          "nraas-compat: inspect lot=0x7D6F001A00D62480 result=threw:NullReferenceException hooked=False",
+          "nraas-compat: inspect lot=0x7D6F001A00D62480 result=False hooked=False"
+        ],
+        "noMatch": [
+          "nraas-compat: inspect lot=0x7D6F001A00D62480 result=True hooked=True"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: farfirst alone turns farsim, farsimt3, farsimt4, farhold, farsimoneinst on through SwDefault (farsimnraas: NRaas present or not)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "overwatchshim": false,
+          "storyprogressionshim": false
+        },
+        "waitS": 2,
+        "note": "docs/386 L2-L4 shims off (far stack on from the step before)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: status ow=True sp=True owshim=False spshim=False held=[0-9]+ clouded=[1-9][0-9]* actors=[0-9]+ c=0/0/0/0$",
+        "note": "switch read-back + both mods loaded, clouded lots present, counters 9232-9235 still 0"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 5,
+        "note": "unseen NPCs settle; the T3 park takes one",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " held=[1-9]"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "stuck"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: stuck sim=.+ invoked=True c=[0-9]+$",
+        "note": "Overwatch's own StuckCheck+ResetTask.Perform on one NPC our park holds (fails fast as 'stuck none' when nothing is parked)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "ResetTask is a 1 sim-minute alarm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "parked"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: parked sim=.+ held=(True|False) moved=(True|False)$",
+        "note": "off: the mod's reset ran (recorded only: its destination is the Sim's own spot)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "inspect"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: inspect lot=0x[0-9A-F]{16} result=.+ hooked=False$",
+        "note": "off: the mod's body (no stats object: may throw, recorded)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: status ow=True sp=True owshim=False spshim=False held=[0-9]+ clouded=[1-9][0-9]* actors=[0-9]+ c=0/0/0/0$",
+        "note": "off: all four counters 0"
+      }
+    ]
+  },
+  {
+    "id": "nraas-compat-bp-liveness",
+    "bug": "docs/386 §12.3 Woohooer / SP live-only scans: liveness with the NRaas set, everything of ours off",
+    "fix": "none (baseline arm for the world-liveness check, docs/1002)",
+    "save": "menu",
+    "note": "docs/386 §12.5 OFF liveness arm, NOT RUN. RC defaults, no far / shim patches; same Bridgeport born setup (steps 0-10 of clouded-tpgate-farfirst-bp), then 10 min fast play with SP + Woohooer + Overwatch; status lines give live actors for the vanilla-ratio compare.",
+    "expect": "status read-back with shims off, actors > 0, 0 script errors",
+    "regexCases": {
+      "^nraas-compat: status ow=True sp=True owshim=False spshim=False held=0 clouded=[0-9]+ actors=[1-9][0-9]* c=0/0/0/0$": {
+        "match": [
+          "nraas-compat: status ow=True sp=True owshim=False spshim=False held=0 clouded=12 actors=40 c=0/0/0/0"
+        ],
+        "noMatch": [
+          "nraas-compat: status ow=True sp=True owshim=False spshim=False held=1 clouded=12 actors=40 c=0/0/0/0",
+          "nraas-compat: status ow=True sp=True owshim=False spshim=False held=0 clouded=12 actors=0 c=0/0/0/0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: status ow=True sp=True owshim=False spshim=False held=0 clouded=[0-9]+ actors=[1-9][0-9]* c=0/0/0/0$",
+        "note": "read-back: both mods loaded, our shims and far park off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 600,
+        "note": "10 min fast play: SP scenarios, Woohooer scans, Overwatch alarms"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NraasCompatCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^nraas-compat: status ow=True sp=True owshim=False spshim=False held=0 clouded=[0-9]+ actors=[1-9][0-9]* c=0/0/0/0$",
+        "note": "liveness sample: live actors after 10 min"
+      }
+    ]
   }
 ]

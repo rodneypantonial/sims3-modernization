@@ -22,10 +22,11 @@ static class CompatResolveTest
                 Check(!(t[k].Asm == t[i].Asm && t[k].Type == t[i].Type && t[k].Method == t[i].Method), "listed once " + t[i].Type);
             }
             string fix = new string[] { "cleanupvfx", "lifeguardquit", "stairwaitend", "harvestextras", "wishupdatelost", "doorgen", "doorgen", "boatroamcap", "birthroute", "birthroute",
-                "visit", "elevatorresetriders", "privateeyecase", "privateeyecase", "modquitguard", "failreplan", "woohootywait", "casrowleak", "casrowleak", "unloaddesim" }[t[i].Kind];
+                "visit", "elevatorresetriders", "privateeyecase", "privateeyecase", "modquitguard", "failreplan", "woohootywait", "casrowleak", "casrowleak", "unloaddesim",
+                "overwatchshim", "storyprogressionshim" }[t[i].Kind];
             Check(t[i].Fix == fix, "fix name matches kind " + t[i].Type);
             string m = new string[] { "Cleanup", "SurveyLot", "OnPortalStart", "DoHarvest", "Update", "AddOccultType", "Remove", "Run", "HaveTheBaby", "Cleanup",
-                "Run", "OnReset", "Run", "Cleanup", "OnWorldQuit", "SetRouteOptions", "GoToLotSuccessEx", "AddGridItem", "CreateGridItems", "Allowed" }[t[i].Kind];
+                "Run", "OnReset", "Run", "Cleanup", "OnWorldQuit", "SetRouteOptions", "GoToLotSuccessEx", "AddGridItem", "CreateGridItems", "Allowed", "Perform", "PassesHomeInspection" }[t[i].Kind];
             Check(t[i].Method == m, "method matches kind " + t[i].Type);
         }
         // a fixture table: more entries of a kind than slots -> the extra one gets -1

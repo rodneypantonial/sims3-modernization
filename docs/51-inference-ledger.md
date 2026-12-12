@@ -9696,15 +9696,32 @@ Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), 
 Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 6247 gate first-missing index, 6248 kept total; `unloaddesimfarsave` default ON, acts only with the gate open). Queues `clouded-far-gate-1208y`, `clouded-savematrix-1208y` (NOT RUN).
 
 ## 809. FO-6 page-in oracle (2026-12-11, docs/385 §9, far-stack step 3; built, not run)
+
+## 991. Far-Sim takeover S3/S4/S6 and NPC homes in clouding (2026-12-11, docs/385 §9, docs/410 §6 S3/S4/S6; built, not run)
 | Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|
+| I-815-1 | 385 §9 S3 | With the 250 m wake radius a held no-placeholder Sim is rebuilt where clouding pages its lot in, so no extra page-in churn | WakeCm selftest boundaries [verified]; churn not measured | `clouded-far-gate-fst1211` | page-in count equal to the 1208y arm | more page-ins per sim hour | inferred |
+| I-815-2 | 385 §9 S4 | A TG visit later moves an S4 hold to `TgVisit.Dest` (TgTick), so S4 changes only flush / story wakes | TgTick read [verified, code] | far gate job: counter 6276 with no household touch | 6276 > 0, household-touched 0 | a held visitor stuck at home past its visit | verified (read) |
+| I-815-3 | 385 §9 NPC homes | A save-load deferred NPC home is in `g_clSet` (`CbIndex >= 0`) at the reinstate pass, so its residents go to `UhHoldAtLoad` | ClDoneImpl removes only at page-in [verified, code] | `clouded-desim-save-fst1211` far-held= > 0 | far-held >= 1 | far-held=0 with npc-homes>0 | verified (read) |
+| I-815-4 | 385 §9 S6 | `farfirst` reaches farsim/t3/t4/farhold/oneinst before they are read (world load / per switch gen) | SwitchCache off until tuning set, FhRefresh per gen [verified, code] | farfirst variant queue (RX-9) | switch read-back all on | any read-back off | verified (read) |
+| I-815-5 | 370 §10.2 | No EA path reads a deferred NPC home's objects before a page-in besides MoveIn/MoveOut, which page in | MoveIn/MoveOut page-in hooks read; other readers not traced | `sm-{bp,sv}-saveload-npc-equal-fst` digest equal | digest equal after save B -> load B | digest differs / household data missing | inferred |
+| I-815-6 | 370 §10.2 | A lot that answered "not yet" in the 3 passes pages in once the 1 s flush settle has passed, so the synchronous retry (10 s ceiling) turns would-be refusals into saves | `PageInAfterFlush` settle rule [verified, code]; other not-yet causes (native event defer) not seen at save | save-matrix jobs: `save retry tries=` lines with left=0, no `save refused` | left=0 after retry | `save refused` line | inferred |
+
+## 992. NRaas compat shims L2-L4 (2026-12-11, docs/386 §12; built, NOT RUN)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-832-1 | 386 §12 | SP home inspection (L4) on a clouded NPC home with no loaded objects answers "empty lot, passes", the same as SP's own `mEmpty` path | NRaas source `HomeInspection.cs:48-60, :115` read; the optional career-item check is skipped for that lot [inferred, minor] | repro `nraas-compat-bp-on`, check `NraasCompatCheck inspect` | counter 9234 > 0, no ScriptError, household inspections kept (9235) | an SP failure or a differing verdict on a lot the player can see | verified (source); runtime open |
+| I-832-2 | 386 §12 | Overwatch ResetCheck misbehaves on no far Sim: it walks live bodies only, parking refuses a Sim with aging in progress (`FAgeUp`, `AgeOk`), FarHold holds no aging alarm | `ResetCheck.cs:126-160` read; park fact names read | queue `nraas-compat-1211` (bp-nraas-compat-on), scriptErrorsMax 0 | no ResetSimTask on a parked Sim | a reset of a T3 Sim | inferred |
+| I-832-3 | 386 §12 | CleanupVehicles answers like vanilla + Overwatch: clouded lots' vehicles are paged out with the lot, a T3-parked Sim is never in a car (park needs `NoCarry` + standing) | `CleanupVehicles.cs:216-330` read | same queue | vehicle count equal ON vs OFF arm | a vehicle deleted only in the ON arm | inferred |
+| I-832-4 | 386 §12 | T3 parks happen within 15 min on the fast Bridgeport load with the shims on (L3 skip + recover gate leave parked Sims parked) | design only | repro polls `held=[1-9]`, maxS 900 | `held` reaches >= 1; 9233 (household parked) stays 0 | held stays 0, or 9233 > 0 | inferred |
+
+## 809. FO-6 page-in oracle (2026-12-11, docs/385 §9, far-stack step 3; built, not run)
 | I-809-1 | 385 §9 | `FaModelRow` with the timer's raw due tick gives FO-6 the same start state at page-in as at an FO-4 park (food quality stage, dish, trash age from the armed callback name) | reader reused unchanged; FO-7 seeded proof compared EA vs model for the same three classes in farstack runs [verified doc]; page-in use not run | `ea-fo6-oracle-1211`: summary `rows=` > 0, `refused` below rows | rows > 0, equal > 0 | every row refused, or a `pre threw` line | inferred |
 | I-809-2 | 385 §9 | A clouded sweep pages in lots with overdue food / dish / trash timers on an EA world (Moonlight Falls) | sweep repro read; timers on venue / NPC lots not counted | same job | at least one `rows=` >= 1 | rows=0 on every page-in (then the long-dt job) | inferred |
 | I-809-3 | 385 §9 | Diffs come from catch-up policy (GC-9 once-fire, end-state damping), not from reader errors | policies read in CloudedCatchUp.cs / docs/403 [verified code]; no run | same job: diff lines per class against the policy that fired (`mechanisms=` of the same lot) | each diff explained by a fired policy | a diff with no matching mechanism | inferred |
 
 ## 810. Cloud venues and resorts (2026-12-11, docs/415; built, not run)
-| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
-|---|---|---|---|---|---|---|---|
 | I-810-1 | 415 §1 | The SV 28 "untagged venue" lots are not a hold: B3 + lever 1 already lift them in game; the matrix "OPEN" is an offline limit (record v32 has no sub type) | live 12-09 logs: 26/28 marked, 10 untagged `equal=yes`, page-in mismatches 0 [verified, counted] | `sv-venuetype` | `venuetype mark no 0 page-in no 0` | any mismatch | built |
 | I-810-2 | 415 §2 | Only `DailyUpdate -> DoUpdate` harms a born resort; hourly check, bubbles, degradation and NPC feeding are inert without controllable Sims or buffets | decompiled ResortManager [verified] | `ip-resort-daily` | skipped>=1, caught-up>=1 fail 0, `closed=False` | script error, closed=True after catch-up | built |
 | I-810-3 | 415 §2 | One DoUpdate at page-in equals the daily updates a loaded resort would have run (idempotent per day) | DoUpdate body not traced for per-day accumulation [inferred] | catch-up line `rating-before` vs `rating`, `same=` | same=True on an unvisited resort | same=False with no cause | open |
@@ -9906,7 +9923,6 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 ## 990. Homes at load: EA household placement paths (2026-12-11, docs/370 §216, `feature/clouded-homes-at-load-1211`, built, not run)
 
 | ID | Doc | Claim | Evidence | Test | Confirms | Refutes | Status |
-|---|---|---|---|---|---|---|---|
 | V-801-1 | 370 §216 | `Household.SetLot` (sets `LotHome`) is called only from `Lot.MoveIn` and `EditTownModel`; `MoveSelectableIntoRoommateLot` and the travel / SU picks go through `Lot.MoveIn` | decompiled Sims3GameplaySystems grep (`.SetLot(`, `MoveIn(`) | - | - | - | **verified** (decompiled) |
 | V-801-2 | 370 §216 | `MoveIntoUniversityHousehold` filters candidates on `!IsLotEmptyFromObjects()`, so a born lot is never picked unless paged in first | decompiled TravelUtil | - | - | - | **verified** (decompiled) |
 | V-801-3 | 370 §216 | `ImportTravellingHousehold` runs before PostWorldInitializers (our world start) and `PostTravelingFixUp` after | decompiled InWorldState.Startup | - | - | - | **verified** (decompiled) |

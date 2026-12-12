@@ -2838,6 +2838,8 @@ namespace Ts3Fixes
                 case "phonecallschedule": return Instantiator.kPhoneCallSchedule;
                 case "phonecallrearm": return Instantiator.kPhoneCallRearm;
                 case "woohootywait": return Instantiator.kWooHootyWait;
+                case "overwatchshim": return Instantiator.kCompatOverwatchShim;  // NraasCompat.cs: docs/386 L2 + L3 (NRaas Overwatch)
+                case "storyprogressionshim": return Instantiator.kCompatStoryProgressionShim;  // NraasCompat.cs: docs/386 L4 (NRaas StoryProgression)
                 case "invitecallreply": return Instantiator.kInviteCallReply;
                 case "gradvisitors": return Instantiator.kGradVisitors;
                 case "resumetns": return Instantiator.kResumeTns;

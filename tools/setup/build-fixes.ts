@@ -1393,6 +1393,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kServiceChurnLog value="False" />
     <kInUseSweepLog value="False" />
     <kResetCleanupLog value="False" />
+    <kCompatOverwatchShim value="False" />
+    <kCompatStoryProgressionShim value="False" />
   </Current_Tuning>
 </base>
 `;
