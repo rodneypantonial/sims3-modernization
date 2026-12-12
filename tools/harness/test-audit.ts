@@ -212,7 +212,10 @@ async function runMutants() {
   for (const [file, from, to] of MUTANTS) {
     const src = join(AUDIT, file), text = readFileSync(src, 'utf8');
     assert.ok(text.includes(from), `mutant site gone: ${file} ${from}`);
-    writeFileSync(src, text.replace(from, to));
+    // first occurrence outside `// mutant:` marker lines (run-mutants.ts markers quote the same code text)
+    const masked = text.replace(/^[ \t]*\/\/[ \t]*mutant:.*$/gm, l => ' '.repeat(l.length)), at = masked.indexOf(from);
+    assert.ok(at >= 0, `mutant site only in a marker line: ${file} ${from}`);
+    writeFileSync(src, text.slice(0, at) + to + text.slice(at + from.length));
     try {
       const { spawnSync } = await import('node:child_process');
       const r = spawnSync(process.execPath, [import.meta.filename, '--self-check'], { encoding: 'utf8', windowsHide: true, timeout: 120000 });
