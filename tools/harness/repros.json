@@ -294626,6 +294626,43 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Holly Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: positions at the seed"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -294684,6 +294721,11 @@
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
       },
       {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stood during the feed (names the Sim if the seed lot was refused as near)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -294707,7 +294749,7 @@
           ],
           "everyS": 2,
           "maxS": 10,
-          "hollow": "the seed lot was never re-clouded past the spawn gate (refused: see its recloud refused line)"
+          "hollow": "the seed lot was never re-clouded past the spawn gate (see its recloud refused line; near a household Sim = the household_where step before this one)"
         },
         "note": "the gate took the seeded AshPile during the keep re-cloud: without this the run proves nothing"
       },
@@ -294986,6 +295028,43 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Holly Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: positions at the seed"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -295044,6 +295123,11 @@
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
       },
       {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stood during the feed (names the Sim if the seed lot was refused as near)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -295067,7 +295151,7 @@
           ],
           "everyS": 2,
           "maxS": 10,
-          "hollow": "the seed lot was never re-clouded past the spawn gate (refused: see its recloud refused line)"
+          "hollow": "the seed lot was never re-clouded past the spawn gate (see its recloud refused line; near a household Sim = the household_where step before this one)"
         },
         "note": "the gate took the seeded AshPile during the keep re-cloud: without this the run proves nothing"
       },
