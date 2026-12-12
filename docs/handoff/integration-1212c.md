@@ -220,3 +220,43 @@ for n in 26-int1212c-1b-movieset 26-int1212c-2-repro-fixes-rerun1 26-int1212c-3-
 - The gate result and the backlog state are in the agent's final report: no commit may follow the gate stamp, because queue.ts compares the stamp sha with the branch tip.
 - Full selftest on b8a48ca05: 619 PASS, 2 FAIL, 21 min. `cloudinggates`: a mutant marker from a3c216d4c quotes the text of a test anchor, so the anchor matched twice; the anchor is unique now. `householdexempt`: two sites not in `sites.json`; rows taken over from da5bd595e, where they were reviewed. Both pass alone.
 - Gate row build+queues: 181 of the 270 dry runs fail; 176 are older queues this branch did not change, none is a 1212c queue. The gate rule stays; `bugfix/queue-archive-1212` archives dead queues and repairs live ones. Merge it here, then one full `--timing` run and the gate.
+
+## Ninth agent: remaining steps (written 2026-12-12 by the eighth, which stopped at the context cap). Replaces the command block of "Seventh agent"
+State: no gate result, no stamp, game idle. Hold "gate 1212c" is on. All 26-int1212c scripts and 28, 30, 30, 35 are on `.sh.hold`. The eighth agent has no process running.
+```
+M=<repo>; W=$M/.claude/worktrees/merge-integration-1212c; B=$M/probe-out/queue/backlog; S=<your scratchpad>
+# 1. merge the archive branch (sha from agent a2523dcea19617c45, branch bugfix/queue-archive-1212, based on b8a48ca05)
+cd $W && git status --short                       # must be empty
+git merge --no-ff <sha>                           # 3-way, never take a side; message: "🔀 Merge ...", last line "Assisted with AI"
+#    push: personal token, never printed
+git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' push dev merge/integration-1212c
+# 2. all gate rows before the long run: fills the dry-run memo, writes no stamp (19 min for 270 queues with --jobs 3)
+node tools/harness/gate-check.ts --branch merge/integration-1212c --base merge/integration-1212 --full-timing --no-stamp --jobs 3 --max-hours 3 > $S/warm.txt 2>&1
+#    only the selftest row may FAIL. Any other FAIL: fix, commit, push, repeat BEFORE step 4
+# 3. main sends "stop now" to the other agents. Start only when no process of their worktrees is alive (check command lines; never end them yourself)
+# 4. full run on the final tip, background (21 min on b8a48ca05)
+node tools/selftest-all.ts --timing --max-hours 3 > $S/full.log 2>&1
+# 5. stage A gate, background (about 4 min plus the dry runs, which read the memo)
+node tools/harness/gate-check.ts --branch merge/integration-1212c --base merge/integration-1212 --full-timing --max-hours 2 > $S/gateA.txt 2>&1
+# 6. GATE PASS and stamp sha = tip ($M/probe-out/gate/merge__integration-1212c.json): smoke first
+mv $B/26-int1212c-1-smoke.sh.hold $B/26-int1212c-1-smoke.sh
+cd $M && node tools/harness/hold.ts off
+node tools/harness/status.ts                      # the first job must really run in the game on 0.36.348-int1212c
+# 7. then the rest, in this order
+for n in 1b-movieset 2-repro-fixes-rerun1 3-desimsave 4-far-gate 5-rabbithole 6-hbdock 7-hbsail; do mv "$B/26-int1212c-$n.sh.hold" "$B/26-int1212c-$n.sh"; done
+```
+- Before step 6, read in the scripts that their conditions are still there (1b and later: smoke PASS; 7-hbsail: hbdock PASS). The eighth agent did NOT check this.
+- Do NOT release 28-direct-sim-save, 30-careers-settle-rerun2, 30-x3rest-alienware or 35-cloud-venues-rerun. Main gave them to the repin agent (`docs/handoff/backlog-repin-1212c.md` on `bugfix/backlog-repin-1212c`); it needs the final sha after the gate.
+- After the gate stamp nobody commits on merge/integration-1212c, not even a handoff or a queue: queue.ts compares the stamp sha with the tip.
+
+Traps:
+- Any edit of a tracked file while the full run is going voids its stamp ("tree changed mid-run"). The run goes on after a FAIL, so let it end and read all faults. `--failed` gives only a partial stamp, which the gate refuses.
+- A changed `.ts` outside `tools/selftest` needs a real mutation run: `gate-check.ts --run-mutants <file>`. Do it before the full run. No hand-entered records.
+- A mutant marker that quotes the exact text of a selftest anchor makes that anchor match twice (cloudinggates). Check this first when a selftest reports "anchor not unique or missing".
+- A change in repros.json or a new builds.json row makes the gate dry-run every queue that names it.
+- Foreground commands move to the background after about 3 min, and sleep or poll loops are refused: start long commands in the background, or use one `waitfor.ts log <file> <re> --timeout <t> --label <x>`.
+- Keep `.sh` paths under probe-out/queue out of long-running command lines, except for the backlog start itself.
+- No dry run, mutant run or self-check of queue.ts while a backlog script starts: the start refuses with "another queue is running".
+- If the gate is put off for long, tell main: the hold keeps the game idle.
+
+Open for main: master has the idle-watchdog test fault too (fix = the `utimesSync` line of b8a48ca05). Cleanup afterwards: worktrees bugfix-mutants-1212c, bugfix-mutants-1212c-tests, bugfix-mutants2-1212c (all clean, nothing to merge) with cleanup.ts.
