@@ -203,7 +203,7 @@ export function notice(place: Tour[number], main: Run[], van: Run[]): Place {
   const sign = place.kind === 'home' ? 'guests' : place.kind as 'venue' | 'street';
   const none = (why: string): Place => ({ place: place.name, status: 'HOLLOW', vanilla: [], main: [], vanillaEmpty: NaN, mainEmpty: NaN, why });
   if (!main.length || !van.length) return none(`no ${main.length ? 'vanilla' : 'main'} run`);
-  const at = (r: Run) => r.samples.filter(s => s.place === place.name), all = [...main, ...van];
+  const at = (r: Run) => r.samples.filter(s => s.place === place.name && !(place.event && s.hour < place.from!)), all = [...main, ...van];
   const gaps = all.filter(r => !at(r).length).map(r => r.name);
   if (gaps.length) return none(`no samples in ${gaps.join(', ')}`);
   if (new Set(all.flatMap(at).map(s => /^(sat|sun)/i.test(s.day))).size > 1) return none('weekend against weekday: rerun the odd job');
@@ -263,6 +263,7 @@ export function noticeTable(j: ReturnType<typeof noticeAll>): string {
 // mutant: ["event: no crowd in vanilla judged", "if (pv < EVENT_MIN_PEAK) return", "if (false) return"]
 // mutant: ["event: tiny peak only checked", "if (pm < pv * TOO_FEW) return", "if (false) return"]
 // mutant: ["event: opening not seen", "if (!hours.includes(Math.floor(place.from!))) return", "if (false) return"]
+// mutant: ["event: the hour before the opening counts", " && !(place.event && s.hour < place.from!)", ""]
 // mutant: ["event: judged as a normal place", "if (place.event) {", "if (false) {"]
 // mutant: ["noticeable: stretch never ends", "if (n > 0) from = null;", ""]
 // mutant: ["noticeable: missing place passes", "if (gaps.length) return none", "if (false) return none"]
@@ -413,6 +414,7 @@ function selfCheckNotice() {
   es('PASS', [[0, 0, 8, 8, 8, 8]], [[0, 0, 8, 8, 8, 8]]); // vanilla opens empty too
   es('HOLLOW', [[3, 3, 3, 3, 3, 3]], [[3, 3, 3, 3, 3, 3]]); es('PASS', [[4, 4, 4, 4, 4, 4]], [[4, 4, 4, 4, 4, 4]]);
   es('HOLLOW', [[4, 4, 8, 8, 8, 8]], undefined, 13); // the opening hour itself was not sampled
+  es('PASS', [[0, 0, 0, 4, 4, 8, 8, 8, 8]], [[0, 0, 0, 4, 4, 8, 8, 8, 8]], 15); es('FAIL', [[9, 9, 9, 0, 0, 8, 8, 8, 8]], [[0, 0, 0, 4, 4, 8, 8, 8, 8]], 15); // the hour before the opening does not count
   assert.match(ev([[4, 4, 4, 4, 4, 4]])[0].why, /^event peak 8\.0 \/ 4\.0, start 4\.0 \/ 4\.0; run one more pair$/);
   // the second pair is pooled: 4 and 8 of 8 = 0.75
   es('PASS', [[4, 4, 4, 4, 4, 4], [4, 4, 8, 8, 8, 8]], [[4, 4, 8, 8, 8, 8], [4, 4, 8, 8, 8, 8]]);

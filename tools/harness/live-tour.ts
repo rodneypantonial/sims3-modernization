@@ -3,11 +3,13 @@
 // place. The same in every arm, also without our mod. tools/harness/liveness-ratio.ts reads the lines ("Census line" in the handoff).
 //   {"cmd": "live_tour", "args": {"everyS": 20, "places": [{"name", "kind": "street"|"venue"|"home", "visit": "0x<lot>"|"home", "at"?: [x,y,z], "type"?, "from", "to"}]}}
 //   node tools/harness/live-tour.ts --self-check
+// An event place (festival, party) gives "event": true, "from" = its opening hour and "hours" instead of "to"; its samples start one hour before "from".
 // visit = the lot the selected Sim must stand on (a street spot: the lot beside it); at = camera target (default: that lot).
 import assert from 'node:assert/strict';
 
 type Ag = (cmd: string, args?: any) => Promise<any>;
-export type Place = { name: string; kind: 'street' | 'venue' | 'home'; visit: string; at?: number[]; type?: string; from: number; to: number };
+export type Place = { name: string; kind: 'street' | 'venue' | 'home'; visit: string; at?: number[]; type?: string; from: number; to: number; event?: boolean; hours?: number };
+export const EVENT_LEAD = 1; // hours before the opening
 type Io = { sleep: (ms: number) => Promise<unknown>; now: () => number; out: (l: string) => void };
 const SPEED = { normal: 'Normal', ultra: 'Triple' }, CAM_M = 30, STALL_S = 180, RESEND_S = 120;
 
@@ -34,13 +36,15 @@ export function sampleLine(p: Place, c: any, bad: string, arrivals: number): str
 
 export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean; result?: any; error?: string }> {
   try {
-    const places: Place[] = args?.places ?? [], everyS = args?.everyS ?? 20;
+    const places: Place[] = (args?.places ?? []).map((p: Place) => p.hours ? { ...p, to: Math.min(24, p.from + p.hours) } : p), everyS = args?.everyS ?? 20;
     if (!places.length) throw new Error('live_tour needs places');
-    places.forEach((p, i) => { if (!(p.from < p.to && p.from >= (places[i - 1]?.to ?? 0) && p.to <= 24)) throw new Error(`live_tour: hours of ${p.name} overlap or run past midnight`); });
+    for (const p of places) if (typeof p.from !== 'number') throw new Error(`live_tour: the hour of ${p.name} is not filled in (${p.from})`);
+    const start = (p: Place) => p.from - (p.event ? EVENT_LEAD : 0);
+    places.forEach((p, i) => { if (!(p.from < p.to && start(p) >= (places[i - 1]?.to ?? 0) && p.to <= 24)) throw new Error(`live_tour: hours of ${p.name} overlap or run past midnight`); });
     const first = await ag('time');
     if (!first?.ok) throw new Error(`time: ${first?.error}`);
     const midnight = first.result.minutes_total - first.result.hour * 60; // all hours are of the day the tour starts on
-    if (first.result.hour >= places[0].from) return { ok: false, error: `FAIL: hollow: the tour starts at hour ${first.result.hour}, after ${places[0].name} opens (${places[0].from})` };
+    if (first.result.hour >= start(places[0])) return { ok: false, error: `FAIL: hollow: the tour starts at hour ${first.result.hour}, after ${places[0].name} opens (${start(places[0])})` };
     let samples = 0;
     for (const p of places) {
       const lot = lotArg(p.visit), at = p.at;
@@ -58,7 +62,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
         if (io.now() - minAt > STALL_S * 1000) return { ok: false, error: `FAIL: the game clock stood still for ${STALL_S} s at ${p.name} (${c?.ok ? `speed ${r.speed}` : c?.error})` };
         const h = r ? (r.minutes_total - midnight) / 60 : -1;
         if (h >= p.to) break;
-        const bad = sampleBad(p, c, want), there = !!r?.sel_lot && r.sel_lot === r.place_lot, open = h >= p.from;
+        const bad = sampleBad(p, c, want), there = !!r?.sel_lot && r.sel_lot === r.place_lot, open = h >= start(p);
         if (r && !there && !r.sel_trip && io.now() - sentAt >= RESEND_S * 1000) {
           const go = p.visit === 'home' ? await ag('sim_go_home', { sim: 'active' }) : await ag('sim_visit_lot', { sim: 'active', lot, autonomous: false });
           sentAt = io.now();
@@ -113,7 +117,7 @@ export async function selfCheck(): Promise<void> {
       return { ok: true, result: { day: 'Monday', hour: min / 60 - 24, minutes_total: min, speed, venue: 4, street: 1, near: 3, guests: 2, guest_ids: min > 1440 + 710 ? ['1', '2'] : ['1'], total: 50, hidden: 6, animals: 1,
         errors: o.errors ?? 0, place_lot: home ? '0xH' : '0xV', place_type: home ? 'kNone' : o.type ?? 'kBigPark', sel_lot: sel, sel_trip: !!goal, cam_x: o.cam ?? 5, cam_z: 5 } };
     };
-    const r = await liveTour({ places, everyS: 20 }, ag, { now: () => t, out: l => lines.push(l), sleep: async ms => { t += ms; if (!o.frozen) min += ms / 1000 * (speed === 'Triple' ? 5 : 1); } });
+    const r = await liveTour({ places: o.places ?? places, everyS: 20 }, ag, { now: () => t, out: l => lines.push(l), sleep: async ms => { t += ms; if (!o.frozen) min += ms / 1000 * (speed === 'Triple' ? 5 : 1); } });
     return { r, lines, sent, of: (s: string) => lines.filter(l => l.startsWith(s)) };
   };
   const a = await run();
@@ -129,6 +133,11 @@ export async function selfCheck(): Promise<void> {
   await hollow({ errors: 1 }, /hollow: no sample counts at v: errors/);
   await hollow({ start: 10.5 }, /hollow: the tour starts at hour 10\.5/);
   await hollow({ frozen: true }, /clock stood still/);
+  // event: samples from one hour before the opening, "hours" from it; an hour that is not filled in is refused
+  const ev = (from: any) => run({ places: [{ name: 'f', kind: 'venue', visit: '0x10', event: true, from, hours: 2 }] });
+  assert.match((await ev(12)).of('livetour: place=f')[0], / hours=11:\d+,12:\d+,13:\d+ /);
+  assert.match((await ev('PLACEHOLDER')).r.error!, /not filled in/);
+  assert.match((await ev(10)).r.error!, /hollow: the tour starts at hour 9/);
   console.log('live-tour self-check ok');
 }
 
