@@ -332418,6 +332418,1360 @@
     }
   },
   {
+    "id": "clouded-desim-refs-sv",
+    "bug": "docs/handoff/desim-dead-refs-fix-1213.md: NPC bodies the unload stub removed stayed referenced in the save by EA's exited situations (WelcomeWagonSituation.Wagon, HouseParty.Host) and by ownerless wish timers (ActiveTimerNode.mOwner)",
+    "fix": "DesimRefs.cs (desimrefs, off): the references are cleared at the fade, after EA's dispose and once per load; household, selected and unknown-scope Sims are never cleared",
+    "save": "menu",
+    "area": "clouded",
+    "note": "UNVERIFIED in game. FIX ARM (unload stub on, desimrefs on). New game Sunset Valley, Play on the first family, the second pass with its re-clouds (the sequence of clouded-keepset-drop-sv without the AshPile seed: integration-1212c-smoke sv-keepset-recloud showed the dead references with it), save, quit to the menu, load. The census op counts destroyed Sim objects that situations and wish timers still name; it needs no NRaas. No removed NPC (sims=0 before the save) = hollow, not a pass. Repro arm: clouded-desim-refs-off-sv; control: clouded-desim-refs-ctl-sv.",
+    "expect": "census before the save and after the reload: dead=0 household-left=0, sims >= 1 before the save, errors=0; no script error in the minute after the reload",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "DesimRefs-sv"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "desimrefs": true,
+          "desimsitkeep": false
+        },
+        "waitS": 1,
+        "note": "the arm, before the world loads"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Holly Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "the pass and its feed run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census .* on=1 keep=0$",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stood during the feed (names the Sim if the seed lot was refused as near)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "read-back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "sameMaxS": 60
+        },
+        "note": "every other lot the feed put out pages in too (recloud in ... census=equal lines)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90,*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "a later re-cloud of the session is still accepted (broken: REFUSED an earlier step left the world in an unknown state)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 90,
+        "note": "the fades end and EA disposes the bodies (a fade takes about one sim minute)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=[1-9][0-9]* .* errors=0 pending=0 on=1 keep=0$",
+        "note": "THE CHECK before the save: at least one body removed, nothing dead, nothing of the household counted",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^desimrefs: census .* pending=0 on=1 keep=0$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DesimRefs-sv"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180
+        },
+        "note": "paused save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "leave the old world first: load_save from inside a world let the wait below be met by the old one"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "DesimRefs-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "a real reload from the menu"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* errors=0 pending=0 on=1 keep=0$",
+        "note": "THE CHECK after the reload, still paused (before any other mod looks)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one sim minute and more: a mod that reports destroyed objects after a load has run by now (scriptErrorsMax 0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* errors=0 pending=0 on=1 keep=0$",
+        "note": "still nothing dead"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "no lot left out after the reload"
+      }
+    ],
+    "regexCases": {
+      "^desimrefs: census .* on=1 keep=0$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=0 load=0 kept-bodies=0 errors=0 pending=2 on=1 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0"
+        ]
+      },
+      "^desimrefs: census .* pending=0 on=1 keep=0$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=6 gone=0 load=3 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=0 load=0 kept-bodies=0 errors=0 pending=2 on=1 keep=0",
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0"
+        ]
+      },
+      "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=[1-9][0-9]* .* errors=0 pending=0 on=1 keep=0$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0",
+          "desimrefs: census dead=0 household-left=1 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=HouseParty.Guests:1 | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=34 stored=0 roster=no where=- | sims=6 fade=0 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=1 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=0 load=0 kept-bodies=0 errors=0 pending=2 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ]
+      },
+      "^desimrefs: census dead=0 household-left=0 .* roster=ok .* errors=0 pending=0 on=1 keep=0$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0",
+          "desimrefs: census dead=0 household-left=1 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=HouseParty.Guests:1 | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=34 stored=0 roster=no where=- | sims=6 fade=0 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=1 pending=0 on=1 keep=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-desim-refs-off-sv",
+    "bug": "as clouded-desim-refs-sv",
+    "fix": "none: REPRO ARM, desimrefs off",
+    "save": "menu",
+    "area": "clouded",
+    "note": "UNVERIFIED in game. REPRO ARM (unload stub on, desimrefs off), checks inverted: PASS = the dead references show before the save and are still there after the reload. New game Sunset Valley, Play on the first family, the second pass with its re-clouds (the sequence of clouded-keepset-drop-sv without the AshPile seed: integration-1212c-smoke sv-keepset-recloud showed the dead references with it), save, quit to the menu, load. The census op counts destroyed Sim objects that situations and wish timers still name; it needs no NRaas. dead=0 here means the run removed none of the NPCs the leftovers name: the repro does not separate the arms, hollow. The world stays paused after the reload: a mod that clears such references one sim minute after a load would hide them. Leaves the save DesimRefsOff-sv for clouded-desim-refs-loadclean-sv.",
+    "expect": "census dead >= 1 before the save and after the reload, household-left=0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "DesimRefsOff-sv"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "desimrefs": false,
+          "desimsitkeep": false
+        },
+        "waitS": 1,
+        "note": "the arm, before the world loads"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Holly Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "the pass and its feed run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census .* on=0 keep=0$",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stood during the feed (names the Sim if the seed lot was refused as near)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "read-back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "sameMaxS": 60
+        },
+        "note": "every other lot the feed put out pages in too (recloud in ... census=equal lines)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90,*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "a later re-cloud of the session is still accepted (broken: REFUSED an earlier step left the world in an unknown state)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 90,
+        "note": "the fades end and EA disposes the bodies (a fade takes about one sim minute)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=[1-9][0-9]* household-left=0 .* roster=ok .* on=0 keep=0$",
+        "note": "INVERTED before the save: destroyed bodies are still named",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^desimrefs: census dead=[1-9][0-9]* household-left=0 .* roster=ok .* on=0 keep=0$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DesimRefsOff-sv"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180
+        },
+        "note": "paused save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "leave the old world first: load_save from inside a world let the wait below be met by the old one"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "DesimRefsOff-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "a real reload from the menu"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=[1-9][0-9]* household-left=0 .* roster=ok .* on=0 keep=0$",
+        "note": "INVERTED after the reload, still paused: the save carries them"
+      }
+    ],
+    "regexCases": {
+      "^desimrefs: census .* on=0 keep=0$": {
+        "match": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ]
+      },
+      "^desimrefs: census dead=[1-9][0-9]* household-left=0 .* roster=ok .* on=0 keep=0$": {
+        "match": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-desim-refs-ctl-sv",
+    "bug": "as clouded-desim-refs-sv",
+    "fix": "none: CONTROL, unload stub off",
+    "save": "menu",
+    "area": "clouded",
+    "note": "UNVERIFIED in game. CONTROL (kCloudedDesimStub off, desimrefs off): the same steps, save and reload. PASS = nothing dead: the references of the repro arm come from the stub, not from the save and reload. New game Sunset Valley, Play on the first family, the second pass with its re-clouds (the sequence of clouded-keepset-drop-sv without the AshPile seed: integration-1212c-smoke sv-keepset-recloud showed the dead references with it), save, quit to the menu, load. The census op counts destroyed Sim objects that situations and wish timers still name; it needs no NRaas. With the stub off the later re-cloud may be refused (a Sim on the lot): that step is optional here.",
+    "expect": "census dead=0, sims=0 before the save and after the reload; no clouded-desim: fade line",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "DesimRefsCtl-sv"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unloaddesim": false,
+          "desimrefs": false,
+          "desimsitkeep": false
+        },
+        "waitS": 1,
+        "note": "the arm, before the world loads"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Holly Alto"
+        },
+        "optional": true,
+        "note": "drop what was queued at Play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "the pass and its feed run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census .* on=0 keep=0$",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stood during the feed (names the Sim if the seed lot was refused as near)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "read-back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "sameMaxS": 60
+        },
+        "note": "every other lot the feed put out pages in too (recloud in ... census=equal lines)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90,*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "a later re-cloud of the session is still accepted (broken: REFUSED an earlier step left the world in an unknown state)",
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 90,
+        "note": "the fades end and EA disposes the bodies (a fade takes about one sim minute)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=0 .* on=0 keep=0$",
+        "note": "nothing removed, nothing dead"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DesimRefsCtl-sv"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180
+        },
+        "note": "paused save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "leave the old world first: load_save from inside a world let the wait below be met by the old one"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "DesimRefsCtl-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "a real reload from the menu"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=0 .* on=0 keep=0$",
+        "note": "nothing dead after the reload"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "as the fix arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=0 .* on=0 keep=0$",
+        "note": "still nothing dead"
+      }
+    ],
+    "regexCases": {
+      "^desimrefs: census .* on=0 keep=0$": {
+        "match": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ]
+      },
+      "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=0 .* on=0 keep=0$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-desim-refs-loadclean-sv",
+    "bug": "a save written before the fix carries the dead references",
+    "fix": "DesimRefs.cs DhClean: once per load, destroyed NPC objects leave the stored situations and ownerless wish timers",
+    "save": "menu",
+    "area": "clouded",
+    "note": "UNVERIFIED in game. LOAD CLEAN: loads DesimRefsOff-sv (written by clouded-desim-refs-off-sv in the same queue; missing save = hollow) with desimrefs on. PASS = the load clean line shows what it removed, the census is 0, no script error in the minute after.",
+    "expect": "desimrefs: load clean with refs or timers >= 1; census dead=0 household-left=0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "desimrefs": true,
+          "desimsitkeep": false
+        },
+        "waitS": 1,
+        "note": "the arm, before the save loads"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "DesimRefsOff-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "a real reload from the menu"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=0 fade=0 timer-ends=[0-9]+ gone=0 load=[0-9]+ kept-bodies=0 errors=0 pending=0 on=1 keep=0$",
+        "note": "THE CHECK: clean done (it runs on the first live frame, paused too), nothing dead",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^desimrefs: census .* pending=0 on=1 keep=0$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one sim minute and more (scriptErrorsMax 0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=0 fade=0 timer-ends=[0-9]+ gone=0 load=[0-9]+ kept-bodies=0 errors=0 pending=0 on=1 keep=0$",
+        "note": "still nothing dead"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "no lot left out after the reload"
+      }
+    ],
+    "regexCases": {
+      "^desimrefs: census .* pending=0 on=1 keep=0$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=6 gone=0 load=3 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=0 load=0 kept-bodies=0 errors=0 pending=2 on=1 keep=0",
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0"
+        ]
+      },
+      "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=0 fade=0 timer-ends=[0-9]+ gone=0 load=[0-9]+ kept-bodies=0 errors=0 pending=0 on=1 keep=0$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=6 gone=0 load=3 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=0",
+          "desimrefs: census dead=0 household-left=1 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=HouseParty.Guests:1 | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=1 pending=0 on=1 keep=0",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=0"
+        ]
+      }
+    }
+  },
+  {
     "id": "clouded-save-during-pageout-sv",
     "bug": "a save in the drop step of a sliced re-cloud wrote the lot empty (docs/handoff/save-empty-lot-1212.md)",
     "fix": "save guard (CloudedSaveBarrier.cs SgRetry / SgOut): no normal save while a lot exists only as our page",
