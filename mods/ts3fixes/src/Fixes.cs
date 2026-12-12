@@ -3443,6 +3443,7 @@ namespace Ts3Fixes
                 case "viewerridehooks": return Instantiator.kViewerRideHooks;  // docs/335, off (needs viewerpushdelta)
                 case "viewerridehookshadow": return Instantiator.kViewerRideHookShadow;  // docs/335 diagnostic, off
                 case "farhold": return Instantiator.kFarHold || ShortcutOn("farfirst");  // docs/358, off; docs/410 S6: on with farfirst
+                case "farsimring": return Instantiator.kFarSimRing || ShortcutOn("farfirst");  // FarSimRing.cs (FS-11), off; on with farfirst like farhold: had no case, so no package could turn it on
                 case "farfirst": return Instantiator.kFarFirst;  // docs/410 S6 far-first arm, OFF until RX-9 sign-off
                 case "farsim": case "farsimt3": case "farsimt4": case "farsimoneinst": return ShortcutOn("farfirst");  // docs/410 S6: were off through the default; farsim too, else FsOn never starts the far driver (UhGate 11)
                 case "farholdshadow": return Instantiator.kFarHoldShadow;  // docs/358 diagnostic, off
