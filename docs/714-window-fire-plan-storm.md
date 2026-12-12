@@ -33,7 +33,7 @@ WindowFires) asks the same test. `ExtinguishBase.RemoveFire` (the firefighter's 
 burning window, and on a failure only starts EA's 15-minute self-extinguish alarm. The window still counts as
 extinguishable, so the next pass plans it again.
 
-## 3. Fix (`WindowReachMemo.cs`, `WindowReachMemoCore.cs`, default off)
+## 3. Fix (`WindowReachMemo.cs`, `ReachMemoCore.cs` (shared, docs/721, since #1021 at the v0.3.5 release merge), default ON since v0.3.5)
 
 `Windows.PlanRouteToExtinguish` remembers an answer whose final plan found **no destination** (geometry, not the
 router's path). The key is the window, the router and EA's cone side (whether the router is in the window's front
@@ -51,7 +51,7 @@ alarm. No teleport, no route change, no state of a Sim touched.
   (switch off), [8224] answers remembered, [8225] errors, [8226] calls planned by EA (two sync plans each), [8227] ms in those calls. [8228] spread tests with no active Sim answered false (below). 8229 is spare. Live check: `WindowReachMemoCheck pick | probe N | reset`. Each skip saves two sync plans.
 - Expected effect on the logged case: after the first burst, each later burst drops from 110 plans (one spread pass)
   to none for 30 sim-minutes. Most of the 3.6 s of sync planning goes [inferred from the log, not measured].
-- Self-check: `node tools/selftest/windowreachmemo/run.ts`.
+- Self-check: `node tools/selftest/reachmemo/run.ts` (the shared reach memo, docs/721). #1021 moved the table onto the shared memo: entries now also drop when the lot stamp changes (build / buy); s2591 ran the #1019 table, before that move.
 - No active Sim [verified, decompiled; built from code, not yet run in game]: `TestCanBeSetOnFire` plans as
   `Sim.ActiveActor` and never checks it; `PlanRouteToExtinguish(null)` throws (`actor.RoomId`, `actor.CreateRoute`) out of
   the spread alarm (`SpreadWindowFire`) or `FireFightingJob`'s window setup during a load, household switch or edit town.
