@@ -33,7 +33,10 @@ namespace Ts3Fixes
     //     pass, the record is rebuilt at its spot (as G1) and gets EA's VisitLot to the active household's home; VisitLot's
     //     Test (Lot.CommonVisitTest) runs in InteractionQueue.Add. EA creates the VisitSituation on arrival.
     //   - npcpartyhost (G3): post-hook on NpcParty.ChooseHostAndGuests: a chosen host that is a T4 record with no Sim is
-    //     rebuilt at its spot on its home lot before GetAllParticipants reads host.CreatedSim (NpcParty.cs:1187).
+    //     rebuilt at its spot on its home lot before GetAllParticipants reads host.CreatedSim (NpcParty.cs:1187). EA's
+    //     RemoveInvalidHosts (:1178) drops every host with no Sim before that, so a hook there puts back the T4 records that
+    //     can be woken in the same call (LgHostsBack). Not for ScheduleUniversityWelcomeParty (:2245): it reads the first
+    //     host's CreatedSim itself, with no choice step to wake it.
     //   - clubkeep (G5): once a sim hour, the ids in the PJSims Social Clubs data (reflection: ClubScheduler objects,
     //     schedulerData.clubOwnerId / clubParticipantId, formalInteractions speakerID .. guitaristID) are kept from T4
     //     demotes and far takes (exclusion XReaderNeedsSim); the mod reads SimDescription.Find(id).CreatedSim with no null
@@ -135,6 +138,35 @@ namespace Ts3Fixes
             }
             catch (ResetException) { throw; }
             catch (Exception x) { Exception e = x.InnerException ?? x; return "npcparty-t4: ERROR " + e.GetType().Name + ": " + e.Message; }
+        }
+
+        static FieldInfo sLgCelebMaxF;
+        static bool sLgWelcome;   // inside EA's ScheduleUniversityWelcomeParty
+
+        // G3: the far hosts of EA's candidate list that RemoveInvalidHosts (NpcParty.cs:1266-1316) drops only for having no Sim
+        // and that LgHost would wake now; null = none. Every other EA test is repeated here (the daycare test needs a Sim).
+        static List<SimDescription> LgHostsBack(List<SimDescription> hosts, Party.PartyType type)
+        {
+            if (hosts == null || sLgWelcome || !ShortcutOn("npcpartyhost") || sFs == null) return null;
+            if (!sLg.BudgetOk(sLgFrame) || (FrOn() && !sFr.GoLiveLeft())) return null;
+            if (sLgCelebMaxF == null) sLgCelebMaxF = typeof(NpcParty).GetField("sHighestCelebrityLevelForForcedNpcParty", BindingFlags.Static | BindingFlags.NonPublic);
+            if (sLgCelebMaxF == null) return null;
+            uint celebMax = (uint)sLgCelebMaxF.GetValue(null);
+            bool pool = type == Party.PartyType.NpcPoolParty;
+            List<SimDescription> back = null;
+            foreach (SimDescription d in hosts)
+            {
+                int dist;
+                if (d == null || !sFt4.Has(d.SimDescriptionId) || LgT4(d.SimDescriptionId, out dist) != d) continue;
+                Household h = d.Household;
+                Lot home = d.LotHome;
+                bool basic = !d.IsDead && d.IsHuman && d.YoungAdultOrAbove && h != null && !h.IsSpecialHousehold && home != null && d.VirtualLotHome == null;
+                if (!LivenessCore.HostBack(true, IsPlayerDesc(d), d.AssignedRole != null || d.CreatedByService != null, basic,
+                    pool, pool && basic && CbIndex(home.LotId) < 0 ? (int)home.GetSwimmingPoolCount() : -1, d.CelebrityLevel, celebMax)) continue;
+                if (back == null) back = new List<SimDescription>();
+                back.Add(d);
+            }
+            return back;
         }
 
         static int LgRadiusCm() { return (int)(kCldFarM * 100f); }
@@ -373,8 +405,11 @@ namespace Ts3Fixes
         static void ApplyLiveness()
         {
             if (!Instantiator.kNpcPartyHostWake) return;   // ApplyTuned: no hook at all while off
-            Patch(typeof(NpcParty), "ChooseHostAndGuests", new Type[] { typeof(List<SimDescription>), typeof(Party.PartyType), typeof(SimDescription).MakeByRefType(), typeof(List<SimDescription>).MakeByRefType() },
-                typeof(LgPartyHook), "ChHook", "ChOrig");
+            bool ok = Patch(typeof(NpcParty), "ChooseHostAndGuests", new Type[] { typeof(List<SimDescription>), typeof(Party.PartyType), typeof(SimDescription).MakeByRefType(), typeof(List<SimDescription>).MakeByRefType() },
+                typeof(LgPartyHook), "ChHook", "ChOrig")
+                && Patch(typeof(NpcParty), "ScheduleUniversityWelcomeParty", Type.EmptyTypes, typeof(LgPartyHook), "WelcomeHook", "WelcomeOrig");
+            // last and only with both others in: a host put back but never woken would cancel the party
+            if (ok) Patch(typeof(NpcParty), "RemoveInvalidHosts", new Type[] { typeof(List<SimDescription>), typeof(Party.PartyType) }, typeof(LgPartyHook), "RiHook", "RiOrig");
         }
 
         static void LgHost(SimDescription host)
@@ -399,6 +434,20 @@ namespace Ts3Fixes
                 return ok;
             }
             public static bool ChOrig(List<SimDescription> candidateHosts, Party.PartyType type, out SimDescription host, out List<SimDescription> guests) { host = null; guests = null; return false; } // receives NpcParty.ChooseHostAndGuests
+            public static void RiHook(List<SimDescription> candidateHosts, Party.PartyType npcPartyType)
+            {
+                List<SimDescription> back = null;
+                try { back = LgHostsBack(candidateHosts, npcPartyType); } catch (ResetException) { throw; } catch (Exception) { sLg.K[LivenessCore.Errors]++; }
+                RiOrig(candidateHosts, npcPartyType);
+                if (back != null) candidateHosts.AddRange(back);
+            }
+            public static void RiOrig(List<SimDescription> candidateHosts, Party.PartyType npcPartyType) { } // receives NpcParty.RemoveInvalidHosts
+            public static void WelcomeHook()
+            {
+                sLgWelcome = true;
+                try { WelcomeOrig(); } finally { sLgWelcome = false; }
+            }
+            public static void WelcomeOrig() { } // receives NpcParty.ScheduleUniversityWelcomeParty
         }
     }
 }

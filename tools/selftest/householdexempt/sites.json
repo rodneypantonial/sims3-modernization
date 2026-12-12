@@ -476,7 +476,7 @@
  {"file":"EventCrowd.cs","text":"|| !sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s.SimDescription == null || !s.SimDescription.IsHuman || !s.SimDescription.TeenOrAbove) continue;","cls":"exempt","test":"householdexempt PlayerSim / PlayerDesc + pin"},
  {"file":"EventCrowd.cs","text":"if (IsPlayerSim(s)) { sEc.K[EventCrowdCore.Player]++; return; } // must be 0: became household scope since the pick","cls":"exempt","test":"householdexempt PlayerSim / PlayerDesc + pin"},
  {"file":"EventCrowd.cs","text":"if (!IsPlayerSim(s) && s.Parent == null && s.Posture is Sim.StandingPosture && EcDistCm(s.Position, e.L.GetCenterPosition()) > LgRadiusCm()","cls":"exempt","test":"householdexempt PlayerSim / PlayerDesc + pin"},
- {"file":"Liveness.cs","text":"+ \" guests \" + (guests != null ? guests.Count : 0) + \" candidates \" + hosts.Count + \" woke \" + (sLg.K[LivenessCore.PHost] - host0) + \" player \" + sLg.K[LivenessCore.Player];","cls":"vanilla","test":"pin (names a household, no scope decision)"},
+ {"file":"Liveness.cs","text":"+ \" guests \" + (guests != null ? guests.Count : 0) + \" candidates \" + hosts.Count + \" woke \" + (sLg.K[LivenessCore.PHost] - host0) + \" player \" + sLg.K[LivenessCore.Player];","cls":"read","test":"harness answer text only"},
  {"file":"Liveness.cs","text":"|| IsPlayerDesc(d) || !Ft4AgeOk(d) || !sFt4Ph.TryGetValue(id, out p) || p == null || p.HasBeenDestroyed) return null;","cls":"exempt","test":"householdexempt PlayerSim / PlayerDesc + pin"},
  {"file":"Liveness.cs","text":"return LivenessCore.ShiftBusy(true, st, len, st >= 0f && len > 0f && CloudedRhHouseholdCore.InWindow(o.IsWorkDay, h, st, len));","cls":"vanilla","test":"pin (names a household, no scope decision)"},
  {"file":"Liveness.cs","text":"if (IsPlayerSim(s)) { sLg.K[LivenessCore.Player]++; return true; }","cls":"exempt","test":"householdexempt PlayerSim / PlayerDesc + pin"},
@@ -485,5 +485,7 @@
  {"file":"Liveness.cs","text":"if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null || FsDistCm(l.GetCenterPosition()) > rCm) continue;","cls":"lot","test":"pin (lot.Household set = household or NPC home: untouched)"},
  {"file":"Liveness.cs","text":"Household act = Household.ActiveHousehold;","cls":"read","test":"pin"},
  {"file":"Liveness.cs","text":"if (d == null || d.Household == act || !LgIdle(id)) continue;","cls":"exempt","test":"pin"},
- {"file":"Liveness.cs","text":"if (!LivenessCore.HostWake(sFt4.Has(id), host.CreatedSim != null, IsPlayerDesc(host), unseen, budget)) { if (host.CreatedSim == null) sLg.K[LivenessCore.PHostNo]++; return; }","cls":"exempt","test":"householdexempt PlayerSim / PlayerDesc + pin"}
+ {"file":"Liveness.cs","text":"if (!LivenessCore.HostWake(sFt4.Has(id), host.CreatedSim != null, IsPlayerDesc(host), unseen, budget)) { if (host.CreatedSim == null) sLg.K[LivenessCore.PHostNo]++; return; }","cls":"exempt","test":"liveness HostWake cases (a player host is never woken); householdexempt PlayerDesc"},
+ {"file":"Liveness.cs","text":"bool basic = !d.IsDead && d.IsHuman && d.YoungAdultOrAbove && h != null && !h.IsSpecialHousehold && home != null && d.VirtualLotHome == null;","cls":"vanilla","test":"pin (EA RemoveInvalidHosts tests; the scope test is HostBack)"},
+ {"file":"Liveness.cs","text":"if (!LivenessCore.HostBack(true, IsPlayerDesc(d), d.AssignedRole != null || d.CreatedByService != null, basic,","cls":"exempt","test":"liveness HostBack cases + mutant (a player host never goes back on the list); householdexempt PlayerDesc"}
 ]
