@@ -482,3 +482,27 @@ fail.** C1 dropped.
   world load per born deck: line `hbsail: H0 lot=... bits=N` (bits per §15 Session 2 handoff, I-812-2).
 - **Not built:** keep kind 4 (H0 and the sail jobs pick a live, unclouded port; `census=differs` at the old dock is allowed in those
   jobs only); household-target waits other than the helm hand-off (the existing page-in on target path covers them).
+
+### 15.7 Live sailing test (branch `feature/clouded-hbsail-live-1211`, queue `clouded-hbsail-live-1211`, NOT RUN)
+- **Jobs:** `ip-hbsail-live-h0` (repro `clouded-hbsail-live-h0`), `ip-hbsail-live-save` (`clouded-hbsail-live-save`). Throwaway new-game Isla
+  Paradiso; only the second job saves (harness save `Recloud-hbsail`, mid-trip, then a reload). Both need `clouded-hbdock-live-1211` PASS.
+- **Pass:** pairs `hulls=10 ok=10 bad=0` before, with the deck out, after the trip and after the page-in (or the reload); three h0 polls
+  some seconds apart with `docked=0 moved>=10 deckout=1` and the imposter linked; native H0 lines with `dist` at most 1.0 m at least 3, at most one above
+  (the line just after the page-out), so an imposter left behind fails; docked again, within 0.05 m (bit 16, H0 job only).
+- **Not hollow:** no kept hull with its deck out in 1500 s, no trip in 180 s, or under 10 m sailed = FAIL; the save job also needs `savesnap>=1`.
+- [verified, code] `follows=1` needs bit 16 (0.05 m) and 20 m; the jobs read `dist` and `moved` instead, one frame of lag is no failure. [verified, code] RecloudKeep exists
+  on this base (native and the 1208z test ini, =1); the queue reads it, KeepObjects, kCloudedHbSail and kCloudedHbSailLive back.
+- The docked queue's born-load requires (born list, marked, pagein ...) are left out: a first visit has no born load to prove them.
+
+Pre-mortem:
+- The renderer may update the imposter one frame after the hull: allowed up to 1.0 m; a faster boat at a low
+  frame rate could still pass 1.0 m ([inferred], the positions are in the log).
+- The forced trip takes the first NPC hull with a clouded deck; with several out it may be another one than the h0 line names first
+  (every kept hull is in the line, so a follow still shows).
+- A short hop between ports could end before the third h0 poll: fails as not following, read the positions before blaming the link.
+
+Static review (gate, 2026-12-12): diff `merge/1208z-1211...feature/clouded-hbsail-live-1211` read against §15 and §15.7. The new switch
+`kCloudedHbSailLive` is `false` in Instantiator.cs and `False` in the build-fixes tuning (both pinned by tools/selftest/hbsail). Household,
+selected-Sim and unknown-scope boats, ports and passengers are refused by RcUnitGate (the re-cloud) and HsStandIn (the trip); the live-feed
+port check reads `HbPortHousehold` and treats a read failure as household (CloudedHbSailLive.cs). `RecloudCore.WithoutIds` is the only new
+core logic: tested in tools/selftest/recloud (checks and 4 mutants, 162 of 162 caught, recorded with gate-check). No behaviour is on by default.

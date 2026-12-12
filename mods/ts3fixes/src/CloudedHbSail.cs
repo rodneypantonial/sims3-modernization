@@ -48,8 +48,10 @@ namespace Ts3Fixes
             }
             if (!Instantiator.kCloudedHbSail || !Instantiator.kCloudedHouseboats) return;
             TunedLog("kCloudedHbSail", true, "Houseboat.NpcMovePortCallback, Houseboat.Dispose");
+            if (Instantiator.kCloudedHbSailLive) TunedLog("kCloudedHbSailLive", true, "unit re-cloud keeps the hull live");
             Patch(typeof(Houseboat), "NpcMovePortCallback", typeof(HsHullHook), "NpcMoveHook", "NpcMoveOrig");
             Patch(typeof(Houseboat), "Dispose", typeof(HsHullHook), "DisposeHook", "DisposeOrig");
+            Patch(typeof(Gangway), "Dispose", typeof(HsGangwayHook), "DisposeHook", "DisposeOrig");
             World.OnWorldLoadFinishedEventHandler -= HsWorldLoaded;
             World.OnWorldLoadFinishedEventHandler += HsWorldLoaded;
         }
@@ -175,6 +177,8 @@ namespace Ts3Fixes
                         + " rolls=" + c[kHsRolls] + " doublebook=" + c[kHsDoubleBook] + " disposepage=" + c[kHsDisposePage] + " handpushed=" + c[kHsHandPushed] + " handdropped=" + c[kHsHandDropped]
                         + " h0=" + c[kHsH0] + " kept=" + c[kHsKept] + " running=" + sHsTrips.Count;
                 }
+                if (op == "h0") return HsH0Check();
+                if (op == "pairs") return HsPairs();
                 if (op == "sail")
                 {
                     if (!HsOn()) return "hbsail: sail REFUSED switch off";
@@ -305,7 +309,7 @@ namespace Ts3Fixes
                 Houseboat me = (Houseboat)(object)this;
                 try
                 {
-                    ulong lot = me.GetHouseboatLotId();
+                    ulong lot = HsLiveOn() && HsTwinHull(me) ? 0UL : me.GetHouseboatLotId();
                     if (HbOn() && CbIndex(lot) >= 0) { PatchCounters()[kHsDisposePage]++; HbPageUnit(lot, HbUnitBorn(lot), "hbsail hull dispose"); }
                 }
                 catch (Exception x) { HsLog("hbsail: dispose page-in threw " + x.GetType().Name); }

@@ -33,7 +33,7 @@ if (!(clr >= 0 && clr < mk)) fail('CbMark: SgClear must run right before the mar
 // re-cloud: clear only once the lot will page out, then the census again, all before the page set and OutBegin
 const rc = between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'static Dictionary<object, bool> RcDeadOutside()');
 const rclr = rc.indexOf('if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector);');
-if (!(rclr > rc.indexOf('CloudedCore.RecloudDecide(rf)') && rclr < rc.indexOf('RcPageSet(vector, kept, out why)') && rclr < rc.indexOf('CloudedIc.OutBegin('))) fail('RcOut: SgClear after the decision, before the page set and OutBegin');
+if (!(rclr > rc.indexOf('CloudedCore.RecloudDecide(rf)') && rclr < rc.indexOf('RcPageSet(sHsKeepPort.ContainsKey(id) ? rkDrop : vector, kept, out why)') && rclr < rc.indexOf('CloudedIc.OutBegin('))) fail('RcOut: SgClear after the decision, before the page set and OutBegin');
 // enumeration (1207b): SgClear and the repro helper share SgSpawners (class + interface + per-lot queries); the interface-only query found no spawner in the repro run
 const clearBody = between(gate, 'static int SgClear(', 'static ');
 if (!clearBody.includes('in SgSpawners()') || clearBody.includes('GetObjects<ICauseEffectSpawner>')) fail('SgClear must enumerate through SgSpawners(), not the interface query alone');

@@ -72,6 +72,17 @@ namespace Ts3Fixes
         }
 
         // lines in a and not in b (a multiset difference); empty both ways = equal
+        // census lines ("<id16>:class" or "FX<owner16>...") of objects not in ids
+        public static List<string> WithoutIds(List<string> lines, Dictionary<ulong, bool> ids)
+        {
+            return lines.FindAll(delegate (string s)
+            {
+                int at = s.StartsWith("FX", StringComparison.Ordinal) ? 2 : 0;
+                ulong id;
+                return s.Length < at + 16 || !ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) || !ids.ContainsKey(id);
+            });
+        }
+
         public static List<string> Missing(List<string> a, List<string> b)
         {
             Dictionary<string, int> have = new Dictionary<string, int>();

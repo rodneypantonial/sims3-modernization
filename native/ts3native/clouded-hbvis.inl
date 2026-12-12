@@ -112,6 +112,7 @@ static int ClHbvMark(ClU64 lot, ClU64 hull) {
 static int ClHbH0(ClU64 lot, ClU64 hull) {
     __try {
         int b = 0;
+        float hx = 0, hz = 0, ix = 0, iz = 0;
         const DWORD l = ClFindLot(lot), r = l ? CL_RD(l + 0x364) : 0;
         if (r && Readable((const void*)(uintptr_t)r, 0x3D8)) {
             b |= 1;
@@ -119,11 +120,17 @@ static int ClHbH0(ClU64 lot, ClU64 hull) {
             if (CL_RD(r + 0x2A8) == (DWORD)hull && CL_RD(r + 0x2AC) == (DWORD)(hull >> 32)) b |= 4;
         }
         const DWORD c = (b & 1) ? CL_RD(r + 0x2A4) : 0;
-        if (c && Readable((const void*)(uintptr_t)c, 0xC0)) b |= 8;
+        if (c && Readable((const void*)(uintptr_t)c, 0xC0)) {
+            b |= 8;
+            const float* p = (const float*)(uintptr_t)(c + 0x80);
+            ix = p[12], iz = p[14];
+        }
         const DWORD som = ClHbvRowsMapped() ? ((DWORD(__cdecl*)())(uintptr_t)CL_HBV_SOM)() : 0;
         const DWORD o = som ? CL_T2(CL_HBV_SOM_FIND, som, (DWORD)hull, (DWORD)(hull >> 32)) : 0;
         if (o && Readable((const void*)(uintptr_t)o, 0xC0)) {
             b |= 32;
+            const float* m = (const float*)(uintptr_t)(o + 0x80);
+            hx = m[12], hz = m[14];
             if (b & 8) {
                 const float* p = (const float*)(uintptr_t)(c + 0x80), *q = (const float*)(uintptr_t)(o + 0x80);
                 bool same = true;
@@ -131,7 +138,8 @@ static int ClHbH0(ClU64 lot, ClU64 hull) {
                 if (same) b |= 16;
             }
         }
-        Log("clouded: hbsail H0 lot=0x%016I64X hull=0x%016I64X bits=%d", lot, hull, b);
+        Log("clouded: hbsail H0 lot=0x%016I64X hull=0x%016I64X bits=%d hull-x=%.1f hull-z=%.1f imposter-x=%.1f imposter-z=%.1f dist=%.1f", lot, hull, b, hx, hz, ix, iz,
+            (b & 40) == 40 ? sqrtf((hx - ix) * (hx - ix) + (hz - iz) * (hz - iz)) : -1.0f);
         return b;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return -9; }
 }

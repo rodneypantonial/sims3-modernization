@@ -143,6 +143,7 @@ namespace Ts3Fixes
             int unit = hbOut ? HbUnitBorn(hbId) : RcUnitFree();
             if (unit == 0) { c[kRcUnitRefused]++; DiagLine("recloud unit refused port lot=0x" + portId.ToString("X16") + ": unit numbers full"); return "recloud: unit refused: unit numbers full"; }
             sRcUnitHb = hbId; sRcUnitPort = portId;
+            bool sail = HsLiveOn() && hb.Household != null && RcHullLotId(hull) == hbId;
             ObjectGuid gId = g.ObjectId, hId = hull.ObjectId;
             try
             {
@@ -150,10 +151,10 @@ namespace Ts3Fixes
                 {
                     // docs/370 §174: [Clouded] HouseboatVisual shows this docked boat while the unit is out (native op 11, live list
                     // only; off or unmapped: -1, nothing kept)
-                    int vis = CloudedIc.Mark(11, Lo(hbId), Hi(hbId), (uint)hId.Value, (uint)(hId.Value >> 32), 0, 0);
+                    int vis = sail ? 1 : CloudedIc.Mark(11, Lo(hbId), Hi(hbId), (uint)hId.Value, (uint)(hId.Value >> 32), 0, 0);
                     HbLog("cloudedhouseboats: visual capture live unit=" + unit + " lot=0x" + hbId.ToString("X16") + " rc=" + vis);
                     if (sHlOp == portId && vis <= 0) { c[kRcUnitRefused]++; DiagLine("recloud unit refused port lot=0x" + portId.ToString("X16") + ": no visual"); return "recloud: unit refused: no visual"; }
-                    HlNoteDeparture(hull, portId);   // the alarm dies with the hull
+                    if (!sail) HlNoteDeparture(hull, portId);   // the alarm dies with the hull
                     string a = RcOut(hbId);
                     if (!RcIsOut(hbId)) { if (!a.Contains(" in flight")) c[kRcUnitRefused]++; return a; }   // nothing out: a plain refusal or a retry
                     if (CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
@@ -165,6 +166,7 @@ namespace Ts3Fixes
                 }
                 // the port lot's census pins the hull and gangway unless they are this unit's (CldFacts skip)
                 sHbObj[gId] = true; sHbObj[hId] = true;
+                if (sail) { HsKeep hk = new HsKeep(); hk.Hull = hId.Value; hk.Gangway = gId.Value; hk.Pos = hull.Position; sHsKeepPort[portId] = hk; }
                 string b = RcOut(portId);
                 if (!RcIsOut(portId))
                 {
@@ -187,9 +189,10 @@ namespace Ts3Fixes
                 string line = "recloud unit out unit=" + unit + " houseboat=0x" + hbId.ToString("X16") + " port=0x" + portId.ToString("X16")
                     + " household=" + (hb.Household == null ? "none" : "npc");
                 DiagLine(line);
+                if (sail) HsH0Check();
                 return "recloud: " + line;
             }
-            finally { sRcUnitHb = sRcUnitPort = 0; sHbObj.Remove(gId); sHbObj.Remove(hId); }
+            finally { if (!RcIsOut(portId)) sHsKeepPort.Remove(portId); sRcUnitHb = sRcUnitPort = 0; sHbObj.Remove(gId); sHbObj.Remove(hId); }
         }
 
         // RcOut, after OutWrite and before the destroys of a port lot: a hull's Dispose must not delete its (re-clouded) houseboat lot
@@ -263,6 +266,6 @@ namespace Ts3Fixes
             }
         }
 
-        static void RcUnitWorldQuit() { HlReset(); sRcHbUnparented.Clear(); sRcHullPort.Clear(); sRcUnitHb = sRcUnitPort = 0; }
+        static void RcUnitWorldQuit() { HlReset(); sHsKeepPort.Clear(); sRcHbUnparented.Clear(); sRcHullPort.Clear(); sRcUnitHb = sRcUnitPort = 0; }
     }
 }

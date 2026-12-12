@@ -185,6 +185,10 @@ const MUTATIONS: [string, string, string][] = [
   ['§217.7 fx re-slot: a dead effect is attached', 'if (!live(e.Key) || parentOf(e.Key) != 0) continue;', 'if (parentOf(e.Key) != 0) continue;'],
   ['§217.7 fx re-slot: a gone parent is attached', 'if (!live(e.Value.Parent)) { parentGone++; continue; }', ''],
   ['§217.7 fx re-slot: a gone parent is not counted', 'if (!live(e.Value.Parent)) { parentGone++; continue; }', 'if (!live(e.Value.Parent)) { continue; }'],
+  ['withoutids: FX prefix not skipped', 'int at = s.StartsWith("FX", StringComparison.Ordinal) ? 2 : 0;', 'int at = 0;'],
+  ['withoutids: short line dropped', 'return s.Length < at + 16 || ', 'return '],
+  ['withoutids: unparsable line dropped', ' || !ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) || ', ' || ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) && '],
+  ['withoutids: keeps the boat', '|| !ids.ContainsKey(id);', '|| ids.ContainsKey(id);'],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;

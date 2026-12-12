@@ -981,6 +981,27 @@ static ClCloud g_clRck[CL_RCK_MAX];
 static int g_clRckN;
 static struct { ClU64 lot; int kept; } g_clRckKept[CL_RCK_LOTS];
 static int g_clRckKeptN;
+// docs/394 §15 (RcKeep op 5, 6): kept ids whose records must never reach the page file (a houseboat hull or gangway: a twin of one,
+// destroyed in the page-in tail, runs EA's Dispose, which deletes the deck lot / unpairs the boat). Written ids never include one:
+// the writer's record call answers 0 for them and EA seeks back over the record (0xC6F9C4, not counted).
+static ClCloud g_clOmit[CL_RCK_MAX];
+static int g_clOmitN;
+static bool g_clOmitOn;       // the record call in EA's lot writer is hooked
+static ClU64 g_clOmitLot;     // set only while OutWrite runs EA's writer for this lot
+static int g_clOmitted;       // records left out by this write
+static int ClOmitCount(ClU64 lot) {
+    int n = 0;
+    for (int i = 0; i < g_clOmitN; i++) n += g_clOmit[i].lot == lot;
+    return n;
+}
+static bool ClOmits(ClU64 lot, ClU64 obj) {
+    if (!lot) return false;
+    for (int i = 0; i < g_clOmitN; i++)
+        if (g_clOmit[i].lot == lot && g_clOmit[i].obj == obj) return true;
+    return false;
+}
+// the page may be kept: no omit ids, or the hook live and exactly the listed objects in the lot vector were left out
+static bool ClOmitOk(int listed, bool on, int inVector, int omitted) { return listed == 0 || (on && omitted == inVector); }
 static bool g_clRckOn;  // [Clouded] RecloudKeep=1 and the keep gate site patched (g_clKeepOn)
 static int ClRckCount(ClU64 lot) {
     int n = 0;
@@ -1003,12 +1024,16 @@ static int ClRckClear(ClU64 lot) {  // pure on the tables: selftest
         if (g_clRck[i].lot != lot) g_clRck[w++] = g_clRck[i];
         else gone++;
     g_clRckN = w, w = 0;
+    for (int i = 0; i < g_clOmitN; i++)
+        if (g_clOmit[i].lot != lot) g_clOmit[w++] = g_clOmit[i];
+    g_clOmitN = w, w = 0;
     for (int i = 0; i < g_clRckKeptN; i++)
         if (g_clRckKept[i].lot != lot) g_clRckKept[w++] = g_clRckKept[i];
     g_clRckKeptN = w;
     return gone;
 }
 // OutWrite's keep request (same bit 2): honoured only with the gate live, ids named and kept objects left; else the write refuses
+static bool ClRckRecount(int op, DWORD rowFlags, int kept) { return op == 4 && (rowFlags & (CL_PAGED | CL_KEEPS)) == (CL_PAGED | CL_KEEPS) && kept >= 0; }
 static bool ClRckOutOk(bool on, int dropped, int kept) { return on && dropped > 0 && kept > 0; }
 static bool ClClouds(ClU64 lot, ClU64 obj) {
     if (ClRckHas(lot)) {  // §217.6: a live keep re-cloud's own ids replace the list file's for this lot
@@ -1212,6 +1237,15 @@ static DWORD __fastcall ClCreateGate(DWORD svc, DWORD, DWORD a1, DWORD a2, DWORD
     if (!r && g_clReq) ClCreateFailLog("clouded: create-fail", g_clReq, svc, lo, hi, a10);  // one-call page-in: compares with the sliced path's line
     return r;
 }
+// docs/394 §15: ObjectService_WriteToStream 0x939220, only call in the lot writer 0xC6F520 at 0xC6F9B4 (thiscall, 3 args, ret 0xC, al 0 =
+// EA seeks back to before the record's id and does not count it) [verified]. TreeDropDiag shares the site: whichever hooks first owns it.
+static const DWORD CL_WREC_SITE = TS3A(0x00C6F9B4), CL_WREC_FN = TS3A(0x00939220);
+static DWORD g_clWrecFn = CL_WREC_FN;  // selftest replaces it
+static DWORD __fastcall ClWriteRecord(DWORD svc, DWORD, DWORD obj, DWORD stream, DWORD a3) {
+    if (g_clOmitLot && ClOmits(g_clOmitLot, CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32)) return g_clOmitted++, 0;
+    return ((DWORD(__fastcall*)(DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)g_clWrecFn)(svc, 0, obj, stream, a3);
+}
+static const CallSite kClWriteSite[] = {{CL_WREC_SITE, CL_WREC_FN, (void*)ClWriteRecord}};
 static const CallSite kClKeepSite[] = {{CL_CREATE_SITE, CL_CREATE_FN, (void*)ClCreateGate}};
 #include "clouded-recskip.inl"  // docs/370 §57 [Clouded] RecordSkip: index, pick list, gate choice
 static ClU64 RkWorldLot(DWORD lot);  // clouded-recskip-ops.inl
@@ -2008,6 +2042,16 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         return ClOutAbortImpl(), -26;
     }
     same &= 1;
+    const int listed = ClOmitCount(id);
+    if (listed && (!keeps || !g_clOmitOn)) {
+        Log("clouded: recloud omit refused lot=0x%016I64X ids %d hook %d keep %d (lot untouched)", id, listed, g_clOmitOn ? 1 : 0, keeps ? 1 : 0);
+        return ClOutAbortImpl(), -27;
+    }
+    int inVector = 0;
+    for (int i = 0, n = listed ? ClLotObjects(lot) : 0; i < n; i++) {
+        const DWORD o = CL_RD(CL_RD(lot + 0x14) + (DWORD)i * 4);
+        inVector += ClOmits(id, CL_RD(o + 8) | (ClU64)CL_RD(o + 0xC) << 32);
+    }
     const u8 had75 = CL_RB(lot + 0x75);
     DWORD r = 0;
     u8 ctxOk = 0;
@@ -2017,13 +2061,16 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         g_clStep = "recloud lot object save (vtable +0x28)";
         const DWORD slot = CL_VT(lot, 0x28);
         if (slot != CL_LOT_SAVE) Log("clouded: recloud lot vtable +0x28 is 0x%08X, not 0x%08X (another module's hook; called as it is)", slot, CL_LOT_SAVE);
+        g_clOmitted = 0, g_clOmitLot = listed ? id : 0;
         r = CL_T3(slot, lot, g_clOut.ctx, g_clOut.table_, g_clOut.set);
+        g_clOmitLot = 0;
         CL_RB(lot + 0x75) = had75;
         cycleOpen = CL_RB(g_clOut.script + 0x41) != 0;
         g_clStep = "recloud resource table save", CL_T5(CL_TAB_SAVE, g_clOut.table_, g_clOut.ctx, CL_TABLE_GROUP, (DWORD)id, (DWORD)(id >> 32), 0);
         ctxOk = g_clOut.ctx[0x14];
         wrote = true;
     } __finally {  // also when a fault unwinds through here
+        g_clOmitLot = 0;
         CL_RB(lot + 0x75) = had75;
         ClOutTear(wrote);
         if (!wrote) DeleteFileW(g_clOut.temp);
@@ -2032,6 +2079,11 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         Log("clouded: recloud out-fail lot=0x%016I64X EA's script save cycle did not end (ended by teardown)", id);
         DeleteFileW(g_clOut.temp);
         return -20;
+    }
+    if (listed) Log("clouded: recloud omit lot=0x%016I64X ids=%d on-lot=%d left-out=%d", id, listed, inVector, g_clOmitted);
+    if (!ClOmitOk(listed, g_clOmitOn, inVector, g_clOmitted)) {  // a kept hull or gangway record is in the file: never used
+        DeleteFileW(g_clOut.temp);
+        return -28;
     }
     DWORD len = 0, objs = 0, script = 0;
     u8* p = ClReadAll(g_clOut.temp, &len);
@@ -2485,11 +2537,20 @@ static int __cdecl ClIcRcKeep(int op, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) 
     if (op == 0) return g_clRckOn && g_clKeepOn ? 1 : 0;
     if (op == 1) return ClRckClear(lot);
     if (op == 3) return ClRckCount(lot);
-    if (!g_clRckOn || g_clOut.pkg || ClFind(g_clSet, g_clSetN, lot) >= 0) return -3;  // never while a page-out is open or the lot is a row
+    if (op == 6) return g_clOmitOn ? ClOmitCount(lot) : -1;  // docs/394 §15: ids left out of the page (-1: the writer is not hooked)
+    if (!g_clRckOn || g_clOut.pkg) return -3;  // never while a page-out is open
+    const int row = ClFind(g_clSet, g_clSetN, lot);
+    // a row: only its kept count, read again before its page-in (docs/394 §15: a kept houseboat hull sailed off the lot)
+    if (row >= 0 && !ClRckRecount(op, g_clSet[row].flags, ClRckKept(lot))) return -3;
     if (op == 2) {
         if (g_clRckN >= CL_RCK_MAX) return -2;
         g_clRck[g_clRckN].lot = lot, g_clRck[g_clRckN].obj = ClU(oLo, oHi), g_clRckN++;
         return ClRckCount(lot);
+    }
+    if (op == 5) {  // docs/394 §15: a kept id that must not be written (after op 2)
+        if (!g_clOmitOn || g_clOmitN >= CL_RCK_MAX) return -2;
+        g_clOmit[g_clOmitN].lot = lot, g_clOmit[g_clOmitN].obj = ClU(oLo, oHi), g_clOmitN++;
+        return ClOmitCount(lot);
     }
     if (op == 4) {
         for (int i = 0; i < g_clRckKeptN; i++)
@@ -3200,6 +3261,7 @@ static bool ApplyClouded(const wchar_t* ini) {
     g_clRhCloud = g_clKeepOn && GetPrivateProfileIntW(L"Clouded", L"RabbitHoleCloud", 0, ini) == 1;
     // §217.6 keep re-cloud: only with [Clouded] RecloudKeep=1 (default 0) and the keep gate live
     if (g_clKeepOn && GetPrivateProfileIntW(L"Clouded", L"RecloudKeep", 0, ini) == 1) g_clRckOn = true, Log("OK   clouded: keep re-cloud RecloudKeep=1 (page rows with CL_KEEPS, session-only drop ids, ic version 12)");
+    if (g_clRckOn) g_clOmitOn = PatchCalls("clouded: keep re-cloud omit (record writer 0x939220 at 0xC6F9B4)", kClWriteSite, 1);
     // §57 record skip: only with [Clouded] RecordSkip=1 (default 0); shares the 0xC71067 site with the keep gate (one patch)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"RecordSkip", 0, ini) == 1)
         g_rkOn = g_clKeepOn || PatchCalls("clouded: record skip (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);

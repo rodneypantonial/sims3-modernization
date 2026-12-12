@@ -69,7 +69,7 @@ const need: [string, string, string][] = [
   [glue, 'i.InteractionDefinition as Helm.MoveToPort.Definition', 'destination read from the queued MoveToPort'],
   [glue, 'catch (Exception) { return null; }', 'unreadable queue = every port blocked'],
   [rc, 'if (RcUnitLifted(lot.LotId)) return null;', 'unit refusal lifted only for the op members'],
-  [rc, 'string hullWhy = RcHullsOut(vector);', 'hull detach before the port destroys'],
+  [rc, 'string hullWhy = RcHullsOut(rkDrop);', 'hull detach before the port destroys'],
   [rc, 'RcHullRebind();', 'rebind on page-in'],
   [rc, 'CloudedHouseboatsCore.Fallback(Simulator.GetProxy(og), Simulator.GetProxyPreInit(og))', 'tokens resolve objects paged in but not yet started'],
   [born, 'HlStep();', 'live feed step'],
@@ -80,10 +80,22 @@ const need: [string, string, string][] = [
   [unit, 'if (x != null && !x.HasBeenDestroyed && x.GetHouseboat() == hull) g = x;', 'only the gangway that names the hull'],
   [unit, 'hull.SetPortGangway(g);', 'EA SetPortGangway re-pairs both sides'],
   [rc, 'if (op.StartsWith("recloud-unit")) return RcUnitRun(op);', 'unit op dispatch'],
+  // repro step 4 of clouded-hbdock-live / clouded-hbsail-live: unknown household counts as owning, owned = the played household's
+  [glue, 'if (ah == null) return "cloudedhouseboats: household boats unknown owned=1 home=unknown";', 'household-boat: unknown household owns'],
+  [glue, 'if (hb != null && hb.Household == ah) owned++;', 'household-boat: owned test'],
+  [glue, '(ah.LotHome != null && ah.LotHome.IsHouseboatLot() ? "boat" : "land")', 'household-boat: home test'],
 ];
 let bad = 0;
 for (const [s, n, w] of need) if (!s.includes(n)) { console.log('FAIL glue missing: ' + w); bad++; }
 if (bad) process.exit(1);
+for (const id of ['clouded-hbdock-live', 'clouded-hbsail-live-h0', 'clouded-hbsail-live-save']) {
+  const r = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')).find((x: { id: string }) => x.id === id);
+  const m = r?.steps.find((x: { args?: { args?: string[] } }) => x.args?.args?.[0] === 'household-boat')?.mustMatch;
+  const hit = (a: string) => !!m && new RegExp(m).test('cloudedhouseboats: household boats ' + a);
+  if (!hit('owned=0 home=land') || ['owned=1 home=land', 'owned=10 home=land', 'owned=0 home=boat', 'unknown owned=1 home=unknown'].some(hit)) {
+    console.log('FAIL household-boat step of ' + id); process.exit(1);
+  }
+}
 console.log(`glue shape ok (${need.length})`);
 
 // mutations: each must turn the selftest red

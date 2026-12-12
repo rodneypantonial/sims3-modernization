@@ -338,6 +338,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSaveLoadNpc value="True" />
     <kCloudedHouseboats value="True" />
     <kCloudedHbSail value="True" />
+    <kCloudedHbSailLive value="False" />
     <kHbDockDoubleBookFix value="True" />
     <kCloudedOwnables value="True" />
     <kCloudedKeepObjects value="True" />
