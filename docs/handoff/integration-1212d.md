@@ -2,7 +2,9 @@
 
 - rewind-smoke failure: the window list of a rewind snapshot was cut short under load; fixed with a red test first (docs/270 §62).
 - The five archived burnttilefloor-sv-1116 queues: two doc paths in docs/277 corrected; no tool or selftest names the old path.
-- Next: full selftest, quiet window, 17 queue.ts mutants, native selftest, gate. The stamp and the results are in the gate notes, not here.
+- On b87fec520: full selftest 632 PASS, 0 FAIL; queue.ts mutants 17 of 17 killed, record 56adb3fe16 (valid while queue.ts does not change); native selftest (Steam) passed on its first whole run.
+- **No gate stamp, on purpose**: 1212d still has an object loss (a lot clouded again comes back with 1 of 22 objects). The coordinator stopped the arming; the fix goes in first.
+- Next: merge that fix, full selftest again, gate on the new tip. The gate dry-runs queues, so it needs a time without a game queue: end 27-b as before (the pause file worked at 06:49 PHT: END, Bin restored, saves unchanged). Put the armed backlog items on .hold first.
 
 # Handoff: merge/integration-1212d (2026-12-13, stage A, fourth agent)
 
