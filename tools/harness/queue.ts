@@ -3262,7 +3262,7 @@ if (values['dry-run']) {
     for (const id of ids.length ? ids : [undefined]) {
       for (const r of reachProblems(sv, id ? REPROS.find(x => x.id === id)?.steps : undefined, { agentOps, saveOk: n => hashSave(join(SAVES, saveFile(n))) !== 'missing',
         worldOk: w => worldInstalled(w, USER, dirname(dirname(BIN))) || existsSync(join(WORLD_STORE, w)) || (!!j.atlasSet && w === setWorld(j.atlasSet)) })) {
-        console.log(`reach: ${r.level} ${j.id}${id ? ` (${id})` : ''}: ${r.msg}`); if (r.level === 'ERROR') errs++;
+        console.log(`reach: ${r.level} ${j.id}${id ? ` (${id})` : ''}: ${r.msg}`); if (r.level === 'ERROR' && !(pinsOptional && /^world .* not installed/.test(r.msg))) errs++;
       }
     }
   }
