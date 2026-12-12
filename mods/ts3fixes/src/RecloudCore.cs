@@ -672,6 +672,12 @@ namespace Ts3Fixes
         // docs/370 §114: a lot whose sliced drop was flushed pages in no sooner than kFlushSettleUs later. In the flush's own call native
         // loaded 0 objects (rc -21, row kept) and the next try at the next 1 s scan loaded 694 (spawngate-repro-sv-1207)
         public const long kFlushSettleUs = 1000000;
+        // an id with a script handle and no world object is a destroy the game has not finished; a live object (both) is no reason to wait
+        public static bool DropPending(List<ulong> ids, Predicate<ulong> handle, Predicate<ulong> world)
+        {
+            foreach (ulong o in ids) if (handle(o) && !world(o)) return true;
+            return false;
+        }
         public static bool PageInAfterFlush(bool flushedNow, long sinceFlushUs) { return !flushedNow && sinceFlushUs >= kFlushSettleUs; }
         // The window is per lot: what settles is the flushed lot's own drop (its native load right after its own flush gave 0
         // objects), so each lot waits for its own flush and a flush of another lot neither starts nor ends it (docs/51 I-723-1: a
