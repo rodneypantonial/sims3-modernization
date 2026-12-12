@@ -11,7 +11,7 @@ Base: master 0b536f7ba plus `bugfix/mutant-repair-live-owner-1212` (694d32ec7). 
 
 Left for the merge:
 1. Full selftest with `--timing` and the gate on the merged head (not run here, the game chain is running).
-2. Merge to integration: `queue.ts`, `test-audit.ts` and `audit/lint-repro.ts` also changed there; 3-way.
+2. Merge to integration: `queue.ts`, `chain.ts` and `cleanup.ts` also changed there; 3-way, then rerun the chain.ts mutants.
 3. From 2026-12-15 12:00 PHT rule 86 is a violation.
 
 Open decisions (not built):
