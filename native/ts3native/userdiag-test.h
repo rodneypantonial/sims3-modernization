@@ -152,6 +152,15 @@ static void TestUserDiag() {
         assert(!UdMemLow(mline, sizeof(mline), 256) && UdMemLow(mline, sizeof(mline), 255));
         assert(!strcmp(mline, "diag: low address space: largest free block 255 MB (under 256) - risk of Error 12 / crash on save"));
         g_udLowMB = 300;  // [UserDiag] LowSpaceMB
+        {   // [UserDiag] SaveMemPeakMs: before > worst > after
+            UdPeak pk = {};
+            const DWORD rows[3][3] = {{1200, 800, 2100}, {900, 500, 2500}, {1100, 700, 2200}};
+            for (auto& r : rows) { UdMemStat ps = {}; ps.freeB = (u64)r[0] << 20, ps.big1 = (u64)r[1] << 20, ps.commit = (u64)r[2] << 20; UdPeakAdd(pk, ps); }
+            char pl[300];
+            UdPeakFormat(pl, sizeof(pl), pk);
+            assert(!strcmp(pl, "save: memory peak: free 1200 > 900 > 1100 MB, largest free 800 > 500 > 700 MB, committed 2100 > 2500 > 2200 MB (before > worst > after), 3 samples"));
+            assert(!UdSavePeak(true));  // default off
+        }
         assert(UdMemLow(mline, sizeof(mline), 299) && !UdMemLow(mline, sizeof(mline), 300) && strstr(mline, "(under 300)"));
         g_udLowMB = 256;
         UdMemFormat(mline, sizeof(mline), "save: memory at start #3", s, 0x100000000ull, 1851ull << 20, 120, 410);

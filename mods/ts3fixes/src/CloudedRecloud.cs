@@ -1319,6 +1319,7 @@ namespace Ts3Fixes
                 string kw = RkRegister(id, rkDrop, rkKept.Count) ?? HsRegisterOmit(id, rkDrop);
                 if (kw != null) { CloudedIc.RcKeep(1, lo, hi, 0, 0); c[kRcRefused]++; string kl = "recloud refused lot=0x" + id.ToString("X16") + ": " + kw; DiagLine(kl); ans[0] = "recloud: " + kl; yield break; }
             }
+            SmmPageOut(id, kinds);   // docs/1005 stage 0b, report only
             RcStage("begin");
             CloudedIc.Imposter(lo, hi, 0);
             int rc = CloudedIc.OutBegin(lo, hi);

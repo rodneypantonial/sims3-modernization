@@ -38,6 +38,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004DAED1, 0x00000000},  // dirwatch.cpp (docs/890): unresolved, [DirWatchGuard] SKIPs on other builds
     {0x004DAF06, 0x00000000},  // dirwatch.cpp (docs/890): unresolved, [DirWatchGuard] SKIPs on other builds
     {0x004DAF22, 0x00000000},  // dirwatch.cpp (docs/890): unresolved, [DirWatchGuard] SKIPs on other builds
+    {0x004DDAB0, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x004E16F0, 0x004E1C00},
     {0x004E17B0, 0x004E1CC0},
     {0x004E1DF0, 0x004E2300},
@@ -661,13 +662,16 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x007D6660, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D6710, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D69B0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D6E40, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x007D71C0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D7580, 0x007D77B0},
     {0x007D76F0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D7760, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D7840, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x007D80E0, 0x007D8310},
     {0x007D8240, 0x00000000},  // clouded-recskip.inl: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D8260, 0x00000000},  // clouded-recskip.inl: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D8290, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x007D98C0, 0x007D9B10},
     {0x007E2530, 0x007E2950},
     {0x007E7A3D, 0x007E7E2D},
@@ -947,6 +951,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00AB1363, 0x00AAF9F3},
     {0x00AB1410, 0x00AAFAA0},
     {0x00AB16ED, 0x00AAFD7D},
+    {0x00AB4A06, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x00AB4BC0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00AB4C00, 0x00AB3310},
     {0x00AB5130, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
@@ -1890,7 +1895,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1852;
+constexpr int ts3addr_count = 1857;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)

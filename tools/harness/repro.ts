@@ -24,6 +24,9 @@ import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.
 import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, sameStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch, stageSave } from './scratch-files.ts';
 import { npcLedger } from './npc-ledger.ts';
+import { saveHashStep } from './save-hash.ts';
+import { carryDiffStep } from './carry-diff.ts';
+const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
 
@@ -204,6 +207,10 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'npc_ledger' ? await npcLedger(args, ag, join(ROOT, 'probe-out', 'npc-ledger'))
     : s.cmd === 'stage_save' ? (() => { try { return { ok: true, result: stageSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), join(ROOT, 'game-copy'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
+    : s.cmd === 'carry_diff' // test-only, read-only (carry-diff.ts, queue a byte-diff)
+    ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
+    : s.cmd === 'save_hash' || s.cmd === 'save_check' // test-only, read-only (save-hash.ts)
+    ? saveHashStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), s.cmd, args, saveHashes)
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);
