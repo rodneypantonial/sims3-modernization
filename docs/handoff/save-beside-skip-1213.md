@@ -2,7 +2,7 @@
 
 Branch `bugfix/save-paged-empty-fix2-1212`. Answers R1, R2 and part of R4 / R6 of the review `save-empty-lot-review2-1213.md`.
 
-## Done (native, builds, native selftest passes; NO mutant proof yet)
+## Done (native, builds, native selftest passes; mutant proof: Open 1)
 - **Point 1, `ClBesideSkip` (`clouded.cpp`)**: a record whose id is live on the same lot with the same resource key (obj +0x18, 16 bytes) is skipped. Other key or other lot: remap and log line as before.
   - The review's "answer 0 in `ClReserveRetry`" is wrong: `0x939B60` then returns before the record and the stream reads out of step (docs/370 §56 N4). So the record is read in full under a fresh id, the fresh object is destroyed at once (`0x939420`) and the create returns 0 with the report byte clear (docs/370 R1).
   - Contained objects [verified, capstone 1.67]: each is a record of its own. The transform reader queues {child id, parent saved id, slot} (`0x95ADB0`, context +0x28 / +0x2C, 0x18 bytes) and `0x95ABA0` resolves both by id, skipping a missing one. A missing child links to the parent that stands there. The skipped fresh object's row finds nothing.
@@ -20,8 +20,8 @@ Branch `bugfix/save-paged-empty-fix2-1212`. Answers R1, R2 and part of R4 / R6 o
 - Mutants, managed: `CloudedSaveGuard.cs` 86/86, `CloudedSaveGuardCore.cs` 37/37. After that run only the field `sSgLast` was renamed `sSgLastTry` (name clash the stub test could not see).
 
 ## Open, in this order
-1. **Native mutants**: 30 are in `tools/selftest/rhcloud/native-mutate.ts` (their names hold a colon), each text found exactly once. Only numbers 11 and 12 ran, both killed; a build took minutes beside the game run at low priority. Run `node tools/selftest/rhcloud/native-mutate.ts --grep ":"` on a quiet machine; a failed build (/WX) or a survivor needs a look.
-2. **Queue mutants**: the four new `NEVER_LOG` markers in `queue.ts` did not run (self-check passes).
+1. **Native mutants**: done 2026-12-13, 34 of 34 killed (numbers 11 to 44 of `tools/selftest/rhcloud/native-mutate.ts`, four new ones for the 1.69 switch). Two survived at first (another record's pair, a gone foreign lot) and got a test case.
+2. **Queue mutants**: done 2026-12-13, all 17 markers of `queue.ts` killed. Three `NEVER_LOG` markers were not found at first: they ended in a newline and the checkout has CRLF; they match without it now. The mutation record of the new file blob is not written: run `gate-check.ts --run-mutants tools/harness/queue.ts` (about 25 min) before the merge gate.
 3. **EA 1.69 bytes**: the skip is OFF on EA 1.69 until the list "For the Lenovo" below is compared. Both exes in `game-copy/ea` are encrypted on disk and `probe-out/ts3-ea169.bin` (docs/230) is gone here.
 4. PLAN.md, fix ledger, docs/51 rows, full selftest-all, gate-check, build registration.
 
