@@ -1091,6 +1091,8 @@ PpHook.RunHook,Easel.PaintPortrait,Run,PortraitPose.cs,RunOrig,yes,Easel+PaintPo
 PosturePopHook.SetHook,Sim,set_Posture,PosturePop.cs,SetOrig,yes,Sim::set_Posture > Backpack+HoldingBackpackPosture::OnExitPosture > StateMachineClient::RequestState,PosturePop,"keep, stub remap (SavedStacks.cs)"
 PrivacyRoomHook.InHook,GenericPrivacySituation,SimIsInPrivacySituation,PrivacyRoom.cs,InOrig,no,no path to a yield in 1 overload(s),PrivacyRoom,keep
 PrivacyShooHook.InitHook,sPvClear,Init,PrivacyShoo.cs,InitOrig,?,not found in the index: sPvClear::Init,PrivacyShoo,"keep, stub remap (SavedStacks.cs)"
+WrmHook.PlanHook,Windows,PlanRouteToExtinguish,WindowReachMemo.cs,PlanOrig,no,no path to a yield in 1 overload(s),windowreachmemo (docs/714),keep
+WrmHook.TestHook,Windows,TestCanBeSetOnFire,WindowReachMemo.cs,TestOrig,no,no path to a yield in 1 overload(s),windowreachmemo (docs/714),keep
 NleLoopHook.LoopHook,InteractionInstance,UpdateLoop,NpcLoopExit.cs,LoopOrig,yes,InteractionInstance::UpdateLoop > AcademicCourse+FunAcademicTone::Update > .. 7 .. > StateMachineClient::RequestState,NpcLoopExit,"keep, stub remap (SavedStacks.cs)"
 PcgHook.EatHook,EatHeldFood,Run,PostureCastGuard.cs,EatOrig,yes,EatHeldFood::Run > InteractionInstance::AnimateSim > StateMachineClient::RequestState,PostureCastGuard,"keep, stub remap (SavedStacks.cs)"
 PcgPaperHook.StartHook,Newspaper,StartUsingNewspaper,PostureCastGuard.cs,StartOrig,yes,Newspaper::StartUsingNewspaper > GameObject::DoRoute > .. 2 .. > StateMachineClient::RequestState,PostureCastGuard,"keep, stub remap (SavedStacks.cs)"
