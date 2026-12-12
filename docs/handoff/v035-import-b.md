@@ -104,3 +104,13 @@ Targeted selftests all green; proven-fixes, fix-repro-check, swap-stack-audit, t
 3. #1021 after lane A is merged (see above).
 4. Decide the rule-review points; fix stale comments; CHANGELOG v0.3.5 bullets and PLAYERS.md lines (none written; expect conflicts with lane A in Fixes.cs, kCounterSlots 9530, build-fixes.ts, PatchHandlers names, proven-fixes.txt, PLAN.md, CHANGELOG).
 5. Nothing posted publicly; the draft asks for group 3 are in the table above.
+
+## SECOND AGENT (2026-12-12 evening, EA orchestrator decisions)
+
+- Defaults after review: reachdoor OFF, wishdateroothh OFF, wishpetgatehh OFF (Instantiator.cs + build-fixes.ts + comments + registry + docs + results files). readyowndone ON, flagged "needs CI / in-game confirmation" (Instantiator comment, docs/664, results file #1040).
+- FireReach/FireClip with reachdoor OFF are NOT byte for byte the v0.3.4 path: #1003 sends the fire reach through ReachAssist (doorway openings in the place test via RaOpenings, doorway/ring near step, any-room clip step dropped) regardless of reachdoor; only fireclip gates it. reachdoor gates only the older fixes (reachuse, viewlenient, socialreach). Reported, not changed (restoring v0.3.4 would mean reverting the #1003 fire hunks).
+- Fixed broken section signs (U+FFFD) on the lines this lane added in Fixes.cs / Instantiator.cs (pre-existing ones in master left alone, merge conflicts); stale "off" case comments in Fixes.cs rewritten from the real defaults.
+- selftest-all (TS3_REF_DIR=<repo>/game-copy/assemblies-ea169): found realism FAIL (social_jig missing in docs/data/gameplay-preconditions.csv, row added) and bunkmakebed run.ts asserting default False (now asserts the RC default True).
+- CHANGELOG / PLAYERS bullet drafts: docs/handoff/v035-import-b-changelog-draft.md (not merged into CHANGELOG.md / docs/PLAYERS.md: lane A edits the same sections).
+- Mutants: lane B's changed *Core.cs files carry no `// mutant:` marker lines (their mutants are hand mutants inside tools/selftest/*/run.ts, run by selftest-all); only tools/selftest-all.ts has markers.
+- #1021 still held until lane A merges.
