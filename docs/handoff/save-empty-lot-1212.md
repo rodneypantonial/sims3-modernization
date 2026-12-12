@@ -119,7 +119,7 @@ Selftest plan: put the Sg block between `// >>> save guard` and `// <<<` and com
 
 Built and compiled, **not run in the game**: `CloudedSaveGuard.cs` (moved out of `CloudedSaveBarrier.cs`), `CloudedSaveGuardCore.cs`, hook points in `CbFinish` and `RcFinish`, the load line in `CbWorldLoaded`. Log: `save-guard: lot=0x.. lost=N source=M first ID16:class,..` (by ids) or `objects=N source=M` (deferred lot, by count). Selftest `saveguard` runs both files on a model world (56 checks; mutants 19/19 and 31/31 killed); `householdexempt` green with 87/87 mutants.
 
-Refusal: `CloudedSaveGuardCore.kRefuseWhileShort = true`, a short lot refuses **every** normal save until it is whole or the world quits. `false` = only the first save. Rodney decides. The constant covers short lots only; a lot that is still out is always refused.
+Refusal (since fix2, 2026-12-13): `[Tunable] kCloudedSaveRefuseShort`. `False` (release): a short lot refuses the first normal save only; later saves write it, log it and count it (9333). `True` (test builds, `build-fixes.ts --on kCloudedSaveRefuseShort`): it refuses **every** normal save until it is whole or the world quits. The value is logged at world load (`save-guard: kCloudedSaveRefuseShort=`). The setting covers short lots only; a lot that is still out is always refused.
 
 Differences from the design:
 - No separate file part with markers: the guard is its own file, so the selftest compiles it whole.

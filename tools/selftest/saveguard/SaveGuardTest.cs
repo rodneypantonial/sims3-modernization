@@ -23,14 +23,18 @@ namespace Sims3.Gameplay.Objects.Decorations.Mimics { public class MovieSetPiece
 namespace Sims3.Gameplay.Core
 {
     public class Lot { public ulong LotId; }
-    public static class LotManager { public static Lot GetLot(ulong id) { return new Lot { LotId = id }; } }
+    public static class LotManager { public static ulong None; public static Lot GetLot(ulong id) { return id == None ? null : new Lot { LotId = id }; } }
 }
 
 namespace Ts3Fixes
 {
+    static class Instantiator { public static bool kCloudedSaveRefuseShort; }
+
     static class CloudedIc
     {
         public static int Count() { return Fixes.Rows.Count; }
+        public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
+        public static int LotCount(uint lo, uint hi) { return Fixes.OnLot; }
         public static ulong Id(int i) { return Fixes.Rows[i]; }
         public static int PagedState(uint lo, uint hi) { return Fixes.Paged.Contains(((ulong)hi << 32) | lo) ? (int)CloudedCore.kFlagPaged : 0; }
     }
@@ -43,6 +47,8 @@ namespace Ts3Fixes
         public static List<ulong> Rows = new List<ulong>(), Paged = new List<ulong>();
         static List<string> Live = new List<string>(), Log = new List<string>(), How = new List<string>();
         static List<ulong> Def = new List<ulong>(), Merged = new List<ulong>(), Drop = new List<ulong>(), Exempt = new List<ulong>();
+        public static int OnLot;
+        static Dictionary<ulong, bool> sCbHhBorn = new Dictionary<ulong, bool>();
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
         // ---- stubs ----
@@ -50,6 +56,7 @@ namespace Ts3Fixes
         class CbLotState { public int Count; }
         class RcLot { public List<string> Census; }
         static bool sSaveBarrier, sCarryRedo;
+        static int AliveN; static void SbAlive() { AliveN++; }
         static Dictionary<ulong, bool> sCarry = new Dictionary<ulong, bool>();
         static List<CbCheck> sCbChecks = new List<CbCheck>();
         static Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
@@ -71,12 +78,12 @@ namespace Ts3Fixes
         static int CbIndex(ulong id) { return Rows.IndexOf(id); }
         static void In(string how, ulong id) { How.Add(how); if (--PageInAfter <= 0) Rows.Remove(id); }
         static void RcSavePageInLot(ulong id) { In("rc", id); }
-        static bool CbPageIn(ulong id, string why) { In("cb", id); return true; }
+        static bool CbPageIn(ulong id, string why) { if (sSgLastTry != 0) { How.Add("last" + (sSgLastTry == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             if (Throws) throw new InvalidOperationException();
             ulong v;
-            foreach (string s in Live) if (CloudedSaveGuardCore.Id(s, out v)) ids.Add(v);
+            if (ids != null) foreach (string s in Live) if (CloudedSaveGuardCore.Id(s, out v)) ids.Add(v);
             return new List<string>(Live);
         }
         static Dictionary<ulong, bool> HsSkip(ulong id) { return Sail; }
@@ -84,6 +91,10 @@ namespace Ts3Fixes
         static List<ulong> CbStationsNow(ulong id, List<ulong> want, List<ulong> ids, List<ulong> drop) { drop.AddRange(Drop); return StationNull ? null : new List<ulong>(); }
         static CloudedCore.IdLedger CbCarryLedger(ulong id) { return null; }
         static CbLotState CbStateMk(Lot lot, ulong id, Dictionary<ulong, bool> sp, string via, CloudedCore.IdLedger l) { if (Throws) throw new InvalidOperationException(); return new CbLotState { Count = Count }; }
+        static int Delta, TreeN, LeftN;   // count corrections of CbFinish; Delta is used up unless kept
+        static void CwtPassAdjust(ulong id, CbLotState st, bool keep = false) { st.Count += Delta; if (!keep) Delta = 0; }
+        static int CbPageInTreeMerged(ulong id, CbLotState st) { st.Count += TreeN; return TreeN; }
+        static void CbLeftDuringWait(ulong id, CbLotState st) { st.Count += LeftN; }
         static bool CarryExempt(Lot lot) { return Exempt.Contains(lot.LotId); }
 
         // ---- checks ----
@@ -97,9 +108,9 @@ namespace Ts3Fixes
         static void Reset()
         {
             Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
-            Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = 0; Sail = null; sSgSaved = null;
+            Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
-            CloudedSaveGuardCore.kRefuseWhileShort = true; SgShortReset(); SgBegin(); Log.Clear();
+            Instantiator.kCloudedSaveRefuseShort = true; SgShortReset(); SgBegin(); Log.Clear();
         }
 
         static List<string> Lost(List<string> src, List<string> live, List<ulong> gone, params ulong[] valid)
@@ -131,9 +142,19 @@ namespace Ts3Fixes
             Ok(Lost(Ls(RecloudCore.EffectLine(1, 2)), Ls(), no).Count == 0, "effect lines do not count");
             Ok(Lost(Ls(L(1, "A")), Ls(L(1, "Other")), no).Count == 0, "an object on the lot without a census line of its class");
             Ok(CloudedSaveGuardCore.StillLost(Ls("a", "b"), null).Count == 2 && CloudedSaveGuardCore.StillLost(Ls("a", "b"), Ls("b")).Count == 1, "later look");
-            Ok(CloudedSaveGuardCore.Refuses(true, false, false) && !CloudedSaveGuardCore.Refuses(false, false, false) && !CloudedSaveGuardCore.Refuses(true, true, false) && !CloudedSaveGuardCore.Refuses(true, false, true), "refuses");
-            Ok(CloudedSaveGuardCore.kRefuseWhileShort, "default: refused as long as short");
+            Ok(CloudedSaveGuardCore.Refuses(true, false, false, false, false) && !CloudedSaveGuardCore.Refuses(false, false, false, false, true) && !CloudedSaveGuardCore.Refuses(true, true, false, false, true) && !CloudedSaveGuardCore.Refuses(true, false, true, false, true), "refuses");
+            Ok(!CloudedSaveGuardCore.Refuses(true, false, false, true, false) && CloudedSaveGuardCore.Refuses(true, false, false, true, true), "asked before: only the setting refuses again");
+            Ok(CloudedSaveGuardCore.Kind(Ls("A.B", "Sims3.Gameplay.Visa.MovingWorldUtil.SaveGameForWorldMove")) == CloudedSaveGuardCore.kMove && CloudedSaveGuardCore.Kind(Ls("X.Passport.SaveWhenModalExits")) == CloudedSaveGuardCore.kBackground
+                && CloudedSaveGuardCore.Kind(Ls("Sims3.Gameplay.Core.AutoSave.Simulate")) == CloudedSaveGuardCore.kBackground && CloudedSaveGuardCore.Kind(Ls("A.B")) == "save", "kind");
+            Ok(CloudedSaveGuardCore.Ignored(true, "save") && CloudedSaveGuardCore.Ignored(false, CloudedSaveGuardCore.kMove) && !CloudedSaveGuardCore.Ignored(false, CloudedSaveGuardCore.kBackground) && !CloudedSaveGuardCore.Ignored(false, "save"), "ignored");
+            Ok(CloudedSaveGuardCore.Partial(-20, 1) && CloudedSaveGuardCore.Partial(-99, 1) && !CloudedSaveGuardCore.Partial(-20, 0) && !CloudedSaveGuardCore.Partial(-7, 1), "partial");
+            Ok(CloudedSaveGuardCore.Reason(true, false, false, true, 0) == "page-in not started, only the earlier save holds it" && CloudedSaveGuardCore.Reason(false, false, false, false, -7) == "no Lot object rc=-7" && CloudedSaveGuardCore.Reason(true, true, false, false, -7).StartsWith("household"), "reason");
+            Ok(CloudedSaveGuardCore.BesideLost(Ls(L(8, "A"), L(9, "Z")), src, Us(1, 2, 3), o => false).Count == 1, "beside: a dropped twin is no loss");
+            Ok(CloudedSaveGuardCore.Doubled(src, Ls(L(8, "A")), Ls(L(1, "A"), L(8, "A"), L(9, "A"), L(10, "A"), L(3, "B"), L(11, "Q"))).Count == 1, "doubled: not the replacement, the one beside or another class");
         }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static string SaveWhenModalExits() { string k = SgSaveKind(); return k + ""; }
 
         static CbCheck K(ulong id, long n) { return new CbCheck { Id = id, N = n, C = 1 }; }
 
@@ -150,6 +171,7 @@ namespace Ts3Fixes
             Ok(SgRetry(false, paged) == 1 && Rows.Count == 0 && string.Join(",", How.ToArray()) == "rc,cb" && paged.Contains(10), "SgRetry: " + string.Join(",", How.ToArray()));
             Reset(); Rows.Add(10); PageInAfter = 1000; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
             Ok(SgRetry(false, paged) == 0 && How.Count >= 1 && SgOut().Count == 1, "SgRetry: ceiling, at least one attempt");
+            Ok(AliveN >= How.Count && AliveN > 0, "SgRetry: every attempt refreshes the save gate");
             // re-cloud: same count, other object = refused, at every save
             Reset(); CbCheck k = K(10, 3); Live = Ls(L(1, "A"), L(2, "B"), L(9, "X"));
             SgJudge(k, src, null, 0);
@@ -162,9 +184,57 @@ namespace Ts3Fixes
             Reset(); Exempt.Add(10); SgJudge(K(10, 3), src, null, 0);
             Ok(!SgRefuse(false, "save") && Logged("household or unknown scope: not refused"), "household / unknown scope only logs");
             SgJudge(K(11, 3), src, null, 0); Ok(SgRefuse(false, "save"), "another short lot still refuses");
-            Reset(); SgJudge(K(11, 3), src, null, 0); Ok(!SgRefuse(true, "travel save") && Logged("travel: not refused"), "travel only logs");
+            Reset(); SgJudge(K(11, 3), src, null, 0); Ok(!SgRefuse(true, "travel save") && Logged("town move: not refused"), "travel only logs");
             // not judged
-            Reset(); sSaveBarrier = false; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "outside a save");
+            // a loss in play: counted and logged once, the next save asks
+            Reset(); sSaveBarrier = false; int p0 = sC[9335]; SgJudge(K(10, 3), src, null, 0);
+            Ok(sSgShort.Count == 1 && sC[9335] == p0 + 1 && Logged("kind=play"), "in play: counted"); sSaveBarrier = true; SgBegin(); Ok(SgRefuse(false, "save"), "in play: the next save asks");
+            SgJudge(K(11, 3), src, null, 0); Ok(sC[9335] == p0 + 1, "in a save: not counted as a loss in play");
+            // partial load: kept out, not retried, named; an empty lot and another result are none
+            Reset(); Rows.Add(10); sRcLots[10] = new RcLot { Census = src }; OnLot = 2; Live = Ls(L(1, "A"), L(2, "B")); SgPageInEnd(K(10, 3), -20);
+            Ok(sSgPartial.ContainsKey(10) && sSgShort.Count == 1 && Logged("loaded only in part rc=-20") && SgOutReason(10) == "partial load rc=-20", "partial load: " + SgOutReason(10));
+            Ok(SgRetry(false, new List<ulong>()) == 0 && How.Count == 0 && SgOut().Count == 1, "partial load: not waited for, still out");
+            // with the native skip it is tried again; still in part = still out, named once; the whole load clears mark, entry and question
+            Ok(SgHold(10) && !SgHold(11) && SgSpawns(10, new List<GameObject> { new GameObject() }).Count == 0 && SgSpawns(11, new List<GameObject> { new GameObject() }).Count == 1, "partial load: held, no spawns on it");
+            CloudedIc.Skip = true; Ok(!SgHold(10), "partial load: the skip is there"); PageInAfter = 1000; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
+            Ok(SgRetry(false, new List<ulong>()) == 0 && How.Count >= 1 && SgOut().Count == 1, "partial load: tried, still out"); Log.Clear(); SgPageInEnd(K(10, 3), -20);
+            Ok(Log.Count == 0 && sSgShort.Count == 1 && sSgPartial.ContainsKey(10) && SgRefuse(false, "save") && sSgAsked.ContainsKey(10), "partial load again: refused, no second line");
+            PageInAfter = 1; sSgT0 = 0; Ok(SgRetry(false, new List<ulong>()) == 1, "partial load: the retry gets it in"); SgPageInEnd(K(10, 3), 0);
+            Ok(sSgPartial.Count == 0 && sSgShort.Count == 0 && sSgAsked.Count == 0 && Logged("the rest of its page is in"), "partial load: healed");
+            SgPageInEnd(K(10, 3), -99); Ok(Logged("the rest is tried again"), "partial load: the line says it"); SgPageInEnd(K(10, 3), -21); Ok(sSgPartial.Count == 0, "partial load: -21 is in"); CloudedIc.Skip = false;
+            Reset(); SgJudge(K(10, 3), src, null, 0); SgPageInEnd(K(10, 3), 0); Ok(sSgShort.Count == 1, "another page-in drops no verdict"); Reset(); OnLot = 2; SgPageInEnd(K(10, 3), -20); Ok(Logged("no second load"), "partial load: the line without the skip");
+            SgShortReset(); Ok(sSgPartial.Count == 0, "partial load: world quit clears");
+            SgPageInEnd(K(10, 3), 0); SgPageInEnd(K(10, 3), -21); SgPageInEnd(K(10, 3), -7); Ok(sSgPartial.Count == 0 && SgOutReason(10) == "objects beside it rc=-7", "refused is not partial");
+            sSgOff = true; SgPageInEnd(K(10, 3), -99); Ok(sSgPartial.Count == 0, "guard off: no partial mark"); sSgOff = false; OnLot = 0;
+            SgBegin(); Ok(SgOutReason(10) == "page-in not started", "the reason is of this save");
+            // travel / town move, ceiling reached: deferred lots load beside what stands there; not a paged, household-born, Lot-less or half loaded one
+            for (int i = 0; i < 3; i++)
+            {
+                Reset(); PageInAfter = 1000; foreach (ulong v in Us(10, 11, 12, 13, 14)) Rows.Add(v); Def.AddRange(Us(10, 12, 13, 14)); sCbHhBorn[12] = true; LotManager.None = 13; sSgPartial[14] = true;
+                sSgMove = i == 1; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryTravelMs - 500; How.Clear(); paged.Clear();
+                int got = SgRetry(i == 0, paged);
+                Ok(i == 2 ? got == 0 && !How.Exists(h => h.StartsWith("last")) : got == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && Rows.Count == 4 && sSgLastTry == 0, "last try " + i + ": " + string.Join(",", How.ToArray()));
+                sCbHhBorn.Clear(); LotManager.None = 0; sSgMove = false;
+            }
+            // town move: long retry, never refused; background save: refused, the question stays open
+            Reset(); Rows.Add(10); PageInAfter = 1; sSgMove = true; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
+            Ok(SgRetry(false, new List<ulong>()) == 1, "town move: the retry of a travel save"); sSgMove = false;
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; SgJudge(K(10, 3), src, null, 0);
+            Ok(!SgRefuse(false, CloudedSaveGuardCore.kMove) && SgRefuse(false, CloudedSaveGuardCore.kBackground), "town move written, background save refused");
+            SgBegin(); Ok(SgRefuse(false, "save"), "the player's save is still asked"); SgBegin(); Ok(!SgRefuse(false, "save"), "asked once");
+            Ok(SgSaveKind() == "save" && SaveWhenModalExits() == CloudedSaveGuardCore.kBackground, "kind by the call stack");
+            // objects beside the page
+            Reset(); Live = Ls(L(20, "Stone")); SgBesideNote(10); Live = new List<string>(src); Live.Add(L(20, "Stone")); SgJudge(K(10, 3), src, null, 0);
+            Ok(sSgShort.Count == 0 && !Logged("doubled"), "beside: all there");
+            Live = new List<string>(src); Live.Add(L(30, "A")); SgJudge(K(10, 3), src, null, 0);
+            Ok(sSgShort.Count == 1 && Logged("doubled=1 beside=1 first " + L(30, "A")) && SgRefuse(false, "save") && Logged("beside-lost=1"), "beside: lost and doubled");
+            Reset(); Live = Ls(L(20, "Stone"), L(21, "Rock")); SgBesideNote(10); Live = new List<string>(src); Live.Add(L(21, "Rock")); SgJudge(K(10, 3), src, null, 0);
+            Live = Ls(L(1, "A"), L(2, "B"), L(3, "C"), L(20, "Stone")); Ok(!SgRefuse(false, "save"), "beside: what left later never refuses");
+            Reset(); Live = Ls(L(20, "Stone")); SgBesideNote(10); Live = Ls(L(1, "A"), L(20, "Stone")); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 1, "beside there, page short");
+            Reset(); Live = Ls(L(20, "Stone")); SgBesideNote(10); SgPageInEnd(K(10, 3), -7); Live = src; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "beside: a refused try's note is dropped");
+            Live = Ls(L(20, "Stone")); SgBesideNote(10); Live = src; sSaveBarrier = false; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "beside: a save's note is not used in play");
+            sSaveBarrier = true; SgBegin(); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "beside: not the last save's note");
+            Reset(); sSaveBarrier = false; Live = Ls(L(20, "Stone")); SgBesideNote(10); sSaveBarrier = true; Live = src; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "beside: not noted in play");
             Reset(); CbCheck rf = K(10, 3); rf.Flags = CloudedCore.kFlagRefill; SgJudge(rf, src, null, 0); Ok(sSgShort.Count == 0, "refill");
             Reset(); SgJudge(K(10, 3), src, null, 0); sSgOff = true; Ok(!SgRefuse(false, "save"), "guard off");
             // a check still waiting at the write is judged there, once
@@ -180,6 +250,13 @@ namespace Ts3Fixes
             SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("lost=1"), "born row by its mark");
             SgShortReset(); k.C++; SgJudge(k, null, null, 0); Ok(!SgRefuse(false, "save"), "another source's mark is not used");
             Count = 2; SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("objects=2 source=3"), "deferred lot by count");
+            // a check still waiting gets CbFinish's corrections; CbFinish's own state already has them
+            for (int i = 0; i < 3; i++)
+            {
+                Reset(); Count = 2; if (i == 0) Delta = 1; else if (i == 1) TreeN = 1; else LeftN = 1;
+                sCbChecks.Add(K(10, 3)); Ok(!SgRefuse(false, "save") && (i != 0 || Delta == 1), "waiting check: correction " + i + " counts, the pass delta stays for CbFinish");
+            }
+            Reset(); Delta = 1; SgJudge(K(10, 3), null, new CbLotState { Count = 2 }, 0); Ok(sSgShort.Count == 1, "CbFinish's state is not corrected again");
             // a reloaded re-cloud row
             SgShortReset(); Count = 5; sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src; SgJudge(k, null, null, 0); Ok(sSgShort.Count == 1, "saved census of a re-cloud row");
             // kept set pieces: counted once
@@ -196,12 +273,27 @@ namespace Ts3Fixes
             // boat objects of a port
             Reset(); Sail = new Dictionary<ulong, bool>(); Sail[3] = true; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "kept boat object");
             // refuse once
-            Reset(); CloudedSaveGuardCore.kRefuseWhileShort = false; SgJudge(K(10, 3), src, null, 0);
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; SgJudge(K(10, 3), src, null, 0);
             Ok(SgRefuse(false, "save"), "once: refused"); sCarryRedo = true; SgBegin(); Ok(SgRefuse(false, "save"), "once: the redo of the same save too");
-            sCarryRedo = false; SgBegin(); Ok(!SgRefuse(false, "save"), "once: the next save writes");
+            sCarryRedo = false; Log.Clear();
+            for (int i = 0; i < 2; i++) { SgBegin(); int c0 = sC[9333]; Ok(!SgRefuse(false, "save") && sC[9333] == c0 + 1 && Log.Count == i + 1 && Logged("refused before: written as it is"), "once: later save " + i + " writes, logs and counts"); }
+            // the asked lot pages in whole: entry dropped with a line, a new loss is asked again
+            Log.Clear(); Live = src; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0 && Logged("paged in whole"), "once: healthy page-in after the question");
+            Live = new List<string>(); SgJudge(K(10, 3), src, null, 0); SgBegin(); Ok(SgRefuse(false, "save"), "once: a new loss is asked again");
+            // objects back, then lost again
+            Live = src; SgBegin(); Ok(!SgRefuse(false, "save") && sSgShort.Count == 0, "once: objects back");
+            Live = new List<string>(); SgJudge(K(10, 3), src, null, 0); SgBegin(); Ok(SgRefuse(false, "save"), "once: lost again after they were back is asked again");
+            // lost, re-clouded with the loss, paged in equal: the loss was never asked, so the save still asks
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgJudge(K(10, 2), new List<string>(Live), null, 0);
+            Ok(sSgShort.Count == 1 && !Logged("paged in whole") && SgRefuse(false, "save"), "once: an equal page-in does not hide an unasked loss");
+            // a newer loss replaces the old entry
+            Live = Ls(L(1, "A")); SgJudge(K(10, 2), Ls(L(1, "A"), L(2, "B")), null, 0); Ok(sSgShort.Count == 1 && sSgShort[0].Source.Count == 2, "newest verdict replaces the old one");
+            SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); Ok(SgRefuse(false, "save"), "once: a world quit forgets who was asked");
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false;
             Exempt.Add(10); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); Exempt.Clear(); Ok(SgRefuse(false, "save"), "once: a lot that was only logged is still refused once");
             // load line
-            Reset(); SgLoadLine(); Ok(Log.Count == 0, "no load line when on");
+            Reset(); SgLoadLine(); Ok(Log.Count == 1 && Logged("kCloudedSaveRefuseShort=1 "), "only the setting when save-complete is on");
+            Log.Clear(); Instantiator.kCloudedSaveRefuseShort = false; SgLoadLine(); Ok(Logged("kCloudedSaveRefuseShort=0 "), "setting off is logged too");
             Complete = false; SgLoadLine(); Ok(Logged("ERROR kCloudedSaveComplete is OFF"), "load line when off");
             Log.Clear(); On = false; SgLoadLine(); Ok(Log.Count == 0, "no load line without clouding");
             Ok(SgOp("saveguard-off").Contains("off=1") && SgOp("saveguard-fail").Contains("fail=1") && SgOp("saveguard-on").Contains("off=0 fail=0") && SgOp("x").Contains("unknown"), "ops");

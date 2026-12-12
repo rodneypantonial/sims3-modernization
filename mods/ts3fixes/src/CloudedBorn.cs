@@ -1271,7 +1271,9 @@ namespace Ts3Fixes
             if (!CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot)) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine("cloudedborn: household-born lot=0x" + id.ToString("X16") + " tries=" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }
             int n = CloudedIc.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
-            List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = CbSpawns(lot);
+            List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = SgSpawns(id, CbSpawns(lot));
+            bool any = sSgLastTry == id;   // save guard's last try: a placeholder in use stays, and a destroyed one still listed is no reason to wait
+            if (any) e.RemoveAll(g => g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0);
             int nk = CloudedCore.BesideKept(n, CloudedIc.KeptOn(id));   // §56.5: the lot's objects beside its kept ones (native count)
             if (!CloudedCore.KeepBeside(nk, e.Count, p.Count, sp.Count, tries > 0 || last))
             {
@@ -1284,16 +1286,17 @@ namespace Ts3Fixes
             uint rowFlags = CloudedIc.Expect(Lo(id), Hi(id), 3);   // §209: read while the row is still listed
             foreach (GameObject g in e) if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return -7;
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { CbDestroyGated(g); PatchCounters()[6012]++; }
-            if (CloudedIc.LotCount(Lo(id), Hi(id)) != n - e.Count) { lag = CloudedCore.kLagDestroy; return -7; }
+            int stay = CloudedIc.LotCount(Lo(id), Hi(id));
+            if (stay != n - e.Count && !any) { lag = CloudedCore.kLagDestroy; return -7; }
             // the terrain ponds stay (their pond ids tie them to the terrain); native loads the object layer next to exactly them,
             // and the check (vanilla count includes them) catches a layer that brought a second copy. Script spawns stay too (§17):
             // the check leaves them out, CbFinish re-places one the layer now overlaps and reads a twin of a layer class as differs.
-            if (n - e.Count > 0) CloudedIc.Mark(5, Lo(id), Hi(id), (uint)(n - e.Count), 0, 0, 0);
+            if (stay > 0) CloudedIc.Mark(5, Lo(id), Hi(id), (uint)stay, 0, 0, 0);
             List<ObjectGuid> arch = new List<ObjectGuid>();
             List<GameObject> spKept = new List<GameObject>(), spArch = new List<GameObject>();
             foreach (GameObject g in sp) if (CbArchObj(g)) { arch.Add(g.ObjectId); spArch.Add(g); } else spKept.Add(g);
             Dictionary<ulong, bool> hidIds = null;   // lever1c 1209: the hidden ones by id (CloudedCore.HiddenLeft), read before the layer loads
-            if (hidden > 0)
+            if (hidden > 0 && !sSgPartial.ContainsKey(id))   // half loaded: its own page's objects, counted by the check
             {
                 Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>(), ruled = new Dictionary<ulong, bool>();
                 foreach (GameObject g in p) seen[g.ObjectId.Value] = true;
@@ -1310,6 +1313,7 @@ namespace Ts3Fixes
                 }
                 hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);   // docs/1000 N rows (exact ids; the count above only gates the read)
             }
+            SgBesideNote(id);
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
             if (rc == 0 || rc == -21)
             {
@@ -1616,6 +1620,7 @@ namespace Ts3Fixes
             }
             sCbAfterFlush.Done(id);
             if (CbCount() <= 0 || CbIndex(id) < 0) { SpiCancel(id); return true; }   // already whole: a queued entry is stale
+            if (!spi && SgHold(id)) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
@@ -1639,7 +1644,7 @@ namespace Ts3Fixes
                 CslBefore(csl);
                 try
                 {
-                    List<GameObject> hint = spi ? null : CbSpawnHint(id);
+                    List<GameObject> hint = spi || sSgPartial.ContainsKey(id) ? null : CbSpawnHint(id);   // half loaded: what is there is no spawn (SgSpawns)
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
                     if (rc == -7) rc = CbClearEnsure(id, out lag, why == "savecomplete");   // its second native page-in binds too
                     else if (hint != null && (rc == 0 || rc == -21)) CbKeptNote(id, hint, null, k.Flags, (k.Flags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null);
@@ -1660,6 +1665,7 @@ namespace Ts3Fixes
             finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); CslAfterDone(); }
             // loaded 0 objects: native kept the row, so the lot is still out (this used to count as in and queue a check)
             if (rc == -21 && !sSgOff && CbIndex(id) >= 0) rc = -22;
+            SgPageInEnd(k, rc);
             k.Rc = rc; k.Ms = spi ? spiMs : (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             int[] st;
@@ -1803,7 +1809,7 @@ namespace Ts3Fixes
                 // a travel save (SaveTravel has its own hook). Unknown counts as travel (the old, snapshot-less path).
                 bool travel = bIsTravelling;
                 try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }
-                return SbRun(travel, travel ? "travel save" : "save", delegate { return SaveGameOrig(info, bIsTravelling); });
+                return SbRun(travel, travel ? "travel save" : SgSaveKind(), delegate { return SaveGameOrig(info, bIsTravelling); });
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
             // docs/370 §205: the travel save skips DisposeSaveHook; the barrier freezes here and stays frozen until World.OnWorldQuit

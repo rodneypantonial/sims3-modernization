@@ -15,7 +15,7 @@ execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langv
 execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r\n/g, '\n');
-const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sb = rd('CloudedSaveBarrier.cs');
+const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sb = rd('CloudedSaveBarrier.cs'), ds = rd('DisposeSpread.cs');
 const shape: [string, boolean][] = [
   ['born / deferred page-in judged in CbFinish after the set-piece pairing', /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n\s*SgJudge\(k, null, st, paired\);/.test(born)],
   ['re-cloud judged in RcFinish after the boat filter, before the late kills', /static void RcFinish\((?:(?!\n        static )[^])*?HsSkip\(k\.Id\)(?:(?!\n        static )[^])*?SgJudge\(k, r\.Census, null, 0\);(?:(?!\n        static )[^])*?FpoKillAfterPageIn\(/.test(rc)],
@@ -23,6 +23,10 @@ const shape: [string, boolean][] = [
   ['the saved census is kept before RcSaveBegin clears it', sb.indexOf('sSgSaved = rcSaved;') > 0 && sb.indexOf('sSgSaved = rcSaved;') < sb.indexOf('RcSaveBegin();')],
   ['reset at world quit', /static void SbReset\(\) \{[^\n]*SgShortReset\(\);/.test(sb)],
   ['load line at world load', /static void CbWorldLoaded\([^]{0,900}SgLoadLine\(\);/.test(born)],
+  ['a save inside a running one is refused before its pre-work', /public bool SaveHook\([^)]*\)\s*\{\s*\/\/[^\n]*\n\s*if \(SbBusy\(\) && !CloudedSaveGuardCore\.Ignored\(false, SgSaveKind\(\)\)\) \{[^\n]*return false; \}/.test(ds)],
+  ['the last try keeps placeholders in use and names the real count', /bool any = sSgLastTry == id;[^\n]*\n\s*if \(any\) e\.RemoveAll\(g => g\.ActorsUsingMe != null && g\.ActorsUsingMe\.Count > 0\);/.test(born) && /if \(stay != n - e\.Count && !any\) \{ lag/.test(born) && /Mark\(5, Lo\(id\), Hi\(id\), \(uint\)stay, /.test(born)],
+  ['the household check comes before the last try rule', born.indexOf('CloudedCore.BornHouseholdPageIn(lot.Household') > 0 && born.indexOf('CloudedCore.BornHouseholdPageIn(lot.Household') < born.indexOf('bool any = sSgLastTry == id;')],
+  ['a half loaded lot: no spawn hint, no hidden ids, no page-in while held', /hint = spi \|\| sSgPartial\.ContainsKey\(id\) \? null/.test(born) && /hidden > 0 && !sSgPartial\.ContainsKey\(id\)/.test(born) && /!spi && SgHold\(id\)/.test(born) && /SgHold\(id\)\) return;/.test(rd('CloudedSliced.cs'))],
 ];
 const bad = shape.filter(([, ok]) => !ok);
 for (const [n] of bad) console.log('FAIL shape: ' + n);

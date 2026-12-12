@@ -77,8 +77,9 @@ export const testOnlyOn = (ini: Record<string, string>, where: string) => TEST_O
 export const PINNED: Record<string, string> = { 'UnseenThrottle.NeedViewers': '1' };
 export const pinnedOff = (ini: Record<string, string>, where: string) => Object.entries(PINNED)
   .filter(([k, v]) => ini[k] !== undefined && ini[k] !== v).map(([k, v]) => `ini ${k}=${ini[k]} in ${where}: pinned to ${v}`);
-// tuning keys the BUILT package must hold at one value; missing = fail. kCloudedSaveComplete off writes born lots empty into a save
-export const PINNED_TUNING: Record<string, string> = { kCloudedSaveComplete: 'True' };
+// tuning keys the BUILT package must hold at one value; missing = fail. kCloudedSaveComplete off writes born lots empty into a save;
+// kCloudedSaveRefuseShort on (test builds) leaves the player unable to save while a lot misses objects
+export const PINNED_TUNING: Record<string, string> = { kCloudedSaveComplete: 'True', kCloudedSaveRefuseShort: 'False' };
 export const pinnedTuningOff = (tuning: Record<string, string>, where: string) => Object.entries(PINNED_TUNING)
   .filter(([k, v]) => tuning[k] !== v).map(([k, v]) => `tuning ${k}=${tuning[k] ?? '(missing)'} in ${where}: pinned to ${v}`);
 export function check(prevIni: string, prevPkg: string, root = ROOT): string[] {
@@ -119,9 +120,9 @@ function selfCheck() {
   assert.deepEqual(pinnedOff(parseIni('[UnseenThrottle]\nNeedViewers=0 ; x\n'), 'x'), ['ini UnseenThrottle.NeedViewers=0 in x: pinned to 1']);
   assert.deepEqual(pinnedOff(parseIni('[UnseenThrottle]\nEvery=4\n'), 'x'), [], 'missing = code default 1');
   assert.deepEqual(pinnedOff(parseIni(readFileSync(join(ROOT, 'native/ts3native/ts3native.ini'), 'latin1')), 'master'), [], 'master default ini keeps every pinned key');
-  assert.deepEqual(pinnedTuningOff(parseTuning('x\0<kCloudedSaveComplete value="True" />'), 'p'), []);
-  assert.deepEqual(pinnedTuningOff(parseTuning('<kCloudedSaveComplete value="False" />'), 'p'), ['tuning kCloudedSaveComplete=False in p: pinned to True']);
-  assert.equal(pinnedTuningOff({}, 'p').length, 1, 'missing in the built package fails');
+  assert.deepEqual(pinnedTuningOff(parseTuning('x\0<kCloudedSaveComplete value="True" />\n<kCloudedSaveRefuseShort value="False" />'), 'p'), []);
+  assert.deepEqual(pinnedTuningOff(parseTuning('<kCloudedSaveComplete value="False" />\n<kCloudedSaveRefuseShort value="True" />'), 'p'), ['tuning kCloudedSaveComplete=False in p: pinned to True', 'tuning kCloudedSaveRefuseShort=True in p: pinned to False']);
+  assert.equal(pinnedTuningOff({}, 'p').length, 2, 'missing in the built package fails');
   assert.deepEqual(codeDrift({ kA: 'True', kB: 'False', kC: '7' }, { kA: 'True', kB: 'True', kD: 'False' }), ['kB: Instantiator.cs True, build-fixes.ts tuning False']);
   // the repo itself: every Instantiator.cs bool default equals the shipped tuning value
   const rd = (f: string) => readFileSync(join(ROOT, f), 'utf8');

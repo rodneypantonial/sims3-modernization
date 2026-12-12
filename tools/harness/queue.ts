@@ -353,6 +353,10 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["missing pins never waived", "!!values['dry-run'] && !!values['no-preflight']", "false"]
 // mutant: ["--only not passed to the audit", "resolve(file) + (values.only || values.from ?", "resolve(file) + (false ?"]
 // mutant: ["never-allowed lines not checked", "const never = logForbidFails(everyLog, Object", "const never = logForbidFails('', Object"]
+// mutant: ["collisions not forbidden", "  'clouded: identity collisions=[1-9]': 0,", ""]
+// mutant: ["no collision is forbidden too", "'clouded: identity collisions=[1-9]': 0", "'clouded: identity collisions=': 0"]
+// mutant: ["doubled objects not forbidden", "  'save-guard: lot=0x\\\\w+ doubled=[1-9]': 0,", ""]
+// mutant: ["lost beside objects not forbidden", "  'save-guard: lot=0x\\\\w+ .*beside-lost=[1-9]': 0,", ""]
 // mutant: ["a control exempts every never-allowed line", "filter(([k]) => !Object.hasOwn(control, k))", "filter(() => !Object.keys(control).length)"]
 // mutant: ["neverLogControl without the required line", "if (!((logRequire ?? {})[k] >= 1))", "if (false)"]
 // mutant: ["neverLogControl without a reason", "if (typeof why !== 'string' || why.trim().length < 10)", "if (false)"]
@@ -1578,7 +1582,13 @@ export function logForbidFails(text: string, forb: Record<string, number>): stri
   return Object.entries(forb).flatMap(([re, max]) => { const n = text.split(/\r?\n/).filter(l => new RegExp(re).test(l)).length; return n <= max ? [] : [`log /${re}/ ${n} lines (want <= ${max})`]; });
 }
 // never allowed in any job, no queue lists them: a save written while a re-clouded lot is only our page holds that lot empty
-export const NEVER_LOG: Record<string, number> = { 'clouded: save kept paged': 0 };
+// and a page-in that gave a saved id away, left objects twice on a lot, or lost what stood there. already-there=N (skipped, the object is in) is healthy
+export const NEVER_LOG: Record<string, number> = {
+  'clouded: save kept paged': 0,
+  'clouded: identity collisions=[1-9]': 0,
+  'save-guard: lot=0x\\w+ doubled=[1-9]': 0,
+  'save-guard: lot=0x\\w+ .*beside-lost=[1-9]': 0,
+};
 // '' = a usable neverLogControl
 export function neverLogControlBad(control: unknown, logRequire: Record<string, number> | undefined): string {
   if (!control || typeof control !== 'object' || Array.isArray(control) || !Object.keys(control).length) return 'neverLogControl must be { "<NEVER_LOG key>": "<why>" }';
@@ -2182,6 +2192,10 @@ if (values['self-check']) {
     assert.deepEqual(neverLogVerdict(`ok\r\n${paged}\r\nok`), ['FAIL: never-allowed log lines: log /clouded: save kept paged/ 1 lines (want <= 0)']);
     assert.deepEqual(neverLogVerdict('ts3fixes: recloud save keep lot=0x6C11001BA7277F80 state=-1 same=0\nclouded: born manifest-written lots=1 result=0'), []);
     assert.deepEqual(neverLogVerdict(''), []);
+    for (const bad of ['clouded: identity collisions=12 fails=0 already-there=3 (page-in lot=0x6C11001CBF267060; expected 0)', 'save-guard: lot=0x6C11001CBF267060 doubled=1 beside=2 first 000000000000001E:A',
+      'ts3fixes: save-guard: lot=0x6C11001CBF267060 lost=0 source=3 first  beside-lost=1 first 0000000000000014:Stone kind=save (save refused: EA keeps the old file)'])
+      assert.equal(neverLogVerdict(bad).length, 1, bad);
+    assert.deepEqual(neverLogVerdict('clouded: identity collisions=0 fails=0 already-there=14 (page-in lot=0x6C11001CBF267060; expected 0)\nsave-guard: lot=0x6C11001CBF267060 lost=1 source=3 first x kind=save\nrecloud doubled=3\nsave-guard: off=0 fail=0'), []);
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);
@@ -2195,7 +2209,8 @@ if (values['self-check']) {
     assert.throws(job({ logRequire: { [key]: 1 }, neverLogControl: { 'save kept': why } }), /no NEVER_LOG key/);
     assert.throws(job({ logRequire: { [key]: 1 }, neverLogControl: {} }), /neverLogControl must be/);
     const cpp = readFileSync(join(import.meta.dirname, '../../native/ts3native/clouded.cpp'), 'utf8');
-    for (const re of Object.keys(NEVER_LOG)) assert.ok(new RegExp(`Log\\("${re}`).test(cpp), `clouded.cpp no longer logs /${re}/`);
+    const guard = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuard.cs'), 'utf8');
+    for (const [src, text] of [[cpp, 'Log("clouded: save kept paged'], [cpp, 'Log("clouded: identity collisions=%'], [guard, ' doubled=" + '], [guard, ' beside-lost=" + ']]) assert.ok(src.includes(text), `no longer logged: ${text}`);
     assert.match(readFileSync(import.meta.filename, 'utf8'), /\n  for \(const f of neverLogVerdict\(ruleLog, j\.neverLogControl\)\) \{ row\.verdict\.push\(f\); row\.pass = false; \}/);
   }
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', logForbid: { x: -1 }, run: { soak: { minutes: 1 } } }]), /logForbid/);

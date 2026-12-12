@@ -547,6 +547,17 @@ static void TestClouded() {
         // §59 gape3 bp: written empty (0 at the save), 6 Stairs at the reload, this save's own manifest: taken foreign
         f = CL_VACANT, ClManifestRow(0, &f), assert(ClReloadTakes(6, &f, true) && f == (CL_VACANT | CL_FOREIGN));
         f = 0, assert(!ClReloadTakes(-1, &f, true) && f == 0);                       // gone: still dropped with an exact manifest
+        f = CL_PAGED, assert(ClReloadTakes(6, &f, false) && f == (CL_PAGED | CL_FOREIGN));  // written as its page, earlier manifest (a trip): taken
+        {
+            ClLot w = {};
+            w.flags = CL_PAGED, w.count = 6;
+            assert(ClReloadWhole(6, w, false) && ClReloadWhole(9, w, false) && !ClReloadWhole(5, w, false) && !ClReloadWhole(0, w, false));  // whole in the save: no page beside it
+            assert(!ClReloadWhole(6, w, true) && !ClReloadWhole(-1, w, false));  // its own manifest: always taken
+            w.count = 0, assert(!ClReloadWhole(0, w, false));
+            w.count = 6, w.flags = 0, assert(!ClReloadWhole(6, w, false));  // a born row goes by ClReloadTakes
+        }
+        f = CL_PAGED, assert(!ClReloadTakes(-1, &f, false));                         // a paged row whose lot is gone: dropped
+        f = CL_FOREIGN, assert(!ClReloadTakes(-1, &f, false));                       // written foreign, its lot is gone: dropped
     }
     g_clPreId = 0, g_clPreN = 0;
     // an unsaved new game has no guid: Open reports no born lots (0, the mark runs) instead of -1 (no mark, clouded-p2-1204 marks 0)
@@ -697,6 +708,8 @@ static void TestClouded() {
         assert(ClLmOk(ClLmGet(0xD), 0xD) && ClLmOk(ClLmGet(0xE), 0xE));
         ClLmDrop(), assert(!g_clLm && !g_clLmWm);
     }
+    assert(ClRowEnds(0, 5) && ClRowEnds(0, 0) && ClRowEnds(-21, 5) && ClRowEnds(-20, -1));   // in, or the lot is gone
+    assert(!ClRowEnds(-21, 0) && !ClRowEnds(-20, 5) && !ClRowEnds(-20, 0) && !ClRowEnds(-99, 5) && !ClRowEnds(-4, 1));  // partial or refused: the row stays
     // done: -7 keeps the lot born and foreign; 0 takes it out
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);
@@ -816,6 +829,69 @@ static void TestClouded() {
         assert(ClReserveRetry(NULL, 0, 0x55, 0x66) == 0x900000001ULL && ClReserveImpl(5, 0, 0) == 1);
         assert(ClReserveImpl(6, 0, 0) == 0x55 && ClReserveImpl(7, 0, 0) == 0x66 && ClReserveImpl(8, 0, 0) == 1 && ClReserveImpl(9, 0, 0) == 9);
         assert(ClReserveImpl(6, 1, 0) == -1 && ClReserveImpl(10, 0, 0) == 0 && ClReserveImpl(5, 0, 0) == 0);
+        {  // save guard review R1 / R2: the saved sid is live on this lot with the same key = skipped, no pair; anything else = remapped
+            struct B {
+                static DWORD* Obj(int i) { static DWORD o[4][16]; return o[i]; }  // 0 live on the lot, 1 the fresh object, 2 another on the lot
+                static DWORD& Par() { static DWORD p; return p; }
+                static ClU64& Dead() { static ClU64 d; return d; }
+                static DWORD* Lot() { static DWORD l[16]; return l; }
+                static DWORD Find(DWORD, ClU64 sid) { return sid == 0x6600000055ULL ? (DWORD)(uintptr_t)Obj(0) : 0; }
+                static DWORD Parent(DWORD) { return Par(); }
+                static void Destroy(DWORD, ClU64 sid) { Dead() = sid; }
+                static DWORD LotOf(ClU64 sid) { return sid == 0x1234 ? (DWORD)(uintptr_t)Lot() : 0; }
+            };
+            const ClU64 sid = 0x6600000055ULL, nu = 0x900000001ULL;
+            const ClBesideOps saveOps = g_clBesideOps;
+            g_clBesideOps = {B::Find, B::Parent, B::Destroy, B::LotOf};
+            DWORD vec[2] = {(DWORD)(uintptr_t)B::Obj(2), (DWORD)(uintptr_t)B::Obj(0)};
+            B::Lot()[5] = (DWORD)(uintptr_t)vec, B::Lot()[6] = (DWORD)(uintptr_t)(vec + 2);
+            DWORD* live = B::Obj(0), *obj = B::Obj(1);
+            live[2] = 0x55, live[3] = 0x66, obj[2] = 1, obj[3] = 9;
+            for (int i = 6; i < 10; i++) live[i] = obj[i] = 0x100 + i;
+            // the transform context of this load: the skipped record's parent row is the last one
+            DWORD xctx[16] = {}, ctxs[1] = {(DWORD)(uintptr_t)xctx};
+            ClU64 rows[6] = {7, 8, 0, nu, 0x777, 3};
+            xctx[10] = (DWORD)(uintptr_t)rows, xctx[11] = (DWORD)(uintptr_t)(rows + 6);
+            u8 saveSet[sizeof g_clIo.set];
+            memcpy(saveSet, g_clIo.set, sizeof saveSet);
+            ((DWORD*)g_clIo.set)[1] = 1, ((DWORD*)g_clIo.set)[2] = (DWORD)(uintptr_t)ctxs;
+            const bool saveOn = g_clBesideOn;
+            g_clBesideOn = true, g_clBesideN = 0;
+            const LONG c0 = g_clCollisions;
+            const int p0 = g_clRemapN;
+            B::Par() = 0x999;
+            assert(ClReserveRetry(NULL, 0, 0x55, 0x66) == nu && ClRemapCount() == p0 + 1);
+            assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && B::Dead() == nu && ClRemapCount() == p0 && g_clCollisions == c0 && ClReserveImpl(16, 0, 0) == 1);
+            assert(rows[3] == nu);  // the one on the lot has its parent: the row goes with the fresh object
+            B::Par() = 0, ClReserveRetry(NULL, 0, 0x55, 0x66);
+            assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && rows[3] == sid && rows[4] == 0x777 && rows[0] == 7);  // loaded without its parent: linked now
+            rows[3] = nu, rows[4] = 0, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == nu);  // no parent in the record
+            rows[3] = 5, rows[4] = 6, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == 5);    // another object's row
+            B::Dead() = 0;
+            auto kept = [&] {  // remapped as before: the pair stays, the object stays, the collision counts
+                const LONG c = g_clCollisions;
+                const int p = g_clRemapN, n = g_clBesideN;
+                ClReserveRetry(NULL, 0, 0x55, 0x66);
+                const bool ok = !ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p) && g_clRemapN == p + 1 && g_clCollisions == c + 1 && g_clBesideN == n && !B::Dead();
+                g_clRemapN = p;
+                return ok;
+            };
+            obj[9] ^= 1, assert(kept()), obj[9] ^= 1;                       // another class under the sid
+            live[10] = 0x400000, assert(kept()), live[10] = 0;              // the live one is going
+            vec[1] = vec[0], assert(kept()), vec[1] = (DWORD)(uintptr_t)live;  // live on another lot
+            ClReserveRetry(NULL, 0, 0x55, 0x66), g_clRemapOld[p0] = 0x99;  // the pair at that place is another record's
+            assert(!ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && !B::Dead() && ClRemapCount() == p0 + 1), g_clRemapN = p0;
+            const bool saveLive = g_clReserveLive, saveKeep = g_clKeepOn;
+            g_clReserveLive = g_clKeepOn = true;
+            assert(ClBesideArm(true) && ClReserveImpl(15, 0, 0) == 1);
+            g_clBesideOn = ClBesideArm(false);  // EA 1.69, with the create site patched by KeepObjects: the old remap, no second load
+            assert(!g_clBesideOn && kept() && ClReserveImpl(15, 0, 0) == 0);
+            g_clBesideOn = true, g_clReserveLive = saveLive, g_clKeepOn = saveKeep;
+            // old layers: the fix-up runs on the new objects only
+            assert(ClFixupNewOnly(1, 2, vec[1], vec, 2) && !ClFixupNewOnly(0, 2, vec[1], vec, 2) && !ClFixupNewOnly(1, 0, 0, vec, 2) && !ClFixupNewOnly(1, 2, vec[1], vec, 1) && !ClFixupNewOnly(1, 2, 0x5, vec, 2));
+            g_clBesideOps = saveOps, g_clBesideOn = saveOn, g_clBesideN = 0, g_clCollisions = c0, g_clRemapN = p0;
+            memcpy(g_clIo.set, saveSet, sizeof saveSet);
+        }
         g_clInPageIn = 0, g_clReserve = saveRes, g_clDraw = saveDraw;
         ClReserveImpl(0, 0, 0);
         assert(ClReserveImpl(3, 0, 0) == 0 && ClReserveImpl(13, 0, 0) == 0);
