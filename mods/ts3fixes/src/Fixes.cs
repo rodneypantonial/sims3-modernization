@@ -467,14 +467,14 @@ namespace Ts3Fixes
             ApplyWishGolfRange();       // docs/923 §6 (WishContent.cs)
             ApplyWishLifetimeLoad();    // docs/923 §7 (WishContent.cs)
             ApplyWishMealSubject();     // docs/923 §8 (WishContent.cs)
-            ApplyWishTraitRoot();       // docs/923 �9 (WishContent.cs)
-            ApplyWishPhotoSale();       // docs/923 �11 (WishContent.cs)
-            ApplyWishFullMoon();        // docs/923 �12 (WishContent.cs)
-            ApplyWishPetGate();         // docs/923 �13 (WishContent.cs)
-            ApplyWishDateRoot();        // docs/923 �14 (WishContent.cs)
-            ApplyWishSchoolGate();      // docs/923 �15 (WishContent.cs)
-            ApplyWishPromiseDecay();    // docs/923 �16 (WishContent.cs)
-            ApplyWishGeyserRift();      // docs/923 �17 (WishContent.cs)
+            ApplyWishTraitRoot();       // docs/923 §9 (WishContent.cs)
+            ApplyWishPhotoSale();       // docs/923 §11 (WishContent.cs)
+            ApplyWishFullMoon();        // docs/923 §12 (WishContent.cs)
+            ApplyWishPetGate();         // docs/923 §13 (WishContent.cs)
+            ApplyWishDateRoot();        // docs/923 §14 (WishContent.cs)
+            ApplyWishSchoolGate();      // docs/923 §15 (WishContent.cs)
+            ApplyWishPromiseDecay();    // docs/923 §16 (WishContent.cs)
+            ApplyWishGeyserRift();      // docs/923 §17 (WishContent.cs)
             ApplyAlloc87();   // docs/625 (Alloc87Comparers.cs): enumcmpnobox, alarmcmpnobox
             ApplyMegaphoneRun();   // docs/608 §2 (WalkStyleLeak77.cs)
             ApplyDragonCurseRun();   // docs/608 §3 (WalkStyleLeak77.cs)
@@ -2021,7 +2021,7 @@ namespace Ts3Fixes
         // [8070-8089] reachplay (ReachPlay.cs, docs/733; reserved 2026-12-06): cases dance / crib / meet; catch cases / moved /
         // kept / would; tag cases / near / would; child put down on free floor / kept / would; errors; arrived cheer / scare /
         // come-and-see / dance / slot / other.
-        // [8040-8059] reachdoor / reachprop (ReachDoor.cs, docs/624 �5; reserved 2026-12-06): doors counted as openings / would /
+        // [8040-8059] reachdoor / reachprop (ReachDoor.cs, docs/624 §5; reserved 2026-12-06): doors counted as openings / would /
         // exempt / near plans to doorway or ring places / of them doorway / would / per site reachuse, viewlenient, socialreach,
         // fireclip / fire from a doorway / fireclip through ReachAssist / come-and-see cases / errors; 8054-8059 spare.
         // [8000-8019] reachuse2 (ReachUse2.cs, docs/626; slots taken past every branch's kCounterSlots, 2026-12-06): cases (failed
@@ -2457,7 +2457,7 @@ namespace Ts3Fixes
                 case "jobyieldroadow": return Instantiator.kJobYieldRoadOw;
                 case "jobyieldspawn": return Instantiator.kJobYieldSpawn;
                 case "jobyieldready": return Instantiator.kJobYieldReady;
-                case "readyowndone": return Instantiator.kReadyOwnDone;  // docs/664 (RouteBackoff.cs AsyncWait), needs jobyieldready, off
+                case "readyowndone": return Instantiator.kReadyOwnDone;  // docs/664 (RouteBackoff.cs AsyncWait), needs jobyieldready, ON in the v0.3.5 RC
                 case "jobyieldfp": return Instantiator.kJobYieldFp;
                 case "drivertaskasync": return Instantiator.kDriverTaskAsync;
                 case "stuckcheckown": return Instantiator.kStuckCheckOwn;
@@ -2469,7 +2469,7 @@ namespace Ts3Fixes
                 case "overwatchstucknotice": return Instantiator.kOverwatchStuckNoticeSummary;
                 case "owresethidden": return Instantiator.kOwResetHidden;  // OverwatchNotice.cs (docs/552 sec 13), off
                 case "preplancb": return Instantiator.kPrePlanCallback;
-                case "preplancbgreet": return Instantiator.kPrePlanCallbackGreet;  // RouteBackoff.cs GreetDoorsHere (docs/185 sec 5.2), off
+                case "preplancbgreet": return Instantiator.kPrePlanCallbackGreet;  // RouteBackoff.cs GreetDoorsHere (docs/185 sec 5.2), ON in the v0.3.5 RC
                 case "stuckcheckcap": return Instantiator.kStuckCheckCap;
                 case "owprobeplans": return Instantiator.kOverwatchIgnoreStuckProbes;
                 case "unseenfbstuck": return Instantiator.kUnseenFallbackStuck;
@@ -2543,8 +2543,8 @@ namespace Ts3Fixes
                 case "penwaithh": return Instantiator.kPenWaitHh;  // docs/939 §2 (PenWait.cs), household variant, off
                 case "flagwait": return Instantiator.kFlagWait;  // ON in the v0.3.4 RC docs/939 §5 (FlagWait.cs), EA bug fix
                 case "flagwaithh": return Instantiator.kFlagWaitHh;  // docs/939 §5 (FlagWait.cs), household variant, off
-                case "inventorybuffsweep": return Instantiator.kInventoryBuffSweep;  // docs/793 (InvBuffSweep.cs): buffs EA holds paused for an inventory item released when the item is gone, default off
-                case "inventorybuffsweephh": return Instantiator.kInventoryBuffSweepHh;  // docs/793: the same for household and selected Sims (acts only with inventorybuffsweep), default off
+                case "inventorybuffsweep": return Instantiator.kInventoryBuffSweep;  // docs/793 (InvBuffSweep.cs): buffs EA holds paused for an inventory item released when the item is gone, ON in the v0.3.5 RC
+                case "inventorybuffsweephh": return Instantiator.kInventoryBuffSweepHh;  // docs/793: the same for household and selected Sims (acts only with inventorybuffsweep), off
                 case "owelevidle": return Instantiator.kOwElevIdle;  // ON (OwElevIdle.cs, docs/655)
                 case "socialunlinkend": return Instantiator.kSocialUnlinkEnd;  // ON (SocialUnlinkEnd.cs, docs/650 §3)
                 case "perfjobmissedlistener": return Instantiator.kPerfJobMissedListener;  // ON (PerfJobMissedListener.cs, docs/654 §1)
@@ -2775,27 +2775,27 @@ namespace Ts3Fixes
                 case "optionsnoopapply": return Instantiator.kOptionsNoopApply;  // ON (OptionsNoopApply.cs, docs/658 §7.3)
                 case "makebedbothhh": return Instantiator.kMakeBedBothHousehold;  // MakeBedBoth.cs: the same for household and selected Sims (stands alone), off
                 case "makebedbothlog": return Instantiator.kMakeBedBothLog;  // MakeBedBoth.cs (docs/686 §13): one line per act, off
-                case "bunkmakebed": return Instantiator.kBunkMakeBed;  // BunkMakeBed.cs (docs/723): upper bunk Make Bed walks to the part's RouteTarget slots, NPCs, off
-                case "bunkmakebedhh": return Instantiator.kBunkMakeBedHousehold;  // BunkMakeBed.cs: the same for household and selected Sims (stands alone), off
+                case "bunkmakebed": return Instantiator.kBunkMakeBed;  // BunkMakeBed.cs (docs/723): upper bunk Make Bed walks to the part's RouteTarget slots, NPCs, ON in the v0.3.5 RC
+                case "bunkmakebedhh": return Instantiator.kBunkMakeBedHousehold;  // BunkMakeBed.cs: the same for household and selected Sims (stands alone), ON in the v0.3.5 RC
                 case "reachuse": return Instantiator.kReachUse;  // ReachUse.cs (docs/686 §12): an NPC's chore (fire, mop, pick up, plant) whose spot is closed is done from within reach; chores at a slot get blockeduse's rules, off
                 case "reachusehh": return Instantiator.kReachUseHousehold;  // ReachUse.cs: the same for household and selected Sims (stands alone), off
                 case "reachuselog": return Instantiator.kReachUseLog;  // ReachUse.cs (docs/686 §12): one line per act, off
                 case "reachuse2": return Instantiator.kReachUse2;  // ON in the v0.3.4 RC ReachUse2.cs (docs/626): an NPC's kitchen, food or carry task whose spot objects close is done through them (grace, clip walk, near spot, faded snap of 2 m at most)
                 case "reachuse2hh": return Instantiator.kReachUse2Household;  // ReachUse2.cs: the same for household and selected Sims (needs reachuse2), off
-                case "reachmore": return Instantiator.kReachMore;  // ReachAssist.cs (docs/624): an NPC's walk to a ring round a Sim (birthday cheer, scare) that objects close goes through ReachAssist (grace, clip walk, near spot; no snap), off
+                case "reachmore": return Instantiator.kReachMore;  // ReachAssist.cs (docs/624): an NPC's walk to a ring round a Sim (birthday cheer, scare) that objects close goes through ReachAssist (grace, clip walk, near spot; no snap), ON in the v0.3.5 RC
                 case "reachmorehh": return Instantiator.kReachMoreHousehold;  // ReachAssist.cs: the same for household and selected Sims (needs reachmore), off
-                case "reachdoor": return Instantiator.kReachDoor;  // ReachDoor.cs (docs/624 �5): door openings in the older reach fixes' wall tests and near plans, NPCs, off
+                case "reachdoor": return Instantiator.kReachDoor;  // ReachDoor.cs (docs/624 §5): door openings in the older reach fixes' wall tests and near plans, NPCs, off
                 case "reachdoorhh": return Instantiator.kReachDoorHousehold;  // the same for household and selected Sims (needs reachdoor), off
-                case "reachprop": return Instantiator.kReachProp;  // ReachDoor.cs / ReachAssistCore.cs (docs/624 �5): come-and-see through ReachAssist, NPCs, off
+                case "reachprop": return Instantiator.kReachProp;  // ReachDoor.cs / ReachAssistCore.cs (docs/624 §5): come-and-see through ReachAssist, NPCs, ON in the v0.3.5 RC
                 case "reachprophh": return Instantiator.kReachPropHousehold;  // the same for household and selected Sims (needs reachprop), off
-                case "reachplay": return Instantiator.kReachPlay;  // ReachPlay.cs (docs/733): dance, crib, jig slots, catch, tag through ReachAssist, NPCs, off
+                case "reachplay": return Instantiator.kReachPlay;  // ReachPlay.cs (docs/733): dance, crib, jig slots, catch, tag through ReachAssist, NPCs, ON in the v0.3.5 RC
                 case "reachplayhh": return Instantiator.kReachPlayHousehold;  // the same for household and selected Sims, and a household parent's put-down (needs reachplay), off
-                case "doorstop": return Instantiator.kDoorStop;  // StairStop.cs (docs/737): the walk to a door / arch / gate lane start goes on past Sims at the door (game's ignore-obstacles timer) instead of an emergency stop, the door closing and a wait, NPCs, off
-                case "doorstophh": return Instantiator.kDoorStopHh;  // the same for household and selected Sims, off (acts only with doorstop)
+                case "doorstop": return Instantiator.kDoorStop;  // StairStop.cs (docs/737): the walk to a door / arch / gate lane start goes on past Sims at the door (game's ignore-obstacles timer) instead of an emergency stop, the door closing and a wait, NPCs, ON in the v0.3.5 RC
+                case "doorstophh": return Instantiator.kDoorStopHh;  // the same for household and selected Sims, off (acts only with doorstop), off
                 case "doorseatopen": return Instantiator.kDoorSeatOpen;  // DoorSeat.cs (docs/737): doorseat also finds a door by its opening (routing slots), not only by its Position, off
                 case "frontroomonce": return Instantiator.kFrontRoomOnce;  // FrontRoom.cs (docs/737): the front-door room walk counts each linked room once (EA's visited table), NPC lots, off
                 case "frontroomoncehh": return Instantiator.kFrontRoomOnceHh;  // the same on the player's household lot, off
-                case "socialjigclip": return Instantiator.kSocialJigClip;  // SocialJigClip.cs (docs/761): an NPC's route that only another pair's social jig blocks walks through the jig after the grace, off
+                case "socialjigclip": return Instantiator.kSocialJigClip;  // SocialJigClip.cs (docs/761): an NPC's route that only another pair's social jig blocks walks through the jig after the grace, ON in the v0.3.5 RC
                 case "socialjigcliphh": return Instantiator.kSocialJigClipHousehold;  // SocialJigClip.cs: the same for household and selected Sims (needs socialjigclip), off
                 case "reachuse2log": return Instantiator.kReachUse2Log;  // ReachUse2.cs (docs/626): one line per act, off
                 case "fireclip": return Instantiator.kFireClip;      // ON in the v0.3.4 RC FireClip.cs (docs/629): put-out with no plan to any tile walks / clips / snaps after the grace, NPCs
@@ -2942,7 +2942,7 @@ namespace Ts3Fixes
                 case "wishsubjectgone": return Instantiator.kWishSubjectGone;  // docs/623 §3 (Wishes86.cs), EA bug fix, off
                 case "wishupdatelost": return Instantiator.kWishUpdateLost;  // docs/623 §4 (Wishes86.cs), EA bug fix, off
                 case "socialworkerpromise": return Instantiator.kSocialWorkerPromise;  // docs/623 §5 (Wishes86.cs), EA bug fix, off
-                case "wishlikingempty": return Instantiator.kWishLikingEmpty;  // docs/923 §1 (WishContent.cs), EA bug fix, off
+                case "wishlikingempty": return Instantiator.kWishLikingEmpty;  // docs/923 §1 (WishContent.cs), EA bug fix, ON in the v0.3.5 RC
                 case "wishfortunebranch": return Instantiator.kWishFortuneBranch;  // docs/923 §2 (WishContent.cs), EA bug fix, off
                 case "wishfightwinner": return Instantiator.kWishFightWinner;  // docs/923 §3 (WishContent.cs), EA bug fix, off
                 case "wishcaninelittle": return Instantiator.kWishCanineLittle;  // docs/923 §4 (WishContent.cs), EA bug fix, off
@@ -2950,17 +2950,17 @@ namespace Ts3Fixes
                 case "wishgolfrange": return Instantiator.kWishGolfRange;  // docs/923 §6 (WishContent.cs), EA bug fix, off
                 case "wishlifetimeload": return Instantiator.kWishLifetimeLoad;  // docs/923 §7 (WishContent.cs), EA bug fix, off
                 case "wishmealsubject": return Instantiator.kWishMealSubject;  // docs/923 §8 (WishContent.cs), EA bug fix, off
-                case "wishtraitroothh": return Instantiator.kWishTraitRootHh;  // docs/923 �9 (WishContent.cs), EA bug fix, household-visible, off
-                case "wishnurturinghh": return Instantiator.kWishNurturingHh;  // docs/923 �10 (WishContent.cs), EA bug fix, household-visible, off
-                case "wishpromisedecayhh": return Instantiator.kWishPromiseDecayHh;  // docs/923 �16 (WishContent.cs), EA bug fix, household rule
-                case "wishgeyserrifthh": return Instantiator.kWishGeyserRiftHh;  // docs/923 �17 (WishContent.cs), EA bug fix, household rule
-                case "wishlearnskillhh": return Instantiator.kWishLearnSkillHh;  // docs/923 �18 (WishContent.cs), EA bug fix, household-visible, off
-                case "wishnolisthh": return Instantiator.kWishNoListHh;  // docs/923 �19 (WishContent.cs), EA bug fix, household-visible, off
-                case "wishschoolgatehh": return Instantiator.kWishSchoolGateHh;  // docs/923 �15 (WishContent.cs), EA bug fix, household rule
-                case "wishdateroothh": return Instantiator.kWishDateRootHh;  // docs/923 �14 (WishContent.cs), EA bug fix, household rule
-                case "wishpetgatehh": return Instantiator.kWishPetGateHh;  // docs/923 �13 (WishContent.cs), EA bug fix, household rule
-                case "wishfullmoonhh": return Instantiator.kWishFullMoonHh;  // docs/923 �12 (WishContent.cs), EA bug fix, household rule
-                case "wishphotosalehh": return Instantiator.kWishPhotoSaleHh;  // docs/923 �11 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishtraitroothh": return Instantiator.kWishTraitRootHh;  // docs/923 §9 (WishContent.cs), EA bug fix, household-visible, ON in the v0.3.5 RC
+                case "wishnurturinghh": return Instantiator.kWishNurturingHh;  // docs/923 §10 (WishContent.cs), EA bug fix, household-visible, ON in the v0.3.5 RC
+                case "wishpromisedecayhh": return Instantiator.kWishPromiseDecayHh;  // docs/923 §16 (WishContent.cs), EA bug fix, household rule, ON in the v0.3.5 RC
+                case "wishgeyserrifthh": return Instantiator.kWishGeyserRiftHh;  // docs/923 §17 (WishContent.cs), EA bug fix, household rule, ON in the v0.3.5 RC
+                case "wishlearnskillhh": return Instantiator.kWishLearnSkillHh;  // docs/923 §18 (WishContent.cs), EA bug fix, household-visible, ON in the v0.3.5 RC
+                case "wishnolisthh": return Instantiator.kWishNoListHh;  // docs/923 §19 (WishContent.cs), EA bug fix, household-visible, ON in the v0.3.5 RC
+                case "wishschoolgatehh": return Instantiator.kWishSchoolGateHh;  // docs/923 §15 (WishContent.cs), EA bug fix, household rule, ON in the v0.3.5 RC
+                case "wishdateroothh": return Instantiator.kWishDateRootHh;  // docs/923 §14 (WishContent.cs), EA bug fix, household rule, off
+                case "wishpetgatehh": return Instantiator.kWishPetGateHh;  // docs/923 §13 (WishContent.cs), EA bug fix, household rule, off
+                case "wishfullmoonhh": return Instantiator.kWishFullMoonHh;  // docs/923 §12 (WishContent.cs), EA bug fix, household rule, ON in the v0.3.5 RC
+                case "wishphotosalehh": return Instantiator.kWishPhotoSaleHh;  // docs/923 §11 (WishContent.cs), EA bug fix, household-visible, ON in the v0.3.5 RC
                 case "enumcmpnobox": return Instantiator.kEnumCmpNoBox;  // docs/625 §2 (Alloc87Comparers.cs), exact allocation cut, off
                 case "alarmcmpnobox": return Instantiator.kAlarmCmpNoBox;  // docs/625 §3 (Alloc87Comparers.cs), exact allocation cut, off
                 case "alarmzeroperiod": return Instantiator.kAlarmZeroPeriod;  // docs/609 §6 (GameSpeed78.cs), EA bug fix (hang guard), off

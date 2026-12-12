@@ -1241,7 +1241,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReachUse2Log value="False" />
     <kReachMore value="True" />
     <kReachMoreHousehold value="False" />
-    <kReachDoor value="True" />
+    <kReachDoor value="False" />
     <kReachDoorHousehold value="False" />
     <kReachProp value="True" />
     <kReachPropHousehold value="False" />
@@ -1335,8 +1335,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWishNurturingHh value="True" />
     <kWishPhotoSaleHh value="True" />
     <kWishFullMoonHh value="True" />
-    <kWishPetGateHh value="True" />
-    <kWishDateRootHh value="True" />
+    <kWishPetGateHh value="False" />
+    <kWishDateRootHh value="False" />
     <kWishSchoolGateHh value="True" />
     <kWishPromiseDecayHh value="True" />
     <kWishGeyserRiftHh value="True" />

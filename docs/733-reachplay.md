@@ -1,7 +1,7 @@
 # 733 reachplay: the play and child census leads as ReachAssist policies
 
 Branch post/reachplay-1206 (stacked on post/reachprop-1206, docs/642). Switches `reachplay` (Sims the player does not
-control) and `reachplayhh` (household and selected Sims, needs `reachplay`), both default off. Counters 8070-8089.
+control) and `reachplayhh` (household and selected Sims, needs `reachplay`), `reachplay` ON in the v0.3.5 RC (dance leads proven), `reachplayhh` default off. Counters 8070-8089.
 Code: `mods/ts3fixes/src/ReachPlay.cs`, `ReachAssistCore.cs` (tasks, policies, rules), `ReachAssist.cs` /
 `BlockedUse.cs` (the slot steps), `PutDownPlace.cs` (the household put-down). Offline: `tools/selftest/reachassist`.
 

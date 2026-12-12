@@ -1,7 +1,7 @@
 # 664: visible Sims wait for a route job that is already done (readyowndone)
 
-2026-12-10, static + one player log (build 0.36.310-m1203d, Isla Paradiso, ~2.7 h), built from code, NOT RUN in game.
-Switch `readyowndone` (ts3fixes, default off; needs `jobyieldready` and a ts3native with JOBBUSY op 3), counters
+2026-12-10, static + one player log (build 0.36.310-m1203d, Isla Paradiso, ~2.7 h), built from code; A/B s2864/65 and s2868/69 (contributor); ON in the v0.3.5 RC, needs CI / in-game confirmation of the native build.
+Switch `readyowndone` (ts3fixes, ON in the v0.3.5 RC; needs `jobyieldready` and a ts3native with JOBBUSY op 3), counters
 [6036-6038] ([6039] spare), native log line `route jobs ready own:`, native selftest `TestJobYield` case 7.
 
 ## 1. How an async plan runs [verified, code]

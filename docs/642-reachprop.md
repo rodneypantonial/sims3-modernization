@@ -1,6 +1,6 @@
 # 642. reachprop: the doorway fix propagated (`reachdoor`, `reachdoorhh`, `reachprop`, `reachprophh`, fireclip via ReachAssist)
 
-Status: built, default off. Fire part run in game (§5); the rest built from code, not yet run in game. Stacked on
+Status: built; v0.3.5 RC defaults: `reachprop` ON (proven s2443), `reachdoor` OFF (the fire doorway path is unproven; fireclip goes through ReachAssist either way), `reachprophh` / `reachdoorhh` OFF. Fire part run in game (§5); the rest built from code, not yet run in game. Stacked on
 post/reachmore-1206 (docs/624, PR #997) and post/fireclip-1206 (docs/629, PR #992). Counters 8040-8059.
 
 Tags: **[verified]** = read in the decompiled code, a log or a game run; **[inferred]** = reasoning, not yet confirmed.

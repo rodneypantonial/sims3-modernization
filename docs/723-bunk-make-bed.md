@@ -1,7 +1,7 @@
 # 723. Upper bunk Make Bed (bunkmakebed, 2026-12-11)
 
-Status: forced repro `bunkmakebed-force` PASSED in game (job bunkmakebed1212, 2026-12-12); default off. Switches `bunkmakebed` (Sims the player does not control) and
-`bunkmakebedhh` (household and selected Sims), both default off; the hook goes in only when one of them is on at load.
+Status: forced repro `bunkmakebed-force` PASSED in game (job bunkmakebed1212, 2026-12-12); both ON in the v0.3.5 RC. Switches `bunkmakebed` (Sims the player does not control) and
+`bunkmakebedhh` (household and selected Sims), both ON in the v0.3.5 RC; the hook goes in only when one of them is on at load.
 Counters 9520-9529 (`kCounterSlots` 9530, reservation `fixes-9520`). Code `mods/ts3fixes/src/BunkMakeBed.cs`, rules
 `BunkMakeBedCore.cs`, check `Fixes.BunkMakeBedCheck run|result|lot`, self-check `tools/selftest/bunkmakebed`, forced repro
 `bunkmakebed-force`.

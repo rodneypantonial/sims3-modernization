@@ -1,7 +1,7 @@
 # 793. Buffs EA holds paused for an inventory item: `inventorybuffsweep`
 
 2026-12-11, branch `post/inventorybuffsweep-1211` off upstream/main (built on `fix/invbuff-1211`). Decompiled code (ilspycmd)
-+ one player report. Default off; forced repro `invbuff1211` PASSED in game (§6). Ledger §958. Counters 9400-9407 (`kCounterSlots` 9420).
++ one player report. `inventorybuffsweep` ON in the v0.3.5 RC, `inventorybuffsweephh` default off; forced repro `invbuff1211` PASSED in game (§6). Ledger §958. Counters 9400-9407 (`kCounterSlots` 9420).
 
 ## 1. Report
 
