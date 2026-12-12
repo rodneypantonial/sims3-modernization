@@ -39,7 +39,7 @@ const pinned = (o: any) => !!(o.pinReason || o.keepPin);
 // glob (* and ?) over the queue file base name, without .json
 export const globRe = (g: string) => new RegExp('^' + g.replace(/\.json$/, '').split('*').map(p => p.split('?').map(reEsc).join('.')).join('.*') + '$');
 
-type Plan = { pairs: [string, string][]; oldTags: string[]; notes: string[] };
+type Plan = { pairs: [string, string][]; oldTags: string[]; notes: string[]; refuse: string[] };
 // A fixes package is often a tuning variant of its set (<set>-arrive: kCloudedVenues + kCloudedVenueRouteHook off for the lever-off
 // arrive job). Repinning it to the plain <set> silently drops the job's premise (bp-clouded-arrive 1209 ran with the lever on), so the
 // new name is the <set> or <set>-* fixes package whose builds.json tuning differs from the old one in the fewest switches (tie: the
@@ -53,6 +53,21 @@ export function fixesTarget(oldName: string, set: string, byName: Map<string, Bu
   return cands.map(b => ({ n: b.name, d: tuneDiff(old, b.tuning!) }))
     .sort((x, y) => x.d - y.d || x.n.length - y.n.length || x.n.localeCompare(y.n))[0]?.n ?? base;
 }
+// N12: a variant of the old set (<oldset>-x) differs from its plain package in some switches; the target must carry the same values for
+// them, else the premise is lost. Returns the missing-variant text, or undefined when fine (not a variant, or no tuning records).
+export function variantGap(oldName: string, to: string, byName: Map<string, Build>): string | undefined {
+  const old = byName.get(oldName)?.tuning, tgt = byName.get(`ts3fixes.package.${to}`)?.tuning;
+  if (!old) return undefined;
+  const parts = oldName.split('-'); // the plain package: longest '-' prefix of the old name that has a tuning record
+  for (let i = parts.length - 1; i >= 1; i--) {
+    const plain = byName.get(parts.slice(0, i).join('-'))?.tuning;
+    if (!plain) continue;
+    const diff = [...new Set([...Object.keys(old), ...Object.keys(plain)])].filter(k => JSON.stringify(old[k] ?? false) !== JSON.stringify(plain[k] ?? false));
+    const bad = diff.filter(k => JSON.stringify((tgt ?? {})[k] ?? false) !== JSON.stringify(old[k] ?? false));
+    return bad.length ? `${oldName} sets ${bad.join(', ')} but ts3fixes.package.${to} does not: build the variant, builds.ts add, register again` : undefined;
+  }
+  return undefined;
+}
 // what one unit (job object or the queue's non-job keys) changes: [old, new] string pairs on JSON text fragments
 function unitPairs(u: any, set: string, byName: Map<string, Build>, plan: Plan, skipTags: Set<string>) {
   const walk = (o: any) => {
@@ -64,6 +79,7 @@ function unitPairs(u: any, set: string, byName: Map<string, Build>, plan: Plan, 
         if (!byName.has(`ts3${KEYS[k]}.${set}`)) { plan.notes.push(`${k}: no ts3${KEYS[k]}.${set}`); continue; }
         const to = KEYS[k] === 'fixes.package' ? fixesTarget(`ts3fixes.package.${m[2]}`, set, byName).slice('ts3fixes.package.'.length) : set;
         if (m[2] === to) continue;
+        if (KEYS[k] === 'fixes.package') { const gap = variantGap(`ts3fixes.package.${m[2]}`, to, byName); if (gap) { plan.refuse.push(gap); continue; } }
         if (to !== set) plan.notes.push(`${k}: variant ${to} (tuning closest to ${m[2]})`);
         plan.pairs.push([JSON.stringify(v), JSON.stringify(m[1] + to)]);
         if (k === 'asi') { skipTags.add(m[2]); plan.oldTags.push(m[2]); }
@@ -106,9 +122,10 @@ export function repinText(text: string, set: string, builds: Build[], includePin
   const jobs: any[] = Array.isArray(json) ? json : json.jobs;
   const rest = Array.isArray(json) ? {} : { ...json, jobs: undefined };
   const live = jobs.filter(j => !pinned(j)), pinnedJobs = jobs.filter(j => pinned(j));
-  const plan: Plan = { pairs: [], oldTags: [], notes: [] };
+  const plan: Plan = { pairs: [], oldTags: [], notes: [], refuse: [] };
   const oldTags = new Set<string>();
   for (const u of [...live, rest]) unitPairs(u, set, byName, plan, oldTags);
+  if (plan.refuse.length) return { status: 'skip', why: `missing tuning variant, queue stays on its old set: ${[...new Set(plan.refuse)].join('; ')}`, oldBuild: [...oldTags].join(',') || '-' };
   if (!live.length && !plan.pairs.length) return { status: 'skip', why: 'all jobs have pinReason', oldBuild: [...new Set(jobs.map(j => tag(j.asi)))].join(',') };
   const oldVers = [...oldTags].map(t => byName.get(`ts3native.asi.${t}`)?.version).filter((v): v is string => !!v);
   const pairs = [...new Map([...plan.pairs, ...(asiNew?.version ? versionPairs(oldVers, asiNew.version) : [])]).entries()];
@@ -435,6 +452,12 @@ function selfTest() {
   assert.equal(fixesTarget('ts3fixes.package.old1', 'new1', tm), 'ts3fixes.package.new1');
   assert.equal(fixesTarget('ts3fixes.package.unknown-x', 'new1', tm), 'ts3fixes.package.new1');
   assert.equal(fixesTarget('ts3fixes.package.old1-arrive', 'new2', tm), 'ts3fixes.package.new2'); // new12 is another set, not a variant
+  // N12: no matching variant in the new set: variantGap names it, repinText skips instead of pinning the plain set
+  const tb3 = [...tb, { name: 'ts3fixes.package.new3', tuning: { kA: true, kV: true, kN: 0 } }], tm3 = new Map(tb3.map(b => [b.name, b]));
+  assert.match(variantGap('ts3fixes.package.old1-arrive', 'new3', tm3)!, /kV/); assert.equal(variantGap('ts3fixes.package.old1-arrive', 'new1-arrive', tm3), undefined);
+  assert.equal(variantGap('ts3fixes.package.old1', 'new3', tm3), undefined); assert.equal(variantGap('ts3fixes.package.unknown-x', 'new3', tm3), undefined);
+  r = repinText(q([job('a', { fixesPackage: 'game-copy/ts3fixes.package.old1-arrive' })]), 'new3', tb3);
+  assert.equal(r.status, 'skip'); assert.match(r.why, /missing tuning variant.*build the variant/); assert.equal(r.text, undefined);
   r = repinText(q([job('a', { fixesPackage: 'game-copy/ts3fixes.package.old1-arrive' }), job('b')]), 'new1', tb); j = JSON.parse(r.text!);
   assert.equal(j.jobs[0].fixesPackage, 'game-copy/ts3fixes.package.new1-arrive'); assert.equal(j.jobs[1].fixesPackage, 'game-copy/ts3fixes.package.new1');
   assert.match(r.why, /fixesPackage: variant new1-arrive/);
