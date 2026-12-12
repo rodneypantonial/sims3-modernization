@@ -112,6 +112,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/windowreachmemo/run.ts': CSC,
   'tools/selftest/npcloopexit/run.ts': CSC,
   'tools/selftest/objfailmemo/run.ts': CSC,
+  'tools/selftest/tendskip/run.ts': CSC,
   'tools/selftest/kids/run.ts': CSC,
   'tools/selftest/owelevidle/run.ts': CSC,
   'tools/selftest/owidlehome/run.ts': CSC,

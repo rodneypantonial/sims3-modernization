@@ -353,6 +353,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReachMemoDish value="False" />
     <kReachMemoDishHh value="False" />
     <kReachMemoMinutes value="30" />
+    <kTendSkip value="False" />
+    <kTendSkipHh value="False" />
+    <kTendClip value="False" />
+    <kTendClipHh value="False" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
     <kWildLotSkipWalkHours value="8" />
