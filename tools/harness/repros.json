@@ -251878,7 +251878,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -252113,7 +252118,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -269561,7 +269573,14 @@
           ],
           "everyS": 3,
           "maxS": 150,
-          "hollow": "no docked NPC houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)"
+          "hollow": "no docked NPC houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 145
+          }
         },
         "note": "docs/370 §78.2: a docked unit whose houseboat lot has an NPC household (its Sims de-instantiated or walked off first, desim in flight retried): houseboat lot out, then port lot (hull + gangway), unit word on both page rows; household / unknown scope refuse; the live feed may hold the op slot or have a unit out already: either way wait until a hull left with its unit"
       },
@@ -269661,7 +269680,14 @@
           ],
           "everyS": 3,
           "maxS": 150,
-          "hollow": "second unit re-cloud did not happen in 150 s"
+          "hollow": "second unit re-cloud did not happen in 150 s",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 145
+          }
         },
         "note": "out again, so the save pages the unit in (save page-in); the live feed may hold the op slot or have a unit out already: either way wait until a hull left with its unit"
       },
@@ -280892,7 +280918,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -281129,7 +281160,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -281237,7 +281275,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 240
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "camera to its home: FS-16 rebuilds the Sim (EA Instantiate), the career reattaches in the next frame"
       },
@@ -281526,7 +281569,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -281763,7 +281811,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -282032,7 +282087,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -282269,7 +282329,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -282321,7 +282388,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 240
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "wait one whole far pass after the toggle"
       },
@@ -282372,7 +282444,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 240
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "wait one whole far pass after the toggle"
       },
@@ -291504,7 +291581,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -291739,7 +291821,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -292009,7 +292098,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -292244,7 +292338,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -292365,7 +292466,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 100
+          }
         }
       },
       {
@@ -298317,7 +298423,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -298612,6 +298723,13 @@
             "path": "",
             "matches": "^tpgate: unloading sim=.+ lot=0x[0-9A-F]{16} before=unloading result=refused after=unloading$",
             "maxS": 90
+          },
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
           }
         },
         "note": "mid page-out: held until Clouded, then the clouded rule (far take); retryOn: the picked NPC was routing near the lot, the re-cloud cancelled its queue and the hold gave up at once (bp-fargate-closed 1212), so pick and page out again"
@@ -298751,7 +298869,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -298982,7 +299105,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -303215,7 +303345,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 300
         },
         "note": "1211 FAIL (recloud: REFUSED busy with recloud:0x08F300536B484CF0): the born second pass feeds its 43 lots one re-cloud op after the other in the same tick, so recloud-unit-npc finds the slot busy until the feed is done"
       },
@@ -303243,7 +303374,12 @@
             }
           ],
           "everyS": 10,
-          "maxS": 1500
+          "maxS": 1500,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "hollow": "the live feed took no docked NPC houseboat unit in 1500 s (feed log lines say why: none docked, camera near, job busy)"
       },
@@ -303365,7 +303501,14 @@
           ],
           "everyS": 3,
           "maxS": 150,
-          "hollow": "second unit re-cloud did not happen in 150 s"
+          "hollow": "second unit re-cloud did not happen in 150 s",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 145
+          }
         },
         "note": "out again, so the save pages the unit in (save page-in); the live feed may hold the op slot or have a unit out already: either way wait until a hull left with its unit"
       },
@@ -312812,7 +312955,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -313055,7 +313203,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -313116,7 +313271,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
         "soft": "ok"
@@ -313166,7 +313328,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
         "soft": "ok"
