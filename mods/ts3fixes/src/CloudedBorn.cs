@@ -1288,6 +1288,8 @@ namespace Ts3Fixes
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { CbDestroyGated(g); PatchCounters()[6012]++; }
             int stay = CloudedIc.LotCount(Lo(id), Hi(id));
             if (stay != n - e.Count && !any) { lag = CloudedCore.kLagDestroy; return -7; }
+            // a half loaded lot's own objects can be among the ones just destroyed: their ids are loaded again, so the next tick first
+            if (!any && RcDropPending(id)) { lag = CloudedCore.kLagDestroy; return -7; }
             // the terrain ponds stay (their pond ids tie them to the terrain); native loads the object layer next to exactly them,
             // and the check (vanilla count includes them) catches a layer that brought a second copy. Script spawns stay too (§17):
             // the check leaves them out, CbFinish re-places one the layer now overlaps and reads a twin of a layer class as differs.

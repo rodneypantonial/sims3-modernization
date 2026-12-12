@@ -379,6 +379,8 @@ namespace Ts3Fixes
             List<ulong> ids = new List<ulong>();
             for (int i = 0; i < CloudedIc.Count(); i++) { ulong x = CloudedIc.Id(i); if (HbUnitBorn(x) == unit) ids.Add(x); }
             if (ids.IndexOf(id) < 0) ids.Add(id);
+            // a unit pages in whole: while one member's drop is not finished, all wait for that member
+            foreach (ulong x in ids) if (RcSinceFlushUs(x) < RecloudCore.kFlushSettleUs) { sCbAfterFlush.Defer(x, why); return false; }
             bool[] port = new bool[ids.Count];
             for (int i = 0; i < ids.Count; i++) { Lot l = LotManager.GetLot(ids[i]); port[i] = l != null && l.IsPortLot(); }
             bool ok = true;
