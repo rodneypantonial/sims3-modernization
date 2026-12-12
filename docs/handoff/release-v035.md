@@ -26,7 +26,13 @@ Written 2026-12-12 on the EA laptop. Offline only: no game run. No tag, no GitHu
 - Mutants: no `// mutant:` marker line changed in the merge (only lane docs), so none run.
 
 ## Left / next
-- selftest-all on the final tree: see the commit after this one (TS3_REF_DIR=<repo>/game-copy/assemblies-ea169).
+- selftest-all on the final tree NOT done: a game job (france-identity-keep-roundtrip-ea) started, so the run was stopped
+  (no heavy compiling during a job). Last full run (tree before the ReachAssist gate / swap-stack-audit fix): 550 PASS,
+  3 FAIL, 6 SKIP. Fixed since: swap-stack-audit (gate passes alone), reachassist 117/117 after the gate. Still failing, code
+  and imports unchanged from master: tools/selftest-lock.ts ("foreign checkout" case) and tools/harness/idle-watchdog.ts
+  ("next day" resume case): environment / date, not the merge; check on master. Rerun when no job runs:
+  `TS3_REF_DIR=<repo>/game-copy/assemblies-ea169 node tools/selftest-all.ts`.
+- The worktree has a game-copy junction (made by the selftests): remove only with `node tools/worktree-clean.ts <path> --yes`.
 - Steam 1.67 build of the set (Alienware) and release queues: version read-back `^ts3native 0\.36\.350-v035rc1 ` and its
   regexCases; old v0.3.4 queues still pin 0.36.338-rc1211b (expected).
 - README "Latest release" line not touched (release wrap-up step).
