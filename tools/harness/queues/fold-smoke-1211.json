@@ -1218,7 +1218,8 @@
       "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z",
       "foldGroup": "g1",
       "soloRepro": "clouded-venuetype-sv",
-      "rewindAt": "Final"
+      "rewindAt": "Final",
+      "rewind": false
     },
     {
       "id": "sv-fold-smoke-identity",
@@ -1311,7 +1312,8 @@
       "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z",
       "foldGroup": "g1",
       "soloRepro": "clouded-born-sv",
-      "rewindAt": "Final"
+      "rewindAt": "Final",
+      "rewind": false
     }
   ]
 }
