@@ -254451,6 +254451,23 @@
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
+      },
+      "^save_lot [a-z]+ objects=[1-9]\\d* lots=134 empty=[0-7]$": {
+        "match": [
+          "save_lot first objects=14171 lots=134 empty=7"
+        ],
+        "noMatch": [
+          "save_lot first objects=14139 lots=134 empty=8",
+          "save_lot first objects=14171 lots=133 empty=7"
+        ]
+      },
+      "^save_lot lost=no ": {
+        "match": [
+          "save_lot lost=no objects=14139 of 14171 fewer 1: 0x6C11001CBF267060 82->0"
+        ],
+        "noMatch": [
+          "save_lot lost=yes objects=0 of 82"
+        ]
       }
     },
     "note": "NOT RUN (2026-12-08). Harness save made in the job: new game Sunset Valley (first visit, nothing born), census + save while paused, reload (deferred + held), save again (all page in), round trip against the census, reload, live 120 s, save again.",
@@ -254599,6 +254616,17 @@
         "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
       },
       {
+        "cmd": "save_lot",
+        "args": {
+          "name": "CloudedSL-sv",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "first"
+        },
+        "note": "no lot was written empty: healthy Sunset Valley saves hold 134 lots, 7 of them without objects (8 in an untouched world); the faulty save of 2026-12-12 had 8 with House Plan B among them",
+        "mustMatch": "^save_lot [a-z]+ objects=[1-9]\\d* lots=134 empty=[0-7]$"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
         "until": {
@@ -254684,6 +254712,28 @@
         },
         "waitS": 120,
         "note": "paused save: every deferred lot pages in first (never refused), then the next list is staged"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "CloudedSL-sv2",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "second"
+        },
+        "note": "no lot was written empty: healthy Sunset Valley saves hold 134 lots, 7 of them without objects (8 in an untouched world); the faulty save of 2026-12-12 had 8 with House Plan B among them",
+        "mustMatch": "^save_lot [a-z]+ objects=[1-9]\\d* lots=134 empty=[0-7]$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "CloudedSL-sv2",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "lost": "first"
+        },
+        "note": "names the lots with fewer objects than in the first save (reported, not judged: the load and live play change some)",
+        "mustMatch": "^save_lot lost=no "
       },
       {
         "cmd": "reflect_call",
@@ -254798,6 +254848,28 @@
         },
         "waitS": 120,
         "note": "save after live play: every deferred lot left pages in first"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "CloudedSL-sv3",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "third"
+        },
+        "note": "no lot was written empty: healthy Sunset Valley saves hold 134 lots, 7 of them without objects (8 in an untouched world); the faulty save of 2026-12-12 had 8 with House Plan B among them",
+        "mustMatch": "^save_lot [a-z]+ objects=[1-9]\\d* lots=134 empty=[0-7]$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "CloudedSL-sv3",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "lost": "first"
+        },
+        "note": "names the lots with fewer objects than in the first save (reported, not judged: the load and live play change some)",
+        "mustMatch": "^save_lot lost=no "
       },
       {
         "cmd": "reflect_call",
