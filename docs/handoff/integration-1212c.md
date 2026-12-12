@@ -213,3 +213,8 @@ for n in 26-int1212c-1b-movieset 26-int1212c-2-repro-fixes-rerun1 26-int1212c-3-
 - 1212d (a3c216d4c base) still has to take over 1212c's tip; tell main when compiles may go on.
 - Cleanup afterwards: worktrees bugfix-mutants-1212c, bugfix-mutants-1212c-tests, bugfix-mutants2-1212c (nothing to merge). `cleanup.ts worktrees --apply` skipped the first two, cause not looked at.
 - Not fixed: preflight.ts reports such a regex only as WARN "not checkable", although the whole format was in the asi and could not match.
+
+## Eighth agent (2026-12-12): gate run
+- The first full selftest on 9f71a579b failed `idle-watchdog.ts --self-check` ("next day: state now older than 18 h") on every run after 20:04 PHT: the resume scenario has a fixed clock, but the tick writes `chain-dead.json` at the real time. Test fault, fixed by setting the file time to the scenario clock. **Master has the same fault and needs the same line.**
+- The gate dry-runs 270 queues (new builds.json rows and changed repros select them), which is nearly all of its time; the other rows take about 4 min and PASS without the dry runs on 9f71a579b. A `--no-stamp` run beside the selftest fills `probe-out/gate-memo`, so the real gate is shorter.
+- The gate result and the backlog state are in the agent's final report: no commit may follow the gate stamp, because queue.ts compares the stamp sha with the branch tip.
