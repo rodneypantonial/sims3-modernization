@@ -47,6 +47,7 @@ import { CDB_MARK, extractStacks, hasStacks } from './dump-stacks.ts';
 import { removeWorktree } from '../worktree-clean.ts';
 import { classify, realProcs, type Proc } from './track.ts';
 import { markRunning, runningIn } from '../selftest-lock.ts';
+import { CONFIG as MERGE_DRIVER } from '../merge-driver.ts';
 import { BASELINE_BACKUP, backup as backupDocs, backupRoots, collect as collectFiles, listBackups, type Entry } from './backup-docs.ts';
 
 const win = process.platform === 'win32';
@@ -851,6 +852,9 @@ if (import.meta.main) {
     const x = ctxNow(true, v); let free = freeBytes(x.main);
     if (free < auto * GB) { x.log(`gate: free ${gb(free)} < ${auto} GB: cleanup --apply`); runAll(x, 'all'); free = freeBytes(x.main); }
     if (free < min * GB) { x.log(`REFUSED: free ${gb(free)} < ${min} GB after cleanup: free space by hand (node tools/harness/cleanup.ts shows what is left), then start again`); process.exit(3); }
+    // docs/1015 F3: the keyed-json merge driver lives in .git/config (shared by every worktree); an unset driver falls back to a silent text merge
+    let cur = ''; try { cur = git(x.main, 'config', '--get', 'merge.keyed-json.driver'); } catch { /* unset: exit 1 */ }
+    if (cur !== MERGE_DRIVER) try { git(x.main, 'config', 'merge.keyed-json.driver', MERGE_DRIVER); x.log('gate: set merge.keyed-json.driver (tools/merge-driver.ts)'); } catch (e) { x.log(`gate: merge driver not set: ${(e as Error).message.split('\n')[0]}`); }
     x.log(`gate ok: free ${gb(free)} (auto cleanup < ${auto} GB, refuse < ${min} GB)`); process.exit(0);
   }
   const x = ctxNow(!!v.apply && !v['dry-run'], v), free = freeBytes(x.main);

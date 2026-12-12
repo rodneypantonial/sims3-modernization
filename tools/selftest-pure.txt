@@ -553,3 +553,4 @@ tools/proctree.ts TIMING
 tools/harness/chain-resume.ts TIMING
 tools/harness/test-audit.ts TIMING
 tools/harness/world-coverage.ts SLOW
+tools/merge-driver.ts
