@@ -84,7 +84,7 @@ Everything else in `ts3native.ini` is **off**: experiments still being tested. L
 
 ## How to install
 
-What to download from the release page depends on your edition. **Steam (1.67):** the separate **`ts3fixes.package`** and **`ts3native-<version>.zip`**. **EA app (1.69.47):** only **`ts3native-ea169-<version>.zip`**; since v0.3.3 it also holds the EA `ts3fixes.package`. The two packages have the same name but are different files, so do not mix them. You can install just one of them if you like; they work on their own. EA app players: read [EA app version](#ea-app-version-16947) too.
+What to download from the release page depends on your edition. **Steam (1.67):** the separate **`ts3fixes.package`** and **`ts3native-<version>.zip`**. **EA app (1.69.47):** only **`ts3native-ea169-<version>.zip`**; since v0.3.3 it also holds the EA `ts3fixes.package`. The two packages have the same name but are different files, so do not mix them. You can also install only the package or only the plugin; each works on its own. EA app players: read [EA app version](#ea-app-version-16947) too.
 
 1. **Close the game.**
 2. **Back up your saves.** Copy the folder `Documents\Electronic Arts\The Sims 3\` somewhere safe (it holds your saves and mods).
