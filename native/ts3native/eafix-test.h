@@ -488,11 +488,13 @@ static void TestVbDelay() {
     assert(k.aliases == 9 && k.aliasFull == 0);
     g_alN = 0, g_alPtr = NULL, g_alCopy = copy0;
     VqDrain(GetTickCount() + 20000, kVqCap);
+#ifndef TS3A_TABLE  // VbGuard is Steam 1.67 only
     // VbGuard: the owner from a 0xA84D00 frame, nothing from another caller
     DWORD item[2] = {0x1111, 0x22334450}, sp[9] = {kVbDrawRet, 0, 0, 0, 0, 0, 0, 0x7A0AD9, (DWORD)(uintptr_t)item};
     assert(VbOwnerOf(sp) == 0x22334450);
     sp[0] = 0x0068F5EB;
     assert(VbOwnerOf(sp) == 0);
+#endif
     g_vqFree = free0, g_voOrig = own0, g_vqOrig[0] = wrap0, g_vqMs = 0, g_vqHead = g_vqN = 0;
     memset(&k, 0, sizeof(k));
     g_vqtFrees = 0, g_vqtDtorFlags = -1;

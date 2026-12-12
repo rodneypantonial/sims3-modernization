@@ -18,7 +18,9 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.351-int1212d"  // integration-1212d = 1212c + far-Sim folds, re-cloud trigger, rabbit-hole cloud fixes, save guard both halves (docs/handoff/integration-1212d.md)
+#define TS3NATIVE_VERSION "0.36.353-int1212d"  // integration-1212d with [EaCrashFixes] DeviceListLock (docs/51 §847)
+// was "0.36.352-devlist1213"  // test build: int1212d + DeviceListLock
+// was "0.36.351-int1212d"  // integration-1212d = 1212c + far-Sim folds, re-cloud trigger, rabbit-hole cloud fixes, save guard both halves (docs/handoff/integration-1212d.md)
 // was "0.36.350-savepaged1212"  // test build: integration-1212d a51a05941 + save guard first half; 0.36.349 was never built
 // was "0.36.348-int1212c"  // integration-1212c = 1212b + bugfix/ea-idkeep-france-1211 (docs/370 §219.7 snapshot, §219.8 twin line, §219.9 door twin) + keepset-recloud-drop-1212 + clouded-reentry-cpark-1211
 // was "0.36.347-int1212b"  // integration-1212b = CL_IC_VERSION 16 guarded CloudedIc wrappers + queue-wiring + master @11db92593 on top of integration-1212 = integ-b..f folds (reserve-ids, deferred-catchup, liveness-g, carry-layout, apex streaming, query export) + hbdock/verdict bugfixes on rh1212; was "0.36.345-rh1212": clouded-rabbithole-1212 + clouded carry-save and save-merge measure folded (integ-c-1212, no native version bump of its own) (+ dev master ddba0be57: v0.3.4 RC 0.36.338-rc1211b native, docs/890 DirWatchGuard log scrub) = rabbit-hole lane (docs/1003, ic 14: Mark ops 15 / 16) on the 1208z fixes; was "0.36.344-cc1208zf": clouded-1208z-fix-1212 = clouded-cost-1208z fold + 3 managed fixes (docs/370 §220), asi unchanged; was clouded-cost-1208z = 1208y + hb1 pose fix + fold 1208z merges 1-9 (pins-recloud, stone-pin, egypt reslot, homes-at-load OFF, houseboat sailing with ONE SetPortGangway swap, FO-6 oracle) + master 5d1037613; ModGuard G1/G2 ON
@@ -6820,6 +6822,7 @@ static void SlimWait();
 #include "gcgrow.cpp"  // docs/232 Run 8l/8n: [GcGrowLog] + [GC] BlackListCapKB (after memexp.cpp: g_mx; savewrite.cpp: PatchCalls)
 #include "dxdiagcache.cpp"  // docs/284: [Startup] DxDiagCache, cached start-up VRAM answer (default 1)
 #include "cullrace.cpp"  // docs/338: [CrashForensics] CullRaceWatch (default 1, log only) + [EaCrashFixes] CullDrainWait (default 1 since m1124)
+#include "devlist.cpp"   // docs/51 §847: [EaCrashFixes] DeviceListLock (default 1)
 #include "keepopts.cpp"  // docs/37 §12: [EaCrashFixes] KeepOptionsOnGpuChange (default 0: opt-in, keeps player options on a new GPU)
 #include "gcgate.cpp"  // docs/281 §8: [GC] IdleGate (default off; after memexp.cpp: g_mx, MxStep; savewrite.cpp: PatchCalls)
 #include "gcmark.cpp"  // docs/287 §6-§7: [GC] MarkHelpers helper pool + live wiring (default 0: nothing created or patched)
@@ -7350,6 +7353,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyGcMarkHelpers(ini) || keepLog;  // docs/287 §7 (default off): after ApplyGcIdleGate, chains SubTimers' 0xE49FDF
         ApplyDxDiagCache(ini);  // docs/284 (default 1 = cache): before DeviceCaps_Probe runs
         ApplyCullRace(ini);  // docs/338: render call-site retargets, before the first frame
+        keepLog = ApplyDevList(ini) || keepLog;  // docs/51 §847: before the device and its first listener exist
         ApplyKeepOptions(ini);  // docs/37 §12 (default 0): before DeviceConfig_Init reads Options.ini
         RewindPoolParkInit(ini);  // docs/270 §40 (test-only, default off): before the first pool worker idles
         keepLog = ApplyGcGrowLog(ini) || keepLog;  // docs/232 Run 8l/8n: [GcGrowLog] log + [GC] BlackListCapKB (both off by default)

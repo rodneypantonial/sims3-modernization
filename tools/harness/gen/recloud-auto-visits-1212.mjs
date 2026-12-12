@@ -74,7 +74,7 @@ const START = `${A}start lot=${L} `, outOf = l => `${A}lot=${l ? hex(l) : L} out
 const NIN = `${A}in lot=${L} .*n-in=(9|[1-9][0-9]+) `, HOUR = `${A}lot=${L} out .*hour=([4-9]|[1-9][0-9]+) `, HHREF = `^ts3fixes: recloud refused lot=${L}: (active lot|household|unknown fact)`;
 const outL = (l, n, h) => `ts3fixes: recloud-auto: lot=${hex(l)} out home=0 n=${n} hour=${h} answer=recloud: recloud out lot=${hex(l)} objects=8`;
 const inL = n => `ts3fixes: recloud-auto: in lot=${hex(LIB)} home=0 n-out=${n} n-in=${n} out-s=300 why=near a household Sim`;
-const qc = { [NAT]: { match: ['ts3native 0.36.351-int1212d 2026-12-12 21:00:00'], noMatch: ['ts3native 0.36.348-int1212c 2026-12-12 21:00:00'] },
+const qc = { [NAT]: { match: ['ts3native 0.36.353-int1212d 2026-12-12 21:00:00'], noMatch: ['ts3native 0.36.348-int1212c 2026-12-12 21:00:00'] },
   ...Object.fromEntries(['kCloudedRecloud', 'kCloudedRecloudAuto', 'kCloudedRecloudHomes'].map(k => [S(k), { match: [`ts3fixes: settings on: kCloudedBorn, ${k}, kCloudedVacant`], noMatch: [`ts3fixes: settings on: kCloudedBorn, ${k}X`] }])),
   [START]: { match: ['ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=493 idle-s=130 tight=0 out-m=370 cam-m=390'], noMatch: [outL(BEACH, 1, 1)] },
   ...Object.fromEntries([LIB, PARK, BEACH, JHOME].map(l => [outOf(l), { match: [outL(l, 1, 1)], noMatch: [outL(l === LIB ? PARK : LIB, 1, 1), `ts3fixes: recloud-auto: lot=${hex(l)} retry answer=x`] }])),

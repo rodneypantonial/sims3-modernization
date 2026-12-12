@@ -117,7 +117,7 @@
  "regexCases": {
   "^ts3native 0[.]36[.]351-int1212d ": {
    "match": [
-    "ts3native 0.36.351-int1212d loaded"
+    "ts3native 0.36.353-int1212d loaded"
    ],
    "noMatch": [
     "ts3native 0.36.340-cc1208yhb1 loaded"

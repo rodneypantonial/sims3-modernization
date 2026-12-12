@@ -762,7 +762,7 @@
     },
     "^ts3native 0[.]36[.]351-int1212d ": {
       "match": [
-        "ts3native 0.36.351-int1212d (built Dec 11 2026)"
+        "ts3native 0.36.353-int1212d (built Dec 11 2026)"
       ],
       "noMatch": [
         "ts3native 0.36.341-cc1208y (built Dec 11 2026)"

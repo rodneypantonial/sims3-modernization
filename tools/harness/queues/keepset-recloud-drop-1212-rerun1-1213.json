@@ -866,9 +866,9 @@
         "ts3fixes: cloudedborn: born-second-pass recloud lot=0x4522001BE6BBCA40 answer recloud: FAIL drop recloud out lot=0x4522001BE6BBCA40 objects=182"
       ]
     },
-    "^ts3native 0\\.36\\.351-int1212d ": {
+    "^ts3native 0\\.36\\.353-int1212d ": {
       "match": [
-        "ts3native 0.36.351-int1212d 2026-12-13 02:00:00"
+        "ts3native 0.36.353-int1212d 2026-12-13 02:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.347-int1212b 2026-12-12 16:00:00"
@@ -958,7 +958,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
-        "^ts3native 0\\.36\\.351-int1212d ": 1,
+        "^ts3native 0\\.36\\.353-int1212d ": 1,
         "^OK   clouded: keep re-cloud RecloudKeep=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": 1,
