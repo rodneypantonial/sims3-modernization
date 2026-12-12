@@ -328173,15 +328173,16 @@
       {
         "cmd": "clock_hour",
         "args": {
+          "day": "Monday",
           "hour": 9
         },
-        "note": "one start hour in every arm; the hour 9-10 is not counted"
+        "note": "one start day and hour in every arm (a new game starts on a Sunday morning and runs at ultra until this step: past 9:59 a bare hour 9 would be Monday in one arm and Sunday in the other); a work day, so far careers and rabbit holes act; the hour 9-10 is not counted"
       },
       {
         "cmd": "time",
         "args": {},
         "max": 300,
-        "note": "weekday in the log: no step fixes it, the ratio tool compares day= of the arms"
+        "note": "weekday in the log: fixed to Monday by the step before; the ratio tool still compares day= of the arms"
       },
       {
         "cmd": "live_tour",
@@ -328395,15 +328396,16 @@
       {
         "cmd": "clock_hour",
         "args": {
+          "day": "Monday",
           "hour": 9
         },
-        "note": "one start hour in every arm; the hour 9-10 is not counted"
+        "note": "one start day and hour in every arm (a new game starts on a Sunday morning and runs at ultra until this step: past 9:59 a bare hour 9 would be Monday in one arm and Sunday in the other); a work day, so far careers and rabbit holes act; the hour 9-10 is not counted"
       },
       {
         "cmd": "time",
         "args": {},
         "max": 300,
-        "note": "weekday in the log: no step fixes it, the ratio tool compares day= of the arms"
+        "note": "weekday in the log: fixed to Monday by the step before; the ratio tool still compares day= of the arms"
       },
       {
         "cmd": "live_tour",
@@ -328545,15 +328547,16 @@
       {
         "cmd": "clock_hour",
         "args": {
+          "day": "Monday",
           "hour": 9
         },
-        "note": "one start hour in every arm; the hour 9-10 is not counted"
+        "note": "one start day and hour in every arm (a new game starts on a Sunday morning and runs at ultra until this step: past 9:59 a bare hour 9 would be Monday in one arm and Sunday in the other); a work day, so far careers and rabbit holes act; the hour 9-10 is not counted"
       },
       {
         "cmd": "time",
         "args": {},
         "max": 300,
-        "note": "weekday in the log: no step fixes it, the ratio tool compares day= of the arms"
+        "note": "weekday in the log: fixed to Monday by the step before; the ratio tool still compares day= of the arms"
       },
       {
         "cmd": "live_tour",
