@@ -13,7 +13,6 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { winProcRows } from './track.ts';
 import { killTree as killWholeTree } from '../proctree.ts';
 import { dropStaleJob, QUEUE_DIR } from './hold.ts';
-import { winProcRows } from './track.ts';
 
 export type P = { pid: number; ppid: number; name: string; cmd: string; start?: string; cpu?: number /* CPU seconds, Windows only */ };
 const WIN = process.platform === 'win32';
