@@ -467,14 +467,14 @@ namespace Ts3Fixes
             ApplyWishGolfRange();       // docs/923 Â§6 (WishContent.cs)
             ApplyWishLifetimeLoad();    // docs/923 Â§7 (WishContent.cs)
             ApplyWishMealSubject();     // docs/923 Â§8 (WishContent.cs)
-            ApplyWishTraitRoot();       // docs/923 §9 (WishContent.cs)
-            ApplyWishPhotoSale();       // docs/923 §11 (WishContent.cs)
-            ApplyWishFullMoon();        // docs/923 §12 (WishContent.cs)
-            ApplyWishPetGate();         // docs/923 §13 (WishContent.cs)
-            ApplyWishDateRoot();        // docs/923 §14 (WishContent.cs)
-            ApplyWishSchoolGate();      // docs/923 §15 (WishContent.cs)
-            ApplyWishPromiseDecay();    // docs/923 §16 (WishContent.cs)
-            ApplyWishGeyserRift();      // docs/923 §17 (WishContent.cs)
+            ApplyWishTraitRoot();       // docs/923 ï¿½9 (WishContent.cs)
+            ApplyWishPhotoSale();       // docs/923 ï¿½11 (WishContent.cs)
+            ApplyWishFullMoon();        // docs/923 ï¿½12 (WishContent.cs)
+            ApplyWishPetGate();         // docs/923 ï¿½13 (WishContent.cs)
+            ApplyWishDateRoot();        // docs/923 ï¿½14 (WishContent.cs)
+            ApplyWishSchoolGate();      // docs/923 ï¿½15 (WishContent.cs)
+            ApplyWishPromiseDecay();    // docs/923 ï¿½16 (WishContent.cs)
+            ApplyWishGeyserRift();      // docs/923 ï¿½17 (WishContent.cs)
             ApplyAlloc87();   // docs/625 (Alloc87Comparers.cs): enumcmpnobox, alarmcmpnobox
             ApplyMegaphoneRun();   // docs/608 Â§2 (WalkStyleLeak77.cs)
             ApplyDragonCurseRun();   // docs/608 Â§3 (WalkStyleLeak77.cs)
@@ -2011,6 +2011,8 @@ namespace Ts3Fixes
         //   on under snow (on) / would (off) / outdoor ones left off (EA's skip) / errors.
         // [7880-7894] stairstop (StairStop.cs, docs/697; 7895-7899 spare): stair approach obstacle events / passed / would / exempt / kept: object /
         //   kept: not near / stair stops (DoPortal Continue) / by obstacle wait, change destination, replan, other, none / errors / household stops / stops after a pass.
+        // [8020-8039] reachmore (ReachAssist.cs, docs/624; reserved 2026-12-06): cheer cases / scare cases / ring cases with a Sim
+        // as blocker (the game's answer); 8023-8039 spare.
         // [8000-8019] reachuse2 (ReachUse2.cs, docs/626; slots taken past every branch's kCounterSlots, 2026-12-06): cases (failed
         // plans of a kitchen, food or carry task) / would (off) / exempt (household without reachuse2hh) / walked after the grace / clip walks /
         // near spots / snaps faded / snaps unseen / kept: nothing / kept: wall, lock, level or lot / cooling / walk stopped / plans handed over
@@ -2767,6 +2769,8 @@ namespace Ts3Fixes
                 case "reachuselog": return Instantiator.kReachUseLog;  // ReachUse.cs (docs/686 Â§12): one line per act, off
                 case "reachuse2": return Instantiator.kReachUse2;  // ON in the v0.3.4 RC ReachUse2.cs (docs/626): an NPC's kitchen, food or carry task whose spot objects close is done through them (grace, clip walk, near spot, faded snap of 2 m at most)
                 case "reachuse2hh": return Instantiator.kReachUse2Household;  // ReachUse2.cs: the same for household and selected Sims (needs reachuse2), off
+                case "reachmore": return Instantiator.kReachMore;  // ReachAssist.cs (docs/624): an NPC's walk to a ring round a Sim (birthday cheer, scare) that objects close goes through ReachAssist (grace, clip walk, near spot; no snap), off
+                case "reachmorehh": return Instantiator.kReachMoreHousehold;  // ReachAssist.cs: the same for household and selected Sims (needs reachmore), off
                 case "reachuse2log": return Instantiator.kReachUse2Log;  // ReachUse2.cs (docs/626): one line per act, off
                 case "fireclip": return Instantiator.kFireClip;      // ON in the v0.3.4 RC FireClip.cs (docs/629): put-out with no plan to any tile walks / clips / snaps after the grace, NPCs
                 case "firecliphh": return Instantiator.kFireClipHh;  // same for household and selected Sims, off
@@ -2920,17 +2924,17 @@ namespace Ts3Fixes
                 case "wishgolfrange": return Instantiator.kWishGolfRange;  // docs/923 Â§6 (WishContent.cs), EA bug fix, off
                 case "wishlifetimeload": return Instantiator.kWishLifetimeLoad;  // docs/923 Â§7 (WishContent.cs), EA bug fix, off
                 case "wishmealsubject": return Instantiator.kWishMealSubject;  // docs/923 Â§8 (WishContent.cs), EA bug fix, off
-                case "wishtraitroothh": return Instantiator.kWishTraitRootHh;  // docs/923 §9 (WishContent.cs), EA bug fix, household-visible, off
-                case "wishnurturinghh": return Instantiator.kWishNurturingHh;  // docs/923 §10 (WishContent.cs), EA bug fix, household-visible, off
-                case "wishpromisedecayhh": return Instantiator.kWishPromiseDecayHh;  // docs/923 §16 (WishContent.cs), EA bug fix, household rule
-                case "wishgeyserrifthh": return Instantiator.kWishGeyserRiftHh;  // docs/923 §17 (WishContent.cs), EA bug fix, household rule
-                case "wishlearnskillhh": return Instantiator.kWishLearnSkillHh;  // docs/923 §18 (WishContent.cs), EA bug fix, household-visible, off
-                case "wishnolisthh": return Instantiator.kWishNoListHh;  // docs/923 §19 (WishContent.cs), EA bug fix, household-visible, off
-                case "wishschoolgatehh": return Instantiator.kWishSchoolGateHh;  // docs/923 §15 (WishContent.cs), EA bug fix, household rule
-                case "wishdateroothh": return Instantiator.kWishDateRootHh;  // docs/923 §14 (WishContent.cs), EA bug fix, household rule
-                case "wishpetgatehh": return Instantiator.kWishPetGateHh;  // docs/923 §13 (WishContent.cs), EA bug fix, household rule
-                case "wishfullmoonhh": return Instantiator.kWishFullMoonHh;  // docs/923 §12 (WishContent.cs), EA bug fix, household rule
-                case "wishphotosalehh": return Instantiator.kWishPhotoSaleHh;  // docs/923 §11 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishtraitroothh": return Instantiator.kWishTraitRootHh;  // docs/923 ï¿½9 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishnurturinghh": return Instantiator.kWishNurturingHh;  // docs/923 ï¿½10 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishpromisedecayhh": return Instantiator.kWishPromiseDecayHh;  // docs/923 ï¿½16 (WishContent.cs), EA bug fix, household rule
+                case "wishgeyserrifthh": return Instantiator.kWishGeyserRiftHh;  // docs/923 ï¿½17 (WishContent.cs), EA bug fix, household rule
+                case "wishlearnskillhh": return Instantiator.kWishLearnSkillHh;  // docs/923 ï¿½18 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishnolisthh": return Instantiator.kWishNoListHh;  // docs/923 ï¿½19 (WishContent.cs), EA bug fix, household-visible, off
+                case "wishschoolgatehh": return Instantiator.kWishSchoolGateHh;  // docs/923 ï¿½15 (WishContent.cs), EA bug fix, household rule
+                case "wishdateroothh": return Instantiator.kWishDateRootHh;  // docs/923 ï¿½14 (WishContent.cs), EA bug fix, household rule
+                case "wishpetgatehh": return Instantiator.kWishPetGateHh;  // docs/923 ï¿½13 (WishContent.cs), EA bug fix, household rule
+                case "wishfullmoonhh": return Instantiator.kWishFullMoonHh;  // docs/923 ï¿½12 (WishContent.cs), EA bug fix, household rule
+                case "wishphotosalehh": return Instantiator.kWishPhotoSaleHh;  // docs/923 ï¿½11 (WishContent.cs), EA bug fix, household-visible, off
                 case "enumcmpnobox": return Instantiator.kEnumCmpNoBox;  // docs/625 Â§2 (Alloc87Comparers.cs), exact allocation cut, off
                 case "alarmcmpnobox": return Instantiator.kAlarmCmpNoBox;  // docs/625 Â§3 (Alloc87Comparers.cs), exact allocation cut, off
                 case "alarmzeroperiod": return Instantiator.kAlarmZeroPeriod;  // docs/609 Â§6 (GameSpeed78.cs), EA bug fix (hang guard), off
