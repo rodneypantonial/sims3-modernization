@@ -559,3 +559,8 @@ tools/selftest-cache.ts TIMING
 tools/harness/apply-queue.ts SLOW
 tools/harness/audit/split.ts
 tools/harness/audit/input-exists.ts SLOW
+tools/selftest/bunkmakebed/run.ts PURE
+tools/selftest/frontroomonce/run.ts PURE
+tools/selftest/invbuffsweep/run.ts PURE
+tools/selftest/socialjigclip/run.ts PURE
+tools/selftest/wishcontent/run.ts PURE
