@@ -54,7 +54,7 @@ Diff reviewed against this section: no row removed, the dry-run verdict is still
 - A new self-check script arrives with no class line: the lane's first selftest run fails at once and names it; the cost is one edit, not a misfiled check.
 - The suggestion is static (clock scan), so a PURE suggestion can be wrong: the runtime clock trap still catches it as RED.
 - `--failed` after a run that crashed before writing a stamp finds the previous stamp (older failures); a later clean `--failed` stamp hides them until the full run. The full run before handoff is the safety.
-- `run-mutants.ts` edits the file in place: a killed process leaves a mutant until the next run. The exit handler restores on exit and signals; a hard kill is not covered (`git diff` shows it).
+- `run-mutants.ts` edits the file in place: a killed process leaves a mutant until the next run (which repairs only journals of dead runs, docs/1015). The exit handler restores on exit and signals; a hard kill is not covered (`git diff` shows it).
 - A mutant whose `from` appears earlier in the file than intended mutates the wrong place; the first occurrence outside marker lines is used.
 
 ### Static review (fail-fast)
