@@ -1160,6 +1160,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSimPass value="False" />
     <kStairStop value="True" />
     <kStairStopHh value="False" />
+    <kDoorStop value="True" />
+    <kDoorStopHh value="False" />
+    <kDoorSeatOpen value="False" />
+    <kFrontRoomOnce value="False" />
+    <kFrontRoomOnceHh value="False" />
     <kStandWaitNoDest value="True" />
     <kCelebWaitReact value="True" />
     <kAutographFan value="True" />
