@@ -9,8 +9,9 @@ tight starts). Ledger docs/51 §813. Files: `RecloudTriggerCore.cs` (pure), `Clo
   selected Sim known, no harness re-cloud op in the last 120 s) one scan of the loaded lots.
 - Skip: `FarLotExempt` (household home, active lot, selected Sim's lot, a household-scope Sim on it, unknown scope), NPC homes
   (until far-Sim takeover, docs/410 S6), clouded or re-clouded lots, unreadable lots.
-- Busy (idle clock restarts): held by the preload ring or a page-in check; seen (`UfLotSeen`); within `PreloadCore.OutM`
-  (kCldFarM + 120 m = 370 m) of a household-scope Sim or its route end, or within 390 m of the camera target or eye.
+- Busy (idle clock restarts): held by the preload ring or a page-in check; seen (`UfLotSeen`); within the household
+  distance (default 370 m) of a household-scope Sim or its route end, or within the camera distance (default 390 m) of the camera
+  target or eye (both configurable, sec. 1c).
 - Ready: idle 120 s (the ring's release hold), 30 s when memory is tight (native op 7, `HpTight`, docs/376 §11.8), no cooldown.
 - The farthest ready lot goes to the existing job `recloud:<id>`: frozen sliced page-out (docs/399, docs/370 §114) with every
   never-re-cloud rule (RecloudDecide, object refusals, no de-sim, see below). Refused: 10 min cooldown; "(retry)": 30 s.
@@ -26,10 +27,24 @@ tight starts). Ledger docs/51 §813. Files: `RecloudTriggerCore.cs` (pure), `Clo
 ## 1b. Stutter design and the refusal-input stamp (c716db986, 5ae18a320)
 - Pre-check first (cheap facts, no Sim walk), then the job walks in 1 ms slices (~700 steps, ~0.7 s of wall time spread over frames); one Destroy stays unsliced (counter 6280).
 - Stale stamp = the INPUTS of the refusal rules, not 1 m position cells: per household-scope Sim (UdPlayer) one word (near band, route-end band, on lot, queued target on lot, posture container on lot); other Sims only while on the lot; camera band; the lot in-use set; object ids vs the census (RcStale). A stamp change aborts the walk and retries (never commits stale; counter 6284).
-- Bands flip at the release radius minus kStampMarginM = 20 m (anchors 350 m, camera 370 m), so a Sim walking inside a band never aborts.
+- Bands flip at the release radius minus kStampMarginM = 20 m (anchors 350 m, camera 370 m at the default distances of sec. 1c), so a Sim walking inside a band never aborts.
 - Not stamped: NPC routes elsewhere, the refs the walk reads, the census, seed+write.
 - Harness (test only): recloud-auto:stale-probe, recloud-auto:cam-home, status hh-out=; queue.ts cloudedrecloudauto is OFF per job except trigger jobs (recloudAuto true).
 - Idle: 120 s, 30 s tight [inferred] (I-813-1: 30 s is enough relief without thrash; no data yet).
+
+## 1c. Distance settings (2026-12-12, compiled, selftest cases written, NOT run)
+- `kCloudedRecloudDistance` (370 m) and `kCloudedRecloudCamDistance` (390 m). In use: the larger of the setting and the page-in ring in
+  force + 20 m, read at every use. Missing, NaN, infinite or <= 0 = the default; larger values are used as they are.
+- Household ring 310 m (preload ring): bound 330 m. Camera ring: the larger of 330 m and `CldCamNearM` (docs/1007, 1.415 x Lot LOD
+  distance + 32 m): bound 350 m, 476 m at Lot LOD 300. The fixed 390 m of before lay inside that 456 m ring.
+- A lot the preload ring itself loaded stays held until 370 m (`PlHeld`), whatever the setting.
+- `recloud-auto: distance household|camera set= used= page-in ring=` once per world and again when the value changes; `out-m= cam-m=`
+  end the start and out lines and stand before ` round=` in the status.
+
+## 6. NPC homes, minimum live time, cap (2026-12-12)
+`kCloudedRecloudHomes` (default off, own -homes variant): an NPC home with no Sim on it and none heading there; gate, household-scope
+resident, unknown scope and the live scan's own rule keep it in; nobody is de-simmed. A lot stays in 300 s after any page-in and goes
+out at most 3 times per rolling real hour (ledger §843). Open game check: docs/handoff/integration-1212d.md, Homes.
 
 ## 2. Static review
 Diff read against §1: every rule maps to one core line, each with a mutant (25 killed, 0 survived). Household-scope Sims are

@@ -10152,3 +10152,11 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-813-2 | 416 §1 | Beyond 370 m of anchors and 390 m of the camera a lot is not paged back by the ring or must-load within 120 s | PreloadCore radii [verified, code] | auto job: no page-in of an auto-out lot within 120 s without a household approach | none | page-in | inferred |
 | I-813-3 | 416 §1b | A 20 m margin inside each band is enough: no refusal outcome changes while a Sim stays inside a band | RcGen band edges [verified, code] | c3 stale-probe | no committed stale lot; walk-stale 6284 only on band crossings | stale lot committed | inferred |
 | I-813-4 | 416 §1b | The sliced walk takes ~0.7 s over ~700 steps at 1 ms | docs/370 §29 | c3 job-max-step-us | under 2 ms per step | 2 ms or more | inferred |
+
+## §843 Re-cloud trigger: live time, cap, distance bound (docs/416 sec. 1c, 6; 2026-12-12)
+
+| id | where | claim | basis | check | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-843-1 | 416 §6 | 300 s of live time after a page-in stops in/out cycling without keeping much memory | none, chosen | -on day run: `in lot=` out-s against the next `out` | no lot out twice within 10 min | repeated outs right after 300 s | inferred |
+| I-843-2 | 416 §6 | 3 outs per lot and hour are enough for every lot worth clouding | none, chosen | status `capped=` | 0 or few | many lots capped | inferred |
+| I-843-3 | 416 §1c | 20 m beyond the page-in ring is enough against an immediate page-in | ring radii [verified, code] | `in lot=` with a small out-s, camera at rest, Lot LOD 300 | none | any | inferred |
