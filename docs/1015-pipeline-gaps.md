@@ -128,3 +128,32 @@ Stays judgment: how large a fold one agent takes (2), and real conflicts in code
 - Not checked: gap 7 (rule 22 output), gap 12 beyond the regex, what `bugfix/repin-inline-1212` changes beyond its title,
   whether the unpushed branches in N2 are behind a newer remote (no fetch was done), N1 (not reproduced).
 - No tool was run except read-only git commands, `cleanup.ts gate`, `registry.ts reserve doc`, and one `ls-remote`.
+
+## 8. Built on `feature/pipeline-guards-1212` (2026-12-12)
+
+| Fix | Where | Switch / default | Tests |
+|---|---|---|---|
+| F2 retry alone | `selftest-all.ts`: a TIMEOUT becomes `RETRY`; after all phases each retry runs once under the exclusive TIMING lock and only that result counts (`[retry alone]`, `retried alone:` summary line). Every PASS over 60% of its limit prints `MARGIN` | always on (tooling) | `verdict`, `overMargin` unit asserts + an end-to-end run with `SELFTEST_TIMEOUT_S=0.001` (tests only); mutants |
+| Partial stamps (coordinator, 12-12) | `selftest-all.ts stampFile`: a partial run (`--only`, `--changed`, `--failed`, `--ci`; every `--run-mutants` is `--only`) writes `<tree>.partial.json`, never `<tree>.json`, so it cannot replace a full `--timing` stamp. `waitfor.ts stamp` ignores `.partial.json` | always on | assert + mutant |
+| F3 merge drivers | `.gitattributes` (union: `fix-ledger.jsonl`, `selftest-pure.txt`; `keyed-json`: `builds.json`, `repros.json`), `tools/merge-driver.ts`, `cleanup.ts gate` sets `merge.keyed-json.driver` | per clone, set by `cleanup.ts gate` | self-check (one-sided, adds in place, deletes never carry, conflicts narrowed to the differing lines, format refusals, CRLF, text-merge fallback); 5 mutants killed |
+| F4 pushed | gate-check row `pushed` (WARN lane, FAIL `--full-timing`; also WARNs on an unset merge driver), `agent-merge.cjs finish` refusal; `ts3-merger.md`, `ts3-lane-builder.md` push after each commit | always on | unit asserts; finish against a temp bare `dev` remote; mutants |
+| F5 side | gate-check row `side`: WARN (brief: warning, not the FAIL of §4) naming the file and merge commit; `Side: <file>: <reason>` silences | always on | unit asserts; mutants |
+| F7 also-changed | gate-check row `also-changed`: WARN listing unmerged dev branches of the last 3 days that change the same `tools/` files (fetched refs) | always on | unit asserts; mutant |
+
+Not built: N3 (gate evidence in a tracked `gates.jsonl`): appending to a tracked file after the gate changes the tree the
+stamp and gate name, so every gate would void itself (gap 1's shape). It needs F1's carry first, or a store outside the tree
+(a `refs/notes/gates` note pushed to dev): left for the F1 lane. Merged `bugfix/repin-inline-1212` (read: it widens the
+plain read-back pair to the delimiters space `,` `)` `;` `"`; a version at a regex key's end before `$` is still not moved).
+
+Static review (diff vs §4): F2 retries only a timeout (a FAIL is not retried); a retry that times out again counts as TIMEOUT.
+The retry takes the machine-wide TIMING lock, so "alone" means no other TIMING check runs; PURE/SLOW checks of other runs may.
+F3: the driver reads the attribute from the working tree of the merge (ours); a branch without `tools/merge-driver.ts` never
+names the driver. F4: without `$PERSONAL_GITHUB_TOKEN` both checks use the fetched ref and say "may be stale". F5 compares
+blob ids per file of each merge commit's first two parents (octopus merges: first two only). F7 reads fetched refs only.
+
+Pre-mortem (this lane):
+- F2: a retry under the lock waits for other runs' TIMING checks; a busy machine makes the run longer, never greener. MARGIN lines must be read.
+- F3: an unconfigured clone merges these files as text with no warning at merge time; the gate's `pushed` row WARNs on it.
+- F3: never-drop means a row deleted on one side comes back; delete again after the merge.
+- F5 WARN, not FAIL: a reviewer must read it; a fold agent can ignore it. Promote to FAIL once it has run a week without false hits.
+- F7: a stale fetch misses a new branch; fetch before the gate.

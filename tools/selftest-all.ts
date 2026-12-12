@@ -488,10 +488,23 @@ async function compile(rel: string): Promise<string> {
   return first;
 }
 
+// docs/1015 F2: a check that hits its timeout under load is rerun once at the end of the run, alone (exclusive lock); only that
+// second result counts. A PASS above 60% of its limit is listed, so a check that is truly too slow is not hidden by the retry.
+// mutant: ["timeout counts at once", "timedOut ? (retry ? 'TIMEOUT' : 'RETRY')", "timedOut ? 'TIMEOUT'"]
+// mutant: ["retry timeout passes", "timedOut ? (retry ? 'TIMEOUT' : 'RETRY')", "timedOut ? (retry ? 'PASS' : 'RETRY')"]
+export const verdict = (timedOut: boolean, retry: boolean, code: number | null, out: string) => timedOut ? (retry ? 'TIMEOUT' : 'RETRY') : code === 0 && !/^Assertion failed/m.test(out) ? 'PASS' : 'FAIL';
+// mutant: ["margin off", "ms > MARGIN * limitS * 1000", "ms > 99 * limitS * 1000"]
+// mutant: ["margin at any time", "ms > MARGIN * limitS * 1000", "ms >= 0"]
+export const MARGIN = 0.6;
+export const overMargin = (ms: number, limitS: number) => ms > MARGIN * limitS * 1000;
+
 const tail = (s: string, n = 15) => s.trimEnd().split(/\r?\n/).slice(-n).map(l => '      ' + l).join('\n');
 
 async function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
+  ok(verdict(true, false, null, '') === 'RETRY' && verdict(true, true, null, '') === 'TIMEOUT' && verdict(false, true, 0, 'ok') === 'PASS' && verdict(false, false, 0, 'Assertion failed: x') === 'FAIL' && verdict(false, false, 1, '') === 'FAIL', 'first timeout retries, a retry timeout counts, assert text fails');
+  ok(stampFile('t', true) === 't.partial.json' && stampFile('t', false) === 't.json', 'a partial run never writes the gate stamp of its tree');
+  ok(overMargin(37_000, 60) && !overMargin(36_000, 60) && !overMargin(5_000, 60), 'margin: above 60% of the limit only');
   ok(isTrapped(true, false, 'PURE') && isTrapped(false, true, 'SLOW') && !isTrapped(false, false, 'SLOW') && !isTrapped(false, true, 'TIMING'), 'trap applies to PURE and -TRAP SLOW checks only');
   ok(mkLockOpts(ROOT, undefined, { TS3_SELFTEST_PRIORITY: '1' }).priority && !mkLockOpts(ROOT, '5', {}).priority && !mkLockOpts(ROOT, '5', { TS3_SELFTEST_PRIORITY: '0' }).priority && mkLockOpts(ROOT, '5', {}).timeoutMs === 300000, 'TS3_SELFTEST_PRIORITY=1 passes through to the lock options, unset/0 does not');
   ok(selfCheckArgs('tools/a.ts', "parseArgs({ options: { 'self-check': { type: 'boolean' } } })")?.[0] === '--self-check', 'parseArgs key');
@@ -546,6 +559,10 @@ async function selfCheck() {
     ok(t.code === 1 && /FAIL selftest lock timeout/.test(t.out) && /did not run/.test(t.out), `lock timeout: FAIL line, non-zero (exit ${t.code}): ${t.out.slice(-300)}`);
     const d = await me(['--lock-timeout', '5'], { SELFTEST_ALL_DIE_MS: '2500' });
     ok(d.code === 1 && /NO SUMMARY: run ended early/.test(d.out), `silent exit(0) while waiting: NO SUMMARY, exit 1 (exit ${d.code}): ${d.out.slice(-300)}`);
+    // F2 end to end: a timeout is not counted at once; the check reruns alone at the end and only that result counts
+    rmSync(join(lk, 'lock'), { force: true });   // the holder of the tests above
+    const rt = await me(['--lock-timeout', '5'], { SELFTEST_TIMEOUT_S: '0.001' });
+    ok(rt.code === 1 && /RETRY +tools\/registry\.ts timed out/.test(rt.out) && /^retry alone: 1 check/m.test(rt.out) && /TIMEOUT +tools\/registry\.ts .*\[retry alone\]/.test(rt.out) && /^self-checks: 0 PASS, 0 FAIL, 1 TIMEOUT/m.test(rt.out) && /^retried alone: 1 \(tools\/registry\.ts NOT PASS\)/m.test(rt.out), `retry alone (exit ${rt.code}): ${rt.out.slice(-400)}`);
     // lane deferral end to end: --defer-timing after --timing wins for --timing (no skip); a deferred run skips the TIMING check, says so, exits 0
     const df = spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', 'tools/registry.ts', '--no-pure', '--defer-timing'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk }, encoding: 'utf8', windowsHide: true });
     ok(df.status === 0 && /^timing: deferred 1 TIMING checks/m.test(df.stdout) && /^self-checks: 0 PASS/m.test(df.stdout) && !/PASS +tools\/registry\.ts/.test(df.stdout), `deferred run (exit ${df.status}): ${df.stdout.slice(-300)}`);
@@ -671,19 +688,24 @@ async function main() {
   // the heavy checks (TIMEOUT_S: cl / csc builds, timing toys) run one at a time in their own lane beside 3 light workers:
   // all 4 in one pool let both overlap each other and 2 more checks, and under load deadrefs passed 180 s (TIMEOUT) and the
   // rewind toy build passed its 200 s (2026-11-27 / 11-28, on a machine with a game job running)
+  const retries: string[] = [], margins: string[] = [];
+  let retrying = false;
   const check = async (f: string) => {
     const a = args.get(f)!, lo = LOCAL_ONLY[f];
     const skip = lo && (values.ci ? `local-only: ${lo.why}` : lo.needs && !existsSync(join(ROOT, lo.needs)) ? `local-only, no ${lo.needs}` : '');
     if (skip) { counts.SKIP++; console.log(`  SKIP    ${f} (${skip})`); return; }
     if (bad.includes(f)) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (does not compile)`); return; }
     const pure = isPure(f), trapped = isTrapped(pure, trapOnly.has(f), cls(f));
-    const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60, { low: pure, trap: trapped });
+    const limitS = Number(process.env.SELFTEST_TIMEOUT_S) || (TIMEOUT_S[f] ?? 60);   // env: tests only
+    const r = await run([join(ROOT, f), ...a], limitS, { low: pure, trap: trapped });
     const clock = trapped ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
     if (clock) { clockUse++; counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${clock})`); return; }
     // console.assert only prints: count its message as a failure
-    const st = r.timedOut ? 'TIMEOUT' : r.code === 0 && !/^Assertion failed/m.test(r.out) ? 'PASS' : 'FAIL';
+    const st = verdict(r.timedOut, retrying, r.code, r.out);
+    if (st === 'RETRY') { retries.push(f); console.log(`  RETRY   ${f} timed out at ${limitS} s; reruns once alone at the end`); return; }
     counts[st]++; if (st !== 'PASS') notPass.push(`${st} ${f}`);
-    console.log(`  ${st.padEnd(7)} ${f} ${a.join(' ')} (${(r.ms / 1000).toFixed(1)} s)`);
+    if (st === 'PASS' && overMargin(r.ms, limitS)) margins.push(`${f} ${(r.ms / 1000).toFixed(1)} s of ${limitS} s${retrying ? ' (alone)' : ''}`);
+    console.log(`  ${st.padEnd(7)} ${f} ${a.join(' ')} (${(r.ms / 1000).toFixed(1)} s)${retrying ? ' [retry alone]' : ''}`);
     if (st !== 'PASS') console.log(tail(r.out));
   };
   const heavy = (f: string) => !!TIMEOUT_S[f];
@@ -693,6 +715,11 @@ async function main() {
   try {
     await runPhases({ files: checks, classOf: cls, check, heavy, lock: lockOpts, slowN, noLock: !!values['no-lock'],
       runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); } });
+    if (retries.length) {   // alone = one at a time under the exclusive TIMING lock (other runs' TIMING checks wait)
+      console.log(`retry alone: ${retries.length} check(s) that timed out under load: ${retries.join(', ')}`);
+      retrying = true;
+      await runPhases({ files: [...retries], classOf: () => 'TIMING' as const, check, heavy: () => true, lock: lockOpts, slowN, noLock: !!values['no-lock'], runPure: async () => {} });
+    }
   } catch (e) {
     console.log(lockFail(e) ?? `FAIL run aborted: ${(e as Error)?.stack?.split('\n').slice(0, 4).join(' | ') ?? e}`);
     console.log(`self-checks so far: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${checks.length - st.ran()} did not run (run stopped, no stamp)`);
@@ -709,6 +736,8 @@ async function main() {
   if (notRun > 0) { console.log(`  NOT RUN ${notRun} of ${checks.length} checks did not run`); counts.FAIL += notRun; }
   st.done = true;
   for (const l of notPass.sort()) console.log(`  NOT PASS ${l}`);
+  if (retries.length) console.log(`retried alone: ${retries.length} (${retries.map(f => `${f} ${notPass.some(l => l.endsWith(' ' + f)) ? 'NOT PASS' : 'PASS'}`).join(', ')})`);
+  for (const m of margins) console.log(`  MARGIN  ${m} (over ${MARGIN * 100}% of its limit: raise TIMEOUT_S or make it faster)`);
   console.log(`without self-check: ${none.length} listed in NO_SELF_CHECK${unlisted.length ? `, ${unlisted.length} UNLISTED (add a self-check or a NO_SELF_CHECK entry):` : ''}`);
   for (const f of unlisted) console.log(`  UNLISTED ${f}`);
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
@@ -722,11 +751,15 @@ async function main() {
 
 // tools/harness/gate-check.ts reads probe-out/selftest/<tree sha>.json in the main checkout: the tree of the working copy (index + untracked,
 // via a temp index), so the stamp still matches after the agent commits exactly this content. Best effort: never fails the run.
+// a partial run (--only, --changed, --failed, --ci: run-mutants runs --only) writes its own record, never the tree's gate stamp: it
+// overwrote a full --timing stamp of the same tree and forced a third full run (2026-12-12)
+// mutant: ["partial overwrites the full stamp", "partial ? `${tree}.partial.json`", "partial ? `${tree}.json`"]
+export const stampFile = (tree: string, partial: boolean) => partial ? `${tree}.partial.json` : `${tree}.json`;
 function stampResult(r: Record<string, unknown>) {
   try {
     const { tree, main } = workTree(ROOT);
     mkdirSync(join(main, 'probe-out', 'selftest'), { recursive: true });
-    writeFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), JSON.stringify({ ...r, tree, head: execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim(), at: new Date().toISOString() }));
+    writeFileSync(join(main, 'probe-out', 'selftest', stampFile(tree, !!r.partial)), JSON.stringify({ ...r, tree, head: execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim(), at: new Date().toISOString() }));
   } catch (e) { console.log(`selftest stamp not written: ${(e as Error).message.split('\n')[0]}`); }
 }
 

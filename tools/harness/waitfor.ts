@@ -103,7 +103,7 @@ export function probe(kind: string, a: string[], o: Opts): R {
     case 'stamp': {
       if (MUT === 'stamp') return { met: false };
       const dir = join(MAIN_ROOT, 'probe-out', 'selftest');
-      const f = existsSync(dir) ? readdirSync(dir).find(n => n.endsWith('.json') && n.startsWith(a[0])) : undefined;
+      const f = existsSync(dir) ? readdirSync(dir).find(n => n.endsWith('.json') && !n.endsWith('.partial.json') && n.startsWith(a[0])) : undefined;
       return f ? { met: true, note: (readText(join(dir, f)) ?? '').slice(0, 200) } : { met: false };
     }
   }
