@@ -535,3 +535,8 @@ tools/swap-stack-audit.ts PURE-TRAP
 tools/tuned-gate-check.ts PURE
 tools/turbo-compat.ts PURE-TRAP
 tools/worktree-clean.ts SLOW-TRAP
+tools/harness/run-mutants.ts TIMING
+tools/counter-slots.ts TIMING
+tools/harness/fold-queue.ts TIMING
+tools/harness/queue-wiring-selftest.ts TIMING
+tools/proctree.ts TIMING

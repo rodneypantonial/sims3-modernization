@@ -1,7 +1,9 @@
 // Build lane quality gate (AGENTS.md "Build lane quality gate", Rodney 2026-12-10): no lane is folded or live-run without it.
 //   node tools/harness/gate-check.ts --branch <b> [--base <fold head, default master>] [--json] [--no-stamp] [--full-timing: fold / merge-to-master / release gate]
 //   node tools/harness/gate-check.ts --record-mutation <file> --killed N [--survived N] [--equivalent "a,b"]   (after running the file's mutants)
+//   node tools/harness/gate-check.ts --run-mutants <file> [--check "<cmd>"]   runs the file's `// mutant: ["name","from","to"]` lines and writes the record itself (tools/harness/run-mutants.ts)
 //   node tools/harness/gate-check.ts --self-check
+// A --record-mutation record is hand-entered: selfReported true, which FAILs a --full-timing gate (fold, merge to master, release); --run-mutants records pass.
 // Exit 0 pass (WARNs allowed), 2 fail. A pass writes probe-out/gate/<branch>.json {sha}; queue.ts reads it for a queue's "gateBranch".
 // Checks (diff = base...branch):
 //  1 selftest   probe-out/selftest/<head sha>.json written by tools/selftest-all.ts (0 FAIL, full run); no stamp for the head = stale
@@ -24,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { acquireHeavy, armMaxHours, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
 import { guardExit, killTree, track } from '../proctree.ts';
+import { runMutantsCli } from './run-mutants.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
 type Row = { check: string; status: Status; detail: string[] };
@@ -57,6 +60,7 @@ export function checkSelftest(c: Ctx): Row {
   return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}${deferredP ? `; TIMING deferred (${s.deferred?.length ?? '?'} checks, lane stamp: accepted)` : ''}`] };
 }
 
+// mutant: ["hand record passes full-timing", "if (m.selfReported && c.fullTiming)", "if (false && c.fullTiming)"]
 export function checkMutation(c: Ctx): Row {
   const bad: string[] = [], ok: string[] = [];
   const st = c.selftestText();
@@ -67,7 +71,8 @@ export function checkMutation(c: Ctx): Row {
     const m = c.stamp('mutation', c.blob(p));
     if (!m) { if (p.endsWith('.ts') && /\bMUTANTS\b|\bmutants\b/.test(src)) { ok.push(`${p} (inline mutants)`); continue; } bad.push(`${p}: no mutation record for this version (run its mutants, then --record-mutation ${p} --killed N)`); continue; }
     const surv = (m.survived ?? 0) - (m.equivalent?.length ?? 0);
-    if (!(m.killed >= 1)) bad.push(`${p}: 0 killed mutants`);
+    if (m.selfReported && c.fullTiming) bad.push(`${p}: mutation record is hand-entered (selfReported); run node tools/harness/gate-check.ts --run-mutants ${p}`);
+    else if (!(m.killed >= 1)) bad.push(`${p}: 0 killed mutants`);
     else if (surv > 0) bad.push(`${p}: ${surv} surviving mutant(s) not listed as equivalent`);
     else ok.push(`${p} (${m.killed} killed)`);
   }
@@ -256,6 +261,8 @@ async function selfCheck() {
   ok(checkMutation(mut({ killed: 0, survived: 0 })).status === 'FAIL', '0 killed fails');
   ok(checkMutation(mut({ killed: 3, survived: 1 })).status === 'FAIL', 'survivor fails');
   ok(checkMutation(mut({ killed: 3, survived: 1, equivalent: ['m7'] })).status === 'PASS', 'equivalent survivor passes');
+  ok(checkMutation(mut({ killed: 3, survived: 0, selfReported: true })).status === 'PASS', 'hand-entered record passes a lane gate');
+  { const c = mut({ killed: 3, survived: 0, selfReported: true }); c.fullTiming = true; ok(checkMutation(c).status === 'FAIL' && /run-mutants/.test(checkMutation(c).detail[0]), 'hand-entered record FAILs a --full-timing gate'); c.stamp = (k: string) => k === 'mutation' ? { killed: 3, survived: 0, ran: true } : undefined; ok(checkMutation(c).status === 'PASS', 'a run record passes a --full-timing gate'); }
   ok(checkMutation(mk({ changes: ch('tools/x.ts'), read: () => 'const MUTANTS = []; --self-check' })).status === 'PASS', 'inline mutants pass');
   ok(checkMutation(mk({ changes: ch('docs/a.md') })).status === 'PASS', 'no core = pass');
   // 3 docs
@@ -320,18 +327,19 @@ async function selfCheck() {
 
 // ---------------------------------------------------------------- main
 async function main() {
-  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, 'full-timing': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, 'full-timing': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, 'run-mutants': { type: 'string' }, check: { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
   if (v['self-check']) return selfCheck();
   armMaxHours('gate-check', parseMaxHours(v['max-hours']));   // default 3 h wall clock, 0 = off
   const root = process.cwd();
+  if (v['run-mutants']) process.exit(runMutantsCli(root, v['run-mutants'], v.check, p => git(root, 'hash-object', p).trim(), join(mainRoot(root), 'probe-out', 'mutation')));
   if (v['record-mutation']) {
     const p = v['record-mutation'], blob = git(root, 'hash-object', p).trim(), dir = join(mainRoot(root), 'probe-out', 'mutation');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${blob}.json`), JSON.stringify({ file: p, killed: +(v.killed ?? 0), survived: +(v.survived ?? 0), equivalent: (v.equivalent ?? '').split(',').filter(Boolean), at: new Date().toISOString() }));
+    writeFileSync(join(dir, `${blob}.json`), JSON.stringify({ file: p, killed: +(v.killed ?? 0), survived: +(v.survived ?? 0), equivalent: (v.equivalent ?? '').split(',').filter(Boolean), selfReported: true, at: new Date().toISOString() }));
     console.log(`mutation record for ${p} (${blob.slice(0, 10)}): killed ${v.killed ?? 0}, survived ${v.survived ?? 0}`);
     return;
   }
-  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] [--full-timing] | --max-hours H (default 3, 0 = off) | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
+  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] [--full-timing] | --max-hours H (default 3, 0 = off) | --run-mutants <file> | --record-mutation <file> --killed N (hand-entered) | --self-check'); process.exit(2); }
   const base = v.base ?? 'master';
   const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
   c.fullTiming = !!v['full-timing'] || needsFullTiming(v.branch);
