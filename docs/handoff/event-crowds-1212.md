@@ -136,3 +136,24 @@ home); `from` = the opening hour, household there within that sim hour, at least
 
 Pre-mortem: a push refused by EA's test leaves a Sim standing near the lot; a household that travels to an open festival may find it partly filled; a
 teen going home to a clouded home pages it in (existing rule); no footpath near the lot = no spot.
+
+## 6. Built (third agent, 2026-12-12): festivals only, items 1-8 of section 5. NOT RUN in the game, not registered
+
+Compiles (`build-fixes.ts`, `TS3_REF_DIR` = the main checkout's game-copy/assemblies). Selftest `tools/selftest/eventcrowd` PASS, householdexempt rows
+added for EventCrowd.cs and Liveness.cs. Switch `eventcrowd` (`kEventCrowd`, default off), status op `LivenessOp("eventcrowd")`.
+
+Differences from section 5:
+- Parked Sims are released too, as the third source. The release runs on FS-11's budget; on its own task the Sim is moved to the hidden spot when both
+  ends are unseen, then pushed (`EcGoneLive`, called from `FsvGoneLive`). `farsimring` must be on, as for G1.
+- Fourth source: townies with no home lot and no body, not in a special household (`EcCands`). They are only made at a hidden spot. They have a log
+  field (`back-homeless=`) and no counter slot.
+- The hour before the opening is EA's own lead (`Bartending.kTimeBeforeVenueOpenWhenAllowedToVisit`, 1 h [V]), at most 1 h: earlier EA refuses the visit.
+- After 5 pushes refused in a row an event gets no more Sims.
+- A clouded festival lot is skipped; if it clouds during the event and comes back, a second log line appears.
+
+Open:
+1. Items 9 and 10 (NPC party host, fiance) are another branch's work (bugfix/npc-party-far-1212); slots 9316 and 9317 stay 0 here.
+2. After the event nothing pushes Sims home: EA's target falls to 0 and far-Sim may take them again [I]. Check in the smoke.
+3. Teens and elders from the unload stub need `clouddesimreturn` on (`DrOn`).
+4. Not checked in the game: `Placeholder.SetPosition` before `Rematerialize`, `SetPosition` of a released Sim, EA's way home for a homeless townie.
+5. Still to do: full selftest-all, static review, repro and queue, registration, gate, change ledger and docs/index.md lines.

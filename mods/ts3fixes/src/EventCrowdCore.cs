@@ -22,7 +22,7 @@ namespace Ts3Fixes
     // mutant: ["kept after the event", "if (!eventOn) return false;", ""]
     // mutant: ["on the way kept for ever", "now - o.At < maxTicks", "true"]
     // mutant: ["on the lot not kept", "return onLot || ", "return "]
-    // mutant: ["parked again stays ours", "if (gone(e.Key, e.Value.Live))", "if (gone(e.Key, false))"]
+    // mutant: ["parked again stays ours", "if (gone(e.Key, e.Value.Live) ||", "if (gone(e.Key, false) ||"]
     // mutant: ["release that never came stays ours", "|| (!e.Value.Live && now - e.Value.At >= maxTicks)", ""]
     // mutant: ["other lot counted", "if (e.Value.Lot != lot || ", "if ("]
     // mutant: ["arrived counted twice", "|| settled(e.Key)) continue;", ") continue;"]
