@@ -1,12 +1,13 @@
 {
   "note": "Rerun of the jobs whose repro was wrong, second fault list of 12-12 (docs/handoff/repro-fixes-1212.md): save and reload first. Rewind off: these jobs failed on a wrong wait or a wrong expected answer in the repro, not on a lot that a rewind could isolate.",
   "rewind": "off",
+  "rewindGroupBySave": true,
   "stopQueueOnFail": false,
   "independentJobs": true,
   "gateBranch": "merge/integration-1212c",
   "agentPackage": "game-copy/ts3agent.package.integration-1212c",
   "regexCases": {
-    "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": {"match":["OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"],"noMatch":["OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=1: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"]},
+    "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0\\b": {"match":["OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0 RabbitHoleCloud=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"],"noMatch":["OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=1 RabbitHoleCloud=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"]},
     "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0": {"match":["ts3fixes: cloudedborn: careers equal 100 differs 0 missing 0 jobs 62 held 0 regen 0 picks 6"],"noMatch":["ts3fixes: cloudedborn: careers equal 19 differs 41 missing 0 jobs 59 held 0 regen 88 picks 7 first F5900033BA9E8C10 Katelyn Missoni Katelyn Missoni PTDaySpaReceptionist:1@FFFFFFFFFFFFFFFF/-20000,-20000/- -> -/-"]},
     "cloudedborn: careers leave-(run|parked) .* by (Corrections\\.FixCareer|Career\\.RepairOrig)": {"match":["ts3fixes: cloudedborn: careers leave-run sim=Renee Littler scope 2 job Journalism:6 owner=none rec-lot=0x0000000000000000 by Career.RepairOrig by=native reason kDebug"],"noMatch":["ts3fixes: cloudedborn: careers leave-run sim=Violet Atkins scope 2 job Business:5 owner=F87500F6297A0AC0 in lot=0xFFFFFFFFFFFFFFFF rec-lot=0x0000000000000000 by Occupation.RetireNoConfirmation by=native reason kRetired"]},
     "cloudedborn: rhsettle .* ok=False": {"match":["cloudedborn: rhsettle rabbit-holes=18 locations=25 rows-out=0 keep-rows-out=0 named=60 household=3 owner-gone=0 unbound=0 waiting=2 ok=False"],"noMatch":["cloudedborn: rhsettle rabbit-holes=18 locations=25 rows-out=0 keep-rows-out=0 named=60 household=3 owner-gone=0 unbound=0 waiting=0 ok=True"]},
@@ -16,7 +17,7 @@
     "cloudedborn: proxy lot=.* pins=.*rabbit hole": {"match":["ts3fixes: cloudedborn: proxy lot=0x6C11003475223B90 objects=53 record=0x00010240 pins=rabbit hole"],"noMatch":["ts3fixes: cloudedborn: proxy lot=0xF59000354AE64BD0 objects=104 record=0x00000100 pins=resident vehicle"]},
     "farsimt4: .*must be 0": {"match":["ts3fixes: farsimt4: 1 description(s) with no Sim after the save flush (must be 0)"],"noMatch":["ts3fixes: farsimt4: Ann Bee is a placeholder on the home lot (T4)"]},
     "cloudedborn: mark world .* keep-lots [1-9]": {"match":["ts3fixes: cloudedborn: mark world SunsetValley lots 26 keep-lots 13 proxy-lots 0 vacant-later True no-count 0 ensure-only 0 refused: world lot 1, pinned object 3, no objects 1, home-capable lot, household unknown at the mark 61; pin hook H7 urnstone 2; pin resident vehicle 1"],"noMatch":["ts3fixes: cloudedborn: mark world NewDowntownWorld lots 53 keep-lots 0 proxy-lots 18 vacant-later True no-count 0 ensure-only 0 refused: world lot 1, purchasable venue type 17, pinned object 2, no objects 4, untagged venue type (counted from objects at world load) 4; pin resident vehicle 1; pin urnstone 1"]},
-    "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1:": {"match":["OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=1: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"],"noMatch":["OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"]},
+    "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1\\b": {"match":["OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=1 RabbitHoleCloud=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"],"noMatch":["OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0 RabbitHoleCloud=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"]},
     "clouded: native fault": {
       "match": [
         "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
@@ -1270,7 +1271,7 @@
       "logRequire": {
         "^ts3native 0[.]36[.]348-int1212c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-        "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
+        "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0\\b": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0": 1
       },
@@ -1367,7 +1368,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
+        "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0\\b": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "clouded: born stays-in lots=[1-9]": 1,
         "cloudedborn: mark world .* keep-lots [1-9]": 1,
@@ -1470,7 +1471,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1:": 1,
+        "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1\\b": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "^OK   clouded: born keep objects \\(": 1,
         "clouded: born stays-in lots=0 ": 1,

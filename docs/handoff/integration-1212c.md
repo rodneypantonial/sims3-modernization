@@ -145,3 +145,33 @@ Left, in order:
 - Run on 2026-12-12: carry-diff 9 killed, 0 survived. npc-ledger first 9 killed, 1 survived ("household Sim counted as held": no test for it); a self-check case was
   added and the run repeated: 10 killed, 0 survived. The dry-run batch was stopped during the far-gate queue: far gate, rabbithole, hbdock and hbsail have no result.
   No process of this agent is left running.
+
+## Sixth agent (2026-12-12, stopped at the context cap). Replaces "Left" of the fifth. NOT ready for stage A yet
+**Two gate stages (main agent's decision).**
+- Stage A, for game test runs only: `gate-check.ts --branch merge/integration-1212c --base merge/integration-1212 --full-timing`. Covers what is new since 1212b.
+- Stage B, before any merge to master and before the release: the same with `--base master`, every missing or hand-entered mutation record replaced by a real run.
+  Open for B at the start of this session: 112 files without a record, 12 hand-entered; some of those counted in the lane gates hbsail-live, houseboat-live and rabbithole.
+- **Stage A never counts as stage B.** The stamp file is the same one (`probe-out/gate/merge__integration-1212c.json`); only its `base` field tells them apart. `queue.ts`
+  compares only the sha, so it accepts a stage A stamp, and no AGENTS.md rule refuses it. Anybody merging to master must read `base`: not checked that a tool does.
+- merge/integration-1212 has no gate record of its own, so stage A says nothing about its content.
+
+Records for stage A (52 core files; 11 without, 1 by hand, queue.ts with 5 survivors when counted):
+- Written by runs here, 0 survived: CloudedReentryCore.cs 9, CloudedCore.cs 6, build-fixes.ts 2 (markers are new, comment lines only; the CloudedCore markers cover the two new functions only).
+- Started, results NOT read: repro-wiring-selftest, publish-public, verdict, night-plan, cleanup, chain, reap-watchers, track (in this order), in worktree bugfix-mutants2-1212c
+  (branch bugfix/mutants2-1212c = a3c216d4c, local only, nothing to merge). Log `<scratchpad>/m.log`, last line `ALL DONE`; the file had not appeared when this was written.
+  Records go to the main checkout's probe-out/mutation. Remove that worktree afterwards.
+- Agent a9ef929d597287544: selftest-all running, then queue.ts again with the wiring selftest as second check.
+
+Dry run and start audit:
+- Smoke audit rc 0 with no chain running: the two launcher-cmdline lines came from the proof-block chain. Progress guards added to clouded-integ-france (4 waits, caps unchanged), audit clean.
+- clouded-repro-fixes-rerun1: rewindGroupBySave added (queue stays `rewind: off`, so it can at most reorder; order not checked). Audit rc 0, no proposals left.
+- Started, results NOT read: dry run + audit of rerun1, far gate, rabbithole, hbdock, hbsail, smoke, desimsave (in this order): `<scratchpad>/dry.out` (written at the end), details `dry-<queue>.txt`, `aud-<queue>.txt`.
+  The worktree was committed (8e400b7b2) while the first ones ran; repros.json did not change after their start.
+
+Backlog (all `.sh.hold`, sort between 25 and 28): 26-int1212c-1-smoke, -2-repro-fixes-rerun1, -3-desimsave, -4-far-gate, -5-rabbithole, -6-hbdock, -7-hbsail. `bash -n` ok, never run.
+2 to 7 need a PASS verdict of the smoke on every job, 7 also of hbdock; else they put themselves back on hold. Old 23, 24, 26 are in superseded-1212. 28, 30, 30, 35 not changed.
+
+Left: 1. read both results above, rerun what failed. 2. PLAN.md, docs/index.md, fix ledger (docs/370 §224, KeepPinsCovered): NOT done, the docs row of the gate needs them.
+3. At a job boundary `node tools/selftest-all.ts --timing`, then the stage A gate on the final tip. 4. Release the holds. 5. Stage B later.
+The proof-block chain ended 11:22Z. At 11:25Z the watchdog saw "busy: queue.ts ?" (a queue.ts self-check or dry run), so such runs delay 28 and the rest.
+`keepset-recloud-drop-1212` / sv-keepset-drop-fixed there is HOLLOW (old repro, expected).
