@@ -147,11 +147,39 @@ export function started(name: string, roots: string[]): string | undefined {
   return undefined;
 }
 
-// queue.ts parse checks (regexCases, version pin, missing files) on a queue file: '' or the reason it fails
-export function queueDryRun(file: string): string {
-  try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), file, '--dry-run'], { windowsHide: true, cwd: ROOT, stdio: 'pipe', timeout: 600000, env: { ...process.env, TS3_AUDIT_EXIT: '0' } }); return ''; } // audit V lines print, they do not fail a repin
-  catch (e: any) { return `queue.ts --dry-run: ${e.code === 'ETIMEDOUT' ? 'timeout 600 s' : String(e.stderr || e.stdout || e.message).trim().split('\n').map(l => l.trim()).filter(l => l && !/^Node\.js v/.test(l)).slice(-3).join(' | ').slice(0, 400)}`; }
+// queue.ts parse checks (regexCases, version pin, missing files) on a queue file, for the jobs `flags` (--only / --from) select: '' or the reason it fails
+export function queueDryRun(file: string, flags: string[] = []): string {
+  try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), file, '--dry-run', ...flags], { windowsHide: true, cwd: ROOT, stdio: 'pipe', timeout: 600000, maxBuffer: 64 << 20, env: { ...process.env, TS3_AUDIT_EXIT: '0' } }); return ''; } // audit V lines print, they do not fail a repin
+  catch (e) { return dryRunWhy(e, flags); }
 }
+// The whole stderr (the 3 last lines were only stack frames, 2026-12-12), plus the problem lines of stdout: queue.ts prints its
+// `reach: ERROR` lines there and leaves stderr empty (an empty Buffer is truthy, so `stderr || stdout` gave no reason at all).
+// mutant: ["stdout problems lost", "/\\bERROR\\b|\\bFAIL|refus|MISSING|^preflight/.test(l)", "false"]
+// mutant: ["stderr cut", "[...err, ", "[...err.slice(-3), "]
+export function dryRunWhy(e: any, flags: string[] = []): string {
+  const lines = (b: unknown) => String(b ?? '').split(/\r?\n/).map(l => l.trimEnd()).filter(Boolean);
+  const err = lines(e.stderr), out = lines(e.stdout), hits = out.filter(l => /\bERROR\b|\bFAIL|refus|MISSING|^preflight/.test(l));
+  const text = [...err, ...(hits.length || err.length ? hits : out.slice(-20))];
+  return `${['queue.ts --dry-run', ...flags].join(' ')}: ${e.code === 'ETIMEDOUT' ? 'timeout 600 s' : `exit ${e.status ?? e.code}`}\n${(text.length ? text : [String(e.message)]).map(l => '    ' + l).join('\n')}`;
+}
+// The flag sets this queue file is started with: `?--only=..` of its entries in live chains and of the backlog scripts (<NN>-x.sh,
+// .sh.hold) that name it. A job no launcher runs must not refuse a repin (rv-saveload without its save, 2026-12-12). Every launcher
+// narrows = one dry-run per set; no launcher, or one that runs the whole queue = the whole queue ([[]]).
+// mutant: ["whole-queue launcher ignored", "out.some(f => !narrow(f))", "false"]
+// mutant: ["script of another worktree used", "wts.length ? wts.includes(basename(cwd)) : !/worktrees[\\\\/]/.test(cwd)", "true"]
+export function launchFlags(file: string, cwd: string, queueDir: string, live: (s: { name: string; pid?: number }) => boolean = s => !s.pid || alive(s.pid)): string[][] {
+  const out: string[][] = [], narrow = (f: string[]) => f.includes('--only') || f.includes('--from');
+  for (const s of liveChains(queueDir, live)) for (const q of s.queues) if (q.status !== 'done' && norm(resolve(q.cwd, q.queue)) === norm(file)) out.push(q.flags ?? []);
+  const b = join(queueDir, 'backlog'), re = new RegExp(`(?<![\\w.-])${reEsc(basename(file, '.json'))}(?:\\.json)?(?:\\?(--[^\\s"'\`)]+))?(?![\\w.-])`, 'g');
+  for (const f of existsSync(b) ? readdirSync(b).filter(f => /\.sh(\.hold)?$/.test(f)).sort() : []) {
+    const text = readFileSync(join(b, f), 'utf8').replace(/^\s*#.*$/gm, ''), wts = [...text.matchAll(/worktrees[\\/]([\w.-]+)/g)].map(m => m[1]);
+    if (!(wts.length ? wts.includes(basename(cwd)) : !/worktrees[\\/]/.test(cwd))) continue; // same queue name in another checkout
+    for (const m of text.matchAll(re)) out.push((m[1] ?? '').split('&').filter(Boolean).flatMap(kv => { const i = kv.indexOf('='); return i < 0 ? [kv] : [kv.slice(0, i), kv.slice(i + 1)]; })); // chain.ts splitFlags
+  }
+  return !out.length || out.some(f => !narrow(f)) ? [[]] : [...new Map(out.map(f => [f.join(' '), f])).values()];
+}
+const dryRuns = (t: string, sets: string[][], check: (file: string, flags: string[]) => string) => sets.map(f => check(t, f)).filter(Boolean).join('\n');
+const checkedNote = (sets: string[][]) => sets[0].length ? ` (checked ${sets.map(f => f.join(' ')).join('; ')})` : '';
 
 // ---- lineage auto-repin (docs/1010): `builds.ts register <set> --lineage <l>` runs `repin.ts --auto <set>` ----
 // A set's entries carry `lineage` (integration, a lane name); a newer set supersedes every set of its lineage registered before it
@@ -186,12 +214,20 @@ export function livePins(text: string): string[] {
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 export type Cand = { file: string; cwd: string; chain?: string; running?: boolean };
 const norm = (p: string) => resolve(p).toLowerCase();
+// states of the chains that still run; a dead chain runs nothing more
+function liveChains(queueDir: string, live: (s: { name: string; pid?: number }) => boolean): any[] {
+  const out: any[] = [];
+  for (const f of existsSync(queueDir) ? readdirSync(queueDir).filter(f => /^chain-.+\.json$/.test(f)).sort() : []) {
+    let s: any; try { s = JSON.parse(readFileSync(join(queueDir, f), 'utf8')); } catch { continue; }
+    if (!s?.queues || s.ended || s.stopped || !live(s)) continue;
+    out.push(s);
+  }
+  return out;
+}
 // every queue file that may still run: running / waiting chain queues first (chain state decides), then queue and backlog files
 export function candidates(root: string, queueDir: string, live: (s: { name: string; pid?: number }) => boolean = s => !s.pid || alive(s.pid)): Cand[] {
   const out = new Map<string, Cand>();
-  for (const f of existsSync(queueDir) ? readdirSync(queueDir).filter(f => /^chain-.+\.json$/.test(f)).sort() : []) {
-    let s: any; try { s = JSON.parse(readFileSync(join(queueDir, f), 'utf8')); } catch { continue; }
-    if (!s?.queues || s.ended || s.stopped || !live(s)) continue; // a dead chain runs nothing more
+  for (const s of liveChains(queueDir, live)) {
     for (const q of s.queues) if (q.status !== 'done') { const file = resolve(q.cwd, q.queue); if (!out.has(norm(file))) out.set(norm(file), { file, cwd: q.cwd, chain: s.name, running: q.status === 'run' }); }
   }
   for (const d of [join(root, 'tools', 'harness', 'queues'), join(queueDir, 'backlog')])
@@ -200,7 +236,7 @@ export function candidates(root: string, queueDir: string, live: (s: { name: str
 }
 export const pendingPath = (queueDir: string, name: string) => join(queueDir, `repin-pending-${name}.json`);
 export type Pending = { queue: string; repinned: string; cwd: string; set: string; chain?: string; at: string; remaining?: string[] };
-export type AutoOpts = { root: string; queueDir: string; builds: LBuild[]; dryRun?: boolean; startedRoots?: string[]; check?: (file: string) => string; now?: string; live?: (s: { name: string; pid?: number }) => boolean };
+export type AutoOpts = { root: string; queueDir: string; builds: LBuild[]; dryRun?: boolean; startedRoots?: string[]; check?: (file: string, flags: string[]) => string; now?: string; live?: (s: { name: string; pid?: number }) => boolean };
 export type AutoRow = { file: string; old: string; result: string };
 export function autoRepin(set: string, o: AutoOpts): { rows: AutoRow[]; fails: number; wrote: string[] } {
   const sup = superseded(o.builds, set), rows: AutoRow[] = [], wrote: string[] = [];
@@ -224,8 +260,9 @@ export function autoRepin(set: string, o: AutoOpts): { rows: AutoRow[]; fails: n
   try {
     for (const p of plans) {
       const t = join(tmp, basename(p.c.file)); writeFileSync(t, p.text);
-      const why = (o.check ?? queueDryRun)(t);
-      rows.push({ file: p.c.file, old: p.old, result: why ? `fail: ${why}` : p.c.running ? `pending: running in chain ${p.c.chain}, remaining jobs move at the next job boundary` : 'OK' });
+      // mutant: ["auto dry-run ignores --only", "dryRuns(t, sets, o.check", "dryRuns(t, [[]], o.check"]
+      const sets = launchFlags(p.c.file, p.c.cwd, o.queueDir, o.live), why = dryRuns(t, sets, o.check ?? queueDryRun);
+      rows.push({ file: p.c.file, old: p.old, result: why ? `fail: ${why}` : p.c.running ? `pending: running in chain ${p.c.chain}, remaining jobs move at the next job boundary` : `OK${checkedNote(sets)}` });
     }
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   const fails = rows.filter(r => r.result.startsWith('fail')).length;
@@ -281,7 +318,7 @@ async function autoMain(argv: string[]) {
   const r = autoRepin(set, { root: ROOT, queueDir, builds, dryRun: argv.includes('--dry-run'), startedRoots: [...new Set([ROOT, mainRoot])], live });
   const lines = r.rows.map(x => `${x.file === '-' ? '-' : relative(mainRoot, x.file) || x.file}  ${x.old}  ${x.result}`);
   for (const l of lines) console.log(l);
-  console.log(`auto-repin ${set}: superseded ${superseded(builds, set).join(',') || '-'}; ${r.rows.filter(x => x.result === 'OK').length} OK, ${r.rows.filter(x => x.result.startsWith('pending')).length} pending, ${r.fails} fail${argv.includes('--dry-run') ? ' (dry-run)' : ''}`);
+  console.log(`auto-repin ${set}: superseded ${superseded(builds, set).join(',') || '-'}; ${r.rows.filter(x => x.result.startsWith('OK')).length} OK, ${r.rows.filter(x => x.result.startsWith('pending')).length} pending, ${r.fails} fail${argv.includes('--dry-run') ? ' (dry-run)' : ''}`);
   if (!argv.includes('--dry-run')) { mkdirSync(queueDir, { recursive: true }); appendFileSync(join(queueDir, 'repin-auto.log'), lines.map(l => `${new Date().toISOString().slice(0, 19)} ${set} ${l}\n`).join('') + r.wrote.map(w => `${new Date().toISOString().slice(0, 19)} ${set} wrote ${w}\n`).join('')); }
   process.exit(r.fails ? 1 : 0);
 }
@@ -299,16 +336,17 @@ function main(argv: string[]) {
       const name = basename(f, '.json'), p = join(dir, f), text = readFileSync(p, 'utf8');
       const st = started(name, [...new Set([ROOT, mainRoot])]);
       if (st) { rows.push([name, '-', '-', `skip: started (${st})`]); continue; }
-      let r: Result;
+      let r: Result, note = '';
       try { r = repinText(text, set, builds, argv.includes('--include-pinned')); } catch (e) { r = { status: 'fail', why: `parse: ${(e as Error).message}`, oldBuild: '-' }; }
       if (r.status === 'ok') { // queue.ts parse checks (regexCases, version pin, missing files) on a copy first
         const t = join(tmp, f); writeFileSync(t, r.text!);
-        const why = queueDryRun(t); if (why) r = { status: 'fail', why, oldBuild: r.oldBuild };
+        const sets = launchFlags(p, ROOT, join(mainRoot, 'probe-out', 'queue')), why = dryRuns(t, sets, queueDryRun); note = checkedNote(sets);
+        if (why) r = { status: 'fail', why, oldBuild: r.oldBuild };
       }
       if (r.status === 'ok' && !dry) writeFileSync(p, r.text!);
       if (r.status === 'fail') fails++;
       if (r.status === 'same' && r.why === `already on ${set}`) continue; // nothing to say
-      rows.push([name, r.oldBuild, r.status === 'skip' || r.status === 'fail' ? '-' : set, r.status === 'ok' ? (dry ? 'OK (dry-run, not written)' : 'OK') : `${r.status === 'fail' ? 'fail' : r.status}: ${r.why}`]);
+      rows.push([name, r.oldBuild, r.status === 'skip' || r.status === 'fail' ? '-' : set, r.status === 'ok' ? (dry ? 'OK (dry-run, not written)' : 'OK') + note : `${r.status === 'fail' ? 'fail' : r.status}: ${r.why}`]);
     }
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   const w = [0, 1, 2].map(i => Math.max(['queue', 'old build', 'new build'][i].length, ...rows.map(r => r[i].length)));
@@ -319,6 +357,12 @@ function main(argv: string[]) {
 }
 
 function selfTest() {
+  // a failed dry-run keeps the whole stderr and the problem lines of stdout (stderr alone can be empty)
+  const st = ['Error: regexCases bad key', ...Array.from({ length: 9 }, (_, i) => `    at f${i}`)].join('\n');
+  const w1 = dryRunWhy({ status: 1, stderr: Buffer.from(st), stdout: Buffer.from('plan\n') }), w2 = dryRunWhy({ status: 2, stderr: Buffer.from(''), stdout: Buffer.from('plan\nreach: ERROR rv-saveload: save missing\nreach: 1 error(s)\n') }, ['--only', 'a']);
+  assert.ok(w1.includes('Error: regexCases bad key') && w1.includes('at f8') && !w1.includes('plan'), w1);
+  assert.equal(w2, 'queue.ts --dry-run --only a: exit 2\n    reach: ERROR rv-saveload: save missing');
+  assert.match(dryRunWhy({ status: 3, stderr: '', stdout: 'last words\n' }), /exit 3\n    last words$/); assert.match(dryRunWhy({ code: 'ETIMEDOUT', stderr: '', stdout: '' , message: 'm' }), /timeout 600 s/);
   const builds: Build[] = [
     { name: 'ts3native.asi.old1', version: '0.36.300-old1' }, { name: 'ts3native.asi.new1', version: '0.36.308-new1' },
     { name: 'ts3native.ini.new1' }, { name: 'ts3fixes.package.new1' },
@@ -455,6 +499,19 @@ function autoSelfTest(q: (jobs: any[], extra?: any) => string, job: (id: string,
     assert.equal(r.fails, 1); assert.deepEqual(r.wrote, []); assert.ok(same(), 'dry-run failure: no queue changed'); assert.ok(!existsSync(pendingPath(qd, 'run')));
     assert.ok(r.rows.some(x => /REFUSED/.test(x.result)));
     assert.deepEqual(checked.sort(), ['bk.json', 'keep.json', 'plain.json', 'run.json', 'wait.json']);
+    // the dry-run covers the jobs the launchers run: chain flags for a chain queue, backlog script flags for the rest; a script of another
+    // worktree does not count, a launcher of the whole queue does
+    const cf = join(qd, 'chain-c1.json'), cs0 = readFileSync(cf, 'utf8'), c1 = JSON.parse(cs0), seen: Record<string, string[]> = {}, bl = (n: string, s: string) => writeFileSync(join(qd, 'backlog', n), s);
+    c1.queues[2].flags = ['--only', 'a', '--no-smoke']; writeFileSync(cf, JSON.stringify(c1));
+    bl('10-x.sh.hold', '# old: plain\nQS="keep plain?--only=a,b&--from=a"\n'); bl('11-y.sh', 'W=.claude/worktrees/other\nQS="plain plain-2 keep?--only=base"\n'); bl('12-z.sh.done', 'QS="plain"\n');
+    const spy = (f: string, fl: string[]) => { (seen[basename(f)] ??= []).push(fl.join(' ')); return ''; };
+    const sr = autoRepin('new1', { root, queueDir: qd, builds: B, check: spy, dryRun: true });
+    assert.deepEqual(seen, { 'run.json': [''], 'wait.json': ['--only a --no-smoke'], 'keep.json': [''], 'plain.json': ['--only a,b --from a'], 'bk.json': [''] }, 'dry-run flags per launcher');
+    assert.ok(sr.rows.some(x => x.file.endsWith('plain.json') && x.result === 'OK (checked --only a,b --from a)'), 'the row says what was checked');
+    bl('13-w.sh', 'QS="plain?--only=b"\n'); assert.deepEqual(launchFlags(join(qq, 'plain.json'), root, qd), [['--only', 'a,b', '--from', 'a'], ['--only', 'b']], 'one check per flag set');
+    bl('13-w.sh', 'node tools/harness/chain.ts start c tools/harness/queues/plain.json\n'); assert.deepEqual(launchFlags(join(qq, 'plain.json'), root, qd), [[]], 'a whole-queue launcher wins');
+    assert.deepEqual(launchFlags(join(qq, 'plain.json'), join(t, 'worktrees', 'other'), qd), [[]]); assert.deepEqual(launchFlags(join(qq, 'keep.json'), join(t, 'worktrees', 'other'), qd), [['--only', 'base']], 'its own worktree script');
+    for (const n of ['10-x.sh.hold', '11-y.sh', '12-z.sh.done', '13-w.sh']) rmSync(join(qd, 'backlog', n)); writeFileSync(cf, cs0);
     // --dry-run: checks, writes nothing
     r = autoRepin('new1', { root, queueDir: qd, builds: B, check: () => '', dryRun: true }); assert.equal(r.fails, 0); assert.ok(same());
     // no lineage: nothing
