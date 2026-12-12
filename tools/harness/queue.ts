@@ -2419,6 +2419,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
       assert.equal(soloRetry(f, { pass: true }, ['f']), null); assert.equal(soloRetry(s, { pass: false }, ['f', 'f-solo']), null, 'once only');
       assert.equal(soloRetry(w, { pass: false }, ['f']), null, 'an in-world check fails its own job'); assert.equal(soloRetry(w, { pass: false, prefixFail: true }, ['f'])?.id, 'f-solo');
       assert.equal(soloRetry({ ...f, soloRepro: undefined }, { pass: false }, ['f']), null);
+      assert.equal(soloRetry(f, { pass: false }, ['f', 'f-solo']), null, 'a job with soloRepro whose solo id already ran: once only');
     }
     assert.equal(deadlockRetry(job, {}, hung, ['bp-x', 'bp-x-retry']), null);
     assert.equal(deadlockRetry(job, {}, hung.replace(EA_PACKAGE_LOCK, 'no cycle'), []), null, 'any other hang fails');
@@ -2438,6 +2439,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     neutralizeRetried(row, 'bp-x-retry'); neutralizeRetried(row, 'bp-x-retry'); // idempotent
     assert.deepEqual(row.verdict.slice(0, 2), ['N/A: retry: EA package-lock deadlock (docs/539 §13.8), rerun queued as bp-x-retry', 'first attempt (hung): FAIL: world load: nothing moved']);
     assert.equal(row.verdict.length, 5); assert.equal(row.error, null); assert.equal(row.retriedAs, 'bp-x-retry');
+    const sr: any = { verdict: ['FAIL: x'], error: null, retryWhy: SOLO_RETRY }; neutralizeRetried(sr, 'f-solo'); assert.match(sr.verdict[0], /^N\/A: retry: failed in a step shared with other jobs, rerun queued as f-solo$/, 'retryWhy names the solo reason, not the deadlock');
     assert.equal(naRow(row), true, 'N/A, not a FAIL'); assert.equal(row.verdict.some(isFail), false);
   }
   assert.deepEqual(verdicts(matrix), ['control: PASS', 'identical: FAIL', 'summary: 2 cases, 1 passed, 1 failed (identical)']);
