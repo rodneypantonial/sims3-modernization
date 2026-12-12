@@ -1845,7 +1845,6 @@ static class CloudedCensusTest
         Check(CloudedCore.FirstAfter(slog, 0) == 0 && CloudedCore.FirstAfter(slog, 500) == 2 && CloudedCore.FirstAfter(slog, 900) == 3 && CloudedCore.FirstAfter(new List<long>(), 5) == 0, "season log: first entry strictly after t0");
         Check(CloudedCore.KickMissed(800, 2600, 2700, 100) && !CloudedCore.KickMissed(800, 2600, 2650, 100), "kick: season change then a 3:00 before now = missed");
         Check(!CloudedCore.KickMissed(3000, 2600, 9000, 100) && !CloudedCore.KickMissed(800, -1, 9000, 100), "kick: change before t0 or none logged = not missed");
-        Check(CloudedCore.FestivalRefused(1, false) && CloudedCore.FestivalRefused(0, true) && !CloudedCore.FestivalRefused(0, false), "festival: marker or festival sub type refuses re-cloud");
         Check(CloudedCore.DailyRunsBetween(300, 2600, 100, 3.0) == 0, "3:00 exactly at t0 does not count");
         Check(CloudedCore.DailyRunsBetween(800, 800 + 2400 * 5, 100, 3.0) == 5, "five days: five runs");
         Check(CloudedCore.DailyRunsBetween(2600, 800, 100, 3.0) == 0 && CloudedCore.DailyRunsBetween(0, 5000, 0, 3.0) == 0, "backwards clock / no tick rate: none");

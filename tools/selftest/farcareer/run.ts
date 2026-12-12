@@ -105,7 +105,7 @@ function shape(fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8')): [string, b
     // creation hand-back (docs/406 §9.8), pre-mortem 8 decision 12-10
     ['creation hook: after EA body, shared install, before the household guards', /CreateOrig\(\);\s*Sim s = \(Sim\)\(object\)this;[^}]*FcOnCreation\(s\.SimDescription\);/.test(gate)
       && /static void ApplyFarCareerCreation\(\)\s*\{\s*if \(!Instantiator\.kFarCareer\) return;\s*bool ok = RhGateCreateInstall\(\);/.test(fc)
-      && /ApplyFarCareerCreation\(\);[^\n]*\n\s*ApplyCloudedRabbitHoleHousehold\(\);/.test(fx)],
+      && /ApplyFarCareerCreation\(\);[^\n]*\n(\s*ApplyLiveness\(\);[^\n]*\n)?\s*ApplyCloudedRabbitHoleHousehold\(\);/.test(fx)],
     ['creation: amounts only, no pay or performance write (§9.8 pre-mortem 8)', /FC\.Settle s = FC\.HandCompute\(r, FcJob\(c\), sFcTune, FcNowH\(\)\);/.test(body(fc, 'static void FcOnCreation('))
       && !/PayOwnerSim|FcPayOut|FcSettle\(|sFcPerfF\.SetValue|PromoteSim|DemoteSim/.test(body(fc, 'static void FcOnCreation('))],
     ['creation: player / unknown scope never handed back (counted no-op, must-be-0)', /if \(h == FC\.HNone\) \{ if \(player\) FcHCount\(FcHandNoop\); return; \}/.test(fc) && /if \(h == FC\.HMust0\) \{ FcCount\(FcMust0, 1\); return; \}/.test(fc)],

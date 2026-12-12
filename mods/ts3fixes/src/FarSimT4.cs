@@ -123,7 +123,7 @@ namespace Ts3Fixes
                 int r = sFt4.Wake(d.SimDescriptionId, kind, sFt4Ops);
                 if (r == 2 || (r == 1 && sFt4Lines++ < kFt4LogCap))
                 {   // ts3native.log too: bp-tpgate-far 1208k could not tell which rule woke a far take (ring only)
-                    string l = "farsimt4: " + d.FullName + (r == 1 ? " rebuilt before " : " has no Sim after the rebuild before ") + T4.kKName[kind] + (r == 2 ? " (conflict, must be 0)" : "");
+                    string l = "farsimt4: " + d.FullName + (r == 1 ? " rebuilt before " : " has no Sim after the rebuild before ") + (kind >= 0 && kind < T4.kK ? T4.kKName[kind] : "world liveness (docs/1002 G1-G3)") + (r == 2 ? " (conflict, must be 0)" : "");
                     ShortcutLog(l); DiagLine(l);
                 }
             }
@@ -226,7 +226,7 @@ namespace Ts3Fixes
             int excl = FsExcl(s);
             f.On = Ft4On();
             f.Player = IsPlayerSim(s) || FM.ScopeExcl(excl);
-            f.Excl = excl;
+            f.Excl = excl != 0 ? excl : LgClubExcl(d);  // docs/1002 G5: a Social Clubs id stays at T3 at most
             f.Parked = r != null && FpAsleep(s);
             f.AtHome = r != null && r.State == FM.FarHome;
             f.OnHomeLot = d != null && d.LotHome != null && s.LotCurrent == d.LotHome;

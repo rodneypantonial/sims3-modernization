@@ -150,7 +150,7 @@ namespace Ts3Fixes
             sFsvVenue.Remove(id);
             if (id == sFsvTestId) sFsvTestId = 0;
             // only a resume on the Sim's own task (T18 in FpSleep / FpInline); the save and travel flushes run on another task
-            if (!ok || sFs == null || s == null || s.HasBeenDestroyed || Simulator.CurrentTask != s.ObjectId || !ShortcutOn("farsimvisitlive")) return;
+            if (!ok || sFs == null || s == null || s.HasBeenDestroyed || Simulator.CurrentTask != s.ObjectId || !(ShortcutOn("farsimvisitlive") || (isVenue && LgFloorOn()))) return;  // docs/1002 G1: a floor venue go-live gets its push too
             if (isVenue) FsvPush(s, LotManager.GetLot(venue));
             else sFsv.Due(id, enteredAt + sFs.C.Ticks(sFs.C.PrebuildMin));  // T16: EA's VisitLot at the visit hour (docs/324 §3.9)
         }
@@ -169,13 +169,13 @@ namespace Ts3Fixes
         }
 
         // EA's own visit interaction at autonomous priority; InteractionQueue.Add runs its Test (EA refuses what EA would not do).
-        static void FsvPush(Sim s, Lot lot)
+        static bool FsvPush(Sim s, Lot lot)
         {
             int[] k = PatchCounters();
             string no = s == null || s.HasBeenDestroyed || s.SimDescription == null ? "Sim gone" : lot == null ? "no lot" : null;
             if (no == null && IsPlayerSim(s)) { k[kFsv + 11]++; no = "household, selected or unknown scope"; }
             if (no == null && lot.IsCommunityLot && lot.Household != null) no = "a household owns the lot";
-            if (no == null && !lot.IsCommunityLot) no = FsvHhGate(s, lot);
+            if (no == null && !lot.IsCommunityLot) no = FsvHhGate(s.SimDescription, lot);
             bool ok = false;
             if (no == null)
             {
@@ -188,10 +188,11 @@ namespace Ts3Fixes
             k[ok ? kFsv + 9 : kFsv + 10]++;
             if (sFsvLines++ < kFsvLogCap)
                 ShortcutLog("farsimvisitlive: " + (s != null && !s.HasBeenDestroyed ? s.FullName : "?") + (ok ? " visits " : " does not visit ") + (lot != null ? lot.Name : "-") + (no != null ? " (" + no + ")" : ""));
+            return ok;
         }
 
         // A residential lot: the gates of EA's score that VisitLot's Test does not run (docs/347 §2.3 steps 4 and 6).
-        static string FsvHhGate(Sim s, Lot lot)
+        static string FsvHhGate(SimDescription sd, Lot lot)
         {
             Household h = lot.Household;
             if (h == null) return "no household on the lot";
@@ -199,7 +200,7 @@ namespace Ts3Fixes
             if (SimClock.ElapsedTime(TimeUnit.Hours, lot.TimeOfLastVisit, SimClock.CurrentTime()) < need) return "lot visited within " + need + " h";
             foreach (SimDescription m in h.SimDescriptions)
             {
-                Relationship rel = m != null ? Relationship.Get(s.SimDescription, m, false) : null;
+                Relationship rel = m != null ? Relationship.Get(sd, m, false) : null;
                 if (rel != null && rel.LTR != null && rel.LTR.Liking < 0f) return "relationship below zero with " + m.FullName;
             }
             return null;

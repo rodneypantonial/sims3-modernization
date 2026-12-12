@@ -96,6 +96,9 @@ static class FestivalCloudTest
         Eq("hold marker without sub may cloud", null, CloudedFestivalCore.Hold(true, 1, false, false, false, false, false, false, C));
 
         // Due
+        Eq("born due sub", true, CloudedFestivalCore.BornDue(true, false));
+        Eq("born due marker", true, CloudedFestivalCore.BornDue(false, true));
+        Eq("born not festival", false, CloudedFestivalCore.BornDue(false, false));
         Eq("due off", true, CloudedFestivalCore.Due(false, true, false, false, false));
         Eq("due uncached", true, CloudedFestivalCore.Due(true, false, false, false, false));
         Eq("due quiet", false, CloudedFestivalCore.Due(true, true, false, false, false));

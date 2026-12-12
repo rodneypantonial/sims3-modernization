@@ -992,10 +992,6 @@ namespace Ts3Fixes
             return DailyRunsBetween(lastChange, now, tph, 3.0) > 0;
         }
 
-        // M4: a festival lot (EA's SeasonalLotMarker on it, or the Seasons festival sub type) never re-clouds: Lot.Name and
-        // GetMetaAutonomyVenueType read the marker live, so a paged-out marker changes both (docs/370 §161)
-        public static bool FestivalRefused(int markers, bool festivalSubType) { return markers > 0 || festivalSubType; }
-
         // §54: one alarm of a paged-in object as the catch-up sees it. Key = EA's handle; LeftH = real time left now; PeriodH > 0 =
         // repeating; Allowed = its callback is on the catch-up list (others are left as EA set them at the page-in).
         public delegate List<CatchUpAlarm> CatchUpSnapshot();   // no Func<> in the game's .NET 2.0 profile
