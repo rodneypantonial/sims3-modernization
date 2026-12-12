@@ -108,6 +108,16 @@ if (existsSync(q)) {
     [reHeld, 'cloudedborn: spawngate check held FAIL lot=0x6C11001C113080A0 clouded=1 paged-in=1 world-delta=0', false],
   ];
   for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`§116 regex ${re} on "${l}" should be ${want}`);
+  // docs/370 §223 seed-keep: every exemption and the drop-list check stand before the AshPile counts as seeded, and a refused lot loses it again
+  const seedOk = (t: string) => {
+    const f = between(t, 'static string SgSeedKeep(', 'static string SgCheck('), make = f.indexOf('CreateObjectOutOfWorld("AshPile")'), set = f.indexOf('sSgKeepLot = id');
+    const first = ['sRcKeepWant.TryGetValue(id', 'RkHouseholdLot(lot, hh) || RkExemptSimOn(lot)', 'RcPreDecide(lot, ids)'].every(x => f.indexOf(x) >= 0 && f.indexOf(x) < make);
+    const back = f.indexOf('if (why != null) { try { a.Destroy(); }');
+    return first && f.indexOf('RkPlan(lot, ids, out kept') > make && back > make && back < set && t.includes('if (sCb2Pending) return "wait') && t.includes('k[2] == k[0] + k[1] && !sRcDamaged');
+  };
+  if (!seedOk(chk)) fail('seed-keep: exemptions before the AshPile, drop-list check and clean-up after it, verify-keep reads sRcDamaged');
+  for (const cut of ['RkHouseholdLot(lot, hh) || RkExemptSimOn(lot)', 'if (why != null) { try { a.Destroy(); }', ' && !sRcDamaged', 'RkPlan(lot, ids, out kept']) if (seedOk(chk.replaceAll(cut, ''))) fail('seed-keep mutant not caught: ' + cut);
+  if (!gate.includes('sSgKeepLot = 0; sSgKeepAsh = null;')) fail('SgReset must drop the keep seed (no object of an old world is held)');
   const rp = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8'));
   const sv = (Array.isArray(rp) ? rp : rp.repros ?? []).find((r: { id?: string }) => r.id === 'clouded-spawngate-sv-b');
   const musts = JSON.stringify(sv ?? {});
