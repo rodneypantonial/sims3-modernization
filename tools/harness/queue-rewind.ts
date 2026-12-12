@@ -126,14 +126,6 @@ export function reloadStepAfter(steps: any[], cut: number): string {
   const i = steps.findIndex((s, n) => n >= cut && RELOAD_STEP.test(s?.cmd ?? '') && !s.soft);
   return i < 0 ? '' : `step ${i} ${steps[i].cmd}`;
 }
-// 1208z reload failures (docs/370 §220.3a): a snapshot held while the game quits to the main menu and loads again makes EA's LoadWorld
-// fail (OnWorldLoadFailed before any born list line). '' or the first step from `cut` on that goes to the menu, loads or travels
-// (a soft picker_play loads nothing); a group member with such a step runs fresh (no group, no snapshot) instead of holding one.
-const RELOAD_STEP = /^(main_menu|load_world|load_save|picker_play|travel_\w+)$/;
-export function reloadStepAfter(steps: any[], cut: number): string {
-  const i = steps.findIndex((s, n) => n >= cut && RELOAD_STEP.test(s?.cmd ?? '') && !s.soft);
-  return i < 0 ? '' : `step ${i} ${steps[i].cmd}`;
-}
 // repro.ts --steps a:b (either end may be empty) -> [from, to) within n steps
 export function stepRange(v: string | undefined, n: number): [number, number] {
   if (v === undefined) return [0, n];
