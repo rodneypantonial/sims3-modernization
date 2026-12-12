@@ -280224,7 +280224,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -280460,7 +280465,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
       },
@@ -280557,7 +280569,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 240
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "camera to its home: FS-16 rebuilds the Sim (EA Instantiate), the career reattaches in the next frame"
       },
@@ -285377,7 +285394,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -285544,7 +285566,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 1200
+          "maxS": 1200,
+          "sameMaxS": 660
         }
       },
       {
@@ -285616,7 +285639,14 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "hollow": "no far lot re-clouded (the last answer names the refusal)"
+          "hollow": "no far lot re-clouded (the last answer names the refusal)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "hhplan-1209: far lot 1: no household, no rabbit hole, every household Sim and the camera target > 310 m away, so no must-load holds it (1208 sv-clouded-hhplan: the cemetery pick was Central Park, paged straight back in by its festival pin)"
       },
@@ -285645,7 +285675,14 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "hollow": "no far lot re-clouded (the last answer names the refusal)"
+          "hollow": "no far lot re-clouded (the last answer names the refusal)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "hhplan-1209: far lot 2: no household, no rabbit hole, every household Sim and the camera target > 310 m away, so no must-load holds it (1208 sv-clouded-hhplan: the cemetery pick was Central Park, paged straight back in by its festival pin)"
       },
@@ -285674,7 +285711,14 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "a community venue: re-cloud"
       },
@@ -285703,7 +285747,14 @@
           ],
           "everyS": 3,
           "maxS": 120,
-          "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)"
+          "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "note": "an NPC home re-clouded (docs/370 §42 D10; Play pages every NPC home in, 6b53d70d2): a second far clouded lot for the camera, not the route lot (hhplan-1209: soft, hhcam takes any quiet far clouded lot; 1208 this NPC home was paged in by an NPC GoToLot 35 s in)"
       },
