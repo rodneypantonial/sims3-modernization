@@ -21,7 +21,7 @@ import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, ste
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.ts';
-import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { classifyRefusal, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch, stageSave } from './scratch-files.ts';
 import { npcLedger } from './npc-ledger.ts';
 import { saveHashStep } from './save-hash.ts';
@@ -100,10 +100,10 @@ function sweepDeps(a: any): Partial<SweepDeps> {
         if (mm) return mm;
         if (s.waitS) await sleep(s.waitS * 1000);
         if (!s.until) continue;
-        const u = s.until, t0 = Date.now(), get = (o: any, p: string) => p ? p.split('.').reduce((x, k) => x?.[k], o) : o;
+        const u = s.until, t0 = Date.now(), base: Record<string, number> = {}, get = (o: any, p: string) => p ? p.split('.').reduce((x, k) => x?.[k], o) : o;
         for (;;) {
           const x = await ag(u.cmd, u.args ?? {});
-          if (x?.ok && u.all.every((c: any) => condMet(c, get(x.result, c.path)))) break;
+          if (x?.ok && untilAll(u.all, base, p => get(x.result, p))) break;
           if (Date.now() - t0 > (u.maxS ?? 300) * 1000) return `${s.cmd} until not met in ${u.maxS ?? 300} s`;
           await sleep((u.everyS ?? 5) * 1000);
         }
@@ -253,7 +253,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   if (s.until) {
     const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
     const base: Record<string, number> = {}; // cond.delta: atLeast counts from the first answer (sim minutes since this step, world-liveness)
-    const ok = (res: any) => res?.ok && u.all.every((c: any) => condMet(c.delta ? { ...c, atLeast: c.atLeast + (base[c.path] ??= get(res.result, c.path)) } : c, get(res.result, c.path)));
+    const ok = (res: any) => res?.ok && untilAll(u.all, base, p => get(res.result, p));
     let last: any = null, met = true;
     const seenMenu: { since?: number } = {}, seenModal: { title?: string; since?: number } = {}, seenSame: { v?: string; since?: number } = {};
     let unknownLogged = false;
