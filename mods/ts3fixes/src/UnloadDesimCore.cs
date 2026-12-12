@@ -95,6 +95,13 @@ namespace Ts3Fixes
             return r == kRefExcl ? exclName : r == kRefAgeCareer ? (ageOk ? "career" : "age") : r == kRefSeen ? (homeNear ? "homeNear" : seen ? "seen" : "near") : homeNear ? "homeNear" : "eligible";
         }
 
+        // harness "farnpc" (FarTake.cs UhPlaceNpc): FarSimT4Check "level-arm" needs a held NPC with a career, so pass 0 takes
+        // career holders only and pass 1 anyone. Harness only: who may be taken at all is UhEligible, unchanged.
+        // mutant: ["farnpc: anyone in the first pass","return pass > 0 || career;","return true;"]
+        // mutant: ["farnpc: nobody without a career","return pass > 0 || career;","return career;"]
+        public const int kPlacePasses = 2;
+        public static bool PlaceTakes(int pass, bool career) { return pass > 0 || career; }
+
         // a far hold stays only past R_far + gap of every viewer (gap: the same hysteresis as the T4 demote rule, FarSimT4Core.Eligible)
         public static bool HoldStays(int distCm, int farCm, int gapCm) { return distCm > farCm + gapCm; }
 
