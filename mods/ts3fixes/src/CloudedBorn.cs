@@ -31,6 +31,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotCount(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Seen(string line);   // docs/370 §49: lw/clouded/clouded-create-seen.txt, deduplicated (0 added, 1 had it)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LodDist();   // docs/1007: WorldManager+0xDC, whole metres, 0 = none
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
         // re-cloud (docs/370 §75, CloudedRecloud.cs): page-out begin (0 ok, -1..-8 refused, <= -9 fail, -99 fault), write
         // (0 ok, -20 cycle not ended, -99 fault), abort, lot vector object by index, imposter byte (0 save, 1 restore),

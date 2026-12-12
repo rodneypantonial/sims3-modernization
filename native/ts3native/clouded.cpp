@@ -2572,6 +2572,14 @@ static int __cdecl ClIcRcKeep(int op, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) 
 }
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
 static DWORD __cdecl ClIcPageInCost(int what) { return what == 100 ? (DWORD)g_clSbNet : g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
+// docs/1007: EA's live Lot LOD distance, WorldManager [0x11ECBC4]+0xDC (70.0 from the ctor 0xC672A4; Apex LotDetailRange writes it),
+// whole metres rounded up; 0 = no world manager or an implausible value (managed then keeps its 250 m ring)
+static int ClLodDistAt(DWORD wm) {
+    if (!wm || !Readable((const void*)(uintptr_t)(wm + 0xDC), 4)) return 0;
+    const float d = *(volatile float*)(uintptr_t)(wm + 0xDC);
+    return d > 0.f && d <= 10000.f ? (int)ceilf(d) : 0;  // NaN fails both tests
+}
+static int __cdecl ClIcLodDist() { return ClLodDistAt(ClWorld()); }
 static int __cdecl ClIcCount() { return g_clLive ? g_clSetN : -1; }
 static ClU64 __cdecl ClIcId(int i) { return i >= 0 && i < g_clSetN ? g_clSet[i].id : 0; }
 // docs/389 N1 (a), ic version 8: the row of a lot in one call (what ts3fixes' Count + Id(i) loop answered: the first row
@@ -3195,7 +3203,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
         {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow}, {"Ts3Fixes.CloudedNative::MarkExt", (const void*)ClIcMarkExt},
         {"Ts3Fixes.CloudedNative::PagedExt", (const void*)ClIcPagedExt},
-        {"Ts3Fixes.CloudedNative::Seen", (const void*)ClIcSeen},
+        {"Ts3Fixes.CloudedNative::Seen", (const void*)ClIcSeen}, {"Ts3Fixes.CloudedNative::LodDist", (const void*)ClIcLodDist},
         {"Ts3Fixes.RecSkipNative::Pick", (const void*)RkIcPick},       {"Ts3Fixes.RecSkipNative::PageIn", (const void*)RkIcPageIn},
         {"Ts3Fixes.RecSkipNative::Out", (const void*)RkIcOut},         {"Ts3Fixes.RecSkipNative::Stat", (const void*)RkIcStat},
         {"Ts3Fixes.CloudedNative::OutBegin", (const void*)ClIcOutBegin}, {"Ts3Fixes.CloudedNative::OutWrite", (const void*)ClIcOutWrite},

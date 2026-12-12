@@ -49,6 +49,18 @@ namespace Ts3Fixes
         // half-lot margin (the P1 rule, never less strict)
         static bool CldNear(Vector3 p, Lot lot) { return CldDist(p, lot) < kCldFarM; }
 
+        // docs/1007: camera-near ring from the live Lot LOD distance; no registered CloudedNative or an older ts3native keeps 250 m
+        static bool sCldNoLod;
+        static int sCldLodSeen = -1;   // the last distance logged (queue read-back: one line per change)
+        static float CldCamNearM()
+        {
+            int lod = 0;
+            if (sCbNative && !sCldNoLod) { try { lod = CloudedNative.LodDist(); } catch (Exception) { sCldNoLod = true; } }
+            float ring = CloudedCore.CameraNearM(lod);
+            if (lod != sCldLodSeen) { sCldLodSeen = lod; DiagLine("cloudedborn: camera ring lod=" + lod + " ring=" + (int)ring); }
+            return ring;
+        }
+
         static float CldDist(Vector3 p, Lot lot)
         {
             float[] xs = new float[4], zs = new float[4]; bool ok = false;
@@ -387,7 +399,7 @@ namespace Ts3Fixes
             }
             f.Houseboat = CldB(lot.IsHouseboatLot());
             f.SimsOn = CldB(lot.GetSimsCount() != 0 && RkSimsOn(lot, sims));   // docs/1003: NPCs inside a live rabbit hole do not count
-            f.CameraNear = CldB(CldNear(cam, lot));
+            f.CameraNear = CldB(CldDist(cam, lot) < CldCamNearM());   // docs/1007: ring follows EA's live Lot LOD distance
             f.SimRefers = CloudedCensusCore.SimRefers(refsKnown, refs.ContainsKey(lot.LotId));
             f.FutureWorld = CldB(future);
             f.Residential = CldB(lot.IsResidentialLot);
