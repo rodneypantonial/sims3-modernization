@@ -155,6 +155,7 @@ steam,ea,label,evidence
 0x00E597F0,0x00E59840,ves_exec frame/limit field ([Interp] Depth128),"+0x50 in ves_exec 0xE53EB0 -> 0xE53F00: all 7025 instructions at +0x50, identical with 6-8 digit operands masked, every ebp/esp operand identical unmasked; site bytes identical (docs/873 §8)"
 0x00E59841,0x00E59891,ves_exec frame/limit field ([Interp] Depth128),"+0x50 in ves_exec 0xE53EB0 -> 0xE53F00: all 7025 instructions at +0x50, identical with 6-8 digit operands masked, every ebp/esp operand identical unmasked; site bytes identical (docs/873 §8)"
 0x00E59872,0x00E598C2,ves_exec frame/limit field ([Interp] Depth128),"+0x50 in ves_exec 0xE53EB0 -> 0xE53F00: all 7025 instructions at +0x50, identical with 6-8 digit operands masked, every ebp/esp operand identical unmasked; site bytes identical (docs/873 §8)"
+0x00D82110,0x00D824D0,MonoScriptHost_Simulate end bound SS_SIM_HI (stallwatch),"function bound, not a code site: start 0xD81840 -> 0xD81C00 (exact), the 64 bytes 0xD820E0-0xD8211F / 0xD824A0-0xD824DF hold the same tail (ret 4 at +0x8AE, int3 padding, next function at +0x8C0) except rel32 and absolute operands; the bound is +0x8D0 on both builds (docs/51 §827)"
 0x004A8F70,0x004A8EC0,code (clouded),"function 0x4A8F70 -> 0x4A8EC0: all 105 instructions equal (registers, struct offsets, constants; only image addresses and branch targets masked); 2 call(s)/ref(s) from matched functions agree"
 0x004E4170,0x004E43C0,code (clouded),"unique signature; function 0x4E4170 -> 0x4E43C0: all 23 instructions equal (registers, struct offsets, constants; only image addresses and branch targets masked)"
 0x004E41F0,0x004E4480,code (clouded),"function 0x4E41F0 -> 0x4E4480: all 25 instructions equal (registers, struct offsets, constants; only image addresses and branch targets masked); 13 call(s)/ref(s) from matched functions agree"
@@ -272,3 +273,34 @@ steam,ea,label,evidence
 0x00D8A956,0x00D8AAB6,n2m call to ves_exec ([Interp] StackGuardKB),"inferred: +0x160 as its function 0xD8A8E0 -> 0xD8AA40 (table row); install checks E8 -> EA ves_exec 0xE53F00, else SKIP (docs/873 §9)"
 0x00E59414,0x00E59464,ves_exec depth-error block ([Interp] StackGuardKB),"+0x50 in ves_exec 0xE53EB0 -> 0xE53F00: all 7025 instructions at +0x50 (docs/873 §8); install checks the 36-byte block with call/push operands masked"
 0x00E5A489,0x00E5A4D9,invoke_with_state call to ves_exec ([Interp] StackGuardKB),"inferred: +0x50 as its function 0xE59FD0 -> 0xE5A020 and the next 0xE5A600 -> 0xE5A650 (table rows); install checks E8 -> EA ves_exec 0xE53F00, else SKIP (docs/873 §9)"
+0x004AFD20,0x004AFAA0,resource manager getter (houseboat visual),"docs/51 §993: exact 24-byte window unique; calls 487 vs 485, sampled caller windows 26-28/28"
+0x004DDAB0,0x004DDC10,carry raw read (carry-save),"docs/51 §993: exact window, 32/32 bytes; 30 = 30 callers, caller windows 23-26/28"
+0x0058D996,0x0058CFC6,EA pure-call handler int3 (crash logging),"docs/51 §993: handler 0x58D990 -> 0x58CFC0 same 9 bytes (push ecx; mov byte [esp+3],A5; int3); one absolute ref each, the _set_purecall_handler push 0x58DC2B -> 0x58D53B"
+0x006E4920,0x006E56E0,scene remove (houseboat visual),docs/51 §993: exact 32/32; 3 calls + 1 jmp each; attach 0xAE3CD0 +0x361 calls it in both builds
+0x006E84B0,0x006E9260,scene add (houseboat visual),docs/51 §993: masked 30/32; 62 = 62 callers
+0x006F4840,0x006F5570,model flag (houseboat visual),docs/51 §993: exact 32/32; 16 = 16 callers
+0x006F4860,0x006F5590,model key (houseboat visual),docs/51 §993: exact 28/32; 32 = 32 callers
+0x006F5B40,0x006F6840,0x2D0 model ctor (houseboat visual),docs/51 §993: exact 31/32; 26 = 26 callers; writes vtable 0xFF97F8 -> 0x1044D20 at +0x23 and +0x10E in both
+0x006FAA90,0x006FB6C0,group link (houseboat visual),"docs/51 §993: exact 32/32; 10 = 10 callers, all in attach 0xAE3CD0 / 0xAE32F0 at equal offsets"
+0x006FDE10,0x006FEA90,SceneObjMgr (houseboat visual),docs/51 §993: masked; 82 = 82 callers; attach +0x30 in both
+0x006FE3B0,0x006FF070,SceneObjMgr find (houseboat visual),docs/51 §993: masked 31/32; 52 = 52 callers; attach +0x4D in both
+0x007D6E40,0x007D6DC0,resource key add (carry-save),"docs/51 §993: exact 28/32; 3 calls + 1 jmp each, caller windows 24-28/28"
+0x007D7840,0x007D77C0,resource close (carry-save),docs/51 §993: exact 32/32; 367 = 367 calls + 1 jmp
+0x007D8290,0x007D8210,resource open (carry-save),docs/51 §993: exact 32/32; 192 = 192 callers
+0x00847503,0x00845F23,return address after the ObstacleAvoidance_B call (crash logging),docs/51 §993: masked; call at -5 targets 0x85D980 -> 0x85C630 (ref-mapped)
+0x009DC510,0x007E5090,COM pointer helper (houseboat visual),docs/51 §993: exact 32/32 (EA placed it elsewhere); 84 = 84 callers with caller windows at normal deltas; attach +0xDA calls it in both
+0x00A44230,0x00A42F90,0x220 object ctor (houseboat visual),docs/51 §993: window ambiguous (25 identical ctors); the only caller is attach +0xCE in both builds (0xAE3D9E -> 0xAE33BE); body equal except rel32 and the vtable immediate
+0x00A44320,0x00A430A0,link ctor (houseboat visual),docs/51 §993: window ambiguous (4); the only caller is attach +0x8A in both builds (0xAE3D5A -> 0xAE337A); 29/32 bytes
+0x00A443D0,0x00A43150,link set (houseboat visual),"docs/51 §993: exact 32/32; 1 caller each, attach +0x250"
+0x00AB4A06,0x00AB35D6,per-lot save write call (carry-save site),docs/51 §993: 12 site bytes equal kClCarrySite in both; containing function 0xAB49C0 -> 0xAB3590 equal byte for byte except rel32
+0x00AE3CD0,0x00AE32F0,LotRenderer_HouseboatAttachment (houseboat visual),"docs/51 §993: masked 32/32; 2 calls + 1 jmp each; all 23 call offsets in the body equal, every target the mapped one"
+0x00AEA20F,0x00AE8C3F,attach call site (houseboat visual patch),"docs/51 §993: E8 at the site in both, targets 0xAE3CD0 / 0xAE32F0"
+0x00CF3C70,0x00D0DF40,raw pointer helper (houseboat visual),docs/51 §993: exact 32/32; 79 = 79 callers; attach +0x96 in both
+0x00D80449,0x00D80809,teardown return address (yieldrefuse),docs/51 §993: masked; call at -5 targets 0xD7F210 -> 0xD7F5D0 (ref-mapped)
+0x00D804E3,0x00D808A3,teardown return address (yieldrefuse),docs/51 §993: exact; call at -5 targets 0xD7F210 -> 0xD7F5D0
+0x00D8069C,0x00D80A5C,teardown return address (yieldrefuse),docs/51 §993: masked; call at -5 targets 0xD7F210 -> 0xD7F5D0
+0x00EA1090,0x00EA10D0,mono_runtime_invoke (carry-save),"docs/51 §993: masked 29/32; 67 = 67 callers, caller windows 23-26/28"
+0x00FF97F8,0x01044D20,0x2D0 model class vtable (houseboat visual),"docs/51 §993: 41 slots, slots 2/3/6 at the code delta (0x6F72E0 -> 0x6F7FE0); 2 = 2 absolute refs, both in the model ctor at equal offsets"
+0x01068D58,0x010B3648,name string LotRenderer/HouseboatLotSceneObject,"docs/51 §993: same string bytes; 1 = 1 absolute ref, in attach"
+0x01068D7C,0x010B366C,name string LotRenderer/HouseboatAttachment,"docs/51 §993: same string bytes; 1 = 1 absolute ref, in attach"
+0x011D1860,0x0122B910,scene global (houseboat visual),"docs/51 §993: 10 = 10 absolute refs, windows 19-25/28 in the mapped scene functions; delta 0x5A0B0 as the neighbour row 0x11D72C4"
