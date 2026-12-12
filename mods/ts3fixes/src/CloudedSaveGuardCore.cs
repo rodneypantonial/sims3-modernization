@@ -114,7 +114,7 @@ namespace Ts3Fixes
         // why a lot is still out at the write; rc 0 = no page-in got as far as native in this save
         public static string Reason(bool lot, bool household, bool partial, bool deferred, int rc)
         {
-            string r = !lot ? "no Lot object" : partial ? "partial load, not tried again" : household ? "household lot" : rc == -7 ? "objects beside it"
+            string r = !lot ? "no Lot object" : partial ? "partial load" : household ? "household lot" : rc == -7 ? "objects beside it"
                 : rc == -4 || rc == -6 ? "source or page not readable" : rc == 0 ? "page-in not started" : "page-in failed";
             return r + (rc == 0 ? "" : " rc=" + rc) + (deferred ? ", only the earlier save holds it" : "");
         }

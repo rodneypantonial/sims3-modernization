@@ -33,6 +33,7 @@ namespace Ts3Fixes
     static class CloudedIc
     {
         public static int Count() { return Fixes.Rows.Count; }
+        public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
         public static int LotCount(uint lo, uint hi) { return Fixes.OnLot; }
         public static ulong Id(int i) { return Fixes.Rows[i]; }
         public static int PagedState(uint lo, uint hi) { return Fixes.Paged.Contains(((ulong)hi << 32) | lo) ? (int)CloudedCore.kFlagPaged : 0; }
@@ -191,8 +192,17 @@ namespace Ts3Fixes
             SgJudge(K(11, 3), src, null, 0); Ok(sC[9335] == p0 + 1, "in a save: not counted as a loss in play");
             // partial load: kept out, not retried, named; an empty lot and another result are none
             Reset(); Rows.Add(10); sRcLots[10] = new RcLot { Census = src }; OnLot = 2; Live = Ls(L(1, "A"), L(2, "B")); SgPageInEnd(K(10, 3), -20);
-            Ok(sSgPartial.ContainsKey(10) && sSgShort.Count == 1 && Logged("loaded only in part rc=-20") && SgOutReason(10) == "partial load, not tried again rc=-20", "partial load: " + SgOutReason(10));
+            Ok(sSgPartial.ContainsKey(10) && sSgShort.Count == 1 && Logged("loaded only in part rc=-20") && SgOutReason(10) == "partial load rc=-20", "partial load: " + SgOutReason(10));
             Ok(SgRetry(false, new List<ulong>()) == 0 && How.Count == 0 && SgOut().Count == 1, "partial load: not waited for, still out");
+            // with the native skip it is tried again; still in part = still out, named once; the whole load clears mark, entry and question
+            Ok(SgHold(10) && !SgHold(11) && SgSpawns(10, new List<GameObject> { new GameObject() }).Count == 0 && SgSpawns(11, new List<GameObject> { new GameObject() }).Count == 1, "partial load: held, no spawns on it");
+            CloudedIc.Skip = true; Ok(!SgHold(10), "partial load: the skip is there"); PageInAfter = 1000; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
+            Ok(SgRetry(false, new List<ulong>()) == 0 && How.Count >= 1 && SgOut().Count == 1, "partial load: tried, still out"); Log.Clear(); SgPageInEnd(K(10, 3), -20);
+            Ok(Log.Count == 0 && sSgShort.Count == 1 && sSgPartial.ContainsKey(10) && SgRefuse(false, "save") && sSgAsked.ContainsKey(10), "partial load again: refused, no second line");
+            PageInAfter = 1; sSgT0 = 0; Ok(SgRetry(false, new List<ulong>()) == 1, "partial load: the retry gets it in"); SgPageInEnd(K(10, 3), 0);
+            Ok(sSgPartial.Count == 0 && sSgShort.Count == 0 && sSgAsked.Count == 0 && Logged("the rest of its page is in"), "partial load: healed");
+            SgPageInEnd(K(10, 3), -99); Ok(Logged("the rest is tried again"), "partial load: the line says it"); SgPageInEnd(K(10, 3), -21); Ok(sSgPartial.Count == 0, "partial load: -21 is in"); CloudedIc.Skip = false;
+            Reset(); SgJudge(K(10, 3), src, null, 0); SgPageInEnd(K(10, 3), 0); Ok(sSgShort.Count == 1, "another page-in drops no verdict"); Reset(); OnLot = 2; SgPageInEnd(K(10, 3), -20); Ok(Logged("no second load"), "partial load: the line without the skip");
             SgShortReset(); Ok(sSgPartial.Count == 0, "partial load: world quit clears");
             SgPageInEnd(K(10, 3), 0); SgPageInEnd(K(10, 3), -21); SgPageInEnd(K(10, 3), -7); Ok(sSgPartial.Count == 0 && SgOutReason(10) == "objects beside it rc=-7", "refused is not partial");
             sSgOff = true; SgPageInEnd(K(10, 3), -99); Ok(sSgPartial.Count == 0, "guard off: no partial mark"); sSgOff = false; OnLot = 0;

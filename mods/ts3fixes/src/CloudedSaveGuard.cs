@@ -18,7 +18,15 @@ using Sims3.SimIFace;
 // mutant: ["partial load has no entry", "SgJudge(k, null, null, 0);   // an entry", "// an entry"]
 // mutant: ["guard off still blocks a partial lot", "if (sSgOff || !CloudedSaveGuardCore.Partial", "if (!CloudedSaveGuardCore.Partial"]
 // mutant: ["partial lots kept over a world quit", "sSgPartial.Clear(); ", ""]
-// mutant: ["a half loaded lot is waited for", "SgOut().FindAll(id => !sSgPartial.ContainsKey(id)).Count", "SgOut().Count"]
+// mutant: ["a half loaded lot is waited for without the native skip", "SgOut().FindAll(id => !SgHold(id)).Count", "SgOut().Count"]
+// mutant: ["a half loaded lot is never tried again", "&& CloudedIc.Reserve(15, 0, 0) != 1", ""]
+// mutant: ["every lot waits without the native skip", "return sSgPartial.ContainsKey(id) && ", "return "]
+// mutant: ["the mark outlives a whole load", "if (sSgPartial.Remove(k.Id))", "if (sSgPartial.ContainsKey(k.Id))"]
+// mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
+// mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
+// mutant: ["every retry is a new loss", "if (sSgPartial.ContainsKey(k.Id)) return;", ""]
+// mutant: ["the lot's own half counts as spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return sp;"]
+// mutant: ["no lot has spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return new List<GameObject>();"]
 // mutant: ["the reason is not kept", "sSgRc[k.Id] = rc;", ""]
 // mutant: ["the last save's reason is shown", "sSgRc.Clear(); ", ""]
 // mutant: ["town move has the short retry", "travel || sSgMove, unchecked", "travel, unchecked"]
@@ -92,7 +100,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sSgAsked = new Dictionary<ulong, int>();   // short lot -> the save that was first refused for it
         static int sSgSave;   // number of this save; the second write of a failed save keeps it
 
-        static readonly Dictionary<ulong, bool> sSgPartial = new Dictionary<ulong, bool>();   // half loaded: out until the world quits
+        static readonly Dictionary<ulong, bool> sSgPartial = new Dictionary<ulong, bool>();   // half loaded: out until a later try loads the rest, or the world quits
         static readonly Dictionary<ulong, int> sSgRc = new Dictionary<ulong, int>();   // this save: lot -> result of its last refused page-in
         static readonly Dictionary<ulong, List<string>> sSgBeside = new Dictionary<ulong, List<string>>();
         static bool sSgMove;   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
@@ -118,11 +126,16 @@ namespace Ts3Fixes
         // CbPageIn, right after native's result
         static void SgPageInEnd(CbCheck k, int rc)
         {
-            if (rc == 0 || rc == -21) return;
+            if (rc == 0 || rc == -21)
+            {   // the rest of a half loaded lot is in: this page-in gets its own verdict
+                if (sSgPartial.Remove(k.Id)) { sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id); ShortcutLog("save-guard: lot=0x" + k.Id.ToString("X16") + " the rest of its page is in rc=" + rc); }
+                return;
+            }
             sSgRc[k.Id] = rc; sSgBeside.Remove(k.Id);
             if (sSgOff || !CloudedSaveGuardCore.Partial(rc, CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)))) return;
+            if (sSgPartial.ContainsKey(k.Id)) return;   // tried again, still in part: named and counted already
             sSgPartial[k.Id] = true;
-            string l = "save-guard: ERROR lot=0x" + k.Id.ToString("X16") + " loaded only in part rc=" + rc + ": its page is kept, no second load, saves are refused until the world is loaded again";
+            string l = "save-guard: ERROR lot=0x" + k.Id.ToString("X16") + " loaded only in part rc=" + rc + ": its page is kept, " + (SgHold(k.Id) ? "no second load, saves are refused until the world is loaded again" : "the rest is tried again, saves are refused until it is in");
             ShortcutLog(l); DiagLine(l);
             SgJudge(k, null, null, 0);   // an entry, so the write names what is missing
         }
@@ -141,7 +154,14 @@ namespace Ts3Fixes
             return CloudedSaveGuardCore.Reason(LotManager.GetLot(id) != null, sCbHhBorn.ContainsKey(id), sSgPartial.ContainsKey(id), CslDeferred(id), rc);
         }
 
-        static int SgRetryLeft() { return SgOut().FindAll(id => !sSgPartial.ContainsKey(id)).Count; }
+        // a second load of a half loaded lot doubles what is in, unless native skips the objects that stand there (ClBesideSkip)
+        static bool SgHold(ulong id) { return sSgPartial.ContainsKey(id) && CloudedIc.Reserve(15, 0, 0) != 1; }
+
+        // what stands on a half loaded lot is its own page's content: no kept spawn, so the check counts it.
+        // shortcut: a spawn placed there after the half load counts too and can hide one lost object; a born row has the census ids against that
+        static List<GameObject> SgSpawns(ulong id, List<GameObject> sp) { return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp; }
+
+        static int SgRetryLeft() { return SgOut().FindAll(id => !SgHold(id)).Count; }
 
         static void SgBegin()
         {
@@ -176,7 +196,7 @@ namespace Ts3Fixes
         }
 
         // pages in every lot still out until none is left or the ceiling. The flush wait (RecloudCore.kFlushSettleUs) is waited out here,
-        // with frames (Sleep(0)): the game finishes a drop's destroys between frames. Returns the lots paged in. A half loaded lot is not waited for.
+        // with frames (Sleep(0)): the game finishes a drop's destroys between frames. Returns the lots paged in. A half loaded lot is waited for only with the native skip (SgHold).
         static int SgRetry(bool travel, List<ulong> paged)
         {
             int n0 = SgRetryLeft(), left = n0, tries = 0;

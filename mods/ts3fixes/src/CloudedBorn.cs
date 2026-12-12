@@ -1271,7 +1271,7 @@ namespace Ts3Fixes
             if (!CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot)) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine("cloudedborn: household-born lot=0x" + id.ToString("X16") + " tries=" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }
             int n = CloudedIc.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
-            List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = CbSpawns(lot);
+            List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = SgSpawns(id, CbSpawns(lot));
             int nk = CloudedCore.BesideKept(n, CloudedIc.KeptOn(id));   // §56.5: the lot's objects beside its kept ones (native count)
             if (!CloudedCore.KeepBeside(nk, e.Count, p.Count, sp.Count, tries > 0 || last))
             {
@@ -1293,7 +1293,7 @@ namespace Ts3Fixes
             List<GameObject> spKept = new List<GameObject>(), spArch = new List<GameObject>();
             foreach (GameObject g in sp) if (CbArchObj(g)) { arch.Add(g.ObjectId); spArch.Add(g); } else spKept.Add(g);
             Dictionary<ulong, bool> hidIds = null;   // lever1c 1209: the hidden ones by id (CloudedCore.HiddenLeft), read before the layer loads
-            if (hidden > 0)
+            if (hidden > 0 && !sSgPartial.ContainsKey(id))   // half loaded: its own page's objects, counted by the check
             {
                 Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>(), ruled = new Dictionary<ulong, bool>();
                 foreach (GameObject g in p) seen[g.ObjectId.Value] = true;
@@ -1617,7 +1617,7 @@ namespace Ts3Fixes
             }
             sCbAfterFlush.Done(id);
             if (CbCount() <= 0 || CbIndex(id) < 0) { SpiCancel(id); return true; }   // already whole: a queued entry is stale
-            if (!spi && sSgPartial.ContainsKey(id)) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
+            if (!spi && SgHold(id)) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
@@ -1641,7 +1641,7 @@ namespace Ts3Fixes
                 CslBefore(csl);
                 try
                 {
-                    List<GameObject> hint = spi ? null : CbSpawnHint(id);
+                    List<GameObject> hint = spi || sSgPartial.ContainsKey(id) ? null : CbSpawnHint(id);   // half loaded: what is there is no spawn (SgSpawns)
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
                     if (rc == -7) rc = CbClearEnsure(id, out lag, why == "savecomplete");   // its second native page-in binds too
                     else if (hint != null && (rc == 0 || rc == -21)) CbKeptNote(id, hint, null, k.Flags, (k.Flags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null);
