@@ -6,6 +6,16 @@
   "independentJobs": true,
   "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
+    "^ts3native 0[.]36[.][0-9]+-int1212d ": {
+      "match": [
+        "ts3native 0.36.349-int1212d loaded"
+      ],
+      "noMatch": [
+        "ts3native 0.36.348-int1212c loaded",
+        "ts3native 0.35.349-int1212d loaded",
+        " ts3native 0.36.349-int1212d loaded"
+      ]
+    },
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedA, kCloudedBornIdentity, kCloudedZ",
@@ -441,6 +451,7 @@
         "repro": "clouded-desim-return-sv"
       },
       "logRequire": {
+        "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
@@ -523,6 +534,7 @@
         "repro": "clouded-desim-return-homeskeep-sv"
       },
       "logRequire": {
+        "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
@@ -605,6 +617,7 @@
         "repro": "clouded-desim-return-ctl-sv"
       },
       "logRequire": {
+        "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
@@ -688,6 +701,7 @@
         "repro": "clouded-desim-return-far-sv"
       },
       "logRequire": {
+        "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
