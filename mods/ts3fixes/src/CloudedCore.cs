@@ -365,12 +365,12 @@ namespace Ts3Fixes
         // docs/370 §10.2 save barrier: a save-load deferred lot that did not page in would be written as loaded (empty: its objects, and
         // for an NPC home the household's furniture, lost for good). A normal save first retries the page-in synchronously (SaveRetry,
         // the save waits up to kSaveRetryMs) and is refused only if lots are still out after that (EA keeps the old file and shows its
-        // save-failed dialog); a travel save cannot be refused (the world is leaving) and goes on as before. Unknown count = refuse.
+        // save-failed dialog); a travel save cannot be refused (EA never reads its result), it only retries longer. Unknown count = refuse.
         public static bool SaveRefuse(int leftDeferred, bool travel) { return !travel && leftDeferred != 0; }
         // Rodney 12-11 "retry, then refuse": past the flush settle (RecloudCore.kFlushSettleUs, 1 s) a page-in that answered "not yet" goes in
-        public const int kSaveRetryMs = 10000;
-        // retry while a normal save has lots out (a known count) and the ceiling is not reached; travel saves are unchanged (no retry)
-        public static bool SaveRetry(int leftDeferred, bool travel, long waitedMs) { return !travel && leftDeferred > 0 && waitedMs < kSaveRetryMs; }
+        public const int kSaveRetryMs = 10000, kSaveRetryTravelMs = 30000;
+        // retry while a save has lots out (a known count) and its ceiling is not reached; travel waits longer, it has no refusal after it
+        public static bool SaveRetry(int leftDeferred, bool travel, long waitedMs) { return leftDeferred > 0 && waitedMs < (travel ? kSaveRetryTravelMs : kSaveRetryMs); }
 
         // §167 read-back of the mark (queues read it): lots kept loaded by the household rule, lots refused by the hard check
         public static string MarkHomeLine(int deferred, int held, bool hhKnown)
@@ -1547,6 +1547,8 @@ namespace Ts3Fixes
             }
             return r;
         }
+        // §220.5b: a set piece that still names the set's slot while the slot holds nothing is put back; an occupied slot is never touched
+        public static bool MovieSetReslot(string cls, uint own, ulong has) { return cls == kMovieSetPiece && own == kMovieSetSlot && has == 0; }
         public static string MovieSetPairLine(ulong lot, ulong mark, ulong kept, ulong par) { return "cloudedborn: movieset-paired lot=0x" + lot.ToString("X16") + " mark=0x" + mark.ToString("X16") + " kept=0x" + kept.ToString("X16") + " set=0x" + par.ToString("X16"); }
 
         // ---- docs/370 §41: CloudedHooks, the lot-object classifier keyed on hooks (interfaces, world-start initializers,

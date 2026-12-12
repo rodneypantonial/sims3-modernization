@@ -5,6 +5,8 @@
 //        a package that is not on disk (e.g. a published asset): the hash as published, tuning from build-fixes.ts at <c>
 //   node tools/builds.ts add <file> --kind apex --name apex.<tag>|ts3wrap.<tag> [--version v] [--commit c] [--note ...]
 //        an Apex Radiance fork build (ApexRadiance.asi or ts3wrap.exe): sha only; version from --version or the binary's "Apex Radiance X.Y.Z"
+//   node tools/builds.ts add <file> --name ts3native.ini.<set>|ts3agent.package.<set> [--kind ini|ts3agent] [--commit c] [--note ...]
+//        an ini or agent package: sha only; the name gives the kind
 //   node tools/builds.ts check <file> --expect <name>                            exit 1 when the file is not that build
 //   add of a set build (ts3native.asi/ini, ts3fixes, ts3agent .<set>) stamps a lineage: --lineage <l>, else the set's own (or its base
 //        set's) lineage, else lineageOf(set); none derivable = refused, so auto-repin and rule 7 always have data (docs/1014 #6)
@@ -34,6 +36,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 // mutant: ["backfill hides underivable sets", "else left.add(set)", ""]
 // mutant: ["set lineage not inherited", "const own = db.find(b => b.lineage &&", "const own = db.find(b => false &&"]
 // mutant: ["explicit lineage ignored", "if (explicit) return explicit;", ""]
+// mutant: ["wrong kind for the name accepted", "kind !== undefined && kind !== want", "false"]
+// mutant: ["any text is an ini", "(dbpf || !/^", "(dbpf && !/^"]
+// mutant: ["any file is an agent package", "want === 'ts3agent' && !dbpf", "false"]
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -156,6 +161,15 @@ export function lineageOf(set: string): string | undefined {
   return /^([a-z][\w.+]*?(?:-\w[\w.+]*?)*)-?\d{4}[a-z]*\d*[a-z]?$/i.exec(set)?.[1];
 }
 // add: explicit --lineage, else an entry of the same set (or of its base set, for <set>-<variant>), else lineageOf
+// an ini and an agent package carry no version or tuning: the name says the kind; '' = it fits, else why add refuses
+export const plainKind = (name: string) => name.startsWith('ts3native.ini.') ? 'ini' as const : name.startsWith('ts3agent.package.') ? 'ts3agent' as const : undefined;
+export function plainProblem(name: string, buf: Buffer, kind?: string): string {
+  const want = plainKind(name);
+  if (kind !== undefined && kind !== want) return `--kind ${kind} needs a name ${kind === 'ini' ? 'ts3native.ini' : 'ts3agent.package'}.<set>`;
+  const dbpf = buf.toString('latin1', 0, 4) === 'DBPF';
+  if (want === 'ini' && (dbpf || !/^\[EaCrashFixes\]/m.test(buf.toString('latin1')))) return 'not a ts3native.ini (no [EaCrashFixes] section)';
+  return want === 'ts3agent' && !dbpf ? 'not a package (no DBPF header)' : '';
+}
 export function lineageFor(db: { name: string; lineage?: string }[], set: string, setOf: (n: string) => string | undefined, explicit?: string): string | undefined {
   if (explicit) return explicit;
   const own = db.find(b => b.lineage && (setOf(b.name) === set || isEa(setOf(b.name)!) === isEa(set) && set.startsWith(`${setOf(b.name)}-`)));
@@ -252,6 +266,15 @@ if (process.argv[1]?.endsWith('builds.ts')) {
       assert.deepEqual(ldb.map(b => b.lineage ?? '-'), ['integration', 'integration', 'integration', '-', '-']);
       assert.deepEqual((await stampLineage(ldb, 'nope', 'x')).names, []);
     }
+    { // add of an ini or agent package: kind from the name, content checked
+      const ini = Buffer.from('; x\n[EaCrashFixes]\nA=1\n'), pkg = Buffer.from('DBPF....');
+      assert.deepEqual(['ts3native.ini.s', 'ts3agent.package.s', 'ts3native.asi.s', 'ts3fixes.package.s'].map(plainKind), ['ini', 'ts3agent', undefined, undefined]);
+      assert.equal(plainProblem('ts3native.ini.s', ini, 'ini') + plainProblem('ts3native.ini.s', ini) + plainProblem('ts3agent.package.s', pkg, 'ts3agent'), '');
+      assert.match(plainProblem('ts3native.asi.s', ini, 'ini'), /needs a name ts3native\.ini/);
+      assert.match(plainProblem('ts3native.ini.s', pkg, 'ini'), /not a ts3native\.ini/);
+      assert.match(plainProblem('ts3native.ini.s', Buffer.from('[Other]\n')), /not a ts3native\.ini/);
+      assert.match(plainProblem('ts3agent.package.s', ini), /not a package/);
+    }
     { // add derives or inherits a lineage (docs/1014 #6)
       assert.deepEqual(['rc-v034-1211c', 'rc-final-1211', 'master-1116b', 'm1212c', 'rel033', 'm1203dm1', 'eam1203sg', 'earc-v034-1211b', 'earc-fire1211', 'clouded-cost-1208z', 'clouded-integ-1205b2', 'recloud-rc1l-1205', 'clouded-rhquery-off-1205', '0311', 'lane', 'clouded-1207r1b', 'clouded-1208z-fix-1212c', 'clouded-1208l-ea169-sp-fix2', 'pkglock-ea169-1209', 'odd-ea169-x'].map(lineageOf),
         ['integration', 'integration', 'integration', 'integration', 'integration', 'integration', 'integration-ea', 'integration-ea', 'integration-ea', 'clouded-cost', 'clouded-integ', 'recloud-rc1l', 'clouded-rhquery-off', undefined, undefined, 'clouded', 'clouded-1208z-fix', 'clouded-ea169', 'pkglock-ea169', undefined]);
@@ -296,7 +319,11 @@ if (process.argv[1]?.endsWith('builds.ts')) {
         if (!/^(apex|ts3wrap)\./.test(name)) { console.error('add --kind apex: --name apex.<tag> (ApexRadiance.asi) or ts3wrap.<tag> (ts3wrap.exe)'); process.exit(2); }
         const version = opt('version') ?? apexVersion(buf);
         entry = { name, kind: 'apex', sha256: sha256(buf), ...(version && { version }), ...(commit && { commit }), created, ...(note && { note }) };
-      } else if (opt('kind') !== undefined) { console.error(`add: --kind ${opt('kind')}: only apex for a file (ts3fixes for add -)`); process.exit(2); }
+      } else if (plainKind(name) || ['ini', 'ts3agent'].includes(opt('kind')!)) {
+        const why = plainProblem(name, buf, opt('kind'));
+        if (why) { console.error(`add: ${file}: ${why}`); process.exit(2); }
+        entry = { name, kind: plainKind(name)!, sha256: sha256(buf), ...(commit && { commit }), created, ...(note && { note }) } as Build;
+      } else if (opt('kind') !== undefined) { console.error(`add: --kind ${opt('kind')}: only apex, ini or ts3agent for a file (ts3fixes for add -)`); process.exit(2); }
       else if (buf.toString('latin1', 0, 4) === 'DBPF') {
         const t = packageTuning(buf), c = commit ?? git('rev-parse', '--short=8', 'HEAD').trim();
         entry = { name, kind: 'ts3fixes', sha256: sha256(buf), tuningDigest: t.digest, srcDigest: srcDigestAt(c), commit: c, created, ...(note && { note }), tuning: t.tuning };

@@ -1,10 +1,10 @@
 {
-  "note": "NOT DRY-RUN, placeholder pins: do not arm before liveness-visible-1212-smoke.json passed. Would a player notice an emptier world? docs/handoff/liveness-release-gate-1212.md. [estimate] 25 min per job, 4 jobs 100 min, with the smoke 110 min. A job PASS only says that it measured. VERDICT per world: node tools/harness/liveness-ratio.ts --main probe-out/queue/liveness-visible-1212-*-lvv-bp-main.log --vanilla probe-out/queue/liveness-visible-1212-*-lvv-bp-van.log ; node tools/harness/liveness-ratio.ts --main probe-out/queue/liveness-visible-1212-*-lvv-sv-main.log --vanilla probe-out/queue/liveness-visible-1212-*-lvv-sv-van.log --repro world-liveness-visible-sv. FAIL or CHECK: liveness-visible-1212-more.json with --only.",
+  "note": "NOT RUN, set integration-1212d: do not arm before liveness-visible-1212-smoke.json passed. Would a player notice an emptier world? docs/handoff/liveness-release-gate-1212.md. [estimate] 25 min per job, 4 jobs 100 min, with the smoke 110 min. A job PASS only says that it measured. VERDICT per world: node tools/harness/liveness-ratio.ts --main probe-out/queue/liveness-visible-1212-*-lvv-bp-main.log --vanilla probe-out/queue/liveness-visible-1212-*-lvv-bp-van.log ; node tools/harness/liveness-ratio.ts --main probe-out/queue/liveness-visible-1212-*-lvv-sv-main.log --vanilla probe-out/queue/liveness-visible-1212-*-lvv-sv-van.log --repro world-liveness-visible-sv. FAIL or CHECK: liveness-visible-1212-more.json with --only.",
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": false,
-  "gateBranch": "feature/liveness-ratio-1212",
-  "agentPackage": "game-copy/ts3agent.package.PLACEHOLDER-1212d",
+  "gateBranch": "merge/integration-1212d",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [

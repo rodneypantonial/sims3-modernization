@@ -346,7 +346,7 @@ const MUTS: [string, string, string, string, string][] = [
   ['VEN', 'CloudedReentryCore.cs', 'ep hand: during a save', 'return live && jobFree && !saving && nowUs >= dueUs; }', 'return live && jobFree && nowUs >= dueUs; }'],
   ['VEN', 'CloudedReentryCore.cs', 'ep hand: retry gap ignored', 'return live && jobFree && !saving && nowUs >= dueUs; }', 'return live && jobFree && !saving; }'],
   ['VEN', 'CloudedReentryCore.cs', 'ep hand: due off by one', 'return live && jobFree && !saving && nowUs >= dueUs; }', 'return live && jobFree && !saving && nowUs > dueUs; }'],
-  ['VEN', 'CloudedReentryCore.cs', 'ep after: no wait on our op', 'if (busy && ours) return 3;', 'if (false) return 3;'],
+  ['VEN', 'CloudedReentryCore.cs', 'ep after: no wait on our op', 'if (busy && ours) return 3;\r\n', 'if (false) return 3;\r\n'],
   ['VEN', 'CloudedReentryCore.cs', 'ep after: lot state ignored', 'if (lotOut) return 0;', 'if (false) return 0;'],
   ['VEN', 'CloudedReentryCore.cs', 'ep after: lost answer loops', 'if (busy) return lostOnce ? 1 : 2;', 'if (busy) return 2;'],
   ['VEN', 'CloudedReentryCore.cs', 'ep after: lost answer dropped', 'if (busy) return lostOnce ? 1 : 2;', 'if (busy) return 1;'],
@@ -428,7 +428,7 @@ const MUTS: [string, string, string, string, string][] = [
 ];
 let killed = 0;
 MUTS.forEach(([area, file, name, a0, b0], i) => {
-  const text = readFileSync(join(SRC, file), 'latin1');
+  const text = readFileSync(join(SRC, file), 'latin1').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
   const eol = (t: string) => text.includes('\r\n') ? t : t.replace(/\r\n/g, '\n');   // anchors are written CRLF (Windows checkout); LF trees too
   const a = eol(a0), b = eol(b0);
   if (text.split(a).length !== 2) { fail(`mutation anchor not unique or missing: ${area} ${name}`); return; }

@@ -30,6 +30,10 @@ namespace Ts3Fixes
         public const float kHideM = 0.5f;
         public static bool Hidden(bool on, bool player, bool listed, float distSq) { return on && !player && listed && distSq < kHideM * kHideM; }
 
+        // EA counts a Sim on the lot: does one count for the rules? listed / kept = its hidden NPCs in the caller's Sim list / left inside
+        // by the armed keep set (no longer in that list); other = any other Sim on the lot. None of the three: EA's count stands.
+        public static bool SimsOn(int listed, int kept, bool other) { return other || listed + kept == 0; }
+
         // A Sim about to walk out of a kept rabbit hole on a paged-out lot: the lot pages in before the walk-out when it is seen. Unseen,
         // the Sim counts as outside from the walk-out on (Hidden false) and the scan's rules answer. Player scope never waits for the scan.
         public static bool ExitPagesIn(bool rowOut, bool player, bool seen) { return rowOut && (player || seen); }
@@ -48,3 +52,9 @@ namespace Ts3Fixes
         public static int Left(int onLot, int keptLive) { return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot; }
     }
 }
+// mutant: ["unlisted hidden","!player && listed && distSq","!player && distSq"]
+// mutant: ["hide radius not squared","kHideM * kHideM","kHideM"]
+// mutant: ["another Sim on the lot ignored","other || listed + kept == 0","listed + kept == 0"]
+// mutant: ["exit of a live lot pages in","rowOut && (player || seen)","(player || seen)"]
+// mutant: ["household exit waits","(player || seen)","(seen)"]
+// mutant: ["left can go negative","keptLive > 0 && onLot >= keptLive ?","keptLive > 0 ?"]

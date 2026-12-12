@@ -1,10 +1,10 @@
 {
-  "note": "NOT DRY-RUN, placeholder pins. Arm ONLY after a FAIL or CHECK of liveness-visible-1212.json, and only the jobs needed (--only). CHECK: the second pair of that world (van-2, main-2), once; its logs go behind the first ones in liveness-ratio.ts. FAIL: fo, hk, sw of that world show which part empties it (its log alone after --main, against the same vanilla log). [estimate] 25 min per job.",
+  "note": "NOT RUN. van-2 and main-2 are pinned to integration-1212d; hk uses the package -homeskeep; fo and sw wait in docs/handoff/liveness-visible-1212-parts.queue-draft.json until their variants are built. Arm ONLY after a FAIL or CHECK of liveness-visible-1212.json, and only the jobs needed (--only). CHECK: the second pair of that world (van-2, main-2), once; its logs go behind the first ones in liveness-ratio.ts. FAIL: fo, hk, sw of that world show which part empties it (its log alone after --main, against the same vanilla log). [estimate] 25 min per job.",
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": false,
-  "gateBranch": "feature/liveness-ratio-1212",
-  "agentPackage": "game-copy/ts3agent.package.PLACEHOLDER-1212d",
+  "gateBranch": "merge/integration-1212d",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -279,151 +279,6 @@
       ]
     },
     {
-      "id": "lvv-bp-fo",
-      "note": "as main, far-Sim off: what far-Sim brings",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-faroff",
-      "releaseDefaults": true,
-      "save": "menu",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "noiseCheck": false,
-      "scriptErrorsMax": 0,
-      "timeoutMin": 60,
-      "run": {
-        "repro": "world-liveness-visible-bp"
-      },
-      "ini": {
-        "Clouded.Born": 1,
-        "Clouded.Verbose": 0,
-        "Clouded.ReserveIds": 1,
-        "Clouded.KeepScriptState": 1,
-        "Clouded.SlicedPageIn": 1,
-        "Far.Surface": 0,
-        "UserDiag.LinesPerPrefix": 8000
-      },
-      "logRequire": {
-        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-        "clouded: born mark-written lots=[1-9]": 1,
-        "clouded: born list .* lots=[1-9]": 1
-      },
-      "logForbid": {
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0,
-        "sliced-pagein: fault": 0,
-        "^ts3fixes: festival-state: REFUSED": 0,
-        "^ts3fixes: cloudedborn: festival-in lot=0x[0-9A-F]{16} MISS": 0,
-        "[/]Users[/][^<]": 0,
-        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "cloudedborn: household-held-born lot=": 0,
-        "^ts3fixes: liveness .* player [1-9]": 0,
-        "^ts3fixes: liveness .* errors [1-9]": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHomesKeepOccupied(, |$)": 0,
-        "^ts3fixes: liveness hour: ": 0
-      },
-      "clearUserDirs": [
-        "ts3native/lw/clouded/skip"
-      ]
-    },
-    {
-      "id": "lvv-bp-hk",
-      "note": "as main, homes kept (kCloudedHomesKeepOccupied on): the fallback",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-homeskept",
-      "releaseDefaults": true,
-      "save": "menu",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "noiseCheck": false,
-      "scriptErrorsMax": 0,
-      "timeoutMin": 60,
-      "run": {
-        "repro": "world-liveness-visible-bp"
-      },
-      "ini": {
-        "Clouded.Born": 1,
-        "Clouded.Verbose": 0,
-        "Clouded.ReserveIds": 1,
-        "Clouded.KeepScriptState": 1,
-        "Clouded.SlicedPageIn": 1,
-        "Far.Surface": 1,
-        "UserDiag.LinesPerPrefix": 8000
-      },
-      "logRequire": {
-        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-        "clouded: born mark-written lots=[1-9]": 1,
-        "clouded: born list .* lots=[1-9]": 1,
-        "^ts3fixes: liveness hour: ": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHomesKeepOccupied(, |$)": 1
-      },
-      "logForbid": {
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0,
-        "sliced-pagein: fault": 0,
-        "^ts3fixes: festival-state: REFUSED": 0,
-        "^ts3fixes: cloudedborn: festival-in lot=0x[0-9A-F]{16} MISS": 0,
-        "[/]Users[/][^<]": 0,
-        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "cloudedborn: household-held-born lot=": 0,
-        "^ts3fixes: liveness .* player [1-9]": 0,
-        "^ts3fixes: liveness .* errors [1-9]": 0
-      },
-      "clearUserDirs": [
-        "ts3native/lw/clouded/skip"
-      ]
-    },
-    {
-      "id": "lvv-bp-sw",
-      "note": "clouding and far-Sim off, our other switches on",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-others",
-      "releaseDefaults": true,
-      "save": "menu",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "noiseCheck": false,
-      "scriptErrorsMax": 0,
-      "timeoutMin": 60,
-      "run": {
-        "repro": "world-liveness-visible-bp"
-      },
-      "ini": {
-        "Clouded.Born": 0,
-        "Far.Surface": 0,
-        "UserDiag.LinesPerPrefix": 8000
-      },
-      "logRequire": {
-        "^ts3fixes: settings on: ": 1
-      },
-      "logForbid": {
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0,
-        "sliced-pagein: fault": 0,
-        "^ts3fixes: festival-state: REFUSED": 0,
-        "^ts3fixes: cloudedborn: festival-in lot=0x[0-9A-F]{16} MISS": 0,
-        "[/]Users[/][^<]": 0,
-        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "cloudedborn: household-held-born lot=": 0,
-        "^ts3fixes: liveness .* player [1-9]": 0,
-        "^ts3fixes: liveness .* errors [1-9]": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 0,
-        "clouded: born list .* lots=[1-9]": 0,
-        "^ts3fixes: liveness hour: ": 0
-      },
-      "clearUserDirs": [
-        "ts3native/lw/clouded/skip"
-      ]
-    },
-    {
       "id": "lvv-sv-van-2",
       "note": "vanilla: without ts3native and ts3fixes",
       "asi": "none",
@@ -495,11 +350,11 @@
       ]
     },
     {
-      "id": "lvv-sv-fo",
-      "note": "as main, far-Sim off: what far-Sim brings",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-faroff",
+      "id": "lvv-bp-hk",
+      "note": "homes kept (kCloudedHomesKeepOccupied on), the fallback; package -homeskeep: unlike main kCloudedRecloudHomes is off and kCloudedSaveRefuseShort is on (no save in this job)",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d-homeskeep",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -509,7 +364,7 @@
       "scriptErrorsMax": 0,
       "timeoutMin": 60,
       "run": {
-        "repro": "world-liveness-visible-sv"
+        "repro": "world-liveness-visible-bp"
       },
       "ini": {
         "Clouded.Born": 1,
@@ -517,13 +372,15 @@
         "Clouded.ReserveIds": 1,
         "Clouded.KeepScriptState": 1,
         "Clouded.SlicedPageIn": 1,
-        "Far.Surface": 0,
+        "Far.Surface": 1,
         "UserDiag.LinesPerPrefix": 8000
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
-        "clouded: born list .* lots=[1-9]": 1
+        "clouded: born list .* lots=[1-9]": 1,
+        "^ts3fixes: liveness hour: ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHomesKeepOccupied(, |$)": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -536,9 +393,7 @@
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
         "cloudedborn: household-held-born lot=": 0,
         "^ts3fixes: liveness .* player [1-9]": 0,
-        "^ts3fixes: liveness .* errors [1-9]": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHomesKeepOccupied(, |$)": 0,
-        "^ts3fixes: liveness hour: ": 0
+        "^ts3fixes: liveness .* errors [1-9]": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -546,10 +401,10 @@
     },
     {
       "id": "lvv-sv-hk",
-      "note": "as main, homes kept (kCloudedHomesKeepOccupied on): the fallback",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-homeskept",
+      "note": "homes kept (kCloudedHomesKeepOccupied on), the fallback; package -homeskeep: unlike main kCloudedRecloudHomes is off and kCloudedSaveRefuseShort is on (no save in this job)",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d-homeskeep",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -589,51 +444,6 @@
         "cloudedborn: household-held-born lot=": 0,
         "^ts3fixes: liveness .* player [1-9]": 0,
         "^ts3fixes: liveness .* errors [1-9]": 0
-      },
-      "clearUserDirs": [
-        "ts3native/lw/clouded/skip"
-      ]
-    },
-    {
-      "id": "lvv-sv-sw",
-      "note": "clouding and far-Sim off, our other switches on",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-others",
-      "releaseDefaults": true,
-      "save": "menu",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "noiseCheck": false,
-      "scriptErrorsMax": 0,
-      "timeoutMin": 60,
-      "run": {
-        "repro": "world-liveness-visible-sv"
-      },
-      "ini": {
-        "Clouded.Born": 0,
-        "Far.Surface": 0,
-        "UserDiag.LinesPerPrefix": 8000
-      },
-      "logRequire": {
-        "^ts3fixes: settings on: ": 1
-      },
-      "logForbid": {
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0,
-        "sliced-pagein: fault": 0,
-        "^ts3fixes: festival-state: REFUSED": 0,
-        "^ts3fixes: cloudedborn: festival-in lot=0x[0-9A-F]{16} MISS": 0,
-        "[/]Users[/][^<]": 0,
-        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "cloudedborn: household-held-born lot=": 0,
-        "^ts3fixes: liveness .* player [1-9]": 0,
-        "^ts3fixes: liveness .* errors [1-9]": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 0,
-        "clouded: born list .* lots=[1-9]": 0,
-        "^ts3fixes: liveness hour: ": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

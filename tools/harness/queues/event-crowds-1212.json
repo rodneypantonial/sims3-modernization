@@ -1,11 +1,20 @@
 {
-  "note": "Does a fall festival fill up with clouding and far-Sim on as it does without our mod? NOT RUN, placeholder pins (1212d). docs/handoff/festival-repro-1212.md. [estimate] smoke 8 min, then 20 min per arm. ORDER: 1) --only ev-smoke; 2) put open= of its festival: line into tools/harness/repros.json, repro event-festival-fall-sv, live_tour place festival, \"from\" (the only place); 3) --only ev-van,ev-on. A job PASS only says that it measured. VERDICT: node tools/harness/liveness-ratio.ts --main probe-out/queue/event-crowds-1212-*-ev-on.log --vanilla probe-out/queue/event-crowds-1212-*-ev-van.log --repro event-festival-fall-sv. HOLLOW: no festival up, or opening hour not sampled in both arms.",
+  "note": "Does a fall festival fill up with clouding and far-Sim on as it does without our mod? NOT RUN, set integration-1212d. docs/handoff/festival-repro-1212.md. [estimate] smoke 8 min, then 20 min per arm. ORDER: 1) --only ev-smoke; 2) put open= of its festival: line into tools/harness/repros.json, repro event-festival-fall-sv, live_tour place festival, \"from\" (the only place); 3) --only ev-van,ev-on. A job PASS only says that it measured. VERDICT: node tools/harness/liveness-ratio.ts --main probe-out/queue/event-crowds-1212-*-ev-on.log --vanilla probe-out/queue/event-crowds-1212-*-ev-van.log --repro event-festival-fall-sv. HOLLOW: no festival up, or opening hour not sampled in both arms.",
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": true,
-  "gateBranch": "feature/festival-repro-1212",
-  "agentPackage": "game-copy/ts3agent.package.PLACEHOLDER-1212d",
+  "gateBranch": "merge/integration-1212d",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
+    "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kEventCrowd",
+        "ts3fixes: settings on: kEventAwardKeep, kEventCrowd, kEventCrowdRing"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kEventAwardKeep, kEventCrowdRing"
+      ]
+    },
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedA, kCloudedBorn, kCloudedZ",
@@ -289,6 +298,7 @@
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
         "^ts3fixes: liveness hour: ": 1,

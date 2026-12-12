@@ -76,6 +76,7 @@ static void ClSlBodyLot() {  // on the fiber: EA's lot load through the lot's sl
 static DWORD ClSlServeEa(int kind, const DWORD* a) {  // on the main fiber: the real call
     typedef DWORD(__fastcall * Fn2)(DWORD, DWORD, DWORD, DWORD);
     DWORD r = 0;
+    int skipped = 0;
     switch (kind) {
     case CL_SL_BEGIN: return ClCtxBeginRun((void*)(uintptr_t)a[0], a[1], a[2]);
     case CL_SL_END:
@@ -84,10 +85,11 @@ static DWORD ClSlServeEa(int kind, const DWORD* a) {  // on the main fiber: the 
             Log("sliced-pagein: lot vtable copy not installed lot=0x%016I64X (tail +0x30 on the fiber)", g_clSlL.id);
         return r;
     case CL_SL_CREATE:
+        skipped = g_clBesideN;
         r = ClCreateBody(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11]);
         if (r) ClSlHide(a[3], a[4]);
         ClSlStressCollect();  // [Clouded] SlicedGcStress: a collection with the fiber dormant (its stack and spilled registers pushed)
-        if (!r) {  // EA's missing-object Send 0x7E44AD3 then runs on the fiber (docs/384 §15.1: native handler 0x835300): counted
+        if (!r && g_clBesideN == skipped) {  // EA's missing-object Send 0x7E44AD3 then runs on the fiber (docs/384 §15.1: native handler 0x835300): counted
             InterlockedIncrement(&ts3native_counters.spCreateFailFiber);
             if (ClSlLogOk(CL_SLL_CREATEFAIL)) ClCreateFailLog("sliced-pagein: create-fail-msg-on-fiber", g_clSlL.id, a[0], a[3], a[4], a[10]);
         }
@@ -333,7 +335,7 @@ static int ClPageInSyncImpl(ClU64 id) {
 // the fiber gets the fiber whole from ClSlGcPush and the sim thread's registers and main stack from MtPushOtherRoots, which
 // no longer reads [fiber ESP, main base) as one range (MtEspOnStack)
 static void ClSlApply(const wchar_t* ini) {
-    const bool create = g_clKeepOn || g_rkOn || PatchCalls("clouded: sliced page-in create (0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+    const bool create = g_clKeepOn || g_rkOn || g_clBesideOn || PatchCalls("clouded: sliced page-in create (0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
     const bool sites = create && PatchCalls("clouded: sliced page-in progress 0xC5FB60 at 0xC7112C, destroy 0x939420 at 0xC7122A (pass-through off the fiber)", kClSlSites, 2);
     g_clSlOn = create && sites;
     g_clTwinHook = g_clSlOn;

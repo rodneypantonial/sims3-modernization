@@ -51,7 +51,7 @@ for (const a of Object.keys(AREAS)) if ((!process.argv.includes('--area') || pro
 // ---- source shape: each shell asks its core, with the household / selected / unknown-scope facts it had ----
 type Shape = [string, string, string, [string, string]];   // name, file, text that must be present, source mutation it must catch
 const SHAPES: Shape[] = [
-  ['shadow: FsExcl asks the core', 'FarSimShadow.cs', 'return FarSimShadowCore.Excl(delegate(int f)', ['return FarSimShadowCore.Excl(delegate(int f)', 'return FM.XNone; FarSimShadowCore.Excl(delegate(int f)']],
+  ['shadow: FsExcl asks the core', 'FarSimShadow.cs', 'int x = FarSimShadowCore.Excl(delegate(int f)', ['int x = FarSimShadowCore.Excl(delegate(int f)', 'int x = FM.XNone; FarSimShadowCore.Excl(delegate(int f)']],
   ['shadow: household fact', 'FarSimShadow.cs', 'case FarSimShadowCore.FInActive: return d.Household == act;', ['return d.Household == act;', 'return false;']],
   ['shadow: selected fact', 'FarSimShadow.cs', 'case FarSimShadowCore.FSelected: return s == PlumbBob.SelectedActor || s.IsSelectable;', ['return s == PlumbBob.SelectedActor || s.IsSelectable;', 'return s.IsSelectable;']],
   ['shadow: unknown scope from IsPlayerSim', 'FarSimShadow.cs', 'case FarSimShadowCore.FPlayer: return IsPlayerSim(s);', ['case FarSimShadowCore.FPlayer: return IsPlayerSim(s);', 'case FarSimShadowCore.FPlayer: return false;']],

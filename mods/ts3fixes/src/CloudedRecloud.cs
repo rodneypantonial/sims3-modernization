@@ -1966,6 +1966,7 @@ namespace Ts3Fixes
                 r.Census = RecloudCore.WithoutIds(r.Census, sail);
                 if (r.Refs != null) foreach (string rk in new List<string>(r.Refs.Keys)) if (sail.ContainsKey(Convert.ToUInt64(rk.Substring(0, 16), 16))) r.Refs.Remove(rk);
             }
+            SgJudge(k, r.Census, null, 0);   // save guard: before anything else changes the lot
             int[] c = PatchCounters();
             string why = null;
             int keptOk = 0;

@@ -1,10 +1,10 @@
 {
-  "note": "NOT DRY-RUN, placeholder pin. Smoke before liveness-visible-1212.json: one street hour and one venue hour.",
+  "note": "NOT RUN. Smoke before liveness-visible-1212.json: one street hour and one venue hour.",
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": false,
-  "gateBranch": "feature/liveness-ratio-1212",
-  "agentPackage": "game-copy/ts3agent.package.PLACEHOLDER-1212d",
+  "gateBranch": "merge/integration-1212d",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "jobs": [
     {
       "id": "lvv-smoke-bp-van",

@@ -28,16 +28,27 @@ import { liveTour } from './live-tour.ts';
 import { festivalRead } from './festival-read.ts';
 import { saveHashStep } from './save-hash.ts';
 import { carryDiffStep } from './carry-diff.ts';
+import { lotCensusStep, saveLotStep, type LotStore } from './lot-check.ts';
+import { pageFilesBack, pageFilesStep, type PageMark } from './page-files.ts';
 const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
+const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
+const pageMark: PageMark = {}, startedAt = Date.now(); // page_files (page-files.ts)
+const lotCounts: LotStore = new Map(); // lot_census / save_lot labels (lot-check.ts)
 const LIB = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[];
 const [cmd, id] = process.argv.slice(2);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().slice(11, 19);
+let logStart = 0; try { logStart = statSync(join(BIN, 'ts3native.log')).size; } catch { /* no log yet */ }
+// "log_match" {match} runs here: the regex over this run's whole ts3native.log text, so a back reference can tie two lines to one Sim and
+// lot (a world-wide counter cannot). Answers "log_match: <last matched line>" or "log_match: none"; also as an until command.
+// mutant: ["log_match reads lines from before the run", "logTail(1 << 24, logStart)", "logTail(1 << 24, 0)"]
+const logMatch = (match: string) => ({ ok: true, result: `log_match: ${logTail(1 << 24, logStart).replace(/\r/g, '').match(new RegExp(match, 'm'))?.[0].split('\n').at(-1) ?? 'none'}` });
 const ag = async (c: string, args?: object): Promise<any> => {
+  if (c === 'log_match') return logMatch((args as { match: string }).match);
   const q = new URLSearchParams({ cmd: c, timeout: '8000' });
   if (args) q.set('args', JSON.stringify(args));
   try { return await (await fetch(`http://127.0.0.1:47891/agent?${q}`, { signal: AbortSignal.timeout(20000) })).json(); } catch (e) { return { ok: false, error: String(e) }; }
@@ -114,6 +125,8 @@ function sweepDeps(a: any): Partial<SweepDeps> {
     } : undefined };
 }
 
+pageFilesBack(USER, console.log); // page folders a killed run left away, before the game loads
+process.on('exit', () => { pageFilesBack(USER, console.log); });
 console.log(`${stamp()} ${r.id}: ${r.bug}\n  fix under test: ${r.fix}`);
 if (!process.argv.includes('--no-load'))
   execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'cycle.ts'), '--save', `${r.save}.sims3`], { windowsHide: true, stdio: 'inherit' });
@@ -215,6 +228,10 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
     : s.cmd === 'save_hash' || s.cmd === 'save_check' // test-only, read-only (save-hash.ts)
     ? saveHashStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), s.cmd, args, saveHashes)
+    : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
+    : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)
+    : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
+    ? args?.op === 'away' && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);

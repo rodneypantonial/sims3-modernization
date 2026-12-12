@@ -1,7 +1,7 @@
 # Handoff: feature/far-sim-1212d (2026-12-12, far-Sim first fix: the `-on` set can be switched on by a package)
 
 Base: dev `merge/integration-1212d` @a51a05941 (code tip f06dbe4df). Worktree `.claude/worktrees/far-sim-1212d` (kept).
-Markers: [code] = read in the source at the place given; [built] = checked on a compiled package; [inferred] = docs/51 §847.
+Markers: [code] = read in the source at the place given; [built] = checked on a compiled package; [inferred] = docs/51 §848.
 Nothing was run in the game. Nothing is registered in builds.json. No counter slot was used or reserved.
 
 ## Done
@@ -57,7 +57,7 @@ All 34 names are in the agent's `patches` list (PatchHandlers.cs) [code, checked
   also removed and homeless Sims; only the loop over parked T3 Sims is inside `if (FrOn())` (Liveness.cs, EventCrowd.cs).
   The fix is still right: without the ring the T3 Sims are never picked and the per-frame go-live budget is not applied.
 - [code] With `farsimnraas` on, household add / remove, job join / leave and age-up wake a far Sim before EA's code runs
-  (FarSimNraas.cs FsnTouch), also without NRaas: the safe direction, but never run in a game (docs/51 I-847-4).
+  (FarSimNraas.cs FsnTouch), also without NRaas: the safe direction, but never run in a game (docs/51 I-848-4).
 - [code] Other far switches with no case, off in every package, none on the `-on` list: farsimshadow, farsimplace,
   farsimvisit, farsimvisitlive, farsimprebuild, farsimloadbatch, farsimvenue, farsimwork, farsimdrift, farsimtrace,
   farsimrecord, farsimreplay.
@@ -81,7 +81,7 @@ All 34 names are in the agent's `patches` list (PatchHandlers.cs) [code, checked
    `node tools/selftest/faron/run.ts --package <built package>`. The ini of the far-on job needs the three keys of far-on.json.
 2. Queue writer: paste `node tools/selftest/faron/run.ts --pins` into the far-on job (`docs/handoff/far-smoke-1212.queue-draft.json`
    is still a draft with placeholder pins); the repro must call `cloudedborn farstate` after the far driver started.
-3. First far-on game job reads docs/51 §847 (ring counters 5303, 5304, 5309 = 0).
+3. First far-on game job reads docs/51 §848 (ring counters 5303, 5304, 5309 = 0).
 
 ## Decisions for Rodney
 - `farsimnraas` is now on with `farfirst` (coordinator's instruction, finding F1). docs/handoff/far-sim-on-1212d.md listed the

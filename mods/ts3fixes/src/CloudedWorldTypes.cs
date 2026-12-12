@@ -187,10 +187,11 @@ namespace Ts3Fixes
         }
 
         // CbFinish: the check's state without EA's pass changes (count, class census, levels; their ids out of the pairing)
-        static void CwtPassAdjust(ulong id, CbLotState st)
+        // keep: the save guard looks before CbFinish does, the delta stays for CbFinish
+        static void CwtPassAdjust(ulong id, CbLotState st, bool keep = false)
         {
             CwtDelta dl;
-            if (sCwtPassDeltas.TryGetValue(id, out dl)) sCwtPassDeltas.Remove(id);   // once: a later re-cloud and page-in is judged as it is
+            if (sCwtPassDeltas.TryGetValue(id, out dl) && !keep) sCwtPassDeltas.Remove(id);   // once: a later re-cloud and page-in is judged as it is
             int nNew = 0;
             for (int i = st.Ids.Count - 1; i >= 0; i--)
             {

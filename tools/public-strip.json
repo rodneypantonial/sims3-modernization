@@ -160,7 +160,7 @@
       ]
     },
     {
-      "file": "tools/harness/queues/clouded-integ-1205d2.json",
+      "file": "tools/harness/queues/archive/clouded-integ-1205d2.json",
       "replace": [
         [
           ",\r?\n *\"recordGif\": {[^}]*}",
@@ -178,7 +178,7 @@
       ]
     },
     {
-      "file": "tools/harness/queues/clouded-integ-1205d3.json",
+      "file": "tools/harness/queues/archive/clouded-integ-1205d3.json",
       "replace": [
         [
           ",\r?\n *\"recordGif\": {[^}]*}",
@@ -187,7 +187,7 @@
       ]
     },
     {
-      "file": "tools/harness/queues/pagein-extra-fx-rerun1-1206.json",
+      "file": "tools/harness/queues/archive/pagein-extra-fx-rerun1-1206.json",
       "replace": [
         [
           ",\r?\n *\"recordGif\": {[^}]*}",

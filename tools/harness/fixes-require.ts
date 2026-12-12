@@ -166,12 +166,12 @@ export async function mustMatchRetry<R extends { ok?: boolean; result?: unknown 
 // repros.json regex lint (2026-11-24 bp-dmx2s-venueclock-1 FAILed twice on an unescaped mustMatch /"adopted":[{/): every
 // mustMatch (any depth, loop steps too) must compile; an entry's optional regexCases { "<mustMatch>": { match, noMatch } }
 // (real answer lines, as queue regexCases) must name one of its mustMatch regexes and hold. A cleanup mustMatch does not
-// count: no runner checks cleanup answers (2026-12-04: six FO-7/FO-8 repros carried cases no step required, so they could
+// count (an until's `matches` and the args.match of log_match / native_log do): no runner checks cleanup answers (2026-12-04: six FO-7/FO-8 repros carried cases no step required, so they could
 // PASS without proof)
 export function reproRegexErrors(entries: any[]): string[] {
   const errs: string[] = [];
   for (const e of entries) {
-    const res = new Set<string>();
+    const res = new Set<string>(), multi = new Set<string>();
     const walk = (o: any, live = true): void => {
       if (Array.isArray(o)) return o.forEach(x => walk(x, live));
       if (!o || typeof o !== 'object') return;
@@ -181,13 +181,18 @@ export function reproRegexErrors(entries: any[]): string[] {
       if (typeof o.matches === 'string') {  // an until condition's regex (repro-loop condMet), same lint and regexCases
         try { new RegExp(o.matches); if (live) res.add(o.matches); } catch (x) { errs.push(`${e.id}: until matches: ${(x as Error).message}`); }
       }
+      // args.match of log_match (repro.ts logMatch, flag m) and native_log (until.progress): the harness runs these regexes itself
+      if ((o.cmd === 'log_match' || o.cmd === 'native_log') && typeof o.args?.match === 'string') {
+        const re = o.args.match, f = o.cmd === 'log_match' ? 'm' : '';
+        try { new RegExp(re, f); if (live) { res.add(re); if (f) multi.add(re); } } catch (x) { errs.push(`${e.id}: ${o.cmd} match: ${(x as Error).message}`); }
+      }
       for (const [k, v] of Object.entries(o)) if (k !== 'regexCases') walk(v, live && k !== 'cleanup');
     };
     walk(e);
     for (const [re, c] of Object.entries<any>(e.regexCases ?? {})) {
       if (!res.has(re)) { errs.push(`${e.id}: regexCases /${re}/ is no mustMatch of this entry's steps`); continue; }
       if (!c?.match?.length || !c?.noMatch?.length) { errs.push(`${e.id}: regexCases /${re}/ needs match and noMatch lists of >= 1 line`); continue; }
-      const r = new RegExp(re);
+      const r = new RegExp(re, multi.has(re) ? 'm' : '');
       for (const l of c.match) if (!r.test(l)) errs.push(`${e.id}: regexCases /${re}/ does not match: ${l}`);
       for (const l of c.noMatch) if (r.test(l)) errs.push(`${e.id}: regexCases /${re}/ matches a noMatch line: ${l}`);
     }
@@ -222,6 +227,12 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const ab = { a: { match: ['a'], noMatch: ['b'] } };
   assert.match(reproRegexErrors([{ id: 'x', regexCases: ab, steps: [], cleanup: [{ cmd: 'c', mustMatch: 'a' }] }])[0] ?? '', /is no mustMatch/, 'a cleanup mustMatch is never checked');
   assert.deepEqual(reproRegexErrors([{ id: 'x', regexCases: ab, steps: [], loop: { steps: [{ cmd: 'c', mustMatch: 'a' }] } }]), [], 'a loop step mustMatch counts');
+  // log_match / native_log args.match count; log_match cases hold with the m flag, as logMatch runs it; another command's args.match does not count
+  const lm = { '^a$[^]*^b$': { match: ['x\na\nb'], noMatch: ['a b'] } };
+  assert.deepEqual(reproRegexErrors([{ id: 'x', regexCases: lm, steps: [{ cmd: 'log_match', args: { match: '^a$[^]*^b$' } }] }]), []);
+  assert.deepEqual(reproRegexErrors([{ id: 'x', regexCases: ab, steps: [{ cmd: 'c', until: { progress: { cmd: 'native_log', args: { match: 'a' } } } }] }]), []);
+  assert.match(reproRegexErrors([{ id: 'x', regexCases: ab, steps: [{ cmd: 'c', args: { match: 'a' } }] }])[0] ?? '', /is no mustMatch/);
+  assert.match(reproRegexErrors([{ id: 'x', steps: [{ cmd: 'native_log', args: { match: '(' } }] }])[0] ?? '', /^x: native_log match: /);
   // queue regexCases: job rules of every kind count; a queue-level case needs a job that checks it; a job's own case its own rule
   assert.deepEqual(queueRegexGaps('q', { regexCases: { a: ab.a, f: ab.a }, jobs: [{ id: 'j', logForbid: { f: 0 } }, { id: 'k', extraAsi: { logRequire: { a: 1 } } }] }), []);
   assert.deepEqual(queueRegexGaps('q', [{ id: 'j', scriptErrorsReport: ['s'], scriptErrorsReportBefore: '1', regexCases: { s: ab.a } }]), []);
@@ -351,3 +362,12 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   }
   console.log('fixes-require selftest: PASS');
 })();
+// mutant: ["total counted as change","{ [r.name]: e - b }","{ [r.name]: e }"]
+// mutant: ["missing counter passes","if (typeof v !== 'number') { fails.push(`${name} missing`); continue; }","if (typeof v !== 'number') continue;"]
+// mutant: ["no start reading passes","if (!start) { fails.push(`${rule}: UNKNOWN, no start reading of the counters (use ${r.name}:abs for a total)`); continue; }","if (!start) continue;"]
+// mutant: ["N/A answer passes","const na = s.cmd === 'reflect_call' && !s.naOk","const na = false && !s.naOk"]
+// mutant: ["cleanup regex counts as checked","walk(v, live && k !== 'cleanup')","walk(v, live)"]
+// mutant: ["stale regexCases pass","if (!res.has(re)) { errs.push(`${e.id}: regexCases /${re}/ is no mustMatch of this entry's steps`); continue; }",""]
+// mutant: ["log_match regex not counted","(o.cmd === 'log_match' || o.cmd === 'native_log') && typeof","false && typeof"]
+// mutant: ["args.match of any command counts","(o.cmd === 'log_match' || o.cmd === 'native_log') && typeof","typeof"]
+// mutant: ["log_match cases without the m flag","multi.has(re) ? 'm' : ''","''"]

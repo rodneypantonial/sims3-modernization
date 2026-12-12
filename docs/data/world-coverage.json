@@ -4,18 +4,9 @@
   "docs/data/clouded-holders-store-1205.csv"
  ],
  "queues": [
-  "clouded-sweep-1205",
-  "clouded-sweep-a-1208z",
   "clouded-sweep-a-1208zf",
   "clouded-sweep-allworlds-1208x3",
-  "clouded-sweep-b-1208z",
-  "clouded-sweep-sv-1208-ea",
-  "clouded-worlds-sweeps-1208u",
-  "clouded-worlds-sweeps-1208v",
-  "clouded-worlds-sweeps-1208w",
-  "clouded-worlds-sweeps-1208x",
-  "clouded-worlds-sweeps-ipaool-1208u",
-  "clouded-worlds-sweeps-ipaool-1208v"
+  "clouded-sweep-b-1208z"
  ],
  "worlds": [
   "aurora skies",
@@ -32,50 +23,33 @@
  ],
  "swept": {
   "appaloosaplains": [
-   "clouded-sweep-a-1208z",
    "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3",
-   "clouded-worlds-sweeps-ipaool-1208u",
-   "clouded-worlds-sweeps-ipaool-1208v"
+   "clouded-sweep-allworlds-1208x3"
   ],
   "bridgeport": [
-   "clouded-sweep-1205",
-   "clouded-sweep-a-1208z",
    "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3",
-   "clouded-worlds-sweeps-1208u",
-   "clouded-worlds-sweeps-1208v",
-   "clouded-worlds-sweeps-1208w",
-   "clouded-worlds-sweeps-1208x"
+   "clouded-sweep-allworlds-1208x3"
   ],
   "china": [
-   "clouded-sweep-a-1208z",
    "clouded-sweep-a-1208zf",
    "clouded-sweep-allworlds-1208x3"
   ],
   "dragon valley": [
-   "clouded-sweep-a-1208z",
    "clouded-sweep-a-1208zf"
   ],
   "france": [
    "clouded-sweep-allworlds-1208x3"
   ],
   "islaparadiso": [
-   "clouded-sweep-a-1208z",
    "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3",
-   "clouded-worlds-sweeps-ipaool-1208u",
-   "clouded-worlds-sweeps-ipaool-1208v"
+   "clouded-sweep-allworlds-1208x3"
   ],
   "moonlight falls": [
-   "clouded-sweep-a-1208z",
    "clouded-sweep-a-1208zf"
   ],
   "oasis landing": [
    "clouded-sweep-allworlds-1208x3",
-   "clouded-sweep-b-1208z",
-   "clouded-worlds-sweeps-ipaool-1208u",
-   "clouded-worlds-sweeps-ipaool-1208v"
+   "clouded-sweep-b-1208z"
   ],
   "riverview": [
    "clouded-sweep-allworlds-1208x3",
@@ -88,13 +62,7 @@
    "clouded-sweep-allworlds-1208x3"
   ],
   "sunset valley": [
-   "clouded-sweep-1205",
-   "clouded-sweep-allworlds-1208x3",
-   "clouded-sweep-sv-1208-ea",
-   "clouded-worlds-sweeps-1208u",
-   "clouded-worlds-sweeps-1208v",
-   "clouded-worlds-sweeps-1208w",
-   "clouded-worlds-sweeps-1208x"
+   "clouded-sweep-allworlds-1208x3"
   ],
   "twinbrook": [
    "clouded-sweep-allworlds-1208x3",

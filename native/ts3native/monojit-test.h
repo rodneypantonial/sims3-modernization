@@ -545,7 +545,7 @@ static void TestMonoJitDirect() {
     seen = *(volatile DWORD*)(g_jtCtx + 8);
     assert(C.jitTrapHits == 1 && !g_jitTrapOpen);
     CONTEXT cx = {};
-    cx.Eip = TS3A(0x00E52550), cx.Esp = (DWORD)(uintptr_t)&cx;
+    cx.Eip = TS3A(0x00E52540) + 0x10, cx.Esp = (DWORD)(uintptr_t)&cx;
     g_jitSimTid = 0;  // JitTrapHit reads as if from another thread
     JitTrapHit(&cx, 1);
     assert(C.jitTrapHits == 2 && C.jitTrapUnknown == 1);  // the stack walk, off the sim thread: in the census
@@ -561,7 +561,7 @@ static void TestMonoJitDirect() {
     assert(C.jitTrapHits == 6 && C.jitTrapUnknown == 4);  // its run is over: a dead slot, no reader
     g_jitTrapArmState = 0;
     g_jitSimTid = GetCurrentThreadId();
-    assert(JitTrapReader(TS3A(0x00E52550)) && !JitTrapReader(TS3A(0x00E4DC30)));
+    assert(JitTrapReader(TS3A(0x00E52540) + 0x10) && !JitTrapReader(TS3A(0x00E4DC30)));
     assert(JitTrapProbePath("C:\\x\\frida-agent.dll") && !JitTrapProbePath("C:\\x\\ts3native.asi") && !JitTrapProbeThread(GetCurrentThread()));
     g_jtArmed = CreateEventW(NULL, TRUE, FALSE, NULL), g_jtGoRead = CreateEventW(NULL, TRUE, FALSE, NULL);
     HANDLE th = CreateThread(NULL, 0, JtReader, NULL, 0, NULL);

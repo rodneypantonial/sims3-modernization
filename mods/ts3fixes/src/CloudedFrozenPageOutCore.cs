@@ -332,3 +332,9 @@ namespace Ts3Fixes
         public static string PathLine(ulong lot, bool same) { return "recloud: frozen path=" + PathWord(same) + " lot=0x" + lot.ToString("X16"); }
     }
 }
+// mutant: ["household user steps on","if (playerScope) return kUsRefuse;",""]
+// mutant: ["household refused","return actorPlayerScope ? kActFlush : kActRefuse;","return actorPlayerScope ? kActRefuse : kActFlush;"]
+// mutant: ["manager skipped for a household lot","return frozen && thisLot && !lotExempt;","return frozen && thisLot;"]
+// mutant: ["end check ignores extra ids","r.Ok = r.Missing.Count == 0 && r.Extra.Count == 0 && r.Game.Count == 0;","r.Ok = r.Missing.Count == 0 && r.Game.Count == 0;"]
+// mutant: ["dirty mark ignored when frozen","return unchanged && !(frozen && marked);","return unchanged;"]
+// mutant: ["a wait step runs on in the same frame","if (!it.Current) return kRunMore;",""]

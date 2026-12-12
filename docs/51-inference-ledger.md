@@ -10187,11 +10187,48 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-843-2 | 416 §6 | 3 outs per lot and hour are enough for every lot worth clouding | none, chosen | status `capped=` | 0 or few | many lots capped | inferred |
 | I-843-3 | 416 §1c | 20 m beyond the page-in ring is enough against an immediate page-in | ring radii [verified, code] | `in lot=` with a small out-s, camera at rest, Lot LOD 300 | none | any | inferred |
 
-## 847. Far-Sim -on set: farsimring with farfirst (2026-12-12, docs/handoff/far-sim-1212d.md; built, not run)
+## §847 Device listener list lock ([EaCrashFixes] DeviceListLock, devlist.cpp; 2026-12-13, built, NOT RUN in the game)
+
+The game changes the render-device listener list (device wrapper `+0xE4` / `+0xE8`) in add `0x610500` and remove `0x610550` without
+a lock, from the sim thread and the main thread. A lost node is skipped by its remove, freed, and written to by a later add. Proof and
+crash dump: docs/handoff/stale-device-listener-1213.md (branch research/stale-device-listener-1213).
+
+| ID | Claim | Evidence | Check | Refuted by | Verdict |
+|---|---|---|---|---|---|
+| I-1213-1 | Add / remove change the list without a lock; remove silently skips a node missing from the forward chain | disassembly of both, the search `0x619B60`, the unlink `0x6104B0` | static only | - | verified static |
+| I-1213-2 | SimBuilders are added on the sim thread and removed on main | Create is a script internal call; Free posts `0x1FC9AD87` to handler `0x5AD500` | `devlist: adds N (sim N), removes N (sim N)` of one save and reload job | all on one thread | inferred |
+| I-1213-3 | The 12-13 and 11-02 crashes in `FrameDb_DrainEvents` (return `0x59386B`) come from this race | dump 12-13: the SimBuilder (vtable `0xFE46A0`) is the tail, its prev is reused memory; 11-02 has the same node / head / first-node pattern | no such crash, and `repairs 0`, with the lock on | a stale tail with the lock on | inferred, strong |
+| I-1213-4 | The docs/259 crash 2 is the same bug (a destination reused the freed tail) | two SimBuilders linked at +4 / +8 in a destination list | none planned | a destination freed while linked | inferred |
+
+**What is built.** Both functions run under one critical section. Before the game's code runs, the forward and backward chains are
+compared; on damage the prev pointers and the tail are rebuilt from the forward chain, and a lost tail that still ends the list is
+linked in again. Log: `OK   devlist:` at start, `devlist: adds ...` at most once a minute, `devlist: REPAIRED` for the first repair.
+No counter block: v237 was released, it would have changed the block size in over a hundred asserts. Retail 1.67: `0x610BB0` /
+`0x610C00` [exact and only match]. EA 1.69: no decrypted image, the rows are 0, one SKIP line "1.69 not verified", nothing patched.
+Default 1: an EA crash fix with unchanged results. It holds no Sim state, so household rules do not apply.
+
+**Static review (2026-12-13).**
+- The lock is a leaf: under it run only DlCheck and the game's two functions, whose callees call nothing [verified disassembly]. Log runs after the unlock.
+- No other ts3native source names `0x610500`, `0x610550`, `0x610BB0` or `0x610C00`, and no Apex site in docs/data/apex-sites.csv does [verified: tools/hook-sites.ts and grep].
+- Both prologues are copied without a relative operand. The remove prologue is checked before the first jmp is written, so a wrong exe gets neither hook.
+- The lost / reset walkers `0x610590` and `0x610D69` still read the list without the lock: they run listener callbacks of 19 classes.
+
+**Pre-mortem: if this fails in the game, then because**
+- the list is long and the check at every add and remove costs time on the sim thread (expected: tens of nodes; not measured);
+- the race also hits the device lost / reset walkers (not covered, see above);
+- a third writer changes the list without these two functions (none found statically);
+- another mod patches the same entry first: the byte check fails, SKIP line, the game behaves as before;
+- a listener is freed without a remove call: the lock cannot help, `repairs` stays 0 and the crash returns. That would refute I-1213-3.
+
+**Test.** `devlist-test.h` in the native selftest: two threads, one removes the tail while the other adds a node. Without the lock about
+2,990 of 3,000 rounds end with a broken list (the test yields between the steps, so this is no real-life rate); with it 0 of 3,000.
+13 mutants of devlist.cpp, all killed.
+
+## 848. Far-Sim -on set: farsimring with farfirst (2026-12-12, docs/handoff/far-sim-1212d.md; built, not run)
 
 | id | where | claim | basis | check | confirms | refutes | status |
 |---|---|---|---|---|---|---|---|
-| I-847-1 | handoff far-sim-1212d | With `farfirst` on, `farsimring` on as well is safe: its near scan and 4-a-frame budgets only spread go-lives and parks of non-household Sims the live driver already owns | code read (FarSimRing.cs: FrOn needs the live driver; household, selected and unknown scope are never parked, so never in the grid) | first far-on game job: counters 5303, 5304, 5309 | all three 0, `far switches live-state` shows `ring=1` | any of them above 0, or a household Sim in a ring line | inferred |
-| I-847-2 | handoff far-sim-1212d | Without `farsimring`, `farsimfloor` and `eventcrowd` still act, but only on T4 records and removed or homeless Sims; parked T3 Sims are never picked | code read (Liveness.cs LgFloor and EventCrowd.cs EcCands: the parked loop is inside `if (FrOn())`) | far-on job with `farsimring=0` set by the agent: floor wakes by kind | wakes of kind T4 only | a T3 wake | inferred |
-| I-847-4 | handoff far-sim-1212d | `farsimnraas` on with `farfirst` is safe without NRaas too: its five entry points only wake a far Sim before EA's own code touches it | code read (FarSimNraas.cs FsnTouch; household Sims are never far) | far-on job: counters 4917, 4918 | both 0 | ownerConflict or errors above 0 | inferred |
-| I-847-3 | handoff far-sim-1212d | The game reads `kFarSimRing` from the package's tuning XML like every other bool tuning of Instantiator | same declaration and XML line as `kFarFirst`; tuning read not traced for this field | `settings on:` line of a run with `--on kFarSimRing` | `kFarSimRing` listed | not listed | inferred |
+| I-848-1 | handoff far-sim-1212d | With `farfirst` on, `farsimring` on as well is safe: its near scan and 4-a-frame budgets only spread go-lives and parks of non-household Sims the live driver already owns | code read (FarSimRing.cs: FrOn needs the live driver; household, selected and unknown scope are never parked, so never in the grid) | first far-on game job: counters 5303, 5304, 5309 | all three 0, `far switches live-state` shows `ring=1` | any of them above 0, or a household Sim in a ring line | inferred |
+| I-848-2 | handoff far-sim-1212d | Without `farsimring`, `farsimfloor` and `eventcrowd` still act, but only on T4 records and removed or homeless Sims; parked T3 Sims are never picked | code read (Liveness.cs LgFloor and EventCrowd.cs EcCands: the parked loop is inside `if (FrOn())`) | far-on job with `farsimring=0` set by the agent: floor wakes by kind | wakes of kind T4 only | a T3 wake | inferred |
+| I-848-4 | handoff far-sim-1212d | `farsimnraas` on with `farfirst` is safe without NRaas too: its five entry points only wake a far Sim before EA's own code touches it | code read (FarSimNraas.cs FsnTouch; household Sims are never far) | far-on job: counters 4917, 4918 | both 0 | ownerConflict or errors above 0 | inferred |
+| I-848-3 | handoff far-sim-1212d | The game reads `kFarSimRing` from the package's tuning XML like every other bool tuning of Instantiator | same declaration and XML line as `kFarFirst`; tuning read not traced for this field | `settings on:` line of a run with `--on kFarSimRing` | `kFarSimRing` listed | not listed | inferred |

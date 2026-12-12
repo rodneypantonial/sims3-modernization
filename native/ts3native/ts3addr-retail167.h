@@ -187,6 +187,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0060733E, 0x006078DE},
     {0x0060AA00, 0x00000000},
     {0x0060D290, 0x0060D8E0},
+    {0x00610500, 0x00610BB0},
+    {0x00610550, 0x00610C00},
     {0x006112A4, 0x006119C4},
     {0x006112B9, 0x006119D9},
     {0x006119F0, 0x006120E0},
@@ -1898,7 +1900,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1860;
+constexpr int ts3addr_count = 1862;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)

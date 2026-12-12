@@ -417,9 +417,7 @@ namespace Ts3Fixes
 
         // save barrier settle pass (docs/412 §3.2.2b): no lot stays deferred into a save (the save writes from memory, as EA's); the
         // barrier repeats the pass and logs what is left at its cap (counter 6077). Returns the lots paged in this pass.
-        // merge 1212: the lane's retry (docs/370 §10.2, Rodney 12-11) rides here: a normal save waits for lots still out, one
-        // kSaveRetryMs budget per save (sCslRetry0, set on the first pass); the refusal is CslSaveRefuse, run by the barrier's write.
-        static int sCslRetry0;
+        // The retry (docs/370 §10.2, Rodney 12-11) is SgRetry, for every lot that is out; the refusal is CslSaveRefuse, run by the barrier's write.
         static int CslPageInDeferred(string why)
         {
             HsBeforeSave();   // docs/394 §15: boats under way snap to their port first (CloudedHbSail.cs)
@@ -434,21 +432,7 @@ namespace Ts3Fixes
                 try { if (CarryPick(id, why.StartsWith("travel"))) continue; } catch (Exception x) { ShortcutLog("clouded carry: pick threw " + x.GetType().Name); }   // docs/1001: carried lots stay out
                 try { CbPageIn(id, "before " + why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
             }
-            bool travel = why == "travel save";
-            int left0 = left;
-            if (sSbPassN <= 1) sCslRetry0 = System.Environment.TickCount;
-            int r0 = sCslRetry0, tries = 0;
-            left = CslDeferCount();
-            while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - r0)))
-            {
-                long w0 = CbNowUs(); while (CbNowUs() - w0 < 50000) { }   // no Thread in the game's mscorlib; the flush settle is wall time, a "not yet" page-in goes in once it passed
-                List<ulong> rids = new List<ulong>();
-                for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) rids.Add(id); }
-                foreach (ulong id in rids) CbPageIn(id, "retry before " + why);
-                left = CslDeferCount(); tries++;
-            }
-            if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - r0));
-            return Math.Max(0, left0 - left);
+            return Math.Max(0, left - CslDeferCount());   // what is still out: SgRetry (CloudedSaveGuard.cs), the pass's last step
         }
 
         static void CslStage()
@@ -683,6 +667,8 @@ namespace Ts3Fixes
         {
             static void EndLoadHook()
             {
+                // a hold exists: its deferred lots bind against the stashed reader; a second load-now fails every one (1212c smoke: 10 of 10)
+                if (sCslReader != null) { DiagLine("cloudedsaveload: end-load with a hold, deferred " + CslDeferCount() + " kept"); EndLoadOrig(); return; }
                 int n = CslDeferCount();
                 if (n > 0)
                 {
@@ -718,15 +704,18 @@ namespace Ts3Fixes
         static bool CslSaveRefuse(bool travel, string why, bool counted)
         {
             int left;
-            try { left = CslNative() ? CslDeferCount() : 0; } catch (Exception) { left = -1; }
-            bool refuse = CloudedCore.SaveRefuse(left, travel);
+            List<ulong> ids = null;
+            try { ids = SgOut(); left = ids.Count; } catch (Exception) { left = -1; }
+            bool ignored = CloudedSaveGuardCore.Ignored(travel, why);   // a refusal would lose everything since the last save, not one lot
+            bool refuse = CloudedCore.SaveRefuse(left, ignored);
             if (left != 0)
             {
                 if (!counted) PatchCounters()[6077]++;
+                if (ignored) PatchCounters()[9334]++;
                 string lots = "";
-                try { for (int i = 0; i < CloudedIc.Count() && lots.Length < 200; i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) lots += " 0x" + id.ToString("X16"); } } catch (Exception) { }
+                if (ids != null) foreach (ulong id in ids) { if (lots.Length > 900) { lots += " ..."; break; } lots += " 0x" + id.ToString("X16") + " (" + SgOutReason(id) + ")"; }
                 string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why
-                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel: saved as loaded; not refused)") + " lots" + (lots.Length > 0 ? lots : " ?");
+                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest)") + " lots" + (lots.Length > 0 ? lots : " ?");
                 ShortcutLog(l); DiagLine(l);
             }
             return refuse;

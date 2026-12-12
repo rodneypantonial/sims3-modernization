@@ -1235,6 +1235,10 @@ static void ClCreateFailLog(const char* what, ClU64 lot, DWORD svc, DWORD lo, DW
     const int rep = report && Readable((const void*)(uintptr_t)report, 1) ? *(const u8*)(uintptr_t)report : -1;
     Log("%s lot=0x%016I64X object=0x%08X%08X live=%d report=%d", what, lot, hi, lo, RkLive(svc, lo | (ClU64)hi << 32) ? 1 : 0, rep);
 }
+static int ClRemapCount();  // pairs so far, after the id reserve
+static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair);
+static int g_clBesideN;    // this page-in's records whose object was on the lot already (skipped)
+static bool g_clBesideOn;  // the create site is ours and the edition is verified (ClBesideArm), so such a record can be skipped
 static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) {
     typedef DWORD(__fastcall * Fn)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
     const Fn ea = (Fn)(uintptr_t)CL_CREATE_FN;
@@ -1252,7 +1256,10 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     }
     if (rs == 2) act = 2;  // §57 page-in: a record that cannot be stepped over loads as a twin and is destroyed in EA's tail
     if (act == 2) lo = hi = 0;
-    const DWORD obj = ea(svc, 0, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
+    const int pairs = ClRemapCount();
+    DWORD obj = ea(svc, 0, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
+    // a 0 return with the report byte clear is EA's clean "no object" (docs/370 R1); the record is read to its end either way
+    if (!act && obj && ClRemapCount() > pairs && ClBesideSkip(svc, id, obj, pairs)) obj = 0, *(volatile u8*)(uintptr_t)a10 = 0;
     if (g_clGate == 1 && !act && obj) ClKeptAdd(g_clGateLot, id);  // §56.5: the born keep load's kept object, by its record id
     if (act && obj) {
         ClFlagObj(obj);
@@ -1267,8 +1274,9 @@ static DWORD __fastcall ClCreateGate(DWORD svc, DWORD, DWORD a1, DWORD a2, DWORD
         const DWORD v[12] = {svc, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11};
         return ClSlCall(CL_SL_CREATE, v, 12);
     }
+    const int skipped = g_clBesideN;
     const DWORD r = ClCreateBody(svc, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
-    if (!r && g_clReq) ClCreateFailLog("clouded: create-fail", g_clReq, svc, lo, hi, a10);  // one-call page-in: compares with the sliced path's line
+    if (!r && g_clReq && g_clBesideN == skipped) ClCreateFailLog("clouded: create-fail", g_clReq, svc, lo, hi, a10);  // one-call page-in: compares with the sliced path's line
     return r;
 }
 // docs/394 §15: ObjectService_WriteToStream 0x939220, only call in the lot writer 0xC6F520 at 0xC6F9B4 (thiscall, 3 args, ret 0xC, al 0 =
@@ -1751,6 +1759,7 @@ static bool ClB7First(ClU64 id) {
 // page-in runs the same steps in the same order with the call on a fiber. Pre: stream context, I/O set, resource table, the
 // script context vtable copy (PageInCost timers; always for a sliced load: its begin / drain proxies), lot+0xD0 entered, gates set.
 static bool ClLayerPre(ClLayerState& s, bool sliced) {
+    g_clBesideN = 0, s.before = ClLotObjects(s.lot), s.last = s.before > 0 ? CL_RD(CL_RD(s.lot + 0x14) + (DWORD)s.before * 4 - 4) : 0;
     g_clTBegin = g_clTEnd = 0;
     s.t0 = ClQpc();
     g_clStep = "stream context", CL_T2(CL_CTX_CTOR, g_clIo.ctx, s.pkg, 1);
@@ -1782,6 +1791,18 @@ static bool ClLayerPre(ClLayerState& s, bool sliced) {
     s.tLoad = ClQpc();
     return true;
 }
+// 0xAB5130 moves an object each time it runs (V-660-41): what stood on the lot before a load with skipped records had its turn.
+// The new ones are the entries from `before` on when the last old one is still at its place (appended); else EA's whole run.
+static bool ClFixupNewOnly(int skipped, int before, DWORD last, const DWORD* v, int now) { return skipped > 0 && before > 0 && now >= before && v[before - 1] == last; }
+static void ClFixupFrom(DWORD lot, int before) {
+    const DWORD b = CL_RD(lot + 0x14);
+    *(volatile DWORD*)(uintptr_t)(lot + 0x14) = b + (DWORD)before * 4;
+    __try {
+        CL_T0(CL_FIXUP, lot);
+    } __finally {
+        *(volatile DWORD*)(uintptr_t)(lot + 0x14) = b;
+    }
+}
 // after the vtable call (s.r, s.flag, s.loadUs set): fix-up, names, scene add, deferred creators, cost timers
 static void ClLayerPost(ClLayerState& s, DWORD* defer) {
     const DWORD lot = s.lot;
@@ -1791,6 +1812,7 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
     if (s.keepGate == 2 && g_clVerbose) Log("clouded: keep-live lot=0x%016I64X live=%d dead=%ld", s.id, (int)ClKeepLiveGet(s.id, -1), g_clKeepDead);
     s.ctxOk = g_clIo.ctx[0x14];
     if (s.flag && s.rsMode == 2) g_clStep = "transform fix-up (created only)", RkFixupMade(lot);  // §57: 0xAB5130 is not idempotent on live objects (V-660-41)
+    else if (s.flag && ClFixupNewOnly(g_clBesideN, s.before, s.last, (const DWORD*)(uintptr_t)CL_RD(lot + 0x14), ClLotObjects(lot))) g_clStep = "transform fix-up (new only)", ClFixupFrom(lot, s.before);
     else if (s.flag) g_clStep = "transform fix-up", CL_T0(CL_FIXUP, lot);  // as EA's world load at 0xACE1B2
     g_clStep = "object names", s.ctxOk ? CL_T3(CL_NAMES, lot, g_clIo.ctx, (DWORD)s.id, (DWORD)(s.id >> 32)) : 0;
     g_clStep = "scene add", CL_T2(CL_SCENE, lot, 1, CL_RB(lot + 0xC1) == 0);
@@ -1994,7 +2016,10 @@ static int ClFault(const EXCEPTION_POINTERS* x) {
     return r_;
 
 // the page-in is over (rc of PageIn; censusOk = ts3fixes' count / class census / worth equal the vanilla ones, or a refill).
-// -7: stays born, flagged foreign. Any other end with objects on the lot takes it out of the set.
+// -7: stays born, flagged foreign. ClRowEnds says which other end takes it out of the set.
+// Does the row end with this result? Only for a page-in that is in (0, or -21 with objects: the check decides) and a lot that is gone.
+// -20 / -99 with objects on the lot is a partial load: the row stays, else ClPrunePages drops the page that still holds the rest.
+static bool ClRowEnds(int rc, int objects) { return rc == 0 || objects < 0 || (rc == -21 && objects > 0); }
 static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     const int k = ClFind(g_clSet, g_clSetN, id);
     g_clReq = 0;
@@ -2010,10 +2035,11 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         return now;
     }
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
-    if ((rc == 0 || now != 0) && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);
-    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
+    const bool ends = ClRowEnds(rc, now);
+    if (ends && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);
+    if (ends) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
     ClLqPub(g_clSet, g_clSetN);
-    ClImpDone(id, !(rc == 0 || now != 0));
+    ClImpDone(id, !ends);
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
     ClTwin tw[CL_TWIN_MAX];
@@ -2290,9 +2316,14 @@ static bool ClManifestRow(int objects, DWORD* flags) {
 // docs/370 §59: with this save's own manifest (exact) nothing can have filled it since, so objects on it now are no layer content:
 // gape3 bp, two lots with only Stairs (the build managers make them at a save load; 0 in the lot vector at the save) came back
 // "not empty", were never paged in and lost 9 and 35 objects. Taken as foreign, the layer loads beside them (arch twins dropped).
+// A paged row is always taken: the save wrote the lot empty, its content is only in the page. After a trip the load may find only an
+// earlier manifest, and EA's few objects (the Stairs of �59) would leave the lot empty for good.
+// Except with an earlier manifest and at least the row's objects on the lot (ClReloadWhole): it was saved whole after that manifest.
+// shortcut: a page no larger than EA's few fix-up objects stays out too, and fewer objects than the row's go by ClBesideSkip
+static bool ClReloadWhole(int objects, const ClLot& row, bool exact) { return !exact && (row.flags & CL_PAGED) && row.count > 0 && objects >= (int)row.count; }
 static bool ClReloadTakes(int objects, DWORD* flags, bool exact) {
     if (objects == 0) return *flags &= ~CL_FOREIGN, true;
-    if (objects > 0 && exact) *flags |= CL_FOREIGN;
+    if (objects > 0 && (exact || (*flags & CL_PAGED))) *flags |= CL_FOREIGN;
     return objects > 0 && (*flags & CL_FOREIGN);
 }
 static int ClManifestWrite() {
@@ -2458,7 +2489,10 @@ static int ClOpenImpl() {
         const DWORD lot = ClFindLot(lots[i].id);
         const int c = lot ? ClLotObjects(lot) : -1;
         lots[i].flags = ClPlanFlags(lots[i].flags, plan);
-        if (ClReloadTakes(c, &lots[i].flags, exact)) g_clSet[g_clSetN++] = lots[i], g_clGen++;
+        if (ClReloadWhole(c, lots[i], exact)) {
+            notEmpty++;
+            Log("clouded: paged row not taken lot=0x%016I64X objects=%d row=%lu: an earlier manifest and the lot holds its content", lots[i].id, c, lots[i].count);
+        } else if (ClReloadTakes(c, &lots[i].flags, exact)) g_clSet[g_clSetN++] = lots[i], g_clGen++;
         else if (c > 0) notEmpty++;
         else gone++;
     }
@@ -3027,6 +3061,66 @@ static ClU64 ClRedraw(ClU64 v, int a) {  // EA's generator never repeats its las
     for (int i = 0; i < CL_REDRAW_MAX && ClResHas(v); i++) InterlockedIncrement(&g_clRedraws), v = g_clDraw(a);
     return v;
 }
+// Save guard review R1 / R2: the saved id is live on this lot with the same resource key, so the object is in already (a page or
+// save file loaded beside its own content, or the second try of a half loaded lot). A live id must not reach EA's create as it is
+// (0x939B60 returns before the record, the rest of the stream reads out of step), so the record is read to its end as a fresh
+// object, which goes at once: the rows the component readers queued (parent link, script bind) name ids and EA skips those of a gone
+// object. The object on the lot keeps its id, slot, parent and script. Contained objects are records of their own with their own
+// answer: a missing child finds its parent by the saved id, so it links to the one that stands there.
+static bool ClBesideSame(DWORD live, DWORD obj, const DWORD* onLot, int n) {  // object heads: destroyed bit +0x28, resource key +0x18 (4 dwords)
+    if (!live || !obj || live == obj || (CL_RD(live + 0x28) & 0x400000) || memcmp((const void*)(uintptr_t)(live + 0x18), (const void*)(uintptr_t)(obj + 0x18), 16)) return false;
+    for (int i = 0; i < n; i++)
+        if (onLot[i] == live) return true;
+    return false;
+}
+// The first try can have loaded a child and not its parent: the child stands unlinked. The parent row the skipped record just queued
+// (transform context +0x28 / +0x2C, 0x18 bytes: u64 child, u64 parent, slot, 2 flags; 0x95ADB0 adds, 0x95ABA0 resolves both by id)
+// is then handed to the object on the lot. Found by its child id, the last row of a context. Returns rows handed over.
+static int ClBesideLink(const u8* set, ClU64 fresh, ClU64 live) {
+    const DWORD n = *(const DWORD*)(set + 4), arr = *(const DWORD*)(set + 8);
+    if (!arr || n > 64 || !Readable((const void*)(uintptr_t)arr, n * 4)) return 0;
+    int k = 0;
+    for (DWORD i = 0; i < n; i++) {
+        const DWORD c = CL_RD(arr + i * 4);
+        if (!c || !Readable((const void*)(uintptr_t)c, 0x30) || CL_RD(c) == CL_CTX_VT) continue;
+        const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);
+        if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) continue;
+        ClU64* row = (ClU64*)(uintptr_t)(e - 0x18);
+        if (row[0] == fresh && row[1]) row[0] = live, k++;
+    }
+    return k;
+}
+static const DWORD CL_XFORM_KEY = TS3A(0x011E9158);  // transform component key; the component's parent object is at +0x30
+struct ClBesideOps {  // the game calls of ClBesideSkip (selftest: fakes)
+    DWORD (*find)(DWORD svc, ClU64 id);
+    DWORD (*parent)(DWORD obj);  // its transform parent; 1 = no transform (nothing to link)
+    void (*destroy)(DWORD svc, ClU64 id);
+    DWORD (*lot)(ClU64 id);
+};
+static DWORD ClBsdFind(DWORD svc, ClU64 id) { return CL_T2(CL_OBJ_FIND, svc, (DWORD)id, (DWORD)(id >> 32)); }
+static DWORD ClBsdParent(DWORD obj) {
+    const DWORD tc = CL_T1(CL_COMP, obj, CL_RD(CL_XFORM_KEY));
+    return tc ? CL_RD(tc + 0x30) : 1;
+}
+static void ClBsdDestroy(DWORD svc, ClU64 id) { CL_T2(CL_DESTROY_FN, svc, (DWORD)id, (DWORD)(id >> 32)); }
+static ClBesideOps g_clBesideOps = {ClBsdFind, ClBsdParent, ClBsdDestroy, ClFindLot};
+static volatile LONG g_clBesideAll;
+static int ClRemapCount() { return g_clRemapN; }
+static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
+    if (!g_clBesideOn) return false;  // KeepObjects / RecordSkip patch the create site too, also where the skip is off (EA 1.69)
+    const ClU64 fresh = CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32;
+    const DWORD live = g_clBesideOps.find(svc, id), lot = g_clBesideOps.lot(g_clInPageIn);
+    const int n = lot ? ClLotObjects(lot) : 0;
+    if (g_clRemapOld[pair] != id || !ClBesideSame(live, obj, (const DWORD*)(uintptr_t)(n > 0 ? CL_RD(lot + 0x14) : 0), n)) {
+        Log("clouded: identity collision lot=0x%016I64X old=0x%016I64X new=0x%016I64X (the id is live as another object or on another lot)", g_clInPageIn, id, fresh);
+        return false;
+    }
+    g_clRemapN = pair, InterlockedDecrement(&g_clCollisions);  // no pair: binds and the census go on by the saved id
+    if (!g_clBesideOps.parent(live)) ClBesideLink(g_clIo.set, fresh, id);
+    g_clBesideOps.destroy(svc, fresh);
+    g_clBesideN++, InterlockedIncrement(&g_clBesideAll);
+    return true;
+}
 static ClU64 __cdecl ClDrawHook(int a) { return ClRedraw(g_clDraw(a), a); }
 typedef ClU64(__fastcall* ClReserveFn)(void* svc, void* edx, DWORD lo, DWORD hi);
 static ClReserveFn g_clReserve = (ClReserveFn)(uintptr_t)CL_RESERVE;
@@ -3042,7 +3136,7 @@ static ClU64 ClReserveRetry(void* svc, ClU64 r, DWORD lo, DWORD hi) {
         return 0;  // shortcut: the fresh id stays reserved in EA's table until the next load when the pair list is full
     }
     g_clRemapOld[g_clRemapN] = old, g_clRemapNew[g_clRemapN++] = nu;
-    Log("clouded: identity collision lot=0x%016I64X old=0x%016I64X new=0x%016I64X", g_clInPageIn, old, nu);
+    if (!g_clBesideOn) Log("clouded: identity collision lot=0x%016I64X old=0x%016I64X new=0x%016I64X", g_clInPageIn, old, nu);  // else ClBesideSkip decides
     return nu;
 }
 // docs/418 §9.1: rows of a save-load bind carry the saved ids; an object the remap gave a fresh id binds under that id, a saved id
@@ -3098,7 +3192,8 @@ static ClU64 __fastcall ClReserveHook(void* svc, void*, DWORD lo, DWORD hi) { re
 static const CallSite kClReserveSites[] = {
     {CL_IDGEN_SITE1, CL_IDGEN, (void*)ClDrawHook}, {CL_IDGEN_SITE2, CL_IDGEN, (void*)ClDrawHook}, {CL_RESERVE_SITE, CL_RESERVE, (void*)ClReserveHook}};
 // ts3fixes: op 0 clear set + pairs, 1 add id, 2 remove id, 3 set size, 4 has id, 5 pair count, 6..9 pair k (lo = k): old lo, old
-// hi, new lo, new hi; 10 drop the pairs read, 11 redraws, 12 remap fails, 13 live (hooks in), 14 collisions seen (expected 0)
+// hi, new lo, new hi; 10 drop the pairs read, 11 redraws, 12 remap fails, 13 live (hooks in), 14 collisions seen (expected 0),
+// 15 records of objects that stand on the lot are skipped (a second load is safe), 16 records skipped by the last page-in
 static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
     const ClU64 v = lo | (ClU64)hi << 32;
     switch (op) {
@@ -3113,6 +3208,8 @@ static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
     case 12: return (int)g_clRemapFails;
     case 14: return (int)g_clCollisions;
     case 13: g_clRemapMgr = true; return g_clReserveLive ? 1 : 0;
+    case 15: return g_clReserveLive && g_clBesideOn ? 1 : 0;
+    case 16: return g_clBesideN;
     }
     if (op >= 6 && op <= 9 && lo < (DWORD)g_clRemapN) {
         const ClU64 p = op < 8 ? g_clRemapOld[lo] : g_clRemapNew[lo];
@@ -3125,7 +3222,7 @@ static int ClPageInBody(ClU64 id);
 static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until the next page-in (the fault is logForbid)
     g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
     const int r = ClPageInBody(id);
-    Log("clouded: identity collisions=%ld fails=%ld (page-in lot=0x%016I64X; expected 0)", g_clCollisions, g_clRemapFails, id);
+    Log("clouded: identity collisions=%ld fails=%ld already-there=%d (page-in lot=0x%016I64X; expected 0)", g_clCollisions, g_clRemapFails, g_clBesideN, id);
     g_clInPageIn = 0;
     return r;
 }
@@ -3469,6 +3566,13 @@ static DWORD __fastcall ClPkgOpenHook(ClP pkg, ClP edx, DWORD mode, DWORD flags,
     }
     return r;
 }
+// The one place to switch ClBesideSkip on for EA 1.69 (second value): only after its bytes and struct offsets are compared with a
+// decrypted 1.69 image (list: docs/handoff/save-beside-skip-1213.md). Off = the old remap, Reserve(15) 0, a partial lot's save is refused.
+static volatile bool g_clBesideVerified = TS3A_PICK(true, false, false);
+static bool ClBesideArm(bool verified) {
+    if (!verified) { Log("SKIP clouded: beside-skip off: 1.69 not verified"); return false; }
+    return g_clKeepOn || g_rkOn || PatchCalls("clouded: records of objects already on the lot skipped (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+}
 static const char* ClNhdApply() {
     const DWORD slot = CL_PKG_VT + 0x18, orig = Readable((const void*)(uintptr_t)slot, 4) ? CL_RD(slot) : 0;
     HMODULE m = NULL;
@@ -3501,6 +3605,7 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
     if (g_clLive)  // §65.8; docs/418 §9.1: on wherever clouding is on (deferred save-load lots and born pages need it); no own switch
         g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
+    if (g_clReserveLive) g_clBesideOn = ClBesideArm(g_clBesideVerified);
     if (g_clLive && g_clCostOn) Log("OK   clouded: page-in cost timers PageInCost=1 (script context slots +8 0x950240 / +0xC 0x94FB60 timed on a vtable copy, EA stopwatch ctx+0x50)");
     g_clQtWant = g_clLive && GetPrivateProfileIntW(L"Clouded", L"QtDiag", 0, ini) == 1;  // docs/67 §49: default 0, log only; installed last (ClQtApplyLate)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"SlicedPageIn", 0, ini) == 1) ClSlApply(ini);  // docs/384 §13, default 0

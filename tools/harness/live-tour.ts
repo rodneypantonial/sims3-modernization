@@ -142,3 +142,9 @@ export async function selfCheck(): Promise<void> {
 }
 
 if (process.argv[1]?.endsWith('live-tour.ts') && process.argv.includes('--self-check')) await selfCheck();
+// mutant: ["household elsewhere counts","if (!r.sel_lot || r.sel_lot !== r.place_lot) return 'household';",""]
+// mutant: ["camera elsewhere counts","if (Math.hypot(r.cam_x - cam.x, r.cam_z - cam.z) > CAM_M) return 'camera';",""]
+// mutant: ["bad sample prints 0","bad || !on ? '-' : v(x)","bad || !on ? 0 : v(x)"]
+// mutant: ["guests at the start are arrivals","if (base) r.guest_ids","if (false) r.guest_ids"]
+// mutant: ["place without a good sample passes","if (!ok) return { ok: false","if (false) return { ok: false"]
+// mutant: ["event lead hour dropped","(p.event ? EVENT_LEAD : 0)","0"]
