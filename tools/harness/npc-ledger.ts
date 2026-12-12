@@ -18,6 +18,10 @@
 //   {action:"items-check", name}      the same count later (after a load and a fade): any type lower = lost, higher = doubled or a starter set
 //                                     gained, household gone = lost; under half of the base households comparable = FAIL (hollow)
 //   {action:"items-live", name, min}  at least min NPCs are in the world now, with items on them (the save that can show the starter-set growth)
+//   {action:"returns", min, all, minGone, minKept}   the unload stub's own count ("cloudedborn desimreturn"): removed = back + other + gone,
+//                                     nobody given up, no resident with two bodies; min removed (default 1, fewer = hollow), all: gone must be 0,
+//                                     minGone: at least that many still gone (the control), minKept: homes the keep switch held loaded
+//   save, args.minHomeM               hollow unless a held NPC's home is that far from every household Sim (logged)
 // Needs are only reported (a held Sim's needs move as it lives on).
 // mutant: ["household Sim counted as held","r => !r.active && !r.sim && l.marked[key(r)]","r => !r.sim && l.marked[key(r)]"]
 // mutant: ["hollow hold passes","return l.held.length < Math.max(1, minHeld) ?","return false ?"]
@@ -29,11 +33,16 @@
 // mutant: ["lost item passes","if (n < n0) fails.push","if (false) fails.push"]
 // mutant: ["gained item passes","if (n > n0) { fails.push","if (false) { fails.push"]
 // mutant: ["hollow item check passes","if (!base.length || compared * 2 < base.length)","if (!base.length)"]
+// mutant: ["second body passes","r => (r.bodies ?? 0) > 1","r => false"]
+// mutant: ["uncounted loss passes","n('removed') !== n('back') + n('other') + n('gone')","false"]
+// mutant: ["run without a removal passes","n('removed') < (a.min ?? 1)","false"]
+// mutant: ["homeskeep with a waiting Sim passes","a.all && n('gone') > 0","false"]
+// mutant: ["near home passes","(r.home_m ?? -1) >= minHomeM","true"]
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; needs?: Record<string, number> };
+export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; bodies?: number; home_m?: number; needs?: Record<string, number> };
 export type Ledger = { marked: Record<string, Row>; saved?: Row[]; held?: string[] };
 const key = (r: Row) => String(r.id);
 
@@ -45,10 +54,27 @@ export function hold(l: Ledger, rows: Row[], minHeld: number): string {
   l.held = rows.filter(r => !r.active && !r.sim && l.marked[key(r)]).map(key);
   return l.held.length < Math.max(1, minHeld) ? `FAIL: hollow: ${l.held.length} NPC(s) held at the save, want ${Math.max(1, minHeld)}` : '';
 }
+export const twins = (rows: Row[]): string[] => rows.filter(r => (r.bodies ?? 0) > 1).map(r => `${r.name}: ${r.bodies} bodies`);
+export const liveLine = (rows: Row[]): string => `live ${rows.filter(r => r.sim).length} of ${rows.length}`;
+// '' or why no held NPC counts: every home is too near a household Sim, where the NPC would not be gone in normal play
+export function homeFar(l: Ledger, rows: Row[], minHomeM: number): string {
+  return rows.some(r => l.held?.includes(key(r)) && (r.home_m ?? -1) >= minHomeM) ? '' : `FAIL: hollow: no held NPC with a home ${minHomeM} m or more from every household Sim`;
+}
+export function returnsFails(line: string, a: { min?: number; all?: boolean; minGone?: number; minKept?: number }): string[] {
+  const n = (k: string) => +(new RegExp(`(?:^| )${k}=(\\d+)`).exec(line)?.[1] ?? NaN), out: string[] = [];
+  if (['removed', 'back', 'other', 'gone', 'waiting', 'failed', 'homes-kept'].some(k => Number.isNaN(n(k)))) return [`unreadable: ${line}`];
+  if (n('removed') < (a.min ?? 1)) out.push(`hollow: removed ${n('removed')}, want ${a.min ?? 1}`);
+  if (n('removed') !== n('back') + n('other') + n('gone')) out.push('removed is not back + other + gone');
+  if (n('failed') > 0) out.push(`${n('failed')} given up`);
+  if (a.all && n('gone') > 0) out.push(`${n('gone')} not back`);
+  if (n('gone') < (a.minGone ?? 0)) out.push(`gone ${n('gone')}, want ${a.minGone} (nothing lost: the control shows nothing)`);
+  if (n('homes-kept') < (a.minKept ?? 0)) out.push(`hollow: homes-kept ${n('homes-kept')}, want ${a.minKept}`);
+  return out;
+}
 export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string[] = []): string[] {
   if (!l.saved?.length || !l.held?.length) return ['hollow: no held NPC in the ledger'];
   if (!rows.length) return ['hollow: no resident read back'];
-  const out: string[] = [], now = new Map(rows.map(r => [key(r), r])), held = new Set(l.held);
+  const out: string[] = twins(rows), now = new Map(rows.map(r => [key(r), r])), held = new Set(l.held);
   if (rows.length !== l.saved.length) out.push(`residents ${l.saved.length} before, ${rows.length} after`);
   for (const b of l.saved) {
     const a = now.get(key(b)), who = `${b.name} (${b.active ? 'household' : held.has(key(b)) ? 'held' : 'npc'})`;
@@ -56,7 +82,7 @@ export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string
     const mustBeIn = held.has(key(b)) || b.sim;
     if (mustBeIn && !a.sim && !skip.includes('sim')) out.push(`${who}: record but no Sim, home ${a.home}`);
     for (const f of ['active', 'household', 'home', 'job', 'age', 'age_days'] as const) if (!skip.includes(f) && a[f] !== b[f]) out.push(`${who}: ${f} ${b[f]} -> ${a[f]}`);
-    if (!held.has(key(b)) && !b.active) continue;
+    if ((!held.has(key(b)) && !b.active) || skip.includes('rel')) continue;
     for (const [o, v] of Object.entries(b.rel)) {
       const w = a.rel[o], [s, n] = v.split(' '), [s2, n2] = (w ?? '').split(' ');
       if (!w || s !== s2 || Math.abs(+n - +n2) > 5) out.push(`${who}: relationship ${o} ${v} -> ${w ?? 'none'}`);
@@ -207,13 +233,19 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
     const l: Ledger = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : { marked: {} };
     if (args.action === 'list') return { ok: true, result: (l.saved ?? []).filter(r => l.held?.includes(key(r))).map(r => `${r.name} ${r.home}`) };
     const rows = await readRows(ag);
-    if (args.action === 'check') { const notes: string[] = [], e = check(l, rows, notes, args.skip), need = notes.length ? `; needs moved (report only): ${notes.join('; ')}`.slice(0, 1000) : ''; return e.length ? { ok: false, error: `${e.length} difference(s): ${e.join('; ')}`.slice(0, 3000) + need } : { ok: true, result: `same: ${rows.length} residents, held ${l.held!.length}, missing 0${need}` }; }
+    if (args.action === 'returns') {
+      const r = await ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['desimreturn'] }), line = `${String(r.result)} ${liveLine(rows)}`;
+      const e = [...returnsFails(line, args), ...twins(rows)];
+      console.log(`npc_ledger returns: ${line}`);
+      return e.length ? { ok: false, error: `${e.join('; ')}: ${line}` } : { ok: true, result: line };
+    }
+    if (args.action === 'check') { const notes: string[] = [], e = check(l, rows, notes, args.skip), need = notes.length ? `; needs moved (report only): ${notes.join('; ')}`.slice(0, 1000) : ''; return e.length ? { ok: false, error: `${e.length} difference(s): ${e.join('; ')}`.slice(0, 3000) + need } : { ok: true, result: `same: ${rows.length} residents, held ${l.held!.length}, missing 0, ${liveLine(rows)}${need}` }; }
     if (args.action === 'report') { const e = check(l, rows); return { ok: true, result: `report: ${e.length} difference(s): ${e.join('; ')}`.slice(0, 3000) }; }
     if (args.action === 'homes-in') return { ok: true, result: `homes-in: ${await pageIn(ag, homesToPageIn(l, rows))}` };
-    const why = args.action === 'save' ? hold(l, rows, args.minHeld ?? 1) : args.action === 'mark' ? (mark(l, rows), '') : `unknown action ${args.action}`;
+    const why = args.action === 'save' ? hold(l, rows, args.minHeld ?? 1) || (args.minHomeM ? homeFar(l, rows, args.minHomeM) : '') : args.action === 'mark' ? (mark(l, rows), '') : `unknown action ${args.action}`;
     mkdirSync(dirname(f), { recursive: true });
     writeFileSync(f, JSON.stringify(l));
-    return why ? { ok: false, error: why } : { ok: true, result: `${args.action}: ${rows.length} residents, held ${l.held?.length ?? 0}: ${rows.filter(r => l.held?.includes(key(r))).map(r => r.name).join(', ')}` };
+    return why ? { ok: false, error: why } : { ok: true, result: `${args.action}: ${rows.length} residents, held ${l.held?.length ?? 0}: ${rows.filter(r => l.held?.includes(key(r))).map(r => r.name + (args.minHomeM ? ` home ${r.home_m} m` : '')).join(', ')}${args.minHomeM || args.live ? `; ${liveLine(rows)}` : ''}` };
   } catch (e) { return { ok: false, error: String(e) }; }
 }
 
@@ -250,12 +282,27 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     assert.match((await st('who', { who: ['b'], sim: true, job: 'Cook L2' })).result, /^b: Cook L2, Adult, home A/);
     assert.match((await st('who', { who: [] })).error!, /hollow/);
     assert.deepEqual(check(led(), sw({ age_days: 9 }), [], ['age_days']), []);
+    assert.deepEqual(check(led(), sw({ rel: {} }), [], ['rel']), []);
+    assert.deepEqual(check(led(), sw({ bodies: 2 })), ['a: 2 bodies']);
+    assert.deepEqual(check(led(), sw({ bodies: 1 })), []);
+    { const l: Ledger = { marked: {}, held: ['a'] };
+      assert.equal(homeFar(l, [R('a', { home_m: 250 })], 250), '');
+      assert.match(homeFar(l, [R('a', { home_m: 249 }), R('b', { home_m: 900 })], 250), /hollow/, 'a far home of an NPC that is not held does not count'); }
+    const S = (removed: number, back: number, other: number, gone: number, failed = 0, kept = 0) => `desimreturn: state on=1 keep=0 removed=${removed} back=${back} other=${other} gone=${gone} waiting=${gone} failed=${failed} load-made=0 home-pageins=0 homes-kept=${kept}`;
+    assert.deepEqual(returnsFails(S(3, 1, 1, 1), {}), []);
+    assert.match(returnsFails(S(0, 0, 0, 0), {}).join(), /hollow: removed 0/);
+    assert.match(returnsFails(S(3, 1, 0, 1), {}).join(), /is not back/);
+    assert.match(returnsFails(S(3, 1, 1, 1), { all: true }).join(), /^1 not back$/);
+    assert.match(returnsFails(S(3, 2, 1, 0), { minGone: 1 }).join(), /shows nothing/);
+    assert.match(returnsFails(S(3, 2, 1, 0), { minKept: 1 }).join(), /homes-kept 0/);
+    assert.match(returnsFails(S(3, 2, 1, 0, 1), {}).join(), /1 given up/);
+    assert.match(returnsFails('threw', {}).join(), /unreadable/);
     assert.deepEqual(check(led(), sw({ sim: false }), [], ['sim']), [], 'held by the clouding'); assert.notDeepEqual(check(led(), sw({ sim: false, home: 'x' }), [], ['sim']), []);
     assert.equal(memLine([{ freeMB: 9, largestFreeMB: 5 }, { freeMB: 4, largestFreeMB: 3 }, { freeMB: 8, largestFreeMB: 2 }]), 'free/largest MB before 9/5 lowest 4/2 after 8/2 (3 samples)'); assert.equal(memLine([]), 'no memory sample');
     assert.match((await st('report')).result, /^report: 1 difference/);
     assert.match((await st('homes-in')).result, /1 home\(s\) of missing Sims, 1 were clouded, 0 now/); assert.deepEqual(asked, ['recloud-in:F']);
     rows[0] = R('a', { home: 'F' });
-    assert.match((await st('check')).result, /^same: 2 residents, held 1, missing 0$/);
+    assert.match((await st('check')).result, /^same: 2 residents, held 1, missing 0, live 2 of 2$/);
     const ok1 = { done: true, ids: ['a'], mid: 1, doomed: 1, remade: 1, saved: true, save_ms: 9 };
     let polls = 0;
     const fs = (o: any) => npcLedger({ action: 'fade-save', name: 'u', fade: 1, doom: 1, save: 'Repro-x' }, async (c, a) => c === 'desim_save' ? { ok: true, result: polls++ ? { ...ok1, ...o } : { done: false } } : ag(c, a), dir);

@@ -1,4 +1,4 @@
-# Handoff: desim return (2026-12-12, third agent, context cap). Code and selftest written, NOT COMPILED, NO CHECK RUN
+# Handoff: desim return (2026-12-12, fourth agent, context cap). Repro and queue draft written; ts3fixes compiles; selftests and game NOT RUN
 
 Branch `bugfix/desim-return-1212` from `merge/integration-1212d` @e8593fa72. Design: docs/handoff/liveness-release-gate-1212.md sec. 5.
 
@@ -37,18 +37,70 @@ the file holds the same Sims as today. After a carry save `DsResumeTick` removes
 - `tools/selftest/unloaddesim`: RetClaim, RetDecide, RetStep cases, 11 source pins, 15 mutants (`run.ts --mutate`). A text check
   found each mutant anchor once and each pin true; nothing was compiled.
 - `householdexempt`: the sweep now reads DesimReturn.cs, one row added. DesimSave.cs is still outside the sweep (7 scope lines).
-- `-on` package list in integration-1212d.md has both switches. The package is not built.
+- `-on` in integration-1212d.md has `clouddesimreturn`, `-homeskeep` adds the keep switch. No package is built.
+
+## Decisions of 2026-12-12
+- Liveness counts only for what the household or the camera sees. `clouddesimreturn` alone is the candidate (homes cloud, residents wait);
+  both switches are the fallback, package variant `-homeskeep`. `-on` has only `clouddesimreturn`.
+- Far-Sim goes ON in the release of 2026-12-19. Another agent plans the far-Sim switch set for 1212d.
+
+## Repro and queue (never run in the game)
+Queue `tools/harness/queues/desim-return-1212.json`, pins are placeholders (`integration-1212d`, not built). Sunset Valley, new game, Monday 06:00,
+household held at home, three NPC homes cloud, ten game hours, then per job:
+| job | repro | switches | about | passes when |
+|---|---|---|---|---|
+| 1 | clouded-desim-return-sv | return | 32 min | removed = back + other + gone; back when the home pages in; same after save and reload; the log says how many still wait |
+| 2 | clouded-desim-return-homeskeep-sv | return + keep | 32 min | the same and gone = 0; homes-kept >= 1 |
+| 3 | clouded-desim-return-ctl-sv | none | 23 min | inverted: at least one NPC is still gone, also with its home loaded |
+| 4 | clouded-desim-return-far-sv | return + far-Sim | 34 min | a far record held >= 1, then as job 1. PLACEHOLDER switch set |
+- New test parts: `npc_ledger returns`, `save minHomeM`; agent `npc_records` gives `bodies` and `home_m`; `clock_hour` takes a weekday.
+  The agent package must be built from this branch or later, else `returns` passes without the duplicate check.
+- Livecensus is read before the save and at the end, information only. It counts per NPC within 60 m, on the street, arrivals at the household home.
+- Job 2 has the keep switch off during the removals only: with it on, the home is asked back at once and the ledger would see nobody gone.
+- Before arming: real pins, the version read-back line, the far switch set of job 4. Whether the second pass meets an occupied home (job 2) is [inferred].
+
+## The change that acts with both switches off: kept, on purpose
+`FarSimT4.cs:131`: an NPC whose far-Sim rebuild failed is now a claim (`DsClaim`), so the next save makes its Sim. Before, it stood only on the
+in-memory return list (`UdReinstateLater`), so a save before its home came in was written WITHOUT its Sim [verified in code]. The record
+(SimDescription) was in the file; the body was not, and came back only through our load-time return, never in a game without the mod. Same
+fault as desimsave-1211, so it is not behind `clouddesimreturn`. `DirectSave.cs:172` only replaces the same claim by the shared function.
+
+## Can a waiting Sim still come as a visitor, walker or venue guest?
+No [verified, docs/1002 sec. 1, S1, S2, S4]: visits, venue population and street life come from a live Sim's own autonomy. Party guests (S5) and
+EA's own service pool (S3) are made from the description, so those still work. EA's venue target shrinks with the live count too (S2).
+
+## With far-Sim on: do removed Sims become far records?
+- Partly [verified in code]. `ClearArea` offers the NPC to far-Sim first (`unloaddesimfar`, FarTake.cs); a taken one is a T4 record held at its
+  home while the home is out, and G1 reads exactly those records (`sFt4.Ids()`, Liveness.cs). Parked T3 Sims are its second source.
+- Refused ones go to the stub: not young adult or adult, a career or role far-Sim does not take, a home within R_far + gap of a viewer
+  (`HoldStays`), seen, time-out, or the far driver not running. They are claims, not records: G1 and G2 do not see them.
+- So `clouddesimreturn` stays needed for: refused NPCs (children, teens, elders, near homes), and a failed far rebuild.
+- Smallest hook: in the G1 pick (Liveness.cs, after the `sFt4.Ids()` loop) add the waiting list `sUdRsLater` as a fourth kind `CWait`, last in
+  order, made by `UdRsInstantiate`-like code at an unseen spot, then the same venue push (`FsvPush`). About 1 h with selftest, one live job.
+  Without the far driver G1 does not run at all (it ticks on the far frame).
+
+## Design only: people near the household or camera (nothing built)
+1. Venues and visits: G1 (venues) and G2 (visits) with far-Sim on, plus the `CWait` hook above. G2 draws from T4 records only; `CWait` there is
+   the same kind of addition [inferred, G2 code not read line by line].
+2. Street walkers: no picker exists in EA. Smallest version: G1 with the Sim made on a road or lot entry 80-250 m from every viewer and off screen,
+   then EA's `VisitCommunityLot` to the venue G1 chose. The walk there is the street life; no separate walker system.
+3. How many: do not aim at a fixed 8. Let r = removed residents / all residents (both known without a vanilla run). The live NPCs near the viewer are
+   then about (1 - r) of vanilla, so target = live near / (1 - r), capped by EA's `GetTotalSimsRequired(hour)` and a hard cap. [inferred: assumes the
+   removed Sims would have been spread like the others; check with livecensus]. Near r = 1 the cap decides.
+4. Who: reuse `LgIdle` (awake, not at work or school, teen or older); venue by EA's demand, visits by relationship and EA's 3-day limit. Never role,
+   service, household, selected or unknown-scope Sims (`IsPlayerDesc`).
+5. Afterwards: go back to waiting once unseen, do not page the home in. Going home pages it in through the Instantiate / destination hooks, which undoes
+   the clouding. Needs one new rule: a woken Sim that leaves for a clouded home and is unseen is claimed again (`DsClaim`) after its fade.
+   Limits: one make per 3 sim frames (docs/325, as G1), at most the target number woken, a woken Sim stays at least 2 game hours.
 
 ## Left, in this order
-Repro: take a household whose home is far from the seed lot (a seed lot within 250 m of a household Sim made runs hollow). `run-mutants.ts --dry` really runs mutants.
-1. (STILL NOT STARTED) Sunset Valley repro and queue draft `tools/harness/queues/desim-return-1212.json` (NOT STARTED): force a re-cloud of one loaded community
-   lot with an unseen visitor whose home is loaded; removed > 0, back + other = removed, gone = 0, name live once, home loaded; save, reload,
-   same residents. Forbid `household-touched`. Second case: second pass with a resident at home, `homes-kept` >= 1. Placeholder pins,
-   `gateBranch`, regexCases, no `$` after growing lines, no events = hollow; control with both switches off must show gone > 0
-   (the counters and `cloudedborn desimreturn` count with the switches off too).
-2. Homes estimate and vanilla question: DONE, see the two sections below.
-3. When a game job of 0.36.348-int1212c runs: compile, unloaddesim, householdexempt, recloudtrigger, savecomplete, cloudinggates, then `--mutate`.
-4. PLAN.md, fix ledger, docs/index.md, docs/registry.md slot text, docs/51 (3 tries, 10 s, 10 s assumed), gate.
+1. `tools/selftest/recloudtrigger/run.ts` is in no class of `tools/selftest-pure.txt` (inherited from 1212d, suggested PURE): `selftest-all` refuses to
+   run until it is listed. The 1212d branch should fix it once.
+2. unloaddesim, householdexempt, directsave, recloudtrigger, savecomplete, cloudinggates, npc-ledger mutants (5 new), then `--mutate`.
+   `run-mutants.ts --dry` really runs mutants.
+3. DesimSave.cs into the household sweep (7 scope lines). NOT STARTED.
+4. PLAN.md, fix ledger, docs/index.md, docs/registry.md slot text, docs/51 (3 tries, 10 s, 10 s assumed; the target formula above). NOT STARTED.
+5. Registration, gate, real pins.
 
 ## Homes the keep switch holds loaded (offline estimate, 2026-12-12)
 | | Sunset Valley | Bridgeport |
@@ -60,7 +112,7 @@ Repro: take a household whose home is far from the seed lot (a seed lot within 2
 
 So at a load the keep switch holds up to 26 of those 41 Sunset Valley lots loaded (37 homes in all at most), and 24 to 31 homes in Bridgeport
 [inferred: residents are at home at a load]. Only 15 of the 41 then still cloud. By day, with residents at work, fewer are held: not measured.
-This undoes most of the NPC home clouding: a decision for Rodney before the switch goes on. Far-held residents do not hold a home.
+This undoes most of the NPC home clouding: decided 2026-12-12, the keep switch stays off in `-on`. Far-held residents do not hold a home.
 
 ## Vanilla: residents without a Sim after a load
 - EA makes no resident at a load. The Sims are objects in the save; `SimDescription.PostLoadFixUp` only makes boarding-school children without
