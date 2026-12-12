@@ -1,6 +1,6 @@
-# Handoff: liveness release gate (2026-12-12, context cap). Queue NOT ARMED, NOT DRY-RUN
+# Handoff: liveness release gate (2026-12-12). Visible-world version designed, nothing of it built; no number from a game run exists
 
-Queue `tools/harness/queues/liveness-release-gate-1212.json`; facts in docs/1002. No liveness number from a game run exists.
+Old queue `tools/harness/queues/liveness-release-gate-1212.json` (superseded); facts in docs/1002. No liveness number from a game run exists.
 
 ## Unload stub (release question): traced 2026-12-12, static only. Verdict: YES, the live population can shrink
 Shipping state: `kFarFirst` is off (`Instantiator.cs:735`), so the far gate is closed (`FarTake.cs:59`) and every removal is the stub's.
@@ -72,34 +72,78 @@ Switch `kCloudedDesimReturn` (shortcut `clouddesimreturn`), default ON in the cl
 Effort: 1-2 h code and self-check, plus one live job (10-15 min).
 Not checked: whether a born lot whose clearing is still in flight is paged straight back in by the same scan (`UdLive` then returns the must-load reason) [i: yes, without its resident].
 
-## Limit
-- Run vanilla twice first. Live total, near, street, venue (time averages): ON/vanilla >= 0.9, and the two vanilla runs must be
-  within 10% of each other; otherwise the result is INCONCLUSIVE, not PASS.
-- Arrivals and visits are counts. Seeing a 10% drop (one-sided 5%, 80% power, Poisson) needs about 1,240 events per arm, 20% about
-  310, 50% about 50. Report the ratio with its event count; below 50 vanilla events it cannot pass or fail on its own.
-- A run with 0 samples, or 0 arrivals in vanilla, is hollow. `liveness-ratio.ts` passes OFF = 0 and does not gate `actors`: read both by hand.
+## Visible-world gate (Rodney, 2026-12-12): DESIGN ONLY, NO CODE YET
+"The liveness issue is only what the household sees or the camera sees." Only the visible world is judged; the live total in town is information.
+Rodney also decided: far-Sim is ON in the 19 December release and G1 (venues), G2 (visits), G3 (parties) fill the visible world.
+The old queue file is marked superseded: do not arm it.
 
-## Queue (order = value; 2 sim days, about 50 min per job [estimate, docs/1002])
-1. BP van, cl, cl, van; 2. SV the same (about 6.7 h together); 3. `sw` (clouding off, our other switches on) BP, SV;
-4. `farg` (far stack + G1-G3) BP, SV (about 3.3 h more).
-- G1, G2 and G3 act on far-Sim records only. With `farfirst` off and `[Far] Surface=0` they do nothing, so a "clouding + G" arm would
-  equal `cl`. `farg` therefore turns the far stack on; it does not show whether clouding alone needs them. None returns stub bodies.
-- Judge with `liveness-ratio.ts --on <logs> --off <logs>` (job ids carry no on/off token).
-- Cannot prove: parties, festivals, role and service Sims, cars, single venues, or a small drop in visits.
+### Vanilla arm: without our mod
+Use the job key `ourMods: false` with `asi: "none"` (queue.ts moves ts3native and ts3fixes away, proves it, and puts them back). "Our mod with all switches off" does not
+count as vanilla: our code still runs and it needs a special package. It is not needed either: ts3agent alone can take the census, in every arm alike [read in code]:
+`sims_activity` (x, z, lot name, at_home, community, active_household, in_transit for every Sim object), `camera` without arguments (its target), `time` (minutes_total).
+- `ourModsRefusals` refuses `run.profile.repro`, `iniBase`, ini and log rules: use `run.repro` in ALL arms. `fixesOn` is a profile key, so each arm needs its package variant.
+- `livecensus` is not needed. It cannot judge this anyway: its `venue` counts every community lot in town.
+- Without our mod EA's own crashes can end a vanilla run: that run is no data.
+
+### Signs (NPCs only; household never counted)
+| Sign | Phase | Count, at each poll |
+|---|---|---|
+| venue | household and camera at the venue | NPCs on that lot |
+| street | camera on the street | NPCs within 60 m of the camera that are on no lot |
+| near | all phases | NPCs within 60 m of the camera |
+| guests | camera and household at home | NPCs on the home lot that do not live there (`at_home` false: the Bridgeport home can be an apartment lot) |
+| arrivals | at home | count of new guests per stay; information unless there are enough |
+Information only: live total, and in our arms the far Sims that went live per reason, beside the visible numbers: G1 = `wakeT4` + `wakeT3` (9202, 9203), G2 = `vWakes` (9207),
+G3 = `host` (9210), with `player` 0 and `errors` 0. Source: the hourly `ts3fixes: liveness hour:` log line, or `Ts3Fixes.Fixes.LivenessStatus` through `reflect_call` at each phase end.
+Go-lives for other reasons (the household or the camera comes near) are not in 9200-9231.
+- A parked far Sim can keep its Sim object, so `sims_activity` may list a Sim nobody sees. Leave out `in_transit`; check in the first run whether a parked Sim is ever listed
+  within 60 m. Until then the far arms may read too high.
+- `sims_activity` stops at 400 Sims: an answer of 400 makes the run hollow.
+
+### Limits
+- Unit = one sim hour at one place: average the polls (every 5 s) inside it. More polls inside an hour add little, because the same Sims are still there.
+- can-show = 2.49 x standard error of the ratio over those hours (one-sided 5 %, 80 % power). "Enough" = can-show <= 20 %.
+- Per sign: hollow (no samples, household or camera not at the place, or vanilla 0); FAIL when ratio < 0.9, the drop is larger than can-show and both our runs lie below both vanilla runs;
+  INCONCLUSIVE when the two vanilla runs differ by more than 10 %; PASS when there is enough and ratio >= 0.9; else "can only show a drop of N %".
+- Run: PASS only when venue, street, near and guests all PASS. Any hollow, inconclusive or thin sign keeps it from PASS and is named.
+
+### Tour (the same places and hours in every arm), one job = 16 sim hours
+08-10 street, 10-12 venue A, 12-14 venue B, 14-16 street, 16-20 at home (visiting hours), 20-24 venue C (night). One start hour by `clock_hour`, then one sim hour that is not counted.
+The selected Sim goes with `sim_visit_lot {lot:"lot:<id>", autonomous:false}`; measure only once it stands on the lot (hollow if it does not arrive). EA wants more Sims on a lot where the
+player's Sim is, so the household must really be there, not only the camera. Stay a whole hour at each place: a camera that jumps around loads the town and hides the fault.
+Places are NOT chosen. EA's hours per venue type are in the XML resource `Venues` (MetaAutonomyManager.cs:284; columns DesiredSimCountWhenPlayerControlledSimIsHere, HourOpen), not yet extracted.
+Street spot: a fixed point between two busy community lots, as numbers in the repro. The tour hours above are assumed until that table is read.
+
+### Queue, in this order (Bridgeport; placeholder pins for 1212d)
+van-1 (no mod), main-1, van-2, main-2, then fo-1, hk-1, sw-1.
+| Arm | State |
+|---|---|
+| main | clouding on, homes clouded (`kCloudedRecloudHomes`, `kCloudedDesimReturn` on, `kCloudedHomesKeepOccupied` off), far-Sim on with G1-G3 (`farsimfloor`, `farsimvisitt4`, `npcpartyhost`; exact far names: PLACEHOLDER, follow the far-Sim plan for 1212d) |
+| fo | as main, far-Sim off: shows what far-Sim brings |
+| hk | as main, `kCloudedHomesKeepOccupied` on: the fallback |
+| sw | clouding and far-Sim off, our other switches on |
+- Minutes [estimate]: the old plan's rate is about 56 s per sim hour, so 16 sim hours = 15 min, plus about 6 min load and settling = 21 min per job (was 50). First four jobs 1.4 h (was 3.3 h), all seven 2.5 h.
+- What it can show [assumes 40 % spread from hour to hour; the vanilla runs give the real value]: two runs per arm show a drop of about 25 % in `near`, 35 % in `venue`, 50 % in `street` and
+  `guests`. 20 % needs about 50 counted hours per arm and sign, 10 % about 200. So four jobs find a clearly emptier world, not a 10 % one, and will usually end "can only show".
+  To get near 20 %: add van / main pairs of the same queue.
+- Sunset Valley: no Baseline-SV save is in the Saves folder today (Baseline-BP and Baseline-BP-Spring are). Make it first, then the same seven jobs.
+- Cannot show: parties (G3 is too rare), festivals, role and service Sims, cars, other venues.
+
+### To build (test tooling only), in this order
+1. `tools/harness/live-tour.ts`: harness-side step `live_tour` of repro.ts (wire it like `npc_ledger`, add it to `LOCAL_OPS` in reach-check.ts). One JSON line per poll or per sim hour into the job log.
+2. `liveness-ratio.ts`: read those lines, limits above, exit codes PASS 0, FAIL 1, anything else 3; today it passes OFF = 0. Self-check cases and `// mutant:` markers for each limit.
+3. Repro `world-liveness-sv` and the tour args of `world-liveness-bp` in repros.json. 4. The new queue, dry run when the machine is free.
+Estimate 1-2 h, then one smoke job.
 
 ## Need searches and refusals
 - Refusals on a loading lot: the sliced status line has `npc-refused=` (counter 6024). Freeze refusals: no counter checked.
 - Need searches that skip a clouded lot (empty `Lot.Map`): no counter found; only a lower `venue` shows it.
 
-## Gaps that need code
-| Gap | Effort |
-|---|---|
-| Vanilla package (all switches off except livecensus) + native ini with patches off; both pins are placeholders | 30-60 min |
-| Stub fix (trace done, design above; decision on clouded homes) | 1-2 h + one live job |
-| Census package, read-only: live total per hour, bodies removed / returned, parties, festival and service Sims, cars, need-search skips | 1-2 h |
-| `liveness-ratio.ts`: gate `actors`, hollow on OFF = 0, event counts | 20 min |
-
-## Items for clouding-1219.json (bugfix/triage-states-1212; its format was not read)
-Liveness gate: this queue PASS; stub return fixed (`desimreturn` gone= reads 0 for loaded homes); vanilla spread measured.
-
-Left: real pins, the SV save name, dry run and `test-audit.ts`, docs/index.md line, PLAN.
+## Items for clouding-1219.json (format of bugfix/triage-states-1212)
+Replace the "missing" entry of the liveness jobs by this item once the queue exists; `build` stays null (open, so --expect fails) until the pins are fixed:
+```json
+{ "queue": "liveness-visible-1212", "jobs": ["lvv-bp-van-1", "lvv-bp-main-1", "lvv-bp-van-2", "lvv-bp-main-2", "lvv-bp-fo-1", "lvv-bp-hk-1", "lvv-bp-sw-1"], "build": null }
+```
+- A vanilla job has no asi or ts3fixes to match, so `--expect` can never call it met as it is now: that needs a rule there or its own item with a waiver.
+- A job PASS only means that the run measured something. The ratio verdict is a separate command: keep "liveness-ratio.ts PASS on the four jobs" in `missing` until it is read.
+- The stub return is judged by its own queue (bugfix/desim-return-1212), not here.

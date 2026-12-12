@@ -1,5 +1,5 @@
 {
-  "note": "NOT ARMED, NOT DRY-RUN, placeholder pins. Release liveness gate: docs/handoff/liveness-release-gate-1212.md (limit, order, gaps).",
+  "note": "SUPERSEDED, DO NOT ARM: judges town totals with the camera at home; the visible-world version is designed in the handoff. NOT DRY-RUN, placeholder pins. Release liveness gate: docs/handoff/liveness-release-gate-1212.md (limit, order, gaps).",
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": false,
