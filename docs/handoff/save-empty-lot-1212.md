@@ -40,7 +40,7 @@ There was no global list of forbidden lines, only `logForbid` per job. New: `NEV
 |---|---|---|
 | v0.3.4 Steam and EA 1.69 | package `kCloudedBorn=False`, `kCloudedRecloud=False`, every other `kClouded*` False; ini `[Clouded] Born=0`; code present, `pagein-after-flush` text not in the DLL | not affected as shipped |
 | v0.3.0 to v0.3.3, Steam and EA | no clouding tunable, DLL code or ini section | not affected |
-| 12 experimental builds, v0.3.2-exp.20261121 to v0.3.3-exp.20261203 | same | not affected |
+| 13 experimental builds, v0.3.2-exp.20261121 to v0.3.3-exp.20261203 | same | not affected |
 | draft handover kits of 2026-11-20 | same | not affected |
 | EA 1.69 1208z test asi + ini (private dev repo, 2026-12-11) | ini `Born=1`; no package in the release | not a player build; package switches not checkable from it. The local Steam 1208z package has Born and Recloud True and the wait |
 | v0.3.5 candidate | no tag, release, branch or registered build found | not checkable |
