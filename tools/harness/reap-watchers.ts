@@ -11,6 +11,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { winProcRows } from './track.ts';
+import { killTree as killWholeTree } from '../proctree.ts';
+import { dropStaleJob, QUEUE_DIR } from './hold.ts';
 
 export type P = { pid: number; ppid: number; name: string; cmd: string; start?: string; cpu?: number /* CPU seconds, Windows only */ };
 const WIN = process.platform === 'win32';
@@ -53,18 +55,35 @@ export function findOrphans(ps: P[], now = Date.now(), self = process.pid): numb
   return [...hit];
 }
 
+
+// Leaked test workers (2026-12-12): a hard kill (taskkill /F, no /T) of gate-check / selftest-all / a queue dry-run skips every handler, and
+// Windows kills no children. Roots of such trees: node running tools/**/*.ts with --dry-run or --self-check, or a rewind-spike/rewind-toy exe,
+// whose parent is gone (or a reused pid) for longer than graceMs. Killed with their whole tree. Real chains/queues/game never match.
+const LEAK_NODE = /^node(\.exe)?$/i, LEAK_CMD = /tools[\\/](?:[\w.-]+[\\/])*[\w.-]+\.ts"?(?:\s.*)?\s--(?:dry-run|self-check)\b/, LEAK_EXE = /^rewind-(spike|toy)(\.exe)?$/i;
+export function leakedTools(ps: P[], now = Date.now(), graceMs = 120_000, self = process.pid): number[] {
+  const by = new Map(ps.map(p => [p.pid, p])), mine = new Set<number>();
+  for (let q = by.get(self); q && !mine.has(q.pid); q = by.get(q.ppid)) mine.add(q.pid);
+  const ms = (p: P) => (p.start ? Date.parse(p.start) : NaN);
+  const parent = (p: P) => { const q = by.get(p.ppid); return q && !(ms(q) > ms(p)) ? q : undefined; };   // younger parent = reused pid
+  return ps.filter(p => !mine.has(p.pid) && ((LEAK_NODE.test(p.name) && LEAK_CMD.test(p.cmd)) || LEAK_EXE.test(p.name))
+    && (!parent(p) || (!WIN && p.ppid === 1)) && now - ms(p) >= graceMs).map(p => p.pid);
+}
+
 const killPid = (pid: number) => {
   try { if (WIN) execFileSync('taskkill', ['/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 }); else process.kill(pid, 'SIGKILL'); return true; } catch { return false; }
 };
 // found/killed counts; never throws
-export function reap(kill = false, ps?: P[], kf = killPid): { found: number; killed: number } {
+export function reap(kill = false, ps?: P[], kf = killPid, kt: (pid: number) => void = killWholeTree, jobDir = QUEUE_DIR): { found: number; killed: number; stale?: string } {
   try {
-    const f = findOrphans(ps ?? listProcs());
-    return { found: f.length, killed: kill ? f.filter(p => kf(p)).length : 0 };
+    const all = ps ?? listProcs(), f = findOrphans(all), l = leakedTools(all);
+    const stale = kill ? dropStaleJob(jobDir) : undefined;   // a job-running marker of a dead pid is not a job
+    if (stale) console.log(`reap: removed stale job-running (${stale}: pid dead)`);
+    if (kill) l.forEach(p => kt(p));
+    return { found: f.length + l.length, killed: kill ? f.filter(p => kf(p)).length + l.length : 0, ...(stale ? { stale } : {}) };
   } catch { return { found: 0, killed: 0 }; }
 }
 // one log line for callers: undefined when nothing was killed
-export const reapLine = (): string | undefined => { const r = reap(true); return r.killed > 0 ? `reap: ${r.killed} watcher(s)` : undefined; };
+export const reapLine = (): string | undefined => { const r = reap(true); return r.killed > 0 ? `reap: ${r.killed} orphan(s)` : undefined; };
 
 // ---- stale agent runs (--runs). Pure classifier over process rows + a context; the impure layer (runsContext) reads git, files and the lock.
 // Flags the ROOT of a run tree (kill by pid tree). Never: chain/queue/track/night-run/apex-run, nohup chain scripts, the game, a tree holding a live
@@ -231,6 +250,29 @@ function runsSelfCheck() {
 async function selfCheck() {
   runsSelfCheck();
   const assert = await import('node:assert/strict');
+  // leaked test workers: orphan roots only, after the grace; never live trees, chains, real queues or ourselves
+  {
+    const b0 = Date.now() - 3600e3, t0 = new Date(b0).toISOString(), n0 = b0 + 600e3;
+    const lp: P[] = [
+      { pid: 1, ppid: 0, name: 'node.exe', cmd: 'node tools/harness/reap-watchers.ts --self-check', start: t0 },
+      { pid: 20, ppid: 999, name: 'node.exe', cmd: 'node tools/harness/queue.ts tools/harness/queues/a.json --dry-run', start: t0 },   // orphan root
+      { pid: 21, ppid: 20, name: 'node.exe', cmd: 'node tools/x.ts --self-check', start: t0 },   // child of the root: goes with the tree
+      { pid: 22, ppid: 998, name: 'rewind-toy.exe', cmd: 'rewind-toy.exe', start: t0 },
+      { pid: 23, ppid: 997, name: 'node.exe', cmd: 'node tools/harness/chain.ts run x', start: t0 },   // a chain: never
+      { pid: 24, ppid: 996, name: 'node.exe', cmd: 'node tools/harness/queue.ts q.json', start: t0 },   // a real queue: never
+      { pid: 25, ppid: 1, name: 'node.exe', cmd: 'node tools/y.ts --self-check', start: t0 },   // live parent
+      { pid: 26, ppid: 995, name: 'node.exe', cmd: 'node tools/z.ts --self-check', start: new Date(b0 + 570e3).toISOString() },   // inside the grace
+    ];
+    assert.deepEqual(leakedTools(lp, n0, 120_000, 1), [20, 22], 'orphan roots only');
+    assert.deepEqual(leakedTools(lp, n0, 0, 20), [1, 22, 26], 'self is spared; grace 0 takes the young one');
+    const killed: number[] = [], dir = mkdtempSync(join(tmpdir(), 'reap-job-'));
+    try {
+      writeFileSync(join(dir, 'job-running'), 'j1 999999999');
+      const r = reap(true, lp, () => true, p => killed.push(p), dir);
+      assert.ok(r.stale?.startsWith('j1') && !existsSync(join(dir, 'job-running')), 'reap removes a dead-pid job-running marker');
+      assert.deepEqual(killed, [1, 20, 22, 26], 'reap kills leaked roots by tree (at the real clock the young one is past its grace)');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
   const T = '2026-12-06T10:00:00', OLD = '2026-12-06T08:00:00', now = Date.parse('2026-12-06T10:10:00');
   const ps: P[] = [
     { pid: 1, ppid: 0, name: 'node.exe', cmd: 'node self-check' },
@@ -255,7 +297,7 @@ async function selfCheck() {
   const got = findOrphans(ps, now, 1).sort((a, b) => a - b);
   if (WIN) assert.deepEqual(got, [20, 21, 22, 32, 33, 36]);
   assert.deepEqual(reap(false, ps), { found: findOrphans(ps).length, killed: 0 });
-  assert.equal(reap(true, [], () => true).killed, 0);
+  assert.equal(reap(true, [], () => true, undefined, join(tmpdir(), 'reap-no-such-queue-dir')).killed, 0);
   // real orphan: a detached shell starts tail then dies; tail must be found and killed, a live child of this process must not
   const d = mkdtempSync(join(tmpdir(), 'reap-')), f = join(d, 'x.log'), mark = basename(d);   // mark: unique per run, so other self-checks and queue/monitor tails never match
   const d2 = mkdtempSync(join(tmpdir(), 'reap-foreign-')), f2 = join(d2, 'x.log');   // foreign orphan tail: a different file, must be ignored and survive

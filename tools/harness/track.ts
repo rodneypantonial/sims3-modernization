@@ -342,7 +342,10 @@ export function status(e: Env) {
   L.push(`hold:        ${h ? `${h} (${ageMin(holdFile(e)).toFixed(0)} min)` : '-'}`);
   if (h) L.push(`hold owner:  ${holdOwner(h) ?? 'NONE (old hold without owner=: counts as the main checkout; a worktree releases it only with --force-hold)'}`);
   const j = jobState(e, c.alive);
-  L.push(`job:         ${j ? `${j.id} pid ${j.pid} ${j.alive ? 'alive' : 'DEAD (stale marker)'}${j.owner ? ` owner ${j.owner}` : ''}` : '-'}`);
+  // a dead marker is not a job: 'job: -' (busy checks of backlog scripts test this line), the stale marker on its own line
+  const live = j?.alive ? j : null;
+  L.push(`job:         ${live ? `${live.id} pid ${live.pid} alive${live.owner ? ` owner ${live.owner}` : ''}` : '-'}`);
+  if (j && !j.alive) L.push(`stale job:   ${j.id} pid ${j.pid} DEAD (stale marker; hold.ts wait-job-end or the reaper removes it)`);
   L.push(`game:        ${c.game.length ? `${GAME_EXE} ${c.game.map(g => g.pid).join(', ')}` : '-'}`);
   L.push(`chains:      ${c.chains.length ? c.chains.map(p => `${p.script} pid ${p.pid} since ${p.start ?? '?'}`).join('; ') : '-'}`);
   L.push(`queues:      ${c.queues.length ? c.queues.map(p => `${p.queue} pid ${p.pid}`).join('; ') : '-'}`);
@@ -417,7 +420,7 @@ if (import.meta.main) {
       assert.deepEqual(nc.filter(p => p.pid >= 70).map(p => [p.pid, p.script]), [[70, 'chain-night1.ts']]); assert.equal(chainName('chain-night1.ts'), 'chain-night1');
       // stale job-running (dead pid) + stale main.lock (no build process)
       writeFileSync(join(d, 'job-running'), 'j1 777'); mkdirSync(join(d, 'main.lock'));
-      assert.ok(status(e).some(l => /DEAD/.test(l)) && status(e).some(l => /main\.lock: .*STALE/.test(l)));
+      assert.ok(status(e).some(l => /^job:\s+-$/.test(l)) && status(e).some(l => /^stale job:.*DEAD/.test(l)) && status(e).some(l => /main\.lock: .*STALE/.test(l)));
       const did = clean(e);
       assert.ok(!existsSync(join(d, 'job-running')) && !existsSync(join(d, 'main.lock')), 'stale markers removed');
       assert.ok(did.some(l => /orphan tail/.test(l)) && killed.includes(13) && !killed.includes(14));

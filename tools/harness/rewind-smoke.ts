@@ -21,7 +21,8 @@
 // Verdict: FAIL when the tool ended the game (exit 3), the game is gone, or it no longer answers; a refusal is a result.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { killUnder } from '../proctree.ts';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
@@ -138,6 +139,17 @@ async function selfCheck() {
   assert.equal(pickRewindExe('w', 'm', fk(nomain), hk(nomain)).from, 'none');
   assert.equal(pickRewindExe('w', null, fk(same), hk(same)).from, 'none');
   assert.ok(REWIND_ON.test('serverChannelMemSize = 72MB\r\n\r\nrewindMode = True\r\n') && !REWIND_ON.test('serverChannelMemSize = 72MB\n# rewindMode = True\n'));
+  if (process.platform === 'win32') { // killUnder: a process running from a folder (command line under it) dies, others live
+    const kt = mkdtempSync(join(tmpdir(), 'rewind-killunder-')), js = join(kt, 'idle.js');
+    try {
+      writeFileSync(js, 'setInterval(() => {}, 1000);');
+      const c = spawn(process.execPath, [js], { windowsHide: true, stdio: 'ignore' });
+      await sleep(500);
+      assert.ok(killUnder(kt) >= 1, 'killUnder kills the process started from the folder');
+      for (let t = 0; t < 50 && c.exitCode === null && c.signalCode === null; t++) await sleep(100);
+      assert.ok(c.exitCode !== null || c.signalCode !== null, 'killed process exited');
+    } finally { killUnder(kt); rmSync(kt, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
+  }
   const vswhere = join(process.env['ProgramFiles(x86)'] ?? '', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
   if (process.platform !== 'win32' || !existsSync(vswhere)) { console.log('rewind-smoke self-check: flags and parser ok; toy selftest skipped (no MSVC build tools)'); return; }
   // built into a temp folder (REWIND_OUT), never the checkout's out\: a build there would hide a missing exe from pickRewindExe
@@ -155,6 +167,7 @@ async function selfCheck() {
     catch (e: any) {
       console.error(String(e.stdout ?? '').split('\n').filter((l: string) => /FAIL|error|result/.test(l)).join('\n'));
       if (attempt >= 2 || !busy) throw new Error(`toy selftest failed: ${e.message.split('\n')[0]}`);
+      killUnder(tmp);   // a timed-out selftest leaves its toys behind (execFileSync kills only the selftest exe)
       console.error('WARN rewind-smoke: toy selftest failed with a game running (loaded machine), one more attempt');
     }
   }
@@ -171,7 +184,7 @@ async function selfCheck() {
     assert.equal(await s.quit(), 0);
   } finally { toy.kill(); }
   console.log(`rewind-smoke self-check: toy selftest PASS (${oks} checks), serve protocol ok`);
-  } finally { await sleep(500); try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch (e) { console.log(`rewind-smoke self-check: WARN temp build ${tmp} not removed (${(e as Error).message.split(/\r?\n/)[0]})`); } } // AV can hold the fresh exe
+  } finally { killUnder(tmp); await sleep(500); try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch (e) { console.log(`rewind-smoke self-check: WARN temp build ${tmp} not removed (${(e as Error).message.split(/\r?\n/)[0]})`); } } // AV can hold the fresh exe
 }
 
 async function main() {
