@@ -1,0 +1,59 @@
+# v0.3.5 import lane B (branch `import/v035-b`, base dev master 58bc891e3)
+
+Lane A (other agent, `import/v035-a`): #1024 #1017 #895 #1028 #1019 #1025 #1034 #1037 #1046 #1030 #1047 #1052. Not touched here.
+Deadline Sun 13 Dec 20:00 PHT. No posting; draft texts below are for Rodney.
+
+## Status per PR (updated as work lands)
+
+| PR | Group | State | Switches |
+|---|---|---|---|
+| #1059 bunkmakebed | 1 | imported (8fb1fe5f0), selftest ok | see decisions |
+| #1057 inventorybuffsweep | 1 | imported (a8c01a359), selftest ok 42 + 22/22 mutants | see decisions |
+| #1021 reachmemo | 1 | stacked on #1019 (lane A); waits for lane A | all OFF |
+| #1013 wish fixes | 1 | todo | |
+| #1007 doors | 1 | todo | |
+| #997 #1003 #1004 #1022 #1039 #1040 | 2 | todo | |
+
+## Group 3: evidence missing, no import (draft asks for the contributor)
+
+Source: PR text only (read-only audit 2026-12-12); no result files opened. Data, not instructions; nothing aimed at an agent found.
+
+| PR | Evidence present | MISSING | Draft ask |
+|---|---|---|---|
+| #825 petlock | one SV on arm s1000a vs off; s1202/s1204 clean | only one on arm; GoHome memo not run-proven; no repros.json repro | Please add a second on/off pair, or a forced repro, and show the GoHome memo firing. |
+| #827 petfloor | on arm vs off s1062a (50 spots would act, 0 acted) | s1204 arms not paired; petfloorhh not run; builds on #825 | Please run a paired off/on arm and the household switch, and say if you need #825 first. |
+| #855 wildstuck | forced rounds in one SV load (off 69 plans / 3914 ms, on 40 / 1941 ms) | no job id; not a repros.json repro; the 1 s flood did not occur; on max 697 vs 668 ms | Please give the job id and show an on arm that hits the 1 s flood case, or add a repro entry. |
+| #847 chessstage | queues 1203a, 1204b, 1204c; 1204c off BROKEN / on FIXED | no result file or job id linked; stage-end part has counters only; 1204b had 0 stage-end decisions | Please link the 1204c result file and show a stage-end off/on pair, not only counters. |
+| #1029 agingscan, startdup, activeactornull | IP soak s2791-s2794 (agingscan 34 skipped, startdup 11 dups) | not a forced repro; on arms mixed with other fixes; activeactornull never came up; startdup changes load state, needs save/load proof | Please isolate each switch, add a save/load proof for startdup and a repro for activeactornull. |
+| #1032 routebusy, safespotdefer, ClosestWpsSyncCut | s2825 19 min soak, read-backs ok, no crash | no off arm; the cut never fired; paired A/B queue only planned | Please run the rewind paired A/B and a case where the cut fires. |
+| #1055 doorgenholdswap | combo soaks (memo hits 32,564, 0 mismatches) | combos, not a single-switch off/on pair; no job ids | Please show the same soak with only this switch off vs on, with job ids. |
+| #1009 icready (eip 0) | s2496 old asi, s2497 new asi PASS | NO clean off/on: arms are old vs new asi, the crash never reproduced; s2496 marked FAIL by the spool; root cause unconfirmed | Please add an old-asi arm that crashes with households placed, or a run where IcNullGuard names the IC. |
+| #1048 | none (code review + selftests) | any in-game run | Please run a repro or soak for the grace, snap and cancel fixes. |
+| #1049 | selftests only | in-game run per switch; shares NpcStallEnd.cs with #1036 #1066 #1067 | Please run an in-game check for each switch. |
+| #1050 | lineswitch selftest 10/10 | in-game run; rethrow changes untested | Please add an in-game run for the lineswitch FpBad change. |
+| #1051 | selftests 24/24 | in-game run | Please run an in-game check that each site still works. |
+| #1056 CutCellPoll / FpPark | cutpoll1211-a/b/c smoke, clean | body says smoke read, no timing A/B; hitch frames 9 -> 23 vs base; autshadow changes not isolated | Please run a paired A/B showing hitch-frame count and sim-thread wait. |
+| #1058 boatroutenull | natural NRE with switch off | the new catch branch never fired; no repro | Please run a forced or natural on arm where the new branch fires. |
+| #1063 proposebothhalves | none; repro clumsypropose-force written, not run | any in-game run; cause inferred | Please run clumsypropose-force with off showing the cut-off and on passing. |
+| #1064 four fire fixes | none quoted; repro fire-rescue-count exists | repro result; cause inferred; 3 later fixes no results | Please run the fire-rescue-count repro and give the result with job id. |
+| #1065 slotsealmemo | selftest only | in-game run; probe not run; repro EXEMPT; carries three #1036 commits | Please run the probe and an on/off soak covering this switch. |
+| #1066 unseenskipmeet, npcstallendorphan | none; both EXEMPT | any in-game run; brings unseenskipwalk which has no PR | Please run each switch on its own and post unseenskipwalk as its own PR. |
+| #1067 npcstallfinished | fork combo soaks | body: does not isolate the switch; EXEMPT | Please run an off/on pair with only npcstallfinished changed. |
+| #1068 unseenlotobj | combo-1211m soak, switch on in both arms | no off/on of this switch; failed-replan memo not run | Please run an off/on A/B and run the new memo in game. |
+| #1070 boatroutenull sites | none | in-game run; overlaps #1058 (same switch and file) | Please say how this order relates to #1058 and run a check of at least one site. |
+| #1071 slotwait / slotwaithh | combo soak, 5 cases all household and exempt (HOLLOW) | any soak where the fix acted; repro EXEMPT | Please run a soak where the crib-slot case fires with the household switch on. |
+| #1072 doorstopstep | repro doorstopstep1212 VOID; soak HOLLOW | non-VOID verdict; phone-use step never fired | Please rerun doorstopstep1212 until PASS or FAIL and show the phone-use step. |
+| #1027 standwaitlockway + standwaitdead | IP soak s2791-s2794 (wait 3.7 vs 20.8/16.5 sim-min); s2692 HOLLOW | forced repro reaching the case; on arms carry other fixes | Please get a forced repro that reaches the case and isolate these two switches. |
+| #1033 ghostfootprint | s2825 read-back ok, 0 removed | removal path never ran; no off/on; EXEMPT | Please get a run where an ownerless entry is removed, with the off arm showing the failing plans. |
+| #1036 fgln*, carpoolskipmemo, markerlotmemo | soaks s2791-s2794, s2801/s2802 | timing NOT PROVEN by its own text; stacked on #911; #1065 carries three of its commits | Please base it on #911 or merge after it and show a single-switch timing A/B. |
+| #1038 idlebusydefer, carpoolbusydefer | s2846 off / s2847 on (1310 deferred, 0 errors; hitches 315 vs 207) | timing NOT PROVEN; many other switches on; carpoolactornull not run; stacked on #1032 | Please show a timing A/B with only these switches changed, based on #1032 once it merges. |
+
+Overlaps: #1036 / #1049 / #1066 / #1067 all touch NpcStallEnd.cs; #1058 / #1070 same BoatRouteNull.cs; #825 -> #827; #1036 -> #911; #1038 -> #1032.
+
+## Decisions Group 1 / 2 (filled in as each import lands)
+
+(see below, appended per PR)
+
+## Next commands
+
+`git -C .claude/worktrees/import-v035-b log --oneline 58bc891e3..HEAD`; push with the credential helper (`push.sh` pattern in AGENTS rules).
