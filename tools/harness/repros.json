@@ -2619,6 +2619,102 @@
     ]
   },
   {
+    "id": "ui-buffgridtick-rate",
+    "bug": "ui-buffgridtick: buffgridtick saves a moodlet grid rebuild only when two or more buff changes fall in one frame; at normal speed none folded in 1 min (bgt-1212c)",
+    "fix": "buffgridtick on for 10 min of ultra play: counters 9283 queued (rebuilds run) and 9284 folded (rebuilds saved), grid read at 5 and 10 min",
+    "save": "Baseline-BP-Spring",
+    "expect": "queued and folded after 5 and 10 min of ultra play, failed 0, grid matches True",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off before the clock moves"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "motive": "Hunger",
+          "sim": "household",
+          "value": 60
+        },
+        "waitS": 1,
+        "note": "keep the household fed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true
+        },
+        "waitS": 1,
+        "note": "on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "at the start"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 299,
+        "note": "5 min of ultra play"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "after 5 min"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "motive": "Hunger",
+          "sim": "household",
+          "value": 60
+        },
+        "waitS": 299,
+        "note": "keep the household fed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "after 10 min"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": false
+        },
+        "waitS": 1,
+        "note": "off"
+      }
+    ]
+  },
+  {
     "id": "sim-name-cache",
     "bug": "SimDescriptionCore.get_FirstName/get_LastName/get_FullName run the localized-string lookup (native FNV-64, table walk, new string) on every read: 22 of 51 GetLocalizedStringByString samples, ~0.14% managed (docs/54)",
     "fix": "ts3fixes NameCache.cs NameCacheHook (switch namecache, tuning kSimNameCache, default off): answers cached by the stored name strings, robot check on every FullName read, cleared at world load and on locale change. Self-check Ts3Fixes.Fixes.NameCacheCheck compares off vs on for every Sim",
