@@ -243,4 +243,4 @@ the guard as EA's does.
 - A smoke with `StackGuardKB=128` and Depth128 on: install OK line, 0 refusals in natural play, read-back of the ini.
 - A forced repro: a script that recurses through a native->managed call (e.g. a delegate through `runtime_invoke`) until
   refused, with the switch on vs off. Off should crash with a stack overflow; on should give a ScriptError
-  StackOverflowException.
+  StackOverflowException.

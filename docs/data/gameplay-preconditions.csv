@@ -338,3 +338,4 @@ egg_state,BuskEggHandlers,Live,none (read: dragon egg hatch fields; docs/375 sec
 desim_save,DesimSaveHandlers,Live,"none: NPCs faded out the way clouding does (ts3fixes-eligible only, never household / selected / unknown scope), then a timed Repro-* save in the same slice (docs/1004)",cheat,in a world; no save running; Repro-* names only,handler,none
 npc_records,NpcRecordsHandlers,Any,none (read: one row per resident of a household with a home lot; npc-ledger.ts save/load read-back),harness,,handler,none
 npc_items,NpcRecordsHandlers,Any,none (read: NPC items per household by type; docs/1004),harness,,handler,none
+stackguard_repro,StackGuardReproHandlers,Any,none (TEST-ONLY: native->managed MethodInfo.Invoke recursion on the sim thread until [Interp] StackGuardKB refuses; docs/873 §9),stress,forced C stack exhaustion for the [Interp] StackGuardKB repro only; guard off = native crash,handler,none
