@@ -19,7 +19,7 @@ let bad = 0, killed = 0;
 const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 execFileSync(build('cloudedcarry-test.exe', core), [], { stdio: 'inherit' });
 
-const text = readFileSync(core, 'utf8');
+const text = readFileSync(core, 'utf8').replace(/\r\n/g, '\n');   // autocrlf checkouts: the multi-line mutant anchors use LF
 const mutants: [string, string, string][] = [
   ['Why order: travel before exempt', 'if (exempt) return kWhyExempt;\n            if (travel) return kWhyTravel;', 'if (travel) return kWhyTravel;\n            if (exempt) return kWhyExempt;'],
   ['Why: exempt ignored', 'if (exempt) return kWhyExempt;', ''],
