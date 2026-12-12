@@ -4,6 +4,9 @@
 //   --tag: a `<!-- build name -->` comment in the tuning XML, so the package's tuningDigest names this build; the game ignores it)
 // Also builds the TEST-ONLY mod mods/portalplan-test (MonoPatcher [TypePatch] on Lot.OnPortalPathPlan, docs/94 §20 job 17)
 // into build/ts3-portalplan-test.package when MonoPatcher's package is in the installer cache; skipped otherwise.
+// check for the mutants: --check "node tools/setup/tuning-defaults.ts --self-test" (reads this XML; a marker quotes \" so it is no XML line)
+// mutant: ["destroy gate off in the package","kCloudedDestroyGate value=\"True\"","kCloudedDestroyGate value=\"False\""]
+// mutant: ["EP venue re-cloud off in the package","kCloudedEpVenueRecloud value=\"True\"","kCloudedEpVenueRecloud value=\"False\""]
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

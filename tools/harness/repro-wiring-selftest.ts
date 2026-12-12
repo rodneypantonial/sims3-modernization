@@ -5,6 +5,11 @@
 // Not covered: the reload loop in sweepDeps (it needs a real rewind session).
 //   node tools/harness/repro-wiring-selftest.ts --self-check
 //   node tools/harness/run-mutants.ts tools/harness/repro.ts --check "node tools/harness/repro-wiring-selftest.ts --self-check"
+// mutant: ["virtual clock stands still","{ now += ms; return setImmediate(f); }","{ return setImmediate(f); }"]
+// mutant: ["soft flag lost","soft: c.soft, until","until"]
+// mutant: ["agent signal never moves","n: c.sig?.(t()) ?? 0","n: 0"]
+// mutant: ["host signals never move","c.tick?.(t()); ",""]
+// mutant: ["case rules lost","everyS: 5, ...c.until","everyS: 5"]
 import assert from 'node:assert/strict';
 import cp from 'node:child_process';
 import fs from 'node:fs';

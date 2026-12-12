@@ -764,6 +764,9 @@ namespace Ts3Fixes
 
         // docs/370 §213/§214 (back in §219.7): a world-builder data object joins a keep row's cloud list when it is on the lot, or off any
         // lot and standing on it (§41.11 adopt rule)
+        // mutant: ["data object of another lot joins","|| (offAnyLot && standsHere)","|| standsHere"]
+        // mutant: ["any off-lot data object joins","|| (offAnyLot && standsHere)","|| offAnyLot"]
+        // mutant: ["only on-lot data objects join","return onThisLot || (offAnyLot","return onThisLot && (offAnyLot"]
         public static bool KeepCloudWbd(bool onThisLot, bool offAnyLot, bool standsHere)
         {
             return onThisLot || (offAnyLot && standsHere);
@@ -816,6 +819,9 @@ namespace Ts3Fixes
         // docs/370 §224: KeepPlan sees only the pins checked object by object (hook pins, vehicle holds). The mark also pins by holds
         // outside them (§70 special holds, §71.4 urn holds, a world type pin); a keep row clears the lot's pin, so a lot with such a
         // key gets none. lotPins null = no mark walk (KeepPlan alone decides).
+        // mutant: ["unchecked hold accepted","!checkedKeys.Contains(k)) return false;","!checkedKeys.Contains(k)) return true;"]
+        // mutant: ["nothing checked accepted","if (checkedKeys == null || !checkedKeys.Contains(k))","if (checkedKeys != null && !checkedKeys.Contains(k))"]
+        // mutant: ["no mark walk refuses","if (lotPins == null) return true;","if (lotPins == null) return false;"]
         public static bool KeepPinsCovered(List<string> lotPins, List<string> checkedKeys)
         {
             if (lotPins == null) return true;

@@ -1,6 +1,6 @@
 // Offline self-check of the must-load rules of clouded progressive world load (mods/ts3fixes/src/CloudedCore.cs, docs/370).
 // Windows (.NET Framework csc).
-//   node tools/selftest/cloudedcensus/run.ts
+//   node tools/selftest/cloudedcensus/run.ts [--quick]   (--quick: tests and first wiring checks, without the mutations)
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -263,6 +263,7 @@ const shs = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'ScriptHotSpots.c
 if (gh.indexOf('CbWildflowerPick(') < 0 || gh.indexOf('CbWildflowerPick(') > gh.indexOf('GrowOrig();') || !day.includes('CbIndex(lots[0]) < 0 || !Wildflower.CanSpawnWildflowers()) return;')) { console.log('FAIL wildflower spring pick: page the born lot in before EA places the flower'); process.exit(1); }
 console.log('wildflower spring pick pages in first ok');
 
+if (process.argv.includes('--quick')) process.exit(0); // a mutant run of one core (run-mutants.ts --check) needs the tests only
 // mutations: each must turn the selftest red (proves the tests see the rule)
 const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8').replace(/\r?\n/g, '\r\n');
 // docs/370 §54: the catch-up skips the household lot and an unknown scope before it fires anything, fires object alarms only,
