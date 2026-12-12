@@ -14,6 +14,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kFwho = 9266;
+        const int kFwhoErrors = 9291;   // a failed refusal count; its own slot so it cannot fail the search's must-be-0 errors (9265), far-review far-search 1
 
         static bool FwOccultOk(SimDescription d)
         {
@@ -32,7 +33,7 @@ namespace Ts3Fixes
                 if (x == FW.kBuff) FbCount(s);   // FarBuff.cs
                 if (FW.OnlyBuff(x, age, occult, career)) k[kFwho + FW.ROnlyBuff]++;
             }
-            catch (Exception) { PatchCounters()[kFq + FqErrors]++; }
+            catch (Exception) { PatchCounters()[kFwhoErrors]++; }
         }
 
         // second line of "cloudedborn farstate"
@@ -45,7 +46,7 @@ namespace Ts3Fixes
                 if (k[kFwho + i] == 0 && i != FW.kBuff && i < FW.RAge) continue;
                 r += " " + (i < FW.RAge ? FarSimModel.kExclName[i] : i == FW.RAge ? "age" : i == FW.ROccult ? "occult" : i == FW.RCareer ? "career" : i == FW.RSeen ? "seen" : "only-timedBuff") + "=" + k[kFwho + i];
             }
-            return r + " occult-open=" + ShortcutOn("farsimoccult");
+            return r + " occult-open=" + ShortcutOn("farsimoccult") + " count-errors=" + k[kFwhoErrors];
         }
     }
 }
