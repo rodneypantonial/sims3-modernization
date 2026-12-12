@@ -2,6 +2,37 @@
   "_doc": "Known causes of clouded-job FAILs for tools/harness/triage-diff.ts (docs/378). on=verdict: `match` is tested on one failed check of the queue verdict (a SOFT FAIL / FAIL line, or one `log /re/` part of an events-not-fired or forbidden line, prefixed `events not fired: ` / `forbidden log lines: `); on=lot: `match` is tested on every ts3native line naming that lot (joined by newlines, `ts3fixes: ` prefix kept). `when` (optional) must also match somewhere in the run's facts (verdict, ts3native.log, the job log slice). verdict: known = a bug, fixed in `fix` (KNOWN while at least one listed commit is not in the job's build; all in the build = regression, needs an agent); expected = ruled EA behaviour; collateral = follows from another failed check of the same run (explained only when that one is); byLots = explained when every differing lot it covers is. First matching entry wins, so specific entries come before generic ones. cases.match are real lines from the 2026-12-05/06 clouded-integ-1205c runs; the self-check asserts each one classifies as its own entry.",
   "causes": [
     {
+      "id": "keepset-recloud-spawngate-drop",
+      "on": "verdict",
+      "verdict": "known",
+      "fix": [
+        "0858489fc"
+      ],
+      "class": "our bug: keep-set re-cloud built its drop list before the spawn gate cleared session litter (TrashPile/AshPile one-shots), so the frozen-check saw game-destroyed litter that the drop list still held (docs/370 keepset-recloud-drop-1212)",
+      "match": "recloud: FAIL frozen-check",
+      "when": "ts3fixes: cloudedborn: spawngate cleared \\d+ oneshot [1-9]\\d* native-drop=\\d+ lot=0x([0-9A-F]{16}) [\\s\\S]*?recloud: frozen-check lot=0x\\1 game-destroyed classes=\\[(?:[0-9A-F]{16}=(?:TrashPile|AshPile),)*[0-9A-F]{16}=(?:TrashPile|AshPile)\\]",
+      "cases": {
+        "match": [
+          "recloud: FAIL frozen-check lot=0x6C11001CBE301160 census=183 dropped=182 game-destroyed=[3CF400F63949B270]"
+        ],
+        "noMatch": [
+          "recloud: frozen-check lot=0x6C11001CBE301160 census=182 dropped=182 ok"
+        ],
+        "when": [
+          "ts3fixes: cloudedborn: spawngate cleared 0 oneshot 1 native-drop=1 lot=0x6C11001CBE301160 via=recloud kept=0 hh=0 sum=1",
+          "ts3fixes: recloud: frozen-check lot=0x6C11001CBE301160 game-destroyed classes=[3CF400F63949B270=TrashPile,3CF400F63949B271=AshPile] (?=no managed Destroy seen)"
+        ],
+        "whenNoMatch": [
+          "ts3fixes: cloudedborn: spawngate cleared 0 oneshot 1 native-drop=1 lot=0x6C11001CBE301160 via=recloud kept=0 hh=0 sum=1\nts3fixes: recloud: frozen-check lot=0x6C11001CBE301160 game-destroyed classes=[3CF400F63949B270=PlantSoil] (?=no managed Destroy seen)",
+          "ts3fixes: cloudedborn: spawngate cleared 0 oneshot 1 native-drop=1 lot=0x6C11001CBE301160 via=recloud kept=0 hh=0 sum=1\nts3fixes: recloud: frozen-check lot=0x6C11001CBE301160 game-destroyed classes=[3CF400F63949B270=TrashPile,3CF400F63949B271=Ingredient] (?=no managed Destroy seen)",
+          "ts3fixes: cloudedborn: spawngate cleared 0 oneshot 1 native-drop=1 lot=0x6C11001CBE301160 via=recloud kept=0 hh=0 sum=1\nts3fixes: recloud: frozen-check lot=0x6C11001CBE301160 game-destroyed classes=[3CF400F63949B270=?] (?=no managed Destroy seen)",
+          "ts3fixes: cloudedborn: spawngate cleared 0 oneshot 1 native-drop=1 lot=0x6C11001CBE301161 via=recloud kept=0 hh=0 sum=1\nts3fixes: recloud: frozen-check lot=0x6C11001CBE301160 game-destroyed classes=[3CF400F63949B270=TrashPile] (?=no managed Destroy seen)",
+          "ts3fixes: recloud: frozen-check lot=0x0908001D21C2C960 game-destroyed classes=[090800205A72CC80=PlantSoil,F87500F62DEC8CA0=Ingredient] (?=no managed Destroy seen)",
+          "ts3fixes: cloudedborn: spawngate cleared 3 oneshot 0 native-drop=3 lot=0x6C11001CBE301160 via=recloud kept=0 hh=0 sum=3\nts3fixes: recloud: frozen-check lot=0x6C11001CBE301160 game-destroyed classes=[3CF400F63949B270=TrashPile] (?=no managed Destroy seen)"
+        ]
+      }
+    },
+    {
       "id": "rhaway-yield-reflect",
       "on": "verdict",
       "verdict": "known",

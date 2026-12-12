@@ -19,7 +19,7 @@ import { explain, IDENT, parseIdentity } from './clouded-objdiff.ts';
 import { productNames, type Product } from '../product-names.ts';
 
 export type Cause = { id: string; on: 'verdict' | 'lot'; verdict: 'known' | 'expected' | 'collateral' | 'byLots'; fix?: string[]; class: string;
-  match: string; when?: string; lots?: 'rt' | 'differs'; cases?: { match?: string[]; noMatch?: string[]; when?: string[] } };
+  match: string; when?: string; lots?: 'rt' | 'differs'; cases?: { match?: string[]; noMatch?: string[]; when?: string[]; whenNoMatch?: string[] } };
 const REPO = resolve(import.meta.dirname, '..', '..');
 const CATALOG = process.env.TS3_TRIAGE_CATALOG || join(REPO, 'docs', 'data', 'triage-known-causes.json');   // env: self-check fixtures
 export const loadCatalog = (f = CATALOG): Cause[] => JSON.parse(readFileSync(f, 'utf8')).causes;
@@ -226,6 +226,8 @@ function selfCheck() {
       if (c.when) { const noWhen = classifyRun({ ...run, native: [] }, cat, never).hits[0]; assert.notEqual(noWhen.cause?.id, c.id, `${c.id} must need its when line`); }
     }
     for (const line of c.cases?.noMatch ?? []) { cases++; assert.ok(!new RegExp(c.match).test(line), `${c.id} must not match: ${line}`); }
+    // whenNoMatch: native-line sets (joined by newlines) the `when` must reject, e.g. the same FAIL with other classes or another lot
+    for (const w of c.cases?.whenNoMatch ?? []) { cases++; assert.ok(c.when && !new RegExp(c.when, 'm').test(w), `${c.id} when must not match: ${w}`); const h = classifyRun({ queue: 'q', job: 'j', time: '2026-12-05T00:00:00Z', build: 'b', checks: [c.cases!.match![0]], native: w.split('\n'), jobLog: [], answer: '' }, cat, never).hits[0]; assert.notEqual(h?.cause?.id, c.id, `${c.id} must stay UNKNOWN for: ${w}`); }
   }
   // a novel diff is UNKNOWN, and exit-code logic follows
   const novel: Run = { queue: 'q', job: 'j', time: '2026-12-05T00:00:00Z', build: 'b', answer: 'cloudedborn: roundtrip listed 3 equal 2 differs 1 pending 0 ruled 0 via save 3 pagein 0 row 0 [0x1111222233334444 save objects 9/8 census aa/bb inv 0/0]',
