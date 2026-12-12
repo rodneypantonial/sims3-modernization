@@ -7016,6 +7016,7 @@ static void RewindPoolParkInit(const wchar_t* ini) {
 #include "unseenanim.cpp"    // docs/144 §3.4: [UnseenAnim] U-A1 (after unseen.cpp: classifier, household table)
 #include "unseenrm.cpp"      // docs/228: [UnseenRootMotion] (after unseenanim.cpp: pass hook, classifier, visible list)
 #include "unseentable.cpp"   // docs/227 §6: [UnseenTable] (after unseen.cpp: classifier; simloop.cpp SimPumpAdd; autshadow-run.cpp g_asAddIc)
+#include "levelpin.cpp"     // docs/699: [LevelPin] (after unseentable.cpp; routegate.cpp g_rtSimTidSlot, autshadow-run.cpp g_asAddIc)
 #include "clouded.cpp"  // docs/370 P2: [Clouded] Born (after autshadow-run.cpp g_asAddIc, savewrite.cpp, unseen.cpp viewer code 38)
 
 // the world A* cost-function stubs: [RouteBudget] on, or a deadline feature with [RouteBudget] off (budgetMode then stays 0:
@@ -7319,6 +7320,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyNonSimSplit(ini) || keepLog;  // docs/329: [Diag] NonSimSplit (off; needs the task seam just above)
         keepLog = ApplyUnseenRootMotion(ini) || keepLog;   // docs/228: needs [UnseenAnim]'s pass hook (applied just above)
         keepLog = ApplyUnseenTable(ini) || keepLog;  // docs/227 §6: no call sites; a sim-pump callback and the UnObjClass hook
+        keepLog = ApplyLevelPin(ini) || keepLog;  // docs/699: no call sites; a sim-pump callback registers one internal call
         keepLog = ApplyRouteJobPhases(ini) || keepLog;  // docs/150 §7: after every owner of a phase site (observe only)
         keepLog = ApplyCellMemoProbe(ini) || keepLog;   // docs/150 §12: after [RouteJobPhases] (its job window and cell A* frame)
         keepLog = ApplyHitchSum(ini) || keepLog;        // docs/666 §5: after [RouteJobPhases] (SyncPlans) and [HitchAttr] Holders (log only, off)

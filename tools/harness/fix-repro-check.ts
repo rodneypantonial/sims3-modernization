@@ -25,6 +25,9 @@ const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-pa
 const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
+  stalelevel: 'built from code (player log 1210c): the engine pins a Sim\'s level when a route sets it (TS3W FUN_00C8A0E0, flag 0x80) and only a changed position unpins it; no script call reproduces a route leaving the pin on a wrong level, so no forced repro; rule StaleLevelCore.WantsRefresh in tools/selftest/stalelevel, judged by stalelevellog lines in natural play',
+  stalelevelhh: 'household scope of stalelevel (same reason; rule in tools/selftest/stalelevel)',
+  stalelevellog: DIAG + ' (log only: which copy of a Sim\'s level / room is stale on a no-goal plan, and the last build edit near it)',
   watchdogfailcap: 'PR #584: third route-failing reset refused, pure rule H4Core.WdFailCapRefuses with h4core selftest rows; no forced repro yet',
   watchdogocean: 'PR #584: idle-watchdog ocean-loop skip, judged by Isla Paradiso job counts of [46] resets (13/12/18 before, 0-2 after, local build); no forced repro yet',
   modsubclass: 'needs a third-party mod subclass (NRaas Woohooer EnterRelaxingEx, Shooless UseToiletEx) that no test set installs; offline self-check tools/selftest/modsubclass (docs/948 §2)',
@@ -380,6 +383,8 @@ export const EXEMPT: Record<string, string> = {
   familybathlog: 'measured by the household storm A/B of docs/686 §44 (8 Sims, one bathroom); no forced repro: the case needs a bath in progress and a second Sim with a bladder need, which the storm gives',
   dnpsubjzero: 'measured by the lwishlog off/on A/B at a Sims University new-game start (docs/695); a shadow lookup every 64th answer counts any disagreement ([5312]); no forced repro: every wish check that reads a non-Sim subject exercises it',
   lwishlog: 'diagnostics only (docs/695): one log line per new wish manager with its cost and the SimDescription.Find calls in it; changes no game state, nothing to repro',
+  levelpin: 'built from code (player log 1210c, docs/699): the route follower pins a Sim\'s engine level to its path\'s level (TS3W 0xC8A0E0, flag 0x80) and nothing unpins it at the route end; no script call sets a wrong path level, so no forced repro; rule LevelPinCore in tools/selftest/levelpin, judged by levelpin lines and counters 8870-8876 on a Platform / foundation-basement lot',
+  levelpinhh: 'household scope of levelpin (same reason; rule in tools/selftest/levelpin)',
   beeperend: 'docs/978: needs a Medical / LawEnforcement Sim of beeper level with a pager call-out that ends while the Sim is outside the work interaction (no agent step forces the beeper alarm yet); EA path read in the decompile; rule BeeperEndCore.End offline in tools/selftest/career2, handles and swaps by BeeperEndCheck',
   beeperendhh: 'household gate of beeperend (docs/978), same rule and check',
   skipworkstale: 'docs/978 section 4: needs a teen leaving a part-time job or school in the 30 sim-minutes after the shift start (no agent step drives the quit yet); rule SkipWorkStaleCore.Fire offline in tools/selftest/career2, handle and swap by SkipWorkStaleCheck',
