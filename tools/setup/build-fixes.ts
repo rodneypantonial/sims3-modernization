@@ -1232,6 +1232,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReachUse2Log value="False" />
     <kReachMore value="True" />
     <kReachMoreHousehold value="False" />
+    <kReachDoor value="True" />
+    <kReachDoorHousehold value="False" />
+    <kReachProp value="True" />
+    <kReachPropHousehold value="False" />
     <kLineWaitLog value="False" />
     <kRhShare value="True" />
     <kRhShareHousehold value="False" />
