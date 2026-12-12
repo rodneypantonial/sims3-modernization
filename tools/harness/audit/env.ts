@@ -12,7 +12,7 @@ import type { AuditCtx, Finding } from './types.ts';
 // mutant: ["pinKeys missing fixesBuild", "'fixesPackage', 'fixesBuild', 'agentPackage'", "'fixesPackage', 'agentPackage'"]
 // mutant: ["pin name strips game-copy not", "(?:game-copy\\/)?(ts3", "(ts3"]
 
-export type Build = { name: string; kind?: string; version?: string; commit?: string; created?: string; lineage?: string };
+export type Build = { name: string; kind?: string; version?: string; commit?: string; created?: string; lineage?: string; srcDigest?: string };
 export type Fix = { at: string; branch: string; commit: string; kind: string; scope: string; note?: string };
 export type Env = {
   builds: Build[];                 // docs/data/builds.json of the queue's tree
