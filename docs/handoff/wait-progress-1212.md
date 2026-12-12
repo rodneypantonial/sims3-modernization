@@ -32,11 +32,11 @@ comes still runs to maxS.
 Gaps between `recloud` log lines were not measured (the log has no timestamps).
 
 ## Open
-1. Mutants: `run-mutants.ts tools/harness/repro-loop.ts` was running at handoff time (log: session scratchpad wp-mut.log, 3 KILLED when read). Finish or
-   rerun it with no other run-mutants alive, then `git status` / `git diff` must be clean.
+1. Mutants: 6 of 6 printed KILLED, but another run-mutants process started during the run, so this is no data (record deleted). Rerun
+   `run-mutants.ts tools/harness/repro-loop.ts` with no other run alive before and after; then `git status` must be clean.
 2. test-audit and dry-run per queue: only clouded-rabbithole-1211 had a dry run (rc 0). test-audit before/after comparison incomplete.
 3. Other rules also become violations at the same date, see the V lines of `TS3_AUDIT_NOW_MS=1797307200000 node tools/harness/test-audit.ts <queue> --at start`
-   (seen on the first 7 queues: lane-gate, clouded-group, rewind, smoke-stop, superseded). Not from this branch; they refuse a start as well.
+   (seen on the first 11 queues: lane-gate, clouded-group, rewind, smoke-stop, superseded). Not from this branch; they refuse a start as well.
 4. `untilMet` has no `delta`: the world-liveness repros run as profiles, so `minutes_total atLeast 2880` is compared as an absolute value there [from code].
 5. bugfix/lenovo-merge-mutants-1212 changes the same three files.
 
