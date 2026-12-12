@@ -11,6 +11,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+// mutant: ["need met one below the limit","v >= n.n","v >= n.n - 1"]
+// mutant: ["= read as >=","n.op === '=' ? v === n.n","n.op === '=' ? v >= n.n"]
+// mutant: ["in-game need never aborts","if (n.name === name && !holds(n, v)) return `HOLLOW-PRE","if (false) return `HOLLOW-PRE"]
+// mutant: ["fact of another need aborts","n.name === name && !holds","!holds"]
+// mutant: ["unknown world fails the job","if (!world) return [];","if (!world) return ['x'];"]
+// mutant: ["save-step need not known","  lossShown: { where: 'ingame'","  lossShownX: { where: 'ingame'"]
 const REPO = resolve(import.meta.dirname, '..', '..');
 export const FACTS_FILE = join(REPO, 'docs', 'data', 'precheck-world-facts.json');
 
@@ -20,6 +26,10 @@ export const NEEDS: Record<string, { where: 'offline+ingame' | 'ingame'; why: st
   wbData: { where: 'offline+ingame', why: 'the world has world-builder data the job reads' },
   deferrableHomes: { where: 'ingame', why: 'lots a save-load can defer (mark source=save lots=N)' },
   listedLotsClouded: { where: 'ingame', why: 'listed (onlyLots) lots still clouded when the sweep starts' },
+  targetLotVacant: { where: 'ingame', why: 'the home under test has no household at the step' },
+  targetLotIn: { where: 'ingame', why: 'the lot under test is loaded at the step (false = not out)' },
+  jobSlotFree: { where: 'ingame', why: 'no re-cloud job runs at the step' },
+  lossShown: { where: 'ingame', why: 'control: without the guard the save lost the lot' },
   targetLotClouded: { where: 'ingame', why: 'the picked lot is still clouded at the step (1 = yes)' },
 };
 export type Need = { name: string; op: '>=' | '='; n: number; raw: string };
@@ -120,6 +130,7 @@ if (process.argv.includes('--self-check') && /precheck.ts$/.test(process.argv[1]
   assert.equal(g(['wbData']).feed('ts3fixes: cloudedborn: mark replays world-builder data unknown (pin kept), spawner quiet'), '', 'unknown is not a fact');
   assert.match(g(['cloudableLots']).feed('12:00:01 precheck: cloudableLots=0'), /^HOLLOW-PRE cloudableLots: got 0/);
   assert.equal(g(['cloudableLots']).feed('12:00:01 precheck: cloudableLots=4'), '');
+  for (const n of ['targetLotVacant', 'targetLotIn', 'jobSlotFree', 'lossShown']) { assert.match(g([n]).feed(`12:00:01 precheck: ${n}=0`), /got 0/); assert.equal(g([n]).feed(`12:00:01 precheck: ${n}=1`), ''); }
   assert.match(g(['listedLotsClouded>=1']).feed('12:00:01 precheck: listedLotsClouded=0'), /got 0/);
   assert.equal(g(['wbData']).feed('12:00:01 precheck: cloudableLots=0'), '', 'a fact the job does not need');
   assert.equal(g(['cloudableLots']).feed('clouded: born mark-written lots=7 world X'), '');

@@ -478,6 +478,7 @@ namespace Ts3Fixes
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             SpiReset();   // docs/384
             if (!CbLive()) return;
+            SgLoadLine();
             CslArm();   // docs/370 §10.1: native defers a save load only while armed
             sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbFillLastUs = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sNevPaged.Clear(); sNevFlush.Clear(); sVnArrivals.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbHeldBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset(); RzReset();
             // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
@@ -1602,6 +1603,7 @@ namespace Ts3Fixes
             // one lot got two checks and census=differs (spawngate-repro-sv-1207, SV Central Park). false = not in yet, no backoff.
             // docs/405 §3: inside EA's native lot / object event the page-in (and every flush it starts) waits for CbStep; a lot that is not
             // born and not mid-drop has nothing to flush: it answers as before (true), without finishing another lot's sliced page-in here
+            if (sSaveBarrier && sSgFailIn) { DiagLine("save-guard: page-in refused by the harness lot=0x" + id.ToString("X16") + " why=" + why); return false; }   // test only
             bool nev = NevDefers();
             if (nev && ((CbCount() > 0 && CbIndex(id) >= 0) || RcSlicing(id) || sSpiFlight == id) && NevDeferPageIn(id, why)) return false;
             if (!nev) SpiBeforeSync(id);   // docs/384: a sliced page-in in flight finishes first (one stream at a time)
@@ -1656,6 +1658,8 @@ namespace Ts3Fixes
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
             finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); CslAfterDone(); }
+            // loaded 0 objects: native kept the row, so the lot is still out (this used to count as in and queue a check)
+            if (rc == -21 && !sSgOff && CbIndex(id) >= 0) rc = -22;
             k.Rc = rc; k.Ms = spi ? spiMs : (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             int[] st;
@@ -2086,7 +2090,8 @@ namespace Ts3Fixes
             CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
             CbLeftDuringWait(id, st);   // §167: marked objects a Sim took off the lot while the check waited
             int twins = CbSettleKept(lot, id, st.Classes, st.Ids);
-            CbPageInMovieSetPaired(id, st);   // §220.4: after the spot twin rule, so the paired mark id is no layer row there
+            int paired = CbPageInMovieSetPaired(id, st);   // §220.4: after the spot twin rule, so the paired mark id is no layer row there
+            SgJudge(k, null, st, paired);   // save guard: judged once, here
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
             bool refill = (k.Flags & 4) != 0;
@@ -2575,6 +2580,7 @@ namespace Ts3Fixes
             if (op == "script" || op == "scriptref") return BsCensusOp(op == "scriptref");   // docs/370 §64.5 per-object script-state hash
             if (op == "censusdump") return CslCensusDump();   // docs/370 §10.2 save-load born: vanilla census of every lot
             if (op == "saveload-roundtrip") return CslRoundTrip();   // docs/370 §10.2: deferred lots equal the vanilla census
+            if (op.StartsWith("saveguard-")) return SgOp(op);   // test only
             if (op == "carry-touch" || op == "carry-touchcheck") return CarryTouchOp(op);   // docs/1001 §5 harness: touched lot pages in and keeps the change (queue d)
             if (op == "carry-held") return CarryHeldOp();   // docs/1001 §5 harness: carried lots page in, no object lost or reset
             if (op == "carry-t0") return CarryT0Op();   // docs/1001 §5 harness (queue c): T0 read-back of the deferred lots

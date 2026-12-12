@@ -92,6 +92,7 @@ tools/selftest/bookcarry/run.ts
 tools/selftest/bookhand/run.ts
 tools/selftest/buffupdate/run.ts
 tools/selftest/burglarapt/run.ts
+tools/selftest/burnttilefloor/run.ts PURE
 tools/selftest/camsafe/run.ts
 tools/selftest/carnoroute/run.ts
 tools/selftest/cartrip/run.ts
@@ -182,6 +183,7 @@ tools/selftest/rhlive/run.ts SLOW
 tools/selftest/rhquery/run.ts SLOW
 tools/selftest/routerelax/run.ts
 tools/selftest/savecleanup/run.ts
+tools/selftest/saveguard/run.ts TIMING
 tools/selftest/savercount/run.ts
 tools/selftest/screenfit/run.ts
 tools/selftest/seasonimposter/run.ts
@@ -564,6 +566,8 @@ tools/harness/carry-diff.ts PURE
 tools/harness/liveness-ratio.ts PURE
 tools/harness/lottype-pair.ts PURE
 tools/harness/npc-ledger.ts TIMING
+tools/harness/lot-check.ts PURE
+tools/harness/page-files.ts TIMING
 tools/harness/precheck.ts PURE
 tools/harness/save-hash.ts PURE
 tools/harness/triage-pack.ts TIMING
@@ -637,4 +641,5 @@ tools/harness/audit/split.ts
 tools/harness/audit/input-exists.ts SLOW
 tools/selftest/farsimsearch/run.ts PURE
 tools/selftest/recloudtrigger/run.ts PURE
-tools/selftest/farsimbuffs/run.ts PURE
+tools/selftest/farsimbuffs/run.ts SLOW
+tools/harness/gen/recloud-auto-visits-1212.mjs PURE
