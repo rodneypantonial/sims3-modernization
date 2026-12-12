@@ -117,7 +117,7 @@ const SHAPES: [string, string][] = [
   ['CloudedSaveBarrier.cs', 'write = delegate { if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return ea(); };'],
   ['CloudedSaveGuard.cs', 'while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - sSgT0)))'],
   ['CloudedSaveGuard.cs', 'bool hh = CarryExempt(LotManager.GetLot(e.Id));'],
-  ['CloudedSaveGuard.cs', 'bool r = CloudedSaveGuardCore.Refuses(bad, travel, hh);'],
+  ['CloudedSaveGuard.cs', 'bool r = CloudedSaveGuardCore.Refuses(bad, travel, hh, before, '],
   ['CloudedSaveLoad.cs', 'bool refuse = CloudedCore.SaveRefuse(left, travel);'],
   ['CloudedSecondMark.cs', 'if (!Cb2On() || CbTravelHome(lot)) return;'],
   ['CloudedSecondMark.cs', 'r = Cb2HomeGate(lot, r, hh);'],
