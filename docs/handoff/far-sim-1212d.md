@@ -9,7 +9,7 @@ Nothing was run in the game. Nothing is registered in builds.json. No counter sl
    and only the agent's switch table could turn it on. Now: tuning `kFarSimRing` (Instantiator.cs, default false; XML line in
    build-fixes.ts) and `case "farsimring": return Instantiator.kFarSimRing || ShortcutOn("farfirst");`, the same form as `farhold`.
    `farsimnraas` (return-table finding F1, relayed by the coordinator) had the same gap and got the same fix: tuning
-   `kFarSimNraas` (default false), on with `farfirst`. Before, with NRaas StoryProgression loaded the far gate closed at
+   `kFarSimNraas`, on with `farfirst` (since 2026-12-13 its default is True and the switch is `kFarSimNraas && farfirst`: a package with `kFarSimNraas=False` keeps the shims off). Before, with NRaas StoryProgression loaded the far gate closed at
    input 9 (FarTake.cs UhGate) in every package and every take became the stub.
 2. The set in one file: `tools/setup/far-on.json` (13 tunings for `--on`, 3 ini keys, 27 switches that must be on, 7 that must
    stay off). `build-fixes.ts --on` uses `applyOn` (moved to tuning-defaults.ts, same behaviour, self-test cases added).
@@ -36,7 +36,7 @@ Read-back A = `^ts3fixes: settings on: (.*, )?<tuning>(, |$)`. Read-back B = `cl
 | farsim, farsimt3, farsimt4, farsimoneinst | none | farfirst | B core; before only the gate line's first missing input | read-back B added |
 | farhold | kFarHold (stays False) | farfirst | B core | read-back B added |
 | **farsimring** | **kFarSimRing (new, False)** | **farfirst (new)** | B core, `live-state ring=` | **yes: tuning, case, implication** |
-| **farsimnraas** | **kFarSimNraas (new, False)** | **farfirst (new)** | B core, gate line (`first missing farsimnraas`) | **yes: tuning, case, implication** |
+| **farsimnraas** | **kFarSimNraas (new, True; False wins)** | **farfirst (new)** | B core, gate line (`first missing farsimnraas`) | **yes: tuning, case, implication** |
 | farsimfloor | kFarSimFloor | - (needs the live driver; T3 picks need farsimring) | A, B live, `live-state floor=` | read-back B added |
 | eventcrowd | kEventCrowd | - (same) | A, B live, `live-state crowd=` | read-back B added |
 | farsimvisitt4 | kFarSimVisitT4 | - (needs farsimt4 + farhold) | A, B live | read-back B added |

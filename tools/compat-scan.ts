@@ -140,7 +140,7 @@ export function switchDefaults(fixesSrc: string, instSrc: string, buildFixesSrc:
     if (out.has(n)) return out.get(n)!;
     if (!expr.has(n) || busy.has(n)) return false;
     busy.add(n);
-    const v = expr.get(n)!.split('||').some((t) => term(t.trim()));
+    const v = expr.get(n)!.split('||').some((t) => t.split('&&').every((a) => term(a.trim())));  // a && b: farsimnraas = its tuning and farfirst
     busy.delete(n);
     out.set(n, v);
     return v;
@@ -940,6 +940,9 @@ function selfCheck() {
   const fi = 'static bool SwDefault(string name) { switch (name) {\n case "ring": return Instantiator.kRing || ShortcutOn("first");\n case "sim": case "t3": return ShortcutOn("first");\n case "first": return Instantiator.kFirst;\n case "loop": return ShortcutOn("loop") || ShortcutOn("nosuch");\n default: return false; } }';
   const di = (first: boolean, ring: boolean) => [...switchDefaults(fi, `static bool kFirst = ${first};\nstatic bool kRing = ${ring};`, '', '')].map(([k, v]) => `${k}=${+v}`).sort().join();
   assert(di(true, false) === 'first=1,loop=0,ring=1,sim=1,t3=1' && di(false, false) === 'first=0,loop=0,ring=0,sim=0,t3=0' && di(false, true) === 'first=0,loop=0,ring=1,sim=0,t3=0', `switch defaults: ShortcutOn("x") terms ${di(true, false)}`);
+  const fa = 'static bool SwDefault(string name) { switch (name) {\n case "nr": return Instantiator.kNr && ShortcutOn("first");\n case "first": return Instantiator.kFirst;\n default: return false; } }';
+  const da = (first: boolean, nr: boolean) => switchDefaults(fa, `static bool kFirst = ${first};\nstatic bool kNr = ${nr};`, '', '').get('nr');
+  assert(da(true, true) === true && da(true, false) === false && da(false, true) === false, 'switch defaults: a && b needs both (an explicit False tuning wins over the implied switch)');
   assert(featureOn([], d0) && featureOn(['v', 'b'], d0) && !featureOn(['v', 'a'], d0) && !featureOn(['nosuch'], d0), 'featureOn');
   // ts3native module gates: Enabled / Mode reads, ini value else the read's default
   const ini = parseIni('[Alloc]\nEnabled=1\n[CasTrim]\nMode=0\n');

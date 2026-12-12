@@ -4,7 +4,8 @@
 //   2. the -on package: build-fixes.ts's own --on step (applyOn) on its TUNING_XML, written as a package and read back the
 //      way the harness reads one (packageTuning); Fixes.SwDefault is then evaluated from the source with that tuning
 //      (compat-scan.ts switchDefaults): every switchesOn name on, every switchesOff name off, every tunablesOn tuning True.
-//   3. farsimring: on with kFarFirst alone and with kFarSimRing alone, off with neither.
+//   3. farsimring: on with kFarFirst alone and with kFarSimRing alone, off with neither. farsimnraas: on with kFarFirst unless
+//      the package says kFarSimNraas=False.
 //   4. each tuning of the set matters: without it at least one check of 2 fails.
 //   5. read-back: every switch is named in a "far switches" line of FarTake.cs UhState and in the agent's `patches` list,
 //      every tuning is a public static [Tunable] of Instantiator ("settings on" lists those), every ini key exists, and the
@@ -83,7 +84,12 @@ for (const b of problems(onT)) fail.push(`-on package: ${b}`);
 // 3. farsimring
 const ring = (names: string[]) => switches(viaPackage(applyOn(xml0, names)));
 want(ring(['kFarFirst']).get('farsimring') === true, 'farsimring is off with kFarFirst alone');
-want(ring(['kFarFirst']).get('farsimnraas') === true && ring(['kFarSimNraas']).get('farsimnraas') === true && ring(['kFarSimNraas']).get('farsim') === false, 'farsimnraas: off with kFarFirst or kFarSimNraas alone, or kFarSimNraas turns farsim on');
+// farsimnraas follows kFarFirst; an explicit kFarSimNraas=False wins over it (the NRaas shims can ship off), and it never turns the far machine on by itself
+const nraasOff = (names: string[]) => switches({ ...viaPackage(applyOn(xml0, names)), kFarSimNraas: false });
+want(offT.kFarSimNraas === true && ring(['kFarFirst']).get('farsimnraas') === true, 'farsimnraas is off with kFarFirst alone (kFarSimNraas default True)');
+want(nraasOff(['kFarFirst']).get('farsimnraas') === false && nraasOff(set.on).get('farsimnraas') === false, 'kFarSimNraas=False does not win over kFarFirst');
+want(nraasOff(set.on).get('farfirst') === true && nraasOff(set.on).get('farsimring') === true, 'kFarSimNraas=False turns more than farsimnraas off');
+want(sw0.get('farsimnraas') === false && sw0.get('farsim') === false, 'kFarSimNraas alone (the default package): farsimnraas or farsim on');
 want(ring(['kFarSimRing']).get('farsimring') === true && ring(['kFarSimRing']).get('farsim') === false, 'kFarSimRing alone: farsimring off or farsim on');
 // 4. each tuning matters
 for (const k of set.on) want(problems(viaPackage(applyOn(xml0, set.on.filter((x) => x !== k)))).length > 0, `the check passes without ${k}`);
