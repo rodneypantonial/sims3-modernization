@@ -1,5 +1,6 @@
 // 1. Visible world (docs/handoff/liveness-release-gate-1212.md): is what the household or the camera sees as busy as in vanilla? READ-ONLY.
-//   node tools/harness/liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>]   (one log per run, live_tour census lines)
+//   node tools/harness/liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>]
+//   (one log per run, live_tour census lines; the places every run must have come from the live_tour step of the repro, default world-liveness-visible-bp)
 // Judged: venue, street, guests, near; the live total is shown only. Same places, hours and weekday kind in every run, else "not comparable".
 // Unit = one whole run, built from its place visits (samples 20 s apart show the same Sims). Spread = the larger one of "between runs" and
 // "between visits of the same place", so places that cancel out cannot hide it. Student's t, not the normal 2.49: a spread guessed from 2-5 runs
@@ -116,14 +117,15 @@ export function pairsNeeded(c: number, drop: number): number | null {
   return null;
 }
 export type Status = 'PASS' | 'FAIL' | 'CAN-ONLY-SHOW' | 'HOLLOW' | 'INCONCLUSIVE' | 'NOT-COMPARABLE';
-export type Row = { sign: Sign; status: Status; places: string[]; main?: number; vanilla?: number; ratio?: number; range?: [number, number] | null; canShow?: number | null; morePairs?: number | null; why: string; next: string };
+export type Row = { sign: Sign; status: Status; places: string[]; main?: number; vanilla?: number; ratio?: number; vanillaApart?: number | null; range?: [number, number] | null; canShow?: number | null; morePairs?: number | null; why: string; next: string };
 
-export function judge(sign: Sign, main: Run[], van: Run[]): Row {
+export type Tour = { name: string; kind: string }[];
+export function judge(sign: Sign, tour: Tour, main: Run[], van: Run[]): Row {
   const runs = [...main, ...van];
-  const places = [...new Set(runs.flatMap(r => [...r.visits].filter(([, v]) => !SIGNS[sign] || v.kind === SIGNS[sign]).map(([p]) => p)))].sort();
+  const places = [...new Set([...tour, ...runs.flatMap(r => [...r.visits].map(([name, v]) => ({ name, kind: v.kind })))].filter(p => !SIGNS[sign] || p.kind === SIGNS[sign]).map(p => p.name))].sort();
   const row = (status: Status, why: string, next: string, more: Partial<Row> = {}): Row => ({ sign, status, places, why, next, ...more });
   if (!main.length || !van.length) return row('HOLLOW', `no ${main.length ? 'vanilla' : 'main'} run`, 'run the missing arm');
-  const gaps = places.length ? runs.flatMap(r => places.filter(p => !r.visits.has(p)).map(p => `${r.name}: ${p}`)) : ['every run'];
+  const gaps = places.length ? places.flatMap(p => { const no = runs.filter(r => !r.visits.has(p)); return no.length === runs.length ? [`every run: ${p}`] : no.map(r => `${r.name}: ${p}`); }) : [`the tour has no ${SIGNS[sign]} place`];
   if (gaps.length) return row('HOLLOW', `no samples: ${gaps.join('; ')}`, 'find out why the tour did not count there, then rerun those jobs');
   for (const p of places) {
     const keys = new Set(runs.map(r => r.visits.get(p)!.key));
@@ -132,7 +134,7 @@ export function judge(sign: Sign, main: Run[], van: Run[]): Row {
   const of = (rs: Run[]) => rs.map(r => mean(places.map(p => r.visits.get(p)![sign])));
   const a = of(main), b = of(van), m = mean(a), v = mean(b), nm = a.length, nv = b.length, df = nm + nv - 2;
   if (v === 0) return row('HOLLOW', 'vanilla shows nobody', 'choose another place or hour', { main: m, vanilla: v });
-  const ratio = m / v, seen = { main: m, vanilla: v, ratio };
+  const ratio = m / v, vanillaApart = nv > 1 ? (Math.max(...b) - Math.min(...b)) / v : null, seen = { main: m, vanilla: v, ratio, vanillaApart };
   if (df === 0) return row('CAN-ONLY-SHOW', 'one run per arm gives no spread: it can show no drop yet', 'run at least 1 more pair', { ...seen, range: null, canShow: null, morePairs: 1 });
   const visitSq = places.reduce((s, p) => s + [main, van].reduce((q, rs) => q + sumSq(rs.map(r => r.visits.get(p)![sign])), 0), 0);
   const sd = Math.max(Math.sqrt((sumSq(a) + sumSq(b)) / df), Math.sqrt(visitSq / df) / places.length, MIN_SD / Math.sqrt(places.length));
@@ -144,26 +146,26 @@ export function judge(sign: Sign, main: Run[], van: Run[]): Row {
   const need = pairsNeeded(sd / v, canShow > MAX_DROP || atLimit ? MAX_DROP : MIN_RATIO - ratio);
   const morePairs = need === null ? null : Math.max(1, need - Math.min(nm, nv));
   const nums = { ...seen, range, canShow, morePairs };
-  const apart = (Math.max(...b) - Math.min(...b)) / v;
-  if (apart > VANILLA_APART) return row('INCONCLUSIVE', `vanilla runs are ${pct(apart)} apart`, 'compare the vanilla logs (weekday, festival, arrival), then rerun the vanilla jobs', nums);
+  // from three vanilla runs on their spread is already in the range, so the range alone decides
+  if (nv === 2 && vanillaApart! > VANILLA_APART) return row('INCONCLUSIVE', `the two vanilla runs are ${pct(vanillaApart!)} apart`, 'compare the vanilla logs, then run 1 more pair: from three vanilla runs on the range decides', nums);
   if (range && range[1] < MIN_RATIO) return row('FAIL', `clear drop: at most ${pct(range[1])} of vanilla`, 'find the cause, do not release', { ...nums, morePairs: 0 });
   if (atLimit && canShow <= MAX_DROP && nm > 1 && nv > 1) return row('PASS', `could show a drop of ${pct(canShow)}`, 'none', { ...nums, morePairs: 0 });
   return row('CAN-ONLY-SHOW', canShow >= 1 ? 'can show no drop yet' : `can only show a drop of ${pct(canShow)}`, morePairs === null ? `more than ${MAX_PAIRS} pairs: count longer per visit instead` : `run ${morePairs} more pair(s)`, nums);
 }
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-export function judgeAll(main: Run[], van: Run[]) {
-  const signs = SIGN_NAMES.map(s => judge(s, main, van));
+export function judgeAll(tour: Tour, main: Run[], van: Run[]) {
+  const signs = SIGN_NAMES.map(s => judge(s, tour, main, van));
   const exit = signs.some(r => r.status === 'FAIL') ? 1 : signs.every(r => r.status === 'PASS') ? 0 : 3;
   const total = (rs: Run[]) => { const a = rs.flatMap(r => [...r.visits.values()].map(v => v.total)); return a.length ? mean(a) : null; };
   return { verdict: ['PASS', 'FAIL', '', 'NOT-PROVEN'][exit], exit, minRatio: MIN_RATIO, maxDrop: MAX_DROP, runs: { main: main.map(r => r.name), vanilla: van.map(r => r.name) }, signs, info: { liveTotal: { main: total(main), vanilla: total(van) } } };
 }
 export function table(j: ReturnType<typeof judgeAll>): string {
   const f = (x?: number | null) => x == null ? '-' : x.toFixed(1), p = (x?: number | null) => x == null ? '-' : pct(x);
-  const line = (c: string[]) => [6, 14, 7, 7, 6, 9, 8].map((w, i) => c[i].padEnd(w)).join(' ') + ' ' + c[7];
+  const line = (c: string[]) => [6, 14, 7, 7, 6, 9, 8, 9].map((w, i) => c[i].padEnd(w)).join(' ') + ' ' + c[8];
   return [`runs: main ${j.runs.main.length}, vanilla ${j.runs.vanilla.length}; limit ${pct(MIN_RATIO)} of vanilla`,
-    line(['sign', 'result', 'main', 'vanilla', 'ratio', 'range', 'can show', 'why / next step']),
-    ...j.signs.map(r => line([r.sign, r.status, f(r.main), f(r.vanilla), p(r.ratio), r.range ? `${pct(r.range[0])}-${pct(r.range[1])}` : '-', p(r.canShow), `${r.why} / ${r.next}`])),
+    line(['sign', 'result', 'main', 'vanilla', 'ratio', 'range', 'can show', 'van apart', 'why / next step']),
+    ...j.signs.map(r => line([r.sign, r.status, f(r.main), f(r.vanilla), p(r.ratio), r.range ? `${pct(r.range[0])}-${pct(r.range[1])}` : '-', p(r.canShow), p(r.vanillaApart), `${r.why} / ${r.next}`])),
     `live total (not judged): main ${f(j.info.liveTotal.main)}, vanilla ${f(j.info.liveTotal.vanilla)}`, j.verdict].join('\n');
 }
 
@@ -171,7 +173,9 @@ export function table(j: ReturnType<typeof judgeAll>): string {
 // mutant: ["PASS without enough power", "canShow <= MAX_DROP && nm > 1", "nm > 1"]
 // mutant: ["PASS with one vanilla run", "nm > 1 && nv > 1", "nm > 1"]
 // mutant: ["drop called clear by the ratio alone", "range[1] < MIN_RATIO", "ratio < MIN_RATIO"]
-// mutant: ["vanilla spread not looked at", "apart > VANILLA_APART", "apart > 99"]
+// mutant: ["vanilla spread not looked at", "vanillaApart! > VANILLA_APART", "vanillaApart! > 99"]
+// mutant: ["two-run rule used for three vanilla runs", "nv === 2 && ", ""]
+// mutant: ["place missing in every run not seen", "new Set([...tour, ", "new Set(["]
 // mutant: ["missing place passes", "if (gaps.length) return", "if (false) return"]
 // mutant: ["other window compared", "if (keys.size > 1) return", "if (false) return"]
 // mutant: ["weekday kind ignored", "? 'weekend' : 'weekday'", "? 'weekday' : 'weekday'"]
@@ -187,6 +191,7 @@ export function table(j: ReturnType<typeof judgeAll>): string {
 // mutant: ["exit 0 when not proven", "? 0 : 3;", "? 0 : 0;"]
 // mutant: ["FAIL hidden by another sign", "signs.some(r => r.status === 'FAIL') ? 1", "signs.every(r => r.status === 'FAIL') ? 1"]
 
+const TOUR: Tour = [{ name: 'street', kind: 'street' }, { name: 'venue-a', kind: 'venue' }, { name: 'home', kind: 'home' }, { name: 'venue-b', kind: 'venue' }];
 type Fake = { venueB?: number; street?: number; day?: string; start?: number; skip?: string; total?: number; extra?: string };
 const OK = { place: 'street', kind: 'street', hour: 10.5, day: 'Monday', venue: '-', street: 3, guests: '-', near: 4, live: 80 };
 const L = (o: object) => 'livesample: ' + Object.entries({ ok: 1, why: '-', ...OK, ...o, errors: 0, cam: '600,1550' }).map(([k, v]) => `${k}=${v}`).join(' ');
@@ -201,7 +206,7 @@ function fake(name: string, n: number, o: Fake = {}): Run {
   return readRun(name, out.join('\n') + (o.extra ?? ''));
 }
 function selfCheckVisible() {
-  const st = (m: Run[], v: Run[]) => Object.fromEntries(judgeAll(m, v).signs.map(r => [r.sign, r.status]));
+  const st = (m: Run[], v: Run[]) => Object.fromEntries(judgeAll(TOUR, m, v).signs.map(r => [r.sign, r.status]));
   const all = (s: Status) => ({ venue: s, street: s, guests: s, near: s });
   const van = [fake('v1', 10), fake('v2', 10.2)];
   // the census line: match, no match, not counted, cut off
@@ -209,25 +214,30 @@ function selfCheckVisible() {
   assert.deepEqual(parseSample('12:00:00 ' + real + ' later=1'), { place: 'venue-a-park', kind: 'venue', hour: 12.35, day: 'Monday', venue: 7, street: NaN, guests: NaN, near: 9, total: 83 });
   for (const s of ['livetour: place=home kind=home samples=9 ok=8', 'livesamples: ' + real.slice(12), real.replace('ok=1', 'ok=0'), real.replace('venue=7', 'venue=-'), real.replace('near=9', 'near=-'), real.slice(0, real.indexOf('3 hidden'))]) assert.equal(parseSample(s), null, s);
   // equal; 10 % drop (the limit itself); 30 % drop; in between: no clear answer, and the step says how many pairs
-  const eq = judgeAll([fake('m1', 10.2), fake('m2', 10)], van);
+  const eq = judgeAll(TOUR, [fake('m1', 10.2), fake('m2', 10)], van);
   assert.deepEqual(eq.signs.map(r => r.status), ['PASS', 'PASS', 'PASS', 'PASS']); assert.equal(eq.exit, 0);
   const flat = [fake('v1', 10), fake('v2', 10)];
   assert.deepEqual(st([fake('m1', 9), fake('m2', 9)], flat), all('PASS'));
-  const bad = judgeAll([fake('m1', 7), fake('m2', 7.1)], van);
+  const bad = judgeAll(TOUR, [fake('m1', 7), fake('m2', 7.1)], van);
   assert.deepEqual(bad.signs.map(r => r.status), ['FAIL', 'FAIL', 'FAIL', 'FAIL']); assert.equal(bad.exit, 1);
-  const mid = judge('street', [fake('m1', 8.5), fake('m2', 8.5)], flat);
+  const mid = judge('street', TOUR, [fake('m1', 8.5), fake('m2', 8.5)], flat);
   assert.equal(mid.status, 'CAN-ONLY-SHOW'); assert.ok(mid.morePairs! > 1 && mid.next.includes(`${mid.morePairs} more`), mid.next);
   // one sign down: the others still pass, the whole verdict is FAIL
-  const one = judgeAll([fake('m1', 10, { street: 5 }), fake('m2', 10, { street: 5 })], van);
+  const one = judgeAll(TOUR, [fake('m1', 10, { street: 5 }), fake('m2', 10, { street: 5 })], van);
   assert.deepEqual(one.signs.filter(r => r.status === 'FAIL').map(r => r.sign), ['street']); assert.equal(one.exit, 1);
   // the live total never counts
-  assert.equal(judgeAll([fake('m1', 10, { total: 20 }), fake('m2', 10, { total: 20 })], van).exit, 0);
+  assert.equal(judgeAll(TOUR, [fake('m1', 10, { total: 20 }), fake('m2', 10, { total: 20 })], van).exit, 0);
   // empty arm, a run without lines, a missing place, nobody in vanilla
   assert.deepEqual(st([], van), all('HOLLOW')); assert.deepEqual(st([fake('m1', 10), fake('m2', 10)], []), all('HOLLOW'));
-  assert.deepEqual(st([fake('m1', 10), readRun('m2', 'nothing')], van), all('HOLLOW')); assert.equal(judgeAll([], []).exit, 3);
+  assert.deepEqual(st([fake('m1', 10), readRun('m2', 'nothing')], van), all('HOLLOW')); assert.equal(judgeAll(TOUR, [], []).exit, 3);
   const gone = [fake('m1', 10), fake('m2', 10, { skip: 'venue-b' })];
-  assert.deepEqual(st(gone, van), { ...all('PASS'), venue: 'HOLLOW', near: 'HOLLOW' }); assert.match(judge('venue', gone, van).why, /m2: venue-b/);
-  assert.equal(judge('street', van, [fake('v1', 10, { street: 0 }), fake('v2', 10, { street: 0 })]).status, 'HOLLOW');
+  assert.deepEqual(st(gone, van), { ...all('PASS'), venue: 'HOLLOW', near: 'HOLLOW' }); assert.match(judge('venue', TOUR, gone, van).why, /m2: venue-b/);
+  // a tour place missing in every run is named; a tour without a home place cannot judge guests
+  const none = (n: string) => fake(n, 10, { skip: 'venue-b' });
+  assert.deepEqual(st([none('m1'), none('m2')], [none('v1'), none('v2')]), { ...all('PASS'), venue: 'HOLLOW', near: 'HOLLOW' });
+  assert.match(judge('venue', TOUR, [none('m1')], [none('v1')]).why, /every run: venue-b/);
+  assert.match(judge('guests', [TOUR[0]], [], []).why, /no main run/); assert.match(judge('guests', [TOUR[0]], [readRun('m', '')], [readRun('v', '')]).why, /no home place/);
+  assert.equal(judge('street', TOUR, van, [fake('v1', 10, { street: 0 }), fake('v2', 10, { street: 0 })]).status, 'HOLLOW');
   // other hours or a weekend day are not compared; another weekday is fine; a lone sample does not open an hour
   assert.deepEqual(st([fake('m1', 10), fake('m2', 10, { start: 11 })], van), all('NOT-COMPARABLE'));
   assert.deepEqual(st([fake('m1', 10), fake('m2', 10, { day: 'Saturday' })], van), all('NOT-COMPARABLE'));
@@ -235,15 +245,20 @@ function selfCheckVisible() {
   assert.deepEqual(st([fake('m1', 10), fake('m2', 10, { extra: '\n' + L({ hour: 12.1 }) })], van), all('PASS'));
   // vanilla far apart wins over PASS and over FAIL
   for (const n of [10, 5]) assert.deepEqual(st([fake('m1', n), fake('m2', n)], [fake('v1', 10), fake('v2', 11.5)]), all('INCONCLUSIVE'));
+  // three vanilla runs: the range alone decides (12 % apart: PASS, FAIL; far apart: nothing shown), the distance is still reported
+  const van3 = [fake('v1', 9.4), fake('v2', 10), fake('v3', 10.6)], main3 = (n: number) => [1, 2, 3].map(i => fake('m' + i, n));
+  assert.deepEqual(st(main3(10), van3), all('PASS')); assert.deepEqual(st(main3(6), van3), all('FAIL'));
+  assert.ok(Math.abs(judge('street', TOUR, main3(10), van3).vanillaApart! - 0.12) < 1e-9);
+  assert.deepEqual(st(main3(10), [fake('v1', 5), fake('v2', 10), fake('v3', 15)]), all('CAN-ONLY-SHOW'));
   // one huge run lifts the mean over the limit: never a PASS; places that cancel out inside a run neither
   assert.deepEqual(st([fake('m1', 7), fake('m2', 100)], van), all('CAN-ONLY-SHOW'));
-  assert.equal(judge('venue', [fake('m1', 5, { venueB: 15 }), fake('m2', 15, { venueB: 5 })], flat).status, 'CAN-ONLY-SHOW');
+  assert.equal(judge('venue', TOUR, [fake('m1', 5, { venueB: 15 }), fake('m2', 15, { venueB: 5 })], flat).status, 'CAN-ONLY-SHOW');
   // both venues move together between runs: the visits alone would look precise enough (20 %), the runs say 28 %
-  assert.equal(judge('venue', [fake('m1', 9.3), fake('m2', 10.7)], flat).status, 'CAN-ONLY-SHOW');
+  assert.equal(judge('venue', TOUR, [fake('m1', 9.3), fake('m2', 10.7)], flat).status, 'CAN-ONLY-SHOW');
   // two runs per arm need Student: this spread can show 17 % with the last table row, 25 % with the right one
-  assert.equal(judge('street', [fake('m1', 9.5), fake('m2', 10.5)], [fake('v1', 9.6), fake('v2', 10.4)]).status, 'CAN-ONLY-SHOW');
+  assert.equal(judge('street', TOUR, [fake('m1', 9.5), fake('m2', 10.5)], [fake('v1', 9.6), fake('v2', 10.4)]).status, 'CAN-ONLY-SHOW');
   // one run per arm, or one vanilla run: no PASS
-  assert.equal(judge('street', [fake('m1', 10)], [fake('v1', 10)]).canShow, null);
+  assert.equal(judge('street', TOUR, [fake('m1', 10)], [fake('v1', 10)]).canShow, null);
   assert.deepEqual(st([1, 2, 3, 4].map(i => fake('m' + i, 10)), [fake('v1', 10)]), all('CAN-ONLY-SHOW'));
   // pairs: the design's 310 x c^2 (c = 20 %: 13) plus the Student margin, and the cap
   assert.equal(pairsNeeded(0.2, 0.2), 14); assert.equal(pairsNeeded(5, 0.2), null);
@@ -294,32 +309,38 @@ function selfCheck() {
     assert.equal(main(['--main', x, '--vanilla', x, '--json', o]), 3);
     assert.equal(JSON.parse(readFileSync(o, 'utf8')).signs[0].status, 'HOLLOW');
     assert.equal(main(['--main', x, '--vanilla', x, '--json']), 2);
+    assert.match(JSON.parse(readFileSync(o, 'utf8')).signs[2].why, /every run: home/);
+    assert.equal(main(['--main', x, '--vanilla', x, '--repro', 'no-such-repro']), 2);
     assert.equal(main(['--main', join(d, 'gone.log'), '--vanilla', x]), 2);
   } finally { rmSync(d, { recursive: true, force: true }); }
   console.log('liveness-ratio self-check OK');
 }
 
 function mainVisible(argv: string[]): number {
-  const arm: Record<string, string[]> = { '--main': [], '--vanilla': [], '--json': [] };
+  const arm: Record<string, string[]> = { '--main': [], '--vanilla': [], '--json': [], '--repro': [] };
   let cur = ''; for (const a of argv) if (a in arm) cur = a; else if (cur) arm[cur].push(a);
-  if (argv.includes('--json') && arm['--json'].length !== 1) { console.log('usage: --main <job log>... --vanilla <job log>... [--json <file>]'); return 2; }
+  if (['--json', '--repro'].some(k => argv.includes(k) && arm[k].length !== 1)) { console.log('usage: --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>]'); return 2; }
+  const id = arm['--repro'][0] ?? 'world-liveness-visible-bp';
+  const repro = JSON.parse(readFileSync(join(import.meta.dirname, 'repros.json'), 'utf8')).find((r: any) => r.id === id);
+  const tour: Tour | undefined = repro?.steps.find((s: any) => s.cmd === 'live_tour')?.args.places;
+  if (!tour?.length) { console.log(`no live_tour places in repro ${id}`); return 2; }
   const lost = [...arm['--main'], ...arm['--vanilla']].filter(p => !existsSync(p));
   if (lost.length) { console.log('missing log: ' + lost.join(', ')); return 2; } // a crash would exit 1, which means FAIL
   const runs = (ps: string[]) => ps.map(p => readRun(basename(p), readFileSync(p, 'utf8')));
-  const j = judgeAll(runs(arm['--main']), runs(arm['--vanilla']));
+  const j = judgeAll(tour, runs(arm['--main']), runs(arm['--vanilla']));
   console.log(table(j));
   if (arm['--json'][0]) writeFileSync(arm['--json'][0], JSON.stringify(j, null, 2) + '\n');
   return j.exit;
 }
 
 function main(argv: string[]): number {
-  if (argv[0]?.match(/^--(main|vanilla|json)$/)) return mainVisible(argv);
+  if (argv[0]?.match(/^--(main|vanilla|json|repro)$/)) return mainVisible(argv);
   let mode: 'on' | 'off' | 'dir' | null = null; const on: string[] = [], off: string[] = [];
   for (const a of argv) {
     if (a === '--on') mode = 'on'; else if (a === '--off') mode = 'off'; else if (a === '--dir') mode = 'dir';
     else if (mode === 'on') on.push(a); else if (mode === 'off') off.push(a);
     else if (mode === 'dir') for (const f of expand(a)) { const m = ARM_RE.exec(f.split(/[\\/]/).pop()!); if (m) (m[1].toLowerCase() === 'on' ? on : off).push(f); }
-    else { console.log('usage: liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>] | --on <log|dir>... --off <log|dir>... | --dir <dir> | --self-check'); return 2; }
+    else { console.log('usage: liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>] | --on <log|dir>... --off <log|dir>... | --dir <dir> | --self-check'); return 2; }
   }
   const r = report(load(on), load(off));
   console.log(r.text);

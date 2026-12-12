@@ -221,11 +221,11 @@ livetour: place=venue-a-park kind=venue samples=9 ok=8 bad=household:1 hours=12:
 
 ## Ratio tool, queue and smoke (branch `feature/liveness-ratio-1212`, 2026-12-12)
 Written, not run: the hold of gate 1212c was set, so only `node --check` ran. Open: `node tools/harness/liveness-ratio.ts --self-check`, its mutant markers, and a dry run of both queues.
-- `tools/harness/liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>]`: one log per run. Exit 0 PASS, 1 FAIL, 2 usage or missing log, 3 not proven. The old `--on` / `--off` mode is unchanged.
-- Order of the rules per sign: hollow, not comparable, inconclusive (vanilla runs over 10 % apart), FAIL, PASS, "can only show". Inconclusive wins over FAIL, because then vanilla itself is not known.
+- `tools/harness/liveness-ratio.ts --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>]`: one log per run. The places come from the `live_tour` step of the repro (default `world-liveness-visible-bp`); one that is missing, also in every run, makes its signs hollow and is named. Exit 0 PASS, 1 FAIL, 2 usage or missing log, 3 not proven. The old `--on` / `--off` mode is unchanged.
+- Order of the rules per sign: hollow, not comparable, inconclusive (exactly two vanilla runs, over 10 % apart), FAIL, PASS, "can only show". Inconclusive wins over FAIL, because then vanilla itself is not known.
 - The factor 2.49 above is right only for many runs. With 2 runs per arm the tool uses Student's t (2.92 + 1.06 = 3.98), so four jobs can PASS only when the runs of one arm differ by about 5 % (standard deviation);
   with 20 % spread it takes 14 pairs [calculated].
-- More vanilla runs make "any two over 10 % apart" more likely, so adding pairs cannot clear an inconclusive result. Decision for Rodney: keep that rule for more than two vanilla runs, or let the spread in the range judge it.
+- Decided 2026-12-12: the 10 % rule holds only for exactly two vanilla runs. From three on their spread is already in the range, so the range alone decides; the largest distance is shown (`van apart`).
 - All runs must have the same hours and weekday kind. One run on a weekend makes every sign "not comparable"; leave that log out or rerun it.
 - `liveness-visible-1212-smoke.json` first (one job without our mod, about 10 min [estimate], repro `world-liveness-visible-smoke-bp`), then `liveness-visible-1212.json` (van, main, van, main, fo, hk, sw).
 - Before arming: replace `PLACEHOLDER-1212d`; build four ts3fixes variants (`-main`, `-faroff`, `-homeskept`, `-others`); check on the real build that `settings on:` lists `kCloudedHomesKeepOccupied` and that
