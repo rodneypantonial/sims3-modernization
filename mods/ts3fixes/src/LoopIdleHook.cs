@@ -23,6 +23,7 @@ namespace Ts3Fixes
             {
                 Sim me = (Sim)(object)this;
                 DssBefore(me, false);  // doorstopstep (DoorStopStep.cs, docs/2009): a Sim whose walk stopped in a door's portal steps out of it
+                BssIdleBefore(me);  // badspotstep (BadSpotStep.cs, docs/2003): a Sim idling with no interaction on a bad spot steps off it
                 RwIdleBefore(me);
                 if (!NpIdleBefore(me))
                 {
