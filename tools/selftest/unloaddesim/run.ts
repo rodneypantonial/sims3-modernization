@@ -28,8 +28,29 @@ const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
 const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), fp = readFileSync(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const ds = readFileSync(join(SRC, 'DesimSave.cs'), 'utf8');
+const frb = readFileSync(join(SRC, 'FarSimRebuild.cs'), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''), fhs = readFileSync(join(SRC, 'FarHoldSims.cs'), 'utf8'), fpo = readFileSync(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1');
 const dr = readFileSync(join(SRC, 'DesimReturn.cs'), 'utf8'), rcl = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'latin1');
 const shape: [string, boolean][] = [
+  // docs/handoff/far-rebuild-1212.md
+  ['rebuild: the three switches default off', ['kFarRebuildUnseen', 'kCloudedDesimWake', 'kCloudedDesimTied'].every(k => inst.includes(`public static bool ${k} = false;`))],
+  ['rebuild: household, selected, unknown keep the caller\'s spot and never wait', frb.split('if (!FrbOn() || IsPlayerDesc(d)) return false;').length === 3],
+  ['rebuild: an unseen spot by UfPosUnseen, a home that is out gives none', frb.includes('if (UfPosUnseen(p, kUfSimRadiusM)) return true;') && frb.includes('if (CbIndex(home.LotId) < 0)')],
+  ['rebuild: the wait is bounded', frb.includes('if (!UD.RebuildWaits(FrbFind(d, own, ownFirst, out at), have ? us - w.Since : 0)) { sFrbWaits.Remove(d.SimDescriptionId); return false; }')],
+  ['rebuild: the last save try does not look at the view', ds.includes('if (attempt != 1) at = home.EntryPoint();') && ds.includes('else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);')],
+  ['rebuild: the return lists and the approach wake wait, nothing else', dr.includes('(FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))') && ud.includes('e.Key.VirtualLotHome == null && FrbWaits(e.Key, e.Value.EntryPoint(), true)) continue;')
+    && t4.includes('if (k == T4.KNear && budget > 0 && FrbWaits(d, at, live)) continue;')],
+  ['rebuild: reset per world', ud.includes('DrReset(); FrbReset();') && frb.includes('sFrbWaits.Clear(); sFrbLines = 0; sTieLots.Clear(); Array.Clear(sTieN, 0, sTieN.Length);')],
+  ['claim wake: scope, dead, odd, away through ClaimWakes before Instantiate', /if \(!UD\.ClaimWakes\(d\.CreatedSim != null, GameStates\.IsGameShuttingDown \|\| GameStates\.IsWorldShuttingDown, DrReturnable\(d\), home != null && UdAway\(d, home\)\)\) return;[\s\S]*?s = d\.Instantiate\(at\);/.test(frb)],
+  ['claim wake: switch and claims asked first', frb.includes('static bool ClwAny() { return sDs.Count != 0 && ShortcutOn("clouddesimwake") && UdOn(); }') && frb.includes('if (!ClwHas(d)) return;')],
+  ['claim wake: reached from the far hooks', t4.includes('if (sFt4.Count == 0 || !sFt4.Has(d.SimDescriptionId)) { ClwWake(d, kind); return; }') && t4.includes('(owner == d && ClwHas(d))') && fhs.includes('sFt4.Count != 0 || ClwAny(); }') && fhs.includes('(sFt4.Count != 0 || ClwAny())) Ft4DueNote(o);')],
+  ['claim wake: elder back, scope first', frb.includes('if (!ShortcutOn("clouddesimwake") || IsPlayerDesc(d) || !d.Elder') && ds.includes('ClwElder(d);')],
+  ['tied: switch first, no household or an error = tied', /static int UdTieWhy\(Sim s\)\s*\{\s*if \(!ShortcutOn\("clouddesimtied"\) \|\| !UdOn\(\)\) return 0;[\s\S]*?if \(d == null \|\| hh == null\) return UD\.kTieUnknown;\s*return UD\.TieWhy\(d\.IsPregnant, TieRomance\(d\), TieGuest\(s, d, hh\), TiePhone\(hh\)\);\s*\}\s*catch \(Exception\) \{ return UD\.kTieUnknown; \}/.test(frb)],
+  ['tied: romance only with a household Sim', frb.includes('if (r.AreRomantic() && IsPlayerDesc(r.GetOtherSimDescription(d))) return true;')],
+  ['tied: guest: on the way, same situation, invited', frb.includes('if (home != null && UdHeading(s, home)) return true;') && frb.includes('if (x.Lot == home) return true;') && frb.includes('if (his.Contains(x)) return true;') && frb.includes('party.InvitedGuests().Contains(d)) return true;')],
+  ['tied: phone: calls, relation-panel calls, answers', frb.includes('if (ii is Phone.Call) return true;') && frb.includes('if (n.StartsWith("Call") || n.StartsWith("Answer")) return true;')],
+  ['tied: keeps the lot, the walk, the route and the interaction', ud.includes('Contains(d.SimDescriptionId) || UdTied(s);') && ud.includes('if (alive && !player && UdTied(w.S)) player = true;')
+    && /if \(UdTied\(x\.S\)\) return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
+  ['tied: counted once per lot and reason', ud.includes('keep++; UdTieCount(s, lot, carriers);') && frb.includes('if (why == 0 || (had & (1 << why)) != 0) return;') && frb.includes('sTieN[why]++; FrbAdd(5);')],
   ['return: both switches default off', /public static bool kCloudedDesimReturn = false;/.test(inst) && /public static bool kCloudedHomesKeepOccupied = false;/.test(inst)],
   ['return: DrTick in UdTick only with the switch', /if \(DrOn\(\)\)\s*\{[^}]*DrTick\(\)/.test(ud)],
   ['return: scope by IsPlayerDesc, unreadable = scope', /UD\.RetDecide\(hasSim, IsPlayerDesc\(d\), clouded,/.test(dr) && /catch \(Exception\) \{ return UD\.kRsScope; \}/.test(dr)],
@@ -108,7 +129,7 @@ const shape: [string, boolean][] = [
   ['reinstate armed after the load snapshot via ArmOn (stub switch, save load, home world incl. travel return)', /CbLoadSnapTake\(\); \} catch \(Exception\) \{ \}[^\n]*\n\s*try \{ UdReinstateArm\(\); \}/.test(born) && /sUdRsPending = UnloadDesimCore\.ArmOn\(UdOn\(\), GameStates\.IsNewGame, GameUtils\.IsOnVacation\(\) \|\| GameUtils\.IsUniversityWorld\(\) \|\| GameUtils\.IsFutureWorld\(\)\)/.test(ud)],
   ['reinstate waits for world start + active household', /sUdRsPending && sCbWorldStarted && Household\.ActiveHousehold != null/.test(ud)],
   ['reinstate scope by IsPlayerDesc, clouded home by CbIndex', /Reinstate\(d == null \|\| d\.CreatedSim != null, IsPlayerDesc\(d\), CbIndex\(home\.LotId\) >= 0, UdAway\(d, home\)/.test(ud)],
-  ['reinstate through EA resident-at-home path', /d\.VirtualLotHome != null \? d\.Instantiate\(home\) : d\.Instantiate\(home\.EntryPoint\(\)\)/.test(ud)],
+  ['reinstate through EA resident-at-home path', /d\.VirtualLotHome != null \? d\.Instantiate\(home\) : d\.Instantiate\(FrbAt\(d, home\.EntryPoint\(\), true, "return", out at\) \? at : home\.EntryPoint\(\)\)/.test(ud)],
   ['reinstate log lines', /"desim: reinstate sim=" \+ d\.FullName \+ " lot=0x"/.test(ud) && /" why=load"/.test(ud) && /"desim: reinstate count made="/.test(ud)],
   ['reinstate reset per world (pending + retry list)', /sUdRsPending = false; sUdRsRetry\.Clear\(\); \}/.test(ud)],
   ['retry bounded by AfterTry, re-decided, only after the pass', /int next = UnloadDesimCore\.AfterTry\(s != null, tries\);\s*if \(next == UnloadDesimCore\.kRtRetry\) sUdRsRetry\.Add/.test(ud) && /if \(UdRsDecide\(e\.Key, e\.Value\) != UnloadDesimCore\.kRsYes\)/.test(ud) && /UdRsMake\(e\.Key, e\.Value, 2\)/.test(ud) && /sUdRsRetry\.Count > 0 && !sUdRsPending/.test(ud)],

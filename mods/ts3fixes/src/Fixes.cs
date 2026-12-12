@@ -2438,6 +2438,7 @@ namespace Ts3Fixes
                 case "clouddesimreturn": return Instantiator.kCloudedDesimReturn;  // DesimReturn.cs: NPCs the unload stub removed come back
                 case "farrebuildunseen": return Instantiator.kFarRebuildUnseen;  // FarSimRebuild.cs
                 case "clouddesimwake": return Instantiator.kCloudedDesimWake;  // FarSimRebuild.cs
+                case "clouddesimtied": return Instantiator.kCloudedDesimTied;  // FarSimRebuild.cs
                 case "clouddesimkeep": return Instantiator.kCloudedHomesKeepOccupied;  // DesimReturn.cs: our own re-clouds leave occupied homes loaded
                 case "unloaddesimfar": return Instantiator.kUnloadDesimFar;  // UnloadDesim.cs UdHandOff + FarTake.cs: far-Sim takes non-household Sims before an unload (docs/385), off
                 case "unloaddesimfarwake": return Instantiator.kUnloadDesimFarWake;  // FarSimT4.cs Ft4Frame + FarTake.cs: clouding takes wake on the clouding radius (docs/410 S3)

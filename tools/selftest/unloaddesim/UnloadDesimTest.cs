@@ -214,6 +214,13 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.ClaimWakes(false, false, true, false), "claim wake"); Eq(false, UnloadDesimCore.ClaimWakes(true, false, true, false), "claim wake: has a Sim"); Eq(false, UnloadDesimCore.ClaimWakes(false, true, true, false), "claim wake: world ends");
         Eq(false, UnloadDesimCore.ClaimWakes(false, false, false, false), "claim wake: scope, dead, odd"); Eq(false, UnloadDesimCore.ClaimWakes(false, false, true, true), "claim wake: away");
 
+        Eq(0, UnloadDesimCore.TieWhy(false, false, false, false), "tie: none"); Eq(UnloadDesimCore.kTiePregnant, UnloadDesimCore.TieWhy(true, true, true, true), "tie: pregnant");
+        Eq(UnloadDesimCore.kTieRomance, UnloadDesimCore.TieWhy(false, true, true, true), "tie: romance"); Eq(UnloadDesimCore.kTieGuest, UnloadDesimCore.TieWhy(false, false, true, true), "tie: guest");
+        Eq(UnloadDesimCore.kTiePhone, UnloadDesimCore.TieWhy(false, false, false, true), "tie: phone");
+        Eq(0, UnloadDesimCore.KeptWhy(true, true, true, 1), "kept: household on the lot"); Eq(UnloadDesimCore.kTieHeading, UnloadDesimCore.KeptWhy(true, false, false, 0), "kept: household heading there");
+        Eq(UnloadDesimCore.kTieCarried, UnloadDesimCore.KeptWhy(false, true, true, 5), "kept: carried"); Eq(5, UnloadDesimCore.KeptWhy(false, true, false, 5), "kept: the tie"); Eq(0, UnloadDesimCore.KeptWhy(false, true, false, 0), "kept: older odd Sim");
+        Eq("unknown", UnloadDesimCore.TieName(UnloadDesimCore.kTieUnknown), "tie names line up");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

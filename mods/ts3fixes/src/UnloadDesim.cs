@@ -46,7 +46,7 @@ namespace Ts3Fixes
             {
                 SimDescription d = s.SimDescription;
                 return s.Parent != null || carriers.ContainsKey(s) || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend
-                    || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId);
+                    || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId) || UdTied(s);   // clouddesimtied
             }
             catch (Exception) { return true; }
         }
@@ -110,7 +110,7 @@ namespace Ts3Fixes
                 int a = UdAction(s, lot, clouded, carriers);
                 if (a == UnloadDesimCore.kIgnore) continue;
                 acts.Add(a);
-                if (a == UnloadDesimCore.kKeep) { keep++; if (keep <= 3) refs += "keep " + s.FullName + "; "; }
+                if (a == UnloadDesimCore.kKeep) { keep++; UdTieCount(s, lot, carriers); if (keep <= 3) refs += "keep " + s.FullName + "; "; }
                 else if (a == UnloadDesimCore.kPageIn) { pin++; UdLog("clouded-desim: pagein-for sim=" + s.FullName + " lot=0x" + lot.LotId.ToString("X16") + " why=heading (" + reason + ")"); }
                 else touch.Add(s);
             }
@@ -209,7 +209,7 @@ namespace Ts3Fixes
         {
             string k = "";
             foreach (KeyValuePair<string, int> e in sUdKinds) k += (k.Length > 0 ? "," : "") + e.Key + ":" + e.Value;
-            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-");
+            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-") + " tied-lots=" + UdTieState();
             CbDiag(r);
             return r;
         }
@@ -483,6 +483,7 @@ namespace Ts3Fixes
                 bool alive = w.S != null && !w.S.HasBeenDestroyed;
                 bool player = alive && UdPlayer(w.S);
                 if (w.Fade) { if (alive) continue; sUdWalks.RemoveAt(i); continue; }   // EA's fade alarm destroys it (one sim-minute)
+                if (alive && !player && UdTied(w.S)) player = true;   // clouddesimtied: tied on the way out (a call, an invitation): hands off
                 int r = UnloadDesimCore.WalkStep((now - w.T0) / 1000.0, alive, player, alive && !player && TownieUnseen(w.S, null), w.Failed);
                 if (r == UnloadDesimCore.kWait) continue;
                 if (r == UnloadDesimCore.kDoneDestroy || r == UnloadDesimCore.kDoneFade) UdFade(w.S);
