@@ -29,12 +29,33 @@
    "noMatch": [
     "ts3fixes: settings on: kUnloadDesimFarX"
    ]
+  },
+  "^ts3fixes: farsimsearch check: as expected: 3 of 3 searches equal EA's, [1-9][0-9]* Sims found, made live 0 \\(control\\)$": {
+   "match": [
+    "ts3fixes: farsimsearch check: as expected: 3 of 3 searches equal EA's, 41 Sims found, made live 0 (control)"
+   ],
+   "noMatch": [
+    "ts3fixes: farsimsearch check: WRONG: 2 of 3 searches equal EA's, 41 Sims found, made live 0 (control)",
+    "ts3fixes: farsimsearch check: WRONG: 3 of 3 searches equal EA's, 0 Sims found, made live 0 (control)",
+    "ts3fixes: farsimsearch check: as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, own spot, made live 1, must-be-0 0 (find)"
+   ]
+  },
+  "^ts3fixes: farsimsearch check: as expected: .+ made live 1, must-be-0 0 \\(find\\)$": {
+   "match": [
+    "ts3fixes: farsimsearch check: as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, own spot, made live 1, must-be-0 0 (find)",
+    "ts3fixes: farsimsearch check: as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, footpath, made live 1, must-be-0 0 (find)"
+   ],
+   "noMatch": [
+    "ts3fixes: farsimsearch check: WRONG: Ann Bee found 0 (EA alone 0), live False, unseen False, own spot, made live 0, must-be-0 1 (find)",
+    "ts3fixes: farsimsearch check: WRONG: no far Sim of 3 to search for, 3 without an unseen place (hollow) (find)",
+    "ts3fixes: farsimsearch check: as expected: 3 of 3 searches equal EA's, 41 Sims found, made live 0 (control)"
+   ]
   }
  },
  "jobs": [
   {
    "id": "bp-far-search",
-   "note": "Control first (far off: EA's list unchanged), then a held far Sim is found by name at its own spot. [est 12 min]",
+   "note": "Control first (far off: EA's list unchanged), then a held far Sim is found by name at its own spot. [est 12 min] Both checks must have run: their farsimsearch check: lines are required (a profile run that skips a repro no longer passes)",
    "asi": "game-copy/ts3native.asi.integration-1212d",
    "iniBase": "game-copy/ts3native.ini.integration-1212d",
    "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
@@ -65,7 +86,9 @@
    },
    "timeoutMin": 30,
    "logRequire": {
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1
+    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
+    "^ts3fixes: farsimsearch check: as expected: 3 of 3 searches equal EA's, [1-9][0-9]* Sims found, made live 0 \\(control\\)$": 1,
+    "^ts3fixes: farsimsearch check: as expected: .+ made live 1, must-be-0 0 \\(find\\)$": 1
    },
    "logForbid": {
     "^FAIL( |$)": 0
