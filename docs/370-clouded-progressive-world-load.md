@@ -387,6 +387,7 @@ dropped (op 13 is read at world start, so the flag is set before any page-in); (
 with more than 65536 * 3/4 ids total: refused, loads whole (vanilla); (4) a sliced page-in that spans two page-in starts: the
 drain happens at its Begin only, its pairs stay until the next Begin.
 **Gate rebuild (2026-12-12):** the lane merged `bugfix/clouded-1208z-fixes-1212` (3-way; queue.ts, selftest-all, ts3native.cpp version and selftest-pure taken from the target, registry rows deduped, repros by id with the sweep block last) and was rebuilt as set `clouded-reserve-ids-1212` (`ts3native.asi` 0.36.344-cc1208zf, fixes package, agent package, ini = source + TEST RecloudKeep=1). Queue `clouded-saveload-reserve-1211` repinned to it.
+Note (2026-12-11, docs/418 §4.1): a deferred lot's held objects' alarms are parked while it is deferred and replayed from the save clock at page-in; a save write restores them and re-parks them right after it.
 
 ### 10.3 The page-in source of a save-loaded lot (2026-12-09, branch `feature/clouded-saveload-source-1209`, NOT RUN)
 

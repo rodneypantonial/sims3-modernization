@@ -513,6 +513,7 @@ tools/selftest/kids/run.ts PURE
 tools/selftest/ladderkeep/run.ts PURE
 tools/selftest/linestale/run.ts PURE
 tools/selftest/modsubclass/run.ts PURE
+tools/selftest/csldeferredcatchup/run.ts PURE
 tools/selftest/npcpop/run.ts PURE
 tools/selftest/oldsib1205/run.ts PURE
 tools/selftest/owidlehome/run.ts PURE

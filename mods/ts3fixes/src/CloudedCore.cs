@@ -1010,6 +1010,7 @@ namespace Ts3Fixes
             public double WindowH;   // docs/370 §54.7: > 0 = replay only the last WindowH of dt (CatchUpWindowH); 0 = all of dt
             public object Owner; public string NegGroup; public int NegCap;   // §54.7 negative damping: at most NegCap fires per owner and group
             public double SpanH;   // docs/404 rank 3 / §54.9: > 0 = a once-fired daily alarm is dropped when its last missed fire is older than SpanH (OnceStale)
+            public bool AtOff;   // docs/418 §4.1: already due at its virtual set time (a save-load deferred alarm due at or before the save): fires at Off, not a period later
         }
 
         // docs/370 §54.7 plausible catch-up: callbacks whose end state after dt is reached (or forgotten) within a bounded window,
@@ -1113,16 +1114,48 @@ namespace Ts3Fixes
         // alarm whose period is whole days keeps its hour of day (AddAlarmDay: phase from the clock, not from when it was set) [verified
         // AlarmManager.AddAlarmDay = AddAlarmRepeating(hours to the hour, 1 day) or weekly timers]; any other alarm runs from when it
         // was set (AddAlarm / AddAlarmRepeating count from the call).
-        public static double CatchUpFirst(double leftH, double periodH, double off, double dtH)
+        public static double CatchUpFirst(double leftH, double periodH, double off, double dtH) { return CatchUpFirst(leftH, periodH, off, dtH, false); }
+        // atOff (docs/418 §4.1): the alarm existed before off and was due at off (Simulate fires due <= now), so a phase landing
+        // exactly on off is a fire at off; else it was set at off (AddAlarmDay counts the next hour) and that phase is a period later.
+        public static double CatchUpFirst(double leftH, double periodH, double off, double dtH, bool atOff)
         {
             if (periodH > 0 && periodH % 24.0 == 0)
             {
                 double f = (leftH + dtH - off) % periodH;   // its real next fire is virtual dtH + leftH
-                if (f <= 0) f += periodH;
+                if (f < 0 || (f == 0 && !atOff)) f += periodH;
                 return off + f;
             }
             return off + leftH;
         }
+
+        // docs/418 §4.1 (cloudedsaveload): a save-load deferred lot's object alarms come from the save (absolute times; vH = saved
+        // fire - save clock T0, hours) and are parked while the lot is held. At page-in each goes back to the real time left (from
+        // now, dtH after T0) that puts its CatchUpFirst (off 0) fire at vH: a whole-day alarm keeps its saved hour (saved time plus
+        // whole periods, at or after now), any other counts vH from now. Never < 0: no restored alarm is overdue, so EA's one late
+        // fire (AlarmManager.Simulate) never adds a step to the replay. Due at or before the save (vH <= 0) = due at T0, as EA's first
+        // simulate: the replay fires it at virtual 0 (a non-day alarm: Next = 0 <= dt; a whole-day one: CatchUpAlarm.AtOff).
+        public static double CslAlarmLeftH(double vH, double periodH, double dtH)
+        {
+            if (vH < 0) vH = 0;
+            if (periodH > 0 && periodH % 24.0 == 0)
+            {
+                double left = vH - dtH;
+                if (left < 0) left += Math.Ceiling(-left / periodH) * periodH;
+                return left;
+            }
+            return vH;
+        }
+
+        // docs/418 §4.1: a whole-day alarm due at or before the save clock: the replay fires it at virtual 0 (CatchUpAlarm.AtOff), as
+        // EA's first Simulate after the load would. Due a whole period after it is not: its fire at the save moment was already made.
+        public static bool CslDueAtT0(double vH, double periodH)
+        {
+            return periodH > 0 && periodH % 24.0 == 0 && vH <= 0;   // a non-day alarm's Next = vH: 0 already fires (Next <= dt)
+        }
+
+        // docs/418 §4.1: the catch-up / day-replay T0 of a page-in. A save-load deferred lot holds the save's state: its save clock.
+        // Else a born lot of this session's mark or new game (bornT0), else a save manifest's born lot (world-file state since day 0, 3:00).
+        public static long CatchUpT0(long cslT0, long bornT0, long tph) { return cslT0 >= 0 ? cslT0 : bornT0 >= 0 ? bornT0 : 3 * tph; }
 
         // docs/404 rank 3 (docs/370 §54.9): a missed daily alarm whose effect has an active span (ghost rising 5 h, fireworks show 1 h)
         // fires at page-in only when its last missed fire is at most spanH old; older = skipped, the next fire is vanilla's. next = the
@@ -1181,7 +1214,7 @@ namespace Ts3Fixes
             double dtH = s.DtH;
             Dictionary<object, CatchUpAlarm> known = s.Known;
             foreach (CatchUpAlarm a in snapshot())
-                if (a.Allowed) { a.Off = a.WindowH > 0 && a.WindowH < dtH ? dtH - a.WindowH : 0; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, a.Off, dtH); known[a.Key] = a; }
+                if (a.Allowed) { a.Off = a.WindowH > 0 && a.WindowH < dtH ? dtH - a.WindowH : 0; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, a.Off, dtH, a.AtOff && a.Off == 0); known[a.Key] = a; }
         }
 
         // true = done (nothing left due, or the cap); false = the budget ended the slice, call again

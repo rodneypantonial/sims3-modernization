@@ -314373,5 +314373,460 @@
         "note": "liveness sample: live actors after 10 min"
       }
     ]
+  },
+  {
+    "id": "clouded-saveload-catchup-sv",
+    "bug": "docs/418 §4.1: a save-load deferred lot lost its held objects' alarms (Simulate drops a due timer with no proxy) and replayed from day 0",
+    "fix": "ts3fixes CloudedSaveLoad.cs CslAlarmPark / CslAlarmBack, save-clock T0, CloudedCore.CslAlarmLeftH / CslDueAtT0 (cloudedsaveload)",
+    "save": "menu",
+    "regexCases": {
+      "cloudedsaveload: parked [1-9]\\d* far [1-9]\\d* ": {
+        "match": [
+          "cloudedsaveload: parked 40 far 40 timers 300 managers 20"
+        ],
+        "noMatch": [
+          "cloudedsaveload: parked 0 far 0 timers 300 managers 20",
+          "cloudedsaveload: parked 4 far 0 timers 3 managers 2"
+        ]
+      },
+      "cloudedsaveload: parked 0 far 0 ": {
+        "match": [
+          "cloudedsaveload: parked 0 far 0 timers 300 managers 20"
+        ],
+        "noMatch": [
+          "cloudedsaveload: parked 0 far 3 timers 300 managers 20",
+          "cloudedsaveload: parked 10 far 0 timers 1 managers 1",
+          "cloudedsaveload: parked 0 far 0reflect"
+        ]
+      },
+      "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes .* parked [1-9]\\d*$": {
+        "match": [
+          "cloudedsaveload: pageone lot=0x00000000ABCD0001 in yes equal no objects 40/40 census 1a2b3c4d/1a2b3c4d parked 12"
+        ],
+        "noMatch": [
+          "cloudedsaveload: pageone lot=0x00000000ABCD0001 in no",
+          "cloudedsaveload: pageone lot=0x00000000ABCD0001 in yes equal yes objects 4/4 census 1/1 parked 0",
+          "cloudedsaveload: pageone lot=0x00000000ABCD0001 in yes equal yes objects 4/4 census 1/1"
+        ]
+      },
+      "clouded-catchup: state lot=0x[0-9A-F]{16} plants=\\d+ ": {
+        "match": [
+          "clouded-catchup: state lot=0x00000000ABCD0001 plants=3 stages=Mature:3 dead=0"
+        ],
+        "noMatch": [
+          "clouded-catchup: state lot=0x0000000000000000 no-lot born=False"
+        ]
+      }
+    },
+    "note": "NOT RUN (2026-12-11). Harness save made in the job: new game Sunset Valley, save, reload (deferred, alarms parked), clock forward 60+ sim h, page in the deferred lot with the most parked alarms (catch-up from the save clock), save (parked net), then reload with cloudedsaveload off. After the save the clock runs 24 sim h more and catchupstate is read again; the re-park after an unsettled save (lot still deferred at the write) is covered by the csldeferredcatchup selftest, the barrier settles every lot here.",
+    "expect": "parked > 0 while deferred; alarms back model=yes; catch-up Plant.EvaluatePlantGrowth fires = days x plants on the lot; parked 0 far 0 after the save and on the mod-off load",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)"
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSLC-sv"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSLC-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-parked"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: parked [1-9]\\d* far [1-9]\\d* ",
+        "note": "held objects' alarms parked (438000 h out) while their lots are deferred"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 20
+        },
+        "waitS": 2,
+        "note": "clock forward (>= 60 sim h over the six steps): the deferred lots miss 2+ days of alarms"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 8
+        },
+        "waitS": 2,
+        "note": "clock forward (>= 60 sim h over the six steps): the deferred lots miss 2+ days of alarms"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 20
+        },
+        "waitS": 2,
+        "note": "clock forward (>= 60 sim h over the six steps): the deferred lots miss 2+ days of alarms"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 8
+        },
+        "waitS": 2,
+        "note": "clock forward (>= 60 sim h over the six steps): the deferred lots miss 2+ days of alarms"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 20
+        },
+        "waitS": 2,
+        "note": "clock forward (>= 60 sim h over the six steps): the deferred lots miss 2+ days of alarms"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 8
+        },
+        "waitS": 2,
+        "note": "clock forward (>= 60 sim h over the six steps): the deferred lots miss 2+ days of alarms"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the loaded world simulates (EA fires its own alarms once late)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone:alarms"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes .* parked [1-9]\\d*$",
+        "note": "the deferred lot with the most parked alarms pages in: alarms back (model), catch-up replays N steps from the save clock"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "a sliced catch-up finishes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=\\d+ ",
+        "note": "plant growth stages and food spoil of the paged lot after the replay (compare in triage with the fires line)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSLC-sv2"
+        },
+        "waitS": 60,
+        "note": "save with lots still deferred and alarms parked: the barrier pages them in, the snapshot net puts any parked alarm back to its saved time before the write"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-parked"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: parked 0 far 0 ",
+        "note": "data-loss guard: nothing parked, no lot timer 50 years out after the save"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 20
+        },
+        "waitS": 2,
+        "note": "after the save: keep playing past the parked alarms' original times (a re-park after the write keeps the in-memory state as before the save; EA must not delete them)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 8
+        },
+        "waitS": 2,
+        "note": "after the save: keep playing past the parked alarms' original times (a re-park after the write keeps the in-memory state as before the save; EA must not delete them)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=\\d+ ",
+        "note": "the N steps are still caught up after the save and 24 more sim h (compare with the first catchupstate in triage)"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedSaveLoad",
+          "value": false
+        },
+        "waitS": 1,
+        "note": "cloudedsaveload OFF from the next load (CslArm re-arms at quit)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSLC-sv2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "load with cloudedsaveload OFF (vanilla load of the save written after the deferred page-in)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-parked"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: parked 0 far 0 ",
+        "note": "mod off: the save holds no alarm 50 years ahead"
+      }
+    ]
   }
 ]

@@ -133,6 +133,7 @@ namespace Ts3Fixes
                 int net = SbNet() - net0;
                 if (net > 0) { string l = "save-barrier: native net fired n=" + net + " (a barrier bug: the settle left a slice or page-out open)"; ShortcutLog(l); DiagLine(l); }
                 DiagLine(SaveBarrierCore.Line(kind, passes, settled, ms, paged.Count, net, r));
+                try { CslAlarmRepark(); } catch (Exception) { }   // docs/418 §4.1: parked again after the write
                 try { ScAfterSave(paged, travel, r, ms); } catch (Exception) { }   // complete mode: re-cloud queue (game saves only)
             }
             return r;
@@ -168,6 +169,7 @@ namespace Ts3Fixes
         // 3.2.3: every row from the same settled state, right before the write; staged, written by native ClSavePost on r == 0
         static void SbSnapshot(bool travel, string kind, List<ulong> paged)
         {
+            try { CslAlarmBackRaw(true, travel ? "travel save" : "save"); } catch (Exception) { }   // docs/418 §4.1: never written parked
             try { if (CbLive()) CbClock(); } catch (Exception) { }   // b2 1208: the manifest is named by the clock of this write
             if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)
             CslStageStep(kind);   // §212: the defer list after every page-in

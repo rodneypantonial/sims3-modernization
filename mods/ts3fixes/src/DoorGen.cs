@@ -324,6 +324,7 @@ namespace Ts3Fixes
                 FsnTouch(d, FarSimNraasCore.KAdd);
                 bool was = false;
                 if (sDoorGenOn && sNpDedupWork) { try { was = d != null && ((Household)(object)this).Contains(d); } catch (Exception) { was = false; } }
+                FsnTouch(d, FarSimNraasCore.KAdd);
                 AddOrig(d);
                 if (sDoorGenOn && (!sNpDedupWork || NpAddBump(was))) DoorGenBump(DoorShareCore.kSrcHousehold, 0);
             }
