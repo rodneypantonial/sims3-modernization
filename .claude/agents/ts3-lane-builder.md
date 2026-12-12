@@ -26,6 +26,7 @@ Read first: AGENTS.md, PLAN.md ("Where things stand", "Next tasks"), docs/index.
 - Do NOT run the game while a chain or job runs (`node tools/harness/track.ts status`).
 - Backups: never copy the user folder by hand; queue.ts runs `node tools/harness/backup-docs.ts` (a save-path test outside queue.ts: `--full`), docs/283 §7.
 - `node tools/selftest-all.ts` 0 FAIL and the native selftest before each commit (vanilla.ts fails while a game job runs, and selftest.cpp timing asserts can flake under load: rerun once, say so).
+  On a lane branch the TIMING checks are deferred (lane mode); after a fix rerun only `node tools/selftest-all.ts --failed` (plus `--changed`: a partial stamp), and the one full `--timing` run before handoff stays.
 - Docs + PLAN.md in the same commit. No EA files, decompiled code, saves, dumps, personal paths or names in commits.
 - Commit: `<gitmoji> <summary>`, body, last line exactly `Assisted with AI`. Never --no-verify. No merge, push or GitHub comments.
 

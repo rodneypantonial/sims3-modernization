@@ -20,6 +20,7 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 - Missing build tool or SDK: install it (project venv or portable copy first, system install only if needed) and say what and where; never stop at a design because a tool is missing.
 - Build asi, ini, ts3fixes, ts3agent from the merged master into `game-copy/*.<set-name>`, register them in builds.json, `node tools/builds.ts check` each.
 - `node tools/selftest-all.ts` 0 FAIL and the native selftest (known flakes: vanilla.ts during a game job, selftest.cpp timing asserts, offload3-closure / autonomy-tier2 timeouts under load: rerun once, say so).
+  `node tools/selftest-all.ts --failed` reruns only what failed in the last stamp (partial stamp); input lanes carry lane-mode stamps (TIMING deferred), the fold head needs the one full `--timing` run.
 
 ## Repin queues
 - Copy each queue to `*-<set>.json` pinned to the set. Also update every version read-back (`^ts3native 0\.36\.NNN-<tag> `) and its `regexCases`: `match` lines carry the set's version, `noMatch` lines another build's. Dry-run every queue (`node tools/harness/queue.ts <file> --dry-run`); a regexCases error is a FAIL of your work.
