@@ -714,6 +714,7 @@ static void freeMidRead(Sess& S, ULONG_PTR base) {  // the tool's thread frees w
   if (base == freedPriv + 0x1000) VirtualFreeEx(S.p, (void*)freedPriv, 0, MEM_RELEASE);  // its first region is copied already
   if (base == freedView) NtUnmapViewOfSection_(S.p, (void*)freedView);
 }
+// mutant: ["blocks above allowed", "above &= x < freedPriv && x < freedView", "above &= x > freedPriv || x > freedView"]
 static void caseFreed(const char* exe) {  // whole allocations freed between the map and their read (live: error 299, page now state 10000)
   Toy t; if (!t.start(exe, "")) return;
   DWORD old;
