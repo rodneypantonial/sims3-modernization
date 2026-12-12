@@ -404,6 +404,7 @@ async function selfCheck() {
     const ta = taskArgs('C:\\node\\node.exe', 'C:\\r\\tools\\harness\\idle-watchdog.ts');
     assert.ok(ta.at(-1)!.length < 261 && /conhost\.exe" --headless "C:\\node\\node\.exe" --no-warnings ".*idle-watchdog\.ts" tick$/.test(ta.at(-1)!), 'schtasks /TR');
     if (process.platform === 'win32') await detachCheck(d); else console.log('detach check: Windows only, skipped');
+    assert.ok(/\[join\(import\.meta\.dirname, 'waitfor\.ts'\), 'reap'\]/.test(readFileSync(join(import.meta.dirname, 'idle-watchdog.ts'), 'utf8')), 'tick runs waitfor.ts reap (docs/1009)');
     console.log('watchdog self-check ok');
   } finally { rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); }
 }
@@ -437,6 +438,8 @@ if (import.meta.main) {
     console.log(`watchdog: ${tick(e)}`);
     // same 10-min tick reaps stale runs (selftest-all, gate-check, one-liners, monitor loops): no second scheduled task
     try { console.log(execFileSync(process.execPath, [join(import.meta.dirname, 'reap-watchers.ts'), '--runs', '--kill'], { encoding: 'utf8', timeout: 60_000, windowsHide: true }).trim().split('\n').slice(-6).join('\n')); } catch (x) { console.log(`reap-runs failed: ${(x as Error).message.split('\n')[0]}`); }
+    // and managed waits whose owner died or deadline passed, plus orphan sleep/shell wait loops (waitfor.ts, docs/1009)
+    try { console.log(execFileSync(process.execPath, [join(import.meta.dirname, 'waitfor.ts'), 'reap'], { encoding: 'utf8', timeout: 90_000, windowsHide: true }).trim().split('\n').slice(-6).join('\n')); } catch (x) { console.log(`waitfor reap failed: ${(x as Error).message.split('\n')[0]}`); }
   } else if (cmd === 'status') status(e);
   else if (cmd === 'queue' && process.argv[3]) {
     const a = process.argv.slice(4), g = (f: string) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; };
