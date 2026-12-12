@@ -174,3 +174,18 @@ No game run is needed for any of these.
 Checked against dev master 29b0de4a9 in a separate worktree. The audit modules were mutated only there and restored (`git
 status` clean after). Dry-runs of two old queues were run in the main checkout and stopped at preflight. No chain, worktree,
 process, build, switch, save or game file was touched. Household rule: nothing here changes game code or a queue.
+
+## Status update 2026-12-12 (branch `bugfix/audit-gaps2-1212`, tooling only, no game run)
+
+| Item | State |
+|---|---|
+| §6 #8 rule 4 | **Done.** Cause [verified]: the managed `DiagLine("x")` literal carries no prefix; `userdiag.cpp` UdOtherLine writes it as `ts3fixes: x`, so the old rule saw `x` as a line start and never flagged `^x`. `regex-freshness.ts` now reads `DiagLine`/`DiagList` literals as tails of `ts3fixes: ` and ignores bare literals as starts; fixture from the real source (a word that only a `DiagLine` writes), 4 new mutants (17 of 17) |
+| §5 "J lines" | **Done.** `audit/judge.ts`: `J judge <queue>: ... \| agent: ts3-test-auditor` for a hollow-risk repro (rule 40), a chain over budget by history estimate (rule 34, only when history gave numbers), a queue whose last chain (rows within 12 h) had 2 or more HOLLOW / never-reached FAIL rows. History has no cause field, so a plain FAIL is not a harness FAIL [inferred limit]. Exit 0. 10 of 10 mutants killed |
+| §3 `--failed` | **Done.** One line each in ts3-lane-builder, ts3-merger, ts3-fail-triage |
+| §3 `--apply` | **Done.** `fold-queue.ts --apply` and `queue-merge.ts --apply` write a NEW file (`-fold` / `-merged`, `-2`, `-3` when the name exists; create-only write), fold appends its new repros to `repros.json` (append-only, other content under the same id refused), then the dry-run of the new file runs and its path is printed. `apply-queue.ts` holds the helpers; end-to-end self-check of both tools; 6 of 6 mutants killed |
+| §3 both-laptop split (35) | **Done.** `audit/split.ts`: P line naming the other machine's jobs with both `--only` lists; machine = `TS3_MACHINE` (default main). `world-coverage-config.json` did not hold the A / B sets docs/1011 says it holds: `split` (main = bp ip ap china mf, ea-laptop = tb rv ol) and `machines` added. 8 of 8 mutants killed |
+
+Pre-mortem of this branch: a Lenovo sweep repro with another tag is not split (add the tag to the config); `--apply` on a queue name with
+`-fold` already in it strips the suffix first; a refused repro id leaves the queue unwritten (repros are appended first, queue second, so a
+failed queue write leaves new repros behind: harmless, ids are unique). Static review: the J and split modules only read; `--apply` never
+opens an existing queue for writing (`wx`).
