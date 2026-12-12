@@ -68,3 +68,31 @@ Open, in this order:
 7. Class list not done; seen so far: page-in throw, native -7, native-event deferral, flush wait, 0-object load: all covered by `SgOut`. A lot that stays -7 for good now blocks every normal save.
 8. Over 60 logs the finished check read fewer objects than the source in 2 of 2911 page-ins (14/15, 50/52): those saves would be refused once.
 9. `kCloudedSaveComplete` off (default on) still writes born lots empty; decide.
+
+## Second session (2026-12-12, stopped by the context hook; notes only, no code changed)
+
+Decided: `kCloudedSaveComplete` is on in every release; off is a test mode with a loud log line at load, no other rule. A Fable review and the design for the travel save (open 4) and the lot stuck at -7 (open 7) come from the Lenovo: do not build those here.
+
+**Open 1, done, nothing to fix [verified].** `PatchCounters()` allocates `kCounterSlots` = 10000 (`Fixes.cs:2010`), so 9333-9334 are inside. `docs/registry.md` has the row, the shared reservation file has `fixes-9333`, `registry.ts check` reports 0 problems. `counter-slots.ts` prints 13 flags; the four I saw are old master overlaps (HEAD against origin/main), the other nine were not read.
+
+**Open 8, the low page-ins.** Counted again over the logs under `probe-out` and the worktrees, identical lines once: 1660 finished born page-ins, 244 below the source count; 465 re-cloud page-ins, 0 below. This is not the "2 of 2911" above, which I could not reproduce. Of 195 `why=savecomplete` page-ins 19 are low. Groups:
+- The two named cases lost nothing [verified in the logs]: 0xF5900032D8AD2250 14/15 (BP, `bp-treedrop-b-clouded-0829`, line 6166) and 0x08F3003CEC427C40 50/52 (AP, `ap-clouded-holdersr2-2052`, line 5626). Both say census equal, worth equal, `diff none`, `identity-equal`, and the fingerprint line counts 15/15 and 52/52. The shortfall equals `hidden=` in the `kept` line (1 and 2). Cause [inferred]: the hidden native objects are the WeatherStone's effects, taken off once as effects and once as hidden. df912151a (2026-12-11, ledger N rows by id) tests the effect first, so the double subtraction should be gone; not run.
+- `missing TreeFirSmall` / `TreePalmDate` (68/69, 98/99): a save-time tree merge while the check waited (`treedrop: merge` line names the removed id). `CbPageInTreeMerged` (306d72858) handles it in newer builds.
+- `missing RabbitHoleDoorJig...`, builds 1208v to 1208y: the doors were really gone. The guard should refuse these.
+- `missing MovieSetPiece` 97/98, still seen in 1208z, 1208zf and int1212b: EA seems to replace the piece, and the replacement is a kept object and not counted (docs/370 §220.4, `movieset-unpaired`). This one would be a false refusal. I was about to read those lines when the hook stopped me.
+- `diff none`, short by 1, hidden 0 (6 times, builds 1208j, 1208k, 1208p; for example 0xF590002AA5C9BB80 55/56): not explained.
+- int1212c: 0 low of 37, one of them in a save. Small sample.
+
+**The check compares two different things [verified in the source].** `SgRefuse` compares `CloudedIc.LotCount`, the raw native vector (effects, Sims, kept spawns, world-builder objects), with `k.N`, which for a born lot is the mark count without those. The raw count was 18 against 15 and 55 against 52 right after the load of the two cases, so the guard as built would probably not refuse them, but three lost objects would be hidden too. Proposal, not built:
+- `CbFinish` hands the guard its own adjusted `count` (the formula of the mark), `RcFinish` its `nowRaw.Count` against `r.Census.Count`. Refuse when that is lower.
+- Between the finish and the write, refuse when the raw count falls under the smaller of the source count and the raw count at the finish.
+- A lot whose check is still pending at the write has no finished count: compute it there, never skip it.
+- A kept object of the same class as a missing one counts as present (the MovieSetPiece case), after its log lines are read.
+
+**Release check (decision above), not built.** `tools/release-defaults-check.ts` only checks that what was on in the previous release stays on, and v0.3.4 shipped with clouding off, so it would miss `kCloudedSaveComplete` off. `savecomplete/run.ts` pins the source default and the tuning template, not the built package. Suggested: a pinned tuning key next to `PINNED`, checked against master and the package to publish, with self-check cases; and the load line when `cloudedborn` is on and the switch is off.
+
+**Mutant to repair:** in `householdexempt/run.ts`, "save barrier: unknown count saved" now replaces with `return leftDeferred > 0;`, which also drops the travel rule, so it can die for the wrong reason. Use `return !travel && leftDeferred > 0;`.
+
+**Not started:** open 2, 3, 5, 6; the household reason for the log-only rule; the four repros and `save-empty-lot-1212.json`; docs/370 §86, index, PLAN and fix ledger. No selftest was run in this session and the files of the last commit have none of their own yet.
+
+Next: guard comparison, then its selftest with mutants, then the queue.
