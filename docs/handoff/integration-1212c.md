@@ -96,6 +96,9 @@ Running processes of this agent: none.
 The ini and agent rows of 1212c carry local time like those of 1212b: with UTC the audit took 1212b for the newer set.
 
 Left:
+0. FIRST: fold `bugfix/keepset-drop-repro-1212` (e6aaef27d on dev, cut from d9d69cb6d), NOT merged yet. Both keepset jobs of the proof block were
+   hollow: a household Sim came within 250 m of the seed lot and the feed refused it. Only the two repros change, no rebuild. Then dry-run
+   the smoke queue again: its green dry run was made with the old repros. Do not arm the keep-set pair before this.
 1. Dry run: the smoke queue is green. Of the six rerun queues the dry runs ran under a 60 s limit and some were cut off (rc 124): run each again
    without a limit, then `test-audit.ts <queue> --at start`. Known: regexCases missing in the careers jobs of queue 1.
 2. The last audit of the smoke queue ended with rc 2, cause not read. Its lot ids (0xB128..) come from the EA queue; same world file is inferred.
@@ -105,4 +108,4 @@ Left:
    carry-diff, npc-ledger, csldeferredcatchup and directsave have hand-entered records, which a full gate refuses.
 4. PLAN.md, docs/index.md, fix ledger: docs/370 §224 and 68f08eb41. Then the full `--timing` selftest and the gate on the final tip.
 
-Job `keepset-recloud-drop-1212` ran in the proof-block worktree today: read its verdict first, it is the same test as the keep-set pair here.
+Job `keepset-recloud-drop-1212` ran in the proof-block worktree today: its result is hollow (point 0), so it proves nothing for the keep-set pair here.
