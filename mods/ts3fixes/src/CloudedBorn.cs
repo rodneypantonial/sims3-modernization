@@ -1973,6 +1973,7 @@ namespace Ts3Fixes
                     Sims3.Gameplay.Objects.RabbitHoles.MovieSet p = g.Parent as Sims3.Gameplay.Objects.RabbitHoles.MovieSet;
                     if (p == null) continue;
                     kP[j] = p.ObjectId.Value; kS[j] = Slots.GetContainedObject(p.ObjectId, CloudedCore.kMovieSetSlot) == g.ObjectId;
+                    if (!kS[j] && CbMovieSetReslot(id, g, p)) kS[j] = true;
                 }
                 catch (Exception) { }
             }
@@ -1995,6 +1996,20 @@ namespace Ts3Fixes
                 CbDiag("cloudedborn: movieset-unpaired lot=0x" + id.ToString("X16") + d);
             }
             return added;
+        }
+
+        // docs/370 §220.5b: the page-in loads the world file's own piece as a twin, EA's link resolver (0x95ABA0) puts it over the kept piece in
+        // the set's slot, and the twin's destroy leaves the slot empty. EA's next theme change would then not find the kept piece and leave it
+        // standing inside the new one. Unparent first: an attach to the slot it already reports returns early (0x95A3E8) and fills nothing.
+        static bool CbMovieSetReslot(ulong lot, GameObject g, Sims3.Gameplay.Objects.RabbitHoles.MovieSet set)
+        {
+            bool bone = false;
+            uint own = (uint)Slots.GetParentSlot(g.ObjectId, ref bone);
+            if (!CloudedCore.MovieSetReslot(g.GetType().FullName, own, Slots.GetContainedObject(set.ObjectId, CloudedCore.kMovieSetSlot).Value)) return false;
+            g.UnParent();
+            bool ok = g.ParentToSlot(set, CloudedCore.kMovieSetSlot) && Slots.GetContainedObject(set.ObjectId, CloudedCore.kMovieSetSlot) == g.ObjectId;
+            CbDiag("cloudedborn: movieset-reslot lot=0x" + lot.ToString("X16") + " kept=0x" + g.ObjectId.Value.ToString("X16") + " set=0x" + set.ObjectId.Value.ToString("X16") + " ok=" + ok);
+            return ok;
         }
 
         // §220.5 diag, read only: what the set's slot holds (0 = empty), and the slot the kept piece itself reports

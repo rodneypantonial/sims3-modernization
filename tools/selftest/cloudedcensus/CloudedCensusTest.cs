@@ -1042,6 +1042,10 @@ static class CloudedCensusTest
         Check(CloudedCore.MovieSetPair(new ulong[] { 0xF875 }, new ulong[] { 0 }, gone, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0 }, new[] { true })[0] == -1, "movieset: a piece with no recorded set does not pair");
         int[] two = CloudedCore.MovieSetPair(new ulong[] { 0xA1, 0xA2 }, new ulong[] { 0xF590, 0xF590 }, new[] { true, true }, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { true });
         Check(two[0] == 0 && two[1] == -1, "movieset: one replacement pairs one marked piece");
+        Check(CloudedCore.MovieSetReslot(P, CloudedCore.kMovieSetSlot, 0), "movieset: a piece whose slot was emptied is put back");
+        Check(!CloudedCore.MovieSetReslot(P, CloudedCore.kMovieSetSlot, 0x9F63), "movieset: an occupied slot is not touched");
+        Check(!CloudedCore.MovieSetReslot(P, 1, 0), "movieset: a piece that names another slot is not moved");
+        Check(!CloudedCore.MovieSetReslot("Sims3.Gameplay.Objects.Decorations.Sculpture", CloudedCore.kMovieSetSlot, 0), "movieset: another class is not moved");
         Check(CloudedCore.MovieSetPairLine(0xF590003350CDCE20, 1, 2, 3) == "cloudedborn: movieset-paired lot=0xF590003350CDCE20 mark=0x0000000000000001 kept=0x0000000000000002 set=0x0000000000000003", "movieset: pair line");
     }
 

@@ -1547,6 +1547,8 @@ namespace Ts3Fixes
             }
             return r;
         }
+        // §220.5b: a set piece that still names the set's slot while the slot holds nothing is put back; an occupied slot is never touched
+        public static bool MovieSetReslot(string cls, uint own, ulong has) { return cls == kMovieSetPiece && own == kMovieSetSlot && has == 0; }
         public static string MovieSetPairLine(ulong lot, ulong mark, ulong kept, ulong par) { return "cloudedborn: movieset-paired lot=0x" + lot.ToString("X16") + " mark=0x" + mark.ToString("X16") + " kept=0x" + kept.ToString("X16") + " set=0x" + par.ToString("X16"); }
 
         // ---- docs/370 §41: CloudedHooks, the lot-object classifier keyed on hooks (interfaces, world-start initializers,
