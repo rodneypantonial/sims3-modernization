@@ -23,6 +23,7 @@ lines, PROMOTE_AT): avoid queue-lint budget, history.ts rule 34, lint-flake outp
 - master had nothing new (branch already contains 29b0de4a9); stoppers not in master yet.
 
 ## Left (next agent)
+- lint-flake survivor "TIMEOUT not stripped": add assert flakes([S('1','1',['TIMEOUT tools/a.ts']), S('2','2',['FAIL tools/a.ts'])], same).length === 0 (still failing under another prefix), rerun its --run-mutants. Results so far: history 16/16, hollow 10/10, lint-machine 6/6, lint-repro 8/8, lint-save 6/6, lint-timing 6/6 killed; the rest still running at handoff (log: scratch mut.log; rerun what has no record).
 - Mutant records: scratch runner mut.sh (gate-check --run-mutants on every changed file, checks: module self-check && test-audit
   --self-check; test-audit.ts adds gate-check --self-check) was running in background at handoff; rerun it if records are missing:
   for each changed non-doc file check probe-out/mutation/<git hash-object>.json has ran: true, else
