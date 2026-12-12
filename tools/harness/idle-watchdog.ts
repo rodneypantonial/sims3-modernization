@@ -21,19 +21,23 @@
 // at most 30 min, then it starts anyway (logged). Idle > 20 min with nothing started: probe-out/queue/IDLE-ALERT.md (main reads
 // and deletes it at session start). A lock dir (watchdog.lock, stale after 10 min or a dead pid) keeps ticks from overlapping.
 // Log: probe-out/watchdog/<date>.log; state: probe-out/watchdog/state.json.
+// Every tick also queues backlog/00-resume-<name>.sh for a chain.ts chain that died without an end line (restart; chain-resume.ts,
+// max 1 per 24 h) and a start logs the pending-restart warning.
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, uptime } from 'node:os';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MAIN_ROOT, QUEUE_DIR } from './hold.ts';
 import { classify, descendants, realProcs, startChain, type Proc } from './track.ts';
 import { killTree } from './reap-watchers.ts';
+import { deadChains, guardNow } from './chain-resume.ts';
 
 const MIN = 60000, BUILD_WAIT = 30 * MIN, IDLE_ALERT = 20 * MIN, JUST_STARTED = 3 * MIN, LOCK_STALE = 10 * MIN, MAIN_LOCK = 30 * MIN;
 export const TASK = 'TS3 Idle Watchdog';
-export type Env = { dir: string; logDir: string; root: string; procs: () => Proc[]; now: () => number; start: (script: string, out: string, name: string) => number | undefined; self?: number; kill?: (pid: number, all: Proc[]) => boolean };
+export type Env = { dir: string; logDir: string; root: string; procs: () => Proc[]; now: () => number; start: (script: string, out: string, name: string) => number | undefined; self?: number; kill?: (pid: number, all: Proc[]) => boolean;
+  boot?: number; restart?: () => string[] }; // boot: ms of the last boot (default os.uptime); restart: chain-resume.ts guard lines
 type State = { waitSince?: number; idleSince?: number; buildSince?: number; lastStart?: { at: number; script: string; pid?: number }; ticks?: string[] };
 export type Snap = { queued: number; sizes: Record<string, number> };
 export type Item = { file: string; nn: number; name: string; after?: string; afterPid?: number; afterPidStart?: string; needs?: string[]; snap?: Snap; bad?: string };
@@ -210,6 +214,23 @@ export function deadlockSweep(e: Env, all: Proc[], now: number, idleSince?: numb
   return `DEADLOCK broken: ${out.join(' | ')}`;
 }
 
+// chain resume (docs/1011 rule 75, chain-resume.ts): a chain.ts chain that died without an end line (Windows Update restart)
+// goes to the head of the backlog as 00-resume-<name>.sh, started like any item when the machine is idle. The resume is recorded
+// in the chain's state now, so the 1-per-24 h limit holds even if the item never runs.
+export function queueResumes(e: Env, all: Proc[], now: number): string[] {
+  const pids = new Set(all.map(p => p.pid)), out: string[] = [], at = iso(now).slice(0, 19).replace('T', ' ');
+  for (const c of deadChains(e.dir, { now, boot: e.boot ?? now - uptime() * 1000, alive: pid => pids.has(pid) })) {
+    if (c.why) continue;
+    const f = join(e.dir, 'backlog', `00-resume-${c.s.name}.sh`);
+    c.s.resumes = [...(c.s.resumes ?? []), at];
+    const sf = join(e.dir, `chain-${c.s.name}.json`); writeFileSync(sf + '.tmp', JSON.stringify(c.s, null, 1)); renameSync(sf + '.tmp', sf);
+    mkdirSync(join(e.dir, 'backlog'), { recursive: true });
+    writeFileSync(f, `#!/bin/bash\n# idle-watchdog ${at}: chain ${c.s.name} died without an end line (restart?); rerun from its first not-done queue (chain-resume.ts)\nexec node tools/harness/chain.ts resume ${c.s.name} --queued\n`);
+    out.push(`RESUME queued for dead chain ${c.s.name}: ${basename(f)}`);
+  }
+  return out;
+}
+
 function lock(e: Env): boolean {
   const l = join(e.dir, 'watchdog.lock');
   try { mkdirSync(l); } catch {
@@ -231,7 +252,8 @@ export function tick(e: Env): string {
     let st: State = {}; try { st = JSON.parse(readFileSync(sf, 'utf8')); } catch { /* fresh */ }
     const all = e.procs(), busy = busyReasons(e.dir, all, now, e.self);
     if (st.lastStart && now - st.lastStart.at < JUST_STARTED) busy.push(`just started ${st.lastStart.script}`);
-    let res: string, dl = '';
+    let res: string, dl = '', rq: string[] = [];
+    try { rq = queueResumes(e, all, now); } catch (x) { rq = [`resume check failed: ${(x as Error).message}`]; }
     const onlyChains = busy.length > 0 && busy.every(b => b.startsWith('chain ')) && !existsSync(join(e.dir, 'hold'));
     if (onlyChains) st.waitSince ??= now; else st.waitSince = undefined;
     try { dl = deadlockSweep(e, all, now, st.waitSince); } catch (x) { dl = `deadlock check failed: ${(x as Error).message}`; }
@@ -262,9 +284,12 @@ export function tick(e: Env): string {
           st.lastStart = { at: now, script: ready.file, pid };
           st.idleSince = st.buildSince = undefined;
           res = `started ${ready.file} pid ${pid} out ${out}${builds.length ? ' (build still running after 30 min: started anyway)' : ''}`;
+          const rw = (() => { try { return e.restart?.() ?? []; } catch (x) { return [`restart guard failed: ${(x as Error).message}`]; } })();
+          if (rw.length) res += `; ${rw[0]}`;
         }
       }
     }
+    if (rq.length) res = `${rq.join('; ')}; ${res}`;
     st.ticks = [...(st.ticks ?? []), `${iso(now)} ${res}`].slice(-20);
     writeFileSync(sf, JSON.stringify(st, null, 1));
     appendFileSync(join(e.logDir, `${iso(now).slice(0, 10)}.log`), `${iso(now)} ${res}\n`);
@@ -331,8 +356,27 @@ function deadlockSelfCheck() {
 }
 let now0 = 0;
 
+// chain resume: a dead chain.ts chain goes to the backlog head once, is started when idle, and the start logs the restart guard
+function resumeSelfCheck() {
+  const d = mkdtempSync(join(tmpdir(), 'wd-rs-')), q = join(d, 'queue');
+  try {
+    mkdirSync(join(q, 'backlog'), { recursive: true });
+    let now = Date.parse('2026-12-12T06:00:00Z'); const started: string[] = [];
+    const st = (name: string, x: object = {}) => { const f = join(q, `chain-${name}.json`); writeFileSync(f, JSON.stringify({ name, pid: 501, stopOnFail: false, started: '2026-12-11 14:00:00', queues: [{ spec: 'a', cwd: '/r', queue: 'a.json', status: 'done', exit: 0 }, { spec: 'b', cwd: '/r', queue: 'b.json', status: 'run' }], ...x })); utimesSync(f, (now - 9 * MIN * 60) / 1000, (now - 9 * MIN * 60) / 1000); };
+    st('dead'); st('live', { pid: 502 }); st('clean', { ended: '2026-12-11 15:00:00' });
+    const e: Env = { dir: q, logDir: join(d, 'wd'), root: d, procs: () => [{ pid: 502, ppid: 1, name: 'node.exe', cmd: 'node x' }], now: () => now, self: 0, boot: Date.parse('2026-12-11T18:35:00Z'),
+      start: (s, _o, n) => { started.push(n); assert.match(readFileSync(s, 'utf8'), /^exec node tools\/harness\/chain\.ts resume dead --queued$/m); return 4243; }, restart: () => ['WARNING restart pending (A); now outside'] };
+    assert.match(tick(e), /^RESUME queued for dead chain dead: 00-resume-dead\.sh; started 00-resume-dead\.sh pid 4243 .*; WARNING restart pending \(A\); now outside$/);
+    assert.deepEqual(started, ['resume-dead'], 'only the dead chain, at the backlog head');
+    assert.deepEqual(JSON.parse(readFileSync(join(q, 'chain-dead.json'), 'utf8')).resumes, ['2026-12-12 06:00:00'], 'resume recorded at queue time');
+    now += 4 * MIN; assert.match(tick(e), /^idle, backlog empty$/, 'max 1 per 24 h: not queued again');
+    now += 24 * 60 * MIN; assert.doesNotMatch(tick(e), /RESUME/, 'next day: state now older than 18 h');
+  } finally { rmSync(d, { recursive: true, force: true }); }
+}
+
 async function selfCheck() {
   deadlockSelfCheck();
+  resumeSelfCheck();
   const d = mkdtempSync(join(tmpdir(), 'watchdog-')), q = join(d, 'queue'), root = join(d, 'root');
   try {
     mkdirSync(join(q, 'backlog'), { recursive: true }); mkdirSync(root);
@@ -429,7 +473,7 @@ async function detachCheck(d: string) {
 if (import.meta.main) {
   const cmd = process.argv[2];
   const e: Env = { dir: QUEUE_DIR, logDir: join(MAIN_ROOT, 'probe-out', 'watchdog'), root: MAIN_ROOT, procs: realProcs, now: Date.now,
-    start: (s, out, name) => startDetached(s, out, MAIN_ROOT, name) };
+    start: (s, out, name) => startDetached(s, out, MAIN_ROOT, name), restart: () => guardNow() };
   if (cmd === '--self-check') await selfCheck();
   else if (cmd === 'tick') {
     // a tick inside a chain would not see that chain (classify skips ancestors) and could start a second one
