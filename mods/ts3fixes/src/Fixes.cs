@@ -670,6 +670,7 @@ namespace Ts3Fixes
             ApplyReadWalk();           // docs/686 §22 (ReadWalk.cs): readwalk, ON by default (counts either way); LoopIdle step in LoopIdleHook.cs, swaps Sim.RouteToObjectRadialRange
             ApplyReachUse();           // docs/686 §12 (ReachUse.cs): reachuse / reachusehh, off by default (counts either way); the DoRoute hook is ApplyBlockedUse's
             ApplyReachUse2();          // docs/626 (ReachUse2.cs): reachuse2 / reachuse2hh / reachuse2log, off by default (counts either way in ApplyBlockedUse's DoRoute hook); swaps Fridge.RouteToOpen and FutureFoodSynthesizer.RouteToOpen only with reachuse2 on at load
+            ApplyReachPlay();          // docs/733 (ReachPlay.cs): reachplay / reachplayhh, off by default (counts either way in ApplyBlockedUse's DoRoute hook); swaps PlayCatchInteraction.CreateJig and arms the tag plan step only with reachplay on at load
             ApplyFireClip();           // docs/629 (FireClip.cs): fireclip / firecliphh, off by default (counts either way); after ApplyReachUse: its fire plan hook hands fireclip's plan over
             ApplyObjShare();           // docs/686 §14 (ObjShare.cs): rhshare / servingshare and their household switches, linewaitlog, off by default (counts either way); the line hook is ApplyShareLanes's
             ApplyShowerShare();        // docs/686 §15 (ShowerShare.cs): showertogether / showerpee and their household switches, off by default (counts either way); the line hook is ApplyShareLanes's
@@ -2013,6 +2014,9 @@ namespace Ts3Fixes
         //   kept: not near / stair stops (DoPortal Continue) / by obstacle wait, change destination, replan, other, none / errors / household stops / stops after a pass.
         // [8020-8039] reachmore (ReachAssist.cs, docs/624; reserved 2026-12-06): cheer cases / scare cases / ring cases with a Sim
         // as blocker (the game's answer); 8023-8039 spare.
+        // [8070-8089] reachplay (ReachPlay.cs, docs/733; reserved 2026-12-06): cases dance / crib / meet; catch cases / moved /
+        // kept / would; tag cases / near / would; child put down on free floor / kept / would; errors; arrived cheer / scare /
+        // come-and-see / dance / slot / other.
         // [8040-8059] reachdoor / reachprop (ReachDoor.cs, docs/624 �5; reserved 2026-12-06): doors counted as openings / would /
         // exempt / near plans to doorway or ring places / of them doorway / would / per site reachuse, viewlenient, socialreach,
         // fireclip / fire from a doorway / fireclip through ReachAssist / come-and-see cases / errors; 8054-8059 spare.
@@ -2778,6 +2782,8 @@ namespace Ts3Fixes
                 case "reachdoorhh": return Instantiator.kReachDoorHousehold;  // the same for household and selected Sims (needs reachdoor), off
                 case "reachprop": return Instantiator.kReachProp;  // ReachDoor.cs / ReachAssistCore.cs (docs/624 �5): come-and-see through ReachAssist, NPCs, off
                 case "reachprophh": return Instantiator.kReachPropHousehold;  // the same for household and selected Sims (needs reachprop), off
+                case "reachplay": return Instantiator.kReachPlay;  // ReachPlay.cs (docs/733): dance, crib, jig slots, catch, tag through ReachAssist, NPCs, off
+                case "reachplayhh": return Instantiator.kReachPlayHousehold;  // the same for household and selected Sims, and a household parent's put-down (needs reachplay), off
                 case "reachuse2log": return Instantiator.kReachUse2Log;  // ReachUse2.cs (docs/626): one line per act, off
                 case "fireclip": return Instantiator.kFireClip;      // ON in the v0.3.4 RC FireClip.cs (docs/629): put-out with no plan to any tile walks / clips / snaps after the grace, NPCs
                 case "firecliphh": return Instantiator.kFireClipHh;  // same for household and selected Sims, off

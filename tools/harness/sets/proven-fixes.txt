@@ -61,6 +61,7 @@
 # reachuse2 (#990) moved to default ON in the v0.3.4 RC (offline-proven, fridge case proven in game s2713), so no longer listed
 #   reachmorehh
 #   reachdoorhh reachprophh
+#   reachplayhh
 #   linewaitlog rhsharehh servingsharehh
 #   showertogetherhh showerpeehh showersharelog
 #   viewlenienthh viewlenientlog

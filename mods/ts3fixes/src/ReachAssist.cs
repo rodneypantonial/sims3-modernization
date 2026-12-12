@@ -125,6 +125,9 @@ namespace Ts3Fixes
                 case ReachAssistCore.kTaskCheer: c[kRaCheer]++; break;
                 case ReachAssistCore.kTaskScare: c[kRaScare]++; break;
                 case ReachAssistCore.kTaskComeSee: c[kRpComeSee]++; break;
+                case ReachAssistCore.kTaskDance: c[kRpDance]++; break;
+                case ReachAssistCore.kTaskCrib: c[kRpCrib]++; break;
+                case ReachAssistCore.kTaskMeet: c[kRpMeet]++; break;
             }
         }
 
@@ -132,7 +135,8 @@ namespace Ts3Fixes
         {
             return task == ReachAssistCore.kTaskFire ? "fire" : task == ReachAssistCore.kTaskFood ? "food" : task == ReachAssistCore.kTaskKitchen ? "kitchen"
                 : task == ReachAssistCore.kTaskCarry ? "carry" : task == ReachAssistCore.kTaskCheer ? "cheer" : task == ReachAssistCore.kTaskScare ? "scare"
-                : task == ReachAssistCore.kTaskComeSee ? "come and see" : "other";
+                : task == ReachAssistCore.kTaskComeSee ? "come and see" : task == ReachAssistCore.kTaskDance ? "dance" : task == ReachAssistCore.kTaskCrib ? "crib"
+                : task == ReachAssistCore.kTaskMeet ? "meet" : "other";
         }
 
         static string RaStepName(int step)
@@ -252,7 +256,7 @@ namespace Ts3Fixes
             c[kRaCases]++;
             RaCountTask(p.Task);
             int d = RaScope(sim, p);
-            if (d == HhSharedCore.kWould) { c[kRaWould]++; res.Why = "off"; return res; }
+            if (d == HhSharedCore.kWould) { c[kRaWould]++; res.Why = "off"; RaLine(res.Head + ": off, would"); return res; }
             if (d != HhSharedCore.kGo) { c[kRaExempt]++; res.Why = "out of scope"; return res; }
             if (RaCooling(sim, goal)) { c[kRaCooling]++; res.Why = "cooling down"; return res; }
             res.Tried = true;
@@ -363,6 +367,7 @@ namespace Ts3Fixes
                 c[fade ? kRaSnap : kRaSnapUnseen]++;
                 RaAnswer(failed, res.Goal);
                 RaLine(res.Head + ": " + res.Why + (fade ? ", faded" : ", unseen"));
+                RpArrived(res.Policy != null ? res.Policy.Task : ReachAssistCore.kTaskOther);
                 return true;
             }
             if (!walked) { c[kRaStopped]++; return false; }
@@ -378,6 +383,7 @@ namespace Ts3Fixes
                 RuFace(sim, res.Goal);
                 RaAnswer(failed, sim.Position);
             }
+            RpArrived(res.Policy != null ? res.Policy.Task : ReachAssistCore.kTaskOther);
             return true;
         }
 
@@ -415,9 +421,18 @@ namespace Ts3Fixes
 
         static int RaTaskOf(Sim sim, InteractionInstance ia, bool atTarget)
         {
+            string names;
+            return RaTaskOf(sim, ia, atTarget, out names);
+        }
+
+        // names: the interaction's class chain (ReachAssistCore.Policy(task, names) takes its own dance ring)
+        static int RaTaskOf(Sim sim, InteractionInstance ia, bool atTarget, out string names)
+        {
+            names = null;
             if (ia == null) return ReachAssistCore.kTaskOther;
             IGameObject t = ia.Target;
-            return ReachAssistCore.Task(RuNames(ia.GetType()), t != null ? RuNames(t.GetType()) : "", t is Sim, sim.GetObjectInRightHand() != null, RuKindOf(ia), atTarget);
+            names = RuNames(ia.GetType());
+            return ReachAssistCore.Task(names, t != null ? RuNames(t.GetType()) : "", t is Sim, sim.GetObjectInRightHand() != null, RuKindOf(ia), atTarget);
         }
 
         // A failed point plan in DoRoute: reachuse2's case? Null = not one (counts nothing).
@@ -428,8 +443,9 @@ namespace Ts3Fixes
             IGameObject t = ia != null ? ia.Target : null;
             Vector3 goal = r.GetApproximateOriginalDestination();
             if (t == null || !BuValid(goal)) return null;
-            int task = RaTaskOf(sim, ia, t is Terrain || BuFlat(goal, t.Position) <= kRuGoalSlack);
-            return task == ReachAssistCore.kTaskOther ? null : ReachAssistCore.Policy(task);
+            string names;
+            int task = RaTaskOf(sim, ia, t is Terrain || BuFlat(goal, t.Position) <= kRuGoalSlack, out names);
+            return task == ReachAssistCore.kTaskOther || ReachAssistCore.SlotOnly(task) ? null : ReachAssistCore.Policy(task, names);
         }
 
         // A failed slot plan to obj (BuBegin): reachuse2's case in scope? Non-null = blockeduse's steps run with this policy's
@@ -448,12 +464,13 @@ namespace Ts3Fixes
                 c[kRaCases]++;
                 RaCountTask(task);
                 int d = RaScope(sim, p);
-                if (d == HhSharedCore.kWould) { c[kRaWould]++; return null; }
+                string head = BuWho(sim) + " " + sim.FullName + ", " + ia.GetType().Name + " -> " + obj.GetType().Name + " 0x" + obj.ObjectId.Value.ToString("X") + " (" + RaTaskName(task) + ", slot)";
+                if (d == HhSharedCore.kWould) { c[kRaWould]++; RaLine(head + ": off, would"); return null; }
                 if (d != HhSharedCore.kGo) { c[kRaExempt]++; return null; }
                 if (RaCooling(sim, obj.Position)) { c[kRaCooling]++; return null; }
                 c[kRaSlot]++;
-                p.SnapMax = ReachAssistCore.kSnapSlot;
-                RaLine(BuWho(sim) + " " + sim.FullName + ", " + ia.GetType().Name + " -> " + obj.GetType().Name + " 0x" + obj.ObjectId.Value.ToString("X") + " (" + RaTaskName(task) + ", slot): blockeduse's steps");
+                if (p.SnapMax > 0f) p.SnapMax = ReachAssistCore.kSnapSlot;  // a policy that never snaps (crib, a jig's slot) keeps 0
+                RaLine(head + ": blockeduse's steps");
                 return p;
             }
             catch (ResetException) { throw; }
@@ -461,11 +478,11 @@ namespace Ts3Fixes
         }
 
         // From BuApproach for an assisted slot case: the step's counters, the cooldown of a kept case.
-        static void RaSlotStep(Sim sim, GameObject obj, int buStep, bool faded)
+        static void RaSlotStep(Sim sim, GameObject obj, ReachPolicy p, int buStep, bool faded)
         {
             int[] c = PatchCounters();
-            if (buStep == BlockedUseCore.kClip) c[kRaClip]++;
-            else if (buStep == BlockedUseCore.kSnap) c[faded ? kRaSnap : kRaSnapUnseen]++;
+            if (buStep == BlockedUseCore.kClip) { c[p.ClipWalk ? kRaClip : kRaRepair]++; RpArrived(p.Task); }  // a walk planned to the slot
+            else if (buStep == BlockedUseCore.kSnap) { c[faded ? kRaSnap : kRaSnapUnseen]++; RpArrived(p.Task); }
             else { c[kRaKept]++; RaCoolSet(sim, obj.Position); }
         }
 

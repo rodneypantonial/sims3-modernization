@@ -600,6 +600,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kReachDoorHousehold = false;  // reachdoorhh: the same for household and selected Sims (needs reachdoor)
         [Tunable] public static bool kReachProp = true;  // ON in the v0.3.5 RC (Rodney 2026-12-12);  reachprop (docs/624 �5): EA's room-limited goals (come and see) go through ReachAssist (grace, goal repair, doorway places; no clip, no snap); NPCs
         [Tunable] public static bool kReachPropHousehold = false;  // reachprophh: the same for household and selected Sims (needs reachprop)
+        [Tunable] public static bool kReachPlay = true;  // ON in the v0.3.5 RC (Rodney 2026-12-12);  reachplay (docs/733): dance at a stereo, crib and jig slots, catch, tag through ReachAssist (no clip, no snap); NPCs
+        [Tunable] public static bool kReachPlayHousehold = false;  // reachplayhh: the same for household and selected Sims, and a household parent's put-down on the nearest free floor (needs reachplay)
         [Tunable] public static bool kReachUse2Log = false;  // reachuse2log: one ts3native.log line per act
         [Tunable] public static bool kFireClip = true;    // ON in the v0.3.4 RC (offline-proven, Rodney 2026-12-10); fireclip (docs/629): a Sim the player does not control (the fire department too) whose put-out found no plan to any burning tile (a room full of fire and furniture: no goal left) walks as close as it can, waits the grace, then walks to a spot in reach through furniture and fire (walls and locked doors stay), a snap of at most 1.5 m last; off until proven (FireClip.cs)
         [Tunable] public static bool kFireClipHh = false;  // firecliphh: the same for household and selected Sims (snap only when unseen)
