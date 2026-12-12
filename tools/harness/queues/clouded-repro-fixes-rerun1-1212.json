@@ -3,8 +3,8 @@
   "rewind": "off",
   "stopQueueOnFail": false,
   "independentJobs": true,
-  "gateBranch": "merge/repro-fixes-1212",
-  "agentPackage": "game-copy/ts3agent.package.integration-1212b",
+  "gateBranch": "merge/integration-1212c",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212c",
   "regexCases": {
     "clouded: native fault": {
       "match": [
@@ -668,9 +668,9 @@
         "clouded: identity collisions=0 fails=0 ("
       ]
     },
-    "^ts3native 0\\.36\\.347-int1212b ": {
+    "^ts3native 0\\.36\\.348-int1212c ": {
       "match": [
-        "ts3native 0.36.347-int1212b built"
+        "ts3native 0.36.348-int1212c built"
       ],
       "noMatch": [
         "ts3native 0.36.335-cc1208v "
@@ -873,9 +873,9 @@
         "FAIL clouded: born keep objects (create"
       ]
     },
-    "^ts3native 0[.]36[.]343-cc1208z ": {
+    "^ts3native 0[.]36[.]348-int1212c ": {
       "match": [
-        "ts3native 0.36.343-cc1208z 2026-12-11 10:00:00"
+        "ts3native 0.36.348-int1212c 2026-12-11 10:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.340-cc1208x3 2026-12-10 22:45:42"
@@ -907,9 +907,9 @@
         "ts3fixes: desim: reinstate count made=1 failed=0"
       ]
     },
-    "^ts3native 0.36.344-cc1208zf ": {
+    "^ts3native 0.36.348-int1212c ": {
       "match": [
-        "ts3native 0.36.344-cc1208zf (Steam 1.67) loaded"
+        "ts3native 0.36.348-int1212c (Steam 1.67) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.322-cc1208k (Steam 1.67) loaded"
@@ -1028,9 +1028,9 @@
         "ts3fixes: cloudedborn: census lot=0x7D6F001A00D62480 unexplained=0"
       ]
     },
-    "^diag: world load #1, .* ts3native 0\\.36\\.343-cc1208z": {
+    "^diag: world load #1, .* ts3native 0\\.36\\.348-int1212c": {
       "match": [
-        "diag: world load #1, 41 s ts3native 0.36.343-cc1208z"
+        "diag: world load #1, 41 s ts3native 0.36.348-int1212c"
       ],
       "noMatch": [
         "diag: world load #1, 41 s ts3native 0.36.338-cc1208x"
@@ -1044,9 +1044,9 @@
         "deferrableHomes"
       ],
       "note": "[clouded-saveload-reserve-1211] new game Sunset Valley -> save -> save load with deferred lots (ids in the defer list) -> page-in -> save -> reload. Pass = defer list ids>0, no reserve-refused, no remap-fail, collisions=0, household deferred 0, scriptErrorsMax 0.",
-      "asi": "game-copy/ts3native.asi.integration-1212b",
-      "iniBase": "game-copy/ts3native.ini.integration-1212b",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
+      "asi": "game-copy/ts3native.asi.integration-1212c",
+      "iniBase": "game-copy/ts3native.ini.integration-1212c",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1085,7 +1085,7 @@
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
         "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ": 1,
-        "^ts3native 0\\.36\\.347-int1212b ": 1,
+        "^ts3native 0\\.36\\.348-int1212c ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1
       },
@@ -1140,9 +1140,9 @@
         "deferrableHomes"
       ],
       "note": "Bridgeport copy of sv-saveload (same pins and checks): [clouded-saveload-reserve-1211] new game Bridgeport -> save -> save load with deferred lots (ids in the defer list) -> page-in -> save -> reload. Pass = defer list ids>0, no reserve-refused, no remap-fail, collisions=0, household deferred 0, scriptErrorsMax 0.",
-      "asi": "game-copy/ts3native.asi.integration-1212b",
-      "iniBase": "game-copy/ts3native.ini.integration-1212b",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212b",
+      "asi": "game-copy/ts3native.asi.integration-1212c",
+      "iniBase": "game-copy/ts3native.ini.integration-1212c",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1181,7 +1181,7 @@
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
         "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ": 1,
-        "^ts3native 0\\.36\\.347-int1212b ": 1,
+        "^ts3native 0\\.36\\.348-int1212c ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1
       },
@@ -1236,9 +1236,9 @@
         "cloudableLots"
       ],
       "note": "docs/370 sec. 201 save / load: careers at the save = careers after each load (vacate_home makes the deferrable home, docs/401). [clouded-cost-1208y]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208z",
+      "asi": "game-copy/ts3native.asi.integration-1212c",
+      "iniBase": "game-copy/ts3native.ini.integration-1212c",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1257,7 +1257,7 @@
         "repro": "careers-settle-saveload-bp"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]343-cc1208z ": 1,
+        "^ts3native 0[.]36[.]348-int1212c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
@@ -1307,7 +1307,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z"
+      "agentPackage": "game-copy/ts3agent.package.integration-1212c"
     },
     {
       "id": "sv-careers-settle-whole",
@@ -1315,9 +1315,9 @@
         "cloudableLots"
       ],
       "note": "docs/370 sec. 201 correctness, Sunset Valley, KeepObjects=0 (set by this job; the pinned ini ships 1): rabbit-hole lots load whole (why 13). BP 10 min not needed: world run. [clouded-cost-1208y]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208z",
+      "asi": "game-copy/ts3native.asi.integration-1212c",
+      "iniBase": "game-copy/ts3native.ini.integration-1212c",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1336,7 +1336,7 @@
         "repro": "careers-settle-sv"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]343-cc1208z ": 1,
+        "^ts3native 0[.]36[.]348-int1212c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1361,7 +1361,7 @@
         "clouded: born stays-in lots=[1-9]": 1,
         "cloudedborn: mark world .* keep-lots [1-9]": 1,
         "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.343-cc1208z": 1
+        "^diag: world load #1, .* ts3native 0\\.36\\.348-int1212c": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1410,7 +1410,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z"
+      "agentPackage": "game-copy/ts3agent.package.integration-1212c"
     },
     {
       "id": "sv-careers-settle-keep",
@@ -1418,9 +1418,9 @@
         "cloudableLots"
       ],
       "note": "RUN FIRST for the keep tier (first game run of ts3native per-object keep, docs/370 sec. 56): KeepObjects=1, the rabbit hole and its linked objects load, the rest of the lot clouds. A FAIL here does not block the whole tier. [clouded-cost-1208y]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208z",
+      "asi": "game-copy/ts3native.asi.integration-1212c",
+      "iniBase": "game-copy/ts3native.ini.integration-1212c",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1439,7 +1439,7 @@
         "repro": "careers-settle-sv"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]343-cc1208z ": 1,
+        "^ts3native 0[.]36[.]348-int1212c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1465,7 +1465,7 @@
         "clouded: born stays-in lots=0 ": 1,
         "cloudedborn: mark world .* keep-lots [1-9]": 1,
         "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.343-cc1208z": 1
+        "^diag: world load #1, .* ts3native 0\\.36\\.348-int1212c": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1514,14 +1514,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z"
+      "agentPackage": "game-copy/ts3agent.package.integration-1212c"
     },
     {
       "id": "sv-clouded-alarmcarry-1209",
       "note": "SV: mark, pick a lot with plants, page in, re-cloud, +2 days, page in; carry line restored>0 with Plant.EvaluatePlantGrowth, catch-up path=recloud without FAIL. Correctness only (docs/clouded-mutations-objtime.md §4): re-cloud alarm carry. BP 10 min is not applicable (a scripted round trip, ~20 min). scriptErrorsMax 0; switch read-back via settings-on lines; household untouched: the picked lot has no household (catchuppick), the carry refuses the active household lot and unknown scope. NOT ARMED: do not chain while exact page-in/out tests run. 1209f rerun: paused through the clock sweeps so recloud-in finds the lot still clouded.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212c",
+      "iniBase": "game-copy/ts3native.ini.integration-1212c",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1542,7 +1542,7 @@
         "repro": "clouded-alarmcarry-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.344-cc1208zf ": 1,
+        "^ts3native 0.36.348-int1212c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1587,7 +1587,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212"
+      "agentPackage": "game-copy/ts3agent.package.integration-1212c"
     }
   ]
 }

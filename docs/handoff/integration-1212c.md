@@ -82,3 +82,27 @@ their `// mutant:` lines occurs as often as before the merge.
    progress guards and the repro fixes; merge/repro-fixes-1212 needs none of its own. Any later commit needs a new gate.
 
 Running processes of this agent: none.
+
+## Fourth agent (2026-12-12): compiled, registered, queues written. Replaces the "Build agent" list above
+| Step | State |
+|---|---|
+| Compile | Native, ts3fixes, ts3agent compile. One merge error fixed (fd5bb4d4a): `EvrStep` in CloudedBorn.cs read `sRcSaving` / `sCbSaving`, retired by the save barrier; now `sSaveBarrier` |
+| Targeted selftests | identitykeep, cloudedcensus, cloudinggates, cloudedspawngate, recloud, frozenpageout, keepkinds, householdexempt, rhlive, rhcloud, savebarrier, cloudedidentity, native, queue-wiring, repro-wiring, machine-load, test-audit, repin, merge-driver, publish-public, builds, queue: ok. Four selftest faults fixed in af0acb55b |
+| Mutants (inside the selftests) | identitykeep 25/25, cloudedcensus 192/192, cloudinggates 159/159 + 20/20 (destroy gate, Central Park), cloudedidentity 71/71, householdexempt 87/87, rhlive 11/11, savebarrier 7/7. Keep-set ones are in cloudedspawngate (rc 0, count not read) |
+| Build set | `integration-1212c`, source af0acb55b, 0.36.348-int1212c: standard, `-on`; controls `-ctl`, `-nowbd` with lineage `integration-1212c-control` |
+| `dropped` check of queue-wiring | not lost: the reload queue asserts the same "not grouped" rule |
+| Queues | `integration-1212c-smoke` (5 jobs) and the six rerun queues pinned to 1212c, gateBranch merge/integration-1212c. Nothing armed |
+
+The ini and agent rows of 1212c carry local time like those of 1212b: with UTC the audit took 1212b for the newer set.
+
+Left:
+1. Dry run: the smoke queue is green. Of the six rerun queues the dry runs ran under a 60 s limit and some were cut off (rc 124): run each again
+   without a limit, then `test-audit.ts <queue> --at start`. Known: regexCases missing in the careers jobs of queue 1.
+2. The last audit of the smoke queue ended with rc 2, cause not read. Its lot ids (0xB128..) come from the EA queue; same world file is inferred.
+   The France control leaves out the identity checks; a FAIL in its round trip step can be the defect itself.
+3. `gate-check.ts --run-mutants <file>` for the changed harness files without a record: audit/env, audit/pins, audit/queue-lint, chain, cleanup,
+   machine-load, night-plan, queue-wiring-selftest, queue, reap-watchers, repro, snapshot-worlds, test-audit, track, verdict, publish-public, selftest-all.
+   carry-diff, npc-ledger, csldeferredcatchup and directsave have hand-entered records, which a full gate refuses.
+4. PLAN.md, docs/index.md, fix ledger: docs/370 §224 and 68f08eb41. Then the full `--timing` selftest and the gate on the final tip.
+
+Job `keepset-recloud-drop-1212` ran in the proof-block worktree today: read its verdict first, it is the same test as the keep-set pair here.
