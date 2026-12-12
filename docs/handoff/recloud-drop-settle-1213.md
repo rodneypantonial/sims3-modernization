@@ -1,5 +1,30 @@
 # Re-clouded lots come back nearly empty (2026-12-13)
 
+## The line of a short page-in (part 2)
+`recloud: FAIL page-in short lot=0x<16 hex> found=<objects on the lot> stored=<objects of the row> lost=<n> source=<census lines> first <lines> rc=<native> after=<re-cloud drop end | re-cloud drop flush (why)> <ms> ms before why=<who asked> path=<sliced|one-call> load=<n>`
+- Forbidden in every job: `NEVER_LOG` in tools/harness/queue.ts (`recloud: FAIL page-in short lot=0x\\w+`), also when a retry repairs the lot. A job that breaks a lot on purpose uses `neverLogControl`.
+- Repaired: `recloud: short page-in repaired lot=`. Given up on: `recloud: ERROR short page-in not repaired lot=`.
+- Counters: 9336 short page-ins, 9337 repaired, 9338 given up on.
+
+## The shared "short" mark
+`Fixes.sSgPartial` (CloudedSaveGuard.cs, Dictionary lot id -> loads so far). `sSgPartial.ContainsKey(id)` = part of the lot's page is in, the rest is not: the native row and the page file are kept and the lot is still out, so `SgOut()` lists it too. Set in `SgPageInEnd`; cleared by a page-in that is whole and at world quit. A page-in that gave 0 objects is not marked: only `SgOut()` lists it. It was a Dictionary to bool before: read it with ContainsKey.
+
+## Part 2, built (not run in the game)
+- `SgLoaded` (called by `CbPageIn` right after the native load, before the binds and native `Done`) compares a re-clouded lot with the census of its page by `SgPageShort`, the rule `RcFinish` already used. Short = rc -23: `ClRowEnds` keeps the row and page, `RcFinish` does not run. It does not depend on timing and also judges rc 0. No native change.
+- Not counted as lost, by the existing rules: effects (no object id in their line), objects alive elsewhere, replaced ones of the same class, boat objects, trees and stations EA merged. No tolerance.
+- [measured] 92 re-cloud page-ins in 40 logs of 10 days: 54 ended census=equal although native had loaded fewer objects than the row (35/47, 694/726). [inferred] None of them would be short: an equal census with a new object id is possible for effect lines only.
+- Retry: after 5, 10 and 20 s, at most 4 loads, from the same page. `ClBesideSkip` skips what is in; placeholders that are on the page are no longer destroyed first. After the 4th load only a save loads it again.
+- EA 1.69: `ClBesideSkip` is off, so `SgHold` stops every second load. No duplicates; the lot stays short and normal saves are refused until the world is loaded again.
+- Household: the re-cloud gate takes no lot of the active household (home, property, active lot, near, unknown scope; `CldHeld` as a hard check) [read in code, gate list only]. A household can move into a lot that is short: the rest of the page then loads, and nothing on that lot is destroyed first.
+
+## Not done
+- NOT compiled: ts3fixes and native (Steam, EA). Native selftest NOT run (no native file changed). selftest-all and gate-check NOT run.
+- queue.ts: the NEVER_LOG entry and its cases are written, its self-check was NOT run (no queue.ts process while a chain runs).
+- Mutants: `// mutant:` lines are written, see the commit for what ran.
+- Pre-mortem: (1) an object the page cannot hold and that is neither an effect nor alive would read as short, and its saves are refused; (2) an object the player sells from a short lot comes back with the retry; (3) a placeholder on a household's short lot stays beside the page's own; (4) page-ins that gave 0 objects now fail jobs too.
+- PLAN.md and the fix ledger have no entry for part 2.
+- Live proof: ip-clouded-sweep-1208x3 on a build with this branch: no FAIL line and `recloud in ... census=equal`. The retry itself needs a job that breaks a page-in on purpose; no such op exists yet.
+
 Branch `bugfix/recloud-drop-settle-1213` from `merge/integration-1212d` (b87fec520). Found in `ip-clouded-sweep-1208x3`, build 0.36.348-int1212c.
 
 ## Facts [verified, log]
@@ -13,14 +38,6 @@ Branch `bugfix/recloud-drop-settle-1213` from `merge/integration-1212d` (b87fec5
 
 ## Part 1, done
 `RcSliceEnd` stamps every drop end, so the 1 s wait covers it. Recloud selftest passes (mutations caught). ts3fixes NOT compiled, full selftest-all NOT run, NOT run in the game.
-
-## Part 2, design only (not small: the row ends in native before the managed census)
-1. Native `ClDoneImpl`: for a `CL_PAGED` row with rc -21 ask managed before the row ends. The page's count minus its native-only effects is the floor (effects are not reloaded: 35/47 with 12 effects is normal). Pass the effect count with the row at the page-out.
-2. Below the floor: keep the row and its page, return a new rc (not 0 / -21), so `CbPageIn` uses its counted backoff and `sRcLots` keeps the census. `RcFinish` must not run.
-3. Retry from the same page with `ClBesideSkip` (objects already there are skipped). On EA 1.69 the skip is off: there `SgHold` must hold the lot and refuse the save.
-4. Retry fails too: stay marked short, log `recloud: FAIL page-in short lot=`, add it to `NEVER_LOG` in queue.ts, leave the entry for the save guard.
-5. Household scope: no skip and no cut, only the exact page content.
-6. Selftest: 1 of 22 from a good page keeps the row and retries; 35 of 47 with 12 effects ends it; 22 of 22 ends it; a second failure is short.
 
 ## Save guard in 1212d [read in code, not run]
 `RcFinish` calls `SgJudge(k, r.Census, ...)`, so a short re-clouded lot is counted (9335). It refuses the FIRST save only; later saves write the short lot unless `kCloudedSaveRefuseShort` is on.

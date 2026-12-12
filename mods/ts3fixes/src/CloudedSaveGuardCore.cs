@@ -109,7 +109,22 @@ namespace Ts3Fixes
 
         // a load that failed half way (I/O error, fault) with objects on the lot: a second load would double them
         // shortcut: objects that were there before the load count too; compare with the count before it if such a lot is ever seen blocked
-        public static bool Partial(int rc, int objects) { return (rc == -20 || rc == -99) && objects > 0; }
+        public static bool Partial(int rc, int objects) { return (rc == -20 || rc == -99 || rc == kRcShort) && objects > 0; }
+
+        // a re-cloud page-in that brought less than its page holds. Native's ClRowEnds keeps the row for it (any rc but 0 / -21)
+        public const int kRcShort = -23;
+        public const int kShortLoads = 4;   // the first load and three retries; a save tries on its own (SgRetry)
+
+        // The line no job may log (queue.ts NEVER_LOG), also when a retry repairs the lot. sinceUs = long.MaxValue: no drop end known
+        public static string ShortLine(ulong id, int found, long stored, string lost, int rc, string before, long sinceUs, string why, bool sliced, int load)
+        {
+            return "recloud: FAIL page-in short lot=0x" + id.ToString("X16") + " found=" + found + " stored=" + stored + " " + lost + " rc=" + rc
+                + " after=" + (sinceUs == long.MaxValue || before == null ? "nothing known" : before + " " + sinceUs / 1000 + " ms before") + " why=" + why + " path=" + (sliced ? "sliced" : "one-call") + " load=" + load;
+        }
+        public static string RepairedLine(ulong id, int found, long stored, int load)
+        { return "recloud: short page-in repaired lot=0x" + id.ToString("X16") + " found=" + found + " stored=" + stored + " load=" + load; }
+        public static string GaveUpLine(ulong id, int found, long stored, int loads)
+        { return "recloud: ERROR short page-in not repaired lot=0x" + id.ToString("X16") + " found=" + found + " stored=" + stored + " loads=" + loads + ": its page is kept, the lot stays short until a save loads the rest"; }
 
         // why a lot is still out at the write; rc 0 = no page-in got as far as native in this save
         public static string Reason(bool lot, bool household, bool partial, bool deferred, int rc)
