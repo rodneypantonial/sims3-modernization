@@ -313,6 +313,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/unstuck/run.ts': CSC,
   'tools/selftest/lanewaitspot/run.ts': CSC,
   'tools/selftest/smooth2/run.ts': CSC,
+  'tools/selftest/burnttilefloor/run.ts': CSC,
   'tools/selftest/crowdport/run.ts': CSC,
   'tools/selftest/rhexitshare/run.ts': CSC,
   'tools/selftest/failreplanboat/run.ts': CSC,

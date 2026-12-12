@@ -10152,3 +10152,10 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-813-2 | 416 §1 | Beyond 370 m of anchors and 390 m of the camera a lot is not paged back by the ring or must-load within 120 s | PreloadCore radii [verified, code] | auto job: no page-in of an auto-out lot within 120 s without a household approach | none | page-in | inferred |
 | I-813-3 | 416 §1b | A 20 m margin inside each band is enough: no refusal outcome changes while a Sim stays inside a band | RcGen band edges [verified, code] | c3 stale-probe | no committed stale lot; walk-stale 6284 only on band crossings | stale lot committed | inferred |
 | I-813-4 | 416 §1b | The sliced walk takes ~0.7 s over ~700 steps at 1 ms | docs/370 §29 | c3 job-max-step-us | under 2 ms per step | 2 ms or more | inferred |
+
+## 844. burnttilefloor design 3 (2026-12-03, docs/277 §8.5; built, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-844-1 | 277 §8.5 | A temporary blocker (a Sim standing at the tile, an object briefly in the way) can make MopBurnt's fallback plan end FailedBecauseNoDestinationSpecified for a reachable burnt tile | the radial goal set is limited to the tile's room and level and checks footprints (docs/277 §8.2); not traced live | burn a reachable tile, stand a Sim or place an object on the goal ring, push MopBurntTiles, read the routefail line | NoDestination on the blocked try, success after the blocker leaves | a blocked try ends another result type or succeeds | inferred |
+| I-844-2 | 277 §8.5 | On the SV Keaton lot all failed MopBurnt plans come from household Sims, so design 3 keeps vanilla's failure count there | §8.4 "the two household Sims make all of them" (off arm) | natural SV hour with design 3: routefail MopBurnt count vs off arm | within noise of off | clearly lower | inferred |
