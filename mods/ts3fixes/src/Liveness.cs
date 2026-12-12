@@ -132,7 +132,7 @@ namespace Ts3Fixes
                 if (awayOp)
                 {
                     List<EventCrowdCore.Cand> l = LaCands(Vector3.Zero, false);
-                    if (l != null) foreach (EventCrowdCore.Cand a in l) { SimDescription d = SimDescription.Find(a.Id); if (d != null && CbOut(d.LotHome)) hosts.Add(d); }
+                    if (l != null) foreach (EventCrowdCore.Cand ac in l) { SimDescription d = SimDescription.Find(ac.Id); if (d != null && CbOut(d.LotHome)) hosts.Add(d); }
                 }
                 else foreach (ulong id in sFt4.Ids()) { SimDescription d = LgT4(id, out dist); if (d != null && d.LotHome != null) hosts.Add(d); }
                 if (hosts.Count == 0) return tag + ": REFUSED no " + (awayOp ? "resident of a home that is out (farsimaway " + (LaOn() ? 1 : 0) + ")" : "T4 host (t4 " + sFt4.Ids().Count + ")");

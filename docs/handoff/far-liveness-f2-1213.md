@@ -5,7 +5,7 @@ Branch `bugfix/far-liveness-f2-1213`, worktree `.claude/worktrees/far-liveness-f
 (branch `docs/far-return-table-1212`), finding F2, rows 2a, 2e, 2g, 2h.
 Markers: [code] = read at the line given; [EA169] = read in the IL of `game-copy/assemblies-ea169`; [inferred].
 
-**State at this commit: WIP. Written, NOT COMPILED, no selftest run, nothing run in the game.**
+**State: ts3fixes compiles for EA 1.69 and Steam 1.67 (work copies, not registered); selftests liveness, eventcrowd, farrepro, faron pass with their old cases (no case for the new rules yet); nothing run in the game.**
 
 ## Cause, confirmed [code]
 `mods/ts3fixes/src/Liveness.cs` `LgT4` (line 196-197 at 1f717e51c) refuses an id in `sUhNoPh` (an unload take) and any id without a
@@ -50,7 +50,7 @@ LivenessCore.cs, Liveness.cs, EventCrowd.cs (EcCands filter, EcSpot start point)
 FarReproChecks.cs, FarReproCore.cs, ts3agent PatchHandlers.cs (name list), build-fixes.ts, far-on.json, faron/run.ts, registry.md.
 
 ## Left, in order
-1. Compile ts3fixes for EA 1.69 and Steam 1.67 (commands below); fix what the compiler finds. ts3agent too (name list).
+1. DONE: ts3fixes compiles for both. Still to build: ts3agent (name list only), and register the builds in builds.json.
 2. Selftest cases: `tools/selftest/liveness/LivenessTest.cs` (AwayMay, AwayMake, AwayDue pace, AwayHostMore, order with CAway,
    AwayLine), `tools/selftest/farrepro/FarReproTest.cs` (AwayOff, AwayOk, AwayHostOk); source pins in both run.ts.
    Then `run-mutants.ts` on LivenessCore.cs and FarReproCore.cs (one at a time on this machine).
