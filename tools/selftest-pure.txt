@@ -550,3 +550,6 @@ tools/counter-slots.ts TIMING
 tools/harness/fold-queue.ts TIMING
 tools/harness/queue-wiring-selftest.ts TIMING
 tools/proctree.ts TIMING
+tools/harness/chain-resume.ts TIMING
+tools/harness/test-audit.ts TIMING
+tools/harness/world-coverage.ts SLOW
