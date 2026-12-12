@@ -302129,6 +302129,45 @@
         "note": "again after 40 s: still out while any worker is inside, or paged in by a worker walking out (exit-pagein) or by a Sim"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhdiff"
+          ]
+        },
+        "mustMatch": "^recloud: rhdiff holes same [1-9][0-9]* differs 0 jobs same [0-9]+ differs 0 gone [0-9]+$",
+        "note": "first half of the job diff: the page-out with the workers inside changed no job and no rabbit-hole id. Read before the clock moves, because an NPC can be promoted at the end of a shift",
+        "soft": true
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5,
+        "note": "steps 15-21 can outlast the Monday shift: on to the next day"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 30,
+        "note": "Tuesday 10:00, inside the day shifts again, so the second go_to_work is a work hour"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhsnap"
+          ]
+        },
+        "mustMatch": "^recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$",
+        "note": "new snapshot after the clock moved: the diff at the end covers the commute and the page-in, without promotions from the skipped day"
+      },
+      {
         "soft": true,
         "cmd": "go_to_work",
         "setup": false,
