@@ -35,6 +35,9 @@ Read first: AGENTS.md, PLAN.md ("Where things stand", "Next tasks"), docs/index.
 - Do not `cd` inside compound commands: use absolute paths or `git -C <dir>`.
 - Avoid `$(...)` in commands that also delete or move files.
 
+## Every fix reaches every queued test
+After the fix commits and its lane gates, it must reach the integration build. Register builds with their lineage (`builds.ts register --lineage <lineage>`, repins all not-started queues of that lineage automatically once feature/auto-repin-1212 is on master). The final report lists `fix reaches: <integration branch or 'needs fold'>` and every queued branch/queue that lacks the fix (the main agent hands that to the merger). Baseline arms marked `keepPin` are never repinned.
+
 ## Report (under 250 words)
 Per task: built / queued / skipped (why); switches + defaults; builds + hashes; queues (RUN FIRST / correctness / timing); risks; decisions for Rodney.
 

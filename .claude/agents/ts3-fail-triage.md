@@ -36,6 +36,9 @@ Read first: AGENTS.md, docs/TESTING.md (repro rules: teleport and force, never w
 - Do not `cd` inside compound commands: use absolute paths or `git -C <dir>`.
 - Avoid `$(...)` in commands that also delete or move files.
 
+## Every fix reaches every queued test
+After the fix commits: register builds with their lineage (`builds.ts register --lineage <lineage>`). The report lists `fix reaches: <integration branch or 'needs fold'>` and every queued branch/queue that lacks the fix (the main agent hands that to the merger). Baseline arms marked `keepPin` are never repinned.
+
 ## Report (under 150 words)
 Verdict + quoted evidence, fix (branch, commit, build), rerun queue, what is still unproven.
 
