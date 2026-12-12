@@ -119,10 +119,10 @@ console.log('hidden objects counted as they are now ok');
 for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidden', 'sCbHiddenIds', 'SpawnTwins(', 'ReplayTwins(']) if ((born + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8')).includes(gone)) { console.log('FAIL retired rule back: ' + gone); process.exit(1); }
 // docs/1000 §4 (§219.2): every kept spawn goes through the one spot rule (no class count, no replay-only path); a pair is a ledger alias.
 {
-  const wiredOk = (b: string) => b.includes('int twins = lot != null ? CbSpotTwins(id, objs, lotIds) : 0;') && b.includes('int twins = CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);')
-    && b.includes('led.Alias[pair[i]] = sI[i];') && !b.includes('SpawnTwins(') && !b.includes('ReplayTwins(');
+  const wiredOk = (b: string) => b.includes('int twins = lot != null ? CbSpotTwins(id, objs, lotIds) : 0;') && b.includes('int twins = CbSpotPair(kept, lotIds, pair);') && b.includes('return CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);')
+    && b.includes('led.Alias[pair[i]] = kept[i].ObjectId.Value;') && !b.includes('SpawnTwins(') && !b.includes('ReplayTwins(');
   if (!wiredOk(born)) { console.log('FAIL §219.2: kept spawns must reach the one spot rule'); process.exit(1); }
-  if (wiredOk(born.replace('CbSpotTwins(id, objs, lotIds)', '0')) || wiredOk(born.replace('led.Alias[pair[i]] = sI[i];', ''))) { console.log('FAIL §219.2 wiring mutant survived'); process.exit(1); }
+  if (wiredOk(born.replace('CbSpotTwins(id, objs, lotIds)', '0')) || wiredOk(born.replace('led.Alias[pair[i]] = kept[i].ObjectId.Value;', ''))) { console.log('FAIL §219.2 wiring mutant survived'); process.exit(1); }
   console.log('§219.2 spot twin rule wired, 2 mutants killed');
 }
 // docs/370 §220.4: the mark records each piece's set, the page-in pairs after the spot twin rule and before the count is read
@@ -288,7 +288,7 @@ console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
   // docs/370 §224 keep row beside a hold KeepPlan never saw
-  ['keep pins: any lot key counts as checked', 'if (checkedKeys == null || !checkedKeys.Contains(k)) return false;', ''],
+  ['keep pins: any lot key counts as checked', 'if (checkedKeys == null || !checkedKeys.Contains(k)) return false;', ';'],
   ['keep pins: one checked key covers the lot', 'if (checkedKeys == null || !checkedKeys.Contains(k)) return false;', 'if (checkedKeys != null && checkedKeys.Contains(k)) return true;'],
   // docs/370 §220.4 MovieSetPiece pairing
   ['movieset: any set pairs', 'kPar[j] != mPar[i] || !kSlotted[j]', '!kSlotted[j]'],

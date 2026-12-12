@@ -86,7 +86,7 @@ must(/kCloudedKeepVehicles = true;/.test(inst) && tuning.includes('<kCloudedKeep
 must(born.includes('static bool CbKeepVehOn() { return CbKeepOn() && Instantiator.kCloudedKeepVehicles; }'), 'vehicle kind needs kCloudedKeepObjects and its own switch');
 must(born.includes('bool hhExempt = Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold;'), 'household / unknown-scope home exempt');
 must(born.includes('CloudedCore.KeepVehicle(CbKeepVehOn(), g is Sims3.Gameplay.Objects.Vehicles.Vehicle, lot.Household != null && !lot.IsWorldLot, hhExempt)'), 'kind from KeepVehicle');
-must(born.includes('pins[i] = CloudedCore.OwnableHold(lot.Household != null'), 'keep plan pins include the §50 vehicle hold');
+must(born.includes('key = CloudedCore.OwnableHold(lot.Household != null') && born.includes('pins[i] = key != null;'), 'keep plan pins include the §50 vehicle hold');
 must(born.includes('if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;'), 'vehicle row keeps the de-sim lift');
 must(born.includes('CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));'), 'one keepkind line per keep row');
 must(/r = CbHomeGate\(lot, r, markHh/.test(born), 'household home gate still runs after the keep decision');
