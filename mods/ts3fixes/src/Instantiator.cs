@@ -132,6 +132,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kIdlePlanMemo = false;        // opt-in until measured: the idle watchdog skips Sims that planned a route from their spot since they went still, at most 4 checks a pass (RouteFixes.cs, docs/151 D5)
         [Tunable] public static bool kSeasonMarkerCache = false;   // opt-in until measured: Queries.GetGlobalObjects(typeof(SeasonalLotMarker)) (every world-lot object Dispose) answered from a live marker list, 1 in 8 checked against the game (SeasonMarkerCache.cs, docs/74 §11 (a))
         [Tunable] public static bool kOwResetHidden = true; // owresethidden (docs/552 sec 13, OverwatchNotice.cs): an NRaas Overwatch route-fail reset that lands a Sim in a hidden/closed room is re-placed by EA's safe-spot placement
+        [Tunable] public static bool kOwResetHiddenHhExempt = false; // owresethiddenhhx (review 2026-12-03; opt-out, stays off: owresethidden is a bug fix, household allowed, docs/552 sec 13): owresethidden leaves household, selected and unknown-scope Sims to Overwatch's own landing
         [Tunable] public static bool kOverwatchStuckNoticeSummary = false; // opt-in until tried: NRaas Overwatch's per-Sim stuck-reset notices held, one summary per 2 sim-hours (OverwatchNotice.cs, docs/145 §13)
         [Tunable] public static bool kOverwatchIgnoreStuckProbes = true; // NRaas Overwatch's Stuck Check V2 does not count the game's own stuck-check probe plans as the Sim's route failures (no double resets; OverwatchProbe.cs, docs/163 §9)
         [Tunable] public static bool kSpotCheck = true;           // opt-in: a GoHome / lot-trip teleport whose landing spot is in view walks instead (Fixes.cs, docs/560 §7)
@@ -884,6 +885,7 @@ namespace Ts3Fixes
         [Tunable] public static float kCrowdPortWait = 1f;  // crowdport: sim-minutes a Sim waits behind another Sim before it skips without a crowd (0-15)
         [Tunable] public static bool kRhExitShare = true;   // rhexitshare (docs/686 §50): a Sim the player does not control that leaves a rabbit hole while every exit slot is held comes out by the held slot whose last Sim came out longest ago, kRhExitGap after it (Sims clip at the door). Mounted exits, horses, riders, carriers and toddlers keep the game's wait
         [Tunable] public static bool kRhExitShareHh = false;  // rhexitsharehh: rhexitshare for household and selected Sims too
+        [Tunable] public static bool kRhExitShareClear = true;  // rhexitshareclear (review 2026-12-03, ON by Rodney 12-03): rhexitshare's exit-slot grant times are dropped at world load (stale ObjectId keys from the last world)
         [Tunable] public static float kRhExitGap = 1f;  // rhexitshare: sim-minutes between two Sims coming out of one exit slot (0-5)
         [Tunable] public static bool kDoorShare = false;  // doorshare (docs/674): tell ts3native which door answers do not depend on the Sim ([RouteSnap] DoorShare shares them between route jobs); needs doorgen; off until its in-game A/B
         [Tunable] public static bool kTrainBoost = true;    // trainboost (docs/569 §1): a trainer reset during Train Sim leaves the trainee's doubled Athletic / shape gain for good

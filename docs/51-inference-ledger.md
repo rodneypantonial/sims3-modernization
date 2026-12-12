@@ -8272,6 +8272,13 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-660-81 | 370 §72 | The served pass buff equals vanilla: EA buffs only `CreatedSim`, and a mini description unpacked by `UnpackSim(false)` has no created Sim, so skipping the unpack for a born statue changes nothing | `CreatedSim` is set by instantiation only | buff present on the holder's Sim after the pass in game 2 equals game 1 (state op lists holders) | - | - | inferred |
 | I-660-82 | 370 §72 | Runtime `AddInteraction` entries are not saved: a statue loaded from a save has its sculpture but no `StatueInteractionProxy` until a pass runs | `CreateStatue` / `BuildStatue` are the only adders; `OnStartup` adds pedestal interactions only | ol-clouded-timestatue reload verify (expects 0 proxies with 0 passes) | - | - | inferred |
 
+## 845. `owresethidden` on household Sims (2026-12-03, docs/552 §13; review wave 2 Q1)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-845-1 | 552 §13 | Overwatch's Stuck Check V2 resets household Sims too, at the failed route's destination, with no room or routability test | NRaas source: StuckCheck.cs OnPostPlan (no household filter) -> ResetTask.Perform(sim, r.GetDestPoint()) -> Instantiation.cs:84-110 SetPosition(FindRoutableLocation(dest)) :65-78 | owreset-hidden-room repro with a household Sim, `owresethidden` off | household Sim lands in the hidden/closed room ([5127] rises) | household Sim never reaches ResetTask | verified (source) for the path; household landing inferred |
+| I-845-2 | 552 §13 | `owresethidden` only moves a landing that `HrSpotBad` rejects, to a spot EA's own reset accepts; good landings are untouched, so it is a bug fix, not a shortcut | read OverwatchNotice.cs `OwResetHiddenBefore` / `OwResetHiddenAfter`; s741 on 3/3 outside, [5124]/[5125]/[5126] 0 | same repro, switch on, household Sim | household Sim outside, [5140] +1, no other counter | Sim moved from a good landing | verified (code) + NPC repro; household run pending |
+
 ## 951. Far call surface: what the forward targets answer today (2026-11-29, docs/900; interface only, not built)
 
 | Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
