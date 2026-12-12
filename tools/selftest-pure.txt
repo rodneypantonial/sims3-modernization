@@ -535,3 +535,9 @@ tools/swap-stack-audit.ts PURE-TRAP
 tools/tuned-gate-check.ts PURE
 tools/turbo-compat.ts PURE-TRAP
 tools/worktree-clean.ts SLOW-TRAP
+tools/harness/audit/lint-util.ts SLOW
+tools/harness/audit/lint-timing.ts PURE
+tools/harness/audit/lint-repro.ts PURE
+tools/harness/audit/lint-save.ts PURE
+tools/harness/audit/lint-flake.ts PURE
+tools/harness/audit/lint-machine.ts SLOW
