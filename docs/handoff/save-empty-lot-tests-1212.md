@@ -1,4 +1,26 @@
-# Tests for the save-loss fix: design, nothing built yet (2026-12-12)
+# Tests for the save-loss fix (2026-12-12)
+
+## State: steps and repros built, queue missing
+
+Built and self-checked: `page-files.ts` (`page_files` mark / away / back), `lot-check.ts` (`lot_census`, `save_lot`), `neverLogControl` in `queue.ts`. Written, never run in the game: `clouded-save-during-pageout-sv` (a), `clouded-save-during-pageout-sv-off` (b), `clouded-save-refused-sv` (c), `clouded-travel-during-pageout-sv` (d). `repro-wiring-selftest.ts` passes.
+
+**Left to do:** `tools/harness/queues/save-empty-lot-1212.json` (placeholder pins as in `desim-return-1212.json`), dry run, `test-audit.ts`, `queue-wiring-selftest.ts`. Estimated minutes per job: a 20, b 16, c 18, d 22 (second pass up to 15 min at worst).
+
+Log rules for the queue:
+- all: `recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=save` (d: `flushed-by=travel`)
+- (b): `neverLogControl` plus `logRequire` for `clouded: save kept paged`, and `save-guard: TEST MODE guard off`
+- (c): `save-guard: TEST MODE page-ins refused` and `\(save refused: EA keeps the old file\)`
+- (d): `logForbid` `\(travel: cannot be refused, written without their objects`
+- Do not require `cloudedsaveload: save retry tries=`: it goes to `ShortcutLog` (a 40-line list in the game), not to ts3native.log.
+
+Answers and open points:
+- The loss shows in the saved `.nhd` without a reload: the evidence save gives 0 objects for the lot, Baseline-SV-fresh 82. (b) therefore has no reload.
+- Missing page files: native returns -2 and ts3fixes starts no mark for a save load, so no refill from the world file was found [read in the source, not measured].
+- `vacant=True` in the log can also mean an NPC home whose residents can be taken out (`CloudedCore.VacantRow`). The lot is probably Jamie Jolina's home, so the repros call `vacate_home` with count 12 and then check `"household":null`. If 12 does not include it, the job stops as HOLLOW-PRE targetLotVacant.
+- Not checked: that a save made in Egypt holds the Sunset Valley `.nhd`; that a refused save clears `save_in_progress` and leaves no dialog that blocks the next save.
+- b671cf4b5 on `bugfix/save-paged-empty-1212` is newer than this branch's base; its log texts were read for the rules above.
+
+# First design (before the build)
 
 Branch `bugfix/save-empty-lot-tests-1212` from `bugfix/save-paged-empty-1212` b447b0e71. This commit holds only this note: no repro, no queue, no harness step, no dry run, no audit. The first session read the code and stopped at the context cap. No mod or agent code change is needed. Everything below was read in the source or in the evidence log, unless marked as inferred.
 
