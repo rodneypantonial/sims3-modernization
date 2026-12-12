@@ -2,6 +2,7 @@
   "note": "[cloud-venues-1211] docs/415 cloud venues + resorts (feature/cloud-venues-resort-1211), correctness only, independent jobs (a FAIL does not stop the rest). Set clouded-cost-1208y asi/ini/agent + ts3fixes.package.cloud-venues-1211. 3 jobs: IP resort DoUpdate skip + one catch-up, IP household-owned resort stays loaded, SV venue types equal (regression). NOT STARTED.",
   "independentJobs": true,
   "rewind": "auto",
+  "rewindGroupBySave": true,
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {

@@ -5,6 +5,7 @@
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "independentJobs": true,
   "rewind": "auto",
+  "rewindGroupBySave": true,
   "stopQueueOnFail": false,
   "regexCases": {
     "frozen: reset (left|grew|threw|scan threw)": {

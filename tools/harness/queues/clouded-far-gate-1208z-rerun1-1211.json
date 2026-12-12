@@ -2,6 +2,8 @@
   "note": "Rerun of clouded-far-gate-1208z (closed, open-tpgate) on ts3fixes.package.clouded-fargate-1212: far gate line now logged, trip picks an open venue. open-desimfar is not rerun: its only miss was the unlogged line.",
   "gateBranch": "bugfix/fargate-1211",
   "rewind": "auto",
+  "rewindGroupBySave": true,
+  "independentJobs": true,
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {

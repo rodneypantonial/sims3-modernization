@@ -2,6 +2,8 @@
   "name": "clouded-1208v-rerun1-1210",
   "note": "Rerun of the 1208v triage (docs/370): the not-run jobs (allon-compare bp, sv/bp careers-park-all, rv-saveload), the 3 Crystal Springs frozen-check jobs (sv-clouded-alarmcarry-1209, sv/bp-clouded-sweep-1208v), the hbdock crash job (ip-clouded-hbdock), and the 4 jobs whose repro was fixed on bugfix/repro-1208v-fails-1210 (bp-saveload + bp-careers-settle-saveload: vacate_home force / status until marks; sv-saveload: status mustMatch after page-in). All pinned to clouded-cost-1208x (version read-back ^ts3native 0.36.338-cc1208x); only the two bp jobs use agent package repro-1208v-fails-1210 (vacate_home force). NOT STARTED.",
   "rewind": "auto",
+  "rewindGroupBySave": true,
+  "independentJobs": true,
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212b",
   "regexCases": {
