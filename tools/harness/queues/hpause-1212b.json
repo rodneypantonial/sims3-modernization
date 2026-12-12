@@ -1,5 +1,5 @@
 {
- "note": "hpause-1212: one fresh load, pause-by-speed-check on fix/harness-setspeed-pause-1212. Bin copy BinRewindSlots.",
+ "note": "hpause-1212b: one fresh load, pause-by-speed-check on fix/harness-setspeed-pause-1212. Bin copy BinRewindSlots.",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/rewind-clouded-1207/ts3agent.package",
  "jobs": [
