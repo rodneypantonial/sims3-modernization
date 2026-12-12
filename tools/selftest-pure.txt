@@ -558,3 +558,4 @@ tools/merge-driver.ts
 tools/selftest-cache.ts TIMING
 tools/harness/apply-queue.ts SLOW
 tools/harness/audit/split.ts
+tools/harness/audit/input-exists.ts SLOW
