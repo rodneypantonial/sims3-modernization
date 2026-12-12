@@ -226,9 +226,9 @@ namespace Ts3Fixes
                 List<Situation> running = new List<Situation>();
                 foreach (Situation x in DhSituations())
                 {
-                    if (DhStored(x)) { DH.Scrub(x, null, hit, true, ref stored, ref kept, null); continue; }
+                    if (DhStored(x)) { DH.Scrub(x, hit, true, ref stored, ref kept, null); continue; }
                     int n = 0;
-                    DH.Scrub(x, null, hit, false, ref n, ref none, null);
+                    DH.Scrub(x, hit, false, ref n, ref none, null);
                     if (n > 0) running.Add(x);
                 }
                 int timers = DhTimersEnd(hit, ref kept);
@@ -267,8 +267,8 @@ namespace Ts3Fixes
                     bool player = DhPlayer(s);   // the description may be the player's by now (a switch to that family)
                     DH.Decide hit = delegate (object o) { return DH.AtFade(DhNames(o, s), player); };
                     int n = 0, kept = 0;
-                    foreach (Situation x in p.Running) DH.Scrub(x, null, hit, true, ref n, ref kept, null);
-                    foreach (Situation x in DhSituations()) if (DhStored(x)) DH.Scrub(x, null, hit, true, ref n, ref kept, null);
+                    foreach (Situation x in p.Running) DH.Scrub(x, hit, true, ref n, ref kept, null);
+                    foreach (Situation x in DhSituations()) if (DhStored(x)) DH.Scrub(x, hit, true, ref n, ref kept, null);
                     int timers = DhTimersEnd(hit, ref kept);
                     DhAdd(kDhGone, n); DhAdd(kDhTimers, timers); DhAdd(kDhHh, kept);
                     if (n + timers + kept > 0) DhLog("desimrefs: scrub sim=" + (p.D == null ? "?" : p.D.FullName) + " at=gone refs=" + n + " timers=" + timers + " household-left=" + kept);
@@ -300,7 +300,7 @@ namespace Ts3Fixes
         {
             int n = 0, kept = 0, stored = 0;
             List<Situation> all = DhSituations();
-            foreach (Situation x in all) if (DhStored(x)) { stored++; DH.Scrub(x, null, DhDead, true, ref n, ref kept, null); }
+            foreach (Situation x in all) if (DhStored(x)) { stored++; DH.Scrub(x, DhDead, true, ref n, ref kept, null); }
             sDhOrphans = null;
             int timers = DhTimersEnd(DhDead, ref kept);
             DhAdd(kDhLoad, n); DhAdd(kDhTimers, timers); DhAdd(kDhHh, kept);
@@ -320,7 +320,7 @@ namespace Ts3Fixes
                     if (root == null) continue;
                     int n = 0, none = 0;
                     Situation c = root;
-                    for (int i = 0; i < 16 && c != null && n == 0; i++) { DH.Scrub(c, null, hit, false, ref n, ref none, null); c = c.Child; }
+                    for (int i = 0; i < 16 && c != null && n == 0; i++) { DH.Scrub(c, hit, false, ref n, ref none, null); c = c.Child; }
                     if (!DH.KeepsBody(true, false, !root.SituationExited, root is GroupInteractionSituation, n > 0)) continue;
                     ulong id = s.SimDescription.SimDescriptionId;
                     if (!sDhKeptIds.ContainsKey(id)) { sDhKeptIds[id] = true; DhAdd(kDhKept, 1); DhLog("desimrefs: kept sim=" + s.FullName + " situation=" + root.GetType().Name); }
@@ -340,8 +340,8 @@ namespace Ts3Fixes
             List<Situation> all = DhSituations();
             foreach (Situation x in all)
             {
-                if (DhStored(x)) { nStored++; DH.Scrub(x, null, DhDead, false, ref stored, ref kept, where); }
-                else DH.Scrub(x, null, DhDead, false, ref running, ref kept, where);
+                if (DhStored(x)) { nStored++; DH.Scrub(x, DhDead, false, ref stored, ref kept, where); }
+                else DH.Scrub(x, DhDead, false, ref running, ref kept, where);
             }
             foreach (DhTimer t in DhNodeTimers(true))
                 try

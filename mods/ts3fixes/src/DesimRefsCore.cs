@@ -43,16 +43,14 @@ namespace Ts3Fixes
         // no owner object (EA's AlarmManager.OnDispose walks its owner index) and the node's Sim is the one asked about
         public static bool OrphanTimer(bool nodeCallback, bool alarmHasOwner, bool nodeOwnerHit) { return nodeCallback && !alarmHasOwner && nodeOwnerHit; }
 
-        public const int kMaxDepthFields = 64;
-
         static readonly Dictionary<Type, FieldInfo[]> sFields = new Dictionary<Type, FieldInfo[]>();
-        // every instance field of t and its bases below stopAt (private ones too)
-        public static FieldInfo[] FieldsOf(Type t, Type stopAt)
+        // every instance field of t and its bases (private ones too)
+        public static FieldInfo[] FieldsOf(Type t)
         {
             FieldInfo[] r;
             if (sFields.TryGetValue(t, out r)) return r;
             List<FieldInfo> l = new List<FieldInfo>();
-            for (Type x = t; x != null && x != typeof(object) && x != stopAt; x = x.BaseType)
+            for (Type x = t; x != null && x != typeof(object); x = x.BaseType)
                 foreach (FieldInfo f in x.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                     if (!f.FieldType.IsPrimitive && !f.FieldType.IsEnum && f.FieldType != typeof(string)) l.Add(f);
             return sFields[t] = l.ToArray();
@@ -61,16 +59,15 @@ namespace Ts3Fixes
         // decide: kLeave / kClear / kHousehold for one referenced object (null is never asked)
         public delegate int Decide(object o);
 
-        // Walks the fields of holder (its own type down to, not including, stopAt; stopAt null = to System.Object) and applies decide to
-        // each object they name: a plain reference, the items of a list or an array, the keys and values of a dictionary, and the
+        // Walks the fields of holder (its own type and every base) and applies decide to each object they name: a plain reference, the items of a list or an array, the keys and values of a dictionary, and the
         // First / Second of a pair item (EA's Pair<Sim, ulong>). write: kClear entries are removed (a field or array slot is set to
         // null, a list item or dictionary entry is taken out). found counts kClear, kept counts kHousehold; where tallies
         // "Type.field" for both. Never throws for one bad field.
-        public static void Scrub(object holder, Type stopAt, Decide decide, bool write, ref int found, ref int kept, Dictionary<string, int> where)
+        public static void Scrub(object holder, Decide decide, bool write, ref int found, ref int kept, Dictionary<string, int> where)
         {
             if (holder == null) return;
             Type t = holder.GetType();
-            foreach (FieldInfo f in FieldsOf(t, stopAt))
+            foreach (FieldInfo f in FieldsOf(t))
             {
                 int n = 0, k = 0;
                 try

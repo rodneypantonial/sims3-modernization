@@ -1,0 +1,134 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Ts3Fixes;
+using DH = Ts3Fixes.DesimRefsCore;
+
+// Offline cases for mods/ts3fixes/src/DesimRefsCore.cs. The holders below copy the shape of EA's situation fields.
+class FakeSim { public bool Dead, Player; public string Name; public FakeSim(string n) { Name = n; } }
+class Pair<A, B> { public A First; public B Second; public Pair(A a, B b) { First = a; Second = b; } }
+class BaseSit
+{
+    public List<Pair<FakeSim, ulong>> mForced = new List<Pair<FakeSim, ulong>>();
+    Dictionary<FakeSim, bool> mWith = new Dictionary<FakeSim, bool>();
+    public Hashtable mChecks = new Hashtable();
+    public BaseSit mParent;
+    public int mLotId = 7;
+    public string Note = "x";
+    public Dictionary<FakeSim, bool> With { get { return mWith; } }
+}
+class Party : BaseSit
+{
+    public FakeSim Host;
+    public List<FakeSim> Guests = new List<FakeSim>(), Left = new List<FakeSim>();
+    public FakeSim[] Row = new FakeSim[2];
+    public Dictionary<ulong, FakeSim> ById = new Dictionary<ulong, FakeSim>();
+    public Action OnExit;
+}
+
+static class T
+{
+    static int fails;
+    static void Eq(object a, object b, string what) { if (!Equals(a, b)) { fails++; Console.WriteLine("FAIL " + what + ": " + a + " != " + b); } }
+
+    static Party Make(FakeSim a, FakeSim b, FakeSim c)
+    {
+        Party p = new Party();
+        p.Host = a; p.Guests.Add(a); p.Guests.Add(b); p.Guests.Add(c); p.Left.Add(b);
+        p.Row[0] = a; p.Row[1] = b;
+        p.ById[1] = a; p.ById[2] = b;
+        p.mForced.Add(new Pair<FakeSim, ulong>(a, 5)); p.mForced.Add(new Pair<FakeSim, ulong>(c, 6));
+        p.With[a] = true; p.With[c] = true;
+        p.mChecks[a] = "k"; p.mChecks["v"] = b;
+        p.mParent = new BaseSit();
+        p.OnExit = delegate { };
+        return p;
+    }
+
+    static int Main()
+    {
+        // rules
+        Eq(DH.AtFade(true, false), DH.kClear, "fade: the Sim we remove");
+        Eq(DH.AtFade(false, false), DH.kLeave, "fade: another Sim stays");
+        Eq(DH.AtFade(true, true), DH.kHousehold, "fade: household, selected or unknown is never cleared");
+        Eq(DH.AtFade(false, true), DH.kLeave, "fade: another household Sim is not even counted");
+        Eq(DH.AtClean(true, false), DH.kClear, "clean: a destroyed NPC object");
+        Eq(DH.AtClean(false, false), DH.kLeave, "clean: a live Sim stays");
+        Eq(DH.AtClean(true, true), DH.kHousehold, "clean: a destroyed object of a household or unknown description stays");
+        Eq(DH.AtClean(false, true), DH.kLeave, "clean: a live household Sim stays");
+        Eq(DH.Stored(false), true, "stored: root not on EA's list");
+        Eq(DH.Stored(true), false, "stored: a running situation is EA's");
+        Eq(DH.KeepsBody(true, false, true, false, true), true, "keep: NPC named by a running party");
+        Eq(DH.KeepsBody(false, false, true, false, true), false, "keep: switch off");
+        Eq(DH.KeepsBody(true, true, true, false, true), false, "keep: a household Sim is not ours to judge (kept by the scope rule)");
+        Eq(DH.KeepsBody(true, false, false, false, true), false, "keep: an exited situation keeps nobody");
+        Eq(DH.KeepsBody(true, false, true, true, true), false, "keep: a conversation group keeps nobody");
+        Eq(DH.KeepsBody(true, false, true, false, false), false, "keep: not named");
+        Eq(DH.GoneStep(true, false, 1), DH.kGoneRun, "gone: destroyed and disposed");
+        Eq(DH.GoneStep(true, true, 1), DH.kGoneWait, "gone: destroyed, Dispose not yet run");
+        Eq(DH.GoneStep(false, true, 1), DH.kGoneWait, "gone: still fading");
+        Eq(DH.GoneStep(false, true, DH.kGoneMaxS + 1), DH.kGoneDrop, "gone: never destroyed, dropped");
+        Eq(DH.GoneStep(true, false, DH.kGoneMaxS + 1), DH.kGoneRun, "gone: late but disposed still runs");
+        Eq(DH.OrphanTimer(true, false, true), true, "timer: wish node, no alarm owner, its Sim");
+        Eq(DH.OrphanTimer(true, true, true), false, "timer: an alarm with an owner is EA's (OnDispose finds it)");
+        Eq(DH.OrphanTimer(true, false, false), false, "timer: another Sim's node");
+        Eq(DH.OrphanTimer(false, false, true), false, "timer: not a wish node");
+
+        // the walk: fade of NPC a
+        FakeSim a = new FakeSim("a"), b = new FakeSim("b"), c = new FakeSim("c");
+        Party p = Make(a, b, c);
+        int found = 0, kept = 0;
+        Dictionary<string, int> where = new Dictionary<string, int>();
+        DH.Decide hitA = delegate (object o) { return DH.AtFade(ReferenceEquals(o, a), false); };
+        DH.Scrub(p, hitA, false, ref found, ref kept, where);
+        Eq(found, 7, "count only: host, guest, array slot, map value, pair, map key, hashtable key");
+        Eq(p.Host, a, "count only writes nothing (field)");
+        Eq(p.Guests.Count, 3, "count only writes nothing (list)");
+        Eq(DH.Where(where, 2).Split(',').Length, 3, "where: two entries and the rest");
+        found = kept = 0;
+        DH.Scrub(p, hitA, true, ref found, ref kept, null);
+        Eq(found, 7, "write: the same seven");
+        Eq(p.Host, null, "write: field cleared");
+        Eq(p.Guests.Count, 2, "write: list item removed");
+        Eq(p.Guests.Contains(b) && p.Guests.Contains(c), true, "write: the other guests stay");
+        Eq(p.Left.Count, 1, "write: a list without the Sim is untouched");
+        Eq(p.Row.Length, 2, "write: an array keeps its length");
+        Eq(p.Row[0], null, "write: array slot cleared");
+        Eq(p.Row[1], b, "write: the other slot stays");
+        Eq(p.ById.Count, 1, "write: map entry by value removed");
+        Eq(p.mForced.Count, 1, "write: pair item removed");
+        Eq(p.mForced[0].First, c, "write: the other pair stays");
+        Eq(p.With.Count, 1, "write: private base map entry by key removed");
+        Eq(p.mChecks.Count, 1, "write: hashtable entry by key removed");
+        Eq(p.mParent != null && p.OnExit != null && p.Note == "x" && p.mLotId == 7, true, "write: other fields untouched");
+        found = kept = 0;
+        DH.Scrub(p, hitA, true, ref found, ref kept, null);
+        Eq(found, 0, "second pass finds nothing");
+
+        // household Sim: counted, never cleared
+        p = Make(a, b, c); a.Player = true;
+        DH.Decide hitHh = delegate (object o) { return DH.AtFade(ReferenceEquals(o, a), true); };
+        found = kept = 0;
+        DH.Scrub(p, hitHh, true, ref found, ref kept, null);
+        Eq(found, 0, "household: nothing cleared");
+        Eq(kept, 7, "household: every entry counted as left");
+        Eq(p.Host == a && p.Guests.Count == 3 && p.Row[0] == a && p.ById.Count == 2 && p.mForced.Count == 2 && p.With.Count == 2 && p.mChecks.Count == 2, true, "household: holder unchanged");
+
+        // the clean: destroyed objects only, the household one stays
+        a.Player = false; a.Dead = true; b.Dead = true; b.Player = true;
+        p = Make(a, b, c);
+        DH.Decide dead = delegate (object o) { FakeSim s = o as FakeSim; return s == null ? DH.kLeave : DH.AtClean(s.Dead, s.Dead && s.Player); };
+        found = kept = 0;
+        DH.Scrub(p, dead, true, ref found, ref kept, null);
+        Eq(found, 7, "clean: the destroyed NPC");
+        Eq(kept, 5, "clean: the destroyed household object counted (guest, left, array, map, hashtable value)");
+        Eq(p.Guests.Contains(b) && p.Guests.Contains(c) && !p.Guests.Contains(a), true, "clean: live and household entries stay");
+        Eq(p.Left.Count, 1, "clean: household entry stays in the left list");
+
+        DH.Scrub(null, hitA, true, ref found, ref kept, null);
+        Eq(DH.Where(null, 3), "-", "where: empty");
+
+        Console.WriteLine(fails == 0 ? "desimrefs selftest: OK" : "desimrefs selftest: " + fails + " FAIL");
+        return fails == 0 ? 0 : 1;
+    }
+}
