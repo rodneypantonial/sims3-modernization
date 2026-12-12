@@ -24,3 +24,11 @@ Second gap, fixed: a stuck drop stayed at the head of the sliced queue and held 
 6. Full selftest at low priority, then the gate.
 
 No run of this agent is alive.
+
+## FIRST: findings of the independent review of 3fbee966c (NOT fixed)
+Checked by reading the code, all hold. Line numbers are of 3fbee966c. Rule: every exception, timeout or early return ends as "not loaded, page kept, marked short, logged", never as loaded. Each fix needs a selftest or mutant that fails without it.
+1. `CloudedBorn.cs` 1648-1672 (`CbPageIn`): native gave 0 / -21, then a throw in `CbKeptNote` / `CbKeepLiveRead` / `CbLedger` skips `SgLoaded`; the outer finally calls `Done` with that rc and the row ends as loaded. Proposed: `bool judged` set right after `SgLoaded`; in the outer finally, not judged and rc 0 or -21 becomes -99 before `Done`, and the short mark is set there too (the throw also skips `SgPageInEnd`). The same throws inside `CbClearEnsure` after its page-in lose the rc: there rc is still -7, so `Done` keeps the row, but no short mark is set.
+2. `CloudedSaveGuard.cs` `SgLoaded`: after the verdict a throw in the counter, `ShortLine` or the log skips `return kRcShort`. Decide the return value first, put counter and line in their own try. The catch of the page check is fixed already in b05c60097; `SgValid` inside that catch can still throw: count that as short.
+3. `CloudedRecloud.cs` 1781 (flush catch) and any throw in `RcSliceEnd` before `sRcLots[id] = rl2` (1855) leave no `RcLot`: no handle gate (1653), no count check. Make the entry before anything that can fail, or write it in the catch. Look at the other callers of `RcSliceEnd` too.
+4. Travel hold (off): `CloudedTravelHold.cs` 63 takes every result but 11 as ok (`SbRunOnce` also answers kOtherError when a Sim-less NPC refuses the save); 100 lets the trip go when the caller cannot yield; 112 and 151 have no try around `ThHold`, so a throw drops the trip home or the town switch. Fix if small, else an open item that blocks turning it on.
+More may follow in `docs/handoff/review-dataloss-1213.md` on `review/dataloss-1213`. The long selftest waits for its final report; version, registry and docs do not.
