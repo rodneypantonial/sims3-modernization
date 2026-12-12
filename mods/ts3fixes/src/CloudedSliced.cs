@@ -147,7 +147,7 @@ namespace Ts3Fixes
         // queue a lot (no-op when it is not clouded or already ahead); a better priority / earlier deadline wins
         static void SpiWantLot(ulong id, int prio, long deadlineUs, float dist, bool preload, string why)
         {
-            if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id)) return;
+            if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id) || sSgPartial.ContainsKey(id)) return;
             if (CslDeferred(id)) return;   // docs/370 §10.2: a save-load deferred row binds against the held reader in the one-call page-in
             if (sSpiFlight == id) { if (prio < sSpiFlightWant.Prio) { sSpiFlightWant.Prio = prio; sSpiFlightWant.Preload = false; } sSpiFlightWant.DeadlineUs = Math.Min(sSpiFlightWant.DeadlineUs, deadlineUs); return; }
             SpiWant w = sSpiQueue.Find(x => x.Id == id);

@@ -1994,7 +1994,10 @@ static int ClFault(const EXCEPTION_POINTERS* x) {
     return r_;
 
 // the page-in is over (rc of PageIn; censusOk = ts3fixes' count / class census / worth equal the vanilla ones, or a refill).
-// -7: stays born, flagged foreign. Any other end with objects on the lot takes it out of the set.
+// -7: stays born, flagged foreign. ClRowEnds says which other end takes it out of the set.
+// Does the row end with this result? Only for a page-in that is in (0, or -21 with objects: the check decides) and a lot that is gone.
+// -20 / -99 with objects on the lot is a partial load: the row stays, else ClPrunePages drops the page that still holds the rest.
+static bool ClRowEnds(int rc, int objects) { return rc == 0 || objects < 0 || (rc == -21 && objects > 0); }
 static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     const int k = ClFind(g_clSet, g_clSetN, id);
     g_clReq = 0;
@@ -2010,10 +2013,11 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         return now;
     }
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
-    if ((rc == 0 || now != 0) && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);
-    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
+    const bool ends = ClRowEnds(rc, now);
+    if (ends && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);
+    if (ends) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
     ClLqPub(g_clSet, g_clSetN);
-    ClImpDone(id, !(rc == 0 || now != 0));
+    ClImpDone(id, !ends);
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
     ClTwin tw[CL_TWIN_MAX];

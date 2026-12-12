@@ -137,7 +137,7 @@ namespace Ts3Fixes
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
             int t0 = System.Environment.TickCount;
-            if (SbBusy() && !travel)
+            if (SbBusy() && !CloudedSaveGuardCore.Ignored(travel, kind))
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
                 string l = "save-barrier: refused, another save is still running kind=" + kind;
                 ShortcutLog(l); DiagLine(l); return 11;
@@ -181,9 +181,10 @@ namespace Ts3Fixes
             double ms = 0;
             // first: every NPC we made Sim-less has a Sim in the file (DesimSave.cs); refused = EA's generic save error, nothing written
             SaveFreeze(kind);
+            sSgMove = !travel && CloudedSaveGuardCore.Ignored(travel, kind);
             string noSim = null;
             try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
-            if (noSim != null && DsRefuse(travel, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
+            if (noSim != null && DsRefuse(travel || sSgMove, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);

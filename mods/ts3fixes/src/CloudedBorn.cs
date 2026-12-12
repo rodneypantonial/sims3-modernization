@@ -1310,6 +1310,7 @@ namespace Ts3Fixes
                 }
                 hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);   // docs/1000 N rows (exact ids; the count above only gates the read)
             }
+            SgBesideNote(id);
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
             if (rc == 0 || rc == -21)
             {
@@ -1616,6 +1617,7 @@ namespace Ts3Fixes
             }
             sCbAfterFlush.Done(id);
             if (CbCount() <= 0 || CbIndex(id) < 0) { SpiCancel(id); return true; }   // already whole: a queued entry is stale
+            if (!spi && sSgPartial.ContainsKey(id)) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
@@ -1660,6 +1662,7 @@ namespace Ts3Fixes
             finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); CslAfterDone(); }
             // loaded 0 objects: native kept the row, so the lot is still out (this used to count as in and queue a check)
             if (rc == -21 && !sSgOff && CbIndex(id) >= 0) rc = -22;
+            SgPageInEnd(k, rc);
             k.Rc = rc; k.Ms = spi ? spiMs : (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             int[] st;
@@ -1803,7 +1806,7 @@ namespace Ts3Fixes
                 // a travel save (SaveTravel has its own hook). Unknown counts as travel (the old, snapshot-less path).
                 bool travel = bIsTravelling;
                 try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }
-                return SbRun(travel, travel ? "travel save" : "save", delegate { return SaveGameOrig(info, bIsTravelling); });
+                return SbRun(travel, travel ? "travel save" : SgSaveKind(), delegate { return SaveGameOrig(info, bIsTravelling); });
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
             // docs/370 §205: the travel save skips DisposeSaveHook; the barrier freezes here and stays frozen until World.OnWorldQuit

@@ -699,6 +699,8 @@ static void TestClouded() {
         assert(ClLmOk(ClLmGet(0xD), 0xD) && ClLmOk(ClLmGet(0xE), 0xE));
         ClLmDrop(), assert(!g_clLm && !g_clLmWm);
     }
+    assert(ClRowEnds(0, 5) && ClRowEnds(0, 0) && ClRowEnds(-21, 5) && ClRowEnds(-20, -1));   // in, or the lot is gone
+    assert(!ClRowEnds(-21, 0) && !ClRowEnds(-20, 5) && !ClRowEnds(-20, 0) && !ClRowEnds(-99, 5) && !ClRowEnds(-4, 1));  // partial or refused: the row stays
     // done: -7 keeps the lot born and foreign; 0 takes it out
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);

@@ -23,6 +23,22 @@ using System.Globalization;
 // mutant: ["short lot is written", "return isShort && !travel", "return false && !travel"]
 // mutant: ["never refused", "(always || !asked)", "always"]
 // mutant: ["the setting refuses no more than once", "(always || !asked)", "!asked"]
+// mutant: ["town move looks like a normal save", "if (f.EndsWith(\".MovingWorldUtil.SaveGameForWorldMove\")) return kMove;", ""]
+// mutant: ["modal and Passport saves are the player's", "f.EndsWith(\".SaveWhenModalExits\") || ", ""]
+// mutant: ["the soak test's saves are the player's", " || f.Contains(\".AutoSave.\")", ""]
+// mutant: ["town move is refused", "return travel || kind == kMove;", "return travel;"]
+// mutant: ["a background save is never refused", "return travel || kind == kMove;", "return travel || kind != kGame;"]
+// mutant: ["I/O error is no partial load", "(rc == -20 || rc == -99)", "(rc == -99)"]
+// mutant: ["fault is no partial load", "(rc == -20 || rc == -99)", "(rc == -20)"]
+// mutant: ["empty lot is a partial load", "rc == -99) && objects > 0", "rc == -99)"]
+// mutant: ["reason without the result", "\" rc=\" + rc", "\"\""]
+// mutant: ["deferred lot is said to have a page", "(deferred ? \", only the earlier save holds it\" : \"\")", "\"\""]
+// mutant: ["dropped twin counts as lost", "&& Class(p) == Class(l)", "&& false"]
+// mutant: ["nothing beside is ever lost", "&& Class(p) == Class(l)", ""]
+// mutant: ["an object that was beside is doubled", "foreach (string s in beside) if (Id(s, out id)) old[id] = true;", ""]
+// mutant: ["a replacement is doubled", "now.ContainsKey(id) ? m : m + 1", "m"]
+// mutant: ["one lost object hides every double", "missing[Class(s)] = m - 1; else", "{ } else"]
+// mutant: ["a new object of another class is doubled", "&& missing.TryGetValue(Class(s), out m))", "&& (missing.TryGetValue(Class(s), out m) || true))"]
 // mutant: ["refused at every save", "(always || !asked)", "true"]
 namespace Ts3Fixes
 {
@@ -74,6 +90,59 @@ namespace Ts3Fixes
 
         // a later look at a lot found short: only what was lost then can still be lost; what left the lot since never refuses
         public static List<string> StillLost(List<string> lost, List<string> before) { return before == null ? lost : lost.FindAll(before.Contains); }
+
+        // The kind of a normal save by its call stack ("Type.Method"). EA ignores the result of the town move and of the background saves.
+        public const string kGame = "save", kMove = "move save", kBackground = "background save";
+        public static string Kind(IEnumerable<string> frames)
+        {
+            foreach (string f in frames)
+            {
+                if (f.EndsWith(".MovingWorldUtil.SaveGameForWorldMove")) return kMove;
+                if (f.EndsWith(".SaveWhenModalExits") || f.Contains(".AutoSave.")) return kBackground;
+            }
+            return kGame;
+        }
+
+        // Saves that are written whatever is missing. The town move saves before GameStates knows the new town, so it looks like a normal
+        // save; refused, EA goes on to the new town ("continue without saving") and everything since the last save is lost, not one lot.
+        public static bool Ignored(bool travel, string kind) { return travel || kind == kMove; }
+
+        // a load that failed half way (I/O error, fault) with objects on the lot: a second load would double them
+        // shortcut: objects that were there before the load count too; compare with the count before it if such a lot is ever seen blocked
+        public static bool Partial(int rc, int objects) { return (rc == -20 || rc == -99) && objects > 0; }
+
+        // why a lot is still out at the write; rc 0 = no page-in got as far as native in this save
+        public static string Reason(bool lot, bool household, bool partial, bool deferred, int rc)
+        {
+            string r = !lot ? "no Lot object" : partial ? "partial load, not tried again" : household ? "household lot" : rc == -7 ? "objects beside it"
+                : rc == -4 || rc == -6 ? "source or page not readable" : rc == 0 ? "page-in not started" : "page-in failed";
+            return r + (rc == 0 ? "" : " rc=" + rc) + (deferred ? ", only the earlier save holds it" : "");
+        }
+
+        // Objects that stood on the lot before its page loaded beside them and are gone now. page = the page's lines: a line of a class the
+        // page has is a dropped twin or a placeholder the page brings itself.
+        // shortcut: that also hides a real loss of the same class; native has to report the twins it dropped to tell them apart
+        public static List<string> BesideLost(List<string> beside, List<string> page, List<ulong> live, Predicate<ulong> valid)
+        {
+            List<string> b = beside;
+            if (page != null) b = beside.FindAll(l => { ulong id; return Id(l, out id) && !page.Exists(p => Id(p, out id) && Class(p) == Class(l)); });
+            return Lost(b, live, new List<string>(), new List<ulong>(), valid);
+        }
+
+        // Live objects of the page's classes that neither the page nor the lot had and that replace nothing: doubled
+        public static List<string> Doubled(List<string> page, List<string> beside, List<string> live)
+        {
+            Dictionary<ulong, bool> old = new Dictionary<ulong, bool>(), now = new Dictionary<ulong, bool>();
+            Dictionary<string, int> missing = new Dictionary<string, int>();   // class of the page -> its objects that are not live
+            List<string> r = new List<string>();
+            ulong id; int m;
+            foreach (string s in live) if (Id(s, out id)) now[id] = true;
+            foreach (string s in beside) if (Id(s, out id)) old[id] = true;
+            foreach (string s in page) if (Id(s, out id)) { old[id] = true; missing.TryGetValue(Class(s), out m); missing[Class(s)] = now.ContainsKey(id) ? m : m + 1; }
+            foreach (string s in live)
+                if (Id(s, out id) && !old.ContainsKey(id) && missing.TryGetValue(Class(s), out m)) { if (m > 0) missing[Class(s)] = m - 1; else r.Add(s); }
+            return r;
+        }
 
         // a household or unknown-scope lot (the player may edit it) and a travel save (EA ignores the result) only log.
         // asked = an earlier save was refused for this lot: written now, unless always (kCloudedSaveRefuseShort).
