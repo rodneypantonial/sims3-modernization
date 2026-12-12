@@ -179,6 +179,7 @@ namespace Ts3Fixes
         static void FcOnCreation(SimDescription d)
         {
             if (d == null) return;
+            DsBuilt(d);
             try
             {
                 FC.Rec r;

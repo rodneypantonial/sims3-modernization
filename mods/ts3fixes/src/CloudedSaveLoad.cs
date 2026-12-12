@@ -285,13 +285,23 @@ namespace Ts3Fixes
         // else at the saved time (EA's late fire, once, no replay). No deferred lot: back at CslFinish; the save snapshot puts back
         // anything still parked first (never written parked). Household lots are never deferred; the model path skips the active
         // household's lot and an unknown scope; Sim targets are never parked.
-        sealed class CslAl { public AlarmManager Mgr; public AlarmHandle Handle; public ulong Lot; public bool Deferred; public long Saved; public double PeriodH; }
+        sealed class CslAl { public AlarmManager Mgr; public AlarmHandle Handle; public ulong Lot; public bool Deferred; public long Saved; public double PeriodH; public long T0; }
         static readonly List<CslAl> sCslAl = new List<CslAl>();
         static readonly Dictionary<ulong, long> sCslT0Of = new Dictionary<ulong, long>();
         static long sCslT0 = -1;   // the save clock at EndLoadObjects (DeferMatch proved it is the staged save's)
         const float kCslParkH = 438000f;   // 50 years; the same float back is EA's exact inverse
 
-        static void CslT0Note(ulong id) { if (sCslT0 >= 0) sCslT0Of[id] = sCslT0; }
+        static void CslT0Note(ulong id) { if (sCslT0 >= 0) sCslT0Of[id] = CslLotT0(id); }
+        // docs/1001: a carried lot's T0 is its defer row's t0 (the clock its state froze at), else the save clock of this load
+        static long CslLotT0(ulong id) { return CloudedCarryCore.LotT0(CslRowT0(id), sCslT0); }
+        // the lot's defer-row t0 (0 = no carried row)
+        static long CslRowT0(ulong id)
+        {
+            long row = 0;
+            try { if (CslNative() && CloudedIc.Version() >= 14) { uint lo = CloudedIc.DeferRow(Lo(id), Hi(id), 2), hi = CloudedIc.DeferRow(Lo(id), Hi(id), 3); if (lo != uint.MaxValue && hi != uint.MaxValue) row = (long)(((ulong)hi << 32) | lo); } }
+            catch (Exception) { }
+            return row;
+        }
         static long CslT0Peek(ulong id) { long t; return sCslT0Of.TryGetValue(id, out t) ? t : -1; }
         static long CslT0Take(ulong id) { long t = CslT0Peek(id); sCslT0Of.Remove(id); return t; }
         static void CslAlarmReset() { sCslAl.Clear(); sCslT0Of.Clear(); sCslAtOff.Clear(); sCslT0 = -1; }
@@ -332,7 +342,7 @@ namespace Ts3Fixes
                     Delegate cb = sCxCb.GetValue(ts[0]) as Delegate;
                     object tg = cb == null ? null : cb.Target;
                     if (tg == null || tg is Sim || !sCslIndex.ContainsKey(tg)) continue;
-                    CslAl a = new CslAl(); a.Mgr = m; a.Handle = (AlarmHandle)e.Key; a.Lot = l.LotId; a.Deferred = CslDeferred(l.LotId);
+                    CslAl a = new CslAl(); a.Mgr = m; a.Handle = (AlarmHandle)e.Key; a.Lot = l.LotId; a.Deferred = CslDeferred(l.LotId); a.T0 = CslLotT0(l.LotId);
                     a.Saved = ((DateAndTime)sCxTicks.GetValue(ts[0])).Ticks;
                     a.PeriodH = (bool)sCxRepeating.GetValue(ts[0], null) ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(ts[0]), (TimeUnit)sCxUnit.GetValue(ts[0], null)) / tph : 0;
                     found.Add(a);
@@ -380,7 +390,6 @@ namespace Ts3Fixes
         static int CslAlarmBackIf(Predicate<CslAl> pick, bool model, List<CslAl> into = null)
         {
             long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours), now = SimClock.CurrentTicks;
-            double dtH = (double)(now - sCslT0) / tph;
             int n = 0;
             for (int i = sCslAl.Count - 1; i >= 0; i--)
             {
@@ -391,9 +400,10 @@ namespace Ts3Fixes
                 try
                 {
                     a.Mgr.UpdateAlarmTime(a.Handle, -kCslParkH, TimeUnit.Hours);   // its saved time (a removed handle: EA's no-op)
+                    double dtH = (double)(now - a.T0) / tph;   // docs/1001: per lot (a carried lot counts from its own T0)
                     if (model && dtH > 0)
                     {
-                        double vH = (double)(a.Saved - sCslT0) / tph;
+                        double vH = (double)(a.Saved - a.T0) / tph;
                         double want = now + CloudedCore.CslAlarmLeftH(vH, a.PeriodH, dtH) * tph;
                         if (CloudedCore.CslDueAtT0(vH, a.PeriodH)) sCslAtOff[a.Handle] = a.Lot;
                         a.Mgr.UpdateAlarmTime(a.Handle, (float)((want - a.Saved) / tph), TimeUnit.Hours);
@@ -421,6 +431,7 @@ namespace Ts3Fixes
             for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) ids.Add(id); }
             foreach (ulong id in ids)
             {
+                try { if (CarryPick(id, why.StartsWith("travel"))) continue; } catch (Exception x) { ShortcutLog("clouded carry: pick threw " + x.GetType().Name); }   // docs/1001: carried lots stay out
                 try { CbPageIn(id, "before " + why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
             }
             bool travel = why == "travel save";
@@ -468,6 +479,7 @@ namespace Ts3Fixes
                 if (lot == null || lot.IsWorldLot) continue;
                 try
                 {
+                    if (CarryStage(lot.LotId)) { added++; continue; }   // docs/1001: a carried lot keeps its load row and T0
                     CloudedCore.LotFacts f = new CloudedCore.LotFacts();
                     CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future);
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);

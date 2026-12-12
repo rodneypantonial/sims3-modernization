@@ -1038,6 +1038,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 6271-6274 | reserved (clouded-reentry-cpark-1211, `fixes-6271`) | destroy-gate defers [0], ep-venue recloud handed/done/refused [1..3] (docs/405 §9) |
 | 6275-6278 | far-sim-takeover-1211 (`fixes-6275`) | docs/385 §9, docs/51 §815: 6275 clouding takes woken on the clouding radius (S3, `unloaddesimfarwake`); 6276 taken visitors held at home (S4, `unloaddesimfarblock`); 6277 NPC homes put on a save's defer list (`cloudedsaveloadnpc`); 6278 residents of an out home held far at load |
 | 9200-9231 | reserved (world-liveness-g-1211, `fixes-9200`) | liveness G1-G5 counters (LivenessCore.K, 16) + livecensus (LiveCensusCore.K, 11) mirrored for the harness; 5 spare |
+| 6285-6288 | reserved (clouded-carry-save-1211, `fixes-6285`) | kCloudedCarrySave: lots carried, fallback page-ins, carry refused (retry-then-refuse), carried bytes KB |
 | 9236-9243 | reserved (clouded-rabbithole-1211, `fixes-9236`) | rabbit-hole partial re-cloud counters (CloudedRabbitHoleLive rh-keep, docs/1003); [9242] = page-ins before a walk-out |
 | 9246-9247 | reserved (clouded-rabbithole-1211, `fixes-9246`) | rabbit-hole re-cloud churn: kept-row page-ins, of those for a Sim on the lot or on its way (docs/1003) |
 | **9248+** | next free | reserve here  |

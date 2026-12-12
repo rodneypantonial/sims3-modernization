@@ -27,7 +27,11 @@ const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
 const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), fp = readFileSync(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
+const ds = readFileSync(join(SRC, 'DesimSave.cs'), 'utf8');
 const shape: [string, boolean][] = [
+  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 3 && !ds.includes('return d.CreatedSim != null;')],
+  ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
+  ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
   ['household rule IsPlayerSim (unknown = household: null description)', /s == null \|\| s\.SimDescription == null \|\| IsPlayerSim\(s\)/.test(ud)],
   ['cancel before walk-off or fade', ud.indexOf('CancelAllInteractions()') >= 0 && ud.indexOf('CancelAllInteractions()') < ud.indexOf('Terrain.GoHere')],
@@ -44,7 +48,11 @@ const shape: [string, boolean][] = [
   // §42.1 gap closures (2026-12-05)
   ['D2/D13 EA reset before the fade (DaycareSituation pattern), state kept first', /int st = UdKeepState\(s\);[^]{0,500}?s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ud)],
   ['D2 bed owner released (EA RelinquishOwnership)', /b\.RelinquishOwnership\(s, s\.Household\)/.test(ud)],
-  ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) moved\.Add\(o\)/.test(ud) && /if \(s != null && sUdStash\.Count > 0\) UdRestore\(s\);/.test(ud)],
+  ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) moved\.Add\(o\)/.test(ud) && /if \(s != null && !had && sUdStash\.Count > 0\) UdRestore\(s\);/.test(ud)],
+  ['items: purgeable one stays in the family inventory, before any copy is dropped', (() => { const r = ud.slice(ud.indexOf('static void UdRestore(')), i = r.indexOf('if (!DvItemsOn() && !UnloadDesimCore.ItemBack(s.IsNPC, o is INonPurgeableFromNPCInventory)) continue;'); return i > 0 && i < r.indexOf('FindAllOfType') && i < r.indexOf('fam.TryToRemove(o)'); })()],
+  ['items: past the cap still moved, only not noted', /if \(fam != null && inv != null\)\s*\{/.test(ud) && /if \(moved\.Count > 0 && UnloadDesimCore\.StashNoted\(sUdStash\.Count\)\) sUdStash\[/.test(ud)],
+  ['items: one in use is moved too, not lost with the Sim', /if \(!inv\.TryToRemove\(o\)\) \{ inv\.RemoveByForce\(o\); if \(inv\.Contains\(o\)\) continue; \}/.test(ud)],
+  ['items: a failed move never ends in the NPC purge', /else inv\.TryToAddTemporary\(o\);/.test(ud)],
   ['area held until the touched Sims are gone (fade alarm)', /refs \+= "desim in flight " \+ held; return false;/.test(ud) && /if \(w\.Fade\) \{ if \(alive\) continue;/.test(ud)],
   ['D7 odd Sims keep the area (carried, carriers, role, statue, genie, imaginary)', /s\.Parent != null \|\| carriers\.ContainsKey\(s\) \|\| d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend/.test(ud) && /bool p = UdPlayer\(s\); player = UnloadDesimCore\.KeepScope\(p, onLot, heading, !p && \(onLot \|\| heading\) && UdOdd\(s, carriers\)\);/.test(ud)
     && /KeepScope\(bool player, bool onLot, bool heading, bool odd\) \{ return player \|\| \(\(onLot \|\| heading\) && odd\); \}/.test(core)],
@@ -89,6 +97,7 @@ const shape: [string, boolean][] = [
   ['reinstate log lines', /"desim: reinstate sim=" \+ d\.FullName \+ " lot=0x"/.test(ud) && /" why=load"/.test(ud) && /"desim: reinstate count made="/.test(ud)],
   ['reinstate reset per world (pending + retry list)', /sUdRsPending = false; sUdRsRetry\.Clear\(\); \}/.test(ud)],
   ['retry bounded by AfterTry, re-decided, only after the pass', /int next = UnloadDesimCore\.AfterTry\(s != null, tries\);\s*if \(next == UnloadDesimCore\.kRtRetry\) sUdRsRetry\.Add/.test(ud) && /if \(UdRsDecide\(e\.Key, e\.Value\) != UnloadDesimCore\.kRsYes\)/.test(ud) && /UdRsMake\(e\.Key, e\.Value, 2\)/.test(ud) && /sUdRsRetry\.Count > 0 && !sUdRsPending/.test(ud)],
+  ['save make: in SbRun before the barrier, both removal sites noted', /noSim = DsBeforeSave\(travel, kind\)/.test(readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8')) && /DsNote\(s\);/.test(ud) && /DsNote\(s\);/.test(ft)],
   ['retry count line', /"desim: reinstate retry made="/.test(ud)],
   // docs/410 S3/S4/S6
   ['S3: take + T4 wake use WakeCm (clouding radius for no-placeholder holds)', /UD\.WakeCm\(true, ShortcutOn\("unloaddesimfarwake"\), sFs\.C\.FarRadiusCm, kUhCldCm\)/.test(ft) && /UnloadDesimCore\.WakeCm\(sUhNoPh\.ContainsKey\(id\), cld, sFs\.C\.FarRadiusCm, kUhCldCm\)/.test(t4)],
@@ -101,6 +110,19 @@ for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); 
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string, 'core' | 'cloud'][] = [
+    ['save: second group skipped', 'if (!ids.Contains(id)) ids.Add(id);', ';', 'core'],
+    ['save: household made', 'return Reinstate(hasSim, player, false, away', 'return Reinstate(hasSim, false, false, away', 'core'],
+    ['save: one try', 't <= kSaveTries && !ok', 't <= 1 && !ok', 'core'],
+    ['save: both lists twice', 'if (!ids.Contains(id)) ids.Add(id);', 'ids.Add(id);', 'core'],
+    ['save: no read-back', 'if (rule(id) == kRsYes) n.Left++;', ';', 'core'],
+    ['save: written with one Sim-less', 'return left && !travel;', 'return false;', 'core'],
+    ['save: travel refused', 'return left && !travel;', 'return left;', 'core'],
+    ['save: resume household', 'return ours && !player && !seen', 'return ours && !seen', 'core'],
+    ['save: resume seen', 'return ours && !player && !seen', 'return ours && !player', 'core'],
+    ['save: resume home in', '(wasFar || homeOut)', 'true', 'core'],
+    ['save: later mid page-in', 'return live && !pipeline && !checking;', 'return live && !checking;', 'core'],
+    ['save: later mid checks', 'return live && !pipeline && !checking;', 'return live && !pipeline;', 'core'],
+    ['save: later native off', 'return live && !pipeline', 'return !pipeline', 'core'],
     ['recover: stub off refuses', 'if (!stubOn || hasSim || player) return false;', 'if (hasSim || player) return false;', 'core'],
     ['recover: Sim present refuses', 'if (!stubOn || hasSim || player) return false;', 'if (!stubOn || player) return false;', 'core'],
     ['recover: household refused', 'if (!stubOn || hasSim || player) return false;', 'if (!stubOn || hasSim) return false;', 'core'],
@@ -132,6 +154,10 @@ if (process.argv.includes('--mutate')) {
     ['retry: made is done', 'if (made) return kRtDone;', '', 'core'],
     ['retry tail', 'next == kRtRetry ? " failed (retry next frame)"', 'next == kRtGiveUp ? " failed (retry next frame)"', 'core'],
     ['give-up tail', 'next == kRtGiveUp ? " failed (after retry)" : ""', 'next == kRtGiveUp ? "" : ""', 'core'],
+    ['items: purged', '{ return !npc || nonPurgeable; }', '{ return true; }', 'core'],
+    ['items: never back', '{ return !npc || nonPurgeable; }', '{ return nonPurgeable; }', 'core'],
+    ['items: no cap', 'return noted < kStashMax;', 'return true;', 'core'],
+    ['items: cap off by one', 'return noted < kStashMax;', 'return noted <= kStashMax;', 'core'],
     ['far: never both', 'if (stubOwns) return kRefBoth;', '', 'core'],
     ['far: seen goes to stub', 'if (seen) return kRefSeen;', '', 'core'],
     ['far: near goes to stub (1208n loop)', 'if (near) return kRefSeen;', '', 'core'],

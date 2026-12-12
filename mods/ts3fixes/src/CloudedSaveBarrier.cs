@@ -82,6 +82,11 @@ namespace Ts3Fixes
         static string sSbWhy;
         static int sSbPassN;
 
+        // docs/1001 §9, report only: lots paged in by this save (id -> why) and the Sim count before > after the settle
+        static readonly Dictionary<ulong, string> sSbPagedIn = new Dictionary<ulong, string>();
+        static void SbPagedNote(ulong id, string why) { if (!sSbPagedIn.ContainsKey(id)) sSbPagedIn[id] = why + CarryWhyOf(id); }
+        static int SbSims() { try { return Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Actors.Sim>().Length; } catch (Exception) { return -1; } }
+
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
         static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
         static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; }
@@ -93,22 +98,29 @@ namespace Ts3Fixes
         {
             long t0 = CbNowUs();
             double ms = 0;
+            // first: every NPC we made Sim-less has a Sim in the file (DesimSave.cs); refused = EA's generic save error, nothing written
+            SaveFreeze(kind);
+            string noSim = null;
+            try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
+            if (noSim != null && DsRefuse(travel, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
             ulong rcGuid = sRcSavedGuid;
             bool settled = true;
-            int passes = 0, net0 = 0;
+            int passes = 0, net0 = 0, sims0 = SbSims(), sims1 = -1;
             bool notSettled = false;
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write ea = write;
             write = delegate { if (CbLive() && CslSaveRefuse(travel, kind, notSettled)) return 11; return ea(); };
             uint r = 1;
+            sSbPagedIn.Clear();
+            try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs
             try
             {
                 r = SaveBarrierCore.Run(travel,
-                    delegate { SaveFreeze(kind); if (travel) sSbTravel = true; sSbPassN = 0; if (CbLive()) RcSaveBegin(); },
+                    delegate { SaveFreeze(kind); if (travel) sSbTravel = true; sSbPassN = 0; if (CbLive()) { RcSaveBegin(); SmmSave(travel); } },
                     delegate
                     {
                         if (!CbLive()) return false;
@@ -116,8 +128,8 @@ namespace Ts3Fixes
                         catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name); return false; }   // never block a save
                     },
                     delegate { notSettled = true; SbNotSettled(sSbPassN); },
-                    delegate { ms = (CbNowUs() - t0) / 1000.0; SbSnapshot(travel, kind, paged); net0 = SbNet(); },
-                    write,
+                    delegate { ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SmmCost(0, null); SbSnapshot(travel, kind, paged); net0 = SbNet(); },
+                    delegate { return DvRecheck() ? write() : (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; },
                     delegate
                     {
                         CbSnapClear();   // the reload takes the row path
@@ -130,11 +142,17 @@ namespace Ts3Fixes
             }
             finally
             {
+                try { DvClear(); } catch (Exception x) { ShortcutLog("directsave: clear threw " + x.GetType().Name); }   // DvTick tries again
                 int net = SbNet() - net0;
                 if (net > 0) { string l = "save-barrier: native net fired n=" + net + " (a barrier bug: the settle left a slice or page-out open)"; ShortcutLog(l); DiagLine(l); }
                 DiagLine(SaveBarrierCore.Line(kind, passes, settled, ms, paged.Count, net, r));
                 try { CslAlarmRepark(); } catch (Exception) { }   // docs/418 §4.1: parked again after the write
+                string lots = "";
+                foreach (KeyValuePair<ulong, string> e in sSbPagedIn) { if (lots.Length > 600) { lots += " ..."; break; } lots += " 0x" + e.Key.ToString("X16") + ":" + e.Value.Replace(' ', '-'); }
+                DiagLine("save-report: kind=" + kind + " carried=" + sCarry.Count + " pagedin=" + sSbPagedIn.Count + " sims=" + sims0 + ">" + sims1 + " r=" + r + lots);
                 try { ScAfterSave(paged, travel, r, ms); } catch (Exception) { }   // complete mode: re-cloud queue (game saves only)
+                if (sCarry.Count > 0) DiagLine("clouded carry: saved lots=" + sCarry.Count + " r=" + r);
+                CarryReset();   // docs/1001: carry marks live for one save
             }
             return r;
         }
@@ -159,7 +177,8 @@ namespace Ts3Fixes
 
         static void SbNotSettled(int passes)
         {
-            int left = CslDeferCount();
+            int left = Math.Max(0, CslDeferCount() - sCarry.Count);   // docs/1001: carried lots stay out on purpose
+            CarryRefuseCheck();
             string l = "save-barrier: not settled passes=" + passes + " left=checks:" + sCbChecks.Count + ",deferred:" + left + ",catchup:" + sCxJobs.Count
                 + ",slice:" + (sRcSlice != null || sSpiFlight != 0 ? 1 : 0) + " (written as is; a save is never blocked)";
             if (left > 0) PatchCounters()[6077]++;   // deferred lots left at a save (was CslBeforeSave's error)

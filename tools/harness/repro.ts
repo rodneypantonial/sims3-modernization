@@ -21,8 +21,12 @@ import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, ste
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.ts';
-import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, modalStuck, sameStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
-import { deleteScratch } from './scratch-files.ts';
+import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, sameStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { deleteScratch, stageSave } from './scratch-files.ts';
+import { npcLedger } from './npc-ledger.ts';
+import { saveHashStep } from './save-hash.ts';
+import { carryDiffStep } from './carry-diff.ts';
+const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
 
@@ -201,6 +205,12 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
       logEnd: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } } })
     : s.cmd === 'recloud_all' // docs/270 §51: re-cloud every eligible lot (snapshot S2), one managed op at a time
     ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
+    : s.cmd === 'npc_ledger' ? await npcLedger(args, ag, join(ROOT, 'probe-out', 'npc-ledger'))
+    : s.cmd === 'stage_save' ? (() => { try { return { ok: true, result: stageSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), join(ROOT, 'game-copy'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
+    : s.cmd === 'carry_diff' // test-only, read-only (carry-diff.ts, queue a byte-diff)
+    ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
+    : s.cmd === 'save_hash' || s.cmd === 'save_check' // test-only, read-only (save-hash.ts)
+    ? saveHashStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), s.cmd, args, saveHashes)
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);
@@ -245,7 +255,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     const base: Record<string, number> = {}; // cond.delta: atLeast counts from the first answer (sim minutes since this step, world-liveness)
     const ok = (res: any) => res?.ok && u.all.every((c: any) => condMet(c.delta ? { ...c, atLeast: c.atLeast + (base[c.path] ??= get(res.result, c.path)) } : c, get(res.result, c.path)));
     let last: any = null, met = true;
-    const seenModal: { title?: string; since?: number } = {}, seenSame: { v?: string; since?: number } = {};
+    const seenMenu: { since?: number } = {}, seenModal: { title?: string; since?: number } = {}, seenSame: { v?: string; since?: number } = {};
     let unknownLogged = false;
     const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
@@ -265,7 +275,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
         if (rc.cls === 'unknown' && !unknownLogged) { unknownLogged = true; console.log(`${stamp()}   until refused-unknown: ${String(last.error).slice(0, 300)}`); }
       }
       // a dialog that stays up fails the wait in ~60 s with its title, not after maxS (c13 sv-smoke: World.OnWorldLoadFailed, 900 s)
-      const stuck = s.cmd === 'load_world' || u.modalMaxS ? modalStuck(seenModal, last?.result, Date.now(), u.modalMaxS ?? MODAL_MAX_S) : '';
+      const stuck = s.cmd === 'load_world' || s.cmd === 'load_save' || u.modalMaxS ? modalStuck(seenModal, last?.result, Date.now(), u.modalMaxS ?? MODAL_MAX_S) || (s.cmd === 'load_save' ? menuDrop(seenMenu, last, Date.now()) : '') : '';
       if (stuck && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: ${stuck}`)) { met = false; break; }
       // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §210), not after maxS
       const same = u.sameMaxS && last?.ok ? sameStuck(seenSame, get(last.result, u.all[0]?.path ?? ''), Date.now(), u.sameMaxS) : '';

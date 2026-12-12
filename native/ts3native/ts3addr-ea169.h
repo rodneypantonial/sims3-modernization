@@ -36,6 +36,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004DAED1, 0x00000000},
     {0x004DAF06, 0x00000000},
     {0x004DAF22, 0x00000000},
+    {0x004DDAB0, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x004E16F0, 0x004E18E0},
     {0x004E17B0, 0x004E19A0},
     {0x004E1DF0, 0x004E1FE0},
@@ -657,13 +658,16 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x007D6660, 0x007D65E0},
     {0x007D6710, 0x007D6690},
     {0x007D69B0, 0x007D6930},
+    {0x007D6E40, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x007D71C0, 0x007D7140},
     {0x007D7580, 0x007D7500},
     {0x007D76F0, 0x007D7670},
     {0x007D7760, 0x007D76E0},
+    {0x007D7840, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x007D80E0, 0x007D8060},
     {0x007D8240, 0x007D81C0},
     {0x007D8260, 0x007D81E0},
+    {0x007D8290, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x007D98C0, 0x007D9840},
     {0x007E2530, 0x007E2360},
     {0x007E7A3D, 0x007E78AD},
@@ -966,6 +970,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00AB1363, 0x00AAFEA3},
     {0x00AB1410, 0x00AAFF50},
     {0x00AB16ED, 0x00AB022D},
+    {0x00AB4A06, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
     {0x00AB4BC0, 0x00AB3790},
     {0x00AB4C00, 0x00AB37D0},
     {0x00AB5130, 0x00AB3D00},
@@ -1979,4 +1984,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1854;
+constexpr int ts3addr_count = 1859;

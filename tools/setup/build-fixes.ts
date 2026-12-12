@@ -355,6 +355,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />
+    <kDirectSimItems value="False" />
+    <kDirectSimSave value="False" />
     <kUnloadDesimFarSave value="True" />
     <kUnloadDesimFarWake value="True" />
     <kUnloadDesimFarBlock value="False" />
@@ -384,6 +386,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSpawnGate value="True" />
     <kCloudedBornIdentity value="True" />
     <kCloudedPageInCost value="False" />
+    <kCloudedSaveMergeMeasure value="False" />
     <kCloudedModPlaced value="True" />
     <kCloudedSlicedPageIn value="True" />
     <kCloudedPageInEta value="True" />
@@ -410,6 +413,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedBornUrns value="True" />
     <kCloudedBornScriptState value="True" />
     <kCloudedSaveLoad value="True" />
+    <kCloudedCarrySave value="True" />
     <kCloudedFrozenPageOut value="True" />
     <kCloudedModGuardLog value="True" />
     <kCloudedModGuardG1 value="True" />
