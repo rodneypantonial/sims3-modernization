@@ -2245,7 +2245,7 @@ namespace Ts3Fixes
                 DiagLine("cloudedborn: ep-venue recloud lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : "stays in: " + (lost ? "answer lost to " + sRcJob : sRcJobAnswer)));
                 return;
             }
-            if (sEvrQueue.Count == 0 || !CloudedReentryCore.EpHand(GameStates.IsLiveState, sRcJob == null, sRcSaving || sCbSaving || SaveInProgress(), sEvrDue, CbNowUs())) return;
+            if (sEvrQueue.Count == 0 || !CloudedReentryCore.EpHand(GameStates.IsLiveState, sRcJob == null, sSaveBarrier || SaveInProgress(), sEvrDue, CbNowUs())) return;
             ulong next = sEvrQueue[0]; sEvrQueue.RemoveAt(0);
             if (LotManager.GetLot(next) == null) { PatchCounters()[kEvrRefused]++; return; }
             if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrLost = false; }   // a fresh lot (not a retry)
