@@ -59,6 +59,8 @@ namespace Ts3Fixes
         // Not a plumbot: Sim.Dispose runs TraitChipManager.CleanupTraitChips, which destroys every installed chip [verified, decompiled].
         static bool Ft4AgeOk(SimDescription d) { return Ft4HumanAgeOk(d) && FwOccultOk(d); }   // + no occult, no alien (FarSimWho.cs)
         static bool Ft4HumanAgeOk(SimDescription d) { return d != null && d.IsHuman && !d.IsEP11Bot && (d.Age == CASAgeGenderFlags.YoungAdult || d.Age == CASAgeGenderFlags.Adult); }
+        // Still refused with farcareer on. Its detach removes the work-day-end alarm (docs/349 C-a), but the end of a running beeper page
+        // is an alarm on the Sim: it dies with the Sim, mPunishForMissingWork stays set and HoursUntilWork is 0 for good [verified, read].
         static bool Ft4CareerOk(SimDescription d) { return !(d.Occupation is Medical) && !(d.Occupation is LawEnforcement); }
         static FieldInfo Ft4DescField() { return sFt4DescF ?? (sFt4DescF = typeof(Sim.Placeholder).GetField("mSimDescription", BindingFlags.Instance | BindingFlags.NonPublic)); }
 
@@ -108,6 +110,7 @@ namespace Ts3Fixes
                     }
                     catch (Exception) { sFt4.Errors++; }
                 }
+                FbForget(id, sFt4Desc.TryGetValue(id, out d) ? d : null);   // FarBuff.cs: timed moodlets back on the Sim
                 sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id);
             }
         }
@@ -274,6 +277,8 @@ namespace Ts3Fixes
                     s.SetReservedVehicle(null);
                     if (sFt4CarLines++ < kFt4LogCap) DiagLine("farsimt4: reserved vehicle " + car.GetType().Name + " of " + id + " taken off the Sim before its dispose");
                 }
+                List<FbRec> buffs = FbTake(s);
+                if (buffs != null) sFbHeld[id] = buffs;
                 s.Destroy();  // the parked task's finally (FpAbandon) finds nothing parked; FsGonePoll drops the record (T24)
                 if (sFt4Force > 0) sFt4Force--;
                 if (sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + d.FullName + " is a placeholder on the home lot (T4)");

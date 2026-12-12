@@ -491,8 +491,7 @@ namespace Ts3Fixes
                         case FarSimShadowCore.FAgeUp: return d.AgingState != null && d.AgingState.IsAgingInProgress();
                         case FarSimShadowCore.FDying: return d.IsGhost || d.IsDead;
                         case FarSimShadowCore.FTimedBuff:
-                            if (s.BuffManager != null) foreach (BuffInstance b in s.BuffManager.Buffs) if (b != null && b.TimeoutCount > 0f) return true;  // strict first rule
-                            return false;
+                            return FbRefuse(s);   // FarBuff.cs: any timed buff; with farsimbuffs only those with an effect
                         case FarSimShadowCore.FTie:
                             if (FqOppTie(act, s)) return true;   // FarSimSearch.cs: named by a household opportunity
                             Occupation occ = d.Occupation;

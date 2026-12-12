@@ -39,7 +39,7 @@ namespace Ts3Fixes
             UhTimeout = 7, UhCancel = 8, UhConfirm = 9, UhMust0 = 10, UhErrors = 11, kUhN = 12;
         static readonly int[] sUhN = new int[kUhN];
 
-        sealed class UhTake { public Sim S; public SimDescription D; public ulong Id, Lot; public Lot L; public Vector3 At; public float T0; public Vehicle Car; public bool WasOut; }
+        sealed class UhTake { public Sim S; public SimDescription D; public ulong Id, Lot; public Lot L; public Vector3 At; public float T0; public Vehicle Car; public bool WasOut; public List<FbRec> Buffs; }
         static readonly List<UhTake> sUhTakes = new List<UhTake>();
         static int sUhOrdered, sUhOrderBad;   // order check: an unload take confirmed while its lot was still loaded / paged out first (must be 0)
         static readonly Dictionary<ulong, bool> sUhNoPh = new Dictionary<ulong, bool>();   // held by FS-16 with no placeholder (taken for an unload)
@@ -132,6 +132,8 @@ namespace Ts3Fixes
                 t.T0 = SimClock.ElapsedTime(TimeUnit.Minutes); t.WasOut = CbIndex(lotId) >= 0;
                 ulong id = t.Id;
                 if (sFpCore != null && Fp.Parked(id)) { Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id); }   // no T3 park left on the lot (docs/385 §4)
+                FbCount(s);
+                t.Buffs = FbTake(s);
                 t.Car = s.GetReservedVehicle();
                 if (t.Car != null) s.SetReservedVehicle(null);   // FS-16 rule: EA's dispose would park or sell it (Ft4Demote)
                 DsNote(s);
@@ -197,6 +199,7 @@ namespace Ts3Fixes
                     {
                         // EA built the description again meanwhile (another path): nothing to hold, the car goes to the new Sim
                         if (t.Car != null && !t.Car.HasBeenDestroyed && t.D.CreatedSim.GetReservedVehicle() == null) t.D.CreatedSim.SetReservedVehicle(t.Car);
+                        FbBack(t.D, t.Buffs);
                     }
                     else
                     {
@@ -207,6 +210,7 @@ namespace Ts3Fixes
                         if (UD.HoldAtHome(ShortcutOn("unloaddesimfarblock"), home != null ? home.LotId : 0, from)) { t.At = home.EntryPoint(); PatchCounters()[kUhAtHome]++; }
                         sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
+                        if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;
                         sFt4.Held(t.Id, SimClock.CurrentTicks);
                         UhCount(UhHeld);
                         UdLog("clouded-desim: far-held sim=" + t.D.FullName + " lot=0x" + (t.L != null ? t.L.LotId : 0).ToString("X16"));
@@ -224,6 +228,7 @@ namespace Ts3Fixes
             foreach (UhTake t in sUhTakes.ToArray()) FarSurface.UnloadCancelled(t.Lot);
             sUhTakes.Clear();
             sUhNoPh.Clear();
+            sFbHeld.Clear();
             sUhGateLast = -1; sUhGateLines = 0;   // each world logs its gate once
         }
 
