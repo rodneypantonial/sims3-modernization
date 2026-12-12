@@ -468,6 +468,12 @@ namespace Ts3Fixes
         {
             if (s.LotCurrent == lot) return "on the lot";
             if (s.LotHome == lot) return "home lot";
+            return RcSimUses(s, lot);
+        }
+
+        // RcSimRefers without home / current lot: the Sim is mid-use of the lot or has a queued interaction on it
+        static string RcSimUses(Sim s, Lot lot)
+        {
             SimRoutingComponent rc = s.SimRoutingComponent;
             if (rc == null) return "no routing component (unknown scope)";
             if (sRcExitSlot == null) sRcExitSlot = typeof(SimRoutingComponent).GetField("RouteCurrentObject", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -758,6 +764,7 @@ namespace Ts3Fixes
                 string who = " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near");
                 if (st == RecloudCore.kRtRefuse) return CloudedCore.Name(CloudedCore.kPendingRoutes) + " (household:" + who + ")";
                 if (st == RecloudCore.kRtClear) continue;
+                if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC
                 wait++;
                 if (st == RecloudCore.kRtCancel)
                 {
@@ -1452,7 +1459,9 @@ namespace Ts3Fixes
                     // (unseen) or walk off (seen); any household, selected or unknown-scope Sim keeps the lot. A Sim instance still
                     // on the lot refuses this pass ("desim in flight"), so the page-out runs on the next pass, once the Sims are gone.
                     string refs;
-                    if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
+                    if (RtOurs(id)) why = RtNpcHold(lot);   // docs/416 sec. 1: before ClearArea, which then finds nobody to clear
+                    if (why != null) { }
+                    else if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
                     else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && !RkStays(id, s))) why = "desim in flight (retry)";
                     else why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);   // §217.6: kept objects stay live, never a reason to refuse
                 }
@@ -1493,8 +1502,9 @@ namespace Ts3Fixes
                 {
                     string st = RcStale(id, vector, swGen);
                     if (st != null) { ans[0] = st; yield break; }
+                    why = RtNpcHold(lot);   // an NPC that set off during the sliced job: no cancel, the lot is given up for this round
                 }
-                FpoGlobalRelease(id, true);
+                if (why == null) FpoGlobalRelease(id, true);
             }
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)

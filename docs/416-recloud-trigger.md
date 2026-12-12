@@ -13,9 +13,15 @@ tight starts). Ledger docs/51 §813. Files: `RecloudTriggerCore.cs` (pure), `Clo
   (kCldFarM + 120 m = 370 m) of a household-scope Sim or its route end, or within 390 m of the camera target or eye.
 - Ready: idle 120 s (the ring's release hold), 30 s when memory is tight (native op 7, `HpTight`, docs/376 §11.8), no cooldown.
 - The farthest ready lot goes to the existing job `recloud:<id>`: frozen sliced page-out (docs/399, docs/370 §114) with every
-  never-re-cloud rule (RecloudDecide, object refusals, ClearArea de-sim of NPCs). Refused: 10 min cooldown; "(retry)": 30 s.
+  never-re-cloud rule (RecloudDecide, object refusals, no de-sim, see below). Refused: 10 min cooldown; "(retry)": 30 s.
 - Save while pending: the job waits (RecloudCore.StepRuns); docs/370 §67 save-complete pages in changed out lots.
 - Harness (test only): `CloudedBornCheck("recloud-auto:off|on|now|status")`.
+
+- No Sim on the lot and none heading there (queued target, exit slot, posture container, planned route): the trigger never de-sims,
+  cancels or fades anyone. `RtNpcHold` reads this in the pre-check, before the facts act and in the same step as the commit (no yield
+  up to the native write). An NPC that sets off in between keeps its action; the lot is given up and asked again after 30 s. The
+  same holds for object users (`FpoResetScan`), routes (`RcRouteClear`) and arrivals (`FpoArriveCancel`) of a triggered job.
+  Built 2026-12-12, trigger selftest green (83 mutants killed), ts3fixes NOT compiled with it yet, not run.
 
 ## 1b. Stutter design and the refusal-input stamp (c716db986, 5ae18a320)
 - Pre-check first (cheap facts, no Sim walk), then the job walks in 1 ms slices (~700 steps, ~0.7 s of wall time spread over frames); one Destroy stays unsliced (counter 6280).

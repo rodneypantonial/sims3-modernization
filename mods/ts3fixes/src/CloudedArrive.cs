@@ -47,6 +47,7 @@ namespace Ts3Fixes
             if (!GameStates.IsLiveState || GameStates.IsTravelling) return;
             int st = CaState(lot);
             if (st == CloudedArriveCore.kLoaded) return;
+            if (RtOurs(lot.LotId) && FpoArriveCancel(lot, sim)) return;   // docs/416 sec. 1: the lot stays live, no far take
             sCaIn = true;
             try
             {

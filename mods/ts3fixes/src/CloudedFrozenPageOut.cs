@@ -715,6 +715,8 @@ namespace Ts3Fixes
                 foreach (Sim u in FpoUsers(g)) if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }   // household / selected / unknown scope: no reset, no cancel
                 busy.Add(g);
             }
+            // docs/416 sec. 1: a job of the in-play trigger never cancels an NPC user, it gives the lot up
+            if (RtOurs(lot.LotId)) foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) return "a Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";
             int wait = 0;
             List<GameObject> go = new List<GameObject>();
             foreach (GameObject g in busy)
@@ -782,9 +784,11 @@ namespace Ts3Fixes
         // (an NPC is held as for any lot being clouded: Unloading). True = F was cancelled.
         static bool FpoArriveCancel(Lot lot, Sim sim)
         {
-            if (lot == null || !FpoInF(lot.LotId) || !IsPlayerSim(sim)) return false;
+            if (lot == null || !FpoInF(lot.LotId)) return false;
+            bool player = IsPlayerSim(sim);
+            if (!player && !RtOurs(lot.LotId)) return false;   // docs/416 sec. 1: a job of the in-play trigger also ends for an NPC
             PatchCounters()[kFpo + 26]++;
-            FpoFCancel(lot.LotId, "household");
+            FpoFCancel(lot.LotId, player ? "household" : "npc arrives (retry)");
             return true;
         }
 

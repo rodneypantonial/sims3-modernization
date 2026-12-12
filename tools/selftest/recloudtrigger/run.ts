@@ -28,7 +28,12 @@ const fx = readFileSync(join(SRC, 'Fixes.cs'), 'utf8');
 const fpo = readFileSync(join(SRC, 'CloudedFrozenPageOut.cs'), 'utf8');
 const fpoc = readFileSync(join(SRC, 'CloudedFrozenPageOutCore.cs'), 'utf8');
 const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
+const arr = readFileSync(join(SRC, 'CloudedArrive.cs'), 'utf8').replace(/\r\n/g, '\n');
 function shapes(rt: string, born: string, rcl: string, fpo: string, fpoc: string): [string, boolean][] { return [
+  ['no Sim on the lot or heading there: pre-check, before the facts act, at the commit', /string hold = RtNpcHold\(lot\); if \(hold != null\) return hold;/.test(rt) && /if \(RtOurs\(id\)\) why = RtNpcHold\(lot\);[^\n]*\r?\n\s*if \(why != null\) \{ \}/.test(rcl) && /ans\[0\] = st; yield break; \}\s*\n\s*why = RtNpcHold\(lot\);[^\n]*\n\s*\}\s*\n\s*if \(why == null\) FpoGlobalRelease/.test(rcl)],
+  ['hold: on the lot, mid-use or queued target, planned route; threw = hold', /s\.LotCurrent == lot \? "on the lot" : RcSimUses\(s, lot\);\s*\n\s*if \(r == null && RtRouteTo\(s, lot\)\) r = "route";/.test(rt) && /catch \(Exception x\) \{ return "Sim check threw "/.test(rt)],
+  ['our job never cancels an NPC: routes, object users, arrivals', /if \(RtOurs\(lot\.LotId\)\) return "a Sim routes to the lot:"/.test(rcl) && /if \(RtOurs\(lot\.LotId\)\) foreach \(GameObject g in busy\)/.test(fpo) && /if \(!player && !RtOurs\(lot\.LotId\)\) return false;/.test(fpo) && /if \(RtOurs\(lot\.LotId\) && FpoArriveCancel\(lot, sim\)\) return;/.test(arr)],
+  ['an occupied lot is not ready', /v == RecloudTriggerCore\.kReady && lot\.GetSimsCount\(\) != 0\) v = RecloudTriggerCore\.kWait;/.test(rt)],
   ['switch default on (clouding line) and in TUNING_XML', /kCloudedRecloudAuto = true;/.test(inst) && /<kCloudedRecloudAuto value="True" \/>/.test(xml)],
   ['switch gate: switch cloudedrecloudauto + harness off + cloudedrecloud', /ShortcutOn\("cloudedrecloudauto"\) && !sRtHarnessOff && RecloudOn\(\)/.test(rt)],
   ['switch default from the tuning', /case "cloudedrecloudauto": return Instantiator\.kCloudedRecloudAuto;/.test(fx)],
@@ -36,7 +41,7 @@ function shapes(rt: string, born: string, rcl: string, fpo: string, fpoc: string
   ['ended job read before the switch gate', /if \(sRtPending != 0\) \{ if \(sRcJob != null\) return; RtAfter\(\); \}\s*\n\s*if \(!RtOn\(\)\) \{ sRtRound = null; return; \}/.test(rt)],
   ['unknown scope: no active household or selected Sim = no run', /Household\.ActiveHousehold != null && Sim\.ActiveActor != null/.test(rt)],
   ['busy covers job, slice, F iterator and freeze', /sRcJob != null \|\| sRcSlice != null \|\| sFpoIt != null \|\| sFpoId != 0/.test(rt)],
-  ['save gate', /sRcSaving \|\| sCbSaving \|\| SaveInProgress\(\)/.test(rt)],
+  ['save gate', /sSaveBarrier \|\| SaveInProgress\(\)/.test(rt)],
   ['shared lot exemption FarLotExempt', /bool exempt = FarLotExempt\(lot\);/.test(rt)],
   ['anchors: household scope only (IsPlayerSim), unreadable route end = unknown', /!IsPlayerSim\(s\)\) continue;/.test(rt) && /out end\)\) return null;/.test(rt)],
   ['no anchor = no candidates', /if \(anchors == null\) return;/.test(rt) && /return l\.Count > 0 \? l : null;/.test(rt)],
@@ -132,6 +137,15 @@ if (process.argv.includes('--mutate')) {
   });
   // wiring mutants (docs/416 §5 slicing + stale abort): each must break a source-shape check
   const wire: [string, string, string, string][] = [
+    ['rt', 'pre-check skips the Sim hold', 'if (hold != null) return hold;', ''],
+    ['rt', 'hold ignores a Sim on the lot', 's.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);', 'RcSimUses(s, lot);'],
+    ['rt', 'hold ignores routes', 'if (r == null && RtRouteTo(s, lot)) r = "route";', ''],
+    ['rt', 'occupied lot ready', 'lot.GetSimsCount() != 0) v = RecloudTriggerCore.kWait;', 'false) v = RecloudTriggerCore.kWait;'],
+    ['rcl', 'no hold before the facts act', 'if (RtOurs(id)) why = RtNpcHold(lot);', ''],
+    ['rcl', 'no hold at the commit', 'why = RtNpcHold(lot);   // an NPC', '   // an NPC'],
+    ['rcl', 'our job cancels NPC routes', 'if (RtOurs(lot.LotId)) return "a Sim routes', 'if (false) return "a Sim routes'],
+    ['fpo', 'our job cancels object users', 'if (RtOurs(lot.LotId)) foreach (GameObject g in busy)', 'if (false) foreach (GameObject g in busy)'],
+    ['fpo', 'an arriving NPC is held', 'if (!player && !RtOurs(lot.LotId)) return false;', 'if (!player) return false;'],
     ['rcl', 'job walk not sliced', 'if (stepped && RtOurs(id))', 'if (false && stepped && RtOurs(id))'],
     ['rcl', 'walk slice does not end the step', ') < 0) yield return false;', ') < 0) yield return true;'],
     ['rcl', 'walk threw accepted', 'if (ws != 1) { c[kRcRefused]++;', 'if (ws == 3) { c[kRcRefused]++;'],

@@ -128,7 +128,7 @@ namespace Ts3Fixes
             if (why != null)
             {
                 c[kRt2 + 2]++;
-                sRtCoolUntil[id] = now + (long)(RecloudTriggerCore.CooldownS(1) * 1e6);
+                sRtCoolUntil[id] = now + (long)(RecloudTriggerCore.CooldownS(why.EndsWith("(retry)") ? 2 : 1) * 1e6);
                 sRtLast = "pre-refused lot=0x" + id.ToString("X16") + " " + why;
                 DiagLine("recloud-auto: " + sRtLast);
                 return;
@@ -172,6 +172,7 @@ namespace Ts3Fixes
                     idle = p.Force ? double.MaxValue : (now - at) / 1e6;
                     v = RecloudTriggerCore.Verdict(exempt, npcHome, clouded, held, seen, far, idle, p.Tight, (cool - now) / 1e6);
                     if (v == RecloudTriggerCore.kWait && cool > now) c[kRt + 4]++;
+                    if (v == RecloudTriggerCore.kReady && lot.GetSimsCount() != 0) v = RecloudTriggerCore.kWait;   // an occupied lot costs no household walk
                 }
                 catch (Exception) { v = RecloudTriggerCore.kSkip; }   // an unreadable lot is never a candidate
                 if (id == 0) continue;
@@ -221,17 +222,16 @@ namespace Ts3Fixes
             if (f.WorldLot != CloudedCore.kNo) return "world lot";
             CldScriptFact(f, lot, p.ScriptRefs, p.ScriptKnown);
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
-            bool open = false, hhRoute = false;
+            string hold = RtNpcHold(lot); if (hold != null) return hold;
+            bool hhRoute = false;
             foreach (Sim s in p.Sims)
             {
                 if (s == null || s.HasBeenDestroyed) continue;
-                string sr = RcSimRefers(s, lot);
-                if (sr != null) open = true;   // integration-1212d: the trigger never cuts or fades an NPC, so the de-sim lift of the job does not apply here
                 SimRoutingComponent rc = s.SimRoutingComponent;
                 if (rc == null) { hhRoute = true; continue; }   // unknown scope
                 if (rc.IsRouting && UdPlayer(s) && CldNear(s.Position, lot)) hhRoute = true;
             }
-            f.OpenInteractions = CldB(open);
+            f.OpenInteractions = CloudedCore.kNo;   // RtNpcHold read them
             f.PendingRoutes = CldB(hhRoute || p.Route.ContainsKey(lot));
             bool house = p.House.ContainsKey(lot);
             if (f.SimRefers == CloudedCore.kNo) f.SimRefers = CldB(house);
@@ -241,6 +241,38 @@ namespace Ts3Fixes
             int r = CloudedCore.RecloudDecide(f);
             if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));
             return r == CloudedCore.kCloudable ? null : CloudedCore.Name(r);
+        }
+
+        // docs/416 sec. 1: the trigger never de-sims, cancels or fades anyone: a lot with a Sim on it or heading there (queued target, exit
+        // slot, posture container, planned route) is given up for this round. Read in the pre-check, before the facts act and at the commit.
+        static string RtNpcHold(Lot lot)
+        {
+            try
+            {
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (s == null || s.HasBeenDestroyed) continue;
+                    string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
+                    if (r == null && RtRouteTo(s, lot)) r = "route";
+                    if (r != null) return "a Sim is on the lot or heads there: " + RcSimName(s) + " " + r + " (retry)";
+                }
+                return null;
+            }
+            catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
+        }
+
+        // the planned route ends on the lot (5 m: mailbox, front path); no readable end = the page-out's own route walk, past its cap = yes
+        static bool RtRouteTo(Sim s, Lot lot)
+        {
+            SimRoutingComponent rc = s.SimRoutingComponent;
+            if (!rc.IsRouting) return false;
+            Route r = rc.GetCurrentRoute();
+            uint n = r == null ? 0 : r.GetNumSegments();
+            Vector3 e;
+            if (n > 0 && r.GetSegmentEndPoint(n - 1, out e)) return CldDist(e, lot) < 5f;
+            List<object> roots = new List<object>(); roots.Add(rc); if (s.InteractionQueue != null) roots.Add(s.InteractionQueue);
+            Dictionary<object, bool> lots = new Dictionary<object, bool>(new RcByRef());
+            return !RcReach(roots, 5, 5000, true, lots) || lots.ContainsKey(lot);
         }
 
         // our job ended: out = forget the lot; anything else waits RecloudTriggerCore.CooldownS before it is asked again
