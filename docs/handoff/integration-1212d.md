@@ -14,7 +14,24 @@
 - **Open release items**: (1) liveness-visible-1212 has not run; the proof is `liveness-ratio.ts` PASS for Bridgeport and Sunset Valley, not the job PASS.
   (2) fo and sw only find the cause after a FAIL or CHECK; build their two packages then. They prove nothing for the release by themselves.
 - `cloudedrecloudauto` exemption: hides nothing untested. integration-1212d-recloud-auto judges it (sv-rcauto-visits and -homes on, -visits-ctl off), plus tools/selftest/recloudtrigger. Not run in the game yet on this set.
-- Selftest, gate and mutant results are in the gate stamp (refs/notes/gates), not here: no commit may follow them.
+- **No green selftest and no gate stamp on this tip.** Full run on a624ac831: 629 PASS, 3 FAIL, all three fixed and passing alone.
+  Rerun on 713743ecc was stopped by hand after its first FAIL: `rewind-smoke.ts --self-check` (toy selftest, spike exe exit code), which had passed in the run before.
+  Cause not known; a game ran both times. Look at its output in probe-out/i1212d/selftest-full-5.log (line 639) before a rerun.
+- **Gate preview (no stamp) on 713743ecc** failed three rows: selftest (none yet), mutation (queue.ts, needs the quiet window), build+queues (8 queues).
+  Fixed after it: ts3fixes.package.recloud-trigger-1211 is registered under the name its queues use (same file as the row ts3fixes.recloud-trigger-1211);
+  the five burnttilefloor-sv-1116 queues are in queues/archive (their 11-16/17 builds are deleted). Dry run repeated only for recloud-trigger-c1: rc 0.
+  Not checked: whether a selftest or doc link expects the five queues at the old path.
+- `gate-check.ts` has no `--dry` option for `--run-mutants`.
+- 27-b was not asked to stop and still runs its queues on set 1212c. The night script 29-int1212d-night.sh.hold is not armed.
+
+Next:
+1. rewind-smoke cause, then `node tools/selftest-all.ts --timing --max-hours 3` (about 20 min beside a game), then the gate preview with `--no-stamp`.
+2. Only when both are clean except the queue.ts mutation row: end 27-b (docs/handoff/night-1212d.md on bugfix/backlog-1212d), 17 queue.ts mutants, native selftest, gate.
+3. backlog-1212d is fast-forwarded to 6339ca5bb (not pushed as bugfix/backlog-1212d). `git merge-tree` with this branch shows one conflict: repros.json, row far-smoke-cloud-bp.
+   Resolution: the row of backlog-1212d (its steps) without the four regexCases this branch removed; no step uses them. Entry counts before: backlog 1684, this branch 1683,
+   base 7cd02ffe9 1683; expected after: 1684 (new: clouded-save-refused-repeat-sv).
+4. Coordinator: backlog-1212d queues still read back 0.36.351 (integration-1212d-nosave, clouded-movieset-slot-1212-rerun2-1213). After the merge repin every queue the night script
+   names with repin.ts, with regexes, regexCases and any version text in night-gate-1212d.cjs; list the required version against the registered file per queue. One mismatch = do not arm.
 
 # Handoff: merge/integration-1212d (2026-12-13, stage A, third agent)
 
