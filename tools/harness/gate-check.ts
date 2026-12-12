@@ -34,7 +34,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { acquireHeavy, armMaxHours, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
 import { guardExit, killTree, track } from '../proctree.ts';
-import { runMutantsCli } from './run-mutants.ts';
+import { inflightDir, runMutantsCli, textHash } from './run-mutants.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
 type Row = { check: string; status: Status; detail: string[] };
@@ -232,6 +232,21 @@ export function checkAudit(c: Ctx): Row {
   const r = c.audit(), ls = r.out.split('\n').filter(l => /^[VP] /.test(l)), v = ls.filter(l => l.startsWith('V '));
   if (r.status === 0) return { check: 'test-audit', status: 'PASS', detail: [`gate rules: ${v.length} violation(s), ${ls.length - v.length} proposal(s)`] };
   return { check: 'test-audit', status: 'FAIL', detail: r.status === 2 && v.length ? v : [`test-audit.ts --at gate did not finish (exit ${r.status}): ${r.out.trim().split('\n').slice(-2).join(' | ').slice(0, 220)}`] };
+}
+// docs/1015 (12-12): a killed --run-mutants run left mutated files in a worktree; a changed file whose content (head commit or
+// worktree) equals a recorded mutant (mutation records' mutantHashes), or an open inflight journal, FAILs the gate
+// mutant: ["mutant-left blind", "if (t !== undefined && hashes.has(textHash(t)))", "if (false)"]
+export function checkMutantLeft(files: { path: string; texts: (string | undefined)[] }[], hashes: Set<string>, inflight: string[]): Row {
+  const bad: string[] = inflight.map(f => `${f}: a --run-mutants run was killed mid-mutant (open journal); the next --run-mutants run repairs it`);
+  for (const { path, texts } of files) for (const t of texts) if (t !== undefined && hashes.has(textHash(t))) { bad.push(`${path}: content equals a recorded mutant (a killed --run-mutants run?); git checkout/restore it`); break; }
+  return { check: 'mutant-left', status: bad.length ? 'FAIL' : 'PASS', detail: bad.length ? bad.slice(0, 10) : [`${files.length} changed file(s): none is a recorded mutant`] };
+}
+export function mutantState(mutDir: string): { hashes: Set<string>; inflight: string[] } {
+  const hashes = new Set<string>(), inflight: string[] = [];
+  if (existsSync(mutDir)) for (const n of readdirSync(mutDir).filter(x => x.endsWith('.json'))) { try { for (const h of JSON.parse(readFileSync(join(mutDir, n), 'utf8')).mutantHashes ?? []) hashes.add(h); } catch { /* not a record */ } }
+  const id = inflightDir(mutDir);
+  if (existsSync(id)) for (const n of readdirSync(id).filter(x => x.endsWith('.json'))) { try { inflight.push(JSON.parse(readFileSync(join(id, n), 'utf8')).file); } catch { /* torn */ } }
+  return { hashes, inflight };
 }
 export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c), checkAudit(c)];
 
@@ -461,6 +476,10 @@ async function selfCheck() {
   ok(checkHousehold(hh('// skip this')).status === 'PASS', 'comment ignored');
   ok(checkHousehold(hh('int x = 1;')).status === 'PASS', 'plain line ok');
   ok(render(runChecks(mk())).split('\n').length >= 6, 'render rows');
+  // mutant-left (docs/1015 12-12)
+  ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 2\r\n', undefined] }], new Set([textHash('x = 2\n')]), []).status === 'FAIL', 'a file equal to a recorded mutant FAILs (CRLF-blind)');
+  ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 1\n'] }], new Set([textHash('x = 2\n')]), []).status === 'PASS', 'other content passes');
+  ok(checkMutantLeft([], new Set(), ['C:/w/a.ts']).status === 'FAIL', 'an open inflight journal FAILs');
   // F4 pushed
   ok(checkPushed('b', 'a1', 'a1', 'ls-remote', true, 'x').status === 'PASS', 'pushed tip passes');
   ok(checkPushed('b', 'a1', 'a1', 'ls-remote', false, undefined).status === 'WARN', 'unset merge driver warns');
@@ -521,6 +540,8 @@ async function main() {
   const t1 = Date.now(), rows = runChecks(c), tip = git(root, 'rev-parse', v.branch).trim();
   rows.push(checkTip(c.head, tip, [...new Set([...edits, ...dirty()])]));
   rows.push(...pipelineRows(root, v.branch, base, c.head, !!c.fullTiming, c.changes));
+  { const ms = mutantState(join(mainRoot(root), 'probe-out', 'mutation')), rd = (p: string) => { try { return wt ? readFileSync(join(wt, p), 'utf8') : undefined; } catch { return undefined; } };
+    rows.push(checkMutantLeft(c.changes.filter(x => !x.status.startsWith('D')).map(x => ({ path: x.path, texts: [c.read(x.path), rd(x.path)] })), ms.hashes, ms.inflight)); }
   console.error(`gate-check: ${qs.length} dry-run(s) ${Math.round((t1 - t0) / 1000)} s, other rows ${Math.round((Date.now() - t1) / 1000)} s`);
   const fail = rows.some(r => r.status === 'FAIL');
   if (v.json) console.log(JSON.stringify({ branch: v.branch, base, sha: c.head, pass: !fail, rows }, null, 1));

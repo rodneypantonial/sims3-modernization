@@ -201,6 +201,8 @@ N3 built outside the tree: a tracked `gates.jsonl` would change the tree the sta
 itself), so a gate pass also writes a git note on the gated commit (`gate-check.ts noteGate`, `refs/notes/gates`, JSON: branch,
 sha, base, fullTiming, at); the merger pushes `refs/notes/gates` to dev with master (ts3-merger.md). Self-check: temp repo, note
 read back, tree unchanged; 1 mutant. `git notes --ref=gates show <sha>` reads it on any clone after `git fetch dev refs/notes/gates:refs/notes/gates`.
+Killed mutant runs (12-12): a `--run-mutants` run killed mid-mutant left MUTATED gate-check.ts and reap-watchers.ts in a worktree. `run-mutants.ts` now writes a journal (`probe-out/mutation/inflight/`, original text + mutant hashes) before each mutant write; the next run restores a file still equal to one of its mutants (a hand-edited file is reported, not touched). Mutation records keep `mutantHashes`; gate-check row `mutant-left` FAILs a changed file whose head or worktree content equals a recorded mutant (CRLF-blind), or an open journal. Self-checks: simulated kill + repair, hand-edit left alone, row asserts; mutant markers on both.
+A `--carry` run never replaces a fresh green full stamp of the same tree (`stampName`: writes `<tree>.carried.json`).
 Rule 22 (`wait-progress`, `audit/lint-repro.ts`) now goes through `finding()`, so it is a P line until `PROMOTE_AT` like the other promoted rules (assert + 1 mutant).
 Merged `bugfix/repin-inline-1212` (read: it widens the
 plain read-back pair to the delimiters space `,` `)` `;` `"`; a version at a regex key's end before `$` is still not moved).
