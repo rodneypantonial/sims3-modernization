@@ -578,6 +578,7 @@ namespace Ts3Fixes
             ApplyStab1205();      // docs/993 (Stab1205.cs): whackwatchnull (swaps WhackASupernatural.Watch.Run), horsejumploop / horsejumploophh (swaps HorseJump.Jump.Cleanup), all off by default. errfirstlog lives in ErrorTrapLoopHook
             ApplySeatClash();          // docs/686 §42 (SeatClash.cs): seatclash / seatclashhh / seatclashlog, seatclash and seatclashhh ON, seatclashlog and seatclasharrive off (the probe counts either way); swaps ChairDining / ChairBarStool.RouteToForSitting, ChairDining.CanScootBack (after doorseat's: theirs answers first), GameObject.PushSimsFromFootprint, EatingSurfaceImpl.GetClosestFreeSlotPair
             ApplyMopClaim();           // docs/686 §43 (MopClaim.cs): mopclaim / mopclaimhh / mopclaimlog, mopclaim ON, mopclaimhh and mopclaimlog off (the probe counts either way); swaps Terrain.PuddleInteraction.GetClosestPuddle, Terrain.Mopping.Run
+            ApplySibFix();             // docs/950 (SibFix.cs): turnrealwalk, the reproduced docs/905 sibling lead
             ApplyFamilyBath();    // docs/686 §44 (FamilyBath.cs): familybath / familybathhh / familybathlog, familybath and familybathhh ON, familybathlog off (changes an EA rule for household members, never past a player lock); swaps GenericPrivacySituation.OtherSimCanIgnorePrivacy
             ApplyCloudedBorn();    // docs/370 P2 (CloudedBorn.cs): cloudedborn, off; world-load handler + pre-hooks Lot.MoveIn, LotManager.SelectRandomLotForNPCMoveIn, RealEstateManager.ChooseLot, MovingDialog.Show (inert without native born lots)
             ApplyCloudedVenues();  // docs/370 sec. 43 (CloudedVenues.cs): kCloudedVenues, off; destination page-in hooks
@@ -2606,6 +2607,7 @@ namespace Ts3Fixes
                 case "fireactivejob": return Instantiator.kFireActiveJob;
                 case "firegreet": return Instantiator.kFireGreet;
                 case "horseshoesolo": return Instantiator.kHorseshoeSolo;
+                case "turnrealwalk": return Instantiator.kTurnRealWalk;  // SibFix.cs (docs/950 �2), off
                 case "inusesweep": return Instantiator.kInUseSweep;  // ON in the v0.3.4 RC InUseSweep.cs (docs/961)
                 case "inusesweephh": return Instantiator.kInUseSweepHousehold;  // InUseSweep.cs (docs/961), off
                 case "inusesweeplog": return Instantiator.kInUseSweepLog;  // InUseSweep.cs (docs/961), off

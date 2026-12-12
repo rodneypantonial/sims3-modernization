@@ -1091,6 +1091,7 @@ PpHook.RunHook,Easel.PaintPortrait,Run,PortraitPose.cs,RunOrig,yes,Easel+PaintPo
 PosturePopHook.SetHook,Sim,set_Posture,PosturePop.cs,SetOrig,yes,Sim::set_Posture > Backpack+HoldingBackpackPosture::OnExitPosture > StateMachineClient::RequestState,PosturePop,"keep, stub remap (SavedStacks.cs)"
 PrivacyRoomHook.InHook,GenericPrivacySituation,SimIsInPrivacySituation,PrivacyRoom.cs,InOrig,no,no path to a yield in 1 overload(s),PrivacyRoom,keep
 PrivacyShooHook.InitHook,sPvClear,Init,PrivacyShoo.cs,InitOrig,?,not found in the index: sPvClear::Init,PrivacyShoo,"keep, stub remap (SavedStacks.cs)"
+SfCuTurnReal.CleanupHook,OccultImaginaryFriend+AcceptOfferToTurnReal,Cleanup,SibFix.cs,CleanupOrig,yes,OccultImaginaryFriend+AcceptOfferToTurnReal::Cleanup > GameObject::UnParent > .. 10 .. > SACS::SACS_AcquireDriverImpl,"turnrealwalk (docs/950 §2): EA's base walk-style release after the Cleanup that skips base","keep, stub remap (SavedStacks.cs)"
 PeMailHook.RunHook,PrivateEyeInteractions+LookThroughMail,Run,PrivateEyeCase.cs,RunOrig,yes,PrivateEyeInteractions+LookThroughMail::Run > InteractionInstance::AnimateSim > StateMachineClient::RequestState,(a),"keep, stub remap (SavedStacks.cs)"
 PeMailboxHook.DoorHook,MailboxWall,GetDoorOfSim,PrivateEyeCase.cs,DoorOrig,no,no path to a yield in 1 overload(s),PrivateEyeCase,keep
 PeGarbageHook.RunHook,PrivateEyeInteractions.SearchThroughGarbage,Run,PrivateEyeCase.cs,RunOrig,yes,PrivateEyeInteractions+SearchThroughGarbage::Run > StateMachineClient::RequestState,(b),"keep, stub remap (SavedStacks.cs)"

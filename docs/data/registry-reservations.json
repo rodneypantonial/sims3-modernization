@@ -14122,6 +14122,15 @@
       "what": "pet idle re-arm",
       "at": "2026-12-08T18:38:27.214Z",
       "worktree": "/home/<user>/sims3-modernization"
+    },
+    {
+      "id": "fixes-5600",
+      "kind": "fixes",
+      "from": 5600,
+      "to": 5699,
+      "by": "alexvixell35-stack",
+      "what": "sibfix (SibFix.cs, docs/950): turnrealwalk + SibFixCheck repro counters, reserved by hand: free in source and registry",
+      "at": "2026-12-04T10:00:00.000Z"
     }
   ]
 }

@@ -1242,6 +1242,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kFireDoorKeep = true;     // firedoorkeep (docs/864): a firefighter job's end keeps the lot's own door locks (EA's large-fire cleanup unlocks every door) and undoes the job's locks after other job types
         [Tunable] public static bool kFireGreet = false;    // firegreet (docs/681): the firefighter is greeted on the emergency lot again after EA drops the greeting (stepped out) or never gave it
         [Tunable] public static bool kHorseshoeSolo = true;     // horseshoesolo (docs/865): a non-household Sim playing horseshoes alone stops (EA never ends a solo game) and gone or idle Sims leave a court's queue
+        [Tunable] public static bool kTurnRealWalk = false;  // turnrealwalk (docs/950 §2): an imaginary friend reset while running to turn real keeps the Run walk style for good (Cleanup skips base); EA's base release runs after it
         [Tunable] public static float kHorseshoeSoloHours = 2f;    // horseshoesolo: sim-hours of solo play before the turn ends (0 = only when a non-autonomous interaction waits behind it)
         [Tunable] public static bool kInUseSweep = true;     // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); inusesweep (docs/961): objects / seats stay "in use" by a live Sim that stopped using them (cancel, exception, reset); released after two passes, Sims the player does not control
         [Tunable] public static bool kInUseSweepHousehold = false;  // inusesweephh (docs/961): inusesweep for household and selected Sims too
