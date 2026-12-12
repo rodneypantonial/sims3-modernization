@@ -44,6 +44,7 @@ export type Ctx = {
   queuesToRun?: () => string[];                            // scoped dry-run set (see selectQueues); default: the changed queues
   prefetch?: (qs: string[]) => Promise<void>;              // runs the dry-runs in parallel into dryRun's cache
   selftestText: () => string;                              // all tools/selftest/** text, for "has a selftest touching it"
+  audit: () => { status: number | null; out: string };     // test-audit.ts --at gate on the branch worktree (gateAudit)
 };
 
 const MAX_JOBS = 4, DRY_TIMEOUT_MS = 600_000;
@@ -62,6 +63,9 @@ export function checkSelftest(c: Ctx): Row {
 }
 
 // mutant: ["hand record passes full-timing", "if (m.ran !== true && c.fullTiming)", "if (m.selfReported && c.fullTiming)"]
+// mutant: ["audit row dropped","checkHousehold(c), checkAudit(c)]","checkHousehold(c)]"]
+// mutant: ["audit violation passes","if (r.status === 0) return { check: 'test-audit'","if (r.status !== 1) return { check: 'test-audit'"]
+// mutant: ["gate moment not passed","'--at', 'gate', '--base'","'--at', 'write', '--base'"]
 // mutant: ["no record passes", "bad.push(`${p}: no mutation record", "ok.push(`${p}: no mutation record"]
 // a .ts with nothing left once types and comments are stripped (audit/types.ts) has no logic to mutate
 export const isTypeOnly = (src: string): boolean => { try { return stripTypeScriptTypes(src, { mode: 'strip' }).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === ''; } catch { return false; } };
@@ -165,7 +169,18 @@ export function checkTip(head: string, tip: string, edits: string[]): Row {
   return { check: 'tip', status: edits.length ? 'WARN' : 'PASS', detail: edits.length ? [`the worktree has uncommitted edits the dry-runs may have read: ${edits.slice(0, 5).join('; ')}`] : ['branch tip unchanged, worktree clean'] };
 }
 
-export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c)];
+// docs/1014 #5: the gate-moment audit rules (25 save matrix, 59 flake) run here; test-audit.ts --at gate exits 2 on a violation.
+// This checkout's test-audit.ts audits the branch worktree (--repo): a branch made before --at gate existed is still audited.
+export function gateAudit(repo: string, base: string, queues: string[], script = join(import.meta.dirname, 'test-audit.ts')) {
+  const r = spawnSync(process.execPath, [script, '--at', 'gate', '--base', base, '--repo', repo, ...queues], { encoding: 'utf8', windowsHide: true, timeout: 300_000, maxBuffer: 64 << 20 });
+  return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+}
+export function checkAudit(c: Ctx): Row {
+  const r = c.audit(), ls = r.out.split('\n').filter(l => /^[VP] /.test(l)), v = ls.filter(l => l.startsWith('V '));
+  if (r.status === 0) return { check: 'test-audit', status: 'PASS', detail: [`gate rules: ${v.length} violation(s), ${ls.length - v.length} proposal(s)`] };
+  return { check: 'test-audit', status: 'FAIL', detail: r.status === 2 && v.length ? v : [`test-audit.ts --at gate did not finish (exit ${r.status}): ${r.out.trim().split('\n').slice(-2).join(' | ').slice(0, 220)}`] };
+}
+export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c), checkAudit(c)];
 
 // ---------------------------------------------------------------- real repo wiring
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 28 });
@@ -230,6 +245,7 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
       const run = dryRunner(wt, join(main, 'probe-out', 'gate-memo'), DRY_TIMEOUT_MS, 'tools/harness/queue.ts', () => acquireHeavy(main, `gate-check ${slugOf(branch)}`));
       await runPool(qs, jobs, async q => { const t0 = Date.now(), r = await run(q); dry.set(q, r); if (Date.now() - t0 > 60_000) console.error(`slow dry-run ${Math.round((Date.now() - t0) / 1000)} s: ${q}`); });
     },
+    audit: () => { const wt = worktreeOf(root, branch); return wt ? gateAudit(wt, base, allQ.filter(q => qtext().get(q)?.includes('"saveMatrix"')).map(q => join(wt, q))) : { status: null, out: `no worktree has ${branch} checked out: cannot run test-audit --at gate` }; },
     selftestText: () => st ??= git(root, 'grep', '-h', '-I', '', branch, '--', 'tools/selftest') ,
   };
 }
@@ -243,7 +259,7 @@ async function selfCheck() {
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   const mk = (o: Partial<Ctx> = {}): Ctx => ({
     head: 'abc1234567', tree: 'tree1234567', slug: 'lane-1210', changes: [], read: () => '', added: () => [], blob: p => `blob-${p}`, stamp: () => undefined, buildsAdded: [],
-    dryRun: () => ({ ok: true, out: '' }), selftestText: () => 'FooCore selftest', ...o,
+    dryRun: () => ({ ok: true, out: '' }), selftestText: () => 'FooCore selftest', audit: () => ({ status: 0, out: '' }), ...o,
   });
   const ch = (...p: string[]): Change[] => p.map(path => ({ status: 'M', path }));
   // 1 selftest
@@ -332,7 +348,23 @@ async function selfCheck() {
   ok(checkHousehold(hh('int cap = 5;', 'if (HhExempt(sim)) return;')).status === 'PASS', 'exempt nearby passes');
   ok(checkHousehold(hh('// skip this')).status === 'PASS', 'comment ignored');
   ok(checkHousehold(hh('int x = 1;')).status === 'PASS', 'plain line ok');
-  ok(render(runChecks(mk())).split('\n').length >= 5, 'render rows');
+  ok(render(runChecks(mk())).split('\n').length >= 6, 'render rows');
+  // test-audit --at gate row (docs/1014 #5): pure mapping, then the real script on a temp repo
+  ok(checkAudit(mk({ audit: () => ({ status: 2, out: 'V save-matrix -: x\nP flake -: y\n' }) })).detail.join() === 'V save-matrix -: x', 'violation FAILs with its V line');
+  ok(checkAudit(mk({ audit: () => ({ status: 0, out: 'P flake -: y\n' }) })).status === 'PASS', 'proposals pass');
+  ok(checkAudit(mk({ audit: () => ({ status: 1, out: 'Error: boom' }) })).status === 'FAIL', 'a crash FAILs');
+  ok(runChecks(mk({ audit: () => ({ status: 2, out: 'V a -: b' }) })).some(r => r.check === 'test-audit' && r.status === 'FAIL'), 'runChecks has the audit row');
+  {
+    const d = mkdtempSync(join(tmpdir(), 'gc-audit-')), g = (...a: string[]) => execFileSync('git', a, { cwd: d, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const w = (p: string) => { mkdirSync(dirname(join(d, p)), { recursive: true }); writeFileSync(join(d, p), 'x\n'); g('add', '-A'); g('commit', '-qm', p); };
+    try {
+      g('init', '-q', '-b', 'master'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 'a'); w('docs/a.md');
+      g('checkout', '-qb', 'save'); w('native/ts3native/savewrite.cpp');
+      const bad = gateAudit(d, 'master', []); ok(bad.status === 2 && /^V save-matrix /m.test(bad.out), `save path without a saveMatrix queue FAILs: ${bad.status} ${bad.out.slice(0, 200)}`);
+      g('checkout', '-q', 'master'); g('checkout', '-qb', 'docs'); w('docs/b.md');
+      const good = gateAudit(d, 'master', []); ok(good.status === 0, `no save path PASSes: ${good.status} ${good.out.slice(0, 200)}`);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
   console.log('gate-check self-check ok');
 }
 

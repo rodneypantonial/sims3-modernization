@@ -19,6 +19,10 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { AuditCtx, AuditQueue, Finding, Moment } from './audit/types.ts';
 
+// mutant: ["gate runs every plugin","if (ctx.moment === 'gate') ps = ps.filter(","if (false) ps = ps.filter("]
+// mutant: ["gate needs a queue","(!positionals.length && m !== 'gate')","!positionals.length"]
+// mutant: ["wiring skipped","  await wiring();",""]
+// mutant: ["plugin failure not reported","catch (e) { out.push({ rule: 'plugin'","catch (e) { void ({ rule: 'plugin'"]
 const HERE = import.meta.dirname, AUDIT = join(HERE, 'audit');
 // run logs and results live in the main checkout's probe-out / docs; a worktree also counts its own
 export const runRoots = (repo: string): string[] => { let main = repo; try { main = dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* not a git tree */ } return [...new Set([resolve(repo), resolve(main)])]; };
@@ -199,7 +203,7 @@ async function selfCheck(mutants: boolean) {
 }
 
 // docs/1014 #9: every plugin's audit() runs on a real temp repo (git, builds.json, repros.json, run rows, selftest stamps) and
-// must give a finding, so a dead or stubbed audit() fails here; each plugin carries a "// mutant: [\"audit() dead\", ...]" marker.
+// must give a finding, so a dead or stubbed audit() fails here; each plugin carries an "audit() dead" run-mutants marker.
 async function wiring() {
   const { mkdtempSync, mkdirSync } = await import('node:fs'), { tmpdir } = await import('node:os');
   const d = mkdtempSync(join(tmpdir(), 'ta-wire-'));
@@ -235,7 +239,7 @@ async function wiring() {
     assert.deepEqual(ps.map(p => p.file).sort(), Object.keys(cases).sort(), 'one wiring case per plugin');
     for (const p of ps) assert.ok(p.audit(cases[p.file]).length > 0, `${p.file}: audit() gave no finding on the wiring repo (dead wiring)`);
     // gate moment (gate-check.ts, docs/1014 #5): only the gate rules run; savewrite.cpp without a saveMatrix queue is a violation
-    const gate = await run(C('gate'), ps);
+    const gate = await run(C('gate', Q({ jobs: [{ id: 'q' }] })), ps); // the queue would give rule 9 at write
     assert.deepEqual([...new Set(gate.map(f => f.rule))].sort(), ['flake', 'save-matrix']); assert.equal(exitOf(gate, 'gate'), 2);
   } finally { delete process.env.TS3_AUDIT_PROCS; rmSync(d, { recursive: true, force: true }); }
 }
