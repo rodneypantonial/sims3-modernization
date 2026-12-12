@@ -91,7 +91,7 @@ namespace Ts3Fixes
 
         // one re-clouded lot of this session
         sealed class RcKept { public ulong Container; public GameObject Item; public int Kind; public uint Slot; }
-        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; public bool RhKept; }
+        sealed class RcLot { public ulong Id; public List<ulong> Dropped; public long PendT0; public bool PendTold; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; public bool RhKept; }
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         // D3 baseline: census lines when the lot's born page-in check passed this session
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
@@ -1642,7 +1642,26 @@ namespace Ts3Fixes
         static bool RcSlicing(ulong id) { return sRcSlice != null && sRcSlice.Id == id; }
         // per lot: when a reader last flushed its drop (any path: page-in, venue run / queue); one entry per lot, cleared at world reset
         static readonly Dictionary<ulong, long> sRcFlushedAt = new Dictionary<ulong, long>();
-        static long RcSinceFlushUs(ulong id) { return RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()); }
+        // a drop the game has not finished counts as flushed just now: every page-in gate (CbPageIn, SpiStart, AfterFlush.Next) waits for it
+        static long RcSinceFlushUs(ulong id) { return RcDropPending(id) ? 0 : RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()); }
+        // Destroy takes the world object at once; the script handle goes at the next ScriptTick (0xD745A0 queues, 0xD80BC0 drains). Until then
+        // EA's bind 0xD7EC50 answers 0 for the same id and the lot loader destroys the fresh object (flag at 0x94F0CB, loop at 0xC7120D)
+        static bool RcDropPending(ulong id)
+        {
+            RcLot r;
+            if (!sRcLots.TryGetValue(id, out r) || r.Dropped == null) return false;
+            ulong p = RecloudCore.DropPending(r.Dropped, delegate (ulong o) { return Simulator.GetProxy(new ObjectGuid(o)) != null; }, delegate (ulong o) { return Sims3.SimIFace.Objects.IsValid(new ObjectGuid(o)); });
+            if (p == 0) { r.PendT0 = 0; return false; }   // the ids stay: CbClearEnsure may destroy a half loaded lot's own objects
+            long now = CbNowUs();
+            if (r.PendT0 == 0) r.PendT0 = now;
+            if (RecloudCore.DropStuck(now - r.PendT0, r.PendTold))
+            {
+                r.PendTold = true; PatchCounters()[9339]++;
+                string l = "recloud: ERROR lot=0x" + id.ToString("X16") + " is not loaded: the game still holds the script of dropped object 0x" + p.ToString("X16") + " after " + ((now - r.PendT0) / 1000) + " ms; the lot stays out until it lets go";
+                ShortcutLog(l); DiagLine(l);
+            }
+            return true;
+        }
 
         // docs/384 §4.1 (r2j): the outside objects alive now (token map order); dead ones are already in s.OutsideDead
         static void RcSliceIndex(RcSlice s)
@@ -1829,6 +1848,7 @@ namespace Ts3Fixes
             CloudedIc.Imposter(lo, hi, 1);
             RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs; rl2.State = s.State; rl2.FxSlots = s.FxSlots; rl2.RhKept = s.RhKept;
             rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // docs/370 §54.3: the catch-up at page-in counts from here (memory only); a frozen lot from its freeze (docs/399 sec. 4)
+            rl2.Dropped = new List<ulong>(vector); rl2.Dropped.AddRange(s.NativeOnly);   // RcDropPending
             sRcLots[id] = rl2;
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;

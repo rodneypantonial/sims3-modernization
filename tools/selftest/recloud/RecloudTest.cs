@@ -393,6 +393,11 @@ static class RecloudTest
             Chk(!RecloudCore.IsPerformance(null) && !RecloudCore.IsPerformance("Singer") && !RecloudCore.IsPerformance(":1"), "career pick: no guid separator = not a performance career");
         }
 
+        List<ulong> dp = new List<ulong>(new ulong[] { 1, 2 });
+        Chk(RecloudCore.DropPending(dp, delegate (ulong o) { return o == 2; }, delegate (ulong o) { return false; }) == 2, "drop-pending: a handle without its world object waits");
+        Chk(RecloudCore.DropPending(dp, delegate (ulong o) { return true; }, delegate (ulong o) { return true; }) == 0, "drop-pending: live objects never wait");
+        Chk(RecloudCore.DropPending(dp, delegate (ulong o) { return false; }, delegate (ulong o) { return false; }) == 0, "drop-pending: drained = go");
+        Chk(RecloudCore.DropStuck(5000000, false) && !RecloudCore.DropStuck(4999999, false) && !RecloudCore.DropStuck(5000000, true), "drop-stuck: told once, after 5 s");
         Chk(!RecloudCore.PageInAfterFlush(true, long.MaxValue) && !RecloudCore.PageInAfterFlush(false, 0) && !RecloudCore.PageInAfterFlush(false, 999999) && RecloudCore.PageInAfterFlush(false, 1000000) && RecloudCore.PageInAfterFlush(false, long.MaxValue), "slice: a lot flushed now or < 1 s ago waits; never flushed or older pages in");
         Chk(RecloudCore.DropBornGoes(false, false, true, false), "drop-born: an owner-less effect made by the drop goes");
         Chk(!RecloudCore.DropBornGoes(true, false, true, false), "drop-born: a vector object is never swept here");
