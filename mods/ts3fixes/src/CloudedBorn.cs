@@ -170,6 +170,8 @@ namespace Ts3Fixes
         // docs/370 §217.6: 0 probe (1 = keep re-cloud live), 1 clear, 2 add a dropped id, 3 count, 4 kept count; -1 = off or older ts3native
         public static int RcKeep(int op, uint lo, uint hi, uint objLo, uint objHi) { return Fixes.CbLive() && CloudedNative.Version() >= 12 ? CloudedNative.RcKeep(op, lo, hi, objLo, objHi) : -1; }
         public static int Prefetch(uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 11 ? CloudedNative.Prefetch(lo, hi) : -1; }   // docs/395: -1 = off or older ts3native
+        public static int LodDist() { return Fixes.CbLive() && CloudedNative.Version() >= 16 ? CloudedNative.LodDist() : 0; }   // docs/1007: 0 = none, off or older ts3native
+        public static ulong TakeRequest() { return Fixes.CbLive() && CloudedNative.Version() >= 16 ? CloudedNative.TakeRequest() : 0; }   // docs/1008: 0 = none, off or older ts3native
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -2155,7 +2157,7 @@ namespace Ts3Fixes
         {
             sCbReq.Clear();
             if (sCbNoReq) return;
-            try { for (int i = 0; i < 64; i++) { ulong r = CloudedNative.TakeRequest(); if (r == 0) break; sCbReq[r] = true; } }
+            try { for (int i = 0; i < 64; i++) { ulong r = CloudedIc.TakeRequest(); if (r == 0) break; sCbReq[r] = true; } }
             catch (Exception) { sCbNoReq = true; }
         }
 
