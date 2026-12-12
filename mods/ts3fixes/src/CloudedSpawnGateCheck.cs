@@ -23,6 +23,11 @@ namespace Ts3Fixes
     //   verify-block  after page-in: the page-in line of the lot counted blocked >= 1
     //   hh            a spawner is moved onto the active household's lot for one attempt: the spawn is placed and stays (never blocked,
     //                 never cleared, the lot is not clouded and RecloudDecide refuses it); the test spawn is destroyed again
+    //   seed-keep     docs/370 §223: one AshPile on a vehicle-keep NPC home the §187 second pass listed and whose re-cloud has not begun
+    //                 (placed before the pass, the changed object count makes the pass skip the lot); "wait" until the pass has run
+    //   verify-keep   that lot's clear line took the AshPile (oneshot >= 1, native-drop = the sum) and no step left the world damaged
+    //   in-keep       pages that lot in when it is still out (a must-load may have done it already)
+    //   back-keep     the lot is loaded again, its page-in check is done, the AshPile is gone, still not damaged
     // Unknown-scope: no active household = every op FAILs, nothing is touched.
     public static partial class Fixes
     {
@@ -90,6 +95,44 @@ namespace Ts3Fixes
 
         static int SgSetCount(ObjectSpawner s) { IDictionary d = SgSet(s); return d == null ? 0 : d.Count; }
 
+        static ulong sSgKeepLot;
+        static GameObject sSgKeepAsh;
+
+        // null = the AshPile is on the lot and in its drop list, else why this lot is not used (nothing is left on it)
+        static string SgSeedKeep(ulong id, Household hh)
+        {
+            string kinds;
+            if (!sRcKeepWant.TryGetValue(id, out kinds) || kinds != "vehicle") return "not a vehicle keep lot";
+            Lot lot = LotManager.GetLot(id);
+            if (lot == null || !lot.IsResidentialLot || lot.Household == null) return "not an NPC home";
+            if (RkHouseholdLot(lot, hh) || RkExemptSimOn(lot)) return "household, selected or unknown scope";
+            if (CbIndex(id) >= 0 || RcIsOut(id)) return "clouded";
+            List<ulong> ids = new List<ulong>();
+            RcCensus(id, ids);
+            string pre = RcPreDecide(lot, ids);
+            if (pre != null) return pre;
+            GameObject a = GlobalFunctions.CreateObjectOutOfWorld("AshPile") as GameObject;
+            if (a == null) return "no AshPile";
+            string why;
+            try
+            {
+                if (GlobalFunctions.PlaceAtGoodLocation(a, new World.FindGoodLocationParams(lot.GetCenterPosition()), false)) a.AddToWorld();
+                if (!a.InWorld || SgLotAt(a.Position) != id) why = "AshPile not placed on the lot";
+                else
+                {
+                    Dictionary<ulong, bool> kept;
+                    ids.Clear();
+                    RcCensus(id, ids);
+                    why = RkPlan(lot, ids, out kept, out kinds);
+                    if (why == null && (!ids.Contains(a.ObjectId.Value) || kept.ContainsKey(a.ObjectId.Value))) why = "AshPile not in the drop list";
+                }
+            }
+            catch (Exception x) { why = "threw " + x.GetType().Name; }
+            if (why != null) { try { a.Destroy(); } catch (Exception) { } return why; }
+            sSgKeepLot = id; sSgKeepAsh = a;
+            return null;
+        }
+
         static string SgCheck(string op)
         {
             if (!SgOn()) return "FAIL gate off";
@@ -132,6 +175,39 @@ namespace Ts3Fixes
                         return "ok lot=0x" + id.ToString("X16") + " spawns=" + n + " oneshot=" + once + " spawner=" + s.GetType().Name;
                     }
                     return "FAIL no community lot with a spawner that RecloudDecide accepts" + sSgEnum;
+                }
+                case "seed-keep":
+                {
+                    if (sCb2Pending) return "wait: the second pass has not run";
+                    string last = "feed list empty";
+                    // from the end of the feed: the longest time before its re-cloud begins; the running lot is off the list already
+                    for (int i = sCb2Feed.Count - 1; i >= 0; i--)
+                    {
+                        ulong id = sCb2Feed[i];
+                        string why = SgSeedKeep(id, hh);
+                        if (why == null) return "ok lot=0x" + id.ToString("X16") + " oneshot=1 feed-left=" + sCb2Feed.Count + " ahead=" + i;
+                        if (why != "not a vehicle keep lot") last = "lot=0x" + id.ToString("X16") + " " + why;
+                    }
+                    return "FAIL no fed vehicle keep lot to seed (last: " + last + ")";
+                }
+                case "verify-keep":
+                {
+                    int[] k;
+                    if (sSgKeepLot == 0 || !sSgLast.TryGetValue(sSgKeepLot, out k)) return "FAIL no clear line for the keep seed lot damaged=" + (sRcDamaged ? 1 : 0);
+                    bool ok = k[1] >= 1 && k[2] == k[0] + k[1] && !sRcDamaged;
+                    return (ok ? "ok" : "FAIL") + " lot=0x" + sSgKeepLot.ToString("X16") + " cleared=" + k[0] + " oneshot=" + k[1] + " native-drop=" + k[2] + " damaged=" + (sRcDamaged ? 1 : 0);
+                }
+                case "in-keep":
+                {
+                    if (sSgKeepLot == 0) return "FAIL no keep seed lot";
+                    return RcIsOut(sSgKeepLot) ? "ok " + RcHarness("recloud-in:0x" + sSgKeepLot.ToString("X16")) : "ok already in";
+                }
+                case "back-keep":
+                {
+                    if (sSgKeepLot == 0 || sSgKeepAsh == null) return "FAIL no keep seed lot";
+                    if (RcIsOut(sSgKeepLot) || CbNotDone(sSgKeepLot)) return "wait: page-in not done";
+                    bool gone = sSgKeepAsh.HasBeenDestroyed;
+                    return (gone && !sRcDamaged ? "ok" : "FAIL") + " lot=0x" + sSgKeepLot.ToString("X16") + " litter-gone=" + (gone ? 1 : 0) + " damaged=" + (sRcDamaged ? 1 : 0);
                 }
                 case "verify-clear":
                 {

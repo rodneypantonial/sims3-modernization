@@ -32,8 +32,19 @@ const clr = mark.indexOf('SgClear(lot, markSp, "born");'), mk = mark.indexOf('Cb
 if (!(clr >= 0 && clr < mk)) fail('CbMark: SgClear must run right before the mark census');
 // re-cloud: clear only once the lot will page out, then the census again, all before the page set and OutBegin
 const rc = between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'static Dictionary<object, bool> RcDeadOutside()');
-const rclr = rc.indexOf('if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector);');
+const rclr = rc.search(/if \(why == null && SgClear\(lot, null, "recloud"\) > 0\)\s*\{\s*vector\.Clear\(\); before = RcCensus\(id, vector\);/);
 if (!(rclr > rc.indexOf('CloudedCore.RecloudDecide(rf)') && rclr < rc.indexOf('RcPageSet(sHsKeepPort.ContainsKey(id) ? rkDrop : vector, kept, out why)') && rclr < rc.indexOf('CloudedIc.OutBegin('))) fail('RcOut: SgClear after the decision, before the page set and OutBegin');
+// keep re-cloud: the drop list is read again from the fresh vector inside the SgClear block, and a lost kept object refuses before the page set
+const keepOrder = (s: string) => {
+  const at = s.indexOf('SgClear(lot, null, "recloud") > 0'), blk = at < 0 ? '' : s.slice(at, s.indexOf('List<RcKept> kept', at));
+  const trim = blk.indexOf('RkTrim(id, vector);'), drop = blk.indexOf('rkDrop = CloudedCore.RecloudKeepDrop(vector, rkKept);');
+  return trim > 0 && drop > trim && blk.indexOf('if (vector.Count - rkDrop.Count != rkKept.Count) why = ') > drop;
+};
+if (!keepOrder(rc)) fail('RcOut: rkDrop must be rebuilt after the SgClear census, with a refusal when a kept object is gone');
+for (const cut of ['rkDrop = CloudedCore.RecloudKeepDrop(vector, rkKept);', 'if (vector.Count - rkDrop.Count != rkKept.Count) why = ']) {
+  const i = rc.lastIndexOf(cut);   // the last one is the rebuild; the first build of rkDrop stays
+  if (i < 0 || keepOrder(rc.slice(0, i) + rc.slice(i + cut.length))) fail('mutant not caught: ' + cut);
+}
 // enumeration (1207b): SgClear and the repro helper share SgSpawners (class + interface + per-lot queries); the interface-only query found no spawner in the repro run
 const clearBody = between(gate, 'static int SgClear(', 'static ');
 if (!clearBody.includes('in SgSpawners()') || clearBody.includes('GetObjects<ICauseEffectSpawner>')) fail('SgClear must enumerate through SgSpawners(), not the interface query alone');
@@ -97,6 +108,16 @@ if (existsSync(q)) {
     [reHeld, 'cloudedborn: spawngate check held FAIL lot=0x6C11001C113080A0 clouded=1 paged-in=1 world-delta=0', false],
   ];
   for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`§116 regex ${re} on "${l}" should be ${want}`);
+  // docs/370 §223 seed-keep: every exemption and the drop-list check stand before the AshPile counts as seeded, and a refused lot loses it again
+  const seedOk = (t: string) => {
+    const f = between(t, 'static string SgSeedKeep(', 'static string SgCheck('), make = f.indexOf('CreateObjectOutOfWorld("AshPile")'), set = f.indexOf('sSgKeepLot = id');
+    const first = ['sRcKeepWant.TryGetValue(id', 'RkHouseholdLot(lot, hh) || RkExemptSimOn(lot)', 'RcPreDecide(lot, ids)'].every(x => f.indexOf(x) >= 0 && f.indexOf(x) < make);
+    const back = f.indexOf('if (why != null) { try { a.Destroy(); }');
+    return first && f.indexOf('RkPlan(lot, ids, out kept') > make && back > make && back < set && t.includes('if (sCb2Pending) return "wait') && t.includes('k[2] == k[0] + k[1] && !sRcDamaged');
+  };
+  if (!seedOk(chk)) fail('seed-keep: exemptions before the AshPile, drop-list check and clean-up after it, verify-keep reads sRcDamaged');
+  for (const cut of ['RkHouseholdLot(lot, hh) || RkExemptSimOn(lot)', 'if (why != null) { try { a.Destroy(); }', ' && !sRcDamaged', 'RkPlan(lot, ids, out kept']) if (seedOk(chk.replaceAll(cut, ''))) fail('seed-keep mutant not caught: ' + cut);
+  if (!gate.includes('sSgKeepLot = 0; sSgKeepAsh = null;')) fail('SgReset must drop the keep seed (no object of an old world is held)');
   const rp = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8'));
   const sv = (Array.isArray(rp) ? rp : rp.repros ?? []).find((r: { id?: string }) => r.id === 'clouded-spawngate-sv-b');
   const musts = JSON.stringify(sv ?? {});

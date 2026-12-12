@@ -195,6 +195,8 @@
  { "file": "CloudedSliced.cs", "text": "if (!SpiPlayerPaused()) return \"sliced-pagein: pausewant REFUSED not a player pause\";", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedSpawnGate.cs", "text": "if (refs != null) foreach (Sim s in refs) if (IsPlayerSim(s)) hh = true; // IsPlayerSim, not HouseholdExempt: a clear is a cut, HouseholdToo never lifts it (docs/271)", "cls": "exempt", "test": "cloudedspawngate Clearable" },
  { "file": "CloudedSpawnGateCheck.cs", "text": "if (lot == null || lot.IsWorldLot || !lot.IsCommunityLot || lot.Household != null || lot.LotId == sSgChkLot || CbIndex(lot.LotId) >= 0 || RcIsOut(lot.LotId)) continue;", "cls": "harness", "test": "pin (harness)" },
+ { "file": "CloudedSpawnGateCheck.cs", "text": "if (lot == null || !lot.IsResidentialLot || lot.Household == null) return \"not an NPC home\";", "cls": "harness", "test": "cloudedspawngate seed-keep" },
+ { "file": "CloudedSpawnGateCheck.cs", "text": "if (RkHouseholdLot(lot, hh) || RkExemptSimOn(lot)) return \"household, selected or unknown scope\";", "cls": "harness", "test": "cloudedspawngate seed-keep" },
  { "file": "CloudedSpawnGateCheck.cs", "text": "Household hh = Household.ActiveHousehold;", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedSpawnGateCheck.cs", "text": "if (lot == null || !lot.IsCommunityLot || lot.Household != null || CbIndex(id) >= 0 || RcIsOut(id)) continue;", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedSpawnGateCheck.cs", "text": "if (at == bl || sl == null || sl.Household != null || HpClouded(at)) continue; // another community lot's spawner only", "cls": "harness", "test": "pin (harness)" },

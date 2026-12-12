@@ -1270,7 +1270,16 @@ namespace Ts3Fixes
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
             // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
-            if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id, sHsKeepPort.ContainsKey(id) ? rkKept : null); fieldRefs = RcRefs(vector); }
+            if (why == null && SgClear(lot, null, "recloud") > 0)
+            {
+                vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id, sHsKeepPort.ContainsKey(id) ? rkKept : null); fieldRefs = RcRefs(vector);
+                // a keep op has its own drop list: read it again too, else the frozen-check counts an object SgClear destroyed as a game destroy
+                if (rkKept != null)
+                {
+                    rkDrop = CloudedCore.RecloudKeepDrop(vector, rkKept);
+                    if (vector.Count - rkDrop.Count != rkKept.Count) why = "kept object gone after the spawn gate (retry)";
+                }
+            }
             List<RcKept> kept = new List<RcKept>();
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");

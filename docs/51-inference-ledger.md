@@ -10130,3 +10130,9 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - a [verified, Capstone TS3W 1.67] `0xC70320` pushes every non-null create into a local vector and the tail 0xC71206..0xC71242 destroys exactly the entries whose `obj+0x28` bit 0x400000 is set at the walk (`DestroyById(obj+8, obj+0xC)` at 0xC7122A); the vector is a local copy, so a destroy does not skip an entry.
 - b [inferred] The France A170 door twin of 0x6C11002BB3E7A250 had its flag cleared (or its +8 id changed) between `ClFlagObj` and the walk by a door-specific step. Only immediate clears of the bit outside the tail: 0x8F07D7, 0xA8991C; neither is tied to doors. Confirm: a Verbose line of `obj+0x28` and +8 at the tail walk for the twin (ours at 0xC7122A sees only flagged entries, so it needs a hook on the else branch 0xC71231).
 - c [inferred] On a keep row a lot object with a live W original's product key, level and spot (0.05 m) that is no W row is that original's twin; two real objects of one model on one spot do not occur on a community lot (§819 c). The drop is fail-closed: unpaired, in-use or household-lot twins stay and the check reads differs.
+
+## 842. Keep-set re-cloud drop list (2026-12-12, docs/370 §223; fix built, not run)
+
+- [inferred] An AshPile placed before the second pass listed the lot changes its count, so `SecondRowGate` skips the lot as changed (code read, not run).
+- [inferred] The repro's `until` can be met by the old world after `load_save` without a reload.
+- [inferred] Plant-soil / ingredient class names in the triage negative cases are synthetic.
