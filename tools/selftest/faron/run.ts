@@ -76,13 +76,14 @@ if (pkg !== undefined) {
 // 1. defaults
 const sw0 = switches(offT);
 for (const k of set.on) want(offT[k] === false, `default: tuning ${k} is not False`);
-for (const n of ['farfirst', 'farsim', 'farsimt3', 'farsimt4', 'farsimoneinst', 'farhold', 'farsimring', 'farsimfloor', 'eventcrowd']) want(sw0.get(n) === false, `default: switch ${n} is not off`);
+for (const n of ['farfirst', 'farsim', 'farsimt3', 'farsimt4', 'farsimoneinst', 'farhold', 'farsimring', 'farsimnraas', 'farsimfloor', 'eventcrowd']) want(sw0.get(n) === false, `default: switch ${n} is not off`);
 want(problems(offT).length > 0, 'default package passes the -on check');
 // 2. the -on package
 for (const b of problems(onT)) fail.push(`-on package: ${b}`);
 // 3. farsimring
 const ring = (names: string[]) => switches(viaPackage(applyOn(xml0, names)));
 want(ring(['kFarFirst']).get('farsimring') === true, 'farsimring is off with kFarFirst alone');
+want(ring(['kFarFirst']).get('farsimnraas') === true && ring(['kFarSimNraas']).get('farsimnraas') === true && ring(['kFarSimNraas']).get('farsim') === false, 'farsimnraas: off with kFarFirst or kFarSimNraas alone, or kFarSimNraas turns farsim on');
 want(ring(['kFarSimRing']).get('farsimring') === true && ring(['kFarSimRing']).get('farsim') === false, 'kFarSimRing alone: farsimring off or farsim on');
 // 4. each tuning matters
 for (const k of set.on) want(problems(viaPackage(applyOn(xml0, set.on.filter((x) => x !== k)))).length > 0, `the check passes without ${k}`);

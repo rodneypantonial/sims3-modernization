@@ -8,16 +8,19 @@ Nothing was run in the game. Nothing is registered in builds.json. No counter sl
 1. `farsimring` (Task 1). It had no case in `Fixes.SwDefault` [code: Fixes.cs before this branch], so its default was always off
    and only the agent's switch table could turn it on. Now: tuning `kFarSimRing` (Instantiator.cs, default false; XML line in
    build-fixes.ts) and `case "farsimring": return Instantiator.kFarSimRing || ShortcutOn("farfirst");`, the same form as `farhold`.
-2. The set in one file: `tools/setup/far-on.json` (13 tunings for `--on`, 3 ini keys, 26 switches that must be on, 8 that must
+   `farsimnraas` (return-table finding F1, relayed by the coordinator) had the same gap and got the same fix: tuning
+   `kFarSimNraas` (default false), on with `farfirst`. Before, with NRaas StoryProgression loaded the far gate closed at
+   input 9 (FarTake.cs UhGate) in every package and every take became the stub.
+2. The set in one file: `tools/setup/far-on.json` (13 tunings for `--on`, 3 ini keys, 27 switches that must be on, 7 that must
    stay off). `build-fixes.ts --on` uses `applyOn` (moved to tuning-defaults.ts, same behaviour, self-test cases added).
 3. Selftest `tools/selftest/faron/run.ts` (no compiler, runs in selftest-all): writes the `-on` tuning XML into a package,
    reads it back the way the harness does, evaluates `Fixes.SwDefault` from the source with it. `--package <file>` does the
-   same for a built package. [built] `build/farsim1212d/ts3fixes-far-on.package`: 17 tunings True, 26 switches on, 8 off;
+   same for a built package. [built] `build/farsim1212d/ts3fixes-far-on.package`: 17 tunings True, 27 switches on, 7 off;
    the standard package of the same build fails the check, as it must.
 4. Read-back. `settings on:` (UserDiag.cs) lists tunings only. `farsim`, `farsimt3`, `farsimt4`, `farsimoneinst` have no
    tuning, and `farhold` / `farsimring` are on through `farfirst` without their own tuning being True. The harness op
    `cloudedborn farstate` (FarTake.cs UhState) now writes four more lines:
-   `clouded-desim: far switches core: farfirst=1 farsim=1 ... farsimring=1 farsimshadow=0 farsimnraas=0`, `... take: ...`,
+   `clouded-desim: far switches core: farfirst=1 farsim=1 ... farsimring=1 farsimshadow=0 farsimnraas=1`, `... take: ...`,
    `... live: ...`, and `... live-state: surface= driver= t4= ring= floor= crowd= hbsaillive=` (what really runs).
    `node tools/selftest/faron/run.ts --pins` prints `logRequire` + `regexCases` for a queue job of the `-on` package
    (52 regexes, each tested against a matching and a non-matching line in the selftest).
@@ -33,6 +36,7 @@ Read-back A = `^ts3fixes: settings on: (.*, )?<tuning>(, |$)`. Read-back B = `cl
 | farsim, farsimt3, farsimt4, farsimoneinst | none | farfirst | B core; before only the gate line's first missing input | read-back B added |
 | farhold | kFarHold (stays False) | farfirst | B core | read-back B added |
 | **farsimring** | **kFarSimRing (new, False)** | **farfirst (new)** | B core, `live-state ring=` | **yes: tuning, case, implication** |
+| **farsimnraas** | **kFarSimNraas (new, False)** | **farfirst (new)** | B core, gate line (`first missing farsimnraas`) | **yes: tuning, case, implication** |
 | farsimfloor | kFarSimFloor | - (needs the live driver; T3 picks need farsimring) | A, B live, `live-state floor=` | read-back B added |
 | eventcrowd | kEventCrowd | - (same) | A, B live, `live-state crowd=` | read-back B added |
 | farsimvisitt4 | kFarSimVisitT4 | - (needs farsimt4 + farhold) | A, B live | read-back B added |
@@ -44,7 +48,7 @@ Read-back A = `^ts3fixes: settings on: (.*, )?<tuning>(, |$)`. Read-back B = `cl
 | unloaddesimfar, unloaddesimfarsave, unloaddesimfarwake, cloudedsaveloadnpc, farcareer, farrhl1, cloudedrecloudauto | same names with k (all True) | - | A, B take / live, `far state` line | no gap |
 | (no switch) kCloudedHbSailLive | kCloudedHbSailLive | needs kCloudedHbSail (True) and ini `[Clouded] KeepObjects=1` + `RecloudKeep=1` [code: clouded.cpp:3490-3495, CloudedHbSailLive.cs:20] | A, `live-state hbsaillive=` | not a package gap; ini keys are in far-on.json, effective value added to the read-back |
 | `[Far] Surface=1` | ini only | - | gate line (`first missing [Far] Surface`), `live-state surface=` | not a package gap |
-| stay off: farsimshadow, farsimnraas, unloaddesimfarblock, farsimoccult, directsimsave, directsimitems, clouddesimkeep, cloudedrecloudhomes | - | - | B with `=0` | checked off in the `-on` package |
+| stay off: farsimshadow, unloaddesimfarblock, farsimoccult, directsimsave, directsimitems, clouddesimkeep, cloudedrecloudhomes | - | - | B with `=0` | checked off in the `-on` package |
 
 All 34 names are in the agent's `patches` list (PatchHandlers.cs) [code, checked by the selftest].
 
@@ -52,8 +56,8 @@ All 34 names are in the agent's `patches` list (PatchHandlers.cs) [code, checked
 - [code] "eventcrowd and farsimfloor do nothing without farsimring" is too strong: both still pick T4 records, and the crowd
   also removed and homeless Sims; only the loop over parked T3 Sims is inside `if (FrOn())` (Liveness.cs, EventCrowd.cs).
   The fix is still right: without the ring the T3 Sims are never picked and the per-frame go-live budget is not applied.
-- [code] `farsimnraas` has no tuning and no case. With NRaas StoryProgression loaded the far gate closes at input 9
-  (FarTake.cs UhGate) and every take becomes the stub. The gate line names it. Not on the `-on` list; decision below.
+- [code] With `farsimnraas` on, household add / remove, job join / leave and age-up wake a far Sim before EA's code runs
+  (FarSimNraas.cs FsnTouch), also without NRaas: the safe direction, but never run in a game (docs/51 I-847-4).
 - [code] Other far switches with no case, off in every package, none on the `-on` list: farsimshadow, farsimplace,
   farsimvisit, farsimvisitlive, farsimprebuild, farsimloadbatch, farsimvenue, farsimwork, farsimdrift, farsimtrace,
   farsimrecord, farsimreplay.
@@ -62,9 +66,14 @@ All 34 names are in the agent's `patches` list (PatchHandlers.cs) [code, checked
 
 ## Build and selftests (this branch)
 - ts3fixes compiles against `game-copy/assemblies-ea169` (exit 0, `build/farsim1212d`, log `probe-out/farsim-fixes.log`).
-  Not registered: standard sha256 eb16c0ee7fe8..., far-on 86ccbe756fe4... (work copies, the version line is still 348).
-- Passed once each: farsimring, farsimsearch, farsimbuffs, eventcrowd, liveness, tpgate, householdexempt, unloaddesim, faron,
-  `tuning-defaults.ts --self-test`, `compat-scan.ts --self-check`. No mutant run. selftest-all: see the last commit text.
+  Not registered: standard sha256 854b9d4a9f4d..., far-on af4f704de253... (work copies, the version line is still 348).
+- Passed once each: farsimnraas, farsimring, farsimsearch, farsimbuffs, eventcrowd, liveness, tpgate, householdexempt, unloaddesim, faron,
+  `tuning-defaults.ts --self-test`, `compat-scan.ts --self-check`. No mutant run.
+- `selftest-all.ts --changed --base a51a05941 --no-compile` (before the farsimnraas commit): 50 PASS, 4 FAIL, none in a file
+  this branch touches [inferred to be failures of the base, not rerun there]: `builds.ts` (3 builds without lineage),
+  `hook-sites.ts --check`, `cloudedsliced` (CbPageIn SpiCancel pin), `swap-stack-audit.ts` (FarBuffCore.cs:22).
+  `cloudinggates` also fails on a venue mutation anchor ("VEN ep after"). The native compile gate and the full run were skipped
+  (a game job was running).
 - ts3agent and ts3native were not built (no change there).
 
 ## Left / next
@@ -75,6 +84,7 @@ All 34 names are in the agent's `patches` list (PatchHandlers.cs) [code, checked
 3. First far-on game job reads docs/51 §847 (ring counters 5303, 5304, 5309 = 0).
 
 ## Decisions for Rodney
-- `farsimnraas`: give it a tuning and put it in the `-on` set (players with NRaas StoryProgression then get far Sims), or
-  keep it off (they get the stub only). The shims are "can ship off" in docs/handoff/far-sim-on-1212d.md.
+- `farsimnraas` is now on with `farfirst` (coordinator's instruction, finding F1). docs/handoff/far-sim-on-1212d.md listed the
+  NRaas shims as "can ship off": say so if it should stay off, then `kFarSimNraas=False` cannot do it (the implication wins);
+  the implication would have to go.
 - `kFarFirst` still waits for the RX-9 sign-off; this branch only makes the set switchable.

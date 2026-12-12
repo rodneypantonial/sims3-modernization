@@ -3,9 +3,9 @@
   "on": ["kFarFirst", "kFarSimFloor", "kFarSimVisitT4", "kNpcPartyHostWake", "kClubKeep", "kEventCrowd", "kFarSimBuffs", "kFarSimSearch", "kFarRebuildUnseen",
     "kCloudedDesimReturn", "kCloudedDesimWake", "kCloudedDesimTied", "kCloudedHbSailLive"],
   "ini": { "Far.Surface": 1, "Clouded.KeepObjects": 1, "Clouded.RecloudKeep": 1 },
-  "switchesOn": ["farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring",
+  "switchesOn": ["farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring", "farsimnraas",
     "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "cloudedsaveloadnpc", "farcareer", "farrhl1", "farsimbuffs", "farsimsearch",
     "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "farrebuildunseen", "cloudedrecloudauto"],
-  "switchesOff": ["farsimshadow", "farsimnraas", "unloaddesimfarblock", "farsimoccult", "directsimsave", "directsimitems", "clouddesimkeep", "cloudedrecloudhomes"],
+  "switchesOff": ["farsimshadow", "unloaddesimfarblock", "farsimoccult", "directsimsave", "directsimitems", "clouddesimkeep", "cloudedrecloudhomes"],
   "tunablesOn": ["kCloudedHbSailLive", "kCloudedHbSail", "kCloudedBorn", "kCloudedDesimStub"]
 }
