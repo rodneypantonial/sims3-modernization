@@ -95,7 +95,7 @@ stays outside git (it quotes EA names).
 
 - Offline: `node tools/selftest/reachassist/run.ts` (102 checks, 16 new: Sight rule, fire doorway places, a locked
   burning room, come-and-see policy, Sim and crib targets kept); `node tools/selftest/fireclip/run.ts` (30).
-- In game: repro `reachprop-fire` (repros.json): the smallest bedroom fully on fire (doorway tiles and the tile beyond the
+- In game (repro removed at the v0.3.5 release merge with the fire hunks, see docs/629 §5): repro `reachprop-fire` (repros.json): the smallest bedroom fully on fire (doorway tiles and the tile beyond the
   door too), fire department called, arms off, on, on, off. Case check (in the repro note): every EA fallback (two
   extinguish plans, RemoveFire's tile loop, ReactToFire's two plans, RouteCloseToFire) stays in the tile's room; s2702
   showed fireclip giving up there ("no place in reach", 2 of 3 cases). Run s2420: see the PR for the verdict.
