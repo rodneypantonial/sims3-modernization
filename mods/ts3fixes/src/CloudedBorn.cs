@@ -407,6 +407,7 @@ namespace Ts3Fixes
             // §53 S3: every save path (menu, sync callers, autosave mods, travel) passes one of EA's two static save calls
             sCbSaveHooked = Patch(typeof(LoadSaveManager), "SaveGame", new Type[] { typeof(LoadSaveFileInfo), typeof(bool) }, typeof(CbSaveHook), "SaveGameHook", "SaveGameOrig");
             sCbSaveHooked &= Patch(typeof(LoadSaveManager), "SaveTravel", Type.EmptyTypes, typeof(CbSaveHook), "SaveTravelHook", "SaveTravelOrig");
+            ThInstall();   // CloudedTravelHold.cs
         }
 
         // native first: CloudedNative is registered only when [Clouded] Born=1 went live; every CloudedIc wrapper asks this first.

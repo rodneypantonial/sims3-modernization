@@ -1,4 +1,6 @@
 [
+ {"file": "CloudedTravelHold.cs", "text": "ok = ok && Patch(typeof(TravelUtil), \"FinalBoardingCall\", new Type[] { typeof(Household), typeof(List<Sim>), typeof(WorldName), typeof(bool) }, typeof(ThHooks), \"BoardHook\", \"BoardOrig\");", "cls": "vanilla", "test": "travelhold shape (the household is only passed on to EA)"},
+ {"file": "CloudedTravelHold.cs", "text": "if (move || !ThOn()) return BoardOrig(household, sims, world, move); // the town move was saved and judged before", "cls": "vanilla", "test": "travelhold shape (the household is only passed on to EA)"},
  {"file": "BoatTrip.cs", "text": "if (lot != null && !lot.IsWorldLot && (lot.IsHouseboatLot() || sBtDeadLots.ContainsKey(lot.LotId) || lot.Household == Sims3.Gameplay.CAS.Household.ActiveHousehold)) continue;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)"},
  {"file": "BoatTrip.cs", "text": "static bool BtTownie(Sim s) { return BoatTripCore.Townie(IsPlayerSim(s), s.Household != null); }", "cls": "exempt", "test": "farsimshells core + shape"},
  { "file": "CarTrip.cs", "text": "if (IsPlayerSim(sim)) { sCtHhLegs++; return null; }", "cls": "exempt", "test": "householdexempt PlayerSim / PlayerDesc + pin" },
