@@ -1,6 +1,6 @@
 {
  "gateBranch": "merge/integration-1212d",
- "note": "DRAFT, NOT ARMED, placeholder pins: integration-1212d is not built yet; repin.ts sets the pins and the version regex. Far opportunity search (farsimsearch, docs/handoff/far-search-1212.md), correctness only. A FAIL with \"hollow\" = no far Sim to search for: no answer about the fix.",
+ "note": "NOT RUN, NOT ARMED, set integration-1212d. Far opportunity search (farsimsearch, docs/handoff/far-search-1212.md), correctness only. A FAIL with \"hollow\" = no far Sim to search for: no answer about the fix.",
  "rewind": "off",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.integration-1212d",

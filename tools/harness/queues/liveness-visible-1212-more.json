@@ -1,10 +1,10 @@
 {
-  "note": "NOT DRY-RUN, placeholder pins. Arm ONLY after a FAIL or CHECK of liveness-visible-1212.json, and only the jobs needed (--only). CHECK: the second pair of that world (van-2, main-2), once; its logs go behind the first ones in liveness-ratio.ts. FAIL: fo, hk, sw of that world show which part empties it (its log alone after --main, against the same vanilla log). [estimate] 25 min per job.",
+  "note": "NOT RUN. van-2 and main-2 are pinned to integration-1212d; the variants of fo, hk and sw are not built (PLACEHOLDER). Arm ONLY after a FAIL or CHECK of liveness-visible-1212.json, and only the jobs needed (--only). CHECK: the second pair of that world (van-2, main-2), once; its logs go behind the first ones in liveness-ratio.ts. FAIL: fo, hk, sw of that world show which part empties it (its log alone after --main, against the same vanilla log). [estimate] 25 min per job.",
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": false,
   "gateBranch": "feature/liveness-ratio-1212",
-  "agentPackage": "game-copy/ts3agent.package.PLACEHOLDER-1212d",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -169,9 +169,9 @@
     {
       "id": "lvv-bp-main-2",
       "note": "main: clouding on with clouded homes, far-Sim on with G1-G3",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-main",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d-main",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -219,8 +219,8 @@
     {
       "id": "lvv-bp-fo",
       "note": "as main, far-Sim off: what far-Sim brings",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
       "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-faroff",
       "releaseDefaults": true,
       "save": "menu",
@@ -269,8 +269,8 @@
     {
       "id": "lvv-bp-hk",
       "note": "as main, homes kept (kCloudedHomesKeepOccupied on): the fallback",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
       "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-homeskept",
       "releaseDefaults": true,
       "save": "menu",
@@ -319,8 +319,8 @@
     {
       "id": "lvv-bp-sw",
       "note": "clouding and far-Sim off, our other switches on",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
       "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-others",
       "releaseDefaults": true,
       "save": "menu",
@@ -380,9 +380,9 @@
     {
       "id": "lvv-sv-main-2",
       "note": "main: clouding on with clouded homes, far-Sim on with G1-G3",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-main",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d-main",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -430,8 +430,8 @@
     {
       "id": "lvv-sv-fo",
       "note": "as main, far-Sim off: what far-Sim brings",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
       "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-faroff",
       "releaseDefaults": true,
       "save": "menu",
@@ -480,8 +480,8 @@
     {
       "id": "lvv-sv-hk",
       "note": "as main, homes kept (kCloudedHomesKeepOccupied on): the fallback",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
       "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-homeskept",
       "releaseDefaults": true,
       "save": "menu",
@@ -530,8 +530,8 @@
     {
       "id": "lvv-sv-sw",
       "note": "clouding and far-Sim off, our other switches on",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
       "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-others",
       "releaseDefaults": true,
       "save": "menu",

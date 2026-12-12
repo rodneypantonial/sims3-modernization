@@ -1,8 +1,8 @@
 {
-  "note": "DRAFT, NOT ARMED, pins are placeholders for 1212d, not dry-run. Far smoke: docs/handoff/far-smoke-1212.md",
+  "note": "DRAFT, NOT ARMED, pins = set integration-1212d (the newer steps S1-S7 are on bugfix/far-testfix-1212). Far smoke: docs/handoff/far-smoke-1212.md",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.PIN-TBD",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "independentJobs": true,
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
@@ -760,9 +760,9 @@
         "ts3fixes: clouded-desim: far state on=False gate=far driver save-keep=True farfirst=True wake-cld=True/0 at-home=True/0 npc-homes=True listed=0 load-held=0"
       ]
     },
-    "^ts3native 0[.]36[.]341-PIN-TBD ": {
+    "^ts3native 0[.]36[.]351-int1212d ": {
       "match": [
-        "ts3native 0.36.341-PIN-TBD (built Dec 11 2026)"
+        "ts3native 0.36.351-int1212d (built Dec 11 2026)"
       ],
       "noMatch": [
         "ts3native 0.36.341-cc1208y (built Dec 11 2026)"
@@ -791,9 +791,9 @@
     {
       "id": "bp-far-smoke-cloud",
       "note": "NEEDS RX-9 SIGN-OFF (farfirst arm). Clouding + far-Sim: far share, one unseen go-live, save and reload. [est 25 min]",
-      "asi": "game-copy/ts3native.asi.PIN-TBD",
-      "iniBase": "game-copy/ts3native.ini.PIN-TBD",
-      "fixesPackage": "game-copy/ts3fixes.package.PIN-TBD",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -817,9 +817,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.PIN-TBD",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
       "logRequire": {
-        "^ts3native 0[.]36[.]341-PIN-TBD ": 1,
+        "^ts3native 0[.]36[.]351-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -915,9 +915,9 @@
     {
       "id": "bp-far-smoke-only",
       "note": "Far-Sim without clouding, Baseline-BP: natural far share after 180 s at ultra, one unseen go-live, save and reload. [est 20 min]",
-      "asi": "game-copy/ts3native.asi.PIN-TBD",
-      "iniBase": "game-copy/ts3native.ini.PIN-TBD",
-      "fixesPackage": "game-copy/ts3fixes.package.PIN-TBD",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-BP",
@@ -935,9 +935,9 @@
       "run": {
         "repro": "far-smoke-only-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.PIN-TBD",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
       "logRequire": {
-        "^ts3native 0[.]36[.]341-PIN-TBD ": 1,
+        "^ts3native 0[.]36[.]351-int1212d ": 1,
         "far surface v2 on": 1,
         "^ts3fixes: farsimt4: golive sim=.+ kind=0 onscreen=False cam=([5-9][0-9]{2}|[0-9]{4,})m household=([5-9][0-9]{2}|[0-9]{4,})m rfar=450m$": 1
       },

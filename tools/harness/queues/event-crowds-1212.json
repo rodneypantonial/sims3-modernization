@@ -1,10 +1,10 @@
 {
-  "note": "Does a fall festival fill up with clouding and far-Sim on as it does without our mod? NOT RUN, placeholder pins (1212d). docs/handoff/festival-repro-1212.md. [estimate] smoke 8 min, then 20 min per arm. ORDER: 1) --only ev-smoke; 2) put open= of its festival: line into tools/harness/repros.json, repro event-festival-fall-sv, live_tour place festival, \"from\" (the only place); 3) --only ev-van,ev-on. A job PASS only says that it measured. VERDICT: node tools/harness/liveness-ratio.ts --main probe-out/queue/event-crowds-1212-*-ev-on.log --vanilla probe-out/queue/event-crowds-1212-*-ev-van.log --repro event-festival-fall-sv. HOLLOW: no festival up, or opening hour not sampled in both arms.",
+  "note": "Does a fall festival fill up with clouding and far-Sim on as it does without our mod? NOT RUN, set integration-1212d. docs/handoff/festival-repro-1212.md. [estimate] smoke 8 min, then 20 min per arm. ORDER: 1) --only ev-smoke; 2) put open= of its festival: line into tools/harness/repros.json, repro event-festival-fall-sv, live_tour place festival, \"from\" (the only place); 3) --only ev-van,ev-on. A job PASS only says that it measured. VERDICT: node tools/harness/liveness-ratio.ts --main probe-out/queue/event-crowds-1212-*-ev-on.log --vanilla probe-out/queue/event-crowds-1212-*-ev-van.log --repro event-festival-fall-sv. HOLLOW: no festival up, or opening hour not sampled in both arms.",
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": true,
   "gateBranch": "feature/festival-repro-1212",
-  "agentPackage": "game-copy/ts3agent.package.PLACEHOLDER-1212d",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -177,9 +177,9 @@
     {
       "id": "ev-on",
       "note": "[est 20 min] ours: clouding on with clouded homes, far-Sim on with G1-G3; add npcpartyhost and eventcrowd to the build when they are in",
-      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
-      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-main",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d-main",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

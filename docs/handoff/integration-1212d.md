@@ -1,4 +1,48 @@
-# Handoff: merge/integration-1212d (2026-12-13 night, seventh agent: seven more branches in, compiled)
+# Handoff: merge/integration-1212d (2026-12-13, eighth agent: save guard merged, compiled, queues pinned; packages NOT built)
+
+## Done
+- Merged: bugfix/save-paged-empty-1212 27357911d (conflicts PLAN.md, reach-check.ts LOCAL_OPS, cloudedcensus mutants: both sides kept) and
+  bugfix/save-paged-empty-fix2-1212 c1ce11311 (conflict PLAN.md only).
+- Version line `0.36.351-int1212d` (350 = save guard test build, 349 never built). The line in `ts3native.cpp` is the only reservation.
+- native (selftest ok), ts3fixes and ts3agent compile, logs `probe-out/i1212d/native5.log`, `fixes5.log`, `agent5.log`.
+- Selftests passed on this code (`probe-out/i1212d/s5-*.log`): saveguard, savebarrier, savecomplete, householdexempt, cloudedcensus, rhcloud,
+  cloudedsliced, cloudinggates, frozenpageout, unloaddesim. `recloud` was still running at the handoff: read `s5-recloud.log`.
+- Queue pins and version read-backs set to `integration-1212d` / 351. **Not dry-run, the set does not exist yet**: desim-return-1212, far-search-1212,
+  integration-1212d-recloud-auto (generator changed alike, its self-check passes), event-crowds-1212, liveness-visible-1212, -smoke, -more (van-2 and main-2
+  only), docs/handoff/far-smoke-1212.queue-draft.json, clouded-movieset-slot-1212-rerun2-1213, clouded-rabbithole-1211-rerun2-1213,
+  clouded-far-gate-1208z-rerun3-1213, and the new keepset-recloud-drop-1212-rerun1-1213 (repro fix e6aaef27d; its control arm keeps the old control set).
+- `[Far] Surface=1` added to the three recloud-auto jobs: their packages have `kFarFirst` on, and without it every far take is refused. The shipped ini keeps 0.
+
+## Next, in this order
+1. Packages, one at a time, from the worktree root:
+   `TS3_BUILD_DIR=<worktree>/build/int1212d node tools/setup/build-fixes.ts --tag integration-1212d` (standard), then per variant
+   `TS3_BUILD_DIR=<worktree>/build/int1212d-v node tools/setup/build-fixes.ts --tag integration-1212d-<v> --name <v> --on "<list>"`.
+   B = `kCloudedHbSailLive=True,kCloudedDesimReturn=True,kCloudedDesimWake=True,kCloudedDesimTied=True,kFarRebuildUnseen=True,kFarSimSearch=True,kFarSimBuffs=True,kEventCrowd=True,kNpcPartyHostWake=True,kFarFirst=True,kFarSimFloor=True,kFarSimVisitT4=True,kClubKeep=True`
+
+   | Package | List | kCloudedSaveRefuseShort |
+   |---|---|---|
+   | standard | none | False (release-like) |
+   | -main | B + `kCloudedRecloudHomes=True` | False (release-like: the liveness runs judge what a player sees) |
+   | -on | B + `kCloudedSaveRefuseShort=True` | True |
+   | -noauto | as -on + `kCloudedRecloudAuto=False,kCloudedRecloudHomes=False` | True |
+   | -homes | as -on + `kCloudedRecloudHomes=True` | True |
+   | -homeskeep | as -on + `kCloudedHomesKeepOccupied=True` | True |
+
+   Read the tunables back from each package; kCloudedSaveComplete must be True in all six.
+2. Copy asi, ini (`build/int1212d/native`), ts3fixes and ts3agent to `game-copy/*.integration-1212d[-v]`, add them in builds.json (ini and agent rows by hand),
+   `node tools/builds.ts register integration-1212d --lineage integration --no-repin` (without `--no-repin` it rewrites live queues), `check` each.
+3. `node tools/harness/queue.ts <file> --dry-run` for the queues above. Then full selftest and gate, after the far-Sim parts.
+
+## Open
+- `kFarFirst` is in the test packages although the RX-9 sign-off is missing; it is a test build, not a release decision.
+- `farsimring` has no tunable (Lenovo lane). Correction to the list below [read in code]: eventcrowd and farsimfloor are not dead without it. They still
+  bring bodiless far Sims (eventcrowd also removed and homeless ones); only the parked far Sims are missing (`EventCrowd.cs:226`, `Liveness.cs:264`).
+  `kClubKeep` does nothing without PJSims Social Clubs.
+- The far smoke steps S1-S7 are only on dev `bugfix/far-testfix-1212` (9deb73bb1), not merged; that merge conflicts in PLAN.md and repros.json (row far-smoke-cloud-bp).
+- Placeholders left: liveness-visible-1212-more fo / hk / sw (variants -faroff, -homeskept, -others, needed only after a FAIL) and liveness-release-gate-1212 (superseded, do not arm).
+- `node tools/builds.ts --self-check` and the native and queue.ts mutant records were not run here.
+
+# Earlier handoff (seventh agent)
 
 **Code tip: 17b2847a5** (pushed to dev; the only commit after it is this handoff). Nothing is packaged for a set, registered or gated.
 The version line is still 348; 0.36.349-int1212d is free, 0.36.350 is taken (save-paged-empty-1212).

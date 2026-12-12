@@ -1,9 +1,9 @@
 {
-  "note": "Rerun 3 of clouded-far-gate-1208z, open-tpgate only, NOT ARMED. Rerun 2 failed on the read-back step: the far-take / far-declined counters are world-wide and a town NPC (Hannah Smyth, timedBuff) was declined on her own trip before it. The repro now checks the test Sim (far held, her own far-arrive). ts3fixes = integration-1212d + the MovieSetPiece slot fix (docs/370 220.5b: the two census=differs lines of rerun 2); asi, ini and ts3agent = the save-paged-empty-1212 set.",
-  "gateBranch": "bugfix/fargate-baseline-1213",
+  "note": "Rerun 3 of clouded-far-gate-1208z, open-tpgate only, NOT ARMED. Rerun 2 failed on the read-back step: the far-take / far-declined counters are world-wide and a town NPC (Hannah Smyth, timedBuff) was declined on her own trip before it. The repro now checks the test Sim (far held, her own far-arrive). All pins = set integration-1212d, which has the MovieSetPiece slot fix (docs/370 220.5b: the two census=differs lines of rerun 2) and the save guard.",
+  "gateBranch": "merge/integration-1212d",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.save-paged-empty-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": {
       "match": [
@@ -759,9 +759,9 @@
         "ts3fixes: clouded-desim: far gate closed (first missing farhold)"
       ]
     },
-    "^ts3native 0[.]36[.]350-savepaged1212 ": {
+    "^ts3native 0[.]36[.]351-int1212d ": {
       "match": [
-        "ts3native 0.36.350-savepaged1212 2026-12-11 10:00:00"
+        "ts3native 0.36.351-int1212d 2026-12-11 10:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.340-cc1208x3 2026-12-10 22:45:42"
@@ -772,10 +772,10 @@
     {
       "id": "bp-fargate-open-tpgate",
       "note": "docs/410 S1 gate truth, far-first arm on (farsimoneinst + farsimnraas set by the repro): gate open, trip-start far take [clouded-cost-1208y]",
-      "asi": "game-copy/ts3native.asi.save-paged-empty-1212",
-      "iniBase": "game-copy/ts3native.ini.save-paged-empty-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.movieset-slot-relink-1213",
-      "agentPackage": "game-copy/ts3agent.package.save-paged-empty-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -800,7 +800,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]350-savepaged1212 ": 1,
+        "^ts3native 0[.]36[.]351-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

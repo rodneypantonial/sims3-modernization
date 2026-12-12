@@ -1,9 +1,9 @@
 {
-  "note": "MovieSetPiece slot fix (docs/370 220.5b) in the far-gate job that showed it twice. ts3fixes = integration-1212d + the fix; asi, ini and ts3agent = the save-paged-empty-1212 set (same 1212d base; its save guard is in its own ts3fixes and is not in this run). The slot must be filled again (movieset-reslot .. ok=True), the piece paired and the lot equal.",
-  "gateBranch": "bugfix/movieset-slot-relink-1213",
+  "note": "MovieSetPiece slot fix (docs/370 220.5b) in the far-gate job that showed it twice. All pins = set integration-1212d, which has the fix and the save guard. The slot must be filled again (movieset-reslot .. ok=True), the piece paired and the lot equal.",
+  "gateBranch": "merge/integration-1212d",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.save-paged-empty-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": {
       "match": [
@@ -798,9 +798,9 @@
         "ts3fixes: settings on: kCloudedBornUrns"
       ]
     },
-    "^ts3native 0[.]36[.]350-savepaged1212 ": {
+    "^ts3native 0[.]36[.]351-int1212d ": {
       "match": [
-        "ts3native 0.36.350-savepaged1212 2026-12-11 10:00:00"
+        "ts3native 0.36.351-int1212d 2026-12-11 10:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.340-cc1208x3 2026-12-10 22:45:42"
@@ -912,10 +912,10 @@
     {
       "id": "bp-fargate-closed",
       "note": "MovieSetPiece slot fix (docs/370 220.",
-      "asi": "game-copy/ts3native.asi.save-paged-empty-1212",
-      "iniBase": "game-copy/ts3native.ini.save-paged-empty-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.movieset-slot-relink-1213",
-      "agentPackage": "game-copy/ts3agent.package.save-paged-empty-1212",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -939,7 +939,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]350-savepaged1212 ": 1,
+        "^ts3native 0[.]36[.]351-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

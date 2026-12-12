@@ -72,12 +72,12 @@ else if (old) throw new Error('repros exist already: restore repros.json first')
 const tail = rpText.lastIndexOf(EOL + ']');
 if (!SELF) writeFileSync(rpPath, rpText.slice(0, tail) + ',' + EOL + repros.map(o => JSON.stringify(o, null, 2).split('\n').map(l => '  ' + l).join(EOL)).join(',' + EOL) + rpText.slice(tail));
 
-const S = k => `^ts3fixes: settings on: (.*, )?${k}(, |$)`, NAT = '^ts3native 0[.]36[.]349-int1212d ', A = '^ts3fixes: recloud-auto: ', L = '0x[0-9A-F]{16}';
+const S = k => `^ts3fixes: settings on: (.*, )?${k}(, |$)`, NAT = '^ts3native 0[.]36[.]351-int1212d ', A = '^ts3fixes: recloud-auto: ', L = '0x[0-9A-F]{16}';
 const START = `${A}start lot=${L} `, outOf = l => `${A}lot=${l ? hex(l) : L} out `, CENSUS = `^ts3fixes: recloud in lot=${L} census=differs`, EQ = l => `^ts3fixes: ${INEQ(l)}`;
 const NIN = `${A}in lot=${L} .*n-in=(9|[1-9][0-9]+) `, HOUR = `${A}lot=${L} out .*hour=([4-9]|[1-9][0-9]+) `, HHREF = `^ts3fixes: recloud refused lot=${L}: (active lot|household|unknown fact)`;
 const outL = (l, n, h) => `ts3fixes: recloud-auto: lot=${hex(l)} out home=0 n=${n} hour=${h} answer=recloud: recloud out lot=${hex(l)} objects=8`;
 const inL = n => `ts3fixes: recloud-auto: in lot=${hex(LIB)} home=0 n-out=${n} n-in=${n} out-s=300 why=near a household Sim`;
-const qc = { [NAT]: { match: ['ts3native 0.36.349-int1212d 2026-12-12 21:00:00'], noMatch: ['ts3native 0.36.348-int1212c 2026-12-12 21:00:00'] },
+const qc = { [NAT]: { match: ['ts3native 0.36.351-int1212d 2026-12-12 21:00:00'], noMatch: ['ts3native 0.36.348-int1212c 2026-12-12 21:00:00'] },
   ...Object.fromEntries(['kCloudedRecloud', 'kCloudedRecloudAuto', 'kCloudedRecloudHomes'].map(k => [S(k), { match: [`ts3fixes: settings on: kCloudedBorn, ${k}, kCloudedVacant`], noMatch: [`ts3fixes: settings on: kCloudedBorn, ${k}X`] }])),
   [START]: { match: ['ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=493 idle-s=130 tight=0 out-m=370 cam-m=390'], noMatch: [outL(BEACH, 1, 1)] },
   ...Object.fromEntries([LIB, PARK, BEACH, JHOME].map(l => [outOf(l), { match: [outL(l, 1, 1)], noMatch: [outL(l === LIB ? PARK : LIB, 1, 1), `ts3fixes: recloud-auto: lot=${hex(l)} retry answer=x`] }])),
@@ -91,14 +91,14 @@ const qc = { [NAT]: { match: ['ts3native 0.36.349-int1212d 2026-12-12 21:00:00']
 const forbid = Object.fromEntries([CENSUS, NIN, HOUR, HHREF, 'clouded: native fault', 'cloudedborn: .* threw', 'recloud-auto: round threw', 'clouded-desim: household-touched'].map(k => [k, 0]));
 const G = 'game-copy/ts3', SET = 'integration-1212d', base = { [NAT]: 1, [S('kCloudedRecloud')]: 1 };
 const job = (id, repro, pkg, on, req, no, timeoutMin, note) => ({ id, note, asi: `${G}native.asi.${SET}`, iniBase: `${G}native.ini.${SET}`, fixesPackage: `${G}fixes.package.${SET}-${pkg}`,
-  pinReason: `PLACEHOLDER pins: set ${SET} (variant -${pkg}) is not registered yet`, releaseDefaults: true, noiseCheck: false, rewind: false, save: 'menu', gameArgs: ['-disablestoryprogression'], scriptErrorsMax: 0, timeoutMin, ...(on ? { recloudAuto: true } : {}),
-  ini: { 'Clouded.Born': 1, 'Startup.DxDiagCache': 1, 'Clouded.Verbose': 0, 'UserDiag.LinesPerPrefix': 8000 }, run: { repro }, clearUserDirs: ['ts3native/lw/clouded/skip'], logRequire: { ...base, ...req }, logForbid: { ...forbid, ...no } });
+  releaseDefaults: true, noiseCheck: false, rewind: false, save: 'menu', gameArgs: ['-disablestoryprogression'], scriptErrorsMax: 0, timeoutMin, ...(on ? { recloudAuto: true } : {}),
+  ini: { 'Clouded.Born': 1, 'Startup.DxDiagCache': 1, 'Clouded.Verbose': 0, 'UserDiag.LinesPerPrefix': 8000, 'Far.Surface': 1 }, run: { repro }, clearUserDirs: ['ts3native/lw/clouded/skip'], logRequire: { ...base, ...req }, logForbid: { ...forbid, ...no } });
 const ON = { [S('kCloudedRecloudAuto')]: 1, [START]: 1 };
 const jobs = [
   job('sv-rcauto-visits', 'recloud-auto-visits-sv', 'on', true, { ...ON, [outOf(LIB)]: 1, [outOf(PARK)]: 1, [outOf(BEACH)]: 1, [EQ(LIB)]: 1 }, { [S('kCloudedRecloudHomes')]: 0 }, 75, 'CORRECTNESS (~45 min, not measured), default distance 370 m. Safety, not memory gain: visited lots go out and come back equal. n-in over 8 is a provisional limit: set it after the first run (the cap of 3 outs an hour is checked by hour=). Memory and max-tick-ms are information.'),
   job('sv-rcauto-visits-ctl', 'recloud-auto-visits-sv-ctl', 'noauto', false, {}, { [S('kCloudedRecloudAuto')]: 0, [S('kCloudedRecloudHomes')]: 0, [START]: 0 }, 70, 'CONTROL (~40 min, not measured): both trigger switches off, same trips and minimum waits.'),
   job('sv-rcauto-homes', 'recloud-auto-homes-sv', 'homes', true, { ...ON, [S('kCloudedRecloudHomes')]: 1, [outOf(JHOME)]: 1, [EQ(JHOME)]: 1 }, {}, 60, 'CORRECTNESS (~30 min, not measured): occupied home of Jamie Jolina, 559 m from the Alto home.')];
 const keys = new Set(jobs.flatMap(j => [...Object.keys(j.logRequire), ...Object.keys(j.logForbid)]));
-if (!SELF) writeFileSync(`${W}/tools/harness/queues/integration-1212d-recloud-auto.json`, JSON.stringify({ note: 'In-play re-cloud test, docs/416 (2026-12-12). PLACEHOLDER pins, NOT RUN, not armed. Generated by tools/harness/gen/recloud-auto-visits-1212.mjs.', gateBranch: 'merge/integration-1212d', rewind: 'off', rewindReason: 'each job starts a new game with another ts3fixes package', independentJobs: true, stopQueueOnFail: false, agentPackage: `${G}agent.package.${SET}`, regexCases: Object.fromEntries([...keys].map(k => { if (!qc[k]) throw new Error('no case ' + k); return [k, qc[k]]; })), jobs }, null, 2) + '\n');
+if (!SELF) writeFileSync(`${W}/tools/harness/queues/integration-1212d-recloud-auto.json`, JSON.stringify({ note: 'In-play re-cloud test, docs/416 (2026-12-12). NOT RUN, not armed. Generated by tools/harness/gen/recloud-auto-visits-1212.mjs.', gateBranch: 'merge/integration-1212d', rewind: 'off', rewindReason: 'each job starts a new game with another ts3fixes package', independentJobs: true, stopQueueOnFail: false, agentPackage: `${G}agent.package.${SET}`, regexCases: Object.fromEntries([...keys].map(k => { if (!qc[k]) throw new Error('no case ' + k); return [k, qc[k]]; })), jobs }, null, 2) + '\n');
 for (const c of [sc, qc]) for (const [k, v] of Object.entries(c)) { if (v.match.some(x => !new RegExp(k).test(x)) || v.noMatch.some(x => new RegExp(k).test(x))) throw new Error('regexCases wrong: ' + k); }
 console.log(`ok: ${repros.map(r => r.id + ' ' + r.steps.length).join(', ')}; ${keys.size} queue regexes`);
