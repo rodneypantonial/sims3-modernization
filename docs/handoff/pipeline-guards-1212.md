@@ -61,3 +61,14 @@ every experimental run since 12-11. Both pass standalone in that worktree: machi
 2. ONE full `TS3_SELFTEST_PRIORITY=1 node tools/selftest-all.ts --timing` (not started), then `gate-check --branch
    feature/pipeline-guards-1212 --base master --full-timing`; merge to dev master if no game job runs; `agent-merge.cjs finish`
    for pipeline-guards, audit-gaps, audit-gaps2, repin-inline; push master + `refs/notes/gates`; ff the main checkout. Not public.
+
+## Update 12-12 14:55 PHT (finisher 2)
+- Mutant runs done, records written, all killed: gate-check 16/16, selftest-all 12/12 (survivor "failed names not added" killed: the --failed
+  fixture now uses a check that --changed does not pick), track 7/7 (new assert: realTerm under a Windows-only PATH), fold-queue 3/3
+  (restored "repros not appended"; apply-queue fixture now really folds: jobs use run.repro + born steps), apply-queue 6/6.
+- Pushed to dev: c5dd3f5c1 and the fold-queue commit after it. No process of mine is alive.
+- NOT started (coordinator: laptop restarts ~15-20 min, Windows Update; a run in flight would be lost): step 4. After the restart:
+  ONE `TS3_SELFTEST_PRIORITY=1 node tools/selftest-all.ts --timing` (no external timeout), `gate-check --branch feature/pipeline-guards-1212
+  --base master --full-timing`, merge to dev master only when `track.ts status` shows no game job (game tests start right after the restart:
+  merge between jobs), `agent-merge.cjs finish` for pipeline-guards, audit-gaps, audit-gaps2, repin-inline, push master + refs/notes/gates,
+  ff main checkout. Not public.
