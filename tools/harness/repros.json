@@ -331203,6 +331203,104 @@
         "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "take 2 of 3 (soft): a home that is out as a vehicle proxy gives the search no place, so one take alone often ends hollow. an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "take 2 of 3 (soft): a home that is out as a vehicle proxy gives the search no place, so one take alone often ends hollow. the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "take 3 of 3 (soft): a home that is out as a vehicle proxy gives the search no place, so one take alone often ends hollow. an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "take 3 of 3 (soft): a home that is out as a vehicle proxy gives the search no place, so one take alone often ends hollow. the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out",
+        "soft": "ok"
+      },
+      {
         "cmd": "patches",
         "args": {
           "farsimsearch": true
