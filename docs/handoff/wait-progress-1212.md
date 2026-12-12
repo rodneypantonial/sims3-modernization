@@ -74,3 +74,38 @@ Not ready to apply: no valid mutant run, no after-audit of all 30 queues, no dry
 | smoke-stop | 1, direct-sim-save-1211 | right | `"stopQueueOnFail": true` on bp-dsave-smoke: ~2 min |
 | superseded | 1, clouded-hbsail-live-1211 | looks like a rule bug [inferred]: integration-1212b-on is a variant of the same set | let the rule skip variants of the set: ~15 min |
 wait-progress: 84 lines in 28 queues there. After: only clouded-rabbithole-1211 was audited on this head (0 wait-progress; rewind and clouded-group remain).
+
+## Audit refusals, build round 3 (2026-12-12), supersedes the refusal table and open point 4 above
+Stopped at the context limit: rewind and clouded-group are NOT built, only analysed.
+
+| Fix | State |
+|---|---|
+| `delta` in profile runs | 61159031a. `untilAll()` in repro-loop.ts, used by untilMet and both until loops of repro.ts. Only world-liveness-bp and -party-bp use delta. Two new mutants, not run |
+| superseded | 7356e2eef. Rule bug confirmed: -on and the plain set share srcDigest, the plain one was built 12 s later. Two new mutants in audit/pins.ts, not run |
+| smoke-stop | direct-sim-save-1211: job-level stopQueueOnFail on bp-dsave-smoke |
+| rewind (11 queues) | open |
+| clouded-group (15 queues) | open |
+
+delta: 2 sim days take about 5 min at ultra (~11 sim minutes per s in other logs), so the 12 min window is long enough [inferred, not run
+on these repros]. An until cut by the window end now logs "until NOT met: the window ended"; it is not a FAIL.
+
+Facts for the two open fixes [from code unless marked]:
+- None of the 11 rewind queues is a timing queue by its own note (clouded-query-ls and clouding-apex-ls say CORRECTNESS ONLY, the liveness ones a
+  ratio gate). `"rewind": "auto"` fits all of them, with one open question: in world-liveness-abba/-s4 the second ON arm would start from a rewind of
+  the first, the same start state. Decide whether the repeats may share a start state before setting auto there.
+- queue.ts accepts only "auto" or "off" at queue level; `"rewind": false`, which the rule text offers, makes it throw. The opt-out is "off" plus
+  `rewindReason`. The rule does not ask a reason for "off" (hole, not fixed: it would flag more queues).
+- carrysave-a/-b/-e have "rewind": "off" without a stated reason. Every job there has a load_save step, so rewindBlock keeps it cold and in place:
+  auto changes neither order nor start. carrysave-b is not independent (b2 and b3 load the save of b1): no independentJobs there,
+  although snapshot-worlds.ts --out would add it.
+- movieset-diag: two of three jobs have a job-level rewind false, the third then has no partner; auto changes nothing.
+- clouded-query-ls: queue-level stopQueueOnFail true stays (the tool does not add independentJobs then).
+- snapshot-worlds.ts --out rewrites the file with 1-space indent. The queue files are CRLF with their own layout: set the keys by hand and
+  check that the parsed JSON equals the tool's output, to keep merges with the integration branch small.
+- Reordering by rewindGroupBySave can change run order: 1208v-rerun1, careers-settle-rerun2. Note it per queue after the dry run.
+
+Also seen: `repro.ts list` throws on a repro without `save` (line 45), before this branch's change. Not fixed.
+
+### For the verification agent
+Run mutants with run-mutants.ts of 694d32ec7 only: tools/harness/repro-loop.ts (8) and tools/harness/audit/pins.ts (7, check
+`node tools/harness/test-audit.ts --self-check`). Then the 30 audits with TS3_AUDIT_NOW_MS=1797307200000 and the dry runs, after the two open fixes.
