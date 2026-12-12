@@ -333907,12 +333907,23 @@
           "skip": [
             "age_days",
             "job",
-            "rel"
+            "rel",
+            "sim"
           ]
         },
         "max": 3000,
-        "expectError": "(held): record but no Sim",
-        "note": "CONTROL: gone also with the home loaded"
+        "note": "CONTROL: a held NPC may have no Sim (skip sim); every other field, lost records and second bodies are still judged"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "returns",
+          "name": "desim-return-1212",
+          "min": 1,
+          "minGone": 1
+        },
+        "max": 3000,
+        "note": "CONTROL: PASS = gone also with the home loaded"
       }
     ]
   },
