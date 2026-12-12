@@ -564,6 +564,8 @@ tools/harness/carry-diff.ts PURE
 tools/harness/liveness-ratio.ts PURE
 tools/harness/lottype-pair.ts PURE
 tools/harness/npc-ledger.ts TIMING
+tools/harness/lot-check.ts PURE
+tools/harness/page-files.ts TIMING
 tools/harness/precheck.ts PURE
 tools/harness/save-hash.ts PURE
 tools/harness/triage-pack.ts TIMING
