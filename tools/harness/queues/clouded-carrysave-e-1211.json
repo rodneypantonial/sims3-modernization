@@ -4,7 +4,7 @@
   "gateBranch": "bugfix/carry-layout-1212",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
       "match": [
@@ -366,9 +366,9 @@
         "OK   clouded: carry write lot=0x0000000100000001 objects=0 keys=3 bytes=4096"
       ]
     },
-    "^ts3native 0.36.343-carry1212 ": {
+    "^ts3native 0.36.346-int1212 ": {
       "match": [
-        "ts3native 0.36.343-carry1212 loaded"
+        "ts3native 0.36.346-int1212 loaded"
       ],
       "noMatch": [
         "ts3native 0.36.342-cc1208y loaded",
@@ -428,9 +428,9 @@
     {
       "id": "bp-carrysave-failtest",
       "note": "[carrysave-e] CarryFailTest=1: FAIL clouded: carry write, then \"clouded carry: save written again r=0\" (the save is redone with every lot paged in, no error 12), .sims3.bad present, the save loads, carry-held lost=0 reset=0. The FAIL log line is expected (logRequire), not a job failure.",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -456,7 +456,7 @@
         "repro": "clouded-carrysave-e-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.343-carry1212 ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
@@ -515,9 +515,9 @@
     {
       "id": "bp-carrysave-failtest2",
       "note": "[carrysave-e2] CarryFailTest=2: both writes fail: previous .sims3 sha256 equal, .bad present, \"written again r=12\" (EA shows error 12 only here, on purpose).",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -543,7 +543,7 @@
         "repro": "clouded-carrysave-e2-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.343-carry1212 ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,

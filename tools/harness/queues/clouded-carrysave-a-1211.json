@@ -4,7 +4,7 @@
   "gateBranch": "bugfix/carry-layout-1212",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
       "match": [
@@ -420,9 +420,9 @@
         "carrydiff CloudedCS-a1 lots=3 rec=3/3 keys=3/3 lotdata=3/3 patched=41: lot=0x1 keys: differ"
       ]
     },
-    "^ts3native 0.36.343-carry1212 ": {
+    "^ts3native 0.36.346-int1212 ": {
       "match": [
-        "ts3native 0.36.343-carry1212 loaded"
+        "ts3native 0.36.346-int1212 loaded"
       ],
       "noMatch": [
         "ts3native 0.36.342-cc1208y loaded",
@@ -471,9 +471,9 @@
     {
       "id": "bp-carrysave-roundtrip",
       "note": "[carrysave-a] Bridgeport: carry save -> reload -> pageone equal -> save -> round trip differs 0. Pass = carry ready + carry write OK + saved lots>0, counter-6287 twin (refuse) absent, roundtrip equal, household deferred 0.",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -498,7 +498,7 @@
         "repro": "clouded-carrysave-a-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.343-carry1212 ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
@@ -559,9 +559,9 @@
     {
       "id": "sv-carrysave-roundtrip",
       "note": "[carrysave-a] Bridgeport: carry save -> reload -> pageone equal -> save -> round trip differs 0. Pass = carry ready + carry write OK + saved lots>0, counter-6287 twin (refuse) absent, roundtrip equal, household deferred 0.",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -586,7 +586,7 @@
         "repro": "clouded-carrysave-a-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.343-carry1212 ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,

@@ -821,9 +821,9 @@
         "ts3fixes: clouded-household: status forgot 0 npccars 0"
       ]
     },
-    "^ts3native 0\\.36\\.340-cc1208x3 ": {
+    "^ts3native 0\\.36\\.346-int1212 ": {
       "match": [
-        "ts3native 0.36.340-cc1208x3 (built Dec  8 2026) loaded"
+        "ts3native 0.36.346-int1212 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -834,9 +834,9 @@
     {
       "id": "householdwish-sv-1210",
       "note": "CORRECTNESS (~35 min) Sunset Valley, repro clouded-householdwish-sv (docs/376 11.8, household wishes never cancelled, 12-10): born game + fill, gate loose then tight, far / venue / NPC lots re-cloud as before (non-household unchanged), household wish nodes > 0 before and after, every wish-reached lot held + refused + not clouded, status forgot 0, no 'forget lot=' line. Needs the game: run by the chain.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208x3",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x3",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208x3",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -915,7 +915,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ .* left=0 ": 1,
-        "^ts3native 0\\.36\\.340-cc1208x3 ": 1
+        "^ts3native 0\\.36\\.346-int1212 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -950,7 +950,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208x3"
+      "agentPackage": "game-copy/ts3agent.package.integration-1212"
     }
   ]
 }

@@ -4,7 +4,7 @@
   "gateBranch": "bugfix/carry-layout-1212",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
       "match": [
@@ -420,9 +420,9 @@
         "clouded carry: page in lot=0x0000000012AB0001 why=travel try=1"
       ]
     },
-    "^ts3native 0.36.343-carry1212 ": {
+    "^ts3native 0.36.346-int1212 ": {
       "match": [
-        "ts3native 0.36.343-carry1212 loaded"
+        "ts3native 0.36.346-int1212 loaded"
       ],
       "noMatch": [
         "ts3native 0.36.342-cc1208y loaded",
@@ -467,9 +467,9 @@
     {
       "id": "bp-carrysave-fallback-travel",
       "note": "[carrysave-d] travel save: page in why=travel, no carry write. + touched lot: carry-touch places a stereo on a held lot, save d1 pages it in (why=touched), reload, carry-touchcheck finds the stereo (found=1).",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -494,7 +494,7 @@
         "repro": "clouded-carrysave-d-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.343-carry1212 ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,

@@ -1,8 +1,8 @@
 {
   "gateBranch": "bugfix/clouded-1208z-regex-1212",
-  "note": "docs/370 §217.5 (a) + §217.6 K3 (2026-12-11, branch feature/clouded-pins-recloud-1211): replaces the kind jobs of ea-pins-keep-1211 (kinds 1, 2, 4 cannot fire at a new-game mark, §217.5). Per world: new game, Play, the §187 second pass re-clouds NPC lots pinned only by the kind with the kept set live; keepkind ... recloud + native keep row (session only), safety step, save + reload status left 0. Set clouded-pins-recloud-1211-ea169 (ts3native 0.36.344-cc1208zf = fold + K3) + fold ini/agent, ini adds Clouded.RecloudKeep=1. Correctness only, EA laptop (TS3_MACHINE=ea-laptop TS3_LAUNCH=ea). Not armed. RUN FIRST for the §217 kinds: role-set (OL/BP) and named-warp jobs stay in ea-pins-keep-1211.",
+  "note": "docs/370 §217.5 (a) + §217.6 K3 (2026-12-11, branch feature/clouded-pins-recloud-1211): replaces the kind jobs of ea-pins-keep-1211 (kinds 1, 2, 4 cannot fire at a new-game mark, §217.5). Per world: new game, Play, the §187 second pass re-clouds NPC lots pinned only by the kind with the kept set live; keepkind ... recloud + native keep row (session only), safety step, save + reload status left 0. Set clouded-pins-recloud-1211-ea169 (ts3native 0.36.346-int1212 = fold + K3) + fold ini/agent, ini adds Clouded.RecloudKeep=1. Correctness only, EA laptop (TS3_MACHINE=ea-laptop TS3_LAUNCH=ea). Not armed. RUN FIRST for the §217 kinds: role-set (OL/BP) and named-warp jobs stay in ea-pins-keep-1211.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -679,9 +679,9 @@
         "ts3fixes: settings on: kCloudedKeepObjects"
       ]
     },
-    "^ts3native 0\\.36\\.344-cc1208zf ": {
+    "^ts3native 0\\.36\\.346-int1212 ": {
       "match": [
-        "ts3native 0.36.344-cc1208zf (x86) loaded"
+        "ts3native 0.36.346-int1212 (x86) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.337-cc1208wfold (x86) loaded",
@@ -815,9 +815,9 @@
     {
       "id": "sv-pins-recloud-vehicle",
       "note": "docs/370 §217.5 (a) + §217.6 K3: Sunset Valley new game, Play, §187 second pass re-clouds NPC lots pinned only by kind vehicle with the kept set live (keepkind ... recloud + native keep row, session only), vehicle-use safety step, save + reload (status left 0). Household untouched: no household-born / held-born line. Correctness only, EA laptop.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -895,7 +895,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.346-int1212 ": 1,
         "^OK   clouded: keep re-cloud RecloudKeep=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": 1,
@@ -935,9 +935,9 @@
     {
       "id": "tb-pins-recloud-urnstone",
       "note": "docs/370 §217.5 (a) + §217.6 K3: Twinbrook new game, Play, §187 second pass re-clouds NPC lots pinned only by kind urnstone with the kept set live (keepkind ... recloud + native keep row, session only), urn-mourn safety step, save + reload (status left 0). Household untouched: no household-born / held-born line. Correctness only, EA laptop.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1015,7 +1015,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.346-int1212 ": 1,
         "^OK   clouded: keep re-cloud RecloudKeep=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": 1,
@@ -1055,9 +1055,9 @@
     {
       "id": "ip-pins-recloud-gangway",
       "note": "docs/370 §217.5 (a) + §217.6 K3: Isla Paradiso new game, Play, §187 second pass re-clouds NPC lots pinned only by kind gangway with the kept set live (keepkind ... recloud + native keep row, session only), save + reload (status left 0). Household untouched: no household-born / held-born line. Correctness only, EA laptop.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1135,7 +1135,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.346-int1212 ": 1,
         "^OK   clouded: keep re-cloud RecloudKeep=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": 1,

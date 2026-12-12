@@ -2,7 +2,7 @@
  "note": "NRaas compat shims (docs/386 §12.5, branch feature/nraas-compat-1211): CORRECTNESS, NOT STARTED, dry-run only. Bridgeport born setup + far stack (farfirst, NEEDS RX-9 SIGN-OFF as clouded-far-gate-fst1211 job 4); modSet nraas-1211 (NRaas StoryProgression V269 + 6 modules, Woohooer V130), Overwatch V123 from the test install. Job 1 shims ON, job 2 shims OFF (same far stack), job 3 everything of ours OFF (liveness arm for the world-liveness vanilla-ratio check). Steam, Apex latest + bridge.",
  "rewind": "auto",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.nraas-compat-1212",
+ "agentPackage": "game-copy/ts3agent.package.integration-1212",
  "regexCases": {
   "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
    "match": [
@@ -717,9 +717,9 @@
     "ts3fixes: clouded-desim: far state on=False gate=far driver save-keep=True farfirst=True wake-cld=True/0 at-home=True/0 npc-homes=True listed=0 load-held=0"
    ]
   },
-  "^ts3native 0[.]36[.]344-cc1208zf ": {
+  "^ts3native 0[.]36[.]346-int1212 ": {
    "match": [
-    "ts3native 0.36.344-cc1208zf (built Dec 11 2026)"
+    "ts3native 0.36.346-int1212 (built Dec 11 2026)"
    ],
    "noMatch": [
     "ts3native 0.36.341-cc1208yhb1 (built Dec 11 2026)"
@@ -767,10 +767,10 @@
   {
    "id": "bp-nraas-compat-on",
    "note": "docs/386 L3 + L4 ON: Overwatch StuckCheck reset of a far-parked NPC skipped (Sim held, not moved), SP home inspection on a clouded lot passes through the shim, household-parked 0 [est 20 min]",
-   "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-   "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-   "fixesPackage": "game-copy/ts3fixes.package.nraas-compat-1212",
-   "agentPackage": "game-copy/ts3agent.package.nraas-compat-1212",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -796,7 +796,7 @@
     "repro": "nraas-compat-bp-on"
    },
    "logRequire": {
-    "^ts3native 0[.]36[.]344-cc1208zf ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -889,10 +889,10 @@
   {
    "id": "bp-nraas-compat-off",
    "note": "docs/386 L3 + L4 OFF (same far stack): the mods' own bodies, counters 9232-9235 stay 0 [est 20 min]",
-   "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-   "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-   "fixesPackage": "game-copy/ts3fixes.package.nraas-compat-1212",
-   "agentPackage": "game-copy/ts3agent.package.nraas-compat-1212",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -918,7 +918,7 @@
     "repro": "nraas-compat-bp-off"
    },
    "logRequire": {
-    "^ts3native 0[.]36[.]344-cc1208zf ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1010,10 +1010,10 @@
   {
    "id": "bp-nraas-liveness-off",
    "note": "docs/386 §12.3 liveness arm: RC defaults, far and shims off, SP + Woohooer + Overwatch 10 min fast; live actors for the world-liveness compare [est 20 min]",
-   "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-   "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-   "fixesPackage": "game-copy/ts3fixes.package.nraas-compat-1212",
-   "agentPackage": "game-copy/ts3agent.package.nraas-compat-1212",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1038,7 +1038,7 @@
     "repro": "nraas-compat-bp-liveness"
    },
    "logRequire": {
-    "^ts3native 0[.]36[.]344-cc1208zf ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

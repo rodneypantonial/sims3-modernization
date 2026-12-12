@@ -1,7 +1,7 @@
 {
   "note": "Rerun 2 of clouded-careers-settle (1208x, 12-11 triage): rhjoin passes a CareerLocation for rabbit-hole careers (Military NRE was EA Career.SetAttributesForNewJob on a null location); recloud-kind:rabbithole polls recloud-poll for the pin refusal (begin answer is async); saveload-bp vacate_home force (repro-1208v-fails-1210 agent). ts3native/ini = clouded-cost-1208x. Rerun of clouded-careers-settle-1210.json on game-copy/ts3fixes.package.clouded-cost-1208v-krh (bugfix/keep-rabbit-hole-1210: rabbit hole no kept kind). clouded-careers-settle-1210 (docs/370 sec. 201): careers under clouding settled by one invariant: a rabbit hole is never out. Correctness only (no timing). Jobs 1-3 = the shipping default (KeepObjects=0, rabbit-hole lots load whole); jobs 4-5 = the keep tier (KeepObjects=1), RUN FIRST before that tier is switched on anywhere. NOT STARTED: no chain.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.repro-1208v-fails-1210",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1156,9 +1156,9 @@
         "FAIL clouded: born keep objects (create"
       ]
     },
-    "^ts3native 0.36.338-cc1208x ": {
+    "^ts3native 0.36.346-int1212 ": {
       "match": [
-        "ts3native 0.36.338-cc1208x (Steam 1.67)"
+        "ts3native 0.36.346-int1212 (Steam 1.67)"
       ],
       "noMatch": [
         "ts3native 0.36.334-cc1208u (Steam 1.67)"
@@ -1181,9 +1181,9 @@
         "cloudableLots"
       ],
       "note": "docs/370 sec. 201 correctness, Sunset Valley, KeepObjects=0 (shipping default): rabbit-hole lots load whole (why 13). BP 10 min not needed: world run.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208x",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x",
-      "fixesPackage": "game-copy/ts3fixes.package.careers-settle-1208x-1211",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1202,7 +1202,7 @@
         "repro": "careers-settle-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1222,7 +1222,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.346-int1212": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "clouded: born stays-in lots=[1-9]": 1,
@@ -1280,9 +1280,9 @@
         "cloudableLots"
       ],
       "note": "docs/370 sec. 201 correctness, Bridgeport, KeepObjects=0: combo rabbit holes and multi-building careers, lots load whole.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208x",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x",
-      "fixesPackage": "game-copy/ts3fixes.package.careers-settle-1208x-1211",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1301,7 +1301,7 @@
         "repro": "careers-settle-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1319,7 +1319,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.346-int1212": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "clouded: born stays-in lots=[1-9]": 1,
@@ -1374,9 +1374,9 @@
         "cloudableLots"
       ],
       "note": "docs/370 sec. 201 save / load: careers at the save = careers after each load (vacate_home makes the deferrable home, docs/401).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208x",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x",
-      "fixesPackage": "game-copy/ts3fixes.package.careers-settle-1208x-1211",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1395,7 +1395,7 @@
         "repro": "careers-settle-saveload-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
@@ -1449,9 +1449,9 @@
         "cloudableLots"
       ],
       "note": "RUN FIRST for the keep tier (first game run of ts3native per-object keep, docs/370 sec. 56): KeepObjects=1, the rabbit hole and its linked objects load, the rest of the lot clouds. A FAIL here does not block the whole tier.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208x",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x",
-      "fixesPackage": "game-copy/ts3fixes.package.careers-settle-1208x-1211",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1470,7 +1470,7 @@
         "repro": "careers-settle-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1490,7 +1490,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.346-int1212": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "^OK   clouded: born keep objects \\(": 1,
@@ -1549,9 +1549,9 @@
         "cloudableLots"
       ],
       "note": "keep tier on Bridgeport (after sv-careers-settle-keep).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208x",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x",
-      "fixesPackage": "game-copy/ts3fixes.package.careers-settle-1208x-1211",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1570,7 +1570,7 @@
         "repro": "careers-settle-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1588,7 +1588,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.346-int1212": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "^OK   clouded: born keep objects \\(": 1,

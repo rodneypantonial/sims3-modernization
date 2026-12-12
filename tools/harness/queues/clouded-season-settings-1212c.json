@@ -2,7 +2,7 @@
   "note": "clouded-season-settings-1210: docs/408 (bugfix/season-settings-live-1210), CORRECTNESS, NOT RUN, NOT CHAINED (needs quiet-free game, Bin state apex). Repro clouded-season-settings (Sunset Valley, Seasons): game 2 disables the current + next season and changes lengths through season_settings, pages a lot in; pass = season enabled, catch-up season-skip>=1, no threw, reset restores the settings, scriptErrorsMax 0, household untouched.",
   "gateBranch": "bugfix/clouded-1208z-regex-1212",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -378,9 +378,9 @@
         "ts3fixes: clouded-catchup: state lot=0x0812000000000123 plants=3 stages=Harvest:3 dead=0 weeds=0 fruit=4 fruit-off-harvest=0 food=0 spoiled=0 spots=1/2 fires=0 born=False day=2.00 on=True"
       ]
     },
-    "^ts3native 0.36.344-cc1208zf ": {
+    "^ts3native 0.36.346-int1212 ": {
       "match": [
-        "ts3native 0.36.344-cc1208zf (Steam 1.67)"
+        "ts3native 0.36.346-int1212 (Steam 1.67)"
       ],
       "noMatch": [
         "ts3native 0.36.334-cc1208u (Steam 1.67)"
@@ -419,7 +419,7 @@
         "repro": "clouded-season-settings"
       },
       "logRequire": {
-        "^ts3native 0.36.344-cc1208zf ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishingSpots(, |$)": 1,
@@ -477,9 +477,9 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c"
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212"
     }
   ]
 }

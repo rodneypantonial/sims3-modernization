@@ -642,9 +642,9 @@
         "ts3fixes: recloud drop-born lot=0x7D6F001A00D62480 seen=56 owner-less-fx=56 dropped=56"
       ]
     },
-    "^ts3native 0[.]36[.]340-cc1208x3 ": {
+    "^ts3native 0[.]36[.]346-int1212 ": {
       "match": [
-        "ts3native 0.36.340-cc1208x3 2026-12-08 05:34:11"
+        "ts3native 0.36.346-int1212 2026-12-08 05:34:11"
       ],
       "noMatch": [
         "ts3native 0.36.314-c1207r1 2026-12-07 12:00:00"
@@ -917,9 +917,9 @@
     {
       "id": "bp-farcareer",
       "note": "docs/406 §8.8 far-Sim career step correctness on Bridgeport: an NPC with a job goes far (FS-16 T4 via the far take), 4 sim days through the closed form, back by camera: level / pay plausible, alarms re-armed, household untouched [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208x3",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x3",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208x3",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -943,9 +943,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208x3",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212",
       "logRequire": {
-        "^ts3native 0[.]36[.]340-cc1208x3 ": 1,
+        "^ts3native 0[.]36[.]346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

@@ -2,7 +2,7 @@
  "note": "desimsave-1211 fix: the same steps on ts3fixes.package.desimsave-1211.",
  "rewind": "off",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.desimsave-fix-1211",
+ "agentPackage": "game-copy/ts3agent.package.integration-1212",
  "independentJobs": true,
  "regexCases": {
   "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
@@ -716,9 +716,9 @@
     "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
    ]
   },
-  "^ts3native 0[.]36[.]343-cc1208z ": {
+  "^ts3native 0[.]36[.]346-int1212 ": {
    "match": [
-    "ts3native 0.36.343-cc1208z 2026-12-11 10:00:00"
+    "ts3native 0.36.346-int1212 2026-12-11 10:00:00"
    ],
    "noMatch": [
     "ts3native 0.36.340-cc1208x3 2026-12-10 22:45:42"
@@ -819,9 +819,9 @@
   {
    "id": "bp-desim-fix-midfade",
    "note": "save while NPCs are fading out / destroyed and not disposed",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-   "fixesPackage": "game-copy/ts3fixes.package.desimsave-1211",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -845,9 +845,9 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "agentPackage": "game-copy/ts3agent.package.desimsave-fix-1211",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "logRequire": {
-    "^ts3native 0[.]36[.]343-cc1208z ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -940,9 +940,9 @@
   {
    "id": "bp-desim-fix-midfade-check",
    "note": "fresh start, load: they exist",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-   "fixesPackage": "game-copy/ts3fixes.package.desimsave-1211",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -963,9 +963,9 @@
    "run": {
     "repro": "desimsave-midfade-check-bp"
    },
-   "agentPackage": "game-copy/ts3agent.package.desimsave-fix-1211",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "logRequire": {
-    "^ts3native 0[.]36[.]343-cc1208z ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1055,9 +1055,9 @@
   {
    "id": "bp-desim-fix-make",
    "note": "save with far-held NPCs on the fix build",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-   "fixesPackage": "game-copy/ts3fixes.package.desimsave-1211",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1081,9 +1081,9 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "agentPackage": "game-copy/ts3agent.package.desimsave-fix-1211",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "logRequire": {
-    "^ts3native 0[.]36[.]343-cc1208z ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1179,9 +1179,9 @@
   {
    "id": "bp-desim-fix-check",
    "note": "fresh start, load, homes paged in",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-   "fixesPackage": "game-copy/ts3fixes.package.desimsave-1211",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1202,9 +1202,9 @@
    "run": {
     "repro": "desimsave-check-bp"
    },
-   "agentPackage": "game-copy/ts3agent.package.desimsave-fix-1211",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "logRequire": {
-    "^ts3native 0[.]36[.]343-cc1208z ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1294,9 +1294,9 @@
   {
    "id": "bp-desim-fix-nocloud",
    "note": "the same save, clouding off",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-   "fixesPackage": "game-copy/ts3fixes.package.desimsave-1211",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1317,9 +1317,9 @@
    "run": {
     "repro": "desimsave-nocloud-bp"
    },
-   "agentPackage": "game-copy/ts3agent.package.desimsave-fix-1211",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "logRequire": {
-    "^ts3native 0[.]36[.]343-cc1208z ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
    },
    "logForbid": {
@@ -1361,9 +1361,9 @@
   {
    "id": "bp-desim-fix-travel",
    "note": "travel and return",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-   "fixesPackage": "game-copy/ts3fixes.package.desimsave-1211",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1387,9 +1387,9 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "agentPackage": "game-copy/ts3agent.package.desimsave-fix-1211",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "logRequire": {
-    "^ts3native 0[.]36[.]343-cc1208z ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1486,9 +1486,9 @@
   {
    "id": "bp-desim-fix-evidence",
    "note": "the kept test save of 2026-12-11",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-   "fixesPackage": "game-copy/ts3fixes.package.desimsave-1211",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1509,9 +1509,9 @@
    "run": {
     "repro": "desimsave-evidence-bp"
    },
-   "agentPackage": "game-copy/ts3agent.package.desimsave-fix-1211",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "logRequire": {
-    "^ts3native 0[.]36[.]343-cc1208z ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1600,9 +1600,9 @@
   {
    "id": "bp-desim-fix-cost",
    "note": "report only: save time without and with >= 20 held NPCs",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-   "fixesPackage": "game-copy/ts3fixes.package.desimsave-1211",
+   "asi": "game-copy/ts3native.asi.integration-1212",
+   "iniBase": "game-copy/ts3native.ini.integration-1212",
+   "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1626,9 +1626,9 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "agentPackage": "game-copy/ts3agent.package.desimsave-fix-1211",
+   "agentPackage": "game-copy/ts3agent.package.integration-1212",
    "logRequire": {
-    "^ts3native 0[.]36[.]343-cc1208z ": 1,
+    "^ts3native 0[.]36[.]346-int1212 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

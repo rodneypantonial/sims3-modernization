@@ -1,7 +1,7 @@
 {
   "note": "docs/394 §15 sailing from a live unit (NOT RUN): Isla Paradiso first visit; RecloudKeep=1 + KeepObjects=1, kCloudedHbSailLive on. Only after clouded-hbdock-live-1211 is PASS.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -266,9 +266,9 @@
         "ts3fixes: cloudedhouseboats: visual capture unit=1 lot=0x08F3003CEC427C70 rc=2"
       ]
     },
-    "^ts3native 0.36.343-cc1208z ": {
+    "^ts3native 0.36.346-int1212 ": {
       "match": [
-        "ts3native 0.36.343-cc1208z 2026"
+        "ts3native 0.36.346-int1212 2026"
       ],
       "noMatch": [
         "ts3native 0.36.323-csl1209 2026"
@@ -533,9 +533,9 @@
     {
       "id": "ip-hbsail-live-h0",
       "note": "docs/394 §15 sailing from a live unit (NOT RUN): Isla Paradiso first visit; RecloudKeep=1 + KeepObjects=1, kCloudedHbSailLive on. Only after clouded-hbdock-live-1211 is PASS.",
-      "asi": "game-copy/ts3native.asi.clouded-hbsail-live-1211m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-hbsail-live-1211m-on",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212-on",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -569,7 +569,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^OK   clouded: houseboat visual HouseboatVisual=1 ": 1,
         "^OK   clouded: imposter veto ImposterVeto=1": 1,
-        "^ts3native 0.36.343-cc1208z ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
         "^OK   clouded: keep re-cloud RecloudKeep=1 ": 1,
@@ -634,9 +634,9 @@
     {
       "id": "ip-hbsail-live-save",
       "note": "docs/394 §15 (NOT RUN): save mid-trip, reload, hull and deck-lot pairing still 10/10.",
-      "asi": "game-copy/ts3native.asi.clouded-hbsail-live-1211m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-hbsail-live-1211m-on",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212-on",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -670,7 +670,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^OK   clouded: houseboat visual HouseboatVisual=1 ": 1,
         "^OK   clouded: imposter veto ImposterVeto=1": 1,
-        "^ts3native 0.36.343-cc1208z ": 1,
+        "^ts3native 0.36.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
         "^OK   clouded: keep re-cloud RecloudKeep=1 ": 1,

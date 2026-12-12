@@ -2,12 +2,12 @@
   "gateBranch": "bugfix/clouded-1208z-regex-1212",
   "note": "WeatherStone keep row (docs/370 §215.1, docs/414): stone-keep, stone-first, 10 min BP. Set clouded-stone-keep-1211-ea169. Dry-run only, NOT ARMED. EA stone-keep correctness (2026-12-11, docs/924 §4-§5, docs/370 §215): repros stone-keep + stone-first, then a 10 min BP profile. Set clouded-stone-keep-1211-ea169 (ts3fixes + native asi from feature/clouded-stone-keep-1211 @c4de5b063; agent/ini from clouded-1208w-ea169-fold). Switch read-back cloudedborn + cloudedstonecleanup, scriptErrorsMax 0, household-born lines forbidden. Correctness only, Apex + bridge, EA laptop. NOT ARMED (a chain runs EA; dry-run only). stone-legacy has no steps (no two-stone save known).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212",
   "regexCases": {
-    "^ts3native 0\\.36\\.344-cc1208zf ": {
+    "^ts3native 0\\.36\\.346-int1212 ": {
       "match": [
-        "ts3native 0.36.344-cc1208zf (x86) loaded",
-        "ts3native 0.36.344-cc1208zf 2026-12-11 17:40:00"
+        "ts3native 0.36.346-int1212 (x86) loaded",
+        "ts3native 0.36.346-int1212 2026-12-11 17:40:00"
       ],
       "noMatch": [
         "ts3native 0.36.337-cc1208wrc7 (x86) loaded",
@@ -487,9 +487,9 @@
     {
       "id": "stone-keep",
       "note": "Correctness: stone-keep-ea169 on set clouded-stone-keep-1211-ea169 (docs/370 §215.1 keep row). Fail fast via repro mustMatch lines; stonepin/played log lines required. [1212 regex fix] keepkind weather stone dropped: unreachable on both paths (new game: the stone spawns after the born mark, the lot keeps as \"rabbit hole\"; save load: the save-load mark has no keep rows, \"holds the world's WeatherStone (not kept: born whole)\"); the outcome is checked by findclass n=1 + roundtrip differs 0.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -507,7 +507,7 @@
         "repro": "stone-keep"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -567,9 +567,9 @@
     {
       "id": "stone-first",
       "note": "Correctness: stone-first-ea169 on set clouded-stone-keep-1211-ea169 (docs/370 §215.1 keep row). Fail fast via repro mustMatch lines; stonepin/played log lines required.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -587,7 +587,7 @@
         "repro": "stone-first"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -646,9 +646,9 @@
     {
       "id": "bp-stone-keep-10m",
       "note": "Correctness BP 10 min (profile, no samplers), pin + cleanup on; scriptErrorsMax 0; household-born lines forbidden. The pin line is required only if the BP world has a stone (it has Seasons): drop that line if a vanilla census says otherwise.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212c",
+      "asi": "game-copy/ts3native.asi.integration-1212",
+      "iniBase": "game-copy/ts3native.ini.integration-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-BP",
@@ -670,7 +670,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.346-int1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
