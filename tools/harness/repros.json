@@ -245373,5 +245373,807 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "readyowndone-crowd",
+    "bug": "A plan that waits for its route job skips its READY poll while any job runs, so a finished route stays uncollected while other Sims' jobs run back to back: the Sim stands still (docs/664)",
+    "fix": "ts3fixes readyowndone (RouteBackoff.cs ReadyOwnBusy, default on since v0.3.5) + ts3native JOBBUSY op 3 (jobyield.cpp JyReadyBusy)",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (built 2026-12-13, not run). Forced stress, no player equivalent: 20 spawned Sims get one Go Here in the same tick, again and again. Proves the mechanism, not a gain. Off arm: polls were skipped (contention exists), the new ask never runs, the native let-through count stands still. On arm: ts3fixes asks and ts3native itself answers \"own job done\" while another job runs (its own log line, once a minute). Household check: the selected Sim stands still (autonomy off), one route of his is planned again 3 times inside a wave of each arm; every on-arm route must equal an off-arm route (hash of path points and destination).",
+    "expect": "off: 1275 rises, 6036 +0, native let through +0; on: 6036 and 6037 rise, native let through rises; 6 household replans Succeeded, on-arm hashes among the off-arm hashes; no script error. No let through in the on arm = hollow.",
+    "stepsRequire": "end>=1",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "(?=[^]*\"jobyieldready\":true)(?=[^]*\"asyncroute\":true)(?=[^]*\"readyowndone\":true)",
+        "note": "release defaults read back: the switch and the two it needs are on"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": false,
+          "sim": "household"
+        },
+        "note": "the household stands still, so its route starts at the same point in both arms"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 20,
+        "note": "the selected Sim ends what he does"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "sim": "active",
+          "to": "far2"
+        },
+        "mustMatch": "\"plan\":\"Succeeded",
+        "note": "household route for the off/on comparison (planned, not walked)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "readyowndone": false
+        },
+        "mustMatch": "\"readyowndone\":false",
+        "waitS": 5,
+        "note": "arm off; 5 s: waits that began before the switch end"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "asks",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6036]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "skips",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[1275]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "through",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6037]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "native",
+          "log": "^route jobs ready own: asks \\d+, own job done and READY let through (\\d+), ",
+          "beat": "^route jobs sim waits: ",
+          "untilS": 90
+        },
+        "timeoutS": 100,
+        "note": "value after the next minute line"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "waitS": 10,
+        "note": "off wave 1"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "note": "off wave 2, household route planned inside it"
+      },
+      {
+        "cmd": "route_replan",
+        "args": {
+          "count": 3
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "waitS": 10,
+        "note": "off wave 3"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "waitS": 10,
+        "note": "off wave 4"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "skips",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[1275]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 20
+        },
+        "hollow": "no plan waited behind another Sim's job, so there was nothing to fix",
+        "tally": "off_skips"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "asks",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6036]"
+            }
+          },
+          "atMost": 0
+        },
+        "note": "off: the new ask never runs"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "native",
+          "log": "^route jobs ready own: asks \\d+, own job done and READY let through (\\d+), ",
+          "beat": "^route jobs sim waits: ",
+          "atMost": 0,
+          "untilS": 90
+        },
+        "note": "off: the native part never answers"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "readyowndone": true
+        },
+        "mustMatch": "\"readyowndone\":true",
+        "waitS": 2,
+        "note": "arm on"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "waitS": 10,
+        "note": "on wave 1"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "note": "on wave 2, household route planned inside it"
+      },
+      {
+        "cmd": "route_replan",
+        "args": {
+          "count": 3
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "waitS": 10,
+        "note": "on wave 3"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "waitS": 10,
+        "note": "on wave 4"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "waitS": 10,
+        "note": "on wave 5"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "cancel": true
+        },
+        "waitS": 10,
+        "note": "on wave 6"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "asks",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6036]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 20
+        },
+        "hollow": "the new ask never ran with the switch on",
+        "tally": "on_asks"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "through",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6037]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 20
+        },
+        "hollow": "ts3native never answered not busy with the switch on"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "native",
+          "log": "^route jobs ready own: asks \\d+, own job done and READY let through (\\d+), ",
+          "beat": "^route jobs sim waits: ",
+          "atLeast": 1,
+          "untilS": 90
+        },
+        "hollow": "the native part never let a finished own job through while another job ran",
+        "tally": "on_native"
+      },
+      {
+        "cmd": "route_replan",
+        "args": {
+          "result": true
+        },
+        "max": 1500,
+        "note": "household: rows 1-3 off, 4-6 on",
+        "mustMatch": "^\\{\"rows\":\\[\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\}(?:,\\{\"plan\":\"Succeeded[^}]*\"sig\":\"(?:\\1|\\2|\\3)\"\\}){3}\\]\\}$"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"readyowndone\":true",
+        "tally": "end",
+        "note": "switch still on at the end"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {}
+      }
+    ],
+    "regexCases": {
+      "^\\{\"rows\":\\[\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\}(?:,\\{\"plan\":\"Succeeded[^}]*\"sig\":\"(?:\\1|\\2|\\3)\"\\}){3}\\]\\}$": {
+        "match": [
+          "{\"rows\":[{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"}]}"
+        ],
+        "noMatch": [
+          "{\"rows\":[{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"FFFF2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"}]}",
+          "{\"rows\":[{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"}]}",
+          "{\"rows\":[{\"plan\":\"FailedBecauseNoPathToDestination\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"FailedBecauseNoPathToDestination\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"FailedBecauseNoPathToDestination\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"FailedBecauseNoPathToDestination\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"FailedBecauseNoPathToDestination\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"FailedBecauseNoPathToDestination\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"}]}"
+        ]
+      },
+      "(?=[^]*\"jobyieldready\":true)(?=[^]*\"asyncroute\":true)(?=[^]*\"readyowndone\":true)": {
+        "match": [
+          "{\"applied\":[],\"asyncroute\":true,\"readyowndone\":true,\"jobyieldready\":true}"
+        ],
+        "noMatch": [
+          "{\"applied\":[],\"asyncroute\":true,\"readyowndone\":true,\"jobyieldready\":false}"
+        ]
+      },
+      "\"readyowndone\":false": {
+        "match": [
+          "{\"applied\":[],\"readyowndone\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":[],\"readyowndone\":true}"
+        ]
+      },
+      "\"readyowndone\":true": {
+        "match": [
+          "{\"applied\":[],\"readyowndone\":true}"
+        ],
+        "noMatch": [
+          "{\"applied\":[],\"readyowndone\":false}"
+        ]
+      },
+      "\"plan\":\"Succeeded": {
+        "match": [
+          "{\"plan\":\"Succeeded\"}"
+        ],
+        "noMatch": [
+          "{\"plan\":\"FailedBecauseNoPathToDestination\"}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "windowreachmemo-probe",
+    "bug": "Windows.PlanRouteToExtinguish plans every window nobody can reach again on every ask (2 sync plans each): lag during an apartment fire (docs/714)",
+    "fix": "ts3fixes windowreachmemo (WindowReachMemo.cs on the shared ReachMemo.cs, default on since v0.3.5); windowreachmemohh stays off",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (built 2026-12-13, not run). Forced, no window is lit and nobody walks: EA's own spread test (TestCanBeSetOnFire) and the firefighter's own plan (PlanRouteToExtinguish) are asked for the windows of a Bridgeport apartment building, the lot kind of the player report. Same shape as s2591, which ran the code before the shared memo. Needs ts3agent with window_reach. Household check: windowreachmemohh is off, so a plan for the selected Sim is never answered from the memo.",
+    "expect": "off: 0 skipped, pass 2 and 3 would >= 1; on: pass 1 as EA, pass 2 and 3 skipped >= 1 with the same windows passing; answers after a door or lock change and after 30 sim-min are asked again; NPC plans skipped, household plans never; errors 0. No remembered window = hollow.",
+    "stepsRequire": "end>=1",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "windowreachmemo": false,
+          "windowreachmemohh": false
+        },
+        "mustMatch": "(?=[^]*\"windowreachmemo\":false)(?=[^]*\"windowreachmemohh\":false)",
+        "note": "arm off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "pick"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo pick: lot [0-9A-F]+ apt, windows ",
+        "hollow": "no apartment building with 6 upper outside windows in this world"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "reset"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo reset: hook live; ",
+        "note": "memo emptied"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "probe 3"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo probe: switch off, router (?!none,)[^;]+, hook live; pass 1: asked ([1-9]\\d*) pass (\\d+), EA calls [1-9]\\d*[^;]*, skipped 0, would 0, wall \\d+ ms; pass 2: asked \\1 pass \\2, EA calls [1-9]\\d*[^;]*, skipped 0, would [1-9]\\d*, wall \\d+ ms; pass 3: asked \\1 pass \\2, EA calls [1-9]\\d*[^;]*, skipped 0, would [1-9]\\d*, wall \\d+ ms; total [^;]*, errors 0, ",
+        "hollow": "no window of the picked lot is out of reach, or the memo did not answer",
+        "note": "off: EA plans every window in every pass"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "reset"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo reset: hook live; ",
+        "note": "memo emptied"
+      },
+      {
+        "cmd": "window_reach",
+        "args": {
+          "who": "npc"
+        },
+        "mustMatch": "^window_reach npc: windows ([1-9]\\d*); pass 1: EA calls \\1, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls \\1, skipped probe 0 npc 0 hh 0, would [1-9]\\d*, errors 0; no destination [1-9]\\d*; answers pass 1 and 2 same, ",
+        "hollow": "no window of the picked lot is out of reach, or the memo did not answer",
+        "timeoutS": 60,
+        "max": 1500,
+        "note": "off, NPC"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "reset"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo reset: hook live; ",
+        "note": "memo emptied"
+      },
+      {
+        "cmd": "window_reach",
+        "args": {
+          "who": "household"
+        },
+        "mustMatch": "^window_reach household: windows ([1-9]\\d*); pass 1: EA calls \\1, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls \\1, skipped probe 0 npc 0 hh 0, would [1-9]\\d*, errors 0; no destination [1-9]\\d*; answers pass 1 and 2 same, ",
+        "hollow": "no window of the picked lot is out of reach, or the memo did not answer",
+        "timeoutS": 60,
+        "max": 1500,
+        "note": "off, selected Sim"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "windowreachmemo": true
+        },
+        "mustMatch": "(?=[^]*\"windowreachmemo\":true)(?=[^]*\"windowreachmemohh\":false)",
+        "note": "arm on (release defaults)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "reset"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo reset: hook live; ",
+        "note": "memo emptied"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "probe 3"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo probe: switch on, router (?!none,)[^;]+, hook live; pass 1: asked ([1-9]\\d*) pass (\\d+), EA calls [1-9]\\d*[^;]*, skipped 0, would 0, wall \\d+ ms; pass 2: asked \\1 pass \\2, EA calls \\d+[^;]*, skipped [1-9]\\d*, would 0, wall \\d+ ms; pass 3: asked \\1 pass \\2, EA calls \\d+[^;]*, skipped [1-9]\\d*, would 0, wall \\d+ ms; total [^;]*, errors 0, ",
+        "hollow": "no window of the picked lot is out of reach, or the memo did not answer",
+        "note": "on: pass 2 and 3 from the memo, same windows pass"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sRm.Count"
+        },
+        "mustMatch": "^[1-9]\\d*$",
+        "hollow": "the shared memo is empty",
+        "note": "entries in the shared memo"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "stale",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[8237]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "window_reach",
+        "args": {
+          "touch": true
+        },
+        "note": "what a door lock or room change on the lot calls"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "probe 1"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo probe: switch on, router (?!none,)[^;]+, hook live; pass 1: asked [1-9]\\d* pass \\d+, EA calls [1-9]\\d*[^;]*, skipped 0, would 0, wall \\d+ ms; total [^;]*, errors 0, ",
+        "note": "asked again after the change"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "stale",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[8237]"
+            }
+          },
+          "atLeast": 1
+        },
+        "hollow": "no remembered answer was dropped"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "stale2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[8237]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "clock",
+          "agent": {
+            "cmd": "time"
+          },
+          "path": "minutes_total"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "clock",
+          "agent": {
+            "cmd": "time"
+          },
+          "path": "minutes_total",
+          "atLeast": 32,
+          "untilS": 150
+        },
+        "note": "past the 30 sim-min life of an answer"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "probe 1"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo probe: switch on, router (?!none,)[^;]+, hook live; pass 1: asked [1-9]\\d* pass \\d+, EA calls [1-9]\\d*[^;]*, skipped 0, would 0, wall \\d+ ms; total [^;]*, errors 0, ",
+        "note": "asked again after 30 sim-min"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "stale2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[8237]"
+            }
+          },
+          "atLeast": 1
+        },
+        "hollow": "no remembered answer expired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "reset"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo reset: hook live; ",
+        "note": "memo emptied"
+      },
+      {
+        "cmd": "window_reach",
+        "args": {
+          "who": "npc"
+        },
+        "mustMatch": "^window_reach npc: windows ([1-9]\\d*); pass 1: EA calls \\1, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls \\d+, skipped probe 0 npc [1-9]\\d* hh 0, would 0, errors 0; no destination [1-9]\\d*; answers pass 1 and 2 same, ",
+        "hollow": "no window of the picked lot is out of reach, or the memo did not answer",
+        "timeoutS": 60,
+        "max": 1500,
+        "note": "on, NPC: from the memo, same answers"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.WindowReachMemoCheck",
+          "args": [
+            "reset"
+          ]
+        },
+        "max": 1500,
+        "timeoutS": 60,
+        "mustMatch": "^windowreachmemo reset: hook live; ",
+        "note": "memo emptied"
+      },
+      {
+        "cmd": "window_reach",
+        "args": {
+          "who": "household"
+        },
+        "mustMatch": "^window_reach household: windows ([1-9]\\d*); pass 1: EA calls \\1, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls \\1, skipped probe 0 npc 0 hh 0, would [1-9]\\d*, errors 0; no destination [1-9]\\d*; answers pass 1 and 2 same, ",
+        "hollow": "no window of the picked lot is out of reach, or the memo did not answer",
+        "timeoutS": 60,
+        "max": 1500,
+        "note": "on, selected Sim: EA plans every time, 0 skipped"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "(?=[^]*\"windowreachmemo\":true)(?=[^]*\"windowreachmemohh\":false)",
+        "tally": "end"
+      }
+    ],
+    "regexCases": {
+      "^windowreachmemo probe: switch off, router (?!none,)[^;]+, hook live; pass 1: asked ([1-9]\\d*) pass (\\d+), EA calls [1-9]\\d*[^;]*, skipped 0, would 0, wall \\d+ ms; pass 2: asked \\1 pass \\2, EA calls [1-9]\\d*[^;]*, skipped 0, would [1-9]\\d*, wall \\d+ ms; pass 3: asked \\1 pass \\2, EA calls [1-9]\\d*[^;]*, skipped 0, would [1-9]\\d*, wall \\d+ ms; total [^;]*, errors 0, ": {
+        "match": [
+          "windowreachmemo probe: switch off, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 2: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 15, wall 42 ms; pass 3: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 15, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 0, EA calls 84 (168 plans) 120 ms"
+        ],
+        "noMatch": [
+          "windowreachmemo probe: switch on, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 2: asked 28 pass 3, EA calls 13 (26 plans) 40 ms, skipped 15, would 0, wall 42 ms; pass 3: asked 28 pass 3, EA calls 13 (26 plans) 40 ms, skipped 15, would 0, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 0, EA calls 84 (168 plans) 120 ms",
+          "windowreachmemo probe: switch off, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 2: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 3: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 0, EA calls 84 (168 plans) 120 ms"
+        ]
+      },
+      "^windowreachmemo probe: switch on, router (?!none,)[^;]+, hook live; pass 1: asked ([1-9]\\d*) pass (\\d+), EA calls [1-9]\\d*[^;]*, skipped 0, would 0, wall \\d+ ms; pass 2: asked \\1 pass \\2, EA calls \\d+[^;]*, skipped [1-9]\\d*, would 0, wall \\d+ ms; pass 3: asked \\1 pass \\2, EA calls \\d+[^;]*, skipped [1-9]\\d*, would 0, wall \\d+ ms; total [^;]*, errors 0, ": {
+        "match": [
+          "windowreachmemo probe: switch on, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 2: asked 28 pass 3, EA calls 13 (26 plans) 40 ms, skipped 15, would 0, wall 42 ms; pass 3: asked 28 pass 3, EA calls 13 (26 plans) 40 ms, skipped 15, would 0, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 0, EA calls 84 (168 plans) 120 ms"
+        ],
+        "noMatch": [
+          "windowreachmemo probe: switch off, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 2: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 15, wall 42 ms; pass 3: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 15, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 0, EA calls 84 (168 plans) 120 ms",
+          "windowreachmemo probe: switch on, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 2: asked 28 pass 4, EA calls 13 (26 plans) 40 ms, skipped 15, would 0, wall 42 ms; pass 3: asked 28 pass 3, EA calls 13 (26 plans) 40 ms, skipped 15, would 0, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 0, EA calls 84 (168 plans) 120 ms",
+          "windowreachmemo probe: switch on, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 2: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 3: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 0, EA calls 84 (168 plans) 120 ms",
+          "windowreachmemo probe: switch on, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; pass 2: asked 28 pass 3, EA calls 13 (26 plans) 40 ms, skipped 15, would 0, wall 42 ms; pass 3: asked 28 pass 3, EA calls 13 (26 plans) 40 ms, skipped 15, would 0, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 2, EA calls 84 (168 plans) 120 ms"
+        ]
+      },
+      "^windowreachmemo probe: switch on, router (?!none,)[^;]+, hook live; pass 1: asked [1-9]\\d* pass \\d+, EA calls [1-9]\\d*[^;]*, skipped 0, would 0, wall \\d+ ms; total [^;]*, errors 0, ": {
+        "match": [
+          "windowreachmemo probe: switch on, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 28 (56 plans) 40 ms, skipped 0, would 0, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 0, EA calls 84 (168 plans) 120 ms"
+        ],
+        "noMatch": [
+          "windowreachmemo probe: switch on, router Tiara Angelista, hook live; pass 1: asked 28 pass 3, EA calls 13 (26 plans) 40 ms, skipped 15, would 0, wall 42 ms; total skipped probe 30 npc 0 hh 0, would 30, remembered 15, errors 0, EA calls 84 (168 plans) 120 ms"
+        ]
+      },
+      "^window_reach npc: windows ([1-9]\\d*); pass 1: EA calls \\1, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls \\1, skipped probe 0 npc 0 hh 0, would [1-9]\\d*, errors 0; no destination [1-9]\\d*; answers pass 1 and 2 same, ": {
+        "match": [
+          "window_reach npc: windows 20; pass 1: EA calls 20, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls 20, skipped probe 0 npc 0 hh 0, would 15, errors 0; no destination 15; answers pass 1 and 2 same, last arm first; shared memo entries 15; 4,4,1"
+        ],
+        "noMatch": [
+          "window_reach npc: windows 20; pass 1: EA calls 20, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls 5, skipped probe 0 npc 15 hh 0, would 0, errors 0; no destination 15; answers pass 1 and 2 same, last arm first; shared memo entries 15; 4,4,1",
+          "window_reach npc: windows 20; pass 1: EA calls 20, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls 20, skipped probe 0 npc 0 hh 0, would 0, errors 0; no destination 0; answers pass 1 and 2 same, last arm first; shared memo entries 15; 4,4,1"
+        ]
+      },
+      "^window_reach household: windows ([1-9]\\d*); pass 1: EA calls \\1, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls \\1, skipped probe 0 npc 0 hh 0, would [1-9]\\d*, errors 0; no destination [1-9]\\d*; answers pass 1 and 2 same, ": {
+        "match": [
+          "window_reach household: windows 20; pass 1: EA calls 20, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls 20, skipped probe 0 npc 0 hh 0, would 15, errors 0; no destination 15; answers pass 1 and 2 same, last arm first; shared memo entries 15; 4,4,1"
+        ],
+        "noMatch": [
+          "window_reach household: windows 20; pass 1: EA calls 20, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls 5, skipped probe 0 npc 0 hh 15, would 0, errors 0; no destination 15; answers pass 1 and 2 same, last arm first; shared memo entries 15; 4,4,1"
+        ]
+      },
+      "^window_reach npc: windows ([1-9]\\d*); pass 1: EA calls \\1, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls \\d+, skipped probe 0 npc [1-9]\\d* hh 0, would 0, errors 0; no destination [1-9]\\d*; answers pass 1 and 2 same, ": {
+        "match": [
+          "window_reach npc: windows 20; pass 1: EA calls 20, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls 5, skipped probe 0 npc 15 hh 0, would 0, errors 0; no destination 15; answers pass 1 and 2 same, last arm first; shared memo entries 15; 4,4,1"
+        ],
+        "noMatch": [
+          "window_reach npc: windows 20; pass 1: EA calls 20, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls 20, skipped probe 0 npc 0 hh 0, would 15, errors 0; no destination 15; answers pass 1 and 2 same, last arm first; shared memo entries 15; 4,4,1",
+          "window_reach npc: windows 20; pass 1: EA calls 20, skipped probe 0 npc 0 hh 0, would 0, errors 0; pass 2: EA calls 5, skipped probe 0 npc 15 hh 0, would 0, errors 0; no destination 15; answers pass 1 and 2 DIFFERENT, last arm first; shared memo entries 15; 4,4,1"
+        ]
+      },
+      "^windowreachmemo reset: hook live; ": {
+        "match": [
+          "windowreachmemo reset: hook live; skipped probe 0 npc 0 hh 0, would 0"
+        ],
+        "noMatch": [
+          "windowreachmemo reset: hook NOT installed; skipped probe 0"
+        ]
+      },
+      "^windowreachmemo pick: lot [0-9A-F]+ apt, windows ": {
+        "match": [
+          "windowreachmemo pick: lot 1A2B3C apt, windows 28"
+        ],
+        "noMatch": [
+          "windowreachmemo pick: NO CASE (no lot with 6 upper outside windows)",
+          "windowreachmemo pick: lot 1A2B3C, windows 9"
+        ]
+      },
+      "^[1-9]\\d*$": {
+        "match": [
+          "15"
+        ],
+        "noMatch": [
+          "0"
+        ]
+      },
+      "(?=[^]*\"windowreachmemo\":false)(?=[^]*\"windowreachmemohh\":false)": {
+        "match": [
+          "{\"applied\":[],\"windowreachmemo\":false,\"windowreachmemohh\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":[],\"windowreachmemo\":true,\"windowreachmemohh\":false}"
+        ]
+      },
+      "(?=[^]*\"windowreachmemo\":true)(?=[^]*\"windowreachmemohh\":false)": {
+        "match": [
+          "{\"applied\":[],\"windowreachmemo\":true,\"windowreachmemohh\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":[],\"windowreachmemo\":true,\"windowreachmemohh\":true}"
+        ]
+      }
+    }
   }
 ]
