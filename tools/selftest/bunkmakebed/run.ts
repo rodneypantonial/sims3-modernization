@@ -18,8 +18,8 @@ const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f)
 const fail = (m: string) => { console.error('FAIL ' + m); process.exit(1); };
 const bf = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 for (const k of ['kBunkMakeBed', 'kBunkMakeBedHousehold']) {
-  if (!bf.includes(`<${k} value="False" />`)) fail(k + ' is not False in build-fixes.ts TUNING_XML');
-  if (!new RegExp(`public static bool ${k} = false;`).test(src('Instantiator.cs'))) fail(k + ' default is not false in Instantiator.cs');
+  if (!bf.includes(`<${k} value="True" />`)) fail(k + ' is not True (ON in the v0.3.5 RC) in build-fixes.ts TUNING_XML');
+  if (!new RegExp(`public static bool ${k} = true;`).test(src('Instantiator.cs'))) fail(k + ' default is not true (ON in the v0.3.5 RC) in Instantiator.cs');
 }
 const fx = src('Fixes.cs'), bk = src('BunkMakeBed.cs');
 if (!/case "bunkmakebed": return Instantiator\.kBunkMakeBed;/.test(fx) || !/case "bunkmakebedhh": return Instantiator\.kBunkMakeBedHousehold;/.test(fx)) fail('ShortcutOn has no bunkmakebed / bunkmakebedhh case');
@@ -34,4 +34,4 @@ if (slots < 9530) fail('kCounterSlots ' + slots + ' does not cover 9520-9529');
 // (BunkMakeBed.cs's lot report plans on the bed on purpose: it shows EA's failing plan next to the fixed one)
 if (/PlanToSlot\(bed, (part|p)\.RoutingSlot\)/.test(src('MakeBedBoth.cs'))) fail('MakeBedBoth.cs plans a bed part on the bed instead of its RouteTarget');
 if (/PlanToSlot\(bed, part\.RoutingSlot\)/.test(readFileSync(join(ROOT, 'mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'ForcedReproHandlers.cs'), 'utf8'))) fail('bed_setup plans a bed part on the bed instead of its RouteTarget');
-console.log('bunkmakebed source rules ok (default off, hook only when on at load, tuned gate, counters 9520-9529, RouteTarget walks)');
+console.log('bunkmakebed source rules ok (default ON in the v0.3.5 RC, hook only when on at load, tuned gate, counters 9520-9529, RouteTarget walks)');

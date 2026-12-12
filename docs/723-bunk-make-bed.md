@@ -69,7 +69,7 @@ part's `RoutingSlot` on a bed): only `BedMakeBed.Route`. `PartComponent.GetClose
 
 ## 3. Proof status
 
-- Offline: `tools/selftest/bunkmakebed` (rules, scope, 6 hand mutants all caught; source rules: default off, tuned gate,
+- Offline: `tools/selftest/bunkmakebed` (rules, scope, 6 hand mutants all caught; source rules: default ON in the v0.3.5 RC, tuned gate,
   hook only when on at load, ShortcutOn cases, counters covered, RouteTarget walks). ts3fixes builds.
 - In game: forced repro `bunkmakebed-force`, job `bunkmakebed1212` (2026-12-12): **PASS**, one firing, one load, one
   run per arm. Package built `--on bunkmakebed --on bunkmakebedhh`; the off arm turns both off at run time. A bunk bed
