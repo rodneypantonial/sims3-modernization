@@ -351,3 +351,9 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   }
   console.log('fixes-require selftest: PASS');
 })();
+// mutant: ["total counted as change","{ [r.name]: e - b }","{ [r.name]: e }"]
+// mutant: ["missing counter passes","if (typeof v !== 'number') { fails.push(`${name} missing`); continue; }","if (typeof v !== 'number') continue;"]
+// mutant: ["no start reading passes","if (!start) { fails.push(`${rule}: UNKNOWN, no start reading of the counters (use ${r.name}:abs for a total)`); continue; }","if (!start) continue;"]
+// mutant: ["N/A answer passes","const na = s.cmd === 'reflect_call' && !s.naOk","const na = false && !s.naOk"]
+// mutant: ["cleanup regex counts as checked","walk(v, live && k !== 'cleanup')","walk(v, live)"]
+// mutant: ["stale regexCases pass","if (!res.has(re)) { errs.push(`${e.id}: regexCases /${re}/ is no mustMatch of this entry's steps`); continue; }",""]
