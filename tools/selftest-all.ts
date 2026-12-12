@@ -394,6 +394,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 const TIMEOUT_S: Record<string, number> = {
   'tools/selftest-all.ts': 240, // its self-check runs 8 child runs of itself end to end (~70 s alone)
   'tools/harness/queue-wiring-selftest.ts': 420, // two queue.ts --dry-run passes: ~140 s alone on master 12-12 (TIMEOUT at 180 s under load), 3x headroom
+  'tools/harness/machine-load.ts': 180, // 33 s of samples, then up to 90 s more for the first row on a loaded machine
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once
@@ -485,9 +486,21 @@ function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: bool
 
 let TMP = '';
 const strip = (src: string) => stripTypeScriptTypes(src, { mode: 'strip' });
-async function compile(rel: string): Promise<string> {
+// '' = compiles, COMPILE_UNKNOWN = node --check was cut off (timeout, or it died without a message), else the real error. A cut-off .mjs
+// check must not go on to the .cjs fallback: that one fails on every ES module ("Cannot use import statement outside a module", the
+// false FAILs under load of 2026-12-11), and a cut-off .js check has no output, which used to read as "compiles".
+// mutant: ["compile timeout falls through", "if (r.timedOut || (r.code !== 0 && !r.out.trim())) return COMPILE_UNKNOWN;", ""]
+export const COMPILE_UNKNOWN = 'node --check did not finish';
+// limits of the first compile check (4 in parallel, low priority) and of the recheck alone at the end
+const COMPILE_S = (process.env.SELFTEST_COMPILE_S ?? '30,180').split(',').map(Number);   // env: tests only
+async function compile(rel: string, limitS = COMPILE_S[0], low = true, exec: typeof run = run): Promise<string> {
   const abs = join(ROOT, rel);
-  if (!/\.(ts|mts|cts)$/.test(rel)) { const r = await run(['--check', abs], 30, { low: true }); return r.code === 0 ? '' : r.out.trim(); }
+  const check = async (f: string) => {
+    const r = await exec(['--check', f], limitS, { low });
+    if (r.timedOut || (r.code !== 0 && !r.out.trim())) return COMPILE_UNKNOWN;
+    return r.code === 0 ? '' : r.out.trim();
+  };
+  if (!/\.(ts|mts|cts)$/.test(rel)) return check(abs);
   let js: string;
   try { js = strip(readFileSync(abs, 'utf8')); } catch (e: any) { return `${rel}: ${e.code ?? ''} ${e.message}`; }
   const base = join(TMP, rel.replaceAll('/', '__'));
@@ -495,11 +508,15 @@ async function compile(rel: string): Promise<string> {
   let first = '';
   for (const x of exts) {
     writeFileSync(base + x, js);
-    const r = await run(['--check', base + x], 30, { low: true });
-    if (r.code === 0) return '';
-    first ||= r.out.trim().replaceAll(base + x, rel);
+    const e = await check(base + x);
+    if (!e || e === COMPILE_UNKNOWN) return e;
+    first ||= e.replaceAll(base + x, rel);
   }
   return first;
+}
+async function compileAll(files: string[], n: number, limitS: number, low: boolean): Promise<string[]> {
+  TMP = mkdtempSync(join(tmpdir(), 'selftest-all-'));
+  try { return await pool(files, n, f => compile(f, limitS, low)); } finally { rmSync(TMP, { recursive: true, force: true }); }
 }
 
 // docs/1015 F2: a check that hits its timeout under load is rerun once at the end of the run, alone (exclusive lock); only that
@@ -554,6 +571,15 @@ async function selfCheck() {
         ok(r === '', `ESM fixture ${n} must compile: ${r}`);
       }
     } finally { rmSync(fx, { recursive: true, force: true }); }
+    // a cut-off node --check is unknown (never the .cjs fallback's error, never "compiles"); a real syntax error keeps its message.
+    // No such words in the ok() texts: run-mutants reads them as an invalid mutant.
+    const fake = (...rs: Partial<Res>[]) => { const left = [...rs]; return async () => ({ code: 0, out: '', timedOut: false, ms: 0, ...(left.shift() ?? { code: 1, out: 'ran once too often' }) }) as Res; };
+    const cut = { code: null, timedOut: true }, syn = { code: 1, out: 'SyntaxError: Unexpected end of input' }, cjs = { code: 1, out: 'SyntaxError: Cannot use import statement outside a module' };
+    const ts = 'tools/registry.ts', js = 'tools/agent-merge.cjs';
+    ok(await compile(ts, 1, true, fake(cut, cjs)) === COMPILE_UNKNOWN, 'cut-off .mjs check is unknown, the .cjs fallback does not run');
+    ok(await compile(js, 1, true, fake(cut)) === COMPILE_UNKNOWN && await compile(js, 1, true, fake({ code: 1 })) === COMPILE_UNKNOWN, 'cut-off or silent .cjs check is unknown, not ok');
+    ok(await compile(ts, 1, true, fake(syn, cjs)) === syn.out && await compile(js, 1, true, fake(syn)) === syn.out, 'a real error fails at once with its own message');
+    ok(await compile(ts, 1, true, fake(cjs, {})) === '', 'CommonJS text passes through the .cjs fallback');
   } finally { rmSync(TMP, { recursive: true, force: true }); }
   guardExit();
   // end-to-end: a held lock is waited out and the run still ends with a summary; a lock timeout, a silent exit(0) and a 0-script selection all end non-zero
@@ -578,6 +604,11 @@ async function selfCheck() {
     rmSync(join(lk, 'lock'), { force: true });   // the holder of the tests above
     const rt = await me(['--lock-timeout', '5'], { SELFTEST_TIMEOUT_S: '0.001' });
     ok(rt.code === 1 && /RETRY +tools\/registry\.ts timed out/.test(rt.out) && /^retry alone: 1 check/m.test(rt.out) && /TIMEOUT +tools\/registry\.ts .*\[retry alone\]/.test(rt.out) && /^self-checks: 0 PASS, 0 FAIL, 1 TIMEOUT/m.test(rt.out) && /^retried alone: 1 \(tools\/registry\.ts NOT PASS\)/m.test(rt.out), `retry alone (exit ${rt.code}): ${rt.out.slice(-400)}`);
+    // compile check end to end: cut off in the first pass = rechecked alone and green; cut off again = not a pass
+    const quiet = (s: string) => s.slice(-500).replace(/COMPILE FAIL|SyntaxError/g, 'compile-fail');
+    const c1 = await me(['--no-lock'], { SELFTEST_COMPILE_S: '0.001,180' }), c2 = await me(['--no-lock'], { SELFTEST_COMPILE_S: '0.001,0.001' });
+    ok(c1.code === 0 && /^compile: 0 ok, 0 failed, 1 not finished/m.test(c1.out) && /compile ok tools\/registry\.ts \[recheck alone\]/.test(c1.out) && /^self-checks: 1 PASS, 0 FAIL/m.test(c1.out), `compile recheck passes (exit ${c1.code}): ${quiet(c1.out)}`);
+    ok(c2.code === 1 && /NOT PASS COMPILE FAIL tools\/registry\.ts: node --check did not finish/.test(c2.out), `compile recheck cut off too = not a pass (exit ${c2.code}): ${quiet(c2.out)}`);
     // lane deferral end to end: --defer-timing after --timing wins for --timing (no skip); a deferred run skips the TIMING check, says so, exits 0
     const df = spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', 'tools/registry.ts', '--no-pure', '--defer-timing'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk }, encoding: 'utf8', windowsHide: true });
     ok(df.status === 0 && /^timing: deferred 1 TIMING checks/m.test(df.stdout) && /^self-checks: 0 PASS/m.test(df.stdout) && !/PASS +tools\/registry\.ts/.test(df.stdout), `deferred run (exit ${df.status}): ${df.stdout.slice(-300)}`);
@@ -586,13 +617,14 @@ async function selfCheck() {
     writeFileSync(join(lk, 'empty-classes.txt'), '# none\n');
     const nc = await me(['--lock-timeout', '5'], { SELFTEST_CLASS_FILE: join(lk, 'empty-classes.txt') });
     ok(nc.code === 1 && /UNCLASSIFIED tools\/registry\.ts +suggest \w+/.test(nc.out) && !/PASS +tools\/registry/.test(nc.out) && !/NO SUMMARY/.test(nc.out), `unclassified: FAIL at once (exit ${nc.code}): ${nc.out.slice(-300)}`);
+    // --base HEAD: a CI checkout has no master ref (PR 1060)
     // --failed: reruns the failed names of this worktree's newest stamp (proctree is not in the core set), says so, stays partial; without a stamp it does not
     const wtName = ROOT.replaceAll('\\', '/').split('/').pop()!;
     // the failed name must not be picked by --changed on its own, or the mutant that drops failed names survives (12-12)
-    const chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'master'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } };
+    const chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'HEAD'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } };
     const fx = ['tools/proctree.ts', 'tools/registry.ts', 'tools/addr-codemod.ts', 'tools/alloc-owner-tags.ts'].find(f => !chg(f)) ?? 'tools/proctree.ts';
     const fxRe = new RegExp('PASS +' + fx.replace(/[./]/g, '\\$&'));
-    const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', fx, '--only', 'tools/registry.ts', '--failed', '--timing', '--no-lock'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
+    const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', fx, '--only', 'tools/registry.ts', '--failed', '--base', 'HEAD', '--timing', '--no-lock'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
     mkdirSync(join(lk, 'fa'), { recursive: true });
     writeFileSync(join(lk, 'fa', 'a'.repeat(40) + '.json'), JSON.stringify({ worktree: wtName, failed: [`FAIL ${fx}`], at: '2026-12-12T00:00:00Z', mode: 'full' }));
     const f1 = fr('fa'), f0 = fr('fb');
@@ -713,11 +745,11 @@ async function main() {
   let clockUse = violated.size;
   for (const [f, v] of violated) console.log(`  PURE VIOLATION ${f}: marked pure but uses the clock (add '// selftest-pure-ok: <reason>' on the line, or remove it from tools/selftest-pure.txt)\n${v.slice(0, 5).map(x => '      ' + x).join('\n')}`);
   const t1 = Date.now();
-  TMP = mkdtempSync(join(tmpdir(), 'selftest-all-'));
-  const compileErr = await pool(sel, 4, compile);
-  rmSync(TMP, { recursive: true, force: true });
-  const bad = sel.filter((_, i) => compileErr[i]);
-  console.log(`compile: ${sel.length - bad.length} ok, ${bad.length} failed`);
+  const compileErr = await compileAll(sel, 4, COMPILE_S[0], true);
+  // a compile check that did not finish is unknown, not a FAIL: its self-check still runs, the compile check runs again alone at the end
+  const unknown = sel.filter((_, i) => compileErr[i] === COMPILE_UNKNOWN);
+  const bad = sel.filter((_, i) => compileErr[i] && compileErr[i] !== COMPILE_UNKNOWN);
+  console.log(`compile: ${sel.length - bad.length - unknown.length} ok, ${bad.length} failed${unknown.length ? `, ${unknown.length} not finished in ${COMPILE_S[0]} s (rechecked alone at the end): ${unknown.join(', ')}` : ''}`);
   for (const f of bad) console.log(`  COMPILE FAIL ${f}\n${tail(compileErr[sel.indexOf(f)], 8)}`);
 
   // lane runs defer TIMING checks (they wait for the measurement step); the stamp says so and lists them (selftest-lock.ts deferTiming)
@@ -762,6 +794,13 @@ async function main() {
       retrying = true;
       await runPhases({ files: [...retries], classOf: () => 'TIMING' as const, check, heavy: () => true, lock: lockOpts, slowN, noLock: !!values['no-lock'], runPure: async () => {} });
     }
+    if (unknown.length) await runPhases({ files: unknown, classOf: () => 'TIMING' as const, heavy: () => true, lock: lockOpts, slowN, noLock: !!values['no-lock'], runPure: async () => {},
+      check: async f => {
+        const [e] = await compileAll([f], 1, COMPILE_S[1], false);
+        console.log(e ? `  COMPILE FAIL ${f} [recheck alone, limit ${COMPILE_S[1]} s]\n${tail(e, 8)}` : `  compile ok ${f} [recheck alone]`);
+        // mutant: ["unfinished recheck passes", "if (e) { bad.push(f);", "if (e && e !== COMPILE_UNKNOWN) { bad.push(f);"]
+        if (e) { bad.push(f); notPass.push(`COMPILE FAIL ${f}: ${e.split('\n').find(l => /Error/.test(l)) ?? e.split('\n')[0]}`); }
+      } });
   } catch (e) {
     console.log(lockFail(e) ?? `FAIL run aborted: ${(e as Error)?.stack?.split('\n').slice(0, 4).join(' | ') ?? e}`);
     console.log(`self-checks so far: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${checks.length - st.ran()} did not run (run stopped, no stamp)`);

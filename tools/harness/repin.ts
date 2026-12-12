@@ -39,7 +39,7 @@ const pinned = (o: any) => !!(o.pinReason || o.keepPin);
 // glob (* and ?) over the queue file base name, without .json
 export const globRe = (g: string) => new RegExp('^' + g.replace(/\.json$/, '').split('*').map(p => p.split('?').map(reEsc).join('.')).join('.*') + '$');
 
-type Plan = { pairs: [string, string][]; oldTags: string[]; notes: string[] };
+type Plan = { pairs: [string, string][]; oldTags: string[]; notes: string[]; refuse: string[] };
 // A fixes package is often a tuning variant of its set (<set>-arrive: kCloudedVenues + kCloudedVenueRouteHook off for the lever-off
 // arrive job). Repinning it to the plain <set> silently drops the job's premise (bp-clouded-arrive 1209 ran with the lever on), so the
 // new name is the <set> or <set>-* fixes package whose builds.json tuning differs from the old one in the fewest switches (tie: the
@@ -53,6 +53,28 @@ export function fixesTarget(oldName: string, set: string, byName: Map<string, Bu
   return cands.map(b => ({ n: b.name, d: tuneDiff(old, b.tuning!) }))
     .sort((x, y) => x.d - y.d || x.n.length - y.n.length || x.n.localeCompare(y.n))[0]?.n ?? base;
 }
+// N12: a variant of the old set (<oldset>-x) differs from its plain package in some switches; the target must carry the same values for
+// them, else the premise is lost. Returns the missing-variant text, or undefined when fine (not a variant, or no tuning records).
+// A nested variant (<oldset>-s2-mrp) is compared with every '-' prefix that has a tuning record (<oldset>-s2 and <oldset>): against the
+// nearest one only, the switches -s2 itself set would go unnoticed.
+// mutant: ["variant gap never found", "return bad.size ? ", "return false ? "]
+// mutant: ["gap ignored in repinText", "if (gap) { plan.refuse.push(gap); continue; }", ""]
+// mutant: ["nearest plain package only", "if (!plain) continue;", "if (!plain || i < parts.length - 1) continue;"]
+// mutant: ["outermost plain package only", "if (!plain) continue;", "if (!plain || i > 1) continue;"]
+export function variantGap(oldName: string, to: string, byName: Map<string, Build>): string | undefined {
+  const old = byName.get(oldName)?.tuning, tgt = byName.get(`ts3fixes.package.${to}`)?.tuning;
+  if (!old) return undefined;
+  const parts = oldName.split('-'), bad = new Set<string>();
+  for (let i = parts.length - 1; i >= 1; i--) {
+    const plain = byName.get(parts.slice(0, i).join('-'))?.tuning;
+    if (!plain) continue;
+    for (const k of new Set([...Object.keys(old), ...Object.keys(plain)])) {
+      const v = JSON.stringify(old[k] ?? false);
+      if (v !== JSON.stringify(plain[k] ?? false) && v !== JSON.stringify(tgt?.[k] ?? false)) bad.add(k);
+    }
+  }
+  return bad.size ? `${oldName} sets ${[...bad].join(', ')} but ts3fixes.package.${to} does not: build the variant, builds.ts add, register again` : undefined;
+}
 // what one unit (job object or the queue's non-job keys) changes: [old, new] string pairs on JSON text fragments
 function unitPairs(u: any, set: string, byName: Map<string, Build>, plan: Plan, skipTags: Set<string>) {
   const walk = (o: any) => {
@@ -64,6 +86,7 @@ function unitPairs(u: any, set: string, byName: Map<string, Build>, plan: Plan, 
         if (!byName.has(`ts3${KEYS[k]}.${set}`)) { plan.notes.push(`${k}: no ts3${KEYS[k]}.${set}`); continue; }
         const to = KEYS[k] === 'fixes.package' ? fixesTarget(`ts3fixes.package.${m[2]}`, set, byName).slice('ts3fixes.package.'.length) : set;
         if (m[2] === to) continue;
+        if (KEYS[k] === 'fixes.package') { const gap = variantGap(`ts3fixes.package.${m[2]}`, to, byName); if (gap) { plan.refuse.push(gap); continue; } }
         if (to !== set) plan.notes.push(`${k}: variant ${to} (tuning closest to ${m[2]})`);
         plan.pairs.push([JSON.stringify(v), JSON.stringify(m[1] + to)]);
         if (k === 'asi') { skipTags.add(m[2]); plan.oldTags.push(m[2]); }
@@ -106,9 +129,10 @@ export function repinText(text: string, set: string, builds: Build[], includePin
   const jobs: any[] = Array.isArray(json) ? json : json.jobs;
   const rest = Array.isArray(json) ? {} : { ...json, jobs: undefined };
   const live = jobs.filter(j => !pinned(j)), pinnedJobs = jobs.filter(j => pinned(j));
-  const plan: Plan = { pairs: [], oldTags: [], notes: [] };
+  const plan: Plan = { pairs: [], oldTags: [], notes: [], refuse: [] };
   const oldTags = new Set<string>();
   for (const u of [...live, rest]) unitPairs(u, set, byName, plan, oldTags);
+  if (plan.refuse.length) return { status: 'skip', why: `missing tuning variant, queue stays on its old set: ${[...new Set(plan.refuse)].join('; ')}`, oldBuild: [...oldTags].join(',') || '-' };
   if (!live.length && !plan.pairs.length) return { status: 'skip', why: 'all jobs have pinReason', oldBuild: [...new Set(jobs.map(j => tag(j.asi)))].join(',') };
   const oldVers = [...oldTags].map(t => byName.get(`ts3native.asi.${t}`)?.version).filter((v): v is string => !!v);
   const pairs = [...new Map([...plan.pairs, ...(asiNew?.version ? versionPairs(oldVers, asiNew.version) : [])]).entries()];
@@ -147,11 +171,39 @@ export function started(name: string, roots: string[]): string | undefined {
   return undefined;
 }
 
-// queue.ts parse checks (regexCases, version pin, missing files) on a queue file: '' or the reason it fails
-export function queueDryRun(file: string): string {
-  try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), file, '--dry-run'], { windowsHide: true, cwd: ROOT, stdio: 'pipe', timeout: 600000, env: { ...process.env, TS3_AUDIT_EXIT: '0' } }); return ''; } // audit V lines print, they do not fail a repin
-  catch (e: any) { return `queue.ts --dry-run: ${e.code === 'ETIMEDOUT' ? 'timeout 600 s' : String(e.stderr || e.stdout || e.message).trim().split('\n').map(l => l.trim()).filter(l => l && !/^Node\.js v/.test(l)).slice(-3).join(' | ').slice(0, 400)}`; }
+// queue.ts parse checks (regexCases, version pin, missing files) on a queue file, for the jobs `flags` (--only / --from) select: '' or the reason it fails
+export function queueDryRun(file: string, flags: string[] = []): string {
+  try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), file, '--dry-run', ...flags], { windowsHide: true, cwd: ROOT, stdio: 'pipe', timeout: 600000, maxBuffer: 64 << 20, env: { ...process.env, TS3_AUDIT_EXIT: '0' } }); return ''; } // audit V lines print, they do not fail a repin
+  catch (e) { return dryRunWhy(e, flags); }
 }
+// The whole stderr (the 3 last lines were only stack frames, 2026-12-12), plus the problem lines of stdout: queue.ts prints its
+// `reach: ERROR` lines there and leaves stderr empty (an empty Buffer is truthy, so `stderr || stdout` gave no reason at all).
+// mutant: ["stdout problems lost", "/\\bERROR\\b|\\bFAIL|refus|MISSING|^preflight/.test(l)", "false"]
+// mutant: ["stderr cut", "[...err, ", "[...err.slice(-3), "]
+export function dryRunWhy(e: any, flags: string[] = []): string {
+  const lines = (b: unknown) => String(b ?? '').split(/\r?\n/).map(l => l.trimEnd()).filter(Boolean);
+  const err = lines(e.stderr), out = lines(e.stdout), hits = out.filter(l => /\bERROR\b|\bFAIL|refus|MISSING|^preflight/.test(l));
+  const text = [...err, ...(hits.length || err.length ? hits : out.slice(-20))];
+  return `${['queue.ts --dry-run', ...flags].join(' ')}: ${e.code === 'ETIMEDOUT' ? 'timeout 600 s' : `exit ${e.status ?? e.code}`}\n${(text.length ? text : [String(e.message)]).map(l => '    ' + l).join('\n')}`;
+}
+// The flag sets this queue file is started with: `?--only=..` of its entries in live chains and of the backlog scripts (<NN>-x.sh,
+// .sh.hold) that name it. A job no launcher runs must not refuse a repin (rv-saveload without its save, 2026-12-12). Every launcher
+// narrows = one dry-run per set; no launcher, or one that runs the whole queue = the whole queue ([[]]).
+// mutant: ["whole-queue launcher ignored", "out.some(f => !narrow(f))", "false"]
+// mutant: ["script of another worktree used", "wts.length ? wts.includes(basename(cwd)) : !/worktrees[\\\\/]/.test(cwd)", "true"]
+export function launchFlags(file: string, cwd: string, queueDir: string, live: (s: { name: string; pid?: number }) => boolean = s => !s.pid || alive(s.pid)): string[][] {
+  const out: string[][] = [], narrow = (f: string[]) => f.includes('--only') || f.includes('--from');
+  for (const s of liveChains(queueDir, live)) for (const q of s.queues) if (q.status !== 'done' && norm(resolve(q.cwd, q.queue)) === norm(file)) out.push(q.flags ?? []);
+  const b = join(queueDir, 'backlog'), re = new RegExp(`(?<![\\w.-])${reEsc(basename(file, '.json'))}(?:\\.json)?(?:\\?(--[^\\s"'\`)]+))?(?![\\w.-])`, 'g');
+  for (const f of existsSync(b) ? readdirSync(b).filter(f => /\.sh(\.hold)?$/.test(f)).sort() : []) {
+    const text = readFileSync(join(b, f), 'utf8').replace(/^\s*#.*$/gm, ''), wts = [...text.matchAll(/worktrees[\\/]([\w.-]+)/g)].map(m => m[1]);
+    if (!(wts.length ? wts.includes(basename(cwd)) : !/worktrees[\\/]/.test(cwd))) continue; // same queue name in another checkout
+    for (const m of text.matchAll(re)) out.push((m[1] ?? '').split('&').filter(Boolean).flatMap(kv => { const i = kv.indexOf('='); return i < 0 ? [kv] : [kv.slice(0, i), kv.slice(i + 1)]; })); // chain.ts splitFlags
+  }
+  return !out.length || out.some(f => !narrow(f)) ? [[]] : [...new Map(out.map(f => [f.join(' '), f])).values()];
+}
+const dryRuns = (t: string, sets: string[][], check: (file: string, flags: string[]) => string) => sets.map(f => check(t, f)).filter(Boolean).join('\n');
+const checkedNote = (sets: string[][]) => sets[0].length ? ` (checked ${sets.map(f => f.join(' ')).join('; ')})` : '';
 
 // ---- lineage auto-repin (docs/1010): `builds.ts register <set> --lineage <l>` runs `repin.ts --auto <set>` ----
 // A set's entries carry `lineage` (integration, a lane name); a newer set supersedes every set of its lineage registered before it
@@ -186,12 +238,20 @@ export function livePins(text: string): string[] {
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 export type Cand = { file: string; cwd: string; chain?: string; running?: boolean };
 const norm = (p: string) => resolve(p).toLowerCase();
+// states of the chains that still run; a dead chain runs nothing more
+function liveChains(queueDir: string, live: (s: { name: string; pid?: number }) => boolean): any[] {
+  const out: any[] = [];
+  for (const f of existsSync(queueDir) ? readdirSync(queueDir).filter(f => /^chain-.+\.json$/.test(f)).sort() : []) {
+    let s: any; try { s = JSON.parse(readFileSync(join(queueDir, f), 'utf8')); } catch { continue; }
+    if (!s?.queues || s.ended || s.stopped || !live(s)) continue;
+    out.push(s);
+  }
+  return out;
+}
 // every queue file that may still run: running / waiting chain queues first (chain state decides), then queue and backlog files
 export function candidates(root: string, queueDir: string, live: (s: { name: string; pid?: number }) => boolean = s => !s.pid || alive(s.pid)): Cand[] {
   const out = new Map<string, Cand>();
-  for (const f of existsSync(queueDir) ? readdirSync(queueDir).filter(f => /^chain-.+\.json$/.test(f)).sort() : []) {
-    let s: any; try { s = JSON.parse(readFileSync(join(queueDir, f), 'utf8')); } catch { continue; }
-    if (!s?.queues || s.ended || s.stopped || !live(s)) continue; // a dead chain runs nothing more
+  for (const s of liveChains(queueDir, live)) {
     for (const q of s.queues) if (q.status !== 'done') { const file = resolve(q.cwd, q.queue); if (!out.has(norm(file))) out.set(norm(file), { file, cwd: q.cwd, chain: s.name, running: q.status === 'run' }); }
   }
   for (const d of [join(root, 'tools', 'harness', 'queues'), join(queueDir, 'backlog')])
@@ -200,7 +260,7 @@ export function candidates(root: string, queueDir: string, live: (s: { name: str
 }
 export const pendingPath = (queueDir: string, name: string) => join(queueDir, `repin-pending-${name}.json`);
 export type Pending = { queue: string; repinned: string; cwd: string; set: string; chain?: string; at: string; remaining?: string[] };
-export type AutoOpts = { root: string; queueDir: string; builds: LBuild[]; dryRun?: boolean; startedRoots?: string[]; check?: (file: string) => string; now?: string; live?: (s: { name: string; pid?: number }) => boolean };
+export type AutoOpts = { root: string; queueDir: string; builds: LBuild[]; dryRun?: boolean; startedRoots?: string[]; check?: (file: string, flags: string[]) => string; now?: string; live?: (s: { name: string; pid?: number }) => boolean };
 export type AutoRow = { file: string; old: string; result: string };
 export function autoRepin(set: string, o: AutoOpts): { rows: AutoRow[]; fails: number; wrote: string[] } {
   const sup = superseded(o.builds, set), rows: AutoRow[] = [], wrote: string[] = [];
@@ -224,8 +284,9 @@ export function autoRepin(set: string, o: AutoOpts): { rows: AutoRow[]; fails: n
   try {
     for (const p of plans) {
       const t = join(tmp, basename(p.c.file)); writeFileSync(t, p.text);
-      const why = (o.check ?? queueDryRun)(t);
-      rows.push({ file: p.c.file, old: p.old, result: why ? `fail: ${why}` : p.c.running ? `pending: running in chain ${p.c.chain}, remaining jobs move at the next job boundary` : 'OK' });
+      // mutant: ["auto dry-run ignores --only", "dryRuns(t, sets, o.check", "dryRuns(t, [[]], o.check"]
+      const sets = launchFlags(p.c.file, p.c.cwd, o.queueDir, o.live), why = dryRuns(t, sets, o.check ?? queueDryRun);
+      rows.push({ file: p.c.file, old: p.old, result: why ? `fail: ${why}` : p.c.running ? `pending: running in chain ${p.c.chain}, remaining jobs move at the next job boundary` : `OK${checkedNote(sets)}` });
     }
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   const fails = rows.filter(r => r.result.startsWith('fail')).length;
@@ -281,7 +342,7 @@ async function autoMain(argv: string[]) {
   const r = autoRepin(set, { root: ROOT, queueDir, builds, dryRun: argv.includes('--dry-run'), startedRoots: [...new Set([ROOT, mainRoot])], live });
   const lines = r.rows.map(x => `${x.file === '-' ? '-' : relative(mainRoot, x.file) || x.file}  ${x.old}  ${x.result}`);
   for (const l of lines) console.log(l);
-  console.log(`auto-repin ${set}: superseded ${superseded(builds, set).join(',') || '-'}; ${r.rows.filter(x => x.result === 'OK').length} OK, ${r.rows.filter(x => x.result.startsWith('pending')).length} pending, ${r.fails} fail${argv.includes('--dry-run') ? ' (dry-run)' : ''}`);
+  console.log(`auto-repin ${set}: superseded ${superseded(builds, set).join(',') || '-'}; ${r.rows.filter(x => x.result.startsWith('OK')).length} OK, ${r.rows.filter(x => x.result.startsWith('pending')).length} pending, ${r.fails} fail${argv.includes('--dry-run') ? ' (dry-run)' : ''}`);
   if (!argv.includes('--dry-run')) { mkdirSync(queueDir, { recursive: true }); appendFileSync(join(queueDir, 'repin-auto.log'), lines.map(l => `${new Date().toISOString().slice(0, 19)} ${set} ${l}\n`).join('') + r.wrote.map(w => `${new Date().toISOString().slice(0, 19)} ${set} wrote ${w}\n`).join('')); }
   process.exit(r.fails ? 1 : 0);
 }
@@ -299,16 +360,17 @@ function main(argv: string[]) {
       const name = basename(f, '.json'), p = join(dir, f), text = readFileSync(p, 'utf8');
       const st = started(name, [...new Set([ROOT, mainRoot])]);
       if (st) { rows.push([name, '-', '-', `skip: started (${st})`]); continue; }
-      let r: Result;
+      let r: Result, note = '';
       try { r = repinText(text, set, builds, argv.includes('--include-pinned')); } catch (e) { r = { status: 'fail', why: `parse: ${(e as Error).message}`, oldBuild: '-' }; }
       if (r.status === 'ok') { // queue.ts parse checks (regexCases, version pin, missing files) on a copy first
         const t = join(tmp, f); writeFileSync(t, r.text!);
-        const why = queueDryRun(t); if (why) r = { status: 'fail', why, oldBuild: r.oldBuild };
+        const sets = launchFlags(p, ROOT, join(mainRoot, 'probe-out', 'queue')), why = dryRuns(t, sets, queueDryRun); note = checkedNote(sets);
+        if (why) r = { status: 'fail', why, oldBuild: r.oldBuild };
       }
       if (r.status === 'ok' && !dry) writeFileSync(p, r.text!);
       if (r.status === 'fail') fails++;
       if (r.status === 'same' && r.why === `already on ${set}`) continue; // nothing to say
-      rows.push([name, r.oldBuild, r.status === 'skip' || r.status === 'fail' ? '-' : set, r.status === 'ok' ? (dry ? 'OK (dry-run, not written)' : 'OK') : `${r.status === 'fail' ? 'fail' : r.status}: ${r.why}`]);
+      rows.push([name, r.oldBuild, r.status === 'skip' || r.status === 'fail' ? '-' : set, r.status === 'ok' ? (dry ? 'OK (dry-run, not written)' : 'OK') + note : `${r.status === 'fail' ? 'fail' : r.status}: ${r.why}`]);
     }
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   const w = [0, 1, 2].map(i => Math.max(['queue', 'old build', 'new build'][i].length, ...rows.map(r => r[i].length)));
@@ -319,6 +381,12 @@ function main(argv: string[]) {
 }
 
 function selfTest() {
+  // a failed dry-run keeps the whole stderr and the problem lines of stdout (stderr alone can be empty)
+  const st = ['Error: regexCases bad key', ...Array.from({ length: 9 }, (_, i) => `    at f${i}`)].join('\n');
+  const w1 = dryRunWhy({ status: 1, stderr: Buffer.from(st), stdout: Buffer.from('plan\n') }), w2 = dryRunWhy({ status: 2, stderr: Buffer.from(''), stdout: Buffer.from('plan\nreach: ERROR rv-saveload: save missing\nreach: 1 error(s)\n') }, ['--only', 'a']);
+  assert.ok(w1.includes('Error: regexCases bad key') && w1.includes('at f8') && !w1.includes('plan'), w1);
+  assert.equal(w2, 'queue.ts --dry-run --only a: exit 2\n    reach: ERROR rv-saveload: save missing');
+  assert.match(dryRunWhy({ status: 3, stderr: '', stdout: 'last words\n' }), /exit 3\n    last words$/); assert.match(dryRunWhy({ code: 'ETIMEDOUT', stderr: '', stdout: '' , message: 'm' }), /timeout 600 s/);
   const builds: Build[] = [
     { name: 'ts3native.asi.old1', version: '0.36.300-old1' }, { name: 'ts3native.asi.new1', version: '0.36.308-new1' },
     { name: 'ts3native.ini.new1' }, { name: 'ts3fixes.package.new1' },
@@ -391,6 +459,22 @@ function selfTest() {
   assert.equal(fixesTarget('ts3fixes.package.old1', 'new1', tm), 'ts3fixes.package.new1');
   assert.equal(fixesTarget('ts3fixes.package.unknown-x', 'new1', tm), 'ts3fixes.package.new1');
   assert.equal(fixesTarget('ts3fixes.package.old1-arrive', 'new2', tm), 'ts3fixes.package.new2'); // new12 is another set, not a variant
+  // N12: no matching variant in the new set: variantGap names it, repinText skips instead of pinning the plain set
+  const tb3 = [...tb, { name: 'ts3fixes.package.new3', tuning: { kA: true, kV: true, kN: 0 } }], tm3 = new Map(tb3.map(b => [b.name, b]));
+  assert.match(variantGap('ts3fixes.package.old1-arrive', 'new3', tm3)!, /kV/); assert.equal(variantGap('ts3fixes.package.old1-arrive', 'new1-arrive', tm3), undefined);
+  assert.equal(variantGap('ts3fixes.package.old1', 'new3', tm3), undefined); assert.equal(variantGap('ts3fixes.package.unknown-x', 'new3', tm3), undefined);
+  // nested variant: -s2 sets kV, -mrp on top sets kN. A target with only kN lost kV, one with only kV lost kN; both named for the plain set
+  const tn = (name: string, kV: boolean, kN: number): Build => ({ name: `ts3fixes.package.${name}`, tuning: { kA: true, kV, kN } });
+  const tmN = (...b: Build[]) => new Map([tn('old1', true, 0), tn('old1-s2', false, 0), tn('old1-s2-mrp', false, 7), ...b].map(x => [x.name, x]));
+  const nested = 'ts3fixes.package.old1-s2-mrp';
+  assert.match(variantGap(nested, 'new4-mrp', tmN(tn('new4-mrp', true, 7)))!, /sets kV but/);
+  assert.match(variantGap(nested, 'new4-s2', tmN(tn('new4-s2', false, 0)))!, /sets kN but/);
+  assert.match(variantGap(nested, 'new4', tmN(tn('new4', true, 0)))!, /sets kN, kV but/);
+  assert.equal(variantGap(nested, 'new4-s2-mrp', tmN(tn('new4-s2-mrp', false, 7))), undefined);
+  // -mrp turns a switch of -s2 back to the plain value: only the nearest package shows it as part of the premise
+  assert.match(variantGap('ts3fixes.package.old1-s2-back', 'new4', tmN(tn('old1-s2-back', true, 7), tn('new4', false, 7)))!, /sets kV but/);
+  r = repinText(q([job('a', { fixesPackage: 'game-copy/ts3fixes.package.old1-arrive' })]), 'new3', tb3);
+  assert.equal(r.status, 'skip'); assert.match(r.why, /missing tuning variant.*build the variant/); assert.equal(r.text, undefined);
   r = repinText(q([job('a', { fixesPackage: 'game-copy/ts3fixes.package.old1-arrive' }), job('b')]), 'new1', tb); j = JSON.parse(r.text!);
   assert.equal(j.jobs[0].fixesPackage, 'game-copy/ts3fixes.package.new1-arrive'); assert.equal(j.jobs[1].fixesPackage, 'game-copy/ts3fixes.package.new1');
   assert.match(r.why, /fixesPackage: variant new1-arrive/);
@@ -455,6 +539,19 @@ function autoSelfTest(q: (jobs: any[], extra?: any) => string, job: (id: string,
     assert.equal(r.fails, 1); assert.deepEqual(r.wrote, []); assert.ok(same(), 'dry-run failure: no queue changed'); assert.ok(!existsSync(pendingPath(qd, 'run')));
     assert.ok(r.rows.some(x => /REFUSED/.test(x.result)));
     assert.deepEqual(checked.sort(), ['bk.json', 'keep.json', 'plain.json', 'run.json', 'wait.json']);
+    // the dry-run covers the jobs the launchers run: chain flags for a chain queue, backlog script flags for the rest; a script of another
+    // worktree does not count, a launcher of the whole queue does
+    const cf = join(qd, 'chain-c1.json'), cs0 = readFileSync(cf, 'utf8'), c1 = JSON.parse(cs0), seen: Record<string, string[]> = {}, bl = (n: string, s: string) => writeFileSync(join(qd, 'backlog', n), s);
+    c1.queues[2].flags = ['--only', 'a', '--no-smoke']; writeFileSync(cf, JSON.stringify(c1));
+    bl('10-x.sh.hold', '# old: plain\nQS="keep plain?--only=a,b&--from=a"\n'); bl('11-y.sh', 'W=.claude/worktrees/other\nQS="plain plain-2 keep?--only=base"\n'); bl('12-z.sh.done', 'QS="plain"\n');
+    const spy = (f: string, fl: string[]) => { (seen[basename(f)] ??= []).push(fl.join(' ')); return ''; };
+    const sr = autoRepin('new1', { root, queueDir: qd, builds: B, check: spy, dryRun: true });
+    assert.deepEqual(seen, { 'run.json': [''], 'wait.json': ['--only a --no-smoke'], 'keep.json': [''], 'plain.json': ['--only a,b --from a'], 'bk.json': [''] }, 'dry-run flags per launcher');
+    assert.ok(sr.rows.some(x => x.file.endsWith('plain.json') && x.result === 'OK (checked --only a,b --from a)'), 'the row says what was checked');
+    bl('13-w.sh', 'QS="plain?--only=b"\n'); assert.deepEqual(launchFlags(join(qq, 'plain.json'), root, qd), [['--only', 'a,b', '--from', 'a'], ['--only', 'b']], 'one check per flag set');
+    bl('13-w.sh', 'node tools/harness/chain.ts start c tools/harness/queues/plain.json\n'); assert.deepEqual(launchFlags(join(qq, 'plain.json'), root, qd), [[]], 'a whole-queue launcher wins');
+    assert.deepEqual(launchFlags(join(qq, 'plain.json'), join(t, 'worktrees', 'other'), qd), [[]]); assert.deepEqual(launchFlags(join(qq, 'keep.json'), join(t, 'worktrees', 'other'), qd), [['--only', 'base']], 'its own worktree script');
+    for (const n of ['10-x.sh.hold', '11-y.sh', '12-z.sh.done', '13-w.sh']) rmSync(join(qd, 'backlog', n)); writeFileSync(cf, cs0);
     // --dry-run: checks, writes nothing
     r = autoRepin('new1', { root, queueDir: qd, builds: B, check: () => '', dryRun: true }); assert.equal(r.fails, 0); assert.ok(same());
     // no lineage: nothing

@@ -3,7 +3,7 @@
 //   node tools/harness/reap-watchers.ts [--kill]     found/killed counts; --kill acts
 //   node tools/harness/reap-watchers.ts --self-check
 // Orphan = tail/grep/egrep/sleep whose parent process is gone (Windows: parent pid absent or started after the child = reused pid;
-// Linux/macOS: parent absent or pid 1), or a tail on probe-out/queue/*.log or a Claude task-output file older than 35 min with no
+// Linux/macOS: parent absent, pid 1 or a session's init, see parsePs), or a tail on probe-out/queue/*.log or a Claude task-output file older than 35 min with no
 // queue.ts/chain.ts node among its ancestors, plus the grep next to such a tail (same parent). Never other names, never our own ancestors.
 // Used by queue.ts (start + each job), chain.ts (start/stop) and track.ts clean/stop. Linux/macOS: ps -eo ... lstart.
 import { execFileSync, spawn } from 'node:child_process';
@@ -26,13 +26,20 @@ export function listProcs(): P[] {
     const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { windowsHide: true, timeout: 30000, maxBuffer: 64 << 20 }).toString();
     return (JSON.parse(out) as any[]).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, name: p.Name ?? '', cmd: p.CommandLine ?? '', start: p.S, cpu: p.C }));
   }
-  const out = execFileSync('ps', ['-eo', 'pid=,ppid=,lstart=,args='], { windowsHide: true, timeout: 30000, maxBuffer: 64 << 20 }).toString();
-  return out.split('\n').flatMap(l => {
+  return parsePs(execFileSync('ps', ['-eo', 'pid=,ppid=,lstart=,args='], { windowsHide: true, timeout: 30000, maxBuffer: 64 << 20, env: { ...process.env, LC_ALL: 'C' } }).toString());
+}
+// Linux/macOS rows. An orphan is not always adopted by pid 1: a desktop session's `systemd --user` and WSL's /init relay adopt too. Their
+// children are reported with ppid 1, so they count as orphans exactly like children of pid 1.
+// mutant: ["adopted orphan missed","adopter.has(p.ppid) ? 1 : p.ppid","p.ppid"]
+export function parsePs(out: string): P[] {
+  const rows = out.split('\n').flatMap(l => {
     const m = /^\s*(\d+)\s+(\d+)\s+(\w{3} \w{3}\s+\d+ [\d:]{8} \d{4})\s+(.*)$/.exec(l);
     if (!m) return [];
     const cmd = m[4], name = (cmd.split(/\s+/)[0] ?? '').replace(/^.*\//, '');
     return [{ pid: +m[1], ppid: +m[2], name, cmd, start: new Date(m[3]).toISOString() }];
   });
+  const adopter = new Set(rows.filter(p => /^(systemd|init)$/.test(p.name)).map(p => p.pid));
+  return rows.map(p => ({ ...p, ppid: adopter.has(p.ppid) ? 1 : p.ppid }));
 }
 
 // pids of orphaned watchers in `ps`; never `self` or its ancestors
@@ -246,34 +253,42 @@ function runsSelfCheck() {
   ok(r.killed === 1 && reapRuns(false, [row(10, 0, 'node.exe', st(GONE), 1)], ctx).killed === 0, 'dry-run kills nothing');
   ok(kindOf(row(1, 0, 'node.exe', 'node x.ts', 0)) === undefined && kindOf(row(1, 0, 'tail.exe', 'tail selftest-all.ts', 0)) === undefined, 'kinds');
   ok(logsOf('node a.ts > "C:/x/a b.log" 2>&1').includes('C:/x/a b.log') && !logsOf('x 2>&1 > /dev/null').length && logsOf('x | tee out.log', 'C:/w')[0] === 'C:/w/out.log', 'logsOf');
-  ok(norm('/c/Users/X\\y') === 'c:/users/x/y', 'norm msys');
+  ok(norm('/c/Users/Someone\\y') === 'c:/users/someone/y', 'norm msys');
   console.log('runs self-check ok');
 }
 
 async function selfCheck() {
   runsSelfCheck();
   const assert = await import('node:assert/strict');
+  // ps rows: pid 1 and a user-session adopter's children read as ppid 1; a normal child keeps its parent
+  {
+    const D = 'Sat Dec 12 10:00:00 2026', T = '/home/someone/tools/x.ts --self-check';
+    const r = parsePs([`    1     0 ${D} /sbin/init splash`, `  900     1 ${D} /lib/systemd/systemd --user`, `  901   900 ${D} node ${T}`,
+      `  903   901 ${D} /usr/bin/node ${T}`, `  904     1 ${D} sleep 5`, 'garbage', ''].join('\n'));
+    assert.deepEqual(r.map(p => [p.pid, p.ppid, p.name]), [[1, 0, 'init'], [900, 1, 'systemd'], [901, 1, 'node'], [903, 901, 'node'], [904, 1, 'sleep']], 'ps rows');
+    assert.equal(r[2].cmd, `node ${T}`); assert.equal(r[2].start, new Date(D).toISOString());
+  }
   // leaked test workers: orphan roots only, after the grace; never live trees, chains, real queues or ourselves
   {
     const b0 = Date.now() - 3600e3, t0 = new Date(b0).toISOString(), n0 = b0 + 600e3;
     const lp: P[] = [
-      { pid: 1, ppid: 0, name: 'node.exe', cmd: 'node tools/harness/reap-watchers.ts --self-check', start: t0 },
+      { pid: 10, ppid: 0, name: 'node.exe', cmd: 'node tools/harness/reap-watchers.ts --self-check', start: t0 },
       { pid: 20, ppid: 999, name: 'node.exe', cmd: 'node tools/harness/queue.ts tools/harness/queues/a.json --dry-run', start: t0 },   // orphan root
       { pid: 21, ppid: 20, name: 'node.exe', cmd: 'node tools/x.ts --self-check', start: t0 },   // child of the root: goes with the tree
       { pid: 22, ppid: 998, name: 'rewind-toy.exe', cmd: 'rewind-toy.exe', start: t0 },
       { pid: 23, ppid: 997, name: 'node.exe', cmd: 'node tools/harness/chain.ts run x', start: t0 },   // a chain: never
       { pid: 24, ppid: 996, name: 'node.exe', cmd: 'node tools/harness/queue.ts q.json', start: t0 },   // a real queue: never
-      { pid: 25, ppid: 1, name: 'node.exe', cmd: 'node tools/y.ts --self-check', start: t0 },   // live parent
+      { pid: 25, ppid: 10, name: 'node.exe', cmd: 'node tools/y.ts --self-check', start: t0 },   // live parent
       { pid: 26, ppid: 995, name: 'node.exe', cmd: 'node tools/z.ts --self-check', start: new Date(b0 + 570e3).toISOString() },   // inside the grace
     ];
-    assert.deepEqual(leakedTools(lp, n0, 120_000, 1), [20, 22], 'orphan roots only');
-    assert.deepEqual(leakedTools(lp, n0, 0, 20), [1, 22, 26], 'self is spared; grace 0 takes the young one');
+    assert.deepEqual(leakedTools(lp, n0, 120_000, 10), [20, 22], 'orphan roots only');
+    assert.deepEqual(leakedTools(lp, n0, 0, 20), [10, 22, 26], 'self is spared; grace 0 takes the young one');
     const killed: number[] = [], dir = mkdtempSync(join(tmpdir(), 'reap-job-'));
     try {
       writeFileSync(join(dir, 'job-running'), 'j1 999999999');
       const r = reap(true, lp, () => true, p => killed.push(p), dir);
       assert.ok(r.stale?.startsWith('j1') && !existsSync(join(dir, 'job-running')), 'reap removes a dead-pid job-running marker');
-      assert.deepEqual(killed, [1, 20, 22, 26], 'reap kills leaked roots by tree (at the real clock the young one is past its grace)');
+      assert.deepEqual(killed, [10, 20, 22, 26], 'reap kills leaked roots by tree (at the real clock the young one is past its grace)');
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
   const T = '2026-12-06T10:00:00', OLD = '2026-12-06T08:00:00', now = Date.parse('2026-12-06T10:10:00');

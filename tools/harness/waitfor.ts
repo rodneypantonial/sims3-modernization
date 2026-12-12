@@ -253,7 +253,12 @@ async function selfCheck() {
     const c = spawn(process.execPath, [self, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let out = '', regSeen = false;
     c.stdout.on('data', b => out += b); c.stderr.on('data', b => out += b);
-    const t = setTimeout(() => { regSeen = readEntries(join(d, 'waits')).some(e => e.pid === c.pid); act?.(); }, actAfterMs);
+    // act once the child has registered (a slow node start took over the fixed 1.5 s on 12-12), at the earliest after actAfterMs, at the latest after 15 s more
+    const t0 = Date.now(), step = () => {
+      regSeen ||= readEntries(join(d, 'waits')).some(e => e.pid === c.pid);
+      if (!regSeen && Date.now() - t0 < actAfterMs + 15_000) t = setTimeout(step, 100); else act?.();
+    };
+    let t = setTimeout(step, actAfterMs);
     c.on('close', code => { clearTimeout(t); res({ code: code ?? -1, out, regSeen }); });
   });
   try {
