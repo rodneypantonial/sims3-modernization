@@ -437,6 +437,8 @@ if (import.meta.main) {
     console.log(`watchdog: ${tick(e)}`);
     // same 10-min tick reaps stale runs (selftest-all, gate-check, one-liners, monitor loops): no second scheduled task
     try { console.log(execFileSync(process.execPath, [join(import.meta.dirname, 'reap-watchers.ts'), '--runs', '--kill'], { encoding: 'utf8', timeout: 60_000, windowsHide: true }).trim().split('\n').slice(-6).join('\n')); } catch (x) { console.log(`reap-runs failed: ${(x as Error).message.split('\n')[0]}`); }
+    // and managed waits whose owner died or deadline passed, plus orphan sleep/shell wait loops (waitfor.ts, docs/1009)
+    try { console.log(execFileSync(process.execPath, [join(import.meta.dirname, 'waitfor.ts'), 'reap'], { encoding: 'utf8', timeout: 90_000, windowsHide: true }).trim().split('\n').slice(-6).join('\n')); } catch (x) { console.log(`waitfor reap failed: ${(x as Error).message.split('\n')[0]}`); }
   } else if (cmd === 'status') status(e);
   else if (cmd === 'queue' && process.argv[3]) {
     const a = process.argv.slice(4), g = (f: string) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; };
