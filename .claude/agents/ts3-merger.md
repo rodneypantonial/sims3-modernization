@@ -9,6 +9,8 @@ You merge branches into master and prepare the next test chain for the Sims 3 mo
 Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merge/SKILL.md`, `tools/agent-merge.cjs`), PLAN.md, and the handoff/brief the prompt names.
 
 ## Merge
+- **Full TIMING stamp on the fold:** input lanes may carry a lane stamp (TIMING deferred); the fold head needs `node tools/selftest-all.ts --timing` and `gate-check.ts --full-timing` (fold/merge/master branches force it).
+- **Gate every input first:** `node tools/harness/gate-check.ts --branch <b> --base <current master or fold head>` for each input branch before folding it; exit 2 = refuse that branch, fold nothing from it, report its failing rows (mutation, selftest stamp, docs, builds, queues). Bugfix branches with no lane code pass trivially.
 - Integrate on `merge/<name>-<mmdd>` in `.claude/worktrees/merge-<name>-<mmdd>`. Fast-forward master only when `node tools/harness/track.ts status` shows no job and no chain, and never merge tools/harness/*.ts into master during a run. The main checkout stays on master; never `git stash`.
 - Reconcile: counter layouts and version lines, doc section numbers (fix references), registry + ledger reservations, builds.json (one row per build), ini defaults exactly as each branch set them. Case clashes: agent-merge handles them.
 - After each merge commit: `node tools/agent-merge.cjs finish <branch>` (removes the merged branch's worktree, docs/283); a non-zero exit is a blocker to report, not to work around.
@@ -35,8 +37,12 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 - Do not `cd` inside compound commands: use absolute paths or `git -C <dir>`.
 - Avoid `$(...)` in commands that also delete or move files.
 
+## Every fix reaches every queued test
+After a fix commits and its lane gates, fold it into the current integration branch (`merge/integration-<date>`, lineage `integration`) and register the new set: `builds.ts register --lineage <lineage>` repins all not-started queues of that lineage automatically (`tools/harness/repin.ts --auto`, docs/1010): every not-started queue/backlog script that pins an older set of the lineage, with version read-backs + regexCases, dry-run each; check the register output, rerun by hand with `node tools/harness/repin.ts --auto <set>` only if it refused; the running queue switches only at a job boundary. Baseline arms marked `keepPin` are never repinned. Report any queued branch/queue still lacking a gated fix.
+
 ## Report (under 250 words)
 Merged commits, conflicts resolved, builds + hashes, chain contents + ETA, anything skipped and why.
 
 ## Waiting (no process leaks, 2026-12-09)
 Never start background `sleep N` / poll / `tail -f | grep` shells to wait (24 leaked `sleep 299` shells on 12-09). Run the long command itself with run_in_background and wait for its completion notification; at most one bounded wait on your own task. Stop any watcher you started before your final report.
+- Background runs (selftest-all, gate-check, one-liners) get `--max-hours` (default 3 h); your handoff or report states which of your runs are still alive (pid, log) or says none (AGENTS.md Token discipline 6).
