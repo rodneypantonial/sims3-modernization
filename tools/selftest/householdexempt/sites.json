@@ -487,5 +487,6 @@
  {"file":"Liveness.cs","text":"if (d == null || d.Household == act || !LgIdle(id)) continue;","cls":"exempt","test":"pin"},
  {"file":"Liveness.cs","text":"if (!LivenessCore.HostWake(sFt4.Has(id), host.CreatedSim != null, IsPlayerDesc(host), unseen, budget)) { if (host.CreatedSim == null) sLg.K[LivenessCore.PHostNo]++; return; }","cls":"exempt","test":"liveness HostWake cases (a player host is never woken); householdexempt PlayerDesc"},
  {"file":"Liveness.cs","text":"bool basic = !d.IsDead && d.IsHuman && d.YoungAdultOrAbove && h != null && !h.IsSpecialHousehold && home != null && d.VirtualLotHome == null;","cls":"vanilla","test":"pin (EA RemoveInvalidHosts tests; the scope test is HostBack)"},
- {"file":"Liveness.cs","text":"if (!LivenessCore.HostBack(true, IsPlayerDesc(d), d.AssignedRole != null || d.CreatedByService != null, basic,","cls":"exempt","test":"liveness HostBack cases + mutant (a player host never goes back on the list); householdexempt PlayerDesc"}
+ {"file":"Liveness.cs","text":"if (!LivenessCore.HostBack(true, IsPlayerDesc(d), d.AssignedRole != null || d.CreatedByService != null, basic,","cls":"exempt","test":"liveness HostBack cases + mutant (a player host never goes back on the list); householdexempt PlayerDesc"},
+ {"file":"FarSimT4.cs","text":"foreach (Sim h in Household.ActiveHousehold.AllActors) if (h != null && !h.HasBeenDestroyed) hh = Math.Min(hh, Ft4DistM(p, h.Position));","cls":"read","test":"go-live log line only (a distance is printed, nothing is decided)"}
 ]
