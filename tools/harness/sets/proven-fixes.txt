@@ -292,3 +292,9 @@
 #   stairadjhh stairobjpasshh stairresethh
 # docs/723 (2026-12-11, post/bunkmakebed-1212), default off, forced repro bunkmakebed1212 PASSED (off: upper bunk unmade; on: both parts made, errors 0), not yet proven ON for a release: upper bunk Make Bed walks to the part's RouteTarget (container) slots; the hook goes in only when a switch is on at load (repro bunkmakebed-force, self-check tools/selftest/bunkmakebed):
 #   bunkmakebed bunkmakebedhh
+# docs/923 wish content fixes (PR #1013), default off: each proven in game by its own off BROKEN / on FIXED check on Baseline-BP-Spring
+# and Baseline-IP, all on together in the wishcontent soaks; they change wish data and engine paths every Sim uses (household too), so the
+# maintainer decides on the set:
+#   wishlikingempty wishfortunebranch wishfightwinner wishcaninelittle wishfashionadvice wishgolfrange wishlifetimeload wishmealsubject
+#   wishtraitroothh wishnurturinghh wishpromisedecayhh wishgeyserrifthh wishlearnskillhh wishnolisthh wishschoolgatehh wishdateroothh
+#   wishpetgatehh wishfullmoonhh wishphotosalehh
