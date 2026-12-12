@@ -12,8 +12,8 @@ lines, PROMOTE_AT): avoid queue-lint budget, history.ts rule 34, lint-flake outp
   resolved folder pins, unknown sha = unregistered-pin. Fixture '7 folder pins' in test-audit.ts. Live: autonomy-idle.json
   now gets V unregistered-pin for game-copy/asi-v027 (old folders are not registered; expected, a risk for re-runs of old EA queues).
 
-## In flight (uncommitted)
-- A helper agent adds `// mutant:` markers + killing asserts to chain-resume.ts, night-plan.ts, track.ts, verdict.ts and runs
+## Done by helper (committed)
+- Helper added `// mutant:` markers + killing asserts to chain-resume.ts, night-plan.ts, track.ts, verdict.ts and runs
   `gate-check.ts --run-mutants` on each (diffs may be in the worktree). Check `git diff --stat` and rerun --run-mutants on any
   of the four whose final content has no ran:true record.
 

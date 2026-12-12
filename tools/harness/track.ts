@@ -73,6 +73,12 @@ export function descendants(all: Proc[], root: number) {
 
 // classification (exported for the self-check)
 // backlog/ and backlog/started/: waiters run in place from backlog/, the watchdog's own starts from started/ (idle-watchdog.ts, docs/409)
+// mutant: ["wait-chain shell counted as chain", " && !/\\bwait-chain\\b/.test(p.cmd));", ");"]
+// mutant: ["nohup parent via mppid ignored", "q.pid === p.ppid || (!!p.mppid && q.pid === p.mppid)", "q.pid === p.ppid"]
+// mutant: ["queue self-check counted", " && !/--self-check|--dry-run/.test(p.cmd);", ";"]
+// mutant: ["tail parent not a shell", "q.pid === p.ppid && /bash|sh|node/i.test(q.name)", "q.pid === p.ppid"]
+// mutant: ["ancestor mppid not walked", "todo.push(q.ppid, q.mppid ?? 0)", "todo.push(q.ppid)"]
+// mutant: ["tail filter dropped", "/^tail(\\.exe)?$/i.test(p.name) && /-F/.test(p.cmd)", "/^tail(\\.exe)?$/i.test(p.name)"]
 const CHAIN = /([\w.-]*(?:chain-[\w.-]*|mono-loop[\w.-]*|probe-out[\\/]queue[\\/](?:backlog[\\/](?:started[\\/])?)?[\w.-]+)\.sh)(?![\w.-])/;
 export function classify(all: Proc[], self = process.pid) {
   // never list or kill ourselves or our ancestors (the calling shell's command line names the chain script too)
@@ -381,6 +387,9 @@ if (import.meta.main) {
       assert.deepEqual(classify([{ pid: 90, ppid: 1, name: 'bash.exe', cmd: 'bash C:/r/probe-out/queue/backlog/started/20261211T150000Z-10-night.sh' }, { pid: 91, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/backlog/10-night.sh.txt' }], 0).chains.map(p => [p.pid, p.script]), [[90, '20261211T150000Z-10-night.sh']], 'watchdog-started backlog chain counts');
       assert.deepEqual(classify([{ pid: 92, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/backlog/05-rc-rerun.sh' }], 0).chains.map(p => [p.pid, p.script]), [[92, '05-rc-rerun.sh']], 'waiter run in place from backlog/ counts');
       assert.deepEqual(c.tails.map(t => t.orphan), [true, false]);
+      assert.deepEqual(classify([{ pid: 83, ppid: 1, name: 'node.exe', cmd: 'node tools/harness/queue.ts --queue q --self-check' }, { pid: 84, ppid: 1, name: 'node.exe', cmd: 'node tools/harness/queue.ts --queue q --dry-run' }], 0).queues, [], 'queue.ts self-check/dry-run is not a queue');
+      assert.deepEqual(classify([{ pid: 85, ppid: 1, name: 'tail.exe', cmd: 'tail -n 5 probe-out/queue/a.log' }, { pid: 86, ppid: 1, name: 'tail.exe', cmd: 'tail -n 0 -F other/a.log' }], 0).tails, [], 'only tail -F on probe-out/queue');
+      assert.deepEqual(classify([{ pid: 87, ppid: 88, name: 'cmd.exe', cmd: 'cmd' }, { pid: 89, ppid: 87, name: 'tail.exe', cmd: 'tail -n 0 -F probe-out/queue/a.log' }], 0).tails.map(t => t.orphan), [true], 'parent that is no shell: orphan');
       // caller chain: bash 30 (cmd names the script) -> node 31 = self: neither listed
       const caller = [...ps, { pid: 30, ppid: 1, name: 'bash.exe', cmd: 'bash -c "node track.ts switch probe-out/queue/mono-loop.sh"' }, { pid: 31, ppid: 30, name: 'node.exe', cmd: 'node track.ts' }];
       assert.deepEqual(classify(caller, 31).chains.map(p => p.pid), [10], 'self and ancestors excluded');
