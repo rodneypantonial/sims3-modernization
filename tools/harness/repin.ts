@@ -12,9 +12,9 @@
 // pin) run as `queue.ts <file> --dry-run` on the new text first; a failing queue is left untouched.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const mainRoot = (() => { try { return dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { windowsHide: true, cwd: ROOT, encoding: 'utf8', timeout: 15000 }).trim()); } catch { return ROOT; } })();
@@ -25,6 +25,8 @@ const VAL = /^((?:game-copy\/)?ts3(?:native\.asi|native\.ini|fixes\.package|agen
 const reEsc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const jsonFrag = (s: string) => JSON.stringify(s).slice(1, -1);
 const tag = (v: string) => { const m = VAL.exec(v); return m ? m[2] : undefined; };
+// a pinned unit keeps its build: pinReason (release / old-build pin, queue.ts pinWarnings) or keepPin (a baseline arm; --include-pinned keeps it too)
+const pinned = (o: any) => !!(o.pinReason || o.keepPin);
 
 // glob (* and ?) over the queue file base name, without .json
 export const globRe = (g: string) => new RegExp('^' + g.replace(/\.json$/, '').split('*').map(p => p.split('?').map(reEsc).join('.')).join('.*') + '$');
@@ -46,7 +48,7 @@ export function fixesTarget(oldName: string, set: string, byName: Map<string, Bu
 // what one unit (job object or the queue's non-job keys) changes: [old, new] string pairs on JSON text fragments
 function unitPairs(u: any, set: string, byName: Map<string, Build>, plan: Plan, skipTags: Set<string>) {
   const walk = (o: any) => {
-    if (!o || typeof o !== 'object' || o.pinReason) return; // nested pinned objects (a smoke job) stay
+    if (!o || typeof o !== 'object' || pinned(o)) return; // nested pinned objects (a smoke job) stay
     for (const [k, v] of Object.entries(o)) {
       if (typeof v === 'string' && KEYS[k]) {
         const m = VAL.exec(v);
@@ -74,7 +76,7 @@ function versionPairs(oldVers: string[], newVer: string): [string, string][] {
 }
 const apply = (t: string, pairs: [string, string][]) => pairs.reduce((s, [a, b]) => s.split(a).join(b), t);
 const deepMap = (x: any, f: (s: string) => string): any =>
-  x && typeof x === 'object' && x.pinReason ? x : typeof x === 'string' ? JSON.parse(f(JSON.stringify(x))) : Array.isArray(x) ? x.map(y => deepMap(y, f))
+  x && typeof x === 'object' && pinned(x) ? x : typeof x === 'string' ? JSON.parse(f(JSON.stringify(x))) : Array.isArray(x) ? x.map(y => deepMap(y, f))
     : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [JSON.parse(f(JSON.stringify(k))), deepMap(v, f)])) : x;
 
 export type Result = { status: 'ok' | 'same' | 'skip' | 'fail'; why: string; text?: string; oldBuild: string };
@@ -94,7 +96,7 @@ export function repinText(text: string, set: string, builds: Build[], includePin
   if (json.repin === false) return { status: 'skip', why: 'repin: false', oldBuild: '-' };
   const jobs: any[] = Array.isArray(json) ? json : json.jobs;
   const rest = Array.isArray(json) ? {} : { ...json, jobs: undefined };
-  const live = jobs.filter(j => !j.pinReason), pinned = jobs.filter(j => j.pinReason);
+  const live = jobs.filter(j => !pinned(j)), pinnedJobs = jobs.filter(j => pinned(j));
   const plan: Plan = { pairs: [], oldTags: [], notes: [] };
   const oldTags = new Set<string>();
   for (const u of [...live, rest]) unitPairs(u, set, byName, plan, oldTags);
@@ -104,8 +106,8 @@ export function repinText(text: string, set: string, builds: Build[], includePin
   const oldBuild = [...oldTags].join(',') || '-';
   if (!pairs.length) return { status: 'same', why: `already on ${set}${plan.notes.length ? ` (${plan.notes.join('; ')})` : ''}`, oldBuild: set };
   const nested: any[] = [];
-  JSON.stringify(rest, (_k, v) => { if (v && v.pinReason) nested.push(v); return v; });
-  const pinnedText = JSON.stringify(pinned) + JSON.stringify(nested);
+  JSON.stringify(rest, (_k, v) => { if (v && pinned(v)) nested.push(v); return v; });
+  const pinnedText = JSON.stringify(pinnedJobs) + JSON.stringify(nested);
   const mixed = pairs.some(([a]) => pinnedText.includes(a));
   let out: string;
   if (!mixed) out = apply(text, pairs);
@@ -114,8 +116,8 @@ export function repinText(text: string, set: string, builds: Build[], includePin
     const fmt = [2, 1, 4, '\t'].find(ind => { const s = JSON.stringify(json, null, ind).replace(/\n/g, nl); return s === text || s + nl === text; });
     if (fmt === undefined) return { status: 'skip', why: 'a pinned job shares the old build and the file is not JSON.stringify-formatted: repin by hand', oldBuild };
     const f = (s: string) => apply(s, pairs);
-    const j2 = Array.isArray(json) ? json.map(j => j.pinReason ? j : deepMap(j, f))
-      : { ...deepMap(rest, f), jobs: json.jobs.map((j: any) => j.pinReason ? j : deepMap(j, f)) };
+    const j2 = Array.isArray(json) ? json.map(j => pinned(j) ? j : deepMap(j, f))
+      : { ...deepMap(rest, f), jobs: json.jobs.map((j: any) => pinned(j) ? j : deepMap(j, f)) };
     if (!Array.isArray(json)) for (const k of Object.keys(json)) if (j2[k] === undefined) delete j2[k];
     out = JSON.stringify(Array.isArray(json) ? j2 : Object.fromEntries(Object.keys(json).map(k => [k, j2[k]])), null, fmt).replace(/\n/g, nl) + (text.endsWith(nl) ? nl : '');
   }
@@ -136,6 +138,142 @@ export function started(name: string, roots: string[]): string | undefined {
   return undefined;
 }
 
+// queue.ts parse checks (regexCases, version pin, missing files) on a queue file: '' or the reason it fails
+export function queueDryRun(file: string): string {
+  try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), file, '--dry-run'], { windowsHide: true, cwd: ROOT, stdio: 'pipe', timeout: 600000 }); return ''; }
+  catch (e: any) { return `queue.ts --dry-run: ${e.code === 'ETIMEDOUT' ? 'timeout 600 s' : String(e.stderr || e.stdout || e.message).trim().split('\n').map(l => l.trim()).filter(l => l && !/^Node\.js v/.test(l)).slice(-3).join(' | ').slice(0, 400)}`; }
+}
+
+// ---- lineage auto-repin (docs/NNN): `builds.ts register <set> --lineage <l>` runs `repin.ts --auto <set>` ----
+// A set's entries carry `lineage` (integration, a lane name); a newer set supersedes every set of its lineage registered before it
+// (builds.json order). --auto repins each not-started queue whose live (not pinReason / keepPin) jobs pin a superseded set:
+// tools/harness/queues/*.json and probe-out/queue/backlog/*.json without results, and every waiting queue of a live chain
+// (chain-<name>.json, its worktree's file). All dry-runs first: one failure = nothing written. The running queue of a chain is never
+// rewritten: its repinned copy <name>-rp-<set>.json goes beside it with a marker repin-pending-<name>.json; queue.ts stops at the
+// next job boundary and writes the remaining job ids into the marker (takePending), chain.ts runs them from the copy next (pendingNext).
+type LBuild = Build & { lineage?: string };
+const SET_RE = /^ts3(?:native\.asi|native\.ini|fixes\.package|fixes|agent\.package)\.(.+)$/;
+export const setOf = (name: string) => SET_RE.exec(name)?.[1];
+// the entries `register <set>` stamps: the set itself and its ts3fixes tuning variants <set>-* (fixesTarget)
+export const setEntries = (builds: LBuild[], set: string) =>
+  builds.filter(b => { const s = setOf(b.name); return s === set || (!!s && s.startsWith(set + '-') && /^ts3fixes\./.test(b.name)); });
+export function superseded(builds: LBuild[], set: string): string[] {
+  const own = setEntries(builds, set), lin = own.find(b => b.lineage)?.lineage;
+  if (!lin) return [];
+  const first = builds.indexOf(own[0]);
+  return [...new Set(builds.slice(0, first).filter(b => b.lineage === lin).map(b => setOf(b.name)).filter((s): s is string => !!s && s !== set))];
+}
+// set tags pinned by a queue's live units (pinned jobs, nested pinned objects and repin: false queues pin nothing)
+export function livePins(text: string): string[] {
+  const json = JSON.parse(text), out = new Set<string>();
+  if (json.repin === false) return [];
+  const walk = (o: any) => {
+    if (!o || typeof o !== 'object' || pinned(o)) return;
+    for (const [k, v] of Object.entries(o)) { if (typeof v === 'string' && KEYS[k]) { const t = tag(v); if (t) out.add(t); } else if (v && typeof v === 'object') walk(v); }
+  };
+  walk(json);
+  return [...out];
+}
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
+export type Cand = { file: string; cwd: string; chain?: string; running?: boolean };
+const norm = (p: string) => resolve(p).toLowerCase();
+// every queue file that may still run: running / waiting chain queues first (chain state decides), then queue and backlog files
+export function candidates(root: string, queueDir: string, live: (s: { name: string; pid?: number }) => boolean = s => !s.pid || alive(s.pid)): Cand[] {
+  const out = new Map<string, Cand>();
+  for (const f of existsSync(queueDir) ? readdirSync(queueDir).filter(f => /^chain-.+\.json$/.test(f)).sort() : []) {
+    let s: any; try { s = JSON.parse(readFileSync(join(queueDir, f), 'utf8')); } catch { continue; }
+    if (!s?.queues || s.ended || s.stopped || !live(s)) continue; // a dead chain runs nothing more
+    for (const q of s.queues) if (q.status !== 'done') { const file = resolve(q.cwd, q.queue); if (!out.has(norm(file))) out.set(norm(file), { file, cwd: q.cwd, chain: s.name, running: q.status === 'run' }); }
+  }
+  for (const d of [join(root, 'tools', 'harness', 'queues'), join(queueDir, 'backlog')])
+    for (const f of existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.json')).sort() : []) { const file = join(d, f); if (!out.has(norm(file))) out.set(norm(file), { file, cwd: root }); }
+  return [...out.values()];
+}
+export const pendingPath = (queueDir: string, name: string) => join(queueDir, `repin-pending-${name}.json`);
+export type Pending = { queue: string; repinned: string; cwd: string; set: string; chain?: string; at: string; remaining?: string[] };
+export type AutoOpts = { root: string; queueDir: string; builds: LBuild[]; dryRun?: boolean; startedRoots?: string[]; check?: (file: string) => string; now?: string; live?: (s: { name: string; pid?: number }) => boolean };
+export type AutoRow = { file: string; old: string; result: string };
+export function autoRepin(set: string, o: AutoOpts): { rows: AutoRow[]; fails: number; wrote: string[] } {
+  const sup = superseded(o.builds, set), rows: AutoRow[] = [], wrote: string[] = [];
+  if (!sup.length) return { rows: [{ file: '-', old: '-', result: `nothing to do: ${set} has no lineage or supersedes no set` }], fails: 0, wrote };
+  const plans: { c: Cand; text: string; old: string }[] = [], mineTags = new Set([set, ...setEntries(o.builds, set).map(b => setOf(b.name))]);
+  for (const c of candidates(o.root, o.queueDir, o.live)) {
+    let text: string, pins: string[];
+    try { text = readFileSync(c.file, 'utf8'); pins = livePins(text); } catch (e) { if (c.chain) rows.push({ file: c.file, old: '-', result: `skip: unreadable (${(e as Error).message.slice(0, 120)})` }); continue; }
+    const old = pins.filter(p => sup.includes(p));
+    if (!old.length) continue; // pins another lineage, a newer set, or only pinned jobs
+    // repinText moves every live job: a queue that also pins a set of another lineage (or a newer one) is left to a hand repin
+    const other = pins.filter(p => !mineTags.has(p) && !sup.includes(p) && setEntries(o.builds, p).some(b => b.lineage));
+    if (other.length) { rows.push({ file: c.file, old: old.join(','), result: `skip: also pins ${other.join(',')} (another lineage or newer): repin by hand` }); continue; }
+    if (!c.chain) { const st = started(basename(c.file, '.json'), o.startedRoots ?? [o.root]); if (st) { rows.push({ file: c.file, old: old.join(','), result: `skip: started (${st})` }); continue; } }
+    let r: Result;
+    try { r = repinText(text, set, o.builds); } catch (e) { r = { status: 'fail', why: `parse: ${(e as Error).message}`, oldBuild: '-' }; }
+    if (r.status !== 'ok') { rows.push({ file: c.file, old: old.join(','), result: `${r.status}: ${r.why}` }); continue; }
+    plans.push({ c, text: r.text!, old: old.join(',') });
+  }
+  const tmp = mkdtempSync(join(tmpdir(), 'repin-auto-'));
+  try {
+    for (const p of plans) {
+      const t = join(tmp, basename(p.c.file)); writeFileSync(t, p.text);
+      const why = (o.check ?? queueDryRun)(t);
+      rows.push({ file: p.c.file, old: p.old, result: why ? `fail: ${why}` : p.c.running ? `pending: running in chain ${p.c.chain}, remaining jobs move at the next job boundary` : 'OK' });
+    }
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+  const fails = rows.filter(r => r.result.startsWith('fail')).length;
+  if (fails || o.dryRun) { if (fails) rows.push({ file: '-', old: '-', result: `REFUSED: ${fails} failure(s), no queue written` }); return { rows, fails, wrote }; }
+  const mine = setEntries(o.builds, set);
+  for (const p of plans) {
+    const name = basename(p.c.file, '.json');
+    if (p.c.running) {
+      const repinned = join(dirname(p.c.file), `${name}-rp-${set}.json`);
+      writeFileSync(repinned, p.text); wrote.push(repinned);
+      const m: Pending = { queue: p.c.file, repinned, cwd: p.c.cwd, set, chain: p.c.chain, at: o.now ?? new Date().toISOString().slice(0, 19) };
+      writeFileSync(pendingPath(o.queueDir, name), JSON.stringify(m, null, 1)); wrote.push(pendingPath(o.queueDir, name));
+    } else { writeFileSync(p.c.file, p.text); wrote.push(p.c.file); }
+    // a worktree line checks its pins against its own builds.json: give it the new set's entries
+    const db = join(p.c.cwd, 'docs', 'data', 'builds.json');
+    if (norm(p.c.cwd) !== norm(o.root) && existsSync(db)) {
+      const have: LBuild[] = JSON.parse(readFileSync(db, 'utf8')).builds, add = mine.filter(b => !have.some(h => h.name === b.name));
+      if (add.length) { writeFileSync(db, `{ "builds": [\n${[...have, ...add].map(b => `  ${JSON.stringify(b)}`).join(',\n')}\n] }\n`); wrote.push(db); }
+    }
+  }
+  return { rows, fails, wrote };
+}
+// queue.ts, after a job, before the next: a marker for this queue file and not taken yet = stop here; the remaining ids go into it
+export function takePending(queueDir: string, file: string, remaining: string[]): Pending | undefined {
+  const p = pendingPath(queueDir, basename(file).replace(/\.json$/i, ''));
+  let m: Pending; try { m = JSON.parse(readFileSync(p, 'utf8')); } catch { return undefined; }
+  if (norm(m.queue) !== norm(file) || m.remaining) return undefined;
+  m.remaining = remaining; writeFileSync(p, JSON.stringify(m, null, 1));
+  return m;
+}
+// chain.ts, after a queue exits: its marker is closed (.done); remaining ids = a waiting queue entry on the repinned copy
+export function pendingNext(queueDir: string, cwd: string, queue: string): { spec: string; cwd: string; queue: string; status: 'wait'; flags: string[] } | undefined {
+  const file = resolve(cwd, queue), p = pendingPath(queueDir, basename(file).replace(/\.json$/i, ''));
+  let m: Pending; try { m = JSON.parse(readFileSync(p, 'utf8')); } catch { return undefined; }
+  if (norm(m.queue) !== norm(file)) return undefined;
+  renameSync(p, p + '.done'); // the queue ended: a marker it never took (last job, STOP) has nothing to move
+  if (!m.remaining?.length) return undefined;
+  const ids = m.remaining.join(',');
+  return { spec: `${m.cwd}:${m.repinned}?--only=${ids}`, cwd: m.cwd, queue: m.repinned, status: 'wait', flags: ['--only', ids] };
+}
+
+async function autoMain(argv: string[]) {
+  const set = argv[argv.indexOf('--auto') + 1];
+  if (!set || set.startsWith('--')) { console.error('usage: node tools/harness/repin.ts --auto <build-set> [--dry-run]'); process.exit(2); }
+  const queueDir = join(mainRoot, 'probe-out', 'queue');
+  const builds: LBuild[] = JSON.parse(readFileSync(join(ROOT, 'docs', 'data', 'builds.json'), 'utf8')).builds;
+  // a chain state's pid can be reused after a reboot (stale chain-*.json): live = that pid is a chain.ts of that name
+  let live: ((s: { name: string; pid?: number }) => boolean) | undefined;
+  try { const ps = (await import('./track.ts')).realProcs(); live = s => ps.some(p => p.pid === s.pid && /chain\.ts/.test(p.cmd) && p.cmd.includes(s.name)); } catch { /* pid-alive fallback */ }
+  const r = autoRepin(set, { root: ROOT, queueDir, builds, dryRun: argv.includes('--dry-run'), startedRoots: [...new Set([ROOT, mainRoot])], live });
+  const lines = r.rows.map(x => `${x.file === '-' ? '-' : relative(mainRoot, x.file) || x.file}  ${x.old}  ${x.result}`);
+  for (const l of lines) console.log(l);
+  console.log(`auto-repin ${set}: superseded ${superseded(builds, set).join(',') || '-'}; ${r.rows.filter(x => x.result === 'OK').length} OK, ${r.rows.filter(x => x.result.startsWith('pending')).length} pending, ${r.fails} fail${argv.includes('--dry-run') ? ' (dry-run)' : ''}`);
+  if (!argv.includes('--dry-run')) { mkdirSync(queueDir, { recursive: true }); appendFileSync(join(queueDir, 'repin-auto.log'), lines.map(l => `${new Date().toISOString().slice(0, 19)} ${set} ${l}\n`).join('') + r.wrote.map(w => `${new Date().toISOString().slice(0, 19)} ${set} wrote ${w}\n`).join('')); }
+  process.exit(r.fails ? 1 : 0);
+}
+
 function main(argv: string[]) {
   const set = argv.find(a => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--queues');
   const gi = argv.indexOf('--queues'), glob = gi >= 0 ? argv[gi + 1] : '*', dry = argv.includes('--dry-run');
@@ -153,8 +291,7 @@ function main(argv: string[]) {
       try { r = repinText(text, set, builds, argv.includes('--include-pinned')); } catch (e) { r = { status: 'fail', why: `parse: ${(e as Error).message}`, oldBuild: '-' }; }
       if (r.status === 'ok') { // queue.ts parse checks (regexCases, version pin, missing files) on a copy first
         const t = join(tmp, f); writeFileSync(t, r.text!);
-        try { execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), t, '--dry-run'], { windowsHide: true, cwd: ROOT, stdio: 'pipe', timeout: 600000 }); }
-        catch (e: any) { r = { status: 'fail', why: `queue.ts --dry-run: ${e.code === 'ETIMEDOUT' ? 'timeout 600 s' : String(e.stderr || e.stdout || e.message).trim().split('\n').map(l => l.trim()).filter(l => l && !/^Node\.js v/.test(l)).slice(-3).join(' | ').slice(0, 400)}`, oldBuild: r.oldBuild }; }
+        const why = queueDryRun(t); if (why) r = { status: 'fail', why, oldBuild: r.oldBuild };
       }
       if (r.status === 'ok' && !dry) writeFileSync(p, r.text!);
       if (r.status === 'fail') fails++;
@@ -249,9 +386,95 @@ function selfTest() {
   r = repinText(lane, 'new1', builds, true); j = JSON.parse(r.text!);
   assert.equal(r.status, 'ok'); assert.equal(j.jobs[0].pinReason, undefined); assert.equal(j.jobs[0].asi, 'game-copy/ts3native.asi.new1');
   assert.equal(j.jobs[0].fixesPackage, 'game-copy/ts3fixes.package.new1'); assert.ok(Object.keys(j.jobs[0].logRequire)[0].includes('new1'));
+  autoSelfTest(q, job);
   console.log('repin self-test: ok');
 }
 
+function autoSelfTest(q: (jobs: any[], extra?: any) => string, job: (id: string, extra?: any) => any) {
+  const I = 'integration';
+  const B: LBuild[] = [{ name: 'ts3native.asi.old0', version: '0.36.290-old0', lineage: I }, { name: 'ts3native.asi.old1', version: '0.36.300-old1', lineage: I },
+    { name: 'ts3native.ini.old1', lineage: I }, { name: 'ts3fixes.package.old1', lineage: I }, { name: 'ts3native.asi.lanex', version: '0.36.301-lanex', lineage: 'lanex' },
+    { name: 'ts3native.asi.free1', version: '0.36.302-free1' }, { name: 'ts3native.asi.new1', version: '0.36.308-new1', lineage: I },
+    { name: 'ts3native.ini.new1', lineage: I }, { name: 'ts3fixes.package.new1', lineage: I }, { name: 'ts3fixes.package.new1-arrive', lineage: I }];
+  // superseded: same lineage, registered earlier; another lineage, an unstamped set and the set itself never; no lineage = nothing
+  assert.deepEqual(superseded(B, 'new1'), ['old0', 'old1']); assert.deepEqual(superseded(B, 'old1'), ['old0']);
+  assert.deepEqual(superseded(B, 'free1'), []); assert.deepEqual(superseded(B, 'lanex'), []);
+  assert.deepEqual(setEntries(B, 'new1').map(b => b.name), ['ts3native.asi.new1', 'ts3native.ini.new1', 'ts3fixes.package.new1', 'ts3fixes.package.new1-arrive']);
+  assert.equal(setOf('ts3fixes.lane2'), 'lane2'); assert.equal(setOf('ts3fixes.package.a-b'), 'a-b'); assert.equal(setOf('apex.x'), undefined);
+  // livePins: pinReason / keepPin jobs and repin:false queues pin nothing
+  assert.deepEqual(livePins(q([job('a'), job('k', { keepPin: true, asi: 'game-copy/ts3native.asi.old0' })])), ['old1']);
+  assert.deepEqual(livePins(q([job('a')], { repin: false })), []);
+  const t = mkdtempSync(join(tmpdir(), 'repin-auto-st-'));
+  try {
+    const root = join(t, 'main'), wt = join(t, 'wt'), qd = join(root, 'probe-out', 'queue'), qq = join(root, 'tools', 'harness', 'queues'), wq = join(wt, 'tools', 'harness', 'queues');
+    for (const d of [qd, join(qd, 'backlog'), qq, wq, join(wt, 'docs', 'data'), join(root, 'docs', 'data', 'results')]) mkdirSync(d, { recursive: true });
+    writeFileSync(join(wt, 'docs', 'data', 'builds.json'), `{ "builds": [\n  ${JSON.stringify(B[1])}\n] }\n`);
+    const files: Record<string, string> = {
+      [join(qq, 'plain.json')]: q([job('a'), job('b')]),
+      [join(qq, 'keep.json')]: q([job('a'), job('base', { keepPin: true })]),
+      [join(qq, 'lane.json')]: q([job('a', { asi: 'game-copy/ts3native.asi.lanex', iniBase: undefined, fixesPackage: undefined, logRequire: undefined, regexCases: undefined })]),
+      [join(qq, 'mixed.json')]: q([job('a'), job('b', { asi: 'game-copy/ts3native.asi.lanex' })]),
+      [join(qq, 'done.json')]: q([job('a')]),
+      [join(qd, 'backlog', 'bk.json')]: q([job('a')]),
+      [join(wq, 'wait.json')]: q([job('a')]),
+      [join(wq, 'run.json')]: q([job('r1'), job('r2'), job('r3')]),
+    };
+    for (const [f, s] of Object.entries(files)) writeFileSync(f, s);
+    writeFileSync(join(root, 'docs', 'data', 'results', '2026-12-12-queue-done.md'), '# started');
+    writeFileSync(join(qd, 'chain-c1.json'), JSON.stringify({ name: 'c1', pid: process.pid, queues: [{ cwd: wt, queue: 'tools/harness/queues/old.json', status: 'done' },
+      { cwd: wt, queue: 'tools/harness/queues/run.json', status: 'run' }, { cwd: wt, queue: 'tools/harness/queues/wait.json', status: 'wait' }] }));
+    writeFileSync(join(qd, 'chain-old.json'), JSON.stringify({ name: 'old', ended: 'x', queues: [{ cwd: wt, queue: 'tools/harness/queues/gone.json', status: 'wait' }] }));
+    writeFileSync(join(qd, 'chain-dead.json'), JSON.stringify({ name: 'dead', pid: 2147483646, queues: [{ cwd: wt, queue: 'tools/harness/queues/gone2.json', status: 'wait' }] }));
+    const same = () => Object.entries(files).every(([f, s]) => readFileSync(f, 'utf8') === s);
+    const cs = candidates(root, qd);
+    assert.deepEqual(cs.filter(c => c.chain).map(c => [basename(c.file), !!c.running]), [['run.json', true], ['wait.json', false]], 'live chain only, done queue out');
+    assert.equal(cs.length, 8);
+    // dry-run failure on one queue: refused, nothing written, no marker
+    let checked: string[] = [];
+    let r = autoRepin('new1', { root, queueDir: qd, builds: B, check: f => { checked.push(basename(f)); return basename(f) === 'bk.json' ? 'boom' : ''; } });
+    assert.equal(r.fails, 1); assert.deepEqual(r.wrote, []); assert.ok(same(), 'dry-run failure: no queue changed'); assert.ok(!existsSync(pendingPath(qd, 'run')));
+    assert.ok(r.rows.some(x => /REFUSED/.test(x.result)));
+    assert.deepEqual(checked.sort(), ['bk.json', 'keep.json', 'plain.json', 'run.json', 'wait.json']);
+    // --dry-run: checks, writes nothing
+    r = autoRepin('new1', { root, queueDir: qd, builds: B, check: () => '', dryRun: true }); assert.equal(r.fails, 0); assert.ok(same());
+    // no lineage: nothing
+    r = autoRepin('free1', { root, queueDir: qd, builds: B, check: () => '' }); assert.deepEqual(r.wrote, []); assert.match(r.rows[0].result, /nothing to do/);
+    // the real run
+    r = autoRepin('new1', { root, queueDir: qd, builds: B, check: () => '', now: 'T' });
+    assert.equal(r.fails, 0);
+    const rd = (f: string) => JSON.parse(readFileSync(f, 'utf8'));
+    let j = rd(join(qq, 'plain.json'));
+    assert.equal(j.jobs[1].asi, 'game-copy/ts3native.asi.new1'); assert.equal(j.jobs[0].iniBase, 'game-copy/ts3native.ini.new1');
+    const [k] = Object.keys(j.jobs[0].regexCases); assert.match(k, /new1/); assert.ok(new RegExp(k).test(j.jobs[0].regexCases[k].match[0]), 'regexCases match line moved with the key');
+    j = rd(join(qq, 'keep.json')); assert.equal(j.jobs[0].asi, 'game-copy/ts3native.asi.new1'); assert.equal(j.jobs[1].asi, 'game-copy/ts3native.asi.old1', 'keepPin stays');
+    assert.equal(readFileSync(join(qq, 'lane.json'), 'utf8'), files[join(qq, 'lane.json')], 'another lineage untouched');
+    assert.equal(readFileSync(join(qq, 'mixed.json'), 'utf8'), files[join(qq, 'mixed.json')]); assert.ok(r.rows.some(x => x.file.endsWith('mixed.json') && /also pins lanex/.test(x.result)));
+    assert.equal(readFileSync(join(qq, 'done.json'), 'utf8'), files[join(qq, 'done.json')], 'started queue untouched');
+    assert.equal(rd(join(qd, 'backlog', 'bk.json')).jobs[0].asi, 'game-copy/ts3native.asi.new1');
+    assert.equal(rd(join(wq, 'wait.json')).jobs[0].asi, 'game-copy/ts3native.asi.new1', 'chain wait queue in its worktree');
+    // running queue: its file untouched, repinned copy beside it, marker
+    assert.equal(readFileSync(join(wq, 'run.json'), 'utf8'), files[join(wq, 'run.json')], 'running queue never rewritten');
+    assert.equal(rd(join(wq, 'run-rp-new1.json')).jobs[2].asi, 'game-copy/ts3native.asi.new1');
+    const m: Pending = rd(pendingPath(qd, 'run')); assert.equal(m.set, 'new1'); assert.equal(m.remaining, undefined);
+    // worktree builds.json got the new set's entries (old entry kept)
+    assert.deepEqual(rd(join(wt, 'docs', 'data', 'builds.json')).builds.map((b: any) => b.name), ['ts3native.asi.old1', ...setEntries(B, 'new1').map(b => b.name)]);
+    // queue.ts takes the marker at the job boundary once; another queue file of the same name does not
+    assert.equal(takePending(qd, join(qq, 'run.json'), ['x']), undefined);
+    assert.deepEqual(takePending(qd, join(wq, 'run.json'), ['r2', 'r3'])?.remaining, ['r2', 'r3']);
+    assert.equal(takePending(qd, join(wq, 'run.json'), ['r3']), undefined, 'taken once');
+    // chain.ts after the queue exits: the remaining jobs from the copy, marker closed
+    const nx = pendingNext(qd, wt, 'tools/harness/queues/run.json')!;
+    assert.equal(nx.queue, join(wq, 'run-rp-new1.json')); assert.deepEqual(nx.flags, ['--only', 'r2,r3']); assert.equal(nx.status, 'wait'); assert.equal(nx.cwd, wt);
+    assert.ok(!existsSync(pendingPath(qd, 'run')) && existsSync(pendingPath(qd, 'run') + '.done'));
+    assert.equal(pendingNext(qd, wt, 'tools/harness/queues/run.json'), undefined);
+    // a marker never taken (the queue ended on its last job): closed, nothing moves
+    writeFileSync(pendingPath(qd, 'wait'), JSON.stringify({ ...m, queue: join(wq, 'wait.json') }));
+    assert.equal(pendingNext(qd, wt, 'tools/harness/queues/wait.json'), undefined); assert.ok(!existsSync(pendingPath(qd, 'wait')));
+    // second run: everything already on new1, nothing written
+    r = autoRepin('new1', { root, queueDir: qd, builds: B, check: () => '' }); assert.ok(r.wrote.every(w => !/queues/.test(w) || /run/.test(w)));
+  } finally { rmSync(t, { recursive: true, force: true }); }
+}
+
 if (import.meta.main) {
-  if (process.argv.includes('--self-test')) selfTest(); else main(process.argv.slice(2));
+  if (process.argv.includes('--self-test')) selfTest(); else if (process.argv.includes('--auto')) autoMain(process.argv.slice(2)); else main(process.argv.slice(2));
 }
