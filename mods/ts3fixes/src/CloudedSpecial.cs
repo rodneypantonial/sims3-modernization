@@ -63,7 +63,7 @@ namespace Ts3Fixes
             IUnderwaterCaveDestination d = g as IUnderwaterCaveDestination;
             return d != null && !string.IsNullOrEmpty(d.Name);
         }
-        static bool CbWarpExempt(Lot lot) { return Household.ActiveHousehold == null || (lot != null && lot.Household == Household.ActiveHousehold); }
+        static bool CbWarpExempt(Lot lot) { return Household.ActiveHousehold == null || lot == null || lot.Household == Household.ActiveHousehold; }
         static bool CbWarpHolds(GameObject g)
         {
             bool warp = CloudedSpecialCore.Warp(sSpCaveLinks, g is UnderwaterCave || g is IUnderwaterCaveDestination, sSpWellLinks, g is DiveWell);

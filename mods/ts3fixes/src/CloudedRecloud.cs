@@ -2701,7 +2701,7 @@ namespace Ts3Fixes
             foreach (RcLot r in sRcLots.Values)
             {
                 Lot lot = LotManager.GetLot(r.Id);
-                if (Household.ActiveHousehold == null || (lot != null && lot.Household == Household.ActiveHousehold)) { hh++; continue; }
+                if (Household.ActiveHousehold == null || lot == null || lot.Household == Household.ActiveHousehold) { hh++; continue; }
                 if (r.OutT <= 0) { unset++; continue; }
                 r.OutT = RecloudCore.AgedOutT(r.OutT, h, tph);
                 aged++;
