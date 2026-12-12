@@ -1983,10 +1983,25 @@ namespace Ts3Fixes
             {   // 1212 diag: per marked piece gone/alive and on/off the lot, per kept row its class, set and slot
                 string d = "";
                 for (i = 0; i < mI.Length; i++) d += " m=0x" + mI[i].ToString("X") + (mG[i] ? ":gone" : ":alive") + (now.ContainsKey(mI[i]) ? ":on" : ":off") + ":set=0x" + mP[i].ToString("X");
-                for (int j = 0; j < n; j++) d += " k=0x" + kI[j].ToString("X") + ":" + (kC[j] == null ? "dead" : kC[j] == CloudedCore.kMovieSetPiece ? "piece" : "other") + ":set=0x" + kP[j].ToString("X") + (kS[j] ? ":slot" : ":noslot") + (now.ContainsKey(kI[j]) ? ":on" : ":off");
+                for (int j = 0; j < n; j++) d += " k=0x" + kI[j].ToString("X") + ":" + (kC[j] == null ? "dead" : kC[j] == CloudedCore.kMovieSetPiece ? "piece" : "other") + ":set=0x" + kP[j].ToString("X") + (kS[j] ? ":slot" : ":noslot") + (now.ContainsKey(kI[j]) ? ":on" : ":off") + CbMovieSetSlotHas(kI[j], kP[j]);
                 CbDiag("cloudedborn: movieset-unpaired lot=0x" + id.ToString("X16") + d);
             }
             return added;
+        }
+
+        // §220.5 diag, read only: what the set's slot holds (0 = empty), and the slot the kept piece itself reports
+        static string CbMovieSetSlotHas(ulong kept, ulong set)
+        {
+            if (set == 0) return "";
+            try
+            {
+                ObjectGuid has = Slots.GetContainedObject(new ObjectGuid(set), CloudedCore.kMovieSetSlot);
+                GameObject g = GameObject.GetObject<GameObject>(has);
+                bool bone = false;
+                Slot own = Slots.GetParentSlot(new ObjectGuid(kept), ref bone);
+                return ":has=0x" + has.Value.ToString("X") + "/" + (g != null ? g.GetType().Name : "none") + ":own=0x" + ((uint)own).ToString("X") + (bone ? "/bone" : "");
+            }
+            catch (Exception x) { return ":has=threw-" + x.GetType().Name; }
         }
 
         static void CbLeftDuringWait(ulong id, CbLotState st)
