@@ -117,6 +117,16 @@ async function selfCheck(mutants: boolean) {
       assert.deepEqual(pins.check(ctx('write', two), E()).filter(f => f.rule === 'fix-missing'), [], 'in one of the pinned builds (fixes package) is enough');
       const pinned = { ...q, json: { ...q.json, jobs: [{ ...q.json.jobs[0], pinReason: 'baseline' }] } };
       assert.deepEqual(pins.check(ctx('write', pinned), E()).filter(f => f.rule === 'fix-missing'), [], 'pinReason: a deliberate old build'); }],
+    ['7 folder pins (EA / release-verify queues) resolve by sha256 (docs/1014 #7)', () => {
+      const folder = (p: string) => p === 'game-copy/earc-x/ts3native.asi' ? 'ts3native.asi.s1' : p === 'game-copy/earc-x/ts3fixes.package' ? 'ts3fixes.package.s2' : p.includes('/nope/') ? null : undefined;
+      const ea = Q('earc-verify', { rewind: 'auto', jobs: [J('a', { asi: 'game-copy/earc-x/ts3native.asi', fixesPackage: 'game-copy/earc-x/ts3fixes.package', logRequire: { '^ts3native 0.36.2-s2 ': 1 } })] });
+      const got = ids(pins.check(ctx('write', ea), E({ folder })));
+      assert.deepEqual(got, ['v:stale-version', 'v:superseded']);
+      assert.deepEqual(ids(pins.check(ctx('write', ea), E())), [], 'without the resolver folder pins are invisible (the 12-12 hole)');
+      const one = (asi: string) => Q('rel-verify', { rewind: 'auto', jobs: [J('a', { asi, fixesPackage: undefined, logRequire: {} })] });
+      assert.deepEqual(ids(pins.check(ctx('write', one('game-copy/nope/ts3native.asi')), E({ folder }))), ['v:unregistered-pin']);
+      assert.deepEqual(pins.check(ctx('write', one('game-copy/gone/ts3native.asi')), E({ folder })), [], 'file not on this machine: no finding');
+      assert.deepEqual(pins.check(ctx('write', one('game-copy/atlas-x/atlas.asi')), E({ folder: () => null })), [], 'not a ts3 build file: not a pin'); }],
     ['promotion: a violation before PROMOTE_AT prints as a proposal; unregistered-pin never waits', () => {
       const early = E({ now: new Date('2026-12-12T00:00:00Z') });
       assert.deepEqual(ids(pins.check(ctx('write', Q('q', { rewind: 'auto', jobs: [J('a', { logRequire: { '^ts3native 0.36.1-s1 ': 1 } })] })), early)), ['p:stale-version']);
