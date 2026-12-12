@@ -22,11 +22,11 @@ Relation to propagate.ts (docs/377): propagate merges ledger fixes into each wai
 
 - Superseded detection uses builds.json order, and register stamps exact tags plus `<set>-*` ts3fixes variants only (`setEntries`). A set named `m1-lane` registered by its asi is not treated as a variant of `m1`. [verified] self-test.
 - keepPin: `pinned()` replaces every `pinReason` check in repinText / unitPairs / deepMap / livePins. `--include-pinned` drops only `pinReason`, so a keepPin job stays pinned. [verified] self-test (keep.json).
-- Running job untouched: only `<name>-rp-<set>.json` and the marker are written for a `run` queue. queue.ts acts only after a job's row is written (after the STOP check, before the AI-usage pause) and only when `next` exists. [verified] self-test (run.json byte-equal). The queue.ts hook itself is not exercised by a selftest (it needs a running queue); its logic is the tested `takePending`.
+- Running job untouched: only `<name>-rp-<set>.json` and the marker are written for a `run` queue. queue.ts acts only after a job's row is written (after the STOP check, before the AI-usage pause) and only when `next` exists. [verified] self-test (run.json byte-equal). The queue.ts hook is one call, `repinBoundary` (tested: last job and dry run never take the marker); the repin self-test checks its place in the job loop by source.
 - Dry-run failure: rows with `fail` lead to an early return before any write. [verified] self-test (all files byte-equal, no marker).
 - regexCases: the existing versionPairs path. The auto self-test checks the new key matches its match line. [verified]
 - Chain insertion: `splice` right after the current queue. `for...of` over the array visits it next. [verified] chain self-test.
-- Mutants: repin.ts 16 killed / 0 survived, chain.ts 2 / 0 (recorded with gate-check).
+- Mutants: repin.ts 19 killed / 0 survived, chain.ts 2 / 0, queue.ts hook 3 / 0 (killed by the repin self-test wiring check: hook in the job loop after the STOP check, breaks on the marker), builds.ts 3 / 0 (stampLineage). Recorded with gate-check.
 
 ## Pre-mortem
 

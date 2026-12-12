@@ -119,6 +119,13 @@ export function logVersionCheck(log: string, want?: string): string {
 }
 
 // ---- CLI
+// register: lineage on the set's entries (exact tag + ts3fixes tuning variants <set>-*, repin.ts setEntries); a set is superseded by a newer one of its lineage
+export async function stampLineage(db: Build[], set: string, lin: string): Promise<{ names: string[]; notes: string[] }> {
+  const { setEntries } = await import('./harness/repin.ts');
+  const mine = setEntries(db as any, set) as (Build & { lineage?: string })[], notes: string[] = [];
+  for (const b of mine) { if (b.lineage && b.lineage !== lin) notes.push(`note: ${b.name} lineage ${b.lineage} -> ${lin}`); b.lineage = lin; }
+  return { names: mine.map(b => b.name), notes };
+}
 if (process.argv[1]?.endsWith('builds.ts')) {
   const args = process.argv.slice(2);
   const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -175,13 +182,19 @@ if (process.argv[1]?.endsWith('builds.ts')) {
       assert.match(b.sha256, /^[0-9a-f]{64}$/, `${b.name}: sha256`);
       if (b.kind === 'asi') assert.match(b.version, /^\d+\.\d+\.\d+/, `${b.name}: version`);
       else if (b.kind === 'ts3fixes') { assert.match(b.tuningDigest, /^[0-9a-f]{64}$/, `${b.name}: tuningDigest`); assert.ok(Object.keys(b.tuning).length > 10, `${b.name}: tuning`); }
-      if ((b as any).lineage !== undefined) assert.match((b as any).lineage, /^[\w.+-]+$/, `${b.name}: lineage`);
       if (b.kind === 'apex') assert.match(b.name, /^(apex|ts3wrap)\.[\w.+-]+$/, `${b.name}: apex.<tag> or ts3wrap.<tag>`);
     }
     assert.equal(apexVersion(Buffer.from('x\0Apex Radiance 4.0.11\0Apex Radiance 4.0.11 stays idle\0', 'latin1')), '4.0.11');
     assert.equal(apexVersion(Buffer.from('Apex Radiance 4.0.12-dev.3\0', 'latin1')), '4.0.12-dev.3');
     assert.equal(apexVersion(Buffer.from('Apex Radiance 4.0.11 stays idle\0ts3native 0.36.37\0', 'latin1')), undefined);
     assert.equal(listLine({ name: 'apex.t', kind: 'apex', sha256: 'a'.repeat(64), version: '4.0.11', created: '2026-11-20' }), `${'apex.t'.padEnd(36)} apex     aaaaaaaaaaaa Apex 4.0.11 - 2026-11-20 `);
+    { // register stamps the set and its fixes variants only
+      const ldb: any[] = [{ name: 'ts3native.asi.s1', lineage: 'lane' }, { name: 'ts3native.ini.s1', lineage: 'integration' }, { name: 'ts3fixes.package.s1-arrive' }, { name: 'ts3native.asi.s1-x' }, { name: 'ts3native.asi.s2' }];
+      const st = await stampLineage(ldb, 's1', 'integration');
+      assert.deepEqual(st.names, ['ts3native.asi.s1', 'ts3native.ini.s1', 'ts3fixes.package.s1-arrive']); assert.deepEqual(st.notes, ['note: ts3native.asi.s1 lineage lane -> integration']);
+      assert.deepEqual(ldb.map(b => b.lineage ?? '-'), ['integration', 'integration', 'integration', '-', '-']);
+      assert.deepEqual((await stampLineage(ldb, 'nope', 'x')).names, []);
+    }
     console.log(`builds self-check ok (${db.length} DB entries)`);
     process.exit(0);
   }
@@ -226,12 +239,11 @@ if (process.argv[1]?.endsWith('builds.ts')) {
   if (cmd === 'register' && file) { // file = the build set tag: stamp its lineage, then repin every queue still on a superseded set
     const lin = opt('lineage');
     if (!lin || !/^[\w.+-]+$/.test(lin)) { console.error('register <set> --lineage <integration | lane name> [--no-repin]'); process.exit(2); }
-    const { setEntries } = await import('./harness/repin.ts');
-    const mine = setEntries(db as any, file);
-    if (!mine.length) { console.error(`register: no ts3native.asi / ini / ts3fixes / ts3agent entry of set ${file} (builds.ts add them first)`); process.exit(2); }
-    for (const b of mine) { if ((b as any).lineage && (b as any).lineage !== lin) console.log(`note: ${b.name} lineage ${(b as any).lineage} -> ${lin}`); (b as any).lineage = lin; }
+    const st = await stampLineage(db, file, lin);
+    if (!st.names.length) { console.error(`register: no ts3native.asi / ini / ts3fixes / ts3agent entry of set ${file} (builds.ts add them first)`); process.exit(2); }
+    for (const n of st.notes) console.log(n);
     saveDb(db);
-    console.log(`register ${file}: lineage ${lin} on ${mine.map(b => b.name).join(', ')}`);
+    console.log(`register ${file}: lineage ${lin} on ${st.names.join(', ')}`);
     if (args.includes('--no-repin')) { console.log('auto-repin skipped (--no-repin: baseline work)'); process.exit(0); }
     const r = spawnSync(process.execPath, [join(ROOT, 'tools', 'harness', 'repin.ts'), '--auto', file], { stdio: 'inherit', windowsHide: true, cwd: ROOT, timeout: 3600000 });
     process.exit(r.status ?? 1);

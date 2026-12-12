@@ -247,6 +247,9 @@ export function takePending(queueDir: string, file: string, remaining: string[])
   m.remaining = remaining; writeFileSync(p, JSON.stringify(m, null, 1));
   return m;
 }
+// queue.ts after job n of ids (its selected jobs): a next job exists and this is a real run = take the marker with ids after n
+export const repinBoundary = (queueDir: string, file: string, ids: string[], n: number, dry: boolean) =>
+  !dry && n + 1 < ids.length ? takePending(queueDir, file, ids.slice(n + 1)) : undefined;
 // chain.ts, after a queue exits: its marker is closed (.done); remaining ids = a waiting queue entry on the repinned copy
 export function pendingNext(queueDir: string, cwd: string, queue: string): { spec: string; cwd: string; queue: string; status: 'wait'; flags: string[] } | undefined {
   const file = resolve(cwd, queue), p = pendingPath(queueDir, basename(file).replace(/\.json$/i, ''));
@@ -462,8 +465,14 @@ function autoSelfTest(q: (jobs: any[], extra?: any) => string, job: (id: string,
     assert.deepEqual(rd(join(wt, 'docs', 'data', 'builds.json')).builds.map((b: any) => b.name), ['ts3native.asi.old1', ...setEntries(B, 'new1').map(b => b.name)]);
     // queue.ts takes the marker at the job boundary once; another queue file of the same name does not
     assert.equal(takePending(qd, join(qq, 'run.json'), ['x']), undefined);
-    assert.deepEqual(takePending(qd, join(wq, 'run.json'), ['r2', 'r3'])?.remaining, ['r2', 'r3']);
+    assert.equal(repinBoundary(qd, join(wq, 'run.json'), ['r1', 'r2', 'r3'], 2, false), undefined, 'last job');
+    assert.equal(repinBoundary(qd, join(wq, 'run.json'), ['r1', 'r2', 'r3'], 0, true), undefined, 'dry run');
+    assert.deepEqual(repinBoundary(qd, join(wq, 'run.json'), ['r1', 'r2', 'r3'], 0, false)?.remaining, ['r2', 'r3']);
     assert.equal(takePending(qd, join(wq, 'run.json'), ['r3']), undefined, 'taken once');
+    // queue.ts wiring: last job or a dry run never takes it; the remainder after job n; queue.ts breaks its job loop on it after the STOP check
+    const qsrc = readFileSync(join(import.meta.dirname, 'queue.ts'), 'utf8'), hook = qsrc.indexOf('const rp = repinBoundary(QUEUE_DIR, resolve(file), jobs.map(x => x.id), n, !!values[\'dry-run\']);');
+    assert.ok(hook > qsrc.indexOf('for (const [n, j] of jobs.entries()) {') && hook > qsrc.indexOf('STOP: ${stopWhy}') && hook < qsrc.indexOf('// AI budget (best effort)'), 'queue.ts hook in the job loop after the STOP check');
+    assert.match(qsrc.slice(hook, hook + 600), /\n\s*if \(rp\) \{ log\(`REPIN: [^\n]*break; \}/);
     // chain.ts after the queue exits: the remaining jobs from the copy, marker closed
     const nx = pendingNext(qd, wt, 'tools/harness/queues/run.json')!;
     assert.equal(nx.queue, join(wq, 'run-rp-new1.json')); assert.deepEqual(nx.flags, ['--only', 'r2,r3']); assert.equal(nx.status, 'wait'); assert.equal(nx.cwd, wt);
