@@ -115,6 +115,22 @@ static class SaveBarrierTest
         catch (InvalidOperationException) { threw = true; }
         Check(threw && rb == 1 && th == 1, "write threw: rolled back and thawed");
 
+        // one save at a time
+        int t0 = int.MaxValue - 20000;   // TickCount wraps inside the test
+        Check(!SaveGate.Busy(0) && !SaveGate.Busy(t0), "gate: free at the start");
+        int a = SaveGate.Enter(t0);
+        Check(SaveGate.Busy(unchecked(t0 + 60000)) && !SaveGate.Busy(unchecked(t0 + 60001)), "gate: busy for 60 s without a sign of life");
+        SaveGate.Alive(unchecked(t0 + 50000));
+        Check(SaveGate.Busy(unchecked(t0 + 110000)), "gate: a sign of life extends it");
+        Check(SaveGate.Wait(unchecked(t0 + 79999), unchecked(t0 + 50000)) && !SaveGate.Wait(unchecked(t0 + 80000), unchecked(t0 + 50000)), "gate: travel waits 30 s at most");
+        int b = SaveGate.Enter(unchecked(t0 + 80000));   // the travel save goes ahead
+        SaveGate.Leave(a);
+        Check(a != b && SaveGate.Busy(unchecked(t0 + 80000)), "gate: the older save does not free the newer one's gate");
+        SaveGate.Leave(b);
+        Check(!SaveGate.Busy(unchecked(t0 + 80000)) && !SaveGate.Wait(unchecked(t0 + 80000), unchecked(t0 + 80000)), "gate: left, nobody waits");
+        SaveGate.Alive(5); Check(!SaveGate.Busy(5), "gate: a sign of life outside a save does not take it");
+        SaveGate.Enter(5); SaveGate.Reset(); Check(!SaveGate.Busy(5), "gate: a world quit frees it");
+
         Check(SaveBarrierCore.Line("save", 2, true, 12.34, 3, 0, 0) == "save-barrier: passes=2 ms=12.3 paged=3 kind=save r=0", "log line");
         Check(SaveBarrierCore.Line("travel save", 4, false, 1, 0, 1, 0).Contains(" not-settled net=1 "), "log line: not settled, net");
         Console.WriteLine(sFails == 0 ? "savebarrier selftest: PASS" : "savebarrier selftest: " + sFails + " FAIL");

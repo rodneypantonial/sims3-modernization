@@ -52,6 +52,7 @@ namespace Ts3Fixes
         class CbLotState { public int Count; }
         class RcLot { public List<string> Census; }
         static bool sSaveBarrier, sCarryRedo;
+        static int AliveN; static void SbAlive() { AliveN++; }
         static Dictionary<ulong, bool> sCarry = new Dictionary<ulong, bool>();
         static List<CbCheck> sCbChecks = new List<CbCheck>();
         static Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
@@ -156,6 +157,7 @@ namespace Ts3Fixes
             Ok(SgRetry(false, paged) == 1 && Rows.Count == 0 && string.Join(",", How.ToArray()) == "rc,cb" && paged.Contains(10), "SgRetry: " + string.Join(",", How.ToArray()));
             Reset(); Rows.Add(10); PageInAfter = 1000; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
             Ok(SgRetry(false, paged) == 0 && How.Count >= 1 && SgOut().Count == 1, "SgRetry: ceiling, at least one attempt");
+            Ok(AliveN >= How.Count && AliveN > 0, "SgRetry: every attempt refreshes the save gate");
             // re-cloud: same count, other object = refused, at every save
             Reset(); CbCheck k = K(10, 3); Live = Ls(L(1, "A"), L(2, "B"), L(9, "X"));
             SgJudge(k, src, null, 0);

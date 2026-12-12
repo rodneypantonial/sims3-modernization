@@ -195,7 +195,7 @@ namespace Ts3Fixes
                 try { BuSaveAttach(); } catch (Exception) { } // born cemeteries: parked urn logics ride in the write as vanilla's (CloudedBornUrn.cs)
                 bool saved;
                 try { saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs); }
-                finally { SaveThaw(); } // a save cancelled before EA's write (G3 gate) thaws too; a travel save stays frozen
+                finally { if (!SbBusy()) SaveThaw(); } // not for a save refused inside a running one; a save cancelled before EA's write (G3 gate) thaws too; a travel save stays frozen
                 try { FarSaveDone(saved); } catch (Exception) { } // far sidecar block of this save (FarSidecar.cs)
                 try { BuSaveDetach(); } catch (Exception) { } // no-op while EA's save is still in progress (CbStep detaches later)
                 try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)

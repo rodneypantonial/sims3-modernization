@@ -2,7 +2,7 @@
 
 Branch `bugfix/save-paged-empty-fix2-1212` from 661e0bb02, worktree of the same name (`game-copy` junction: unlink only). Review: `save-empty-lot-review-1212.md` on `review/save-empty-lot-1212`.
 
-**State: F5 and F2 are built (2026-12-13), see the marks; the rest is design only.** F8 is answered. Build the design below in order F5, F2, F3, F4, F7, F1, one commit and push each. Never commit on `bugfix/save-paged-empty-1212`.
+**State: F5, F2 and F7 are built and compiled (2026-12-13), not run in the game, see the marks; the rest is design only.** F8 is answered. Build the design below in order F5, F2, F3, F4, F7, F1, one commit and push each. Never commit on `bugfix/save-paged-empty-1212`.
 
 Lenovo (dev PR #3, read 2026-12-13): no answer and no branch yet for the F1 design.
 
@@ -27,7 +27,7 @@ Lenovo (dev PR #3, read 2026-12-13): no answer and no branch yet for the F1 desi
 
 **F4** `SgJudge`: remove the `!sSaveBarrier` return. Outside a save a short lot logs and counts (new counter), the entry stays and the next save asks. Cost: one more `RcCensus` per page-in in play.
 
-**F7** Enter / leave around `SbRun`, with a time stamp refreshed in `SbPass`, `SbPagedNote` and the `SgRetry` loop. Inner normal save: 11 and one line. Inner TRAVEL save: EA ignores 11, so wait with frames for the outer one (ceiling 30 s), then go ahead. A stamp older than 60 s is free: a destroyed task may never run its `finally`, and a plain flag would then refuse every later save. Clear it in `SgShortReset`.
+**F7 (built 2026-12-13, `SaveGate` in `CloudedSaveBarrier.cs`; cleared in `SbReset`; `DisposeSaveHook` does not thaw while another save runs)** Enter / leave around `SbRun`, with a time stamp refreshed in `SbPass`, `SbPagedNote` and the `SgRetry` loop. Inner normal save: 11 and one line. Inner TRAVEL save: EA ignores 11, so wait with frames for the outer one (ceiling 30 s), then go ahead. A stamp older than 60 s is free: a destroyed task may never run its `finally`, and a plain flag would then refuse every later save. Clear it in `SgShortReset`.
 
 **F1** The kept-row path exists: native `ClManifestWrite` writes a row that is still out ("save kept paged"), keeps its page, and the reload pages it in.
 - First save: refused, lots named. Later saves with the setting false: written when every out lot is proven AND was asked; logged and counted (new counter). Else refused.

@@ -35,6 +35,7 @@ using Sims3.SimIFace;
 // mutant: ["waiting check without the merged trees", "CbPageInTreeMerged(e.Id, st);", ""]
 // mutant: ["waiting check without what a Sim took", "CbLeftDuringWait(e.Id, st);", ""]
 // mutant: ["CbFinish's state adjusted twice", "if (st == null)", "if (true)"]
+// mutant: ["retry does not refresh the save gate", "SbAlive();   // the retry", "// the retry"]
 // mutant: ["every save is the first", "if (!sCarryRedo) sSgSave++;", ""]
 // mutant: ["the redo counts as the next save", "if (!sCarryRedo) sSgSave++;", "sSgSave++;"]
 // mutant: ["asked in this save counts as asked", "asked < sSgSave", "asked <= sSgSave"]
@@ -112,6 +113,7 @@ namespace Ts3Fixes
             if (sSgT0 == 0) sSgT0 = System.Environment.TickCount | 1;
             while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - sSgT0)))
             {
+                SbAlive();   // the retry can take 30 s, the gate must not look left
                 long w0 = CbNowUs();
                 while (CbNowUs() - w0 < 50000) { try { Simulator.Sleep(0); } catch (Exception) { } }   // not in a task: wall time only
                 foreach (ulong id in SgOut())
