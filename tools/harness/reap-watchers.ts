@@ -312,7 +312,7 @@ async function selfCheck() {
   await Promise.all([sh, sh2].map(s => new Promise(r => s.on('exit', r))));
   // poll: under load (selftest-all runs ~450 checks in parallel) the shell's process record outlives its exit event by seconds
   let all = listProcs(), mine: number[] = [], found: number[] = [], orphans: number[] = [];
-  for (let i = 0; i < 20 && !orphans.length; i++) {
+  for (let i = 0; i < 20 && !(orphans.length && all.some(p => TAIL.test(p.name) && p.cmd.includes(basename(d2)))); i++) {
     await new Promise(r => setTimeout(r, 750));
     all = listProcs(); mine = all.filter(p => p.name.replace(/\.exe$/i, '') === 'tail' && p.cmd.includes(mark)).map(p => p.pid);
     found = findOrphans(all); orphans = mine.filter(p => found.includes(p));
@@ -325,8 +325,7 @@ async function selfCheck() {
   assert.equal(left.length, 0, 'orphan killed');
   assert.ok(listProcs().some(p => p.pid === live.pid), 'live tail survives the reap');
   // foreign tail (orphaned too, other file): never in our set, never reaped
-  let foreign = listProcs().filter(p => TAIL.test(p.name) && p.cmd.includes(basename(d2)));
-  for (let i = 0; i < 20 && !foreign.length; i++) { await new Promise(r => setTimeout(r, 750)); foreign = listProcs().filter(p => TAIL.test(p.name) && p.cmd.includes(basename(d2))); }   // same load lag as above
+  const foreign = all.filter(p => TAIL.test(p.name) && p.cmd.includes(basename(d2)));   // from the snapshot taken with the orphans: another agent's reaper may kill it later
   assert.ok(foreign.length >= 1 && !foreign.some(p => mine.includes(p.pid)), 'foreign tail ignored');
   foreign.forEach(p => killPid(p.pid)); rmSync(d2, { recursive: true, force: true });
   live.kill(); rmSync(d, { recursive: true, force: true });
