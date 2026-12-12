@@ -425,6 +425,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCarrySave value="True" />
     <kCloudedFrozenPageOut value="True" />
     <kCloudedRecloudAuto value="True" />
+    <kCloudedRecloudDistance value="370" />
+    <kCloudedRecloudCamDistance value="390" />
     <kCloudedRecloudHomes value="False" />
     <kCloudedModGuardLog value="True" />
     <kCloudedModGuardG1 value="True" />

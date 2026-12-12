@@ -10178,3 +10178,11 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - [verified] `ChickenCoopClassic.OnEggGoesPutrid` (Sims3StoreObjects copy) replaces the egg with a horrifying one and, when a Sim holds it, adds Nauseous and a notice: kept out of G2. `CleanableComponent.DirtyInc(IActor)` reads the actor's traits only (IceCreamMaker's dirt step changes no Sim).
 - I-846-2 [inferred] `MagicCauldronRegency.PotionCallback`, `WishingWell.PotionCallback` and `IceCreamMaker.IceCreamMadeCallback` act on Sims (the affected Sim, every lot actor); today's GC-9 once-fire keeps them out only if `ApReach` flags their Sim member references. Check: `clouded-catchup:` lines with `once:MagicCauldronRegency.PotionCallback` / `once:WishingWell.PotionCallback` / `once:IceCreamMaker.IceCreamMadeCallback` on a sweep (expected none); if seen, put the owners on the G0 never list.
 - [verified] `MagicGnome.AgeUpGnome` at the elder stage creates a memorial and destroys the gnome; `DeepFryerVegas.CookingProcessFinished` arms `FireStart`: both stay out of G3.
+
+## §843 Re-cloud trigger: live time, cap, distance bound (docs/416 sec. 1c, 6; 2026-12-12)
+
+| id | where | claim | basis | check | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-843-1 | 416 §6 | 300 s of live time after a page-in stops in/out cycling without keeping much memory | none, chosen | -on day run: `in lot=` out-s against the next `out` | no lot out twice within 10 min | repeated outs right after 300 s | inferred |
+| I-843-2 | 416 §6 | 3 outs per lot and hour are enough for every lot worth clouding | none, chosen | status `capped=` | 0 or few | many lots capped | inferred |
+| I-843-3 | 416 §1c | 20 m beyond the page-in ring is enough against an immediate page-in | ring radii [verified, code] | `in lot=` with a small out-s, camera at rest, Lot LOD 300 | none | any | inferred |

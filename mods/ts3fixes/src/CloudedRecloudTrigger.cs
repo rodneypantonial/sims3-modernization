@@ -69,8 +69,22 @@ namespace Ts3Fixes
         // NPC homes: own switch cloudedrecloudhomes; unloaddesim is the rule that lifts a home at the page-out and keeps it out
         static bool RtHomesOn() { return RtOn() && ShortcutOn("cloudedrecloudhomes") && UdOn(); }
 
+        // the distances in use, read live at every use: the player can change the Lot LOD distance (the camera ring) in mid-game.
+        // sRtDist = last value logged per world ([0] household, [1] camera): one line when a setting is raised or replaced, again when the value changes
+        static readonly float[] sRtDist = new float[2];
+        static float RtOutM() { return RtDistM(0, Instantiator.kCloudedRecloudDistance, RecloudTriggerCore.kOutM, RecloudTriggerCore.RingM(kCldFarM)); }
+        static float RtCamM() { return RtDistM(1, Instantiator.kCloudedRecloudCamDistance, RecloudTriggerCore.kCamOutM, RecloudTriggerCore.CamRingM(kCldFarM, CldCamNearM())); }
+        static float RtDistM(int i, float set, float def, float ring)
+        {
+            float m = RecloudTriggerCore.DistM(set, def, ring);
+            if (m != set && m != sRtDist[i]) DiagLine("recloud-auto: distance " + (i == 0 ? "household" : "camera") + " set=" + set + " used=" + (int)m + " page-in ring=" + (int)ring);
+            sRtDist[i] = m;
+            return m;
+        }
+        static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
+
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtPending = 0; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
+        static void RtReset() { sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
 
         static void RtMax(int slot, long us) { int[] c = PatchCounters(); int v = us > int.MaxValue ? int.MaxValue : (int)us; if (v > c[slot]) c[slot] = v; }
 
@@ -161,7 +175,7 @@ namespace Ts3Fixes
             // the harness begin's own state (RcHarnessOp "recloud:"), without the harness answer: RcStep runs it from the next step
             sRcNpcT0 = now; sRcNpcPick = 0; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             sRcJob = "recloud:0x" + id.ToString("X16"); sRcJobAnswer = null;
-            sRtLast = "start lot=0x" + id.ToString("X16") + " d-m=" + (p.Ds[i] == float.MaxValue ? -1 : (int)p.Ds[i]) + " idle-s=" + (p.Force ? "now" : ((int)p.Idles[i]).ToString()) + " tight=" + (p.Tight ? 1 : 0);
+            sRtLast = "start lot=0x" + id.ToString("X16") + " d-m=" + (p.Ds[i] == float.MaxValue ? -1 : (int)p.Ds[i]) + " idle-s=" + (p.Force ? "now" : ((int)p.Idles[i]).ToString()) + " tight=" + (p.Tight ? 1 : 0) + RtDistText();
             DiagLine("recloud-auto: " + sRtLast);
         }
 
@@ -173,6 +187,7 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             Household ah = Household.ActiveHousehold;
             bool homes = RtHomesOn(), gated = false;
+            float outM = RtOutM(), camM = RtCamM();
             while (p.At < p.Lots.Count)
             {
                 if ((gated || (p.At & 3) == 0) && p.At > 0 && CbNowUs() >= until) return;
@@ -188,7 +203,7 @@ namespace Ts3Fixes
                     bool home = lot.Household != null, npcHome = home && !homes;   // the active home is exempt
                     foreach (Vector3 a in p.Anchors) dA = Math.Min(dA, CldDist(a, lot));
                     bool held = PlHeld(id) || sCbChecks.Exists(ck => ck.Id == id);
-                    bool far = RecloudTriggerCore.Far(dA, CldDist(p.Cam, lot), CldDist(p.Eye, lot), kCldFarM);
+                    bool far = RecloudTriggerCore.Far(dA, CldDist(p.Cam, lot), CldDist(p.Eye, lot), outM, camM);
                     bool seen = far && !exempt && !npcHome && !clouded && !held && RtSeen(lot);   // the camera is asked only for the rest
                     long at; if (!sRtBusyAt.TryGetValue(id, out at)) { at = now; sRtBusyAt[id] = now; }
                     long cool; sRtCoolUntil.TryGetValue(id, out cool);
@@ -344,7 +359,7 @@ namespace Ts3Fixes
             }
             else { c[kRt + 3]++; sRtCoolUntil[id] = now + (long)(RecloudTriggerCore.CooldownS(a) * 1e6); }
             string ans = sRcJobAnswer ?? "none";
-            sRtLast = "lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : a == 2 ? "retry" : "stays") + outs + " answer=" + (ans.Length > 160 ? ans.Substring(0, 160) : ans);
+            sRtLast = "lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : a == 2 ? "retry" : "stays") + outs + " answer=" + (ans.Length > 160 ? ans.Substring(0, 160) : ans) + (a == 0 ? RtDistText() : "");
             DiagLine("recloud-auto: " + sRtLast);
         }
 
@@ -402,7 +417,7 @@ namespace Ts3Fixes
                 return "recloud-auto: on=" + (RtOn() ? 1 : 0) + " scans=" + c[kRt] + " starts=" + c[kRt + 1] + " outs=" + c[kRt + 2] + " refused=" + c[kRt + 3]
                     + " cool=" + c[kRt + 4] + " tight=" + c[kRt + 5] + " pre-refused=" + c[kRt2 + 2] + " tight-early=" + c[kRt2 + 3] + " tight-scans=" + c[kRt2 + 4]
                     + " max-step-us=" + c[kRt2] + " job-max-step-us=" + c[kRt2 + 1] + " stale=" + c[kRt2 + 5]
-                    + " homes=" + (RtHomesOn() ? 1 : 0) + " home-outs=" + sRtHomeOuts + " ins=" + sRtIns + " live-wait=" + sRtLiveWait + " capped=" + sRtCapped + " round=" + (sRtRound == null ? "none" : sRtRound.Order == null ? "scan" : sRtRound.W < sRtRound.Walks.Count ? "walk" : "check")
+                    + " homes=" + (RtHomesOn() ? 1 : 0) + " home-outs=" + sRtHomeOuts + " ins=" + sRtIns + " live-wait=" + sRtLiveWait + " capped=" + sRtCapped + RtDistText() + " round=" + (sRtRound == null ? "none" : sRtRound.Order == null ? "scan" : sRtRound.W < sRtRound.Walks.Count ? "walk" : "check")
                     + " pending=0x" + sRtPending.ToString("X16") + " hh-out=" + RtHhOut() + " last " + sRtLast;
             }
             return "recloud-auto: REFUSED unknown op " + op;

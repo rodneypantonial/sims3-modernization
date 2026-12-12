@@ -7,9 +7,9 @@ namespace Ts3Fixes
     // trigger, no game types, so tools/selftest/recloudtrigger runs them offline. CloudedRecloudTrigger.cs applies them live and hands
     // the chosen lot to the existing re-cloud job ("recloud:<id>", the frozen sliced page-out of docs/399 + docs/370 §114), which
     // still applies every never-re-cloud rule (CloudedCore.RecloudDecide, RcObjectsRefusal, the unit / festival / pin refusals).
-    //   Distance: a lot is a candidate only beyond the preload ring's release radius (PreloadCore.OutM = farM + 120 m) of every
-    //   household-scope anchor (Sim or planned route end) and beyond OutM + the camera margin of the camera target and eye, so the
-    //   trigger never fights the preload ring or the must-load radius (hysteresis 310 m in, 370 m out).
+    //   Distance: a lot is a candidate only at kCloudedRecloudDistance (kOutM) or more from every household-scope anchor (Sim or
+    //   planned route end) and at kCloudedRecloudCamDistance (kCamOutM) or more from the camera target and eye. DistM raises a setting
+    //   to the live page-in ring + kRingGapM, so a lot that goes out never lies inside a ring that pages it straight back in.
     //   Seen: a lot in view (UfLotSeen) is busy.
     //   Idle: real seconds since the lot was last busy (near, seen, held by the ring or a page-in check). A lot first observed counts
     //   from that scan, so nothing re-clouds in the first kIdleS after a world load or a page-in.
@@ -37,11 +37,24 @@ namespace Ts3Fixes
             return on && live && !paused && !saving && !jobBusy && !damaged && hhKnown && harnessAgoS >= kHarnessQuietS;
         }
 
-        // dAnchor: nearest household-scope anchor, dCam / dEye: camera target / eye, all to the lot rectangle
-        public static bool Far(float dAnchor, float dCam, float dEye, float farM)
+        // the distance settings' defaults (the ring's release radii), and the gap kept between a page-in ring and the distance in use
+        public const float kOutM = 370f, kCamOutM = 390f, kRingGapM = 20f;
+
+        // the distance in use: the setting (missing / NaN / infinite / <= 0: def), never below the page-in ring in force now + the gap
+        public static float DistM(float set, float def, float ringM)
         {
-            float cam = PreloadCore.OutM(farM) + PreloadCore.kCamExtraM;
-            return dAnchor >= PreloadCore.OutM(farM) && dCam >= cam && dEye >= cam;
+            if (float.IsNaN(set) || float.IsInfinity(set) || set <= 0) set = def;
+            return Math.Max(set, ringM + kRingGapM);
+        }
+        // the page-in rings: household anchors = the preload ring; camera = the preload ring or the must-load ring of EA's live Lot LOD
+        // distance (camNearM: Fixes.CldCamNearM, docs/1007: 456 m at Lot LOD 300), whichever is larger
+        public static float RingM(float farM) { return PreloadCore.InM(farM, false); }
+        public static float CamRingM(float farM, float camNearM) { return Math.Max(PreloadCore.InM(farM, true), camNearM); }
+
+        // dAnchor: nearest household-scope anchor, dCam / dEye: camera target / eye, all to the lot rectangle; outM / camM from DistM
+        public static bool Far(float dAnchor, float dCam, float dEye, float outM, float camM)
+        {
+            return dAnchor >= outM && dCam >= camM && dEye >= camM;
         }
 
         // exempt: FarLotExempt (household home, active lot, selected Sim's lot, a household-scope Sim on it, unknown scope);
@@ -79,7 +92,7 @@ namespace Ts3Fixes
         // docs/416 §5 generation stamp of a triggered job's sliced walk: FNV-1a over 64-bit words (Mix). It stamps the INPUTS of the
         // refusal rules for the job's lot, not raw positions (main 12-11): per household-scope Sim its distance band, route-end band,
         // on-lot / queued-target / posture-container flags (SimWord), the camera band, the lot's object ids and in-use set. A band flips
-        // kStampMarginM inside the release radius: the trigger picked the lot from at least OutM away, so only a crossing toward the
+        // kStampMarginM inside the distance in use: the trigger picked the lot from at least that far away, so only a crossing toward the
         // lot flips it; walking about far away never aborts the walk. Equal stamps at the walk's start and at the commit = not stale.
         public const float kStampMarginM = 20;
         public static long Mix(long h, long v)
@@ -91,10 +104,10 @@ namespace Ts3Fixes
                 return (long)x;
             }
         }
-        public static bool Near(float d, float farM) { return d < PreloadCore.OutM(farM) - kStampMarginM; }
-        public static bool CamNear(float dCam, float dEye, float farM)
+        public static bool Near(float d, float outM) { return d < outM - kStampMarginM; }
+        public static bool CamNear(float dCam, float dEye, float camM)
         {
-            float c = PreloadCore.OutM(farM) + PreloadCore.kCamExtraM - kStampMarginM;
+            float c = camM - kStampMarginM;
             return dCam < c || dEye < c;
         }
         public const int kEndNone = 0, kEndFar = 1, kEndNear = 2, kEndUnknown = 3;   // routeEnd: not routing / band / unreadable
