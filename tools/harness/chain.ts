@@ -36,6 +36,14 @@ export type State = { name: string; pid: number; child?: number; stopOnFail: boo
 
 // `spec?--only=a,b&--from=x`: split off queue.ts flags (`--k=v` becomes `--k v`, a bare `--k` stays); only FLAGS_OK pass
 const FLAGS_OK = new Set(['--only', '--from', '--no-smoke', '--stop-on-fail']);
+// --cutoff HH:MM of chain.ts start (night chain: the rule-34 audit budget runs to the cutoff); removes the pair from rest
+// mutant: ["cutoff not validated", "!/^\\d\\d:\\d\\d$/.test(v ?? '')", "false"]
+// mutant: ["cutoff pair kept in rest", "rest.splice(i, 2)[1]", "rest[i + 1]"]
+export function cutoffArg(rest: string[]): { cutoff?: string; error?: string } {
+  const i = rest.indexOf('--cutoff'); if (i < 0) return {};
+  const v = rest.splice(i, 2)[1];
+  return !/^\d\d:\d\d$/.test(v ?? '') ? { error: '--cutoff needs HH:MM' } : { cutoff: v };
+}
 export function splitFlags(spec: string): { base: string; flags: string[] } {
   const i = spec.indexOf('?'); if (i < 0) return { base: spec, flags: [] };
   const flags = spec.slice(i + 1).split('&').filter(Boolean).flatMap(kv => {
@@ -257,6 +265,8 @@ ${SP}'a', ['b'], {
     const d = join(QUEUE_DIR, '..', `chain-selftest-${process.pid}`); mkdirSync(d, { recursive: true });
     try { const p = paths('t', d); writeState(p.state, mkS(false)); assert.equal(readState(p.state)!.queues.length, 3); assert.equal(readState(join(d, 'none.json')), null);
       mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(process.pid)); assert.ok(existsSync(p.lock)); } finally { rmSync(d, { recursive: true, force: true }); } }
+  { const r = ['x', '--cutoff', '07:45', 'q.json']; assert.deepEqual(cutoffArg(r), { cutoff: '07:45' }); assert.deepEqual(r, ['x', 'q.json'], 'pair removed');
+    assert.ok(cutoffArg(['x', '--cutoff', '7:45']).error, 'HH:MM only'); assert.ok(cutoffArg(['x', '--cutoff']).error, 'value missing'); assert.deepEqual(cutoffArg(['x']), {}); }
   console.log('chain self-test ok');
 } else if (cmd === 'run') { // internal: the detached process
   const name = rest[0], p = paths(name), s = readState(p.state);
@@ -268,8 +278,8 @@ ${SP}'a', ['b'], {
   if (ai >= 0 && !after.length) { console.error('--after needs <chain>[,<chain>]'); process.exit(2); }
   for (const a of after) if (!readState(paths(a).state)) { console.error(`--after: no chain "${a}" (${paths(a).state})`); process.exit(2); }
   // --cutoff HH:MM: a night chain, the audit budget (rule 34) runs to the cutoff instead of the day budget
-  const ci = rest.indexOf('--cutoff'), cutoff = ci >= 0 ? rest.splice(ci, 2)[1] : undefined;
-  if (ci >= 0 && !/^\d\d:\d\d$/.test(cutoff ?? '')) { console.error('--cutoff needs HH:MM'); process.exit(2); }
+  const { cutoff, error: cutErr } = cutoffArg(rest);
+  if (cutErr) { console.error(cutErr); process.exit(2); }
   const stopOnFail = rest.includes('--stop-on-fail'), noPreflight = rest.includes('--no-preflight'), [name, ...specs] = rest.filter(a => a !== '--stop-on-fail' && a !== '--no-preflight');
   if (!name || !/^[\w.-]+$/.test(name) || !specs.length) { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] [--cutoff HH:MM] <queue-spec>[?--only=a,b]...'); process.exit(2); }
   const p = paths(name), old = readState(p.state);
