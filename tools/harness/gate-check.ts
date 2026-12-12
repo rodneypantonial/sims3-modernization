@@ -464,7 +464,8 @@ async function selfCheck() {
     ok(gp > 0 && !up, `a timed-out dry-run takes its grandchild along (pid ${gp} ${up ? 'alive' : 'gone'})`); ok(peak2 === 2, 'cap n=2: peak ' + peak2);
   } finally { rmSync(d, { recursive: true, force: true }); }
   { const r = mkdtempSync(join(tmpdir(), 'gate-note-')); try {
-    git(r, 'init', '-q'); git(r, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x'); const h = git(r, 'rev-parse', 'HEAD').trim();
+    git(r, 'init', '-q'); git(r, 'config', 'user.name', 't'); git(r, 'config', 'user.email', 't@t');   // notes need an identity too
+    git(r, 'commit', '-q', '--allow-empty', '-m', 'x'); const h = git(r, 'rev-parse', 'HEAD').trim();
     noteGate(r, h, { branch: 'b', sha: h }); noteGate(r, h, { branch: 'b2', sha: h });
     ok(JSON.parse(git(r, 'notes', '--ref=gates', 'show', h)).branch === 'b2' && git(r, 'status', '--porcelain') === '', 'N3: gate note on refs/notes/gates, latest wins, tree unchanged');
   } finally { rmSync(r, { recursive: true, force: true }); } }

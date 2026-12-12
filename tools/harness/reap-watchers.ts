@@ -5,7 +5,7 @@
 // Orphan = tail/grep/egrep/sleep whose parent process is gone (Windows: parent pid absent or started after the child = reused pid;
 // Linux/macOS: parent absent, pid 1 or a session's init, see parsePs), or a tail on probe-out/queue/*.log or a Claude task-output file older than 35 min with no
 // queue.ts/chain.ts node among its ancestors, plus the grep next to such a tail (same parent). Never other names, never our own ancestors.
-// Used by queue.ts (start + each job), chain.ts (start/stop) and track.ts clean/stop. Linux/macOS: ps -eo ... stat,lstart.
+// Used by queue.ts (start + each job), chain.ts (start/stop) and track.ts clean/stop. Linux/macOS: ps -eo ... lstart.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,21 +26,20 @@ export function listProcs(): P[] {
     const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { windowsHide: true, timeout: 30000, maxBuffer: 64 << 20 }).toString();
     return (JSON.parse(out) as any[]).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, name: p.Name ?? '', cmd: p.CommandLine ?? '', start: p.S, cpu: p.C }));
   }
-  return parsePs(execFileSync('ps', ['-eo', 'pid=,ppid=,stat=,lstart=,args='], { windowsHide: true, timeout: 30000, maxBuffer: 64 << 20, env: { ...process.env, LC_ALL: 'C' } }).toString());
+  return parsePs(execFileSync('ps', ['-eo', 'pid=,ppid=,lstart=,args='], { windowsHide: true, timeout: 30000, maxBuffer: 64 << 20, env: { ...process.env, LC_ALL: 'C' } }).toString());
 }
-// Linux/macOS rows. An orphan is not always adopted by pid 1: a desktop session's `systemd --user` and WSL's /init relay adopt too. Such a child is
-// reported with ppid 1, unless it leads its session (stat 's'): then systemd or WSL started it itself (a user service, `wsl -- node ...`).
-// mutant: ["adopted orphan missed","adopter.has(p.ppid) && !leader ? 1 : p.ppid","p.ppid"]
-// mutant: ["started service taken for an orphan","&& !leader ? 1","? 1"]
+// Linux/macOS rows. An orphan is not always adopted by pid 1: a desktop session's `systemd --user` and WSL's /init relay adopt too. Their
+// children are reported with ppid 1, so they count as orphans exactly like children of pid 1.
+// mutant: ["adopted orphan missed","adopter.has(p.ppid) ? 1 : p.ppid","p.ppid"]
 export function parsePs(out: string): P[] {
   const rows = out.split('\n').flatMap(l => {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\w{3} \w{3}\s+\d+ [\d:]{8} \d{4})\s+(.*)$/.exec(l);
+    const m = /^\s*(\d+)\s+(\d+)\s+(\w{3} \w{3}\s+\d+ [\d:]{8} \d{4})\s+(.*)$/.exec(l);
     if (!m) return [];
-    const cmd = m[5], name = (cmd.split(/\s+/)[0] ?? '').replace(/^.*\//, '');
-    return [{ leader: m[3].includes('s'), p: { pid: +m[1], ppid: +m[2], name, cmd, start: new Date(m[4]).toISOString() } }];
+    const cmd = m[4], name = (cmd.split(/\s+/)[0] ?? '').replace(/^.*\//, '');
+    return [{ pid: +m[1], ppid: +m[2], name, cmd, start: new Date(m[3]).toISOString() }];
   });
-  const adopter = new Set(rows.filter(r => /^(systemd|init)$/.test(r.p.name)).map(r => r.p.pid));
-  return rows.map(({ leader, p }) => ({ ...p, ppid: adopter.has(p.ppid) && !leader ? 1 : p.ppid }));
+  const adopter = new Set(rows.filter(p => /^(systemd|init)$/.test(p.name)).map(p => p.pid));
+  return rows.map(p => ({ ...p, ppid: adopter.has(p.ppid) ? 1 : p.ppid }));
 }
 
 // pids of orphaned watchers in `ps`; never `self` or its ancestors
@@ -261,12 +260,12 @@ function runsSelfCheck() {
 async function selfCheck() {
   runsSelfCheck();
   const assert = await import('node:assert/strict');
-  // ps rows: pid 1 and a user-session adopter's orphans read as ppid 1; a service it started itself and a normal child keep their parent
+  // ps rows: pid 1 and a user-session adopter's children read as ppid 1; a normal child keeps its parent
   {
     const D = 'Sat Dec 12 10:00:00 2026', T = '/home/someone/tools/x.ts --self-check';
-    const r = parsePs([`    1     0 Ss   ${D} /sbin/init splash`, `  900     1 Ss   ${D} /lib/systemd/systemd --user`, `  901   900 S    ${D} node ${T}`, `  902   900 Ssl  ${D} node ${T}`,
-      `  903   902 Sl+  ${D} /usr/bin/node ${T}`, `  904     1 S    ${D} sleep 5`, 'garbage', ''].join('\n'));
-    assert.deepEqual(r.map(p => [p.pid, p.ppid, p.name]), [[1, 0, 'init'], [900, 1, 'systemd'], [901, 1, 'node'], [902, 900, 'node'], [903, 902, 'node'], [904, 1, 'sleep']], 'ps rows');
+    const r = parsePs([`    1     0 ${D} /sbin/init splash`, `  900     1 ${D} /lib/systemd/systemd --user`, `  901   900 ${D} node ${T}`,
+      `  903   901 ${D} /usr/bin/node ${T}`, `  904     1 ${D} sleep 5`, 'garbage', ''].join('\n'));
+    assert.deepEqual(r.map(p => [p.pid, p.ppid, p.name]), [[1, 0, 'init'], [900, 1, 'systemd'], [901, 1, 'node'], [903, 901, 'node'], [904, 1, 'sleep']], 'ps rows');
     assert.equal(r[2].cmd, `node ${T}`); assert.equal(r[2].start, new Date(D).toISOString());
   }
   // leaked test workers: orphan roots only, after the grace; never live trees, chains, real queues or ourselves
