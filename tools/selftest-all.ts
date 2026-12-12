@@ -6,6 +6,8 @@
 //   node tools/selftest-all.ts --self-check    check this runner's own helpers and lists
 //   node tools/selftest-all.ts --changed --base <ref>  only the core set + self-checks whose script or sources/targets changed vs <ref> (default master); full run stays the default for merges/folds
 //   --max-hours <h>                             wall-clock limit (default 3, 0 = off): TIMEOUT line, exit 3, process tree killed
+//   --timing / --defer-timing                  run / skip the TIMING checks; default: skipped on a lane branch (stamp timing: 'deferred' + list), run on
+//                                              master/main/release/*/fold*/merge* (selftest-lock.ts needsFullTiming); folds, releases and timing queues need a full stamp
 //   --no-lock                                   do not take the machine-wide lock (CI); --lock-timeout <min>  wait for it at most N min (default 60)
 // Classes in tools/selftest-pure.txt (tools/selftest-lock.ts): PURE (no clock; verified by a static clock-API scan + runtime trap
 // tools/selftest-clock-trap.mjs, a violation is RED) run first, no lock, cores/2 in parallel at BelowNormal priority. SLOW (the clock only
@@ -21,7 +23,7 @@
 // (found by its parseArgs or argv literal); 4 in parallel (the TIMEOUT_S ones in a lane of their own), 60 s each unless TIMEOUT_S says more. A check FAILs on a non-zero
 // exit or a console.assert failure. Exit 1 on a compile error, FAIL, TIMEOUT, or a script with neither a self-check nor a
 // NO_SELF_CHECK entry.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { availableParallelism, constants as osc, setPriority, tmpdir } from 'node:os';
@@ -29,7 +31,7 @@ import { pathToFileURL } from 'node:url';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { guardExit, killTree, track } from './proctree.ts';
-import { armMaxHours, parseMaxHours, changedFiles, classOf, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp } from './selftest-lock.ts';
+import { armMaxHours, deferTiming, loadTrapOnly, trapOnlyViolations, parseMaxHours, changedFiles, classOf, TIMING_CMD, workTree, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp } from './selftest-lock.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
 const ROOT = resolve(import.meta.dirname, '..');
@@ -377,6 +379,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 };
 
 const TIMEOUT_S: Record<string, number> = {
+  'tools/harness/queue-wiring-selftest.ts': 180, // two queue.ts --dry-run passes (~25 s each in parallel)
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once
@@ -396,6 +399,8 @@ const TIMEOUT_S: Record<string, number> = {
 };
 
 // args that run the self-check, or undefined when the script has none
+// a PURE check runs under the clock trap; so does a SLOW check listed as -TRAP (the runtime trap is its proof)
+export const isTrapped = (pure: boolean, trapOnly: boolean, cls: string) => pure || (trapOnly && cls === 'SLOW');
 // priority: explicit, logged queue jump (selftest-lock.ts)
 export const mkLockOpts = (root: string, timeoutMin: string | undefined, env: NodeJS.ProcessEnv) => ({ file: join(sharedDir(root), 'lock'), worktree: root.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(timeoutMin ?? 60) * 60_000, priority: env.TS3_SELFTEST_PRIORITY === '1' });
 export function selfCheckArgs(rel: string, src: string): string[] | undefined {
@@ -421,6 +426,7 @@ type Res = { code: number | null; out: string; timedOut: boolean; ms: number };
 // Self-checks get a machine-neutral env: the EA laptop's harness vars (TS3_EXE=Sims3Launcher.exe, TS3_LAUNCH=ea, ...) failed
 // game-alive / cleanup / queue / track checks there, and a PSModulePath inherited from pwsh 7 hides Get-FileHash from the
 // Windows PowerShell 5.1 that kitbench starts (2026-12-03).
+let TRAP_SEQ = 0;
 const TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-clock-trap.mjs')).href;
 const PURE_FILE = join(import.meta.dirname, 'selftest-pure.txt');
 const CHILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_NO_WARNINGS: '1' };
@@ -434,8 +440,10 @@ function lockFail(e: unknown): string | undefined {
 function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: boolean } = {}): Promise<Res> {
   return new Promise(res => {
     const t0 = Date.now();
-    if (opt.trap) args = ['--import', TRAP, ...args];
-    const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: CHILD_ENV });
+    // trap via NODE_OPTIONS: node children the check spawns are trapped too; their hits land in one file (a parent test may swallow their stderr)
+    const clockFile = opt.trap ? join(tmpdir(), `selftest-clock-${process.pid}-${++TRAP_SEQ}.txt`) : '';
+    const env = opt.trap ? { ...CHILD_ENV, NODE_OPTIONS: `${CHILD_ENV.NODE_OPTIONS ?? ''} --import=${TRAP}`.trim(), SELFTEST_CLOCK_FILE: clockFile } : CHILD_ENV;
+    const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env });
     if (c.pid) RUNNING.add(c.pid);
     if (opt.low && c.pid) try { setPriority(c.pid, osc.priority.PRIORITY_BELOW_NORMAL); } catch { /* best effort */ }
     let out = '', timedOut = false;
@@ -445,7 +453,7 @@ function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: bool
       // kill the tree (a self-check may start csc or a test exe)
       killTree(c.pid!);
     }, timeoutS * 1000);
-    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); res({ code, out, timedOut, ms: Date.now() - t0 }); });
+    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); if (clockFile) { try { out = readFileSync(clockFile, 'utf8') + out; } catch { /* no hit */ } rmSync(clockFile, { force: true }); } res({ code, out, timedOut, ms: Date.now() - t0 }); });
   });
 }
 
@@ -473,6 +481,7 @@ const tail = (s: string, n = 15) => s.trimEnd().split(/\r?\n/).slice(-n).map(l =
 
 async function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
+  ok(isTrapped(true, false, 'PURE') && isTrapped(false, true, 'SLOW') && !isTrapped(false, false, 'SLOW') && !isTrapped(false, true, 'TIMING'), 'trap applies to PURE and -TRAP SLOW checks only');
   ok(mkLockOpts(ROOT, undefined, { TS3_SELFTEST_PRIORITY: '1' }).priority && !mkLockOpts(ROOT, '5', {}).priority && !mkLockOpts(ROOT, '5', { TS3_SELFTEST_PRIORITY: '0' }).priority && mkLockOpts(ROOT, '5', {}).timeoutMs === 300000, 'TS3_SELFTEST_PRIORITY=1 passes through to the lock options, unset/0 does not');
   ok(selfCheckArgs('tools/a.ts', "parseArgs({ options: { 'self-check': { type: 'boolean' } } })")?.[0] === '--self-check', 'parseArgs key');
   ok(selfCheckArgs('tools/a.ts', "if (process.argv.includes('--self-test')) t();")?.[0] === '--self-test', 'argv literal');
@@ -512,7 +521,7 @@ async function selfCheck() {
   const lk = mkdtempSync(join(tmpdir(), 'selftest-all-lk-'));
   try {
     const me = (extra: string[], env: Record<string, string>, only = 'tools/registry.ts') => new Promise<{ code: number | null; out: string }>(res => {
-      const c = track(spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', ...extra], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } }));   // tracked: a failing ok() exits, the exit handler kills the tree
+      const c = track(spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', '--timing', ...extra], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } }));   // tracked: a failing ok() exits, the exit handler kills the tree
       let out = ''; c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out }));
     });
     const holder = JSON.stringify({ pid: process.pid, worktree: 'selfcheck-holder', check: 'x', start: new Date().toISOString() });
@@ -526,14 +535,28 @@ async function selfCheck() {
     ok(t.code === 1 && /FAIL selftest lock timeout/.test(t.out) && /did not run/.test(t.out), `lock timeout: FAIL line, non-zero (exit ${t.code}): ${t.out.slice(-300)}`);
     const d = await me(['--lock-timeout', '5'], { SELFTEST_ALL_DIE_MS: '2500' });
     ok(d.code === 1 && /NO SUMMARY: run ended early/.test(d.out), `silent exit(0) while waiting: NO SUMMARY, exit 1 (exit ${d.code}): ${d.out.slice(-300)}`);
+    // lane deferral end to end: --defer-timing after --timing wins for --timing (no skip); a deferred run skips the TIMING check, says so, exits 0
+    const df = spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', 'tools/registry.ts', '--no-pure', '--defer-timing'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk }, encoding: 'utf8', windowsHide: true });
+    ok(df.status === 0 && /^timing: deferred 1 TIMING checks/m.test(df.stdout) && /^self-checks: 0 PASS/m.test(df.stdout) && !/PASS +tools\/registry\.ts/.test(df.stdout), `deferred run (exit ${df.status}): ${df.stdout.slice(-300)}`);
     const z = await me([], {}, 'tools/no-such-script.ts');
     ok(z.code === 1 && /0 scripts selected/.test(z.out), `0 scripts: FAIL, exit 1 (exit ${z.code})`);
+    // clock trap reaches node children (NODE_OPTIONS) and their hit is read from the clock file even when the parent swallows their stderr
+    const kid = (code: string) => `require('node:child_process').spawnSync(process.execPath, ['-e', ${JSON.stringify(code)}], { stdio: 'ignore' })`;
+    const tc = await run(['-e', kid('Date.now()')], 30, { trap: true }), tn = await run(['-e', kid('1 + 1')], 30, { trap: true }), tp = await run(['-e', 'Date.now()'], 30);
+    ok(/^SELFTEST-CLOCK: pure test used the clock: Date\.now/m.test(tc.out), `trap in a child process: ${tc.out.slice(0, 200)}`);
+    // a child spawned with a from-scratch env (no NODE_OPTIONS) is trapped too: spawnSync, execFileSync and async spawn
+    const fresh = (how: string) => `const cp = require('node:child_process'); const o = { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, stdio: 'ignore' }; ${how}`;
+    const fs1 = await run(['-e', fresh(`cp.spawnSync(process.execPath, ['-e', 'Date.now()'], o)`)], 30, { trap: true });
+    const fs2 = await run(['-e', fresh(`cp.execFileSync(process.execPath, ['-e', 'Date.now()'], o)`)], 30, { trap: true });
+    const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], o)`)], 30, { trap: true });
+    ok([fs1, fs2, fs3].every(r => /^SELFTEST-CLOCK: .*Date\.now/m.test(r.out)), `trap survives a fresh child env: ${[fs1, fs2, fs3].map(r => r.out.slice(0, 60)).join(' | ')}`);
+    ok(!/SELFTEST-CLOCK/.test(tn.out) && !/SELFTEST-CLOCK/.test(tp.out), `no clock / no trap: no hit (${tn.out.slice(0, 100)} | ${tp.out.slice(0, 100)})`);
   } finally { rmSync(lk, { recursive: true, force: true }); }
   console.log('selftest-all self-check ok');
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, timing: { type: 'boolean' }, 'defer-timing': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' } } });
   if (values['self-check']) return selfCheck();
   armMaxHours('selftest-all', parseMaxHours(values['max-hours']));   // default 3 h wall clock, 0 = off
   const t0 = Date.now();
@@ -576,11 +599,12 @@ async function main() {
   if (!sel.length) { console.log('FAIL: 0 scripts selected (check --only / --changed); nothing ran'); st.done = true; process.exit(1); }
   // PURE = listed + not heavy + verified by the static clock scan (a violation is RED and the script runs as TIMING);
   // SLOW = listed + verified by the static scan with the timeout-only rule (a violation only costs speed: it runs as TIMING)
-  const classes = loadClasses(PURE_FILE), violated = new Map<string, string[]>(), slowBad = new Map<string, string[]>();
+  const classes = loadClasses(PURE_FILE), trapOnly = loadTrapOnly(PURE_FILE), violated = new Map<string, string[]>(), slowBad = new Map<string, string[]>();
   for (const f of sel) {
     const c = classes.get(f);
-    if (c === 'PURE') { const v = pureViolations(ROOT, f); if (v.length) violated.set(f, v); }
-    if (c === 'SLOW') { const v = slowViolations(ROOT, f); if (v.length) slowBad.set(f, v); }
+    const only = (v: string[]) => trapOnly.has(f) ? trapOnlyViolations(v) : v;   // -TRAP lines: the runtime trap is the proof, static covers .cs
+    if (c === 'PURE') { const v = only(pureViolations(ROOT, f)); if (v.length) violated.set(f, v); }
+    if (c === 'SLOW') { const v = only(slowViolations(ROOT, f)); if (v.length) slowBad.set(f, v); }
   }
   const cls = (f: string) => values['no-pure'] ? 'TIMING' : classOf(f, classes, { heavy: !!TIMEOUT_S[f], pureBad: violated.has(f), slowBad: slowBad.has(f) });
   const isPure = (f: string) => cls(f) === 'PURE';
@@ -595,7 +619,11 @@ async function main() {
   console.log(`compile: ${sel.length - bad.length} ok, ${bad.length} failed`);
   for (const f of bad) console.log(`  COMPILE FAIL ${f}\n${tail(compileErr[sel.indexOf(f)], 8)}`);
 
-  const checks = sel.filter(f => args.get(f));
+  // lane runs defer TIMING checks (they wait for the measurement step); the stamp says so and lists them (selftest-lock.ts deferTiming)
+  const branchNow = (() => { try { return execFileSync('git', ['-C', ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim(); } catch { return 'HEAD'; } })();
+  const deferred = deferTiming(branchNow, { timing: !!values.timing, defer: !!values['defer-timing'] }) ? sel.filter(f => args.get(f) && cls(f) === 'TIMING') : [];
+  if (deferred.length) console.log(`timing: deferred ${deferred.length} TIMING checks (lane run on ${branchNow}; folds, releases and timing queues need them: ${TIMING_CMD})`);
+  const checks = sel.filter(f => args.get(f) && !deferred.includes(f));
   const notPass: string[] = []; // named again in the summary, so a FAIL is never only in the middle of the log
   const counts: Record<string, number> = { PASS: 0, FAIL: 0, TIMEOUT: 0, SKIP: 0 };
   st.want = checks.length; st.ran = () => counts.PASS + counts.FAIL + counts.TIMEOUT + counts.SKIP;
@@ -607,9 +635,9 @@ async function main() {
     const skip = lo && (values.ci ? `local-only: ${lo.why}` : lo.needs && !existsSync(join(ROOT, lo.needs)) ? `local-only, no ${lo.needs}` : '');
     if (skip) { counts.SKIP++; console.log(`  SKIP    ${f} (${skip})`); return; }
     if (bad.includes(f)) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (does not compile)`); return; }
-    const pure = isPure(f);
-    const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60, { low: pure, trap: pure });
-    const clock = pure ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
+    const pure = isPure(f), trapped = isTrapped(pure, trapOnly.has(f), cls(f));
+    const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60, { low: pure, trap: trapped });
+    const clock = trapped ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
     if (clock) { clockUse++; counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${clock})`); return; }
     // console.assert only prints: count its message as a failure
     const st = r.timedOut ? 'TIMEOUT' : r.code === 0 && !/^Assertion failed/m.test(r.out) ? 'PASS' : 'FAIL';
@@ -632,7 +660,7 @@ async function main() {
     process.exit(1);   // the 'exit' handler releases our lock, slots and tickets
   }
   const nPure = checks.filter(isPure).length, nSlow = checks.filter(f => cls(f) === 'SLOW').length;
-  console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${nSlow} SLOW (${slowN} slots per machine), ${checks.length - nPure - nSlow} TIMING (exclusive lock per check)`);
+  console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${nSlow} SLOW (${slowN} slots per machine), ${checks.length - nPure - nSlow} TIMING (exclusive lock per check)${deferred.length ? `, ${deferred.length} TIMING deferred` : ''}`);
   const none = sel.filter(f => NO_SELF_CHECK[f]);
   console.log(`self-checks: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${counts.SKIP} SKIP`);
   // a check that did not run is a FAIL, never a silent pass (SKIP only for listed local-only checks)
@@ -645,9 +673,9 @@ async function main() {
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   try {
     const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).trim();
-    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, slowN: nSlow, timingN: checks.length - nPure - nSlow, at: new Date().toISOString(), selected: sel.length });
+    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, slowN: nSlow, timingN: checks.length - nPure - nSlow, timing: deferred.length ? 'deferred' : 'run', deferred, at: new Date().toISOString(), selected: sel.length });
   } catch { /* no git: no stamp */ }
-  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci, pureViolations: clockUse, pure: nPure, slow: nSlow, timing: checks.length - nPure - nSlow });
+  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci, pureViolations: clockUse, pure: nPure, slow: nSlow, timingN: checks.length - nPure - nSlow, timing: deferred.length ? 'deferred' : 'run', deferred });
   if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length || clockUse) process.exit(1);
 }
 
@@ -655,13 +683,9 @@ async function main() {
 // via a temp index), so the stamp still matches after the agent commits exactly this content. Best effort: never fails the run.
 function stampResult(r: Record<string, unknown>) {
   try {
-    const g = (a: string[], env?: Record<string, string>) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true }).trim();
-    const idx = join(tmpdir(), `selftest-idx-${process.pid}`);
-    g(['read-tree', 'HEAD'], { GIT_INDEX_FILE: idx }); g(['add', '-A'], { GIT_INDEX_FILE: idx });
-    const tree = g(['write-tree'], { GIT_INDEX_FILE: idx }); rmSync(idx, { force: true });
-    const main = dirname(resolve(ROOT, g(['rev-parse', '--git-common-dir'])));
+    const { tree, main } = workTree(ROOT);
     mkdirSync(join(main, 'probe-out', 'selftest'), { recursive: true });
-    writeFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), JSON.stringify({ ...r, tree, head: g(['rev-parse', 'HEAD']), at: new Date().toISOString() }));
+    writeFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), JSON.stringify({ ...r, tree, head: execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim(), at: new Date().toISOString() }));
   } catch (e) { console.log(`selftest stamp not written: ${(e as Error).message.split('\n')[0]}`); }
 }
 

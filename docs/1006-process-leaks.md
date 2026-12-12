@@ -40,3 +40,39 @@ Not changed, checked: other `.kill()` sites are leaf processes (profilers, toys,
 - No generator in the repo writes the backlog `busy()` awk loops (hand/agent-written, outside the repo). They test `track.ts status` `job:` != `-`: with this branch's track.ts a dead marker prints `job: -` (+ `stale job:` line), so those loops already agree once this branch is merged (they run the main checkout's track.ts). `night-plan.ts` chains already use `hold.ts wait-job-end`. Armed scripts untouched.
 - `TS3_SELFTEST_PRIORITY=1 node tools/selftest-all.ts`: per-check lock tickets sort ahead of normal ones (selftest-lock.ts `priority`, logged `PRIORITY ticket`), never preempt the holder. Self-check covers it.
 - chain.ts lint FAIL fixed: gate-check.ts selftest fixture spawn lacked windowsHide.
+
+## TIMING reclass + lane deferral (2026-12-12, branch bugfix/selftest-timing-reclass-1212)
+Goal (Rodney): the exclusive lock covers only real timing checks, and real timing checks wait for the measurement step instead of blocking lane gates.
+- Evidence [verified, measured]: each of the 141 TIMING checks ran once under the clock trap (NODE_OPTIONS, node children trapped too); per check the
+  static scan (`pureViolations` / `slowViolations`) was read. Result: 66 PURE (trap clean, static clean), 34 PURE-TRAP (trap clean; static hits only in
+  code the self-check path never runs), 2 SLOW-TRAP (trap clean, TIMEOUT_S heavy), 39 stay TIMING (trap hit on a clock read that the timeout-only rule
+  cannot clear, C# sources with Stopwatch/sleep the trap cannot see, or the check did not run cleanly here: night-run, machine-load, rewind-smoke, reftable).
+  Not converted with fake clocks in this lane (left TIMING): orchestrator-guard, apex-run, cleanup, fixes-require, game-alive, gate-check, idle-watchdog,
+  queue-rewind, queue, quit-cycle, reap-watchers, repro-gif, rewind-census, status, story-fuzzer, track, p5-lock-model, mts-helper, proctree,
+  publish-public, registry, selftest-all, selftest-lock. Machine-state readers without timing: none needed a class of their own (SLOW is the lock-free one).
+- Lock code: `<path> PURE-TRAP|SLOW-TRAP` in tools/selftest-pure.txt (`loadTrapOnly`): the runtime trap is the proof, the static scan only covers .cs
+  (`trapOnlyViolations`), SLOW-TRAP checks run under the trap too. The trap now goes through NODE_OPTIONS and a per-run file (`SELFTEST_CLOCK_FILE`), so a
+  node child's hit counts even when its parent test swallows stderr; it also traps `Atomics.wait`. The plain PURE static scan names only .cs (node code is trapped).
+- Lane deferral: `selftest-all` skips TIMING checks on a lane branch (`deferTiming`; `--timing` runs them, `--defer-timing` forces the skip); the stamp gets
+  `timing: 'deferred'` + `deferred` list. gate-check accepts it for a lane and FAILs it with `--full-timing` or on master/main/release/fold/merge branches
+  (`needsFullTiming`). queue.ts preflight refuses a queue with timing jobs (`isTimingJob`: profile / ABBA / hitch arms) on a tree whose stamp deferred TIMING
+  (`timingStampProblem`; a dry-run only logs it, so lane gate dry-runs stay green). One command for the full set: `node tools/selftest-all.ts --timing`.
+- Tests and mutants: selftest-lock (branch rule, flags, deferred message, -TRAP loading, .cs-only scan, PURE sources), gate-check (lane accepts, fold refuses,
+  full passes), queue.ts (timing queue refuses deferred; full / old / no stamp and non-timing queues pass), selftest-all (trap reaches a child, no false hit,
+  deferred run end to end). 13 mutants, 13 killed.
+- Static review: diff read against this section; `stamp.timing` changed from a count to 'run'/'deferred' (count moved to `timingN`; no reader of the old
+  field); queue.ts preflight reads the stamp of the working-copy tree, the same key selftest-all writes (`workTree`, shared).
+- Pre-mortem: (1) a PURE-TRAP check spawns a node child with a fresh env (no NODE_OPTIONS): its clock use is unseen; the static .cs scan does not cover it.
+  (2) a timing queue on a tree with no stamp at all is not refused (only a deferred stamp is). (3) merging with bugfix/selftest-scope-1212: both edit
+  checkSelftest and selftest-all's stamp; its `want` count must exclude the deferred checks or every lane stamp FAILs "stamp misses checks".
+  (4) a lane whose changed checks are all TIMING gets a green gate without running them; the fold's full run is the backstop.
+- After run (full, `--timing`): 318 PURE / 168 SLOW / 39 TIMING, 519 PASS 0 FAIL, 0 SELFTEST-CLOCK hits (so no demotion), 569 s total (includes waiting for another run's lock; before: 389.9 s with 141 TIMING and no waiting). [verified]
+- Risk closed: the trap now also patches child_process (spawn, spawnSync, exec*, fork) to re-add `--import=<trap>` and `SELFTEST_CLOCK_FILE` to any explicit `env`, so a node child built with a fresh env is trapped (self-check: spawnSync, execFileSync, spawn; mutant: patch removed, self-check fails).
+- Risk closed: queue.ts preflight refuses a timing queue on a tree with no selftest stamp at all (`no selftest stamp for this tree: run node tools/selftest-all.ts --timing`); queues without timing jobs still pass (mutant: old behaviour, self-check fails).
+
+## Mutation records re-run on the merged files (2026-12-12, branch bugfix/mutation-records-1212)
+The merge of the fold-tests and TIMING-reclass branches had recorded the mutation records for `tools/harness/queue.ts` and `tools/selftest-all.ts` as sums of each side's earlier runs. They are replaced by one run of the same mutants on the merged contents (one edit, self-check, restore) [verified].
+- `queue.ts` (self-check + `queue-wiring-selftest.ts`): 13 mutants. Killed 12: solo-retry guards (no soloRepro, passed row, once-only, prefixFail/Final condition), `soloJob` keeping `rewindAt`, solo id, reload guard without delete, reload guard cut 0, lone-member drop removed, no-stamp not refused, `retryWhy` ignored, JOB_KEYS without foldGroup/soloRepro. Equivalent 1 (`final-exempt`): dropping the `rewindAt !== 'Final'` exemption changes nothing for any repro in repros.json (the Final marker sits on the reloading step; the wiring selftest asserts that invariant).
+- Real survivors found and closed with checks: solo retry once-only (the old assert used a job with no soloRepro), lone group member dropped (new `lone.json` dry run in the wiring selftest: "0 groups"), `retryWhy` text (assert in the self-check).
+- `selftest-all.ts` (`--self-check`): 8 mutants, 8 killed (priority off / inverted, trap env without NODE_OPTIONS, clock file not read, deferral off, nested `--timing` dropped, lock timeout unit, `-TRAP` SLOW not trapped). The last survived: `trapped` is now `isTrapped()` with its own assert.
+- `queue-wiring-selftest.ts`: 4 killed (reload guard delete, guard cut 0, lone-member drop, JOB_KEYS).
