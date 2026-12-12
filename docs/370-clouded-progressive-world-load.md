@@ -4410,4 +4410,4 @@ Store worlds come from `clouded-holders-store-1205.csv` (docs/375).
   is ignored. Pre-mortem: a renamed sweep queue family (regex `SWEEP_QUEUE_RE`) silently drops worlds, which shows as `-N swept
   worlds`; a CSV column rename drops features, which shows as `-N features`; world names differ between csv and repro
   (`Riverview` vs `Rivervue`), which shows as a swept world with no features.
-- Self-check `--self-check`: fixtures + inline MUTANTS (`tie-last`, `check-ignores-swept`), both killed.
+- Self-check `--self-check`: fixtures + inline MUTANTS (`tie-last`, `check-ignores-swept`, `hook-never`), all killed.

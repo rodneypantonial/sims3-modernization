@@ -144,6 +144,9 @@ export function check(t: Table, rules: string[], swept: Swept, mech: Mech, known
   return { uncovered: unc, ruleOnly };
 }
 
+// queue.ts preflight hook: only a queue with a clouded sweep job asks for the coverage check
+export const hookNeeded = (jobs: { run?: { repro?: string } }[]) => MUT.on !== 'hook-never' && jobs.some(j => /^clouded-sweep-/.test(j.run?.repro ?? ''));
+
 // ---- baseline + diff ------------------------------------------------------------------------------------------------------------
 export type Base = { scans: string[]; queues: string[]; worlds: string[]; swept: Swept; features: Table; ruleOnly: string[]; mechanics: Mech; cover: string[]; uncovered: Record<string, string> };
 export function snapshot(i: { scans: string[]; queues: string[]; table: Table; rules: string[]; swept: Swept; mech: Mech; known: (id: string) => boolean }): Base {
@@ -208,7 +211,7 @@ export function report(b: Base | null, c: Base, full: boolean): { lines: string[
 }
 
 // ---- self-check -------------------------------------------------------------------------------------------------------------------------
-export const MUTANTS = ['tie-last', 'check-ignores-swept'];
+export const MUTANTS = ['tie-last', 'check-ignores-swept', 'hook-never'];
 function selfCheck() {
   const T = (m: string) => { MUT.on = m; };
   // csv: quoted commas, doubled quotes, CRLF
@@ -263,6 +266,7 @@ function selfCheck() {
     T(m); let killed = false;
     try {
       const x = greedyCover({ f1: ['a', 'b'] }); assert.deepEqual(x, ['a']);
+      assert.ok(hookNeeded([{ run: { repro: 'clouded-sweep-sv' } }])); assert.ok(!hookNeeded([{ run: { repro: 'x' } }, { run: {} }]));
       const y = check({ 'kind:b': ['y'] }, [], { x: ['q'] }, {}, () => false); assert.deepEqual(Object.keys(y.uncovered), ['kind:b']);
     } catch { killed = true; }
     T(''); assert.ok(killed, 'mutant survived: ' + m);

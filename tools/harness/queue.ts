@@ -330,6 +330,7 @@ import { abFixesClash } from './native-switches.ts';
 import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
 import { agentOpsFrom, reachProblems } from './reach-check.ts';
+import { hookNeeded } from './world-coverage.ts';
 import { bySaveGain, COMBASE_KEPT, groupBySave, groupCut, prefixKey, reloadStepAfter, SNAP_NAMES, leavesWorld, snapCut, snapPlan, type SnapName, parseRewindMode, rewindRequireFail, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindExeState, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
 import { recordRefusals, REFUSALS } from './rewind-refusals.ts';
 import { EXE as REWIND_EXE, pidOf, REWIND_ON, REWIND_PICK } from './rewind-smoke.ts';
@@ -3216,7 +3217,7 @@ const rwRun = { rewinds: [] as number[], fresh: [] as number[], refused: 0, fail
   if (pf.length) { console.error(pf.map(l => `preflight: ${l}`).join('\n')); console.error(`preflight: ${pf.length} problem(s), queue refused before touching the game`); process.exit(2); }
 }
 // sweep world coverage (docs/370 §78): a queue with a clouded sweep job prints only what differs from docs/data/world-coverage.json; never blocks
-if (jobs.some(j => /^clouded-sweep-/.test(j.run.repro ?? ''))) { const wc = spawnSync(process.execPath, [join(ROOT, 'tools', 'harness', 'world-coverage.ts'), '--quiet'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000, windowsHide: true }); if (wc.stdout?.trim()) log(wc.stdout.trim()); }
+if (hookNeeded(jobs)) { const wc = spawnSync(process.execPath, [join(ROOT, 'tools', 'harness', 'world-coverage.ts'), '--quiet'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000, windowsHide: true }); if (wc.stdout?.trim()) log(wc.stdout.trim()); }
 for (const j of jobs) {
   if (j.run.repro && !REPROS.some(r => r.id === j.run.repro)) { console.error(`${j.id}: no repro ${j.run.repro} in tools/harness/repros.json`); process.exit(2); }
   if (j.run.profile?.repro && !REPROS.some(r => r.id === j.run.profile!.repro)) { console.error(`${j.id}: no repro ${j.run.profile.repro} in tools/harness/repros.json`); process.exit(2); }
