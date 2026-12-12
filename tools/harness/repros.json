@@ -331599,6 +331599,15 @@
         "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
       },
       {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-smoke-cloud"
+        },
+        "max": 3000,
+        "note": "after farnpc: a resident farnpc made itself (placed=instantiated) had no Sim at the first mark and would never count as held"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -331645,6 +331654,15 @@
         "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
         "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)",
         "soft": "ok"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-smoke-cloud"
+        },
+        "max": 3000,
+        "note": "after farnpc: a resident farnpc made itself (placed=instantiated) had no Sim at the first mark and would never count as held"
       },
       {
         "cmd": "reflect_call",
