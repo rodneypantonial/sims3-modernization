@@ -1,5 +1,5 @@
 {
- "gateBranch": "bugfix/far-newrepros-1212",
+ "gateBranch": "feature/far-sim-1212d",
  "note": "EA 1.69 copy of tools/harness/queues/far-newrepros-1212.json pinned to set far-sim-1213-ea169 (0.36.360-int1212d, feature/far-sim-1212d, docs/handoff/far-sim-1212d-merge-1213.md); the original keeps the Steam pins. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe. NOT RUN. DRAFT, NOT ARMED, NOT RUN, correctness only, placeholder pins (repin.ts sets the pins and the version regex). The pinned ts3fixes and ts3agent packages must be built from a merge that holds bugfix/far-newrepros-1212 (FarReproCheck, switch_household @fixes:) and bugfix/far-mustfix-1212 (party put-back line, slot 9228); the plain integration-1212d packages do not have them. One job per repro: each turns on only the default-off switches it proves and reads them back in its own check lines. sv-far-switch-race is expected to FAIL until the F9 fix is merged. Docs: docs/handoff/far-newrepros-1212.md.",
  "rewind": "off",
  "stopQueueOnFail": false,

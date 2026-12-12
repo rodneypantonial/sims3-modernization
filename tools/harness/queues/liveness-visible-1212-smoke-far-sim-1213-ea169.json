@@ -3,7 +3,7 @@
   "rewind": "off",
   "rewindReason": "repeats must be independent samples",
   "stopQueueOnFail": false,
-  "gateBranch": "merge/integration-1212d",
+  "gateBranch": "feature/far-sim-1212d",
   "agentPackage": "game-copy/ts3agent.package.far-sim-1213-ea169",
   "jobs": [
     {

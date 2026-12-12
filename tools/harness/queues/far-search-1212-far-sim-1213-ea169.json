@@ -1,5 +1,5 @@
 {
- "gateBranch": "merge/integration-1212d",
+ "gateBranch": "feature/far-sim-1212d",
  "note": "EA 1.69 copy of tools/harness/queues/far-search-1212.json pinned to set far-sim-1213-ea169 (0.36.360-int1212d, feature/far-sim-1212d, docs/handoff/far-sim-1212d-merge-1213.md); the original keeps the Steam pins. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe. NOT RUN. NOT RUN, NOT ARMED, set integration-1212d. Far opportunity search (farsimsearch, docs/handoff/far-search-1212.md), correctness only. A FAIL with \"hollow\" = no far Sim to search for: no answer about the fix.",
  "rewind": "off",
  "stopQueueOnFail": false,
