@@ -5,6 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
+// self-check: node tools/harness/test-audit.ts --self-check covers this module
+// mutant: ["promote date ignored", "e.now < PROMOTE_AT ?", "false ?"]
+// mutant: ["promote flag ignored", "promote && e.now", "e.now"]
+// mutant: ["pin name strips game-copy not", "(?:game-copy\\/)?(ts3", "(ts3"]
 
 export type Build = { name: string; kind?: string; version?: string; commit?: string; created?: string; lineage?: string };
 export type Fix = { at: string; branch: string; commit: string; kind: string; scope: string; note?: string };

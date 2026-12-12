@@ -17,6 +17,9 @@
 // srcDigest = sha256 of `git ls-tree -r <commit> -- mods/ts3fixes/src` (the source blobs it was built from; provenance only,
 // it cannot be read back from a package). queue.ts checks asi sha256 + version, and the installed package's tuningDigest.
 import { execFileSync, spawnSync } from 'node:child_process';
+// mutant: ["lineage not stamped", "b.lineage = lin; }", "}"]
+// mutant: ["lineage change not noted", "b.lineage && b.lineage !== lin", "false"]
+// mutant: ["register stamps all sets", "const mine = setEntries(db as any, set)", "const mine = (db as any[])"]
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';

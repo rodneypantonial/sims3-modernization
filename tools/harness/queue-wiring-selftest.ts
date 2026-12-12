@@ -11,6 +11,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+// mutant: ["Final jobs keep rewindAt", "for (const j of q.jobs) delete j.rewindAt;", ""]
+// mutant: ["audit exit never 2", "assert.equal(await exitOf({ TS3_AUDIT_EXIT: undefined }), 2", "assert.equal(await exitOf({ TS3_AUDIT_EXIT: undefined }), 0"]
+// mutant: ["lone group kept", "j.id !== 'sv-careers-settle-keep'", "true"]
 
 const here = dirname(fileURLToPath(import.meta.url));
 const smoke = join(here, 'queues', 'fold-smoke-1211.json');
@@ -39,6 +42,11 @@ try {
   // a group left with one member (the others reload and leave) is dropped: no "1 groups" left over
   const lone = join(dir, 'lone.json'); writeFileSync(lone, JSON.stringify({ ...q, jobs: q.jobs.filter((j: any) => j.id !== 'sv-careers-settle-keep') }));
   assert.ok((await dry(lone)).some(l => /rewind auto: 0 of 3 jobs start from a rewind \(0 groups\)/.test(l)), 'mutation: a group left with a single member is dropped');
+  // the dry-run's audit exit (queue.ts, test-audit.ts at write): a queue without "rewind" is a violation (after the rule promotion date) = exit 2, unless TS3_AUDIT_EXIT=0
+  const bad = join(dir, 'bad-pin.json'); { const { rewind: _r, ...noRewind } = q; writeFileSync(bad, JSON.stringify(noRewind)); }
+  const exitOf = (env: Record<string, string | undefined>) => promisify(execFile)(process.execPath, [join(here, 'queue.ts'), bad, '--dry-run'], { maxBuffer: 64 << 20, timeout: 200000, env: { ...process.env, TS3_AUDIT_NOW_MS: String(Date.parse('2027-01-01')), ...env } }).then(() => 0, (e: any) => e.code as number);
+  assert.equal(await exitOf({ TS3_AUDIT_EXIT: undefined }), 2, 'mutation: an audit violation fails the dry-run');
+  assert.equal(await exitOf({ TS3_AUDIT_EXIT: '0' }), 0, 'mutation: TS3_AUDIT_EXIT=0 keeps the dry-run exit 0');
   assert.deepEqual(dropped.filter(l => l.includes('not grouped')).map(l => l.split(':')[0].replace(/^[\d:]+ /, '')).sort(), [...finals].sort(), 'mutation: grouped jobs that reload with a snapshot held run fresh (not grouped)');
 } finally { rmSync(dir, { recursive: true, force: true }); }
 console.log('queue-wiring-selftest ok (Final exempt, reload guard fires)');

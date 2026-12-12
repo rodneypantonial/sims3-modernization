@@ -339,6 +339,8 @@ import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
 import { clearJob, MAIN_ROOT, markJob, QUEUE_DIR, registerOwner, waitHold } from './hold.ts';
 import { repinBoundary } from './repin.ts';
+// mutant: ["audit failure ignored", "audit.status === 2 && process.env.TS3_AUDIT_EXIT !== '0' ? 2 : 0", "0"]
+// mutant: ["audit exit override ignored", "process.env.TS3_AUDIT_EXIT !== '0' ? 2", "true ? 2"]
 import { skipFixedGate } from './skip-fixed.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
 import { resumeDue, sweepState } from './clouded-sweep.ts';

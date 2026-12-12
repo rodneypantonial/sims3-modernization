@@ -27,6 +27,12 @@ const jsonFrag = (s: string) => JSON.stringify(s).slice(1, -1);
 const tag = (v: string) => { const m = VAL.exec(v); return m ? m[2] : undefined; };
 // a pinned unit keeps its build: pinReason (release / old-build pin, queue.ts pinWarnings) or keepPin (a baseline arm; --include-pinned keeps it too)
 const pinned = (o: any) => !!(o.pinReason || o.keepPin);
+// mutant: ["keepPin not a pin", "!!(o.pinReason || o.keepPin)", "!!o.pinReason"]
+// mutant: ["dead chain still runs", "s.ended || s.stopped || !live(s)", "s.ended || s.stopped"]
+// mutant: ["done queue still a candidate", "q.status !== 'done') {", "true) {"]
+// mutant: ["repin false still pins", "if (json.repin === false) return [];", ""]
+// mutant: ["pending taken twice", "|| m.remaining) return undefined", ") return undefined"]
+// mutant: ["started queue repinned", "if (st) { rows.push", "if (false) { rows.push"]
 
 // glob (* and ?) over the queue file base name, without .json
 export const globRe = (g: string) => new RegExp('^' + g.replace(/\.json$/, '').split('*').map(p => p.split('?').map(reEsc).join('.')).join('.*') + '$');

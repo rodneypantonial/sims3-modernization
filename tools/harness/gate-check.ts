@@ -22,6 +22,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { constants, setPriority, tmpdir } from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { acquireHeavy, armMaxHours, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
@@ -61,11 +62,15 @@ export function checkSelftest(c: Ctx): Row {
 }
 
 // mutant: ["hand record passes full-timing", "if (m.selfReported && c.fullTiming)", "if (false && c.fullTiming)"]
+// a .ts with nothing left once types and comments are stripped (audit/types.ts) has no logic to mutate
+export const isTypeOnly = (src: string): boolean => { try { return stripTypeScriptTypes(src, { mode: 'strip' }).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === ''; } catch { return false; } };
 export function checkMutation(c: Ctx): Row {
   const bad: string[] = [], ok: string[] = [];
   const st = c.selftestText();
   for (const f of c.changes.filter(x => live(x) && isCore(x.path))) {
     const p = f.path, base = p.split('/').pop()!.replace(/\.(cs|ts)$/, ''), src = c.read(p) ?? '';
+    // mutant: ["type-only exemption off", "if (p.endsWith('.ts') && isTypeOnly(src))", "if (false)"]
+    if (p.endsWith('.ts') && isTypeOnly(src)) { ok.push(`${p} (type-only)`); continue; }
     const selfTest = p.endsWith('.ts') ? /self-check|self-test|--selftest/.test(src) || st.includes(base) : st.includes(base);
     if (!selfTest) { bad.push(`${p}: no selftest touches it`); continue; }
     const m = c.stamp('mutation', c.blob(p));
@@ -257,6 +262,9 @@ async function selfCheck() {
   const core = ch('mods/ts3fixes/src/FooCore.cs');
   ok(checkMutation(mk({ changes: core })).status === 'FAIL', 'core without mutation record fails');
   ok(checkMutation(mk({ changes: core, selftestText: () => '' })).detail[0].includes('no selftest'), 'core without selftest');
+  { const tp = (src: string) => checkMutation(mk({ changes: ch('tools/t.ts'), read: () => src, selftestText: () => '' }));
+    ok(tp('// c\nexport type A = { a: number };\nimport type { B } from "./x.ts";\n').status === 'PASS' && tp('export type A = { a: number };').detail[0] === 'tools/t.ts (type-only)', 'type-only .ts needs no mutation record');
+    ok(tp('export const a = 1;').status === 'FAIL' && tp('export type A = 1;\nexport const f = () => 1;').status === 'FAIL', 'a .ts with runtime code still needs one'); }
   const mut = (m: any) => mk({ changes: core, stamp: (k, key) => k === 'mutation' && key === 'blob-mods/ts3fixes/src/FooCore.cs' ? m : undefined });
   ok(checkMutation(mut({ killed: 3, survived: 0 })).status === 'PASS', 'killed passes');
   ok(checkMutation(mut({ killed: 0, survived: 0 })).status === 'FAIL', '0 killed fails');

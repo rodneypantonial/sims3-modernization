@@ -33,6 +33,10 @@ import { MAIN_ROOT, QUEUE_DIR } from './hold.ts';
 import { classify, descendants, realProcs, startChain, type Proc } from './track.ts';
 import { killTree } from './reap-watchers.ts';
 import { deadChains, guardNow } from './chain-resume.ts';
+// mutant: ["blocked chain still resumed", "if (c.why) continue;", ""]
+// mutant: ["resume not recorded", "c.s.resumes = [...(c.s.resumes ?? []), at];", ""]
+// mutant: ["restart guard line dropped", "if (rw.length) res += `; ${rw[0]}`;", ""]
+// mutant: ["resume lines dropped from tick", "if (rq.length) res = `${rq.join('; ')}; ${res}`;", ""]
 
 const MIN = 60000, BUILD_WAIT = 30 * MIN, IDLE_ALERT = 20 * MIN, JUST_STARTED = 3 * MIN, LOCK_STALE = 10 * MIN, MAIN_LOCK = 30 * MIN;
 export const TASK = 'TS3 Idle Watchdog';

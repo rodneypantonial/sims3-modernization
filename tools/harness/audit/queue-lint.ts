@@ -4,6 +4,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { estMin } from '../queue-merge.ts';
 import type { AuditCtx, Finding } from './types.ts';
 import { type Env, envFor, finding, jobsOf } from './env.ts';
+// self-check: node tools/harness/test-audit.ts --self-check covers this module
+// mutant: ["smoke stop not enforced", "j.stopQueueOnFail !== true", "j.stopQueueOnFail === true"]
+// mutant: ["rewind false needs no reason", "typeof j0.rewindReason !== 'string'", "false"]
+// mutant: ["budget start never fails", "total > e.budgetMin) V(", "total < 0) V("]
+// mutant: ["sleep 60 allowed", "[6-9]\\d|", "[7-9]\\d|"]
 
 export const rules = [
   { id: 'rewind', n: 9, moments: 'write,start', source: 'AGENTS.md' },
