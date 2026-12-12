@@ -31,7 +31,7 @@ using Sims3.SimIFace;
 // mutant: ["beside loss not judged", "return bad || e.BesideLost.Count > 0;", "return bad;"]
 // mutant: ["page loss hidden by the beside check", "return bad || e.BesideLost.Count > 0;", "return e.BesideLost.Count > 0;"]
 // mutant: ["what left later is a beside loss", "ids, SgValid), e.BesideLost);", "ids, SgValid), null);"]
-// mutant: ["doubled objects not logged", "SgDoubled(e);\n", "{ }\n"]
+// mutant: ["doubled objects not logged", "out e.Beside)) SgDoubled(e);", "out e.Beside)) { }"]
 // mutant: ["kind not read from the stack", "return CloudedSaveGuardCore.Kind(f);", "return CloudedSaveGuardCore.kGame;"]
 // mutant: ["refill row judged", "(k.Flags & CloudedCore.kFlagRefill) != 0 || ", ""]
 // mutant: ["pending check not judged", "foreach (CbCheck k in sCbChecks) if", "foreach (CbCheck k in new List<CbCheck>()) if"]

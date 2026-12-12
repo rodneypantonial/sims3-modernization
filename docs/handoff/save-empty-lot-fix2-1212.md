@@ -40,3 +40,25 @@ Lenovo (dev PR #3, read 2026-12-13): no answer and no branch yet for the F1 desi
 - Counters: two (losses in play, lots saved as their page) through `tools/registry.ts reserve fixes 2`. 9333 and 9334 are taken by the guard.
 - Selftests that pin the changed text: `saveguard`, `savebarrier`, `savecomplete`, `recloud` (§205), `householdexempt/run.ts:117,121`, `cloudedcensus/run.ts:222`, `unloaddesim/run.ts:138`. Mutant lines for every rule.
 - F10 (retry spam and 5 min backoff) was not in this task.
+
+## Second half, built 2026-12-13 (not run in the game)
+Points: reload takes every paged row of a live lot; F3; F4 (counter 9335); F1 (refused every time, reason per lot); beside check by id; town move; background saves.
+- **The town move is not seen by `TransitionSave` [verified, read]:** EA saves before it sets `MovingWorldName`. `SgSaveKind` reads the call stack (`SaveGameForWorldMove`). The save is not a travel save for the freeze: the game goes on, so it thaws.
+- Background = `SaveWhenModalExits` and `AutoSave`. EA shows its error dialog for these too, so the refusal is not fully unseen. Until the player saves, each of them is refused.
+- `identity collisions=` stays a native log line: managed code cannot read the count. `doubled=` is a plain line too; neither is in the harness `NEVER_LOG` list yet.
+- The beside check hides a loss of a class the page also has (a dropped twin looks the same).
+
+Open:
+- Partial lot: every normal save is refused until the world is loaded again. A travel or town-move save writes it with its page AND the partial objects: doubled at the reload.
+- Deferred lot still out at a travel or town-move save: no manifest row, so it has no page. Only the earlier save holds it; the log line says so.
+- A lot saved whole without this mod after an earlier manifest gets its page beside it (doubled).
+- Native rules (`ClReloadTakes`, `ClRowEnds`) have selftest cases but no mutant marker and no mutant run: `clouded.cpp` has no check command besides a full compile.
+- Not done: PLAN.md, fix ledger, registry row text for 9335, `selftest-all.ts`, gate-check, build registration.
+
+A game test must show:
+1. Return from a trip: `manifest-read ... nearest earlier` with the paged lot in the set and paged in after it.
+2. Partial load: `loaded only in part rc=-20`, the page file still there, no second load, r=11 at each save.
+3. A loss in play: `kind=play`, 9335 + 1, then the next save refused once.
+4. `saveguard-fail`: every save r=11 with the lot and its reason; after `saveguard-on` the save works. With a spawn plus a native-only object beside: no `beside-lost=` / `doubled=`, `identity collisions=0`.
+5. Town move: `kind=move save`, not refused, 9334 + 1 with a lot out, the game goes on after it (thawed).
+6. Passport or modal save with a short lot: `kind=background save` refused, then the player's first save refused, the next one written.
