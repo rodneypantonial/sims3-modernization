@@ -1,29 +1,36 @@
 // Build lane quality gate (AGENTS.md "Build lane quality gate", Rodney 2026-12-10): no lane is folded or live-run without it.
-//   node tools/harness/gate-check.ts --branch <b> [--base <fold head, default master>] [--json] [--no-stamp]
+//   node tools/harness/gate-check.ts --branch <b> [--base <fold head, default master>] [--json] [--no-stamp] [--full-timing: fold / merge-to-master / release gate]
 //   node tools/harness/gate-check.ts --record-mutation <file> --killed N [--survived N] [--equivalent "a,b"]   (after running the file's mutants)
 //   node tools/harness/gate-check.ts --self-check
 // Exit 0 pass (WARNs allowed), 2 fail. A pass writes probe-out/gate/<branch>.json {sha}; queue.ts reads it for a queue's "gateBranch".
 // Checks (diff = base...branch):
 //  1 selftest   probe-out/selftest/<head sha>.json written by tools/selftest-all.ts (0 FAIL, full run); no stamp for the head = stale
+//              a lane stamp with TIMING deferred passes; --full-timing (or a master/main/release/fold/merge branch) needs TIMING run
 //  2 mutation   each new/changed core file (mods/*/src/*Core.cs, tools/**/*.ts logic) has a selftest touching it and a stamp
 //               probe-out/mutation/<blob sha>.json (record-mutation): killed >= 1, survived 0 unless listed in "equivalent"; a .ts with an inline
 //               MUTANTS / mutants list in its --self-check counts as covered
 //  3 docs       a changed docs/*.md has "pre-mortem" and "static review"; code changed => PLAN.md and docs/data/fix-ledger.jsonl touched
 //  4 build      native/ or mods/ changed => builds.json gains a row naming the lane; each changed queue passes `queue.ts --dry-run` (parse also
 //               enforces regexCases for every logRequire/logForbid regex)
+//    Dry-runs: at most 4 at once, low priority; dryrun-memo.ts keeps the slow log-regex verdicts by content (probe-out/gate-memo).
+//    Runs from any checkout: everything is read from <b>, the dry-runs run in the worktree that has <b> checked out, with its own queue.ts.
+//    A lane built on an unmerged fold passes --base <fold head>: against master every queue of the fold counts as changed.
 //  5 household  WARN only: added line with cap/skip/throttle/teleport/defer in .cs/.cpp, no HhExempt / HouseholdExempt within 30 lines
-import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { constants, setPriority, tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { armMaxHours, parseMaxHours } from '../selftest-lock.ts';
+import { acquireHeavy, armMaxHours, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
+import { guardExit, killTree, track } from '../proctree.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
 type Row = { check: string; status: Status; detail: string[] };
 export type Change = { status: string; path: string };
 export type Ctx = {
   head: string; tree: string; slug: string; changes: Change[];
+  fullTiming?: boolean;                                    // fold / merge-to-master / release gate: a stamp with TIMING deferred FAILs
   read: (p: string) => string | undefined;                 // file content at the branch head
   added: (p: string) => { line: number; text: string }[];  // added lines of the diff, new-file numbering
   blob: (p: string) => string;
@@ -35,6 +42,7 @@ export type Ctx = {
   selftestText: () => string;                              // all tools/selftest/** text, for "has a selftest touching it"
 };
 
+const MAX_JOBS = 4, DRY_TIMEOUT_MS = 600_000;
 const CODE = /^(mods\/|native\/|tools\/(?!harness\/queues\/|selftest\/))/;
 export const isCore = (p: string) => /^mods\/[^/]+\/src\/[^/]*Core\.cs$/.test(p) || (/^tools\/.*\.ts$/.test(p) && !/^tools\/(selftest|harness\/queues)\//.test(p));
 const isCode = (p: string) => CODE.test(p) && !/\.(md|json)$/.test(p);
@@ -44,7 +52,9 @@ export function checkSelftest(c: Ctx): Row {
   const s = c.stamp('selftest', c.tree);
   if (!s) return { check: 'selftest', status: 'FAIL', detail: [`no probe-out/selftest/${c.tree.slice(0, 10)}.json (tree of ${c.head.slice(0, 10)}): run node tools/selftest-all.ts on exactly this content (an older tree = stale)`] };
   if (s.fail || s.timeout || s.unlisted || s.partial || s.pureViolations) return { check: 'selftest', status: 'FAIL', detail: [`stamp for head: ${JSON.stringify({ fail: s.fail, timeout: s.timeout, unlisted: s.unlisted, partial: s.partial, pureViolations: s.pureViolations })}`] };
-  return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}`] };
+  const deferredP = timingDeferredProblem(s);
+  if (deferredP && c.fullTiming) return { check: 'selftest', status: 'FAIL', detail: [`${deferredP} (fold, merge-to-master and release gates need the full set)`] };
+  return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}${deferredP ? `; TIMING deferred (${s.deferred?.length ?? '?'} checks, lane stamp: accepted)` : ''}`] };
 }
 
 export function checkMutation(c: Ctx): Row {
@@ -92,6 +102,30 @@ export function selectQueues(a: { changed: string[]; all: string[]; text: (q: st
   return [...sel].sort();
 }
 
+// Changed queue files. A file byte-identical to the base's tip is not a change of this branch: with several merge bases (a lane that merged
+// other branches) `git diff base...branch` picks one of them and lists every queue the base already holds.
+export const changedQueues = (changes: Change[], oid: (p: string) => string | undefined, baseOid: (p: string) => string | undefined) =>
+  changes.filter(x => live(x) && /^tools\/harness\/queues\/[^/]+\.json$/.test(x.path) && (!oid(x.path) || oid(x.path) !== baseOid(x.path))).map(x => x.path);
+
+// every item run once, at most `jobs` at a time
+export async function runPool<T>(items: T[], jobs: number, one: (x: T) => Promise<void>): Promise<void> {
+  let i = 0; await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs || MAX_JOBS, MAX_JOBS, items.length)) }, async () => { while (i < items.length) await one(items[i++]); }));
+}
+
+// slot: a machine-wide heavy slot (selftest-lock.ts acquireHeavy) held around each worker; a worker's whole tree dies on timeout, exit and signals
+export function dryRunner(wt: string, memo: string, timeoutMs = DRY_TIMEOUT_MS, script = 'tools/harness/queue.ts', slot?: () => Promise<() => void>) {
+  guardExit(releaseAll);
+  const one = (q: string) => new Promise<{ ok: boolean; out: string }>(res => {
+    const p = track(spawn(process.execPath, ['--import', pathToFileURL(join(import.meta.dirname, 'dryrun-memo.ts')).href, script, q, '--dry-run'], { cwd: wt, windowsHide: true, env: { ...process.env, TS3_DRYRUN_MEMO: memo } }));
+    try { if (p.pid) setPriority(p.pid, constants.priority.PRIORITY_LOW); } catch { /* best effort */ }
+    let out = '', late = false; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
+    const t = setTimeout(() => { late = true; killTree(p.pid!); }, timeoutMs);
+    p.on('close', code => { clearTimeout(t); res({ ok: code === 0 && !late, out: late ? `${out}\ndry-run killed after ${timeoutMs / 1000} s` : out }); });
+    p.on('error', e => { clearTimeout(t); res({ ok: false, out: String(e) }); });
+  });
+  return async (q: string) => { const rel = slot ? await slot() : () => {}; try { return await one(q); } finally { rel(); } };
+}
+
 export function checkBuild(c: Ctx): Row {
   const miss: string[] = [];
   const nat = c.changes.some(x => live(x) && /^(native\/|mods\/)/.test(x.path) && !/\.md$/.test(x.path));
@@ -113,6 +147,11 @@ export function checkHousehold(c: Ctx): Row {
     }
   }
   return { check: 'household', status: warn.length ? 'WARN' : 'PASS', detail: warn.length ? warn.slice(0, 12).concat(warn.length > 12 ? [`... ${warn.length - 12} more`] : []) : ['no unexempted cap/skip/throttle/teleport/defer line'] };
+}
+
+export function checkTip(head: string, tip: string, edits: string[]): Row {
+  if (tip !== head) return { check: 'tip', status: 'FAIL', detail: [`the branch moved during the gate (${head.slice(0, 10)} to ${tip.slice(0, 10)}): run it again`] };
+  return { check: 'tip', status: edits.length ? 'WARN' : 'PASS', detail: edits.length ? [`the worktree has uncommitted edits the dry-runs may have read: ${edits.slice(0, 5).join('; ')}`] : ['branch tip unchanged, worktree clean'] };
 }
 
 export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c)];
@@ -163,7 +202,9 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
     for (const q of allQ) { const nl = buf.indexOf(10, o), n = +buf.toString('latin1', o, nl).split(' ')[2]; m.set(q, buf.toString('latin1', nl + 1, nl + 1 + n)); o = nl + 1 + n + 1; }
     return m;
   })();
-  const queues = selectQueues({ changed: changes.filter(x => live(x) && /^tools\/harness\/queues\/[^/]+\.json$/.test(x.path)).map(x => x.path), all: allQ, text: q => qtext().get(q) ?? '',
+  const oids = (ref: string) => new Map(git(root, 'ls-tree', ref, 'tools/harness/queues/').split('\n').filter(Boolean).map(l => { const [m, p] = l.split('\t'); return [p, m.split(' ')[2]]; }));
+  const ours = oids(branch), theirs = oids(base);
+  const queues = selectQueues({ changed: changedQueues(changes, p => ours.get(p), p => theirs.get(p)), all: allQ, text: q => qtext().get(q) ?? '',
     builds: changedBy('docs/data/builds.json', 'builds', 'name', true), repros: changedBy('tools/harness/repros.json', undefined, 'id'), allQueues });
   return {
     head, tree, slug: slugOf(branch), changes, read: show, added,
@@ -174,15 +215,9 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
     queuesToRun: () => queues,
     prefetch: async qs => {
       const wt = worktreeOf(root, branch);
-      const one = (q: string) => new Promise<void>(res => {
-        if (!wt) { dry.set(q, { ok: false, out: `no worktree has ${branch} checked out: cannot dry-run ${q}` }); return res(); }
-        const p = spawn(process.execPath, ['tools/harness/queue.ts', q, '--dry-run'], { cwd: wt, windowsHide: true });
-        let out = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
-        const t = setTimeout(() => p.kill(), 120000);
-        p.on('close', code => { clearTimeout(t); dry.set(q, { ok: code === 0, out }); res(); });
-        p.on('error', e => { clearTimeout(t); dry.set(q, { ok: false, out: String(e) }); res(); });
-      });
-      let i = 0; await Promise.all(Array.from({ length: Math.min(jobs, qs.length) }, async () => { while (i < qs.length) await one(qs[i++]); }));
+      if (!wt) { for (const q of qs) dry.set(q, { ok: false, out: `no worktree has ${branch} checked out: cannot dry-run ${q}` }); return; }
+      const run = dryRunner(wt, join(main, 'probe-out', 'gate-memo'), DRY_TIMEOUT_MS, 'tools/harness/queue.ts', () => acquireHeavy(main, `gate-check ${slugOf(branch)}`));
+      await runPool(qs, jobs, async q => { const t0 = Date.now(), r = await run(q); dry.set(q, r); if (Date.now() - t0 > 60_000) console.error(`slow dry-run ${Math.round((Date.now() - t0) / 1000)} s: ${q}`); });
     },
     selftestText: () => st ??= git(root, 'grep', '-h', '-I', '', branch, '--', 'tools/selftest') ,
   };
@@ -193,7 +228,7 @@ function render(rows: Row[]): string {
 }
 
 // ---------------------------------------------------------------- self-check
-function selfCheck() {
+async function selfCheck() {
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   const mk = (o: Partial<Ctx> = {}): Ctx => ({
     head: 'abc1234567', tree: 'tree1234567', slug: 'lane-1210', changes: [], read: () => '', added: () => [], blob: p => `blob-${p}`, stamp: () => undefined, buildsAdded: [],
@@ -203,6 +238,12 @@ function selfCheck() {
   // 1 selftest
   ok(checkSelftest(mk()).status === 'FAIL', 'no stamp fails');
   ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 1 }) })).status === 'FAIL', 'fail stamp fails');
+  // TIMING deferred: a lane gate accepts it (and says so), a fold / merge / release gate (fullTiming) refuses it with the command to run
+  const dst = () => ({ pass: 80, fail: 0, timing: 'deferred', deferred: ['tools/t.ts'] }), lane = checkSelftest(mk({ stamp: dst }));
+  ok(lane.status === 'PASS' && /TIMING deferred \(1 checks, lane stamp: accepted\)/.test(lane.detail[0]), `lane accepts deferred: ${lane.detail}`);
+  const full = checkSelftest(mk({ stamp: dst, fullTiming: true }));
+  ok(full.status === 'FAIL' && full.detail[0].includes('selftest-all.ts --timing'), `fold gate refuses deferred: ${full.detail}`);
+  ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 0, timing: 'run' }), fullTiming: true })).status === 'PASS', 'fold gate: full stamp passes');
   ok(checkSelftest(mk({ stamp: (k, key) => key === 'tree1234567' ? { pass: 90, fail: 0 } : undefined })).status === 'PASS', 'green stamp passes');
   ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 0, pureViolations: 1 }) })).status === 'FAIL', 'pure violation stamp fails');
   // 2 mutation
@@ -237,6 +278,36 @@ function selfCheck() {
   ok(sel({ repros: ['my-repro'] }) === 'q/a.json,q/c.json', 'scope: repro id matched quoted');
   ok(sel({ allQueues: true }) === all.join(), 'scope: --all-queues');
   ok(checkBuild(mk({ changes: ch('q/a.json'), queuesToRun: () => ['q/a.json', 'q/b.json'], dryRun: q => ({ ok: q !== 'q/b.json', out: 'bad' }) })).detail[0].startsWith('q/b.json'), 'scoped queue dry-run fails');
+  // 4c base: a queue the base's tip already holds byte for byte is not this branch's change; a differing or new one is
+  const cq = [...ch('tools/harness/queues/same.json', 'tools/harness/queues/edited.json', 'tools/harness/queues/new.json', 'PLAN.md'), { status: 'D', path: 'tools/harness/queues/gone.json' }];
+  ok(changedQueues(cq, p => ({ same: '1', edited: '2', new: '3' } as any)[/(\w+)\.json/.exec(p)?.[1] ?? ''], p => ({ same: '1', edited: '1' } as any)[/(\w+)\.json/.exec(p)?.[1] ?? '']).map(p => p.slice(21)).join() === 'edited.json,new.json', 'queues changed against the base tip');
+  // 4d parallel run: every queue runs, at most 4 at once, and a failure keeps its own verdict
+  const d = mkdtempSync(join(tmpdir(), 'gate-check-'));
+  try {
+    writeFileSync(join(d, 'q.ts'), "const q = process.argv[2]; if (q === 'hang') setInterval(() => {}, 1000); else setTimeout(() => { console.log('ran ' + q); process.exit(q.startsWith('bad') ? 2 : 0); }, q.startsWith('bad') ? 0 : 60);");
+    const run = dryRunner(d, join(d, 'memo'), 60_000, 'q.ts'), names = ['a', 'bad1', 'b', 'c', 'd', 'bad2', 'e'], got = new Map<string, { ok: boolean; out: string }>(); let now = 0, peak = 0;
+    await runPool(names, 9, async q => { peak = Math.max(peak, ++now); got.set(q, await run(q)); now--; });
+    ok(got.size === 7 && names.every(q => got.get(q)!.out.includes(`ran ${q}`)), 'every queue ran with its own output');
+    ok(peak <= 4 && peak > 1, `at most 4 at once (${peak})`);
+    const row = checkBuild(mk({ queuesToRun: () => names, dryRun: q => got.get(q)! }));
+    ok(row.status === 'FAIL' && row.detail.length === 2 && row.detail[0].startsWith('bad1:') && row.detail[1].startsWith('bad2:'), 'the two failing dry-runs, and only they, fail the row');
+    const hung = await dryRunner(d, join(d, 'memo'), 1500, 'q.ts')('hang'); ok(!hung.ok && hung.out.includes('killed after'), 'a hung dry-run fails');
+    // machine-wide cap: a slot of a dead pid is reclaimed, at most n workers at once whatever runs them, none left holding a slot
+    mkdirSync(join(d, 'heavy'), { recursive: true }); writeFileSync(join(d, 'heavy', 'slot-0'), JSON.stringify({ pid: spawnSync(process.execPath, ['-e', '0'], { windowsHide: true }).pid, worktree: 'dead', start: new Date().toISOString() }));
+    let n2 = 0, peak2 = 0; const capped = dryRunner(d, join(d, 'memo'), 60_000, 'q.ts', async () => { const rel = await acquireHeavy(d, 'sc', 20_000, { file: join(d, 'heavy'), n: 2, pollMs: 50 }); peak2 = Math.max(peak2, ++n2); return () => { n2--; rel(); }; });
+    await runPool(['a', 'b', 'c', 'd', 'e'], 5, async q => { ok((await capped(q)).ok, 'capped run ok'); });
+    ok(readdirSync(join(d, 'heavy')).filter(f => /^slot-\d+$/.test(f)).length === 0, 'every slot released after the runs: ' + readdirSync(join(d, 'heavy')).join());
+    const live = await Promise.all([0, 1].map(() => acquireHeavy(d, 'sc', 2000, { file: join(d, 'heavy'), n: 2, pollMs: 20 })));
+    const t0 = Date.now(); let denied = false; try { await acquireHeavy(d, 'sc', 300, { file: join(d, 'heavy'), n: 2, pollMs: 20, log: () => {} }); } catch (e: any) { denied = /lock timeout/.test(e.message); }
+    ok(denied && Date.now() - t0 >= 250, 'a third worker waits for a slot (n = 2), then times out'); live.forEach(r => r());
+    // a timed-out dry-run takes its whole tree: the worker's own child must be gone too
+    writeFileSync(join(d, 'gc.ts'), 'setInterval(() => {}, 1000);'); writeFileSync(join(d, 'tree.ts'), "import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs'; writeFileSync(process.argv[2], String(spawn(process.execPath, [process.argv[1].replace('tree.ts', 'gc.ts')], { stdio: 'ignore', windowsHide: true }).pid)); setInterval(() => {}, 1000);");
+    const gcp = join(d, 'gc.pid'); await dryRunner(d, join(d, 'memo'), 2500, 'tree.ts')(gcp);
+    let gp = 0; try { gp = +readFileSync(gcp, 'utf8'); } catch { /* not written */ }
+    await new Promise(r => setTimeout(r, 500)); let up = false; try { process.kill(gp, 0); up = true; } catch { /* gone */ }
+    ok(gp > 0 && !up, `a timed-out dry-run takes its grandchild along (pid ${gp} ${up ? 'alive' : 'gone'})`); ok(peak2 === 2, 'cap n=2: peak ' + peak2);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+  ok(checkTip('a', 'b', []).status === 'FAIL' && checkTip('a', 'a', []).status === 'PASS' && checkTip('a', 'a', [' M x']).status === 'WARN', 'tip row');
   // 5 household
   const hh = (text: string, extra = '') => mk({ changes: ch('mods/a/src/B.cs'), read: () => `${extra}\n${text}`, added: () => [{ line: 2, text }] });
   ok(checkHousehold(hh('int cap = 5;')).status === 'WARN' && checkHousehold(hh('int cap = 5;')).detail[0].startsWith('mods/a/src/B.cs:2'), 'cap without exempt warns');
@@ -249,7 +320,7 @@ function selfCheck() {
 
 // ---------------------------------------------------------------- main
 async function main() {
-  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, 'full-timing': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
   if (v['self-check']) return selfCheck();
   armMaxHours('gate-check', parseMaxHours(v['max-hours']));   // default 3 h wall clock, 0 = off
   const root = process.cwd();
@@ -260,11 +331,19 @@ async function main() {
     console.log(`mutation record for ${p} (${blob.slice(0, 10)}): killed ${v.killed ?? 0}, survived ${v.survived ?? 0}`);
     return;
   }
-  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] | --max-hours H (default 3, 0 = off) | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
+  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] [--full-timing] | --max-hours H (default 3, 0 = off) | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
   const base = v.base ?? 'master';
   const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
-  await c.prefetch!(c.queuesToRun!());
-  const rows = runChecks(c), fail = rows.some(r => r.status === 'FAIL');
+  c.fullTiming = !!v['full-timing'] || needsFullTiming(v.branch);
+  const t0 = Date.now(), qs = c.queuesToRun!(), wt = worktreeOf(root, v.branch);
+  // the dry-runs read the worktree, not the commit: an edit there means a FAIL or PASS for other content than the stamp names
+  const dirty = () => wt ? git(wt, 'status', '--porcelain', '--untracked-files=no', '--', 'tools', 'mods', 'docs/data').split('\n').filter(Boolean) : [];
+  const edits = dirty();
+  await c.prefetch!(qs);
+  const t1 = Date.now(), rows = runChecks(c), tip = git(root, 'rev-parse', v.branch).trim();
+  rows.push(checkTip(c.head, tip, [...new Set([...edits, ...dirty()])]));
+  console.error(`gate-check: ${qs.length} dry-run(s) ${Math.round((t1 - t0) / 1000)} s, other rows ${Math.round((Date.now() - t1) / 1000)} s`);
+  const fail = rows.some(r => r.status === 'FAIL');
   if (v.json) console.log(JSON.stringify({ branch: v.branch, base, sha: c.head, pass: !fail, rows }, null, 1));
   else console.log(`gate-check ${v.branch} (${c.head.slice(0, 10)}) vs ${base}: ${c.changes.length} changed files\n${render(rows)}\nGATE ${fail ? 'FAIL' : 'PASS'}`);
   if (!fail && !v['no-stamp']) {
