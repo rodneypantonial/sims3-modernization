@@ -43,7 +43,15 @@ namespace Ts3Fixes
         static bool FrbOn() { return ShortcutOn("farrebuildunseen"); }
         static void FrbAdd(int i) { int[] c = PatchCounters(); if (kFrb + i < c.Length) c[kFrb + i]++; }
         static void FrbNote(string s) { if (sFrbLines++ < 200) { ShortcutLog("farrebuild: " + s); DiagLine("farrebuild: " + s); } }
-        static void FrbReset() { sFrbWaits.Clear(); sFrbLines = 0; sTieLots.Clear(); Array.Clear(sTieN, 0, sTieN.Length); }
+        static void FrbReset() { sFrbWaits.Clear(); sFrbLines = 0; sTieLots.Clear(); Array.Clear(sTieN, 0, sTieN.Length); sFrbSpotLines = 0; Array.Clear(sFrbSrcN, 0, sFrbSrcN.Length); }
+        // which spot source the last FrbFind answered with (UD.kSrc*), per world counts, and one capped line per build (far-review M2)
+        static int sFrbSrc, sFrbSpotLines;
+        static readonly int[] sFrbSrcN = new int[UD.kSrcs];
+        static void FrbSpot(SimDescription d, string why, bool ownFirst)
+        {
+            sFrbSrcN[sFrbSrc]++;
+            if (sFrbSpotLines++ < 100) DiagLine("farrebuild: spot sim=" + d.FullName + " why=" + why + " src=" + UD.SrcName(sFrbSrc) + " ownFirst=" + (ownFirst ? 1 : 0) + " own=" + sFrbSrcN[UD.kSrcOwn] + " footpath=" + sFrbSrcN[UD.kSrcFootpath] + " entry=" + sFrbSrcN[UD.kSrcEntry]);
+        }
 
         static bool FrbTry(Vector3 p, List<Vector3> seen)
         {
@@ -68,20 +76,25 @@ namespace Ts3Fixes
             List<Vector3> seen = new List<Vector3>();
             Lot home = DsHome(d);
             at = own;
+            sFrbSrc = UD.kSrcOwn;
             if (ownFirst && FrbTry(own, seen)) return true;
             if (home != null)
             {
                 at = Service.GetPositionInRandomLot(home);   // DsMake's footpath spot
+                sFrbSrc = UD.kSrcFootpath;
                 if (FrbTry(at, seen)) return true;
                 if (CbIndex(home.LotId) < 0)
                 {
                     at = home.EntryPoint();
+                    sFrbSrc = UD.kSrcEntry;
                     if (FrbTry(at, seen)) return true;
                     at = own;
+                    sFrbSrc = UD.kSrcOwn;
                     if (!ownFirst && FrbTry(own, seen)) return true;
                 }
             }
             at = Vector3.Invalid;
+            sFrbSrc = UD.kSrcLeast;
             float best = -1f;
             foreach (Vector3 p in seen) { float n = FrbNear2(p); if (n > best) { best = n; at = p; } }
             return false;
@@ -113,7 +126,7 @@ namespace Ts3Fixes
             try
             {
                 if (!FrbOn() || IsPlayerDesc(d)) return false;
-                if (FrbFind(d, own, ownFirst, out at)) { FrbAdd(0); return true; }
+                if (FrbFind(d, own, ownFirst, out at)) { FrbAdd(0); FrbSpot(d, why, ownFirst); return true; }
                 if (at == Vector3.Invalid) return false;
                 FrbAdd(2);
                 FrbNote("least-visible sim=" + d.FullName + " why=" + why + " m=" + (int)Math.Sqrt(FrbNear2(at)));

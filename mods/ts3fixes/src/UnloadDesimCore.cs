@@ -210,6 +210,14 @@ namespace Ts3Fixes
         // mutant: ["claim wake: scope, dead, odd","return !hasSim && !worldEnds && returnable && !away;","return !hasSim && !worldEnds && !away;"]
         // mutant: ["claim wake: away","return !hasSim && !worldEnds && returnable && !away;","return !hasSim && !worldEnds && returnable;"]
         public const int kFrbWaitS = 20;   // [assumed]
+        // farrebuildunseen, a far record: its own spot is asked before the home footpath when it has a placeholder, or when the spot is
+        // known and not on a lot that is out (a build there would page the lot in). far-review-1212 M2.
+        // mutant: ["own first: unknown spot","return placeholder || (known && !spotOut);","return placeholder || !spotOut;"]
+        // mutant: ["own first: spot on a lot that is out","return placeholder || (known && !spotOut);","return placeholder || known;"]
+        // mutant: ["own first: never without a placeholder","return placeholder || (known && !spotOut);","return placeholder;"]
+        public static bool TakeOwnFirst(bool placeholder, bool known, bool spotOut) { return placeholder || (known && !spotOut); }
+        public const int kSrcOwn = 0, kSrcFootpath = 1, kSrcEntry = 2, kSrcLeast = 3, kSrcs = 4;
+        public static string SrcName(int s) { return s == kSrcOwn ? "own" : s == kSrcFootpath ? "footpath" : s == kSrcEntry ? "entry" : "least-visible"; }
         public static bool RebuildWaits(bool unseenSpot, long waitedUs) { return !unseenSpot && waitedUs < kFrbWaitS * 1000000L; }
         public static bool ClaimWakes(bool hasSim, bool worldEnds, bool returnable, bool away) { return !hasSim && !worldEnds && returnable && !away; }
         // clouddesimtied: why an NPC must not lose its body (0 = nothing). KeptWhy: the same for a Sim ClearArea kept, for the counters;

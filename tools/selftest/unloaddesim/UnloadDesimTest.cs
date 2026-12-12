@@ -215,6 +215,9 @@ static class UnloadDesimTest
         Eq("wait-seen", UnloadDesimCore.RetName(UnloadDesimCore.kRetSeen), "ret name"); Eq("step 8", UnloadDesimCore.RetName(8), "ret name: unknown");
 
         Eq(true, UnloadDesimCore.RebuildWaits(false, 19999999), "rebuild: seen, waits"); Eq(false, UnloadDesimCore.RebuildWaits(false, 20000000), "rebuild: limit over"); Eq(false, UnloadDesimCore.RebuildWaits(true, 0), "rebuild: unseen spot");
+        Eq(true, UnloadDesimCore.TakeOwnFirst(true, false, true), "own first: placeholder"); Eq(true, UnloadDesimCore.TakeOwnFirst(false, true, false), "own first: known spot on a loaded lot (venue, festival spot)");
+        Eq(false, UnloadDesimCore.TakeOwnFirst(false, false, false), "own first: unknown spot"); Eq(false, UnloadDesimCore.TakeOwnFirst(false, true, true), "own first: spot on a lot that is out");
+        Eq("own", UnloadDesimCore.SrcName(UnloadDesimCore.kSrcOwn), "spot source name"); Eq("footpath", UnloadDesimCore.SrcName(UnloadDesimCore.kSrcFootpath), "spot source name"); Eq("entry", UnloadDesimCore.SrcName(UnloadDesimCore.kSrcEntry), "spot source name"); Eq("least-visible", UnloadDesimCore.SrcName(UnloadDesimCore.kSrcLeast), "spot source name");
         Eq(true, UnloadDesimCore.ClaimWakes(false, false, true, false), "claim wake"); Eq(false, UnloadDesimCore.ClaimWakes(true, false, true, false), "claim wake: has a Sim"); Eq(false, UnloadDesimCore.ClaimWakes(false, true, true, false), "claim wake: world ends");
         Eq(false, UnloadDesimCore.ClaimWakes(false, false, false, false), "claim wake: scope, dead, odd"); Eq(false, UnloadDesimCore.ClaimWakes(false, false, true, true), "claim wake: away");
 
