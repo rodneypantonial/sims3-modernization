@@ -64,3 +64,43 @@ Build and selftest status: targeted selftests green (bunkmakebed, invbuffsweep, 
 ## Next commands
 
 `git -C .claude/worktrees/import-v035-b log --oneline 58bc891e3..HEAD`; push with the credential helper (`push.sh` pattern in AGENTS rules).
+
+## FINAL REPORT (end of first agent, 2026-12-12)
+
+Branch import/v035-b, base dev master 58bc891e3. All 10 imports done except #1021 (held).
+
+### ON / OFF table
+| PR | ON | OFF | Reason |
+|---|---|---|---|
+| #1059 | bunkmakebed, bunkmakebedhh | - | pure EA bug fix, household repro bunkmakebed1212 PASS |
+| #1057 | inventorybuffsweep | inventorybuffsweephh | could release a legit buff early; soak ledger I-958-3 open |
+| #1013 | wishlikingempty, wishtraitroothh, wishnurturinghh, wishphotosalehh, wishfullmoonhh, wishpetgatehh, wishdateroothh, wishschoolgatehh, wishpromisedecayhh, wishgeyserrifthh, wishlearnskillhh, wishnolisthh | wishfortunebranch, wishfightwinner, wishcaninelittle, wishfashionadvice, wishgolfrange, wishlifetimeload, wishmealsubject | ON have in-game off BROKEN / on FIXED; OFF only code-verified + live-path |
+| #997 | reachmore | reachmorehh | scare s2418, cheer s2440/41; hh = new clip/ring walk |
+| #1003 | reachprop, reachdoor | reachprophh, reachdoorhh | s2443; hh new walks |
+| #1004 | reachplay | reachplayhh | dance leads proven (s2441/43/2501/02/2545); crib + hh child put-down not proven |
+| #1007 | doorstop | doorstophh, doorseatopen, frontroomonce, frontroomoncehh | doorstop s2480; others no real case found |
+| #1022 | socialjigclip | socialjigcliphh | s2637; hh = clip through jig footprint |
+| #1039 | preplancbgreet | - | forced repros s2870 + preplancbgreet1211 |
+| #1040 | readyowndone | - | A/B s2864/65, s2868/69, exact result, earlier collect |
+
+### Group 2 verdicts
+#997 #1003 #1004 #1007 #1039 #1040: IN, fix code unchanged by the merge (local files were byte for byte the PR's stack base, or clean 3-way). #1022: IN for its own commits only (stacked on unimported #1018; review fix 264b0a172 taken, 7d8eaea80 not taken).
+
+### Held: #1021 (stacked on #1019, lane A)
+After lane A merged: apply `git diff refs/pr/1019 refs/pr/1021` (fetch pull/1019/head and pull/1021/head from origin), all switches OFF (proof s2606 was an earlier build; later commits not run in game).
+
+### Rule-review findings (ts3-rule-reviewer, read-only)
+- reachdoor ON: #1003 routes FireReach/FireClip through ReachAssist; fireclip is ON since v0.3.4; the fire doorway path is not proven (s2426 partial). Consider kReachDoor OFF until a pair exists. ReachAssist near step now tries doorway places first for every policy (not traced).
+- wishdateroothh / wishpetgatehh ON: rewrite persisted wish state for household Sims at load; reviewer wants the save matrix or both OFF for the RC.
+- readyowndone ON: native jobyield.cpp built here (ea-build.bat, native selftest ok) but not run in game; confirm CI build before release.
+- Stale text: registry rows 8140, 8300, 9400, 5520, docs/761, docs/664, some Fixes.cs case comments and Instantiator comments still say "off"/"NOT RUN"; mangled section-sign characters in docs/923 comments in Fixes.cs.
+
+### Done offline
+Targeted selftests all green; proven-fixes, fix-repro-check, swap-stack-audit, tuned-gate-check ok; registry check 5 old problems (none new); ts3fixes build ok vs assemblies-ea169; EA asi + native selftest ok; results files docs/data/results/2026-12-12-import-v035-b-<pr>.md.
+
+### Remaining steps
+1. `TS3_REF_DIR=<repo>/game-copy/assemblies-ea169 node tools/selftest-all.ts` (restart; five selftests were added to tools/selftest-pure.txt as PURE; it was stopped mid-run, all finished checks passed).
+2. Mutants: one run-mutants.ts at a time machine-wide, only with the fixed script (694d32ec7).
+3. #1021 after lane A is merged (see above).
+4. Decide the rule-review points; fix stale comments; CHANGELOG v0.3.5 bullets and PLAYERS.md lines (none written; expect conflicts with lane A in Fixes.cs, kCounterSlots 9530, build-fixes.ts, PatchHandlers names, proven-fixes.txt, PLAN.md, CHANGELOG).
+5. Nothing posted publicly; the draft asks for group 3 are in the table above.
