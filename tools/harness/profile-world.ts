@@ -267,6 +267,9 @@ rng.simMinutes.start = (await ag('time')).result?.minutes_total ?? null;
 // save step twice and still "passed" with 39-47 stuck Sims. 2 checks 30 s apart without movement = FAIL.
 // Build/Buy/CAS/Edit Town pause the clock by design (game-alive.ts clockStep): there the agent answering is the progress check
 let pauseDeclared = false; // a repro step with "pausesClock": true|false sets it (reproStep)
+// a repro's own set_speed pause declares itself until a later set_speed or the end of the repro's steps (wish-m15-1212 2026-12-12: a
+// reload repro paused for its state calls failed the guard after ~60 s with no "pausesClock"); a pause nobody asked for still fails
+let pauseBySpeed = false;
 const clockGuard = (async () => {
   const st = { last: rng.simMinutes.start as number | null, misses: 0 } as Parameters<typeof clockStep>[0], dev = { misses: 0 };
   for (const end = Date.now() + secs * 1000; !stopped && Date.now() < end;) {
@@ -279,7 +282,7 @@ const clockGuard = (async () => {
     const sub = t && (/^Pause/i.test(t.speed) || t.minutes_total === st.last) ?(await ag('game_state').catch(() => null))?.result?.sub_state : undefined;
     // device pause (bit 4) fails on its own reason, also in a pause by design: only a stopped clock pays for the clock_state call
     const cs0 = t && (/^Pause/i.test(t.speed) || t.minutes_total === st.last) ? (await ag('clock_state').catch(() => null))?.result ?? null : null;
-    const why = devicePauseStep(dev, cs0) || clockStep(st, t, { subState: sub, declared: pauseDeclared });
+    const why = devicePauseStep(dev, cs0) || clockStep(st, t, { subState: sub, declared: pauseDeclared || pauseBySpeed });
     if (!why) continue;
     console.log(`${stamp()} FAIL: ${why} (fail-fast guard)`);
     // pause bits, game dt, speed and window state at the trip (docs/85 §6: minimize pause = bit 2, device pause = bit 4)
@@ -540,6 +543,7 @@ const reproStep = async (s: any) => {
     // spawn_sims builds N Sims in one sim-thread call: 3-6 s at count 10, 8.1 s under load (bp-hhtoo-off 2026-11-16), past the 8 s default
     : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : s.cmd === 'spawn_sims' ? 30000 : undefined);
   if (s.pausesClock !== undefined) pauseDeclared = !!s.pausesClock; // the step pauses the clock on purpose until a later step says false
+  if (s.cmd === 'set_speed') pauseBySpeed = s.args?.speed === 'pause';
   let r = await call();
   if (s.cmd === 'set_speed') r = await untilUnlocked(call, r, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`),
     dialog: async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300) });
@@ -561,6 +565,7 @@ const reproRun = (async () => {
   // waitUntil (repro-loop.ts runSteps)
   const ran = await runSteps(reproSteps, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs), log: l => console.log(`${stamp()} ${l}`) })
     .catch(async (e: Error) => { await reproFail(HOLLOW.test(e.message) ? e.message : `repro ${e.message}`); return -1; });
+  pauseBySpeed = false; // a pause the steps left behind is no longer declared: the rest of the window must play
   if (story) await story.run({ ag, sleep, halted: () => stopped || Date.now() >= at(secs), pre }).catch(e => reproFail(e.message)); // household creation failed: stop the job
   // queue.ts early logRequire check (CHECKPOINT_RE): every step ran; a loop job's lines come from the loop, so it gets none
   if (!reproLoop && reproSteps.length && ran === reproSteps.length && !stopped) console.log(`${stamp()} repro checkpoint *end`);
@@ -583,6 +588,7 @@ const reproRun = (async () => {
     if (r.why !== 'window') stopWindow(stopLine(r, reproLoop.until), { loop: r, until: reproLoop.until });
     else console.log(`${stamp()} ${stopLine(r, reproLoop.until)}`);
   } catch (e: any) { await reproFail(e.message); }
+  pauseBySpeed = false;
 })();
 // Stuck Sims, as watchdog.ts judges them: same spot and interaction for 6 checks (3 min), or routing without moving for 3.
 // Flagged Sims recently teleported by a shortcut are marked, so every shortcut gets checked for leaving Sims stuck.
