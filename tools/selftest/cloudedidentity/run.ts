@@ -15,7 +15,7 @@ execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `
 execFileSync(exe, [], { stdio: 'inherit' });
 
 // glue shape (game DLLs not loadable here)
-const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
+const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').replace(/\r\n/g, '\n'); // a CRLF checkout: pins span lines
 const glue = src('CloudedIdentity.cs'), born = src('CloudedBorn.cs'), hb = src('CloudedHouseboats.cs'), inst = src('Instantiator.cs'), bu = src('CloudedBornUrn.cs');
 const need: [string, string, string][] = [
   [inst, 'public static bool kCloudedStableIds = true;', 'switch default on'],
