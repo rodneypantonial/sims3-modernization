@@ -478,6 +478,7 @@ namespace Ts3Fixes
             sCbChecked = false; sCbMarkedWorld = null; sCbWorldStarted = false; SpTravelHook(); SmWorldLoaded();   // docs/370 §161 season log
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             SpiReset();   // docs/384
+            sRsLoadTick = SimClock.CurrentTicks;   // RsQuiet
             if (!CbLive()) return;
             SgLoadLine();
             CslArm();   // docs/370 §10.1: native defers a save load only while armed
@@ -531,6 +532,7 @@ namespace Ts3Fixes
         static void CbWorldQuit(object sender, EventArgs e)
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
+            sRsLoadTick = -1;   // RsQuiet
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
             sCbChecks.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
@@ -1623,9 +1625,11 @@ namespace Ts3Fixes
             if (!nev) SpiBeforeSync(id);   // docs/384: a sliced page-in in flight finishes first (one stream at a time)
             int spiRc; double spiMs;
             bool spi = SpiTakeDone(id, out spiRc, out spiMs);   // its native part ran in slices: the rc, no second call
-            if (!spi && !RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + why), RcSinceFlushUs(id)))
+            bool flushed = false;
+            if (!spi && !RecloudCore.PageInAfterFlush(flushed = RcSliceFlush(id, "pagein " + why), RcSinceFlushUs(id)))
             {
-                if (sCbAfterFlush.Defer(id, why)) { DiagLine("cloudedborn: pagein-after-flush lot=0x" + id.ToString("X16") + " why=" + why + " deferred"); }
+                int ph = RcPendHandles(id);
+                if (sCbAfterFlush.Defer(id, why)) { DiagLine("cloudedborn: pagein-after-flush lot=0x" + id.ToString("X16") + " why=" + why + " deferred cause=" + RecloudCore.DeferCause(ph, flushed || RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()) < RecloudCore.kFlushSettleUs) + " handles=" + ph); }
                 return false;
             }
             sCbAfterFlush.Done(id);

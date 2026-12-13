@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using ScriptCore;
+using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -96,6 +97,7 @@ namespace Ts3Fixes
             if (sRsReader == null || sRsBusy) return sRsReader != null;
             sRsBusy = true; sCdOwn++;
             long t0 = CbNowUs(); int n = 0, i, pass;
+            Delegate[] quiet = RsQuiet();
             try
             {
                 while ((budgetUs < 0 || CloudedSlicedCore.ReadSliceMore(n, CbNowUs() - t0, budgetUs)) && CloudedSlicedCore.ReadNext(sRsCur, out i, out pass))
@@ -105,7 +107,7 @@ namespace Ts3Fixes
                     catch (Exception) { }
                 }
             }
-            finally { sCdOwn--; sRsBusy = false; }
+            finally { RsLoud(quiet); sCdOwn--; sRsBusy = false; }
             long us = CbNowUs() - t0;
             sRsSlices++; if (us > sRsMaxUs) sRsMaxUs = us;
             if (!CloudedSlicedCore.ReadDone(sRsCur)) return true;
@@ -136,9 +138,52 @@ namespace Ts3Fixes
         static void RsFinish(string how) { if (sRsReader != null && !sRsBusy) RsStep(-1, how); }
         static void RsReset() { if (sRsCopy != null) { try { sRsCopy.Dispose(); } catch (Exception) { } } sRsReader = null; sRsCopy = null; sRsCur = null; sRsLot = 0; sRsArm = 0; }
 
+        // A replaced ScriptCore can report every reference PersistReader reads to static listeners (ExceptionTrap.OnLoadReference /
+        // OnLoadArrayReference). They are made for the world load: NRaas ErrorTrap appends each one to the lists its delayed
+        // world-load-finished scan enumerates, and that scan sleeps between objects. A lot page-in read during such a sleep broke the
+        // enumeration ("Collection was modified", docs/370 sec. 227): the rest of the scan and its cleanup were lost. After the scan the
+        // references only pile up until the world quits. So our own page-in reads do not call them from then on. EA's ScriptCore has no
+        // such type: nothing to do. [9342] = reads kept quiet.
+        static long sRsLoadTick = -1;     // sim clock at world load finished; -1 = no world
+        static FieldInfo[] sRsListen;
+        static Delegate[] RsQuiet()
+        {
+            if (sCdOwn <= 0) return null;   // a world load or the game's own read
+            try
+            {
+                if (!CloudedSlicedCore.ReadQuiet(true, sRsLoadTick, SimClock.CurrentTicks, SimClock.ConvertToTicks(1f, TimeUnit.Minutes))) return null;
+                if (sRsListen == null)
+                {
+                    Type t = typeof(PersistReader).Assembly.GetType("ScriptCore.ExceptionTrap");
+                    const BindingFlags b = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+                    FieldInfo one = t == null ? null : t.GetField("OnLoadReference", b), arr = t == null ? null : t.GetField("OnLoadArrayReference", b);
+                    sRsListen = one == null || arr == null ? new FieldInfo[0] : new FieldInfo[] { one, arr };
+                }
+                if (sRsListen.Length == 0) return null;
+                Delegate[] was = { (Delegate)sRsListen[0].GetValue(null), (Delegate)sRsListen[1].GetValue(null) };
+                if (was[0] == null && was[1] == null) return null;   // also a nested read: the outer one puts them back
+                try { foreach (FieldInfo f in sRsListen) f.SetValue(null, null); }
+                catch (Exception) { RsLoud(was); throw; }
+                PatchCounters()[9342]++;
+                return was;
+            }
+            catch (Exception x) { DiagLine("readslice: quiet threw " + x.GetType().Name + ", listeners stay"); return null; }
+        }
+        static void RsLoud(Delegate[] was)
+        {
+            if (was == null) return;
+            for (int i = 0; i < was.Length; i++) sRsListen[i].SetValue(null, was[i]);
+        }
+
         public class RsReaderHook : PersistReader
         {
-            public void ReadObjectsHook() { if (!RsTake(this)) ReadObjectsOrig(); }
+            public void ReadObjectsHook()
+            {
+                if (RsTake(this)) return;
+                Delegate[] quiet = RsQuiet();
+                try { ReadObjectsOrig(); }
+                finally { RsLoud(quiet); }
+            }
             public void ReadObjectsOrig() { }   // receives PersistReader.ReadObjects's body
         }
 

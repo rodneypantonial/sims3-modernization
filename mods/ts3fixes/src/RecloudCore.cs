@@ -694,6 +694,19 @@ namespace Ts3Fixes
             return 0;
         }
         // the normal wait is one script tick; a handle still there after this long is reported once, and the lot stays out
+        public static int DropPendingCount(List<ulong> ids, Predicate<ulong> handle, Predicate<ulong> world)
+        {
+            int n = 0;
+            foreach (ulong o in ids) if (handle(o) && !world(o)) n++;
+            return n;
+        }
+        // report only: what held a page-in back, the fixed settle window after the flush or script handles the game still holds
+        public static string DeferCause(int handles, bool settle) { return handles > 0 ? (settle ? "both" : "script-handles") : "settle"; }
+        // settle-over: the 1 s window had ended too, so at the end only the handles held the lot
+        public static string DropWaitLine(ulong id, long waitUs, int handles, long sinceFlushUs)
+        {
+            return "recloud: drop-wait released lot=0x" + id.ToString("X16") + " ms=" + waitUs / 1000 + " handles=" + handles + " settle-over=" + (sinceFlushUs >= kFlushSettleUs ? "yes" : "no");
+        }
         public const long kDropStuckUs = 5000000;
         public static bool DropStuck(long sinceUs, bool told) { return !told && sinceUs >= kDropStuckUs; }
         public static bool PageInAfterFlush(bool flushedNow, long sinceFlushUs) { return !flushedNow && sinceFlushUs >= kFlushSettleUs; }
@@ -940,6 +953,10 @@ namespace Ts3Fixes
 // mutant: ["drop-pending never waits","if (handle(o) && !world(o)) return o;","if (handle(o) && !world(o)) return 0;"]
 // mutant: ["drop-pending waits on a live object","if (handle(o) && !world(o)) return o;","if (handle(o)) return o;"]
 // mutant: ["drop-pending ignores the handle","if (handle(o) && !world(o)) return o;","if (!world(o)) return o;"]
+// mutant: ["drop-wait counts freed handles","if (handle(o) && !world(o)) n++;","if (!world(o)) n++;"]
+// mutant: ["drop-wait counts live objects","if (handle(o) && !world(o)) n++;","if (handle(o)) n++;"]
+// mutant: ["deferred: the handle wait reads as settle","return handles > 0 ? (settle ? \"both\" : \"script-handles\") : \"settle\";","return \"settle\";"]
+// mutant: ["deferred: both reads as handles only","return handles > 0 ? (settle ? \"both\" : \"script-handles\") : \"settle\";","return handles > 0 ? \"script-handles\" : \"settle\";"]
 // mutant: ["drop-stuck told again","return !told && sinceUs >= kDropStuckUs;","return sinceUs >= kDropStuckUs;"]
 // mutant: ["drop-stuck told at once","return !told && sinceUs >= kDropStuckUs;","return !told;"]
 // mutant: ["page-in in the flush call","return !flushedNow && sinceFlushUs >= kFlushSettleUs;","return sinceFlushUs >= kFlushSettleUs;"]

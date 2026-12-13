@@ -406,6 +406,10 @@ static class RecloudTest
         Chk(RecloudCore.DropPending(dp, delegate (ulong o) { return o == 2; }, delegate (ulong o) { return false; }) == 2, "drop-pending: a handle without its world object waits");
         Chk(RecloudCore.DropPending(dp, delegate (ulong o) { return true; }, delegate (ulong o) { return true; }) == 0, "drop-pending: live objects never wait");
         Chk(RecloudCore.DropPending(dp, delegate (ulong o) { return false; }, delegate (ulong o) { return false; }) == 0, "drop-pending: drained = go");
+        List<ulong> dw = new List<ulong>(new ulong[] { 1, 2, 3, 4 });   // 1, 2 pending; 3 live; 4 gone
+        Chk(RecloudCore.DropPendingCount(dw, delegate (ulong o) { return o <= 3; }, delegate (ulong o) { return o == 3; }) == 2, "drop-wait: only handles without a world object count");
+        Chk(RecloudCore.DeferCause(0, true) == "settle" && RecloudCore.DeferCause(5, false) == "script-handles" && RecloudCore.DeferCause(5, true) == "both", "drop-wait: the deferred line names what held the page-in");
+        Chk(RecloudCore.DropWaitLine(0x1A, 1234567, 5, 1000000) == "recloud: drop-wait released lot=0x000000000000001A ms=1234 handles=5 settle-over=yes" && RecloudCore.DropWaitLine(0x1A, 0, 1, 999999).EndsWith("settle-over=no"), "drop-wait: released line");
         Chk(RecloudCore.DropStuck(5000000, false) && !RecloudCore.DropStuck(4999999, false) && !RecloudCore.DropStuck(5000000, true), "drop-stuck: told once, after 5 s");
         Chk(!RecloudCore.PageInAfterFlush(true, long.MaxValue) && !RecloudCore.PageInAfterFlush(false, 0) && !RecloudCore.PageInAfterFlush(false, 999999) && RecloudCore.PageInAfterFlush(false, 1000000) && RecloudCore.PageInAfterFlush(false, long.MaxValue), "slice: a lot flushed now or < 1 s ago waits; never flushed or older pages in");
         {   // ip-clouded-sweep-1208x3: the port's drop ended by itself and a must-load page-in right after it gave 1 of 22 objects

@@ -168,6 +168,9 @@ namespace Ts3Fixes
         // one read slice: at least one record, then more while the slice is under its budget (a record pulls its references in by
         // EA's recursion, so a slice can pass the budget by one record's graph)
         public static bool ReadSliceMore(int doneInSlice, long elapsedUs, long budgetUs) { return doneInSlice == 0 || elapsedUs < budgetUs; }
+        // A page-in read is kept from the load-reference listeners from one sim-minute after the world load on (the delayed load-finished
+        // handlers start then). Not ours, or load time unknown: the listeners hear it, as before
+        public static bool ReadQuiet(bool ours, long loadTick, long nowTick, long minuteTicks) { return ours && loadTick >= 0 && nowTick - loadTick >= minuteTicks; }
         public static string ReadDoneLine(ulong id, int records, int slices, long maxSliceUs, string how)
         {
             return "sliced-pagein: read-sliced lot=" + Hex(id) + " records=" + records + " slices=" + slices + " max-slice-us=" + maxSliceUs + " end=" + how;

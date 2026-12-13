@@ -91,7 +91,7 @@ namespace Ts3Fixes
 
         // one re-clouded lot of this session
         sealed class RcKept { public ulong Container; public GameObject Item; public int Kind; public uint Slot; }
-        sealed class RcLot { public ulong Id; public List<ulong> Dropped; public long PendT0; public bool PendTold; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; public bool RhKept; }
+        sealed class RcLot { public ulong Id; public List<ulong> Dropped; public long PendT0; public int PendN; public bool PendTold; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; public bool RhKept; }
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         // D3 baseline: census lines when the lot's born page-in check passed this session
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
@@ -1653,16 +1653,27 @@ namespace Ts3Fixes
         static long RcSinceFlushUs(ulong id) { return RcDropPending(id) ? 0 : RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()); }
         // reported as stuck and still pending: out of the sliced queue, where it would hold back every other lot
         static bool RcDropStuck(ulong id) { RcLot r; return sRcLots.TryGetValue(id, out r) && r.PendTold && RcDropPending(id); }
+        // report only: the handles of a dropped lot are gone, the page-in that waited for them may go ([9340] waits, [9341] longest ms).
+        // The wait runs from the first ask that found a handle to the first ask that found none
+        static void RcDropWaited(RcLot r, long us)
+        {
+            int[] c = PatchCounters(); int ms = (int)(us / 1000);
+            c[9340]++; if (ms > c[9341]) c[9341] = ms;
+            DiagLine(RecloudCore.DropWaitLine(r.Id, us, r.PendN, RecloudCore.SinceFlushUs(r.Id, sRcFlushedAt, CbNowUs())));
+        }
+        static int RcPendHandles(ulong id) { RcLot r; return sRcLots.TryGetValue(id, out r) && r.PendT0 != 0 ? r.PendN : 0; }
         // Destroy takes the world object at once; the script handle goes at the next ScriptTick (0xD745A0 queues, 0xD80BC0 drains). Until then
         // EA's bind 0xD7EC50 answers 0 for the same id and the lot loader destroys the fresh object (flag at 0x94F0CB, loop at 0xC7120D)
         static bool RcDropPending(ulong id)
         {
             RcLot r;
             if (!sRcLots.TryGetValue(id, out r) || r.Dropped == null) return false;
-            ulong p = RecloudCore.DropPending(r.Dropped, delegate (ulong o) { return Simulator.GetProxy(new ObjectGuid(o)) != null; }, delegate (ulong o) { return Sims3.SimIFace.Objects.IsValid(new ObjectGuid(o)); });
+            Predicate<ulong> handle = delegate (ulong o) { return Simulator.GetProxy(new ObjectGuid(o)) != null; }, world = delegate (ulong o) { return Sims3.SimIFace.Objects.IsValid(new ObjectGuid(o)); };
+            ulong p = RecloudCore.DropPending(r.Dropped, handle, world);
+            if (p == 0 && r.PendT0 != 0) RcDropWaited(r, CbNowUs() - r.PendT0);
             if (p == 0) { r.PendT0 = 0; return false; }   // the ids stay: CbClearEnsure may destroy a half loaded lot's own objects
             long now = CbNowUs();
-            if (r.PendT0 == 0) r.PendT0 = now;
+            if (r.PendT0 == 0) { r.PendT0 = now; r.PendN = RecloudCore.DropPendingCount(r.Dropped, handle, world); }
             if (RecloudCore.DropStuck(now - r.PendT0, r.PendTold))
             {
                 r.PendTold = true; PatchCounters()[9339]++;
