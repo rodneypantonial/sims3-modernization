@@ -9907,11 +9907,23 @@ Section 228 is on `research/errortrap-cloud-delete-1213`. Player decision: no co
   - Overwatch `CleanupVehicles` (nightly): walks vehicles and parking spaces that are loaded, so a vehicle whose space is on a lot that is out may look stray. Owned cars and boats are skipped (`GeneratedOwnableForNpc`), so this reaches vehicles generated for NPCs [verified, source; the end of the method was not read].
   - Register: no object deletes found. MasterController: only on a player's command. `CleanupRelationships` judges Sim descriptions, which stay in. `CleanseTheDead` collects dead Sims and looks for their graves among the loaded ones; a grave on a lot that is out is not found, so the dead Sim can look graveless and be disposed for good [inferred, I-1213-25].
   - ErrorTrap at world quit only clears its lists [verified].
-- **Tests:** `tools/selftest/errortrapcloud` (rules, a merge in the middle of a walk, call sites), 13 of 13 mutants killed. Steam compile ok. EA compile not done: those assemblies are not on this machine.
+- **Tests:** `tools/selftest/errortrapcloud` (rules, a merge in the middle of a walk, call sites), 16 of 16 mutants killed. Steam compile ok, review fixes included. EA compile not done: those assemblies are not on this machine.
 - **Pre-mortem:** real leftovers stay in a clouded save until a load with all lots in; a swap refused because ErrorTrap's method was already compiled shows as "nothing guarded"; a big list is copied once per lot read during the scan.
 - **Second review (2026-12-13):**
   - The members decide, not the version number, which is only logged. The installed package of the test machine is version 100 and has all members used here [verified, its DLL].
   - After the scan nothing in ErrorTrap reads its lists before the world quit, but every page-in added to them and so kept the paged-out objects alive [verified, source]. Those references are now thrown away. A sliced read is merged once, when it is complete.
   - `ScriptProxy` sets the target's `Proxy` to null when it goes, so a destroyed object can have no id and did not match the dropped ids. Without an id it now counts as ours while a lot we dropped is out.
-  - Not settled: in a world where a lot is out at every load the leftovers are never cleaned, and this is not made up for later. ErrorTrap then repairs less than without clouding; whether a save grows from it is not measured.
+  - Leftovers in a world where a lot is out at every load are never cleaned: accepted for this release, keeping too much is better than deleting. No catch-up. Each load ends with `errortrapcloud: load scan done, kept=N objects= sims= listeners= reason=`, so normal runs show whether the number grows from save to save.
+
+### 229.1 Graves, vehicles, the other checks: read through (2026-12-13)
+
+- **Overwatch `CleanseTheDead`: no risk from a lot that is out** [verified, source]. Off by default. It lists every dead Sim without a household, body or living family, but its alarm passes `requireMausoleum=true`, and `Cleanse` then skips each Sim that was not found through an urn in the inventory of a loaded mausoleum. A grave that is out is never in that list.
+- **The dead Sim stays known.** Re-cloud holds the description and `CiFindHook` answers `GetHomelessSimDescriptionsFromUrnstones`, `SimDescription.Find`, `DoesUrnstoneExistForSimDescriptionId` and the genealogy purge as if the grave were in. Graves born out at load stay loaded (`kCloudedKeepUrns`). `FindGhostsGrave` is not answered.
+- **ErrorTrap `DereferenceSimDescription`** [verified, source]: judges by resident or grave list, only strips references. The held Sims are in that list, and `EtcKeep` refuses the strip while lots are out.
+- **EA** [verified, decompiled]: `OnWorldLoadFinished` disposes a Sim without a household only when it has no death type, it does not look for a grave. `GameStates` disposes a Sim that died while travelling and has no grave; that Sim has a household, whose graves never go out.
+- **Story Progression, Register:** their removals start from households, not from the dead without a grave [source, callers only].
+- **Open:** a second grave made by a MasterController command while the first is out (I-1213-26).
+- **Overwatch `CleanupVehicles`:** no. It destroys loaded vehicles that no loaded residential space, rack or post holds. A vehicle that goes out with its lot is not looked at, and a kept vehicle keeps its holder (sec. 217) [inferred].
+- **ErrorTrap `Checks/*`:** no. The only delete is an object in an inventory without an owner, and that goes through the guarded queue. Roles are dropped only without a Sim, plants are only joined with their seed.
+- **ErrorTrap event-listener controller:** it removes a listener whose target is destroyed, so it would do that to a target our page-out took; `EtcKeep` refuses it while lots are out.
 
