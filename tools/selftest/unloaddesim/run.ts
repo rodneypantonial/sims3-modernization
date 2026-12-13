@@ -43,7 +43,7 @@ const shape: [string, boolean][] = [
   // docs/handoff/far-gap-fix-1213.md
   ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('try { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, IsPlayerDesc(d)); }')
     && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), DsPlayer(d), home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
-    && ds.includes('Exists(r => !DsPlayer(r.D) && DsDoomed(r.D))')],
+    && ds.includes('Exists(r => DsDoomed(r.D))')],
   ['G2: unreadable scope stays household; IsPlayerDesc itself unchanged', /static bool DsPlayer\(SimDescription d\)\s*\{\s*try \{[^}]*\}\s*catch \(Exception\) \{ return true; \}/.test(ds)
     && readFileSync(join(SRC, 'PlayerScopeCore.cs'), 'utf8').includes('return descNull || householdNull || activeNull || sameHousehold || simSelectedOrSelectable;')],
   ['G2: detection: counter and log tail', ds.includes('if (noActive) { sDsNoActive += n.Made; PatchCounters()[kDsNoActive] = sDsNoActive; }') && ds.includes('(noActive ? " no-active-household=1" : "")')],
@@ -86,7 +86,7 @@ const shape: [string, boolean][] = [
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],
   ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /if \(r == 2\) \{ DsClaim\(d, null\); UdReinstateLater/.test(t4)],
   ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
-  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 3 && !ds.includes('return d.CreatedSim != null;')],
+  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 4 && !ds.includes('return d.CreatedSim != null;')],
   ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   // docs/handoff/far-household-1212.md F5
@@ -100,6 +100,13 @@ const shape: [string, boolean][] = [
   ['switch: only the active household or the selected Sim, by the rule', ds.includes('bool active = d.Household == act || (c != null && c == PlumbBob.SelectedActor);') && ds.includes('if (!active) continue;') && ds.includes('a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null,')],
   ['switch: the fade ends as before a save (destroy + EA alarm cleanup)', /if \(a == UD\.kHhEnd\)\s*\{\s*Sim s = hit\.Old;\s*try \{ s\.Destroy\(\); AlarmManager\.Global\.OnDispose\(s\); \}/.test(ds)],
   ['switch: made as EA makes a missing member (entry point, reset), no yield, one a second', ds.includes('try { s = hit.D.Instantiate(DsHome(hit.D).EntryPoint()); if (s != null) s.SetObjectToReset(); }') && ds.includes('sDsHhUs = CbNowUs() + 1000000;') && ds.includes('|| GameStates.IsPlayFlowState || CbNowUs() < sDsHhUs;')],
+  // docs/handoff/cand-review-1213.md F-D: a save before the tick's make (Edit Town, buy mode, one a second) wrote a member with no Sim
+  ['switch save: the save ends the fade before its drain and makes the member after it, by the tick\'s rule with nothing held',
+    ds.includes('a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null, DsHhSkip(d, home), false);')
+    && ds.indexOf('DsHouseholdSave(false);') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('DsHouseholdSave(false);') < ds.indexOf('Exists(r => DsDoomed(r.D))')
+    && ds.indexOf('DsHouseholdSave(true);') > ds.indexOf('Exists(r => DsDoomed(r.D))') && ds.indexOf('DsHouseholdSave(true);') < ds.indexOf('UD.SaveCount n = UD.SaveMake(')
+    && /static void DsHouseholdSave\(bool make\)\s*\{\s*Household act = Household\.ActiveHousehold;\s*if \(act == null\) return;/.test(ds)
+    && ds.includes('desimsave: ERROR household member has no Sim in this save sim=')],
   ['switch: a far take waits for the disposal of its Sim', ft.includes('if (!alive && t.S != null && t.D != null && t.D.CreatedSim == t.S) continue;') && ft.indexOf('t.D.CreatedSim == t.S) continue;') < ft.indexOf('int r = UD.PendStep(now - t.T0, alive);')],
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
   ['household rule IsPlayerSim (unknown = household: null description)', /s == null \|\| s\.SimDescription == null \|\| IsPlayerSim\(s\)/.test(ud)],

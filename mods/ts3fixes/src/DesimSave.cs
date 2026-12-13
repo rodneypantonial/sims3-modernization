@@ -90,7 +90,7 @@ namespace Ts3Fixes
                     bool held = !GameStates.IsLiveState || GameStates.IsTravelling || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState
                         || GameStates.IsPlayFlowState || CbNowUs() < sDsHhUs;
                     a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null,
-                        home == null || !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home), held);
+                        DsHhSkip(d, home), held);
                     if (a == UD.kHhEnd || a == UD.kHhMake) { hit = r; break; }
                 }
                 catch (Exception) { }
@@ -113,6 +113,39 @@ namespace Ts3Fixes
                 l = "desimsave: switched-to sim=" + hit.D.FullName + (s != null ? " made at home" : " make FAILED, again in 1 s");
             }
             if (sDsHhLines++ < 60) { ShortcutLog(l); DiagLine(l); }
+        }
+
+        static bool DsHhSkip(SimDescription d, Lot home) { return home == null || !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home); }
+
+        // F-D (docs/handoff/cand-review-1213.md): a save between the switch and the tick's make (Edit Town, buy mode, one make a second)
+        // wrote a household member with no Sim; the save leaves household scope alone and nothing makes the member after the load.
+        // The save does the tick's own two steps for every claim of the active household, nothing held: make false ends the fades
+        // (before the drain), make true makes the members (after it). Only our claims; with no active household nothing is done.
+        static void DsHouseholdSave(bool make)
+        {
+            Household act = Household.ActiveHousehold;
+            if (act == null) return;
+            foreach (DsRec r in new List<DsRec>(sDs.Values))
+                try
+                {
+                    SimDescription d = r.D;
+                    Sim c = d.CreatedSim;
+                    bool active = d.Household == act || (c != null && c == PlumbBob.SelectedActor);
+                    if (!active) continue;
+                    Lot home = DsHome(d);
+                    int a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null, DsHhSkip(d, home), false);
+                    if (a == UD.kHhEnd && !make) { c.Destroy(); AlarmManager.Global.OnDispose(c); }
+                    if (!make || a == UD.kHhNone) continue;
+                    if (a == UD.kHhMake)
+                    {
+                        sNoYield++;
+                        try { Sim s = d.Instantiate(home.EntryPoint()); if (s != null) s.SetObjectToReset(); }
+                        finally { sNoYield--; }
+                    }
+                    string l = DsHasSim(d) ? "desimsave: switched-to sim=" + d.FullName + " made at home for the save" : "desimsave: ERROR household member has no Sim in this save sim=" + d.FullName;
+                    ShortcutLog(l); DiagLine(l);
+                }
+                catch (Exception x) { ShortcutLog("desimsave: switched-to save step threw " + x.GetType().Name); }
         }
 
         // G2: the save's scope answer (UD.SaveScope). Only for the ids of sDs / sFt4Desc, NPCs when we took them; every other site keeps IsPlayerDesc
@@ -186,11 +219,13 @@ namespace Ts3Fixes
                     AlarmManager.Global.OnDispose(s);   // EA's own cleanup, run again by its Dispose: the fade alarm is never in the file
                 }
                 catch (Exception) { }
+            try { DsHouseholdSave(false); } catch (Exception) { }   // F-D: a switched-to member that still fades ends with them
             // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
-            for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => !DsPlayer(r.D) && DsDoomed(r.D)); k++)
+            for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => DsDoomed(r.D)); k++)
                 try { Simulator.Sleep(0); } catch (Exception) { break; }
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             UhTick();   // a far take whose Sim just went becomes a far record (its car with it)
+            try { DsHouseholdSave(true); } catch (Exception) { }   // F-D: after the drain
             Dictionary<ulong, SimDescription> desc = new Dictionary<ulong, SimDescription>();
             foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc) desc[e.Key] = e.Value;
             List<ulong> far = new List<ulong>(desc.Keys), gone = new List<ulong>(sDs.Keys);
