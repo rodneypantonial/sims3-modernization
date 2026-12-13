@@ -94,6 +94,11 @@ typedef void* ClP;
 // mutant: ["load-now defers the lot again", "CL_RB(wm + 0x41) || g_clInLoad) return 1;", "CL_RB(wm + 0x41)) return 1;"]
 // mutant: ["a second row of a lot", "if (ClFind(g_clSet, g_clSetN, *id) >= 0) return 8;", ""]
 // mutant: ["a lot load-now refused counts as loaded", "ClDoneImpl(id, rc, 1);", "ClDoneImpl(id, 0, 1);"]
+// mutant: ["a nested load takes the buffers of the sliced one", "return g_clReq || ClSlInFlight() || ClOutOpen();", "return g_clReq || ClOutOpen();"]
+// mutant: ["a load starts inside an open page-out", "return g_clReq || ClSlInFlight() || ClOutOpen();", "return g_clReq || ClSlInFlight();"]
+// mutant: ["done of another lot frees the slot", "if (g_clReq == id) g_clReq = 0;", "g_clReq = 0;"]
+// mutant: ["done ends a lot that still slices", "if (ClSlInFlight() == id) {", "if (false) {"]
+// mutant: ["a refused load takes the page-in mark", "if (ClPageInBusy()) return -2;  // before", "// before"]
 // mutant: ["load-now hides a refused lot", "fail += rc != 0;", ""]
 // mutant: ["load-now takes rows that are not deferred", "if (!(g_clSet[i].defer & CL_SLDEF)) continue;", ""]
 // mutant: ["load-now stays on", "g_clInLoad = false;  // a fault", "// a fault"]
@@ -2004,6 +2009,13 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
 // the world file's size and time.
 static int ClPageInImpl(ClU64 id);
+static ClU64 ClSlInFlight();     // clouded-sliced-ops.inl: the lot that loads in slices, 0 = none
+static bool ClOutOpen();         // a page-out between OutBegin and OutWrite / OutAbort
+static int ClLoadNowOne(ClU64 id);
+// One load at a time: both directions share g_clIo and the stream, so a load asked for from inside another one (a script its
+// object create runs) or from inside a page-out's seed is refused, and the caller keeps it queued. g_clReq alone is not enough:
+// the flight stays open until its last slice is in.
+static bool ClPageInBusy() { return g_clReq || ClSlInFlight() || ClOutOpen(); }
 // docs/370 §10.3: a deferred row reads g_clDefFrom (the .nhd snapshot once taken), a born row the world file of the set
 static const wchar_t* ClPageFrom(bool def) { return def ? g_clDefFrom : g_clSrc; }
 static void ClImpPageIn(DWORD lot, ClU64 id);  // docs/382 §8 [Clouded] ImposterVeto
@@ -2020,7 +2032,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     g_clPreId = 0, g_clPreN = 0;
     const int k = ClFind(g_clSet, g_clSetN, id);
     if (!g_clLive || k < 0) return -1;
-    if (g_clReq) return -2;
+    if (ClPageInBusy()) return -2;
     const DWORD wm = ClWorld();
     const bool def = (g_clSet[k].defer & CL_SLDEF) != 0;  // docs/370 §10.1: deferred on a save load
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || (!CL_RB(wm + 0x41) && !(def && g_clInLoad))) return -3;
@@ -2127,8 +2139,12 @@ static int ClFault(const EXCEPTION_POINTERS* x) {
 // -20 / -99 with objects on the lot is a partial load: the row stays, else ClPrunePages drops the page that still holds the rest.
 static bool ClRowEnds(int rc, int objects) { return rc == 0 || objects < 0 || (rc == -21 && objects > 0); }
 static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
+    if (ClSlInFlight() == id) {  // its slices are not through: the row and the busy mark stay
+        Log("clouded: ERROR done refused lot=0x%016I64X rc=%d: it still loads in slices", id, rc);
+        return -1;
+    }
     const int k = ClFind(g_clSet, g_clSetN, id);
-    g_clReq = 0;
+    if (g_clReq == id) g_clReq = 0;  // a refused page-in of another lot leaves the running one its mark
     ClQtDone(id);
     CoPageInDone();  // docs/395: apply finished jobs; the summary line after the first 8 page-ins, then every 16th
     if (k < 0) return -1;
@@ -2158,7 +2174,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
 }
 static int __cdecl ClExportPageIn(DWORD lo, DWORD hi) {  // Atlas / any caller: page-in and record it (no census check)
     const ClU64 id = lo | (ClU64)hi << 32;
-    CL_GUARDED(ClDoneImpl(id, ClPageInImpl(id), 1) >= 0 ? 0 : -1)
+    CL_GUARDED(ClDoneImpl(id, ClLoadNowOne(id), 1) >= 0 ? 0 : -1)  // a fault inside still reaches Done, which frees g_clReq
 }
 #include "clouded-recskip-ops.inl"  // §57 load hook, index file, page-in / page-out, save
 
@@ -2177,6 +2193,7 @@ static struct {
     BOOL table;
     DWORD pad[4];  // size 0x800: no tail padding (C4324 is an error under /WX)
 } g_clOut;
+static bool ClOutOpen() { return g_clOut.pkg != 0; }
 static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
     static wchar_t names[512][40];
     static const wchar_t* ptrs[512];
@@ -3387,6 +3404,7 @@ static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
 static int __cdecl ClIcReserve(int op, DWORD lo, DWORD hi) { CL_GUARDED(ClReserveImpl(op, lo, hi)) }
 static int ClPageInBody(ClU64 id);
 static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until the next page-in (the fault is logForbid)
+    if (ClPageInBusy()) return -2;  // before g_clInPageIn: it belongs to the load that runs
     g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
     const int r = ClPageInBody(id);
     Log("clouded: identity collisions=%ld fails=%ld already-there=%d (page-in lot=0x%016I64X; expected 0)", g_clCollisions, g_clRemapFails, g_clBesideN, id);

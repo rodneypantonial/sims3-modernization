@@ -908,6 +908,24 @@ static void TestClouded() {
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);
     assert(g_clSetN == 2 && (g_clSet[0].flags & CL_FOREIGN));
+    {  // lot race (G1, G3, G5): one load at a time, and only its own end frees the slot
+        const ClU64 mark = g_clInPageIn;
+        g_clInPageIn = 0x4F3A21, g_clReq = 0x4F3A21;
+        assert(ClPageInImpl(0x99) == -2 && g_clInPageIn == 0x4F3A21);  // a script of lot A asks for lot B: refused, A keeps its mark
+        ClDoneImpl(0x99, -2, 1);
+        assert(g_clReq == 0x4F3A21 && g_clSetN == 2);  // B's refusal leaves A's slot and B's row
+        g_clReq = 0, g_clSlL.on = true, g_clSlL.id = 0x4F3A21;  // the slot lost while A still slices
+        assert(ClPageInBusy() && ClPageInImpl(0x99) == -2 && ClSlBeginImpl(0x99, 1) == -2 && ClSliceImpl(0x99, 1) == -50);
+        g_clReq = 0x4F3A21;
+        assert(ClDoneImpl(0x4F3A21, 0, 1) == -1 && g_clReq == 0x4F3A21 && g_clSetN == 2);  // A's end before its last slice: the row stays
+        g_clSlL.on = false, g_clSlL.id = 0;
+        ClDoneImpl(0x4F3A21, -2, 1);
+        assert(!g_clReq && !ClPageInBusy() && g_clSetN == 2);
+        const auto pkg = g_clOut.pkg;
+        g_clOut.pkg = 1;  // between OutBegin and OutWrite
+        assert(ClPageInImpl(0x99) == -2 && g_clSetN == 2);
+        g_clOut.pkg = pkg, g_clInPageIn = mark;
+    }
     {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
         const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
         g_clSet[1].flags |= CL_PAGED, g_clSet[1].ext = 0;
