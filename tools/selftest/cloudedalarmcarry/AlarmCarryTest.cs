@@ -51,7 +51,7 @@ static class AlarmCarryTest
         Ok(bad == 0, "startup-made table, " + bad + " wrong");
         bad = 0;
         long[] offs = { 0, 1, kMin - 1, kMin, kMin + 1, 300, kDay - kMin - 1, kDay - kMin, kDay - 1, kDay, kDay + kMin, 2 * kDay, wk - kMin, wk, wk + kDay };
-        long[] pers = { 0, 300, 3600, kDay, kDay + 3600, 2 * kDay, wk };
+        long[] pers = { 0, 1, 300, 3600, kDay, kDay + 3600, 2 * kDay, wk };
         foreach (long o in offs) foreach (int sign in new int[] { 1, -1 }) foreach (long p in pers) foreach (long q in pers)
         {
             bool want = false;
@@ -120,6 +120,7 @@ static class AlarmCarryTest
         Ok(CloudedAlarmCarryCore.At(1000, 5000, 900, false) == 1000, "not replayed: own time (EA's late fire)");
         Ok(CloudedAlarmCarryCore.At(1000, 800, 900, true) == 1000, "clock behind the page-out: unchanged");
         Ok(CloudedAlarmCarryCore.At(1000, 5000, 0, true) == 1000, "no page-out clock: unchanged");
+        Ok(CloudedAlarmCarryCore.At(1000, 5000, 1, true) == 1000 + 4999, "page-out at tick 1: shifted");
         // kCloudedAlarmCarryAll (§4.2): what a save keeps, on the lot manager and Global, owner-less by anchor, never Sims
         Ok(CloudedAlarmCarryCore.CaptureAll(true, false, true, 0), "wide: AlwaysPersisted captured");
         Ok(CloudedAlarmCarryCore.CaptureAll(true, false, true, 1), "wide: DeleteOnReset captured (a save keeps it)");

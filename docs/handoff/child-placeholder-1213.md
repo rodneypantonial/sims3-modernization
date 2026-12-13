@@ -1,5 +1,22 @@
 # Handoff: ChildPlaceholder on a home that clouds (2026-12-13, first agent, stopped at the context cap)
 
+## Fourth agent (2026-12-13): A, B, C built, Steam compile green, NOT RUN. Section D is open
+- **A** (63f751425): `CloudedAlarmCarryCore.StartupMade` (callback, target, kind, not cleared, not taken) and `SameTime` (one-time: due time; repeating: period, for
+  whole days also the hour and day in it; within a minute). `AcStartupMade` looks at the owner's timers; `taken` is keyed by the Timer object.
+  A one-time alarm that a startup makes with another due time now stays beside the carried one, as EA's save + load would keep both [inferred].
+- **B** (39ea91c39): `CslAlarmPark` parks Global in both load orders (`ParkGlobal`: Global now, or the world lot's manager). Back by `ParkedBack`: at its saved time once the
+  object has a proxy, at the latest at `CslFinish`. `CslAlMgr` looks the manager up again. Component and helper callbacks of a held object are parked too
+  (`CslHeldTarget`); a helper with a Sim or an interaction is left to EA. Not settled, not needed: which load order is real. Proof in a run: `alarms parked N managers M global G`
+  with G > 0, `global alarms back lot=`, and `global-far 0` in the `parked` line at the end.
+- **C** (2d45b428e): `RunningAnswer`. Correction to section C below: the old line held `, retry)`, not `(retry)`, so `SaveAllCore.After` answered 1 and the lot
+  waited 600 s from the first refusal; it was not asked every 30 s. Now 30 s rounds for 120 s, then 600 s.
+- General repair of damaged saves (sauna, imaginary doll): not built, PLAN row. Their start methods and handle fields are not in this file and EA code was not to be read.
+- Tests: `cloudedalarmcarry` and `csldeferredcatchup` green. Mutants: `CloudedAlarmCarryCore.cs` 37 of 42 killed, 5 equivalent (three unused constant
+  values, two `>` as `>=` on equal operands). The shell files (`CloudedAlarmCarry.cs`, `CloudedSaveLoad.cs`, `ChildPlaceholderAlarm.cs`) have source-text asserts only:
+  16 of 16 hand-picked mutants of the new lines in the first two killed. A full `mutate-clouding.ts` run over these three hit its 300 s limit: no result.
+- Compile in this worktree (no game-copy junction): set `TS3_REF_DIR` to the main checkout's `game-copy/assemblies`.
+- Left: all of section D below, the full selftest and the gate.
+
 ## Third agent (2026-12-13, stopped at the context cap): analysis only, NO code changed, nothing compiled or run. NOT ready to fold
 Read this first; the lists below are older. "Left" items 3 and 4 of the second agent are answered here.
 
