@@ -20,7 +20,7 @@ import { recloudAll } from './recloud-all.ts';
 import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
-import { mustMatchFail, mustMatchRetry } from './fixes-require.ts';
+import { mustMatchFail, mustMatchRetry, verdictFail } from './fixes-require.ts';
 import { condMet, softGate, softVerdict, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
@@ -205,7 +205,9 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "show": "<prefix>" prints only the result keys with that prefix (the 160-char cut hid the compaction_* counters, 2026-11-02); "max": chars logged
   const show = (v: any, prefix?: string) => prefix && v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith(prefix))) : v;
-  console.log(`${stamp()} step ${s.cmd} ${JSON.stringify(args ?? {}).slice(0, 200)}: ${res.ok ? JSON.stringify(show(res.result, s.show)).slice(0, s.max ?? (s.show ? 1200 : 160)) : 'ERROR ' + res.error}`);
+  const shown = res.ok ? JSON.stringify(show(res.result, s.show)) : '', cutAt = s.max ?? (s.show ? 1200 : 160);
+  const vm = /verdict: [A-Z][A-Z ]*[A-Z]/.exec(shown), vTail = vm && vm.index + vm[0].length > cutAt ? ` ... ${vm[0]}` : ''; // a cut verdict stays readable
+  console.log(`${stamp()} step ${s.cmd} ${JSON.stringify(args ?? {}).slice(0, 200)}: ${res.ok ? shown.slice(0, cutAt) + vTail : 'ERROR ' + res.error}`);
   // a step with "until" lets the poll decide: its own command may get no reply when the game is between worlds (the
   // compaction's direct route after a save or an answered offer, 2026-11-02 20:23 / 20:36); the poll tolerates a silent agent
   // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
@@ -214,6 +216,8 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const { r: resF, fail: mm } = await mustMatchRetry(s, res, () => ag(s.cmd, args), sleep);  // the `left 0` race: re-read while the fill drains
   if (mm) await bad(s, stepNo, 'FAIL: ' + mm);
+  const vf = verdictFail(r.expect, resF);
+  if (vf) await bad(s, stepNo, 'FAIL: ' + vf);
   if (resF.ok) prev = resF.result;
   if (s.waitS) await sleep(s.waitS * 1000);
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
