@@ -83,6 +83,17 @@ static class AlarmCarryTest
         Ok(bad == 0, "parked-back table (Global: with its object, saved time; lot: with its lot), " + bad + " wrong");
     }
 
+    // a yielding callback that runs at the page-out: waited seconds -> asked again soon ("(retry)", the exact word) or after the normal wait
+    static void RunningTests()
+    {
+        int bad = 0;
+        long[] us = { 0, 1, 60000000, 119999999, 120000000, 120000001, 600000000, 86400000000 };
+        bool[] soon = { true, true, true, true, false, false, false, false };
+        for (int i = 0; i < us.Length; i++) if (CloudedAlarmCarryCore.RunningAnswer("A.B", "Sprinkler", us[i]).EndsWith(" (retry)") != soon[i]) bad++;
+        Ok(bad == 0, "running callback: retry for 120 s, then the normal wait, " + bad + " wrong");
+        Ok(CloudedAlarmCarryCore.RunningAnswer("A.B", "Sprinkler", 130900000) == "a yielding alarm is running A.B on Sprinkler for 130 s", "running callback: the line names callback, object type and seconds");
+    }
+
     static int Main()
     {
         // capture: only on, live, paged, non-Sim, AlwaysPersisted, yielding or not
@@ -170,6 +181,7 @@ static class AlarmCarryTest
         Ok(bad == 0, "placeholder and lost-child tables, " + bad + " wrong");
         StartupTests();
         ParkTests();
+        RunningTests();
         Console.WriteLine(sFail == 0 ? "cloudedalarmcarry: PASS" : "cloudedalarmcarry: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
     }

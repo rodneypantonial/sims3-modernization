@@ -55,6 +55,11 @@ if (!ac.includes('r.Data = (byte)(data & ~0x20);') || !ac.includes('sCxData.SetV
 const wait = rc.indexOf('AcRunning(lot, vector)');
 if (!(wait > 0 && wait < rc.indexOf('CloudedIc.OutBegin(lo, hi)', wait) && wait < cap)) fail('RcOut must wait for a running yielding alarm before anything is written');
 if (!ac.includes('"clouded-alarmcarry: alarms unequal lot=0x"')) fail('carried and back unequal must be logged');
+// the wait is per lot: it starts at the first refusal and ends when nothing runs, and at a world load
+if (!ac.includes('if (cb == null) { sAcWait.Remove(lot.LotId); return null; }') || !ac.includes('sAcCarry.Clear(); sAcWait.Clear();')) fail('the running-alarm wait must be cleared when nothing runs and at a world load');
+if (!ac.includes('if (!sAcWait.TryGetValue(lot.LotId, out since)) sAcWait[lot.LotId] = since = now;')) fail('the running-alarm wait must count from the first refusal');
+// the trigger and the save loop look for this exact word
+if (!src('CloudedSaveAll.cs').includes('answer.Contains("(retry)")') || !src('CloudedRecloudTrigger.cs').includes('SaveAllCore.After(sRcJobAnswer, sRtFirst, now)')) fail('the trigger must read "(retry)" from the answer');
 // §4.4 ChildPlaceholder: EA's own StartAlarm, never a Sim call; after the carry at the page-in, at the world start, at a born / deferred page-in
 const cph = src('ChildPlaceholderAlarm.cs');
 if (!cph.includes('sCphStart.Invoke(p, null);') || !cph.includes('GetMethod("StartAlarm", kInstAll)')) fail('the placeholder must get its alarm from EA code');

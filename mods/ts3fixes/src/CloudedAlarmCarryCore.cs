@@ -26,6 +26,14 @@ namespace Ts3Fixes
             return !global && hasOwner && (data & kYieldBit) == 0 && catchUpTakes;
         }
 
+        // the page-out's answer while a yielding callback runs. The first 120 s "(retry)": asked again soon (SaveAllCore.After reads the
+        // word). A callback that sleeps for longer: without the word the lot waits the trigger's normal 600 s. The callback is never cut.
+        public const long kRunningRetryUs = 120000000L;
+        public static string RunningAnswer(string callback, string type, long waitedUs)
+        {
+            return "a yielding alarm is running " + callback + " on " + type + " for " + waitedUs / 1000000 + " s" + (waitedUs < kRunningRetryUs ? " (retry)" : "");
+        }
+
         // the page-in gave back fewer alarms than the page-out took. never = targets no page-in can find (a Sim, an interaction: known
         // at the capture), killed = owners the game destroyed during the drop
         public static bool Unequal(int captured, int back, int never, int killed) { return back != captured - never - killed; }

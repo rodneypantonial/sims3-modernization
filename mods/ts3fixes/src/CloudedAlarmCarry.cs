@@ -50,7 +50,7 @@ namespace Ts3Fixes
         static bool AcAll() { return AcOn() && Instantiator.kCloudedAlarmCarryAll; }
 
         static string sAcLast = "clouded-alarmcarry: none";   // harness op catchupcarry: the last page-in line
-        static void AcWorldReset() { sAcCarry.Clear(); sAcLast = "clouded-alarmcarry: none"; }
+        static void AcWorldReset() { sAcCarry.Clear(); sAcWait.Clear(); sAcLast = "clouded-alarmcarry: none"; }
 
         static bool AcReflect()
         {
@@ -326,8 +326,20 @@ namespace Ts3Fixes
         // a yielding callback of a paged object that EA has started or is about to start (its own task, AlarmOneShot): its one-time
         // timer is gone already and the task would go on without its object, so the page-out waits for it. Null = none.
         static FieldInfo sAcShots, sAcShotFn, sAcShotTimer;
+        static readonly Dictionary<ulong, long> sAcWait = new Dictionary<ulong, long>();   // lot -> when this first refused it (real time, us)
         static string AcRunning(Lot lot, List<ulong> vector)
         {
+            GameObject on;
+            string cb = AcRunningCb(lot, vector, out on);
+            if (cb == null) { sAcWait.Remove(lot.LotId); return null; }
+            long now = CbNowUs(), since;
+            if (!sAcWait.TryGetValue(lot.LotId, out since)) sAcWait[lot.LotId] = since = now;
+            return CloudedAlarmCarryCore.RunningAnswer(cb, on.GetType().Name, now - since);
+        }
+
+        static string AcRunningCb(Lot lot, List<ulong> vector, out GameObject on)
+        {
+            on = null;
             if (!AcOn() || !AcReflect()) return null;
             if (sAcShots == null)
             {
@@ -349,8 +361,9 @@ namespace Ts3Fixes
                     Delegate cb = fn == null ? null : (fn.Target as Delegate) ?? fn;
                     object t = s == null ? null : sAcShotTimer.GetValue(s);
                     GameObject owner = t == null ? null : sCxOwner.GetValue(t) as GameObject, anchor = cb == null ? null : AcAnchor(cb.Target);
-                    if (!(AcPaged(owner, paged) && !(owner is Sim)) && !(AcPaged(anchor, paged) && !(anchor is Sim))) continue;
-                    return "a yielding alarm is running (" + (cb == null || cb.Method == null ? "?" : (cb.Method.DeclaringType != null ? cb.Method.DeclaringType.Name : "?") + "." + cb.Method.Name) + ", retry)";
+                    on = AcPaged(owner, paged) && !(owner is Sim) ? owner : AcPaged(anchor, paged) && !(anchor is Sim) ? anchor : null;
+                    if (on == null) continue;
+                    return cb == null || cb.Method == null ? "?" : (cb.Method.DeclaringType != null ? cb.Method.DeclaringType.Name : "?") + "." + cb.Method.Name;
                 }
             }
             return null;
