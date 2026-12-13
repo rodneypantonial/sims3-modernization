@@ -1,5 +1,63 @@
 # Handoff: ChildPlaceholder on a home that clouds (2026-12-13, first agent, stopped at the context cap)
 
+## Third agent (2026-12-13, stopped at the context cap): analysis only, NO code changed, nothing compiled or run. NOT ready to fold
+Read this first; the lists below are older. "Left" items 3 and 4 of the second agent are answered here.
+
+### A. Double arming: EA's startup never arms a second one for these classes, but our rule has a real bug
+Read in EA's code [verified]: alarm type and startup. The player effect is [inferred] from what the callback does.
+
+| Object | Yielding alarm | Armed again by EA's startup | Without our carry |
+|---|---|---|---|
+| WashingMachine | cycle end, shake: AlwaysPersisted | no | the wash never ends |
+| BonehildaCoffin | 5-minute check: AlwaysPersisted, repeating | no | Bonehilda does not come out until she is awakened |
+| Scarecrow | animation: DeleteOnReset, while watched | no | the scarecrow stops moving |
+| Sprinkler | watering: Global, DeleteOnReset, repeating | no (only its two NeverPersisted day alarms) | a running sprinkler waters nothing until switched off and on |
+| Spirit | move: AlwaysPersisted, repeating | no | the spirit stays in one place |
+| ImaginaryDoll | daily: AlwaysPersisted | only with an invalid handle, so no | no potion opportunity, no reminder |
+| BabyDragon | sleep: AlwaysPersisted | no | it never falls asleep or wakes up |
+| IceCreamMaker | ready: DeleteOnReset | no | the ice cream is never ready |
+| SaunaClassic | proximity: AlwaysPersisted, repeating | only with an invalid handle, so no | no sauna buffs |
+| ChildPlaceholder | caregiver check: AlwaysPersisted | no | the child never comes back |
+| CrystalBall | opportunity: DeleteOnReset, helper target | startup not read | the gift does not come |
+| MagicMirror, TattooChair, Shark | short steps of an interaction or attack, DeleteOnReset | MagicMirror no, the others not read | nothing lasting |
+| ElectroDanceSphere | text adventure: Global, AlwaysPersisted | no | not read further (owner not read) |
+| WhackASupernatural, GypsyCaravan, Mausoleum | Global, owner is the Sim | - | never captured by us, never lost |
+| Jukebox, PortableMp3Player | NeverPersisted | - | a save loses it too |
+
+The handle field comes back with the object, so EA's handle guard holds. Saves damaged by older builds are repaired for ChildPlaceholder only;
+the other classes keep a handle without an alarm (the sauna and the doll never recover by themselves). Decide: PLAN row or a general repair.
+
+**Bug [verified by reading]:** `AcArmed` / `AcArmedTarget` compare the callback method only and also see the timers `AcApply` has just put back. So the second
+alarm with the same callback on one owner is skipped and counted as `startup`, which hides it from `alarms unequal`. Hit: CrystalBall's repeated
+penalties (same method, several delays), and weekly alarms, where one handle holds one timer per weekday.
+Fix to build, one rule, no name list:
+- Core: `StartupMade(bool sameMethod, bool sameTarget, bool closure, int liveData, int carriedData, bool taken)` = same method, same target (a closure is cloned,
+  so for it the method is enough), same kind (`data & 0xD8`: repeating 0x80, yielding 0x40, type 0x18), not cleared (0x20), not `taken`.
+- `AcApply`: one `taken` set by reference (`CslRefEq`), keyed by the Timer object, not by the handle. A restored timer goes in; a startup timer that
+  matched a carried one goes in too, so it answers for one carried alarm only.
+- `CphRearm` also calls `AcArmed(mgr, owner, method)`: keep that form for it. `tools/selftest/cloudedalarmcarry/run.ts` asserts the old call texts: update.
+
+### B. Deferred lots at save-load: Global alarms are skipped
+- `CslAlarmPark` skips a manager that is `AlarmManager.Global` [verified]. `AlarmManager.Simulate` removes a due timer whose target has no proxy, repeating
+  ones too [verified]. So a Global alarm of a held object (running sprinkler, sprinkler LTR) is lost once due. Not seen in a run.
+- Not settled: whether Global is already the loaded world lot's manager when `CslHold` runs. EA sets it in the `ObjectGroupsPostLoad` event; native decides
+  the order with `EndLoadObjects`. If it is not yet, today's code parks that manager as an ordinary lot and gives it back at `CslFinish`. Write the fix so both orders work.
+- Fix to build: park Global too, with the held target kept in `CslAl` and `Deferred=false`. Give it back in `CslAlarmBack` as soon as its target has a proxy
+  (`CslBound(target) == kYes`), always with model=false (the catch-up reads the lot manager only), else at `CslFinish`. Resolve the manager as
+  `AlarmManager.Global` at that moment. Save snapshot and re-park use the same list. `tools/selftest/csldeferredcatchup/run.ts` line 30 asserts the skip: turn it around.
+- Same gap: a callback on a component or helper of a held object (`AcAnchor`) is not parked; EA then calls it on an object that is not there [inferred].
+
+### C. Long-sleeping callback: no bound today
+`AcRunning` answers "(retry)", `SaveAllCore.After` counts from the start of each ask, so the lot is asked every 30 s without end [verified].
+Fix to build: remember per lot when `AcRunning` first refused (clear it in `AcWorldReset` and when it finds nothing). After 120 s real time leave "(retry)" out of the
+answer: the trigger then waits its normal 600 s (`RecloudTriggerCore.kCooldownS`). The callback is never cut. Add the owner's type name to the line.
+
+### D. Not started
+NEVER_LOG lines and cases; `npc_records`, `npc-ledger.ts`, agent package; mutants of the managed files; Steam compile; selftests; fix ledger; docs/51; PLAN;
+objtime doc (§4.4 with the table above, lines 23, 80, 94, 125, static review, pre-mortem); builds.json with --no-repin; `kCloudedDesimReturn` default.
+Mutants of `tools/harness/queue.ts` are NOT run (a game run is live): run them after it. Full selftest and gate wait for the two merge agents.
+No process of this agent is still running.
+
 ## State after the second agent (2026-12-13, stopped at the context cap): code built, NOT finished
 Done: To do 1 and 2 and the log lines of 3. Steam compile green, `cloudedalarmcarry` selftest green. No game run, no mutants, no full selftest.
 - Carry: `CloudedAlarmCarryCore.Capture` / `CaptureAll` take yielding alarms; `Replays` keeps their own due time; the yielding bit goes back with the timer.
