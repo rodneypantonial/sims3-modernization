@@ -1,7 +1,9 @@
 # Handoff: born-gaps-1213 (gaps of the review of 21e31b3ac)
 
-State 2026-12-13: code and test cases for gaps 1 to 5 are written. **Nothing is compiled, no self-test and no mutant was run**: other
-heavy jobs held the machine and the context cap was reached. Parts 6 and 8 are not started.
+State 2026-12-14: gaps 1 to 5 compile for Steam 1.67 and EA 1.69 (managed and native). Steam `selftest.exe --clouded`, `cslreader`,
+`bornensure`, `saveguard` and `householdexempt` pass; no mutant survives (`CloudedSaveGuard.cs` 140, `clouded.cpp` 20, `savewrite.cpp` 2).
+The EA native build has no self-test run (`noselftest`). Steps 1 to 3 below are done except `rhcloud` (its old pin is corrected in
+`merge/fold-next-1213`). No game run yet. Parts 6 and 8 are not started.
 
 | Gap | Written |
 |---|---|
