@@ -80,7 +80,7 @@ const mutants: Mutant[] = [
   ['left timer not noted', 'if (owner != null) kept.Add(new KeyValuePair<ulong, object>(owner.ObjectId.Value, t)); ', ''],
   ['left timers not stored', 'if (kept.Count > 0) sAcLeft[id] = kept;', ''],
   ['left timers outlive the world', 'sAcLeft.Clear(); ', ''],
-  ['reown: removed timer taken', 'old == null || ts == null) continue;', 'old == null) continue;'],
+  ['reown: removed timer taken', 'old == null || ts == null || !ts.Contains(t)) continue;', 'old == null) continue;'],
   ['reown: old index entry stays', 'if (oh != null) { oh.Remove(h); if (oh.Count == 0) idx.Remove(old); }', ''],
   ['reown: empty old index entry stays', ' if (oh.Count == 0) idx.Remove(old); }', ' }'],
   ['reown: new index entry missing', 'nh.Add(h);\n', ''],

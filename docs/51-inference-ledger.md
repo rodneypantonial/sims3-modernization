@@ -10448,3 +10448,12 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 - [verified, disassembly, both editions] `World.GetLotWorth` adds up only the lot's own object list (Steam `0xACBD10`, EA 1.69 `0xACB4B0`; list readers Steam `0xC6E2F0` / `0xC6E300`, EA `0xC6D660` / `0xC6D670`, byte-equal).
 - [inferred] The object of the bp run was a spawned wild bird worth 527 (Yellow-naped Amazon). Confirmed by `raw=100 spawn=1` on that run's `cloudedborn: parts` line; `raw=99 spawn=0` would mean a marked object moved out of the list. The log had not arrived when this was written.
 - [inferred, open] Kept spawns and random objects are never outside the lot's list when `CbState` counts them. Detection: `cut-outside=` on the `parts` line.
+
+### Alarm carry findings (2026-12-13, docs/clouded-mutations-objtime.md §4.5)
+- [verified, decompiled EA 1.69] `AlarmManager` drops a due timer only when its callback target is a script object without a proxy; the timer's owner is not looked at. A Global timer of a dropped object with a callback on a live object still fires.
+- [verified, decompiled EA 1.69] `GameObject.Dispose` of a non-Sim object on a lot clears its lot's manager by owner only; `AlarmManager.Global.OnDispose` runs for Sims and for objects off a lot. `OnDispose` and `MoveAlarms` find timers through the owner index.
+- [verified, .NET] `Type.GetFields` with instance, public and non-public flags does not return a base class's private fields.
+- [verified, decompiled EA 1.69] `AlarmManager.Global` is null only before a world's manager exists and after its shutdown. [inferred] No re-cloud page-in runs in that window; the guard is for safety.
+- [verified, text scan of the decompiled EA 1.69 sources: 282 `AlarmManager.Global.Add*` sites] 5 sit in a startup-like method (OnStartup, OnLoad, PostLoad, OnCreation): CelebrityManager (2), PostBoxJobBoard, SeasonsManager, FilmCareerSituation. All are NeverPersisted (never captured or left) and none has a callback on an outside object. [inferred, open] No startup arms a persisted Global alarm through a helper method (indirect sites were not walked), and Steam 1.67 has the same sites.
+- [inferred] No EA helper class with an object in a base class's private field was looked for; the field walk is right either way.
+- [inferred, not run] All four fixes are proven on the model world only (`tools/selftest/alarmcarryshell`), not in game.
