@@ -1,7 +1,7 @@
 {
   "note": "release-onswitch-v035-rc1-ea (2026-12-13): second v0.3.5 queue on the EA laptop, correctness only, 76 min estimated, run after release-verify-v035-rc1-ea passes: one forced repro per remaining switch that ships on and whose repro judges itself. Not covered, because the repro has no pass rule or needs another save: reachmore, reachprop, reachplay, reachmemodish, basementgreet, npcloopexit, houseboathelmend (contributor runs and offline tests only). Not started.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/earc-v035-1212/ts3agent.package",
+  "agentPackage": "game-copy/earc-v035-1213/ts3agent.package",
   "gateBranch": "release/v035",
   "rewind": "off",
   "regexCases": {
@@ -61,10 +61,10 @@
     {
       "id": "bp-v035-vhomefadewalk-force",
       "note": "[est 13 min] vhomefadewalk with the new in-world guard (PR #1047): a visitor walks before the fade. Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1212/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1212/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1212/ts3fixes.package",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1212 (release/v035 58bc7107b, clouding off): ts3native-ea169.asi.earc-v035-1212 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1212 (226006d89e28), ts3fixes.package.earc-v035-1212 (d69a5f007ebe), ts3agent.package.earc-v035-1212 (efe94eb98afa)",
+      "asi": "game-copy/earc-v035-1213/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
       "save": "Baseline-BP",
       "gameArgs": [
         "-disablestoryprogression"
@@ -97,10 +97,10 @@
     {
       "id": "bp-v035-inload-checks-2",
       "note": "[est 19 min] Door greeting of NPC visitors, and buffs held by an inventory item that is gone. Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1212/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1212/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1212/ts3fixes.package",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1212 (release/v035 58bc7107b, clouding off): ts3native-ea169.asi.earc-v035-1212 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1212 (226006d89e28), ts3fixes.package.earc-v035-1212 (d69a5f007ebe), ts3agent.package.earc-v035-1212 (efe94eb98afa)",
+      "asi": "game-copy/earc-v035-1213/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
       "save": "Baseline-BP",
       "gameArgs": [
         "-disablestoryprogression"
@@ -139,10 +139,10 @@
     {
       "id": "sv-v035-tendclip-check",
       "note": "[est 11 min] tendclip: a boxed-in plant is tended through the object in front of it. Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1212/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1212/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1212/ts3fixes.package",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1212 (release/v035 58bc7107b, clouding off): ts3native-ea169.asi.earc-v035-1212 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1212 (226006d89e28), ts3fixes.package.earc-v035-1212 (d69a5f007ebe), ts3agent.package.earc-v035-1212 (efe94eb98afa)",
+      "asi": "game-copy/earc-v035-1213/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
       "save": "Baseline-SV",
       "gameArgs": [
         "-disablestoryprogression"
@@ -174,10 +174,10 @@
     {
       "id": "sv-v035-fridgeskip-check",
       "note": "[est 10 min] fridgeskip: leftovers go to the next fridge when the first cannot be reached. Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1212/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1212/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1212/ts3fixes.package",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1212 (release/v035 58bc7107b, clouding off): ts3native-ea169.asi.earc-v035-1212 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1212 (226006d89e28), ts3fixes.package.earc-v035-1212 (d69a5f007ebe), ts3agent.package.earc-v035-1212 (efe94eb98afa)",
+      "asi": "game-copy/earc-v035-1213/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
       "save": "Baseline-SV",
       "gameArgs": [
         "-disablestoryprogression"
@@ -209,10 +209,10 @@
     {
       "id": "sv-v035-bunkmakebed-force",
       "note": "[est 11 min] bunkmakebed: Make Bed on the upper bunk. Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1212/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1212/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1212/ts3fixes.package",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1212 (release/v035 58bc7107b, clouding off): ts3native-ea169.asi.earc-v035-1212 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1212 (226006d89e28), ts3fixes.package.earc-v035-1212 (d69a5f007ebe), ts3agent.package.earc-v035-1212 (efe94eb98afa)",
+      "asi": "game-copy/earc-v035-1213/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
       "save": "Baseline-SV",
       "gameArgs": [
         "-disablestoryprogression"
@@ -244,10 +244,10 @@
     {
       "id": "sv-v035-socialjigclip-force",
       "note": "[est 12 min] socialjigclip: an NPC route closed only by another pair's social jig. Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1212/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1212/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1212/ts3fixes.package",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1212 (release/v035 58bc7107b, clouding off): ts3native-ea169.asi.earc-v035-1212 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1212 (226006d89e28), ts3fixes.package.earc-v035-1212 (d69a5f007ebe), ts3agent.package.earc-v035-1212 (efe94eb98afa)",
+      "asi": "game-copy/earc-v035-1213/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
       "save": "Baseline-SV",
       "gameArgs": [
         "-disablestoryprogression"
