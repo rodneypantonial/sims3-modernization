@@ -149,3 +149,10 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["household skipped without the hh switch","if (player && !hhOn) return kExempt;",""]
+// mutant: ["off still acts","if (!on) return kWould;",""]
+// mutant: ["memo outlives its run","if (r.Run != run) { mRecs.Remove(sim); return false; }",""]
+// mutant: ["reached plant still skipped","if (r.N == 0) mRecs.Remove(sim);","if (r.N == 0) { r.N = 1; }"]
+// mutant: ["clip walk ignores a Sim","return !isSim && !isTarget && !isPortal","return !isTarget && !isPortal"]
+// mutant: ["real lock clipped","return doorLockedForSim || privacyLocking > 0 ? kLocked : kLaneEnd;","return privacyLocking > 0 ? kLocked : kLaneEnd;"]
+// mutant: ["clip walk ends on a Sim","dy <= kEndMaxDy && !simThere && !crib;","dy <= kEndMaxDy && !crib;"]

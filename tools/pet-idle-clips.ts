@@ -133,3 +133,8 @@ if (import.meta.main) {
   }
   console.log(`${missing} of ${picks.length} picks have no clip the resolver finds`);
 }
+// mutant: ["elder has no mask","age === 'Elder' ? 'Adult' : age","age"]
+// mutant: ["species name not mapped","name.replace(/^(ac|cc|ad|cd|al|ah|ch)_/i, 'a_')","name"]
+// mutant: ["two products read as one","(pv & (pv - 1)) !== 0 ||",""]
+// mutant: ["default lines counted as picks","if (!r) continue;","if (!r) { if (/petidle default/.test(line)) m.set(line, { species: '', age: '', idle: '', pv: 0, bad: false, n: 1 }); continue; }"]
+// mutant: ["no adult fallback","[mask(p.species, p.age), mask(p.species, 'Adult')]","[mask(p.species, p.age)]"]

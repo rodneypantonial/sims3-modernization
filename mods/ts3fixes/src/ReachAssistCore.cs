@@ -343,3 +343,11 @@ namespace Ts3Fixes
         public static int Scope(bool human, bool player, bool on, bool hhOn) { return HhSharedCore.Scope(true, human, player, on, on && hhOn); }
     }
 }
+// mutant: ["clip walk onto a Sim","clipLen <= kClipMax && !simAtClipEnd) return kClip;","clipLen <= kClipMax) return kClip;"]
+// mutant: ["clip walk without a bound","clipOk && clipLen <= kClipMax && !simAtClipEnd","clipOk && !simAtClipEnd"]
+// mutant: ["snap into a locked room","&& !wallBetween && !lockedRoom && !simThere;","&& !wallBetween && !simThere;"]
+// mutant: ["snap past the cap","policyMax > kSnapCap ? kSnapCap : policyMax;","policyMax;"]
+// mutant: ["player lock opened at a door","if (doorLocked) return kDoorLocked;",""]
+// mutant: ["place in a room locked for the Sim","&& !wallBetween && !(otherRoom && goalRoomLocked);","&& !wallBetween;"]
+// mutant: ["hh switch alone acts","HhSharedCore.Scope(true, human, player, on, on && hhOn);","HhSharedCore.Scope(true, human, player, on, hhOn);"]
+// mutant: ["Sim in the way counts as blocked","if (blockerIsSim) return false;",""]

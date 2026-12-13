@@ -33,3 +33,8 @@ namespace Ts3Fixes
         public static bool Lifted(float simY, float slotY) { float d = simY - slotY; return d > kLift || d < -kLift; }
     }
 }
+// mutant: ["plain bed walks elsewhere","if (freeUnmade <= 0 || elsewhere <= 0) return kNone;","if (freeUnmade <= 0) return kNone;"]
+// mutant: ["mixed parts walk to one target","if (elsewhere != freeUnmade || !sameTarget || !targetLive) return kMixed;","if (!sameTarget || !targetLive) return kMixed;"]
+// mutant: ["dead target walked to","|| !targetLive) return kMixed;",") return kMixed;"]
+// mutant: ["hook needs the base switch","return on || hhOn;","return on;"]
+// mutant: ["part in use taken","return partFound && !inUse;","return partFound;"]

@@ -36,3 +36,8 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["greeted Sim banned","return (residential && !owned && !greeted) || closedVenue || tombs;","return (residential && !owned) || closedVenue || tombs;"]
+// mutant: ["closed venue open","|| closedVenue || tombs;","|| tombs;"]
+// mutant: ["refilled door list overwritten","if (live == null || copy == null || live.Count != 0) return false;","if (live == null || copy == null) return false;"]
+// mutant: ["snapshot is the live list","new List<T>(live) : null;","live : null;"]
+// mutant: ["replan from a point named Plan","kind == 3 ? \"ReplanFromPoint\" : \"Plan\"","kind == 4 ? \"ReplanFromPoint\" : \"Plan\""]

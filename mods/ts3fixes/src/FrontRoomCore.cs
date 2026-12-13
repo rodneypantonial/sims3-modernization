@@ -70,3 +70,8 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["room still pushed twice","if (once) seen[n] = true;",""]
+// mutant: ["outside counted as a room","if (n == kOutside || n == 0 || seen.ContainsKey(n)) continue;","if (n == 0 || seen.ContainsKey(n)) continue;"]
+// mutant: ["small front room accepted","if (total < minTotal || connected < minConnected) return float.MaxValue;",""]
+// mutant: ["household lot without the hh switch","if (householdLot && !hhOn) return kExempt;",""]
+// mutant: ["off still acts","if (!on) return kWould;",""]

@@ -60,3 +60,8 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["foreign buff released","if (live && !liveOurs) return kNone;",""]
+// mutant: ["item present ignored","if (present || near) return kKeep;","if (near) return kKeep;"]
+// mutant: ["another source ignored","if (idPresent || unaccounted) return kKeep;","if (idPresent) return kKeep;"]
+// mutant: ["household without the hh switch","if (player) return hhOn ? kScopeGo : kScopeNone;","if (player) return kScopeGo;"]
+// mutant: ["hh switch alone acts","if (!on) return kScopeNone;","if (!on && !hhOn) return kScopeNone;"]

@@ -4,6 +4,10 @@
 //   --tag: a `<!-- build name -->` comment in the tuning XML, so the package's tuningDigest names this build; the game ignores it)
 // Also builds the TEST-ONLY mod mods/portalplan-test (MonoPatcher [TypePatch] on Lot.OnPortalPathPlan, docs/94 §20 job 17)
 // into build/ts3-portalplan-test.package when MonoPatcher's package is in the installer cache; skipped otherwise.
+// check for the mutants: --check "node tools/selftest/tendskip/run.ts && node tools/selftest/bunkmakebed/run.ts" (a marker quotes \" so it is no XML line)
+// mutant: ["tendskip off in the package","<kTendSkip value=\"True\" />","<kTendSkip value=\"False\" />"]
+// mutant: ["tendskip on for the household","<kTendSkipHh value=\"False\" />","<kTendSkipHh value=\"True\" />"]
+// mutant: ["bunk bed fix off for the household","<kBunkMakeBedHousehold value=\"True\" />","<kBunkMakeBedHousehold value=\"False\" />"]
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

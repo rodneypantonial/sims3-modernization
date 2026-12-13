@@ -398,3 +398,10 @@ function selfCheck(): void {
 if (process.argv.includes('--self-check')) selfCheck();
 else if (process.argv.includes('--recompute')) process.exit(await recompute(process.argv.includes('--check'), process.argv.includes('--prune')));
 else process.exit(runGate());
+// mutant: ["Apply called twice passes",".filter(([, c]) => c > 1).map(([k, c]) => `${k} is called",".filter(([, c]) => c > 2).map(([k, c]) => `${k} is called"]
+// mutant: ["same swap twice passes",".filter(([, f]) => f.length > 1).map(([k, f]) => `${k} is patched",".filter(([, f]) => f.length > 2).map(([k, f]) => `${k} is patched"]
+// mutant: ["second call without a guard passes","f.length > 1 && body.has(k) &&","f.length > 2 && body.has(k) &&"]
+// mutant: ["swap without a stub passes","if (!p.stub && !kNoStub.has(p.hook)) bad.push(","if (false) bad.push("]
+// mutant: ["stale row passes","for (const r of rows) if (!now.has(key(r))) bad.push(","for (const r of rows) if (false) bad.push("]
+// mutant: ["hand proof overwritten","const fresh = opt.graph && machineProof(r.proof);","const fresh = opt.graph;"]
+// mutant: ["comment delegate reported","|| l.slice(0, at).includes('//')) return;",") return;"]

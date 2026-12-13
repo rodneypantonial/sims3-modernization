@@ -79,3 +79,8 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["placement test without a Sim retried","return !eaResult && hasSim && doorsNear > 0;","return !eaResult && doorsNear > 0;"]
+// mutant: ["household without the hh switch","if (player) return hhOn ? kGo : kExempt;","if (player) return kGo;"]
+// mutant: ["pet seated","if (!human) return kExempt;",""]
+// mutant: ["seen household Sim snapped","return on && !sourceSeen && !destSeen;","return on && !sourceSeen;"]
+// mutant: ["door on another level","return flat <= reach && System.Math.Abs(dy) <= 1f;","return flat <= reach;"]

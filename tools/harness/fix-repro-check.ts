@@ -486,3 +486,9 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
   }
   repoCheck();
 }
+// mutant: ["uncovered switch passes","if (!cov.has(n) && !exempt[n]) errs.push","if (false) errs.push"]
+// mutant: ["covered and exempt passes","if (cov.has(n) && exempt[n]) errs.push","if (false) errs.push"]
+// mutant: ["stale exemption passes","if (!switches.includes(n)) errs.push","if (false) errs.push"]
+// mutant: ["off value covers a switch",".filter(([, v]) => onValue(v))",""]
+// mutant: ["unqueued placeholder fails","if (queued.has(r.id) && placeholders(r).length)","if (placeholders(r).length)"]
+// mutant: ["fixesOn without a repro covers","if (rs.length) for","for"]
