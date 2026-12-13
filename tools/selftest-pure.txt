@@ -595,6 +595,7 @@ tools/selftest/cloudedmodplaced/run.ts PURE
 tools/selftest/cloudednativeguard/run.ts PURE
 tools/selftest/cloudedpreload/run.ts PURE
 tools/selftest/cloudeddeeds/run.ts PURE
+tools/selftest/cloudedini/run.ts PURE
 tools/selftest/cloudeds2/run.ts PURE
 tools/selftest/cloudedsaveloadgroups/run.ts PURE
 tools/selftest/cloudedsliced/run.ts PURE
