@@ -2450,8 +2450,10 @@ namespace Ts3Fixes
         // save barrier (docs/412 §3.2.2b, CloudedSaveBarrier.cs), each settle pass: every re-clouded lot whose row is a page is paged
         // in (native PageIn, then script init, reattach and the census check); unchanged lots stay clouded and get their keep row
         // (census, page-out pose) from the current pass. RcSaveBegin clears the rows once per save. Returns the lots paged in.
+        static int sRcSaveWaited;   // §228: frames this save already waited for script start-up
         static void RcSaveBegin()
         {
+            sRcSaveWaited = 0;
             if (sRcLots.Count == 0 || !RcNative()) return;
             try { sRcSavedGuid = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { sRcSavedGuid = 0; }
             sRcSaved.Clear(); sRcSavedPose.Clear();
@@ -2460,55 +2462,87 @@ namespace Ts3Fixes
         {
             if (sRcLots.Count == 0 || !RcNative()) return 0;
             int n = sRcLots.Count;
-            foreach (ulong id in new List<ulong>(sRcLots.Keys)) RcSavePageInLot(id);
+            RcSavePageInAll(new List<ulong>(sRcLots.Keys));
             return n - sRcLots.Count;
         }
 
-        // one lot of RecloudSavePageIn; a check that finished during an earlier lot's yield may have removed this lot already
-        // (paged in, R5): skip it; a throw is logged and the next lot still pages in
-        static void RcSavePageInLot(ulong id)
+        // one lot (the save guard's retry, bounded by its own clock): its own wait
+        static void RcSavePageInLot(ulong id) { sRcSaveWaited = 0; RcSavePageInAll(new List<ulong> { id }); }
+
+        class RcSaveIn { public ulong Id; public RcLot R; public CbCheck K; public Lot Lot; public bool Ends; public long T0; }
+
+        // §228: every lot is paged in first, then all wait for their script start-up in the same frames, then each is finished. A throw
+        // is logged and the next lot goes on
+        static void RcSavePageInAll(List<ulong> ids)
         {
-            RcLot r;
-            if (!sRcLots.TryGetValue(id, out r)) { DiagLine("recloud save skip lot=0x" + id.ToString("X16") + " (paged in meanwhile)"); return; }
-            try { RcSavePageInOne(id, r); }
-            catch (Exception x) { DiagLine("recloud save page-in lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
+            List<RcSaveIn> ins = new List<RcSaveIn>();
+            foreach (ulong id in ids)
+            {
+                RcLot r;
+                if (!sRcLots.TryGetValue(id, out r)) { DiagLine("recloud save skip lot=0x" + id.ToString("X16") + " (paged in meanwhile)"); continue; }
+                try { RcSaveIn s = RcSaveLoad(id, r); if (s != null) ins.Add(s); }
+                catch (Exception x) { RcSaveThrew(id, x); }
+            }
+            try { RcSaveWait(ins); } catch (Exception x) { DiagLine("recloud save wait threw " + x.GetType().Name + ": " + x.Message); }
+            foreach (RcSaveIn s in ins)
+                try { RcSaveFinish(s); } catch (Exception x) { RcSaveThrew(s.Id, x); }
+        }
+        static void RcSaveThrew(ulong id, Exception x) { DiagLine("recloud save page-in lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
+
+        // null = the lot stays out (its keep row is written)
+        static RcSaveIn RcSaveLoad(ulong id, RcLot r)
+        {
+            int st = CloudedIc.PagedState(Lo(id), Hi(id));
+            // §228: the lot is in, its check waits and its replay ran (CbSaveFlush forces it, so the next settle pass comes here): a travel
+            // save never waits for checks, so its kept items, graves and carried alarms would miss the file. Finished below
+            bool ends = sCbChecks.Exists(x => x.Id == id && x.Replayed);
+            if (!ends && !RecloudCore.SavePageIn(st) && !FpoKillPending(id)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RecloudCore.KeepPose(r.Pose, RcPose(id)); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return null; }
+            RcSaveIn s = new RcSaveIn(); s.Id = id; s.R = r; s.Ends = ends; s.T0 = CbNowUs();
+            CbPageIn(id, "save");
+            foreach (CbCheck x in sCbChecks) if (x.Id == id) s.K = x;
+            s.Lot = LotManager.GetLot(id);
+            return s;
         }
 
-        static void RcSavePageInOne(ulong id, RcLot r)
+        // the check needs the objects' script init (the host's next simulate pass): yield when the save runs in a task. At most
+        // kCheckMaxPasses frames for all lots of a save together; past that a lot still gets the two passes every check has
+        static void RcSaveWait(List<RcSaveIn> ins)
         {
+            int cap = Math.Max(CloudedCore.kCheckMaxPasses - sRcSaveWaited, 2), frames = 0, lots = 0, wait = 0, unready = 0;
+            long t0 = CbNowUs();
+            for (; ; frames++)
             {
-                int st = CloudedIc.PagedState(Lo(id), Hi(id));
-                // §228: the lot is in, its check waits and its replay ran (CbSaveFlush forces it, so the next settle pass comes here): a travel
-                // save never waits for checks, so its kept items, graves and carried alarms would miss the file. Finished below
-                bool ends = sCbChecks.Exists(x => x.Id == id && x.Replayed);
-                if (!ends && !RecloudCore.SavePageIn(st) && !FpoKillPending(id)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RecloudCore.KeepPose(r.Pose, RcPose(id)); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
-                long t0 = CbNowUs();
-                CbPageIn(id, "save");
-                // the check needs the objects' script init (the host's next simulate pass): yield when the save runs in a task
-                CbCheck k = null;
-                foreach (CbCheck x in sCbChecks) if (x.Id == id) k = x;
-                Lot lot = LotManager.GetLot(id);
-                for (int pass = 0; k != null && pass < CloudedCore.kCheckMaxPasses; pass++)
+                lots = wait = unready = 0;
+                foreach (RcSaveIn s in ins)
                 {
-                    k.Passes++;
-                    int nat = CloudedIc.LotCount(Lo(id), Hi(id)), vis = 0;
-                    if (lot != null) try { vis = lot.GetObjects<GameObject>().Length; } catch (Exception) { }
-                    if (lot == null || CloudedCore.CheckReady(k.Passes, vis, nat) && CbStillOnLot(lot, k.Dropped) == 0) break;
-                    try { Simulator.Sleep(0); } catch (Exception) { break; } // not in a task: check what is there
+                    if (s.K == null || s.Lot == null || !sCbChecks.Contains(s.K)) continue;   // refused, lot gone, or the task finished it in a yield
+                    lots++; s.K.Passes++;
+                    int nat, vis = CbStarted(s.Lot, s.Id, out nat);
+                    if (!CloudedCore.CheckReady(s.K.Passes, vis, nat) || CbStillOnLot(s.Lot, s.K.Dropped) > 0) wait++;
+                    if (vis < nat) unready++;   // log: finished with objects that have not started (the cap)
                 }
-                if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
-                int n = CloudedIc.LotCount(Lo(id), Hi(id));
-                sRcSaved[id] = RcCensus(id, null);
-                if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page
-                {
-                    List<ulong> listed = new List<ulong>();
-                    if (lot != null) foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) listed.Add(g.ObjectId.Value);
-                    sRcSaved[id] = RecloudCore.PagedSaveCensus(r.Census, sRcSaved[id], listed);
-                    DiagLine("recloud save paged lot=0x" + id.ToString("X16") + " page=" + r.Census.Count + " beside=" + n + " saved=" + sRcSaved[id].Count);
-                }
-                sRcSavedPose[id] = RcPose(id);
-                DiagLine("recloud save page-in lot=0x" + id.ToString("X16") + " objects=" + n + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + (k == null ? " rc-fail" : ""));
+                if (wait == 0 || frames >= cap) break;
+                try { Simulator.Sleep(0); } catch (Exception) { break; } // not in a task: check what is there
             }
+            sRcSaveWaited += frames;
+            if (lots > 0 || frames > 0) DiagLine("recloud save wait lots=" + lots + " frames=" + frames + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + " unready=" + unready + " save-frames=" + sRcSaveWaited);
+        }
+
+        static void RcSaveFinish(RcSaveIn s)
+        {
+            ulong id = s.Id; CbCheck k = s.K; Lot lot = s.Lot; RcLot r = s.R;
+            if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
+            int n = CloudedIc.LotCount(Lo(id), Hi(id));
+            sRcSaved[id] = RcCensus(id, null);
+            if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page
+            {
+                List<ulong> listed = new List<ulong>();
+                if (lot != null) foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) listed.Add(g.ObjectId.Value);
+                sRcSaved[id] = RecloudCore.PagedSaveCensus(r.Census, sRcSaved[id], listed);
+                DiagLine("recloud save paged lot=0x" + id.ToString("X16") + " page=" + r.Census.Count + " beside=" + n + " saved=" + sRcSaved[id].Count);
+            }
+            sRcSavedPose[id] = RcPose(id);
+            DiagLine("recloud save page-in lot=0x" + id.ToString("X16") + " objects=" + n + " ms=" + ((CbNowUs() - s.T0) / 1000.0).ToString("F1") + (k == null ? " rc-fail" : ""));
         }
 
         // ---- harness (CloudedBornCheck, own case block) ----

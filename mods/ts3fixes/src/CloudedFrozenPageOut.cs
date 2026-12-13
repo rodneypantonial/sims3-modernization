@@ -240,7 +240,7 @@ namespace Ts3Fixes
 
         // ---- sec. 10.3 O3-b: the game destroyed a census object during the drop (not a cascade). The page-in brings it back (census, page or
         // born row), so it is destroyed again right after the page-in checks: the game's own destroy, kept. Memory only (no mod data in saves):
-        // a save before the page-in pages the lot in first (RcSavePageInOne), so the kill runs before EA writes. Never a Sim. ----
+        // a save before the page-in pages the lot in first (RcSaveLoad), so the kill runs before EA writes. Never a Sim. ----
         static readonly Dictionary<ulong, List<ulong>> sFpoKill = new Dictionary<ulong, List<ulong>>();
         static bool FpoKillPending(ulong lot) { return sFpoKill.ContainsKey(lot); }
 

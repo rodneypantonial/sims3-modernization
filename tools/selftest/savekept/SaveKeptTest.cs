@@ -1,29 +1,36 @@
-// Model world for the save's page-in of re-clouded lots. RecloudSavePageIn, RcSavePageInLot and RcSavePageInOne are the real source
-// (run.ts cuts them out of CloudedRecloud.cs); CbPageIn, CbFinish and the settle pass around them are modelled. docs/370 sec. 228.
+// Model world for the save's page-in of re-clouded lots. RcSaveBegin .. RcSaveFinish (CloudedRecloud.cs) and CbStarted (CloudedBorn.cs)
+// are the real source, cut out by run.ts; CbPageIn, CbFinish and the settle pass around them are modelled. docs/370 sec. 228.
 using System;
 using System.Collections.Generic;
 using Sims3.SimIFace;
 
 namespace Sims3.SimIFace
 {
-    public static class Simulator { public static Action OnFrame; public static bool InTask = true; public static void Sleep(uint n) { if (!InTask) throw new InvalidOperationException(); OnFrame(); } }
+    public static class Simulator
+    {
+        // the script host's answers: a started script, a queued start-up, neither (an effect, an object type without a script)
+        public static object GetProxy(Ts3Fixes.ObjectGuid g) { return Ts3Fixes.Fixes.Kind(g.Value) == 1 ? g : (object)null; }
+        public static object GetProxyPreInit(Ts3Fixes.ObjectGuid g) { return Ts3Fixes.Fixes.Kind(g.Value) == 2 ? g : (object)null; }
+        public static Action OnFrame; public static bool InTask = true; public static void Sleep(uint n) { if (!InTask) throw new InvalidOperationException(); OnFrame(); }
+    }
 }
 
 namespace Ts3Fixes
 {
     public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
     public class GameObject { public ObjectGuid ObjectId; }
-    public class Lot { public ulong Id; public T[] GetObjects<T>() { return new T[Math.Max(0, Fixes.W[Id].Visible)]; } }
+    public class Lot { public ulong Id; public T[] GetObjects<T>() { return Fixes.Query(Id) as T[]; } }
+    static class LoadSaveManager { public static ulong GetCurrentGameGuid() { return 1; } }
     static class LotManager { public static Lot GetLot(ulong id) { return Fixes.W[id].Gone ? null : new Lot { Id = id }; } }
     static class CloudedIc
     {
         public static int PagedState(uint lo, uint hi) { return Fixes.W[lo].State; }
-        public static int LotCount(uint lo, uint hi) { return Fixes.W[lo].Native; }
+        public static int LotCount(uint lo, uint hi) { return Fixes.W[lo].Native + Fixes.W[lo].Effects; }
     }
 
     public static partial class Fixes
     {
-        public class M { public int State = -1, Native = 3, Visible = 3, Twins, TwinFrames, InitFrames, Finishes, Loads, ModsTold; public bool Refuses, Kill, Gone, Throws, Linked, ReplayedFirst, TwinAtFinish; }
+        public class M { public int State = -1, Native = 3, Visible = 3, Effects, Sims, SeenAtFinish, Twins, TwinFrames, InitFrames, Finishes, Loads, ModsTold; public bool Refuses, Kill, Gone, Throws, Linked, ReplayedFirst, TwinAtFinish; }
         internal class CbCheck { public ulong Id; public int Passes; public bool Replayed; public List<ObjectGuid> Dropped; }
         internal class RcLot { public List<string> Census = new List<string> { "page" }, Pose; public bool Same; }
 
@@ -36,8 +43,25 @@ namespace Ts3Fixes
         static bool TaskFinishes;   // the task's own CbRunChecks ends the check in a yield (a normal save)
 
         static bool RcNative() { return true; }
+        static ulong sRcSavedGuid;
         static uint Lo(ulong id) { return (uint)id; }
         static uint Hi(ulong id) { return 0; }
+        // a lot's list: scripts 1.., effects 50..; a Sim on the lot (70..) answers the lot query and is not in the list
+        public static int Kind(ulong o) { M m = W[o / 100]; ulong i = o % 100; return i > 49 && i < 70 ? 0 : i >= 70 || i <= (ulong)m.Visible ? 1 : 2; }
+        static ulong[] CbLotIds(ulong id, out int n)
+        {
+            List<ulong> l = new List<ulong>(); M m = W[id];
+            for (int i = 1; i <= m.Native; i++) l.Add(id * 100 + (ulong)i);
+            for (int i = 0; i < m.Effects; i++) l.Add(id * 100 + 50 + (ulong)i);
+            n = l.Count; return l.ToArray();
+        }
+        public static GameObject[] Query(ulong id)
+        {
+            List<GameObject> l = new List<GameObject>(); M m = W[id];
+            for (int i = 1; i <= m.Visible; i++) l.Add(new GameObject { ObjectId = new ObjectGuid(id * 100 + (ulong)i) });
+            for (int i = 0; i < m.Sims; i++) l.Add(new GameObject { ObjectId = new ObjectGuid(id * 100 + 70 + (ulong)i) });
+            return l.ToArray();
+        }
         static long CbNowUs() { return 0; }
         static void DiagLine(string s) { Log.Add(s); }
         static bool FpoKillPending(ulong id) { return W[id].Kill; }
@@ -58,7 +82,7 @@ namespace Ts3Fixes
         static void CbFinish(CbCheck k, Lot lot)
         {
             M m = W[k.Id];
-            m.Finishes++; m.ReplayedFirst = k.Replayed; m.TwinAtFinish = m.Twins > 0;
+            m.Finishes++; m.ReplayedFirst = k.Replayed; m.TwinAtFinish = m.Twins > 0; m.SeenAtFinish = m.Visible;
             if (m.Throws) throw new InvalidOperationException();
             sRcLots.Remove(k.Id); m.Linked = true;   // RcFinish: RcReattach, CiLotIn, AcApply
         }
@@ -75,7 +99,8 @@ namespace Ts3Fixes
             int n = 0, work;
             do
             {
-                n++; work = RecloudSavePageIn();
+                if (++n == 1) RcSaveBegin();
+                work = RecloudSavePageIn();
                 foreach (CbCheck k in sCbChecks) if (!k.Replayed) { k.Replayed = true; k.Dropped = new List<ObjectGuid>(); work++; }
             } while (work > 0 && n < 4);
             return n;
@@ -121,6 +146,27 @@ namespace Ts3Fixes
             Ok(a.Finishes == 1, "a check the task ended in a yield is not ended twice");
             Reset(); a = Add(1, true, true); a.Throws = true; b = Add(2, true, true); Settle();
             Ok(Threw == 1 && b.Linked && sCbChecks.Count == 0, "a throw in one lot is named and the next lot is finished");
+
+            // the wait: only for what the script host still starts, all lots in the same frames, one cap for the save
+            Reset(); a = Add(1, true, true); a.Effects = 2; Settle();
+            Ok(a.Finishes == 1 && Frames <= 2, "objects that can never get a script are not waited for (" + Frames + " frames)");
+            Reset(); a = Add(1, true, true); a.Effects = 2; a.Visible = 2; a.InitFrames = 9; Settle();
+            Ok(a.SeenAtFinish == 3 && Frames >= 8 && Frames <= 10, "a queued start-up beside them is waited for");
+            Reset(); a = Add(1, true, true); a.Visible = 2; a.Sims = 2; a.InitFrames = 9; Settle();
+            Ok(a.SeenAtFinish == 3, "a Sim on the lot does not stand in for an object that has not started");
+            Reset(); a = Add(1, true, true); a.Visible = 0; a.InitFrames = 9; b = Add(2, true, true); b.Visible = 0; b.InitFrames = 12; M c = Add(3, true, true); Settle();
+            Ok(a.Linked && b.Linked && c.Linked && a.SeenAtFinish == 3 && b.SeenAtFinish == 3 && Frames >= 11 && Frames <= 13, "three lots wait in the same frames (" + Frames + ")");
+            Reset(); for (ulong i = 1; i < 6; i++) Add(i, true, i % 2 == 0).Visible = 0; Settle();
+            Ok(sCbChecks.Count == 0 && Frames <= CloudedCore.kCheckMaxPasses + 4, "five stuck lots over two passes cost one cap (" + Frames + ")");
+            Ok(Log.Exists(l => l.StartsWith("recloud save wait lots=") && l.Contains(" frames=" + (CloudedCore.kCheckMaxPasses - 1) + " ") && l.Contains(" ms=") && l.Contains(" unready=2 ")), "the wait is in the log with its frames and time");
+            RcSaveBegin(); a = Add(9, true, true); a.Visible = 0; a.InitFrames = 20; RecloudSavePageIn();
+            Ok(a.SeenAtFinish == 3, "the next save has its own cap");
+            Reset(); a = Add(1, false, false); a.State = 16; Settle();
+            Ok(!Log.Exists(l => l.StartsWith("recloud save wait")), "no wait line when nothing waited");
+            Reset(); RcSaveBegin(); a = Add(1, true, true); a.Visible = 0; RecloudSavePageIn(); int f0 = Frames; b = Add(2, false, false); b.State = 0x00800000; b.Visible = 0; b.InitFrames = 2; RecloudSavePageIn();
+            Ok(b.SeenAtFinish == 3 && Frames - f0 <= 2, "a lot loaded after the cap was used still gets its two passes");
+            Reset(); RcSaveBegin(); a = Add(1, true, true); a.Visible = 0; RecloudSavePageIn(); b = Add(2, false, false); b.State = 0x00800000; b.Visible = 0; b.InitFrames = 20; RcSavePageInLot(2);
+            Ok(b.SeenAtFinish == 3, "a late retry of one lot has its own cap");
 
             // lots that are out: as before
             Reset(); a = Add(1, false, false); a.State = 16; Settle();
