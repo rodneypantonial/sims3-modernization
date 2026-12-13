@@ -362,6 +362,11 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["no collision is forbidden too", "'clouded: identity collisions=[1-9]': 0", "'clouded: identity collisions=': 0"]
 // mutant: ["doubled objects not forbidden", "  'save-guard: lot=0x\\\\w+ doubled=[1-9]': 0,", ""]
 // mutant: ["lost beside objects not forbidden", "  'save-guard: lot=0x\\\\w+ .*beside-lost=[1-9]': 0,", ""]
+// mutant: ["a lost slot is allowed","  'clouded: ERROR slot-lost lot=0x\\\\w+ ': 0,",""]
+// mutant: ["a set piece left out of its slot is allowed","  'cloudedborn: movieset-reslot lot=0x\\\\w+ .*ok=False': 0,",""]
+// mutant: ["a set piece put back fails the job",".*ok=False': 0",".*ok=': 0"]
+// mutant: ["slot checks that threw are not reported","return reslot || threw ?","return reslot ?"]
+// mutant: ["the slot report is dropped","if (slots) row.verdict.push(","if (false) row.verdict.push("]
 // mutant: ["a grave without its dead Sim is allowed","'recloud: FAIL refs-lost lot=0x\\\\w+ lost=[1-9]': 0,",""]
 // mutant: ["a control exempts every never-allowed line", "filter(([k]) => !Object.hasOwn(control, k))", "filter(() => !Object.keys(control).length)"]
 // mutant: ["neverLogControl without the required line", "if (!((logRequire ?? {})[k] >= 1))", "if (false)"]
@@ -1604,6 +1609,9 @@ export const NEVER_LOG: Record<string, number> = {
   'save-barrier: native net fired': 0,   // the barrier left a slice or page-out open
   // a re-clouded lot came back with a saved reference null (a grave without its dead Sim), census=equal all the same
   'recloud: FAIL refs-lost lot=0x\\w+ lost=[1-9]': 0,
+  // an object that stood there lost its parent's slot to a page-in (docs/370 §220.5d), and a set piece that could not be put back (§220.5b)
+  'clouded: ERROR slot-lost lot=0x\\w+ ': 0,
+  'cloudedborn: movieset-reslot lot=0x\\w+ .*ok=False': 0,
 };
 // first loads the save guard cannot judge by id: refill rows, and born or deferred rows with only counts, where an extra object may hide a lost one.
 // Healthy lots log them too (script-made objects), so this is a REPORT, never a FAIL. '' = none
@@ -1613,6 +1621,12 @@ export function notJudgedLine(text: string): string {
   const n = (c: string) => rows.filter(r => r[4] === c).length, fewer = rows.filter(r => +r[2] < +r[3]);
   return `first loads not judged by id: ${rows.length} (refill ${n('refill')}, born ${n('born')}, deferred ${n('deferred')}), fewer than stored ${fewer.length}`
     + (fewer.length ? `: ${fewer.slice(0, 5).map(r => `${r[1]} ${r[2]}/${r[3]}`).join(', ')}` : '');
+}
+// set pieces put back into their slot (the twin's parent row should be gone before, docs/370 §220.5c) and slot checks that threw: a REPORT. '' = none
+export function slotReportLine(text: string): string {
+  const n = (re: RegExp) => [...text.matchAll(re)].length;
+  const reslot = n(/cloudedborn: movieset-reslot lot=0x\w+ .*ok=True/g), threw = n(/clouded: slot-check lot=0x\w+ \w+ threw |cloudedborn: movieset lot=0x\w+ \w+=0x\w+ threw /g);
+  return reslot || threw ? `set pieces put back into their slot: ${reslot}, slot checks that threw: ${threw}` : '';
 }
 // '' = a usable neverLogControl
 export function neverLogControlBad(control: unknown, logRequire: Record<string, number> | undefined): string {
@@ -2243,6 +2257,18 @@ if (values['self-check']) {
     assert.ok(rcore.includes('return "recloud: FAIL refs-lost lot=0x" + lot.ToString("X16") + " lost=" + keys.Count + " ["'), 'the refs-lost text NEVER_LOG matches');
     assert.equal(neverLogVerdict('ts3fixes: recloud: FAIL refs-lost lot=0x8C41002E8A3EC4D0 lost=1 [48EE0030CDBF8AE0:Urnstone.DeadSimsDescription]').length, 1);
     assert.deepEqual(neverLogVerdict('ts3fixes: recloud in lot=0xF59000345CBEAE40 census=equal objects=97/97 same=0 kept=16/16 pose=equal nulled=4 changed=0 repaired=0 [ChairSectional.mBuildBuySuite x4]'), []);
+    const slotLost = 'ts3fixes: clouded: ERROR slot-lost lot=0xF590003350CDCE20 object=0xF87500F63F8E2A60 class=Register parent=0xF590003358C12D70 slot=0xA820F8A6 has=0x0000000000000000';
+    const reslot = (ok: string) => `ts3fixes: cloudedborn: movieset-reslot lot=0xF590003350CDCE20 kept=0xF87500F63F8E2A60 set=0xF590003358C12D70 ok=${ok}`;
+    const threw = 'ts3fixes: clouded: slot-check lot=0xF590003350CDCE20 before threw InvalidOperationException: x\nts3fixes: cloudedborn: movieset lot=0xF590003350CDCE20 kept=0xF87500F63F8E2A60 threw InvalidOperationException: x';
+    assert.equal(neverLogVerdict(slotLost).length, 1);
+    assert.equal(neverLogVerdict(reslot('False')).length, 1);
+    assert.deepEqual(neverLogVerdict(`${reslot('True')}\n${threw}\nclouded: twin-links dropped lot=0xF590003350CDCE20 n=3`), []);
+    assert.equal(slotReportLine(`${reslot('True')}\n${threw}\n${reslot('False')}`), 'set pieces put back into their slot: 1, slot checks that threw: 2');
+    assert.equal(slotReportLine(threw), 'set pieces put back into their slot: 0, slot checks that threw: 2');
+    assert.equal(slotReportLine(slotLost), '');
+    const twinSlot = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedTwinSlot.cs'), 'utf8'), bornSrc = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedBorn.cs'), 'utf8');
+    for (const [src, text] of [[twinSlot, '"clouded: ERROR slot-lost lot=0x" + '], [twinSlot, '"clouded: slot-check lot=0x" + '], [bornSrc, '"cloudedborn: movieset-reslot lot=0x" + '], [bornSrc, '" ok=" + ok);'], [bornSrc, '"cloudedborn: movieset lot=0x" + ']]) assert.ok(src.includes(text), `no longer logged: ${text}`);
+    assert.match(readFileSync(import.meta.filename, 'utf8'), /\n  const slots = slotReportLine\(ruleLog\);\r?\n  if \(slots\) row\.verdict\.push\(/);
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);
@@ -5056,6 +5082,8 @@ for (const [n, j] of jobs.entries()) {
   for (const f of neverLogVerdict(ruleLog, j.neverLogControl)) { row.verdict.push(f); row.pass = false; }
   const unjudged = notJudgedLine(ruleLog);
   if (unjudged) row.verdict.push(`REPORT: ${unjudged}`);
+  const slots = slotReportLine(ruleLog);
+  if (slots) row.verdict.push(`REPORT: ${slots}`);
   if (j.lotTypePair) {  // docs/370 sec. 200: a re-cloud census=differs passes only when the missing ids equal the logged forbidden-left ids
     const bad = lotTypePairFails(ruleLog, j.lotTypePair.eaMissing ?? []);
     row.verdict.push(bad.length ? `FAIL: lot-type pairing: ${bad.join('; ')}` : 'PASS: lot-type pairing exact');

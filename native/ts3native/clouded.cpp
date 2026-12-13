@@ -1239,6 +1239,7 @@ static int ClRemapCount();  // pairs so far, after the id reserve
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair);
 static int g_clBesideN;    // this page-in's records whose object was on the lot already (skipped)
 static bool g_clBesideOn;  // the create site is ours and the edition is verified (ClBesideArm), so such a record can be skipped
+static void ClTwinLinkDrop(ClU64 fresh);
 static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) {
     typedef DWORD(__fastcall * Fn)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
     const Fn ea = (Fn)(uintptr_t)CL_CREATE_FN;
@@ -1263,6 +1264,7 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     if (g_clGate == 1 && !act && obj) ClKeptAdd(g_clGateLot, id);  // §56.5: the born keep load's kept object, by its record id
     if (act && obj) {
         ClFlagObj(obj);
+        if (act == 2) ClTwinLinkDrop(CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32);
         InterlockedIncrement(act == 1 ? &g_clKeepFlagged : &g_clKeepTwins);
         if (act == 2 && g_clGate == 2 && g_clVerbose) ClTwinAdd(g_clGateLot, id, ((ClU64)CL_RD(obj + 0xC) << 32) | CL_RD(obj + 8), CL_RD(obj));  // §219.8
     }
@@ -1684,6 +1686,26 @@ static struct {
     __declspec(align(16)) u8 rd[0x200];
     __declspec(align(16)) u8 table[0x100];  // EA sizes: 0x18, 0x40, 0x2C (reader), 0x84
 } g_clIo;
+// docs/370 §220.5c: a twin goes in EA's tail, so its parent row must not be resolved. EA's resolver 0x95ABA0 writes the child into the
+// parent's slot with no occupied test: the twin would take the slot of the object that stands there, and its destroy (0x959FC0) leaves
+// the slot empty. The row is the last one of the transform context (one transform per record); without it the twin has no parent, as a
+// record whose parent is gone. [Clouded] TwinLinkDrop, default 1 (twins exist only on a page-in of a born lot). No live object is touched.
+static const DWORD CL_XCTX_VT = TS3A(0x0104486C);  // transform context vtable: +8 begin 0x957AD0, +0xC end 0x95AD70 (calls the resolver)
+static bool g_clTwinLinkOn;
+static int g_clTwinLinks;  // this page-in's rows dropped (ClLayerPre starts it over)
+static void ClTwinLinkDrop(ClU64 fresh) {
+    if (!g_clTwinLinkOn) return;
+    const DWORD n = *(const DWORD*)(g_clIo.set + 4), arr = *(const DWORD*)(g_clIo.set + 8);
+    if (!arr || n > 64 || !Readable((const void*)(uintptr_t)arr, n * 4)) return;
+    for (DWORD i = 0; i < n; i++) {
+        const DWORD c = CL_RD(arr + i * 4);
+        if (!c || !Readable((const void*)(uintptr_t)c, 0x30) || CL_RD(c) != CL_XCTX_VT) continue;
+        const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);
+        if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) return;
+        if (*(const ClU64*)(uintptr_t)(e - 0x18) == fresh) *(DWORD*)(uintptr_t)(c + 0x2C) = e - 0x18, g_clTwinLinks++;
+        return;
+    }
+}
 static void ClQuiet(DWORD fn, void* self) {
     __try {
         CL_T0(fn, self);
@@ -1759,7 +1781,7 @@ static bool ClB7First(ClU64 id) {
 // page-in runs the same steps in the same order with the call on a fiber. Pre: stream context, I/O set, resource table, the
 // script context vtable copy (PageInCost timers; always for a sliced load: its begin / drain proxies), lot+0xD0 entered, gates set.
 static bool ClLayerPre(ClLayerState& s, bool sliced) {
-    g_clBesideN = 0, s.before = ClLotObjects(s.lot), s.last = s.before > 0 ? CL_RD(CL_RD(s.lot + 0x14) + (DWORD)s.before * 4 - 4) : 0;
+    g_clBesideN = 0, g_clTwinLinks = 0, s.before = ClLotObjects(s.lot), s.last = s.before > 0 ? CL_RD(CL_RD(s.lot + 0x14) + (DWORD)s.before * 4 - 4) : 0;
     g_clTBegin = g_clTEnd = 0;
     s.t0 = ClQpc();
     g_clStep = "stream context", CL_T2(CL_CTX_CTOR, g_clIo.ctx, s.pkg, 1);
@@ -1810,6 +1832,7 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
     if (s.swapped) s.ea1 = *(const unsigned __int64*)(uintptr_t)(s.swapped + 0x50), g_clCost[7] = CL_RD(s.swapped + 0x58);
     g_clGate = 0, g_clGateLot = 0, g_rkMode = 0, g_rkLot = 0;
     if (s.keepGate == 2 && g_clVerbose) Log("clouded: keep-live lot=0x%016I64X live=%d dead=%ld", s.id, (int)ClKeepLiveGet(s.id, -1), g_clKeepDead);
+    if (g_clTwinLinks) Log("clouded: twin-links dropped lot=0x%016I64X n=%d", s.id, g_clTwinLinks);
     s.ctxOk = g_clIo.ctx[0x14];
     if (s.flag && s.rsMode == 2) g_clStep = "transform fix-up (created only)", RkFixupMade(lot);  // §57: 0xAB5130 is not idempotent on live objects (V-660-41)
     else if (s.flag && ClFixupNewOnly(g_clBesideN, s.before, s.last, (const DWORD*)(uintptr_t)CL_RD(lot + 0x14), ClLotObjects(lot))) g_clStep = "transform fix-up (new only)", ClFixupFrom(lot, s.before);
@@ -3593,6 +3616,9 @@ static bool ApplyClouded(const wchar_t* ini) {
     // §56 per-object keep: only with [Clouded] KeepObjects=1 (default 0); without it a keep row is an ordinary born lot
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepObjects", 0, ini) == 1)
         g_clKeepOn = PatchCalls("clouded: born keep objects (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+    // docs/370 §220.5c: on with clouding, TwinLinkDrop=0 is the old behaviour
+    g_clTwinLinkOn = g_clLive && GetPrivateProfileIntW(L"Clouded", L"TwinLinkDrop", 1, ini) == 1;
+    if (g_clLive) Log("%s clouded: twin links dropped TwinLinkDrop=%d", g_clTwinLinkOn ? "OK  " : "SKIP", g_clTwinLinkOn ? 1 : 0);
     // docs/1003: partial re-cloud of rabbit-hole lots, default 0; its page-in needs the keep gate (KeepObjects=1)
     g_clRhCloud = g_clKeepOn && GetPrivateProfileIntW(L"Clouded", L"RabbitHoleCloud", 0, ini) == 1;
     // §217.6 keep re-cloud: only with [Clouded] RecloudKeep=1 (default 0) and the keep gate live

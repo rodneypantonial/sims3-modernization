@@ -1982,6 +1982,7 @@ namespace Ts3Fixes
         static void RcBeforePageIn(ulong id)
         {
             HsBeforePageIn(id);
+            TsBefore(id);   // docs/370 §220.5d, one-call and sliced page-ins
             RcMarshaler.sRead = RcMarshaler.sUnresolved = RcMarshaler.sByRef = 0; RcMarshaler.sFirstUnresolved = null;
             Array.Clear(RcMarshaler.sUnresKind, 0, RcMarshaler.sUnresKind.Length); RcMarshaler.sUnresFirst.Clear();
             if (!RcNative()) return;
