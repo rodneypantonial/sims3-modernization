@@ -2308,8 +2308,19 @@ static void SvFlush() {  // steps 9 and 11 flush the new save folder
 static DWORD __fastcall FakeCopy(void*, void*, const wchar_t*, int) { SvFlush(); return 1; }
 static DWORD __fastcall FakeFinal(void*, void*) { SvFlush(); return 1; }
 static DWORD __fastcall FakeLoadCopy(void*, void*, const wchar_t*, int) { g_svLoadCopies++; return 1; }
-static DWORD __fastcall FakeGame(void*, void*, void* info, int travel, int) {  // FUN_00AB1030's order of steps
-    if (SaveInfoHook(NULL, NULL, (u8*)info, 0, travel)) return 2;
+// As in the game: the caller's struct (g_svDesc) and the save info, a local of FUN_00AB1030 (g_svInfo), are two structs. Own
+// pages: a static buffer can end at a section edge, where Readable() over the 520-char path fails.
+static u8 *g_svInfo, *g_svDesc;
+static void SvInfo() {
+    if (!g_svInfo) {
+        g_svInfo = (u8*)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        g_svDesc = g_svInfo + 0x1000;
+    }
+    swprintf_s((wchar_t*)(g_svInfo + kInfoNhdPath), 520, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
+}
+static DWORD __fastcall FakeGame(void*, void*, void* desc, int travel, int) {  // FUN_00AB1030's order of steps
+    assert(desc == g_svDesc);
+    if (SaveInfoHook(NULL, NULL, g_svInfo, 0, travel)) return 2;
     if (!g_svWritePath) SaveWriteHook(NULL, NULL, NULL, 1);
     else {  // docs/148 §7a: the game's call; the [RouteGate] stub at 0xAAC110 reports the entry
         Sleep(10);  // Apex's preparation before its call: in the info span, not in the gate span
@@ -2317,7 +2328,7 @@ static DWORD __fastcall FakeGame(void*, void*, void* info, int travel, int) {  /
         g_saveWriteOrig(NULL, NULL, NULL, 1);
     }
     if (!travel && g_svReachBackup && SaveBackupHook(NULL, NULL, g_svName)) SaveCopyHook(NULL, NULL, g_svName, 0);
-    SaveFinalHook(info, NULL);
+    SaveFinalHook(g_svInfo, NULL);
     return 0;
 }
 
@@ -2371,72 +2382,70 @@ static void TestSaveWrite() {
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     swprintf_s(g_sv, L"%sts3n-selftest-%lu", tmp, GetCurrentProcessId());
-    // own page: a static buffer can end at a section edge, where Readable() over the 520-char path fails
-    static u8* const info = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    swprintf_s((wchar_t*)(info + kInfoNhdPath), 520, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
+    SvInfo();
     Ts3nCounters& c = ts3native_counters;
 
     // 1. mode 1: the worker copy becomes the backup, the game's backup copy is skipped, no temp copy left.
     SvReset();
     const u64 old = SvHash(L"Saves\\Foo.sims3");
     c.saveMode = 1; g_svName = L"Foo"; g_svTouch = false; g_svReachBackup = true; g_svOrigBackups = 0;
-    assert(SaveGameHook(NULL, NULL, info, 0, 0) == 0);
+    assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0);
     assert(g_svOrigBackups == 0 && c.saveJobs == 1 && c.savePromoted == 1 && c.saveFallbacks == 0 && c.saveCount == 1);
     assert(SvHash(L"Saves\\Foo.sims3.backup") == old && !SvExists(L"Saves\\Foo.sims3.backup\\Old.nhd"));
     assert(!SvExists(L"ts3native-backup.tmp") && c.saveLastWriteUs >= 20000);
 
     // 2. the name with ".sims3" is the same folder.
     SvReset(); g_svName = L"Foo.sims3";
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svOrigBackups == 0 && c.savePromoted == 2);
 
     // 3. old save changed during the write -> copy dropped, the game backs up.
     SvReset(); g_svName = L"Foo"; g_svTouch = true;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svOrigBackups == 1 && c.saveFallbacks == 1 && c.savePromoted == 2);
     assert(SvExists(L"Saves\\Foo.sims3.backup\\Old.nhd") && !SvExists(L"ts3native-backup.tmp"));  // ours never touched it
     g_svTouch = false;
 
     // 4. another folder name at the backup step -> fallback.
     SvReset(); g_svName = L"Bar";
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svOrigBackups == 2 && c.saveFallbacks == 2 && SvExists(L"Saves\\Foo.sims3.backup\\Old.nhd"));
 
     // 5. save fails before the backup step: the job is waited for and its copy removed; backup untouched.
     SvReset(); g_svName = L"Foo"; g_svReachBackup = false;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(c.saveJobs == 5 && !SvExists(L"ts3native-backup.tmp") && SvExists(L"Saves\\Foo.sims3.backup\\Old.nhd"));
     g_svReachBackup = true;
 
     // 6. travel save, mode 0 and a new save (no world package yet) start no job.
     SvReset();
-    SaveGameHook(NULL, NULL, info, 1, 1);
+    SaveGameHook(NULL, NULL, g_svDesc, 1, 1);
     c.saveMode = 0;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(c.saveJobs == 5 && g_svOrigBackups == 3);
     c.saveMode = 1;
     SvReset();
     wchar_t p[MAX_PATH];
     swprintf_s(p, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
     DeleteFileW(p);
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(c.saveJobs == 5 && g_svOrigBackups == 4 && c.saveCount == 8);
 
     // 7. write timing without the 0xAB12AF hook (Apex owns it): gate span, else info span, else not measured.
     char b[48];
     assert(g_st.writeHow == SW_CALL && strstr(SaveWriteText(b, sizeof(b), g_st), " (call)"));
     SvReset(); g_svWritePath = 1;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_st.writeHow == SW_GATE && g_st.gateIn >= 0 && g_st.write >= 20000 && g_st.write < g_st.spanEnd - g_st.infoEnd);
     assert(c.saveLastWriteUs == g_st.write && SaveWriteText(b, sizeof(b), g_st)[0] == '~' && strstr(b, " (gate span)"));
     SvReset(); g_svWritePath = 2;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_st.writeHow == SW_INFO && g_st.gateIn < 0 && g_st.write >= 30000 && strstr(SaveWriteText(b, sizeof(b), g_st), " (info span)"));
     SaveGateEnter(GetCurrentThreadId());  // outside a save: ignored
     assert(g_st.gateIn < 0 && !g_saveTid);
     g_svReachBackup = false;  // fails before the next step: the final hook still ends the span
     SvReset();
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_st.writeHow == SW_INFO && g_st.backup < 0 && g_st.copy < 0 && g_st.final >= 0);
     assert(!strcmp(SavePhaseText(b, sizeof(b), g_st.backup), "not measured") && !strcmp(SavePhaseText(b, sizeof(b), 0), "0"));
     SaveTimes t = {};
@@ -2450,28 +2459,26 @@ static void TestSaveWrite() {
 // --- save flush (phase 10): steps 9 and 11 flushes recorded during the save, replayed by a worker after it ---
 static void TestSaveFlush() {
     Ts3nCounters& c = ts3native_counters;
-    // own page: a static buffer can end at a section edge, where Readable() over the 520-char path fails
-    static u8* const info = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    swprintf_s((wchar_t*)(info + kInfoNhdPath), 520, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
+    SvInfo();
     c.saveMode = 0;
     g_svName = L"Foo"; g_svTouch = false; g_svReachBackup = true;
 
     // 1. not ready (no [SaveFlush]): the game flushes during the save, as before.
     SvReset();
     g_svFlushes = 0;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svFlushes == 2 && c.flushDeferred == 0 && c.flushJobs == 0 && !g_fj.thread);
 
     // 2. mode 1: both flushes recorded, none by the game during the save; the worker flushes the 3 files twice.
     c.flushReady = 1; c.flushMode = 1;
     g_svFlushes = 0;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svFlushes == 0 && c.flushDeferred == 2 && c.flushJobs == 1 && g_fj.thread);
     WaitForSingleObject(g_fj.thread, INFINITE);
     assert(g_fj.files == 6 && g_fj.fails == 0 && c.flushFails == 0);
 
     // 3. the next save waits for the worker first (here already done: no wait counted), then defers again.
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(c.flushDeferred == 4 && c.flushJobs == 2 && c.flushWaits == 0);
 
     // 4. the load copy waits for the worker before it runs.
@@ -2479,7 +2486,7 @@ static void TestSaveFlush() {
     assert(LoadCopyHook(NULL, NULL, L"Foo", 1) == 1 && g_svLoadCopies == 1 && !g_fj.thread);
 
     // 5. a flushed folder that is gone by then counts as a fail; mode 0 lets the game flush again.
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     WaitForSingleObject(g_fj.thread, INFINITE);
     assert(g_fj.fails == 0);
     g_fj.n = 1;
@@ -2488,7 +2495,7 @@ static void TestSaveFlush() {
     assert(g_fj.fails == 1 && c.flushFails == 1);
     c.flushMode = 0;
     g_svFlushes = 0;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svFlushes == 2 && c.flushDeferred == 6 && !g_fj.thread);
     c.flushReady = 0; c.saveMode = 1;
     assert(RemoveTree(g_sv));
