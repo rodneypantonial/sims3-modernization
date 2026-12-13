@@ -7,10 +7,10 @@ second run 14.7 s, old and new build alike [measured]. Defender is the likely re
 without the random test, full `--clouded` passes. Full native selftest of 9681b656d: `selftest ok`, 132 s capped. The test now walks the
 lots once per step (`clouded-test.h`): **edit not compiled or timed when this was written**.
 
-**A save can always end (new).** Before: a deferred lot that never loads made every normal save fail (retry 10 s, then refused, for ever).
-Now `SgOutRefuse` (`CloudedSaveGuard.cs`): the first save is refused once per lot, the next one tries the lot a last time (`SgLastTry`)
-and is written, also when the lot is still out. `kCloudedSaveRefuseShort=1` still refuses always. **Decision for Rodney:** this changes
-his 12-11 rule "retry, then refuse"; a lot that still cannot be read is then written empty into the new save file.
+**Taken back by the fifth builder (Rodney 2026-12-13):** 2262bd3bc refused a save once for a lot that is out and then wrote that lot
+EMPTY. Now every save retries the lot (from the second save on with the last try `SgLastTry`) and is refused as long as the lot is out
+(`SgOutRefuse`, log line "save refused ... would be written empty"). Travel saves and town moves are as before: EA ignores a refusal.
+The place for a better answer is marked `SAVE-OUT-ANSWER` in `CloudedSaveGuard.cs`.
 
 Tested: `saveguard` 173 of 173 with the new cases (its 9 new mutant lines were NOT run: `tools/harness/gate-check.ts --run-mutants`);
 `cslreader` (new, in selftest-all): see the commit. `householdexempt` got a changed text check and was NOT run again.

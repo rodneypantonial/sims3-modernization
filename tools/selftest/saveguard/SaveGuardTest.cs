@@ -256,22 +256,21 @@ namespace Ts3Fixes
                 Ok(i == 2 ? got == 0 && !How.Exists(h => h.StartsWith("last")) : got == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && Rows.Count == 4 && sSgLastTry == 0, "last try " + i + ": " + string.Join(",", How.ToArray()));
                 sCbHhBorn.Clear(); LotManager.None = 0; sSgMove = false;
             }
-            // sec. 233: a deferred lot that can never be read: refused once, then the last try, then written; saving never ends for good
+            // sec. 233: a deferred lot that can never be read: every save tries it and is refused; written empty never
             Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; PageInAfter = 1000; Rows.Add(10); Def.Add(10); paged.Clear();
             SgBegin(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && sSgOutAsked.Count == 0, "out: a background save asks nobody");
             SgBegin(); sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
             Ok(SgRetry(false, paged) == 0 && How.Count == 0 && SgOutRefuse(SgOut(), false, "save"), "out: first save refused, no last try");
             sCarryRedo = true; SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save"), "out: the retry of the same save is refused"); sCarryRedo = false;
-            SgBegin(); Instantiator.kCloudedSaveRefuseShort = true; Ok(SgOutRefuse(SgOut(), false, "save"), "out: the strict setting refuses always"); Instantiator.kCloudedSaveRefuseShort = false;
-            LotManager.None = 10; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
-            Ok(SgRetry(false, paged) == 0 && SgOut().Count == 1 && !SgOutRefuse(SgOut(), false, "save"), "out: still not readable, the second save is written");
-            SgBegin(); Ok(!SgOutRefuse(SgOut(), false, "save"), "out: and every later one"); LotManager.None = 0;
-            Rows.Add(11); SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 2, "out: another lot asks once more"); Rows.Remove(11);
+            SgBegin(); LotManager.None = 10; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
+            Ok(SgRetry(false, paged) == 0 && SgOut().Count == 1 && SgOutRefuse(SgOut(), false, "save"), "out: still not readable, the second save is refused: never written empty");
+            SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save"), "out: and every later one"); LotManager.None = 0;
+            Rows.Add(11); SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 2, "out: another lot is refused too"); Rows.Remove(11);
             SgBegin(); sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
             Ok(SgRetry(false, paged) == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && !SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 0, "out: the last try brings it in");
-            Rows.Add(10); SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save"), "out: out again asks again");
+            Rows.Add(10); SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && !SgOutAsked(SgOut()), "out: out again starts anew");
             SgShortReset(); Ok(sSgOutAsked.Count == 0, "out: world quit clears");
-            SgBegin(); Ok(SgOutRefuse(null, false, "save"), "out: unknown count refused"); SgBegin(); Ok(!SgOutRefuse(null, false, "save") && !SgOutRefuse(null, true, "travel"), "out: unknown count, next save written");
+            SgBegin(); Ok(SgOutRefuse(null, false, "save"), "out: unknown count refused"); SgBegin(); Ok(SgOutRefuse(null, false, "save") && !SgOutRefuse(null, true, "travel"), "out: unknown count, next save refused too");
             SgShortReset(); Def.Clear(); Instantiator.kCloudedSaveRefuseShort = false;
             // town move: long retry, never refused; background save: refused, the question stays open
             Reset(); Rows.Add(10); PageInAfter = 1; sSgMove = true; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
