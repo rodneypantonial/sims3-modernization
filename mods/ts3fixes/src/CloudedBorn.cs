@@ -741,8 +741,7 @@ namespace Ts3Fixes
             {
                 bool travelHome = CbTravelHome(lot);
                 bool homeCapable = travelHome || lot.IsResidentialLot || lot.IsHouseboatLot();
-                bool hhLot = hh != null && (lot.Household == hh || hh.LotHome == lot);
-                if (hh != null && !hhLot) foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) hhLot = true;
+                bool hhLot = hh != null && (lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId));
                 int inhabited = lot.Household != null ? CloudedCore.kYes : CloudedCore.kNo;   // §216: only an empty home may be born
                 g = CloudedHomesCore.MarkGate(r, Instantiator.kCloudedHomesAtLoad, hh != null, homeCapable, travelHome, hhLot, inhabited);
                 if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));
