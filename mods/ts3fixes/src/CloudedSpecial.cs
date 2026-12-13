@@ -77,7 +77,7 @@ namespace Ts3Fixes
         const int kCbWarp = 9370;   // 9370 re-cloud refused, 9371 save-load list refused, 9372 of both with the links unknown, 9373 lots paged in at a save to read their links
         static readonly Dictionary<ulong, int> sSpLinkSeen = new Dictionary<ulong, int>();
         static readonly Dictionary<string, bool> sSpLinkLogged = new Dictionary<string, bool>();   // one line per lot, path and reason
-        static int sSpLinkAsked;   // kinds whose unknown links hold a lot now
+        static int sSpLinkAsked;   // kinds whose links were unknown when a lot was held (CbWarpPageIn reads them again)
         static void CbWarpWorldReset() { sSpLinkSeen.Clear(); sSpLinkLogged.Clear(); sSpLinkAsked = 0; }
 
         static int CbLinkOf(GameObject g)
@@ -100,7 +100,7 @@ namespace Ts3Fixes
                 else if (CbIndex(id) >= 0 || RcIsOut(id)) outs.Add(sSpLinkSeen.TryGetValue(id, out b) ? b : -1);
             }
             int r = CloudedSpecialCore.Links(linked, kind, outs);
-            if (r == CloudedCore.kUnknown) sSpLinkAsked |= kind; else sSpLinkAsked &= ~kind;
+            if (r == CloudedCore.kUnknown) sSpLinkAsked |= kind;
             return r;
         }
         // a loaded lot about to leave (save = the save-load list, else a re-cloud): null = no named target on it. Unreadable = hold.

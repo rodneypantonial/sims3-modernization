@@ -10448,3 +10448,10 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 - [verified, disassembly, both editions] `World.GetLotWorth` adds up only the lot's own object list (Steam `0xACBD10`, EA 1.69 `0xACB4B0`; list readers Steam `0xC6E2F0` / `0xC6E300`, EA `0xC6D660` / `0xC6D670`, byte-equal).
 - [inferred] The object of the bp run was a spawned wild bird worth 527 (Yellow-naped Amazon). Confirmed by `raw=100 spawn=1` on that run's `cloudedborn: parts` line; `raw=99 spawn=0` would mean a marked object moved out of the list. The log had not arrived when this was written.
 - [inferred, open] Kept spawns and random objects are never outside the lot's list when `CbState` counts them. Detection: `cut-outside=` on the `parts` line.
+
+## 863. Named warp hold outside the mark (2026-12-13, docs/370 sec. 234; compiled, not run)
+- [read in code] `CloudedCore.RecloudDecide` does not read `LotFacts.PinnedObject`; `CldFacts` asks `CbSpecialHold` only with `sCldLiftWb >= 0` (the marks). `sSpCaveLinks` / `sSpWellLinks` are set only in `CbSpecialMarkStart`.
+- [read in code] The second mark runs only in the load that ran the first one (`sCb2Epoch`, `sCbMarkedWorld`), so its link flags are valid.
+- [inferred] A lot's links do not change while it is out, so what was read when it left stays true. Build mode can only change a loaded object.
+- [inferred] `CbPageIn` at a game save finishes early enough that the next lot's question already sees the link; if not, one more lot is paged in than needed (counter 9373).
+- [inferred] No run or player report shows a Sim leaving by the wrong cave from this cause. Detection: the `keeps lot=` line and counters 9370-9373.
