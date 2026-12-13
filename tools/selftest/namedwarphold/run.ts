@@ -30,7 +30,7 @@ const wired = (s: Src): string[] => {
     for (const p of parts) { const n = t.indexOf(p, at + 1); if (n < 0) { miss.push(`${f} ${from}: ${p}`); return; } at = n; }
   };
   body('CloudedRecloud.cs', 'static string RcObjectsRefusal(', 'static List<ulong> RcNativeOnly(', ['string warp = CbWarpRefusal(lot, false);', 'if (warp != null) return warp;', 'foreach (ulong id in ids)']);
-  body('CloudedRecloud.cs', 'CloudedCore.LotFacts rf = RcFacts(lot, vector);', 'catch (Exception x)', ['why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);']);
+  body('CloudedRecloud.cs', 'CloudedCore.LotFacts rf = RcFacts(lot, vector, RkStoneOnly(rkKept));', 'catch (Exception x)', ['why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);']);
   body('CloudedRecloud.cs', 'static void RcWorldLoaded()', 'static bool sRcQuitHold;', ['CbWarpWorldReset();']);
   body('CloudedRecloudTrigger.cs', 'static string RtPreRefusal(', 'static string RtNpcHold(', ['if (r == CloudedCore.kCloudable) return CbWarpRefusal(lot, false);']);
   body('CloudedSaveLoad.cs', 'static void CslStage()', 'static string CslCensusDump()', ['if (CbWarpRefusal(lot, true) != null) { warpKept++; continue; }', 'CloudedIc.DeferStage(vac || npc ? 4 : 1', '"named warp " + warpKept']);
