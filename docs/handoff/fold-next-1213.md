@@ -25,7 +25,7 @@ born-double-mailbox-1213, dive-lots-cloud-1213, save-rescue-1213; the later harn
 - Pass: modguard, belongings (21/21), recloudtrigger, desimrefs, errortrapcloud, playwait, householdexempt (87/87), cloudinggates, namedwarphold, epcensus, frozenpageout, rhcloud, unloaddesim, directsave, keepkinds, cloudedcarry, faron, hook-sites, swap-stack-audit, registry, fix-repro-check.
 
 ## Not proven
-- The full native selftest did NOT pass here: three runs at idle priority beside the game stopped at a different timing check each (`cen[2] < 250.0`, `g0wHoldMaxUs < 250000`, `rwTimeouts > 0`), one run hit its 900 s limit. Reading: machine load [inferred]. The `native/` tree is byte-identical to 46d8d82f4 (tree 21ec865f), where it passed on both. Rerun it on a quiet machine.
+- The full native selftest passed on the fourth run at ceacc4384 ("selftest ok"). The three earlier runs (idle priority beside the game) stopped at different timing checks (`cen[2] < 250.0`, `g0wHoldMaxUs < 250000`, `rwTimeouts > 0`), one at its 900 s limit: timing limits, probably machine load [inferred]. The `native/` tree is byte-identical to 46d8d82f4 (tree 21ec865f), where it passed on both.
 - selftest-all, gate, mutation records: not run.
 
 ## Left
