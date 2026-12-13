@@ -4,8 +4,8 @@ Branch `bugfix/cand-review-1213` off `merge/cand-1212e-ea-1213` @55f895768. Not 
 Scope: diff `401ae1a9d..55f895768` in `mods/` and `native/` (42 files). The reviewed worktree was not edited.
 
 ## Verdict
-No fault found that must stop the merge: nothing that loses save data, treats a household Sim as an NPC, crashes or
-waits forever. Two faults fixed here (below), five reported and left open.
+No fault found that must stop the merge. Two faults fixed in the first round, F-D, F-E, F-B and two merge faults in the
+second; F-F is open.
 
 ## Fixed on this branch (failing offline test first, one commit each, EA 1.69 and Steam 1.67 compile)
 1. `a88d4a181` **K4 rest, approach wake of an evicted household** [proven by reading]. `Ft4Frame` (FarSimT4.cs) woke a
@@ -20,24 +20,39 @@ waits forever. Two faults fixed here (below), five reported and left open.
    DEADREF detection is always on). Now once per pass; read again only after timers were really ended.
    Test: `node tools/selftest/desimrefs/run.ts` (35 of 35).
 
-## Open findings (not fixed; smallest fix named)
-- **F-B hitch, desimsitkeep on** [inferred]. `DhKeeps` remembers only "kept". The stub walker (UnloadDesim.cs, `|| UdTied(s) ||
-  DhKeeps(s)`) and the ghost step (CloudedIdentityUrn.cs) ask every frame per Sim: a reflection walk of up to 64 running
-  situations each time. Fix: remember "not kept" for ~0.5 s, or ask only on the frame the walk would end. Default off.
-- **F-C placeholder dropped while the lot stays** [proven by reading, low]. UnloadDesim.cs `return Ft4UnloadLot(lot, ref refs)`
-  is commented as last, but CloudedRecloud.cs (after `ClearArea` returns true) can still refuse on "desim in flight",
-  `RcRouteClear` or `RcObjectsRefusal`. The record becomes a take while the lot stays loaded, again at each retry. The Sim
-  is not lost (wake or save rebuilds it). Fix: call `Ft4UnloadLot` from the re-cloud after its last refusal.
-- **F-D household Sim missing in a save made in Edit Town** [inferred, rare, older than this diff]. Player switches in Edit
-  Town to a family with a member still fading; `DsHouseholdTick` ends the fade but the make is held outside live state; a
-  save made there skips the claim as household scope (`kRsScope`). The file has an active-household member with no Sim, and
-  nothing rebuilds it after the load. Fix: `DsBeforeSave` makes household-scope claims that have no Sim.
-- **F-E hitch, farsimaway on** [proven by reading, ms not measured]. Liveness.cs `LgHostsBack`: the cap
-  `AwayHostMore(sLaHostSpot.Count)` counts only hosts that found a spot. With no hidden spot every away candidate runs
-  `LaSpot` (road search) in one EA call. Fix: count tries, not finds. Default off.
-- **F-F CheckReady change is wide** [inferred]. `CbStarted` changes when every in-play page-in check may end (2 passes, was
-  often the 60-pass cap). The host addresses of docs/370 sec. 231 were read in Steam 1.67 only. Worst case of an early end
-  is a census "differs" line or a refused save, not a loss. Needs one EA 1.69 run that reads the `CbStarted` line.
+## Second round (coordinator, same day): the open findings and five merges
+Fixes, failing offline pin first, one commit each, ts3fixes compiles against EA 1.69 and Steam 1.67:
+- **F-D fixed** `0f3d819fc` [sequence proven by reading and EA's IL, not run]. EA makes a missing member only at the switch
+  (`Household.PrepareToBecomeActiveHousehold`, one caller `PlayFlowModel.ActivateSimScreenMaskedFuncFromHousehold`, same IL
+  in both editions). A save between the switch and `DsHouseholdTick`'s make (Edit Town, buy mode, one make a second) wrote
+  a household member with no Sim. `DsBeforeSave` now does the tick's two steps itself (`DsHouseholdSave`). A member still
+  without a Sim is named: `desimsave: ERROR household member has no Sim in this save sim=`.
+- **F-E fixed** `049cc0409`: `LgHostsBack` counts footpath searches, not found spots (cap 2 per EA call).
+- **F-B fixed** `9bbe41d6a`: the walk-off tick and the urn ghost ask `DhKeeps` only on the frame the body would go. A miss is
+  still never remembered, so the answer on that frame is as fresh as before.
+- **F-C not a fault to fix** (comment only). Deciding after `RcObjectsRefusal` would let that function page a live placeholder
+  out with the lot as a plain object (it passes every test there). In the current order the record is a take on a loaded lot
+  until the next pass; the Sim is never lost.
+- **F-F** stays open: one EA 1.69 run must read the `CbStarted` line.
+
+Merges, three-way, one commit each, in this order:
+1. `bugfix/far-park-crowd-1213` (bcd2e6801) `b6fcccb9c`. The merged tree did not compile: `LaForce` (farsimaway, candidate)
+   called `LgVenue` with the old signature; repaired in the merge. Ledger ids V-1213-30 .. I-1213-37 of the branch were taken:
+   now 40 .. 47 (ledger, its handoff, its PLAN line). Two faults where it meets farsimaway, fixed in `9a8de7918`: the
+   venue-first floor ended early when only away Sims could come (`&& !LaOn()`), and an away Sim brought for a venue was not
+   marked as a venue wake (a refusing venue would draw every away Sim).
+2. `bugfix/clouded-deeds-1213` (cf7147515): ledger conflict only.
+3. `bugfix/ini-recloudkeep-1213` (9b166e9a5): clean. `cloudedini` green on the merged tree.
+4. `bugfix/beside-skip-on-ea-1213` (cf4f01ba9) `963b3710c`: ledger conflict only. Checked in both exe images: the transform
+   context vtable has exactly 9 slots (Steam 0x0104486C, EA 0x0108F87C), slot 3 is 0x95AD70 / 0x95B480. BesideSkip defaults
+   unchanged. Native not compiled on this branch.
+5. `045adaf24` of the candidate.
+Not merged, as told: `feature/rabbitholecloud-on-1213`, `bugfix/beside-skip-ea-default-1213`.
+
+Self-check repairs (the candidate's selftest-all had 7 FAIL, none in player code): fix-repro-check exemptions and the
+farsim-search-clouded case (fixes-require failed on the same), the sweep-* block last in repros.json, proven-fixes excluded
+block, desimrefs classed SLOW, selftest-lock short TEMP (from a79e5cfbb), and dryrun-memo: its real cause was that
+`matchRule` got a `budget` argument, so the memo had been off in every dry run.
 
 ## EA behaviour checked in both editions (own IL reads, System.Reflection.Metadata)
 Verified, EA 1.69 and Steam 1.67 identical:
@@ -70,5 +85,5 @@ Game proof of fix 1: evict an NPC household with a held resident, move the camer
 `farsimt4: N placeholder record(s) dropped, the household has no home` and no body.
 
 ## For Rodney
-- Fold this branch into the candidate, or ship the candidate as is and take it later? Both fixes are small and offline-tested only.
-- F-C and F-D touch files of the re-cloud and save lanes; they need their owner.
+- Nothing here ran in the game. F-D changes what a save does for the active household (it makes a missing member): it
+  wants one game check (switch to a family with a fading member in Edit Town, save there, load).
