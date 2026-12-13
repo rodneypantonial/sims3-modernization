@@ -53,3 +53,22 @@ PR #3: settled. The Lenovo dropped its L5 and left us the travel hold, HbSailLiv
 - Today the player sees the "trip is off" notice twice, then a town without a household. Saving is refused while the lot is out. Quitting without saving keeps the old save whole.
 
 **Not done:** "Left" items 1 to 5 above. Offload, CloudWarm and PageInRequests were not reviewed and stay off in the ini. No queue written, full selftest and gate-check not run, no build registered.
+
+## Third agent (2026-12-13): step 1 done, stopped at its context limit
+This section replaces "Left" item 1 and the last paragraph above.
+
+**Done (7fa855b21).** `Offload=1` and `CloudWarm=1` in `native/ts3native/ts3native.ini`; CloudWarm with its decided budget (CodeKB 14336, MaxMethods 9544, CloudWarmKB 3072, CloudWarmSlots 1352). Read pool 0, `PageInRequests=0`. `NEVER_LOG` has four `cloudoff` rules and the CloudWarm drain fault, each with a self-check line. Harness self-check ok. Nothing else was run.
+
+**Review.**
+- Offload [verified in code]: every file operation in `clouded.cpp` that can meet a worker handle drains first (page-in 1950, page-out 2148, save 2307, world open 2454, quit 2557, snapshot drop 3409, rewrite 506); a worker verdict counts only while size and time of both files are unchanged. One small fault, only after a 120 s drain timeout with 512 flushes waiting: `CoPostFlush` (`clouded-offload.inl`) writes past `g_coFlushPath` / `g_coFlushIds`. Fix: flush in place when the list is still full after the drain. PLAN row, 12-15. A job that faulted leaves its lot in the pending lists: that lot only drains more often.
+- CloudWarm [verified in code]: compiles only on the sim thread with a world up, 500 us a tick; a fault there ends all compiles of the session and is logged. That a queued method pointer stays valid across a world change is [inferred] (Mono does not unload the assemblies).
+
+**Next, in this order.**
+1. Two queues. The 1212e packages do not exist yet. No native code changed since 0.36.354-int1212d [from the 1212e handoff], so a lane test set is: the registered 1212d asi, this branch's ini, and a ts3fixes package built from this branch. Shell for both files: `queues/save-matrix-integration-1212d.json` (its forbid list and 50 regexCases).
+   - Trip: steps of the repro `travel-roundtrip-bp`. It names a fixed town and no lot. New repro: `travel_state`, `travel_vacation` and `travel_home` must each be tried early; check in ts3agent which of them can be asked without starting the trip. Require `travel-hold: hooks in`, `travel-hold: go ` for the trip out and home.
+   - Sweep: require `OK   clouded: offload Offload=1 `, `OK   mono jit cloud warm .*CloudWarmKB=3072 `, `9544 methods (MaxMethods)`, `jitwarm: queue drained: compiled [1-9]`, `cloudoff summary`. Use `OffloadVerify=1` in this job only, so that `cloudoff verify ok` is proof and not just silence.
+   - After the fold: pin both to the 1212e packages.
+2. docs/51 rows (reserve ids), fix-ledger row, docs/index.md, docs/395 and 396 status, `travel-save-hold-1213.md` sections 3 and 4.
+3. Steam compile, queue.ts mutants again (its record is stale: queue.ts changed), `selftest-all --changed` through `waitfor.ts` after the 1212e fold and the master merge, build registration, gate-check.
+4. The household that died abroad: the native question above is still open. Nothing new was read.
+5. Closing comment on PR #3 only when the gate is green. EA 1.69: the four travel-hold method names are unchecked; CloudWarm is Steam only.
