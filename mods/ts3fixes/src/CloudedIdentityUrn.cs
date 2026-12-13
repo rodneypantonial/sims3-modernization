@@ -172,6 +172,9 @@ namespace Ts3Fixes
         static int sCiUrnOut, sCiUrnIn, sCiUrnDangling;
 
         static bool CiUrnsHeld(ulong lot) { return sCiUrns.ContainsKey(lot); }
+        static List<ulong> CiUrnLots() { return new List<ulong>(sCiUrns.Keys); }
+        // right before EA's write (SgGraves): urns only, a career finds its building again by itself (EA's Career.OnLoadFixup)
+        static void CiUrnsBack(ulong lot, bool isIn) { if (isIn) CiResPageIn(lot); CiUrnsReattach(lot); }   // collision pairs first, as CiLotIn
 
         // world quit: a held description belongs to the world that ends, the next world's urn must never get it
         static void CiUrnsWorldQuit()

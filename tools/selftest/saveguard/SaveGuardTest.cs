@@ -83,6 +83,11 @@ namespace Ts3Fixes
         static bool CslDeferred(ulong id) { return Def.Contains(id); }
         static readonly List<ulong> Back = new List<ulong>();   // lots whose released dead Sims were asked back
         static void CiLotIn(ulong id, int rc) { Back.Add(id); }
+        static readonly List<ulong> Graves = new List<ulong>(), Stuck = new List<ulong>(); static bool GraveThrows;   // lots with held dead Sims; Stuck: no live urn takes the Sim
+        static List<ulong> CiUrnLots() { return new List<ulong>(Graves); }
+        static bool CiUrnsHeld(ulong id) { return Graves.Contains(id); }
+        static void CiUrnsBack(ulong id, bool isIn) { if (GraveThrows) { GraveThrows = false; throw new InvalidOperationException(); } Back.Add(isIn ? id : id + 1000); if (!Stuck.Contains(id)) Graves.Remove(id); }
+        static string GravesAt(bool travel, string kind) { Back.Clear(); Log.Clear(); SgRefuse(travel, kind); Back.Sort(); return string.Join(",", Back.ConvertAll(v => v.ToString()).ToArray()); }
         static long CbNowUs() { return DateTime.UtcNow.Ticks / 10; }
         static int CbIndex(ulong id) { return Rows.IndexOf(id); }
         static void In(string how, ulong id) { How.Add(how); if (--PageInAfter <= 0) Rows.Remove(id); }
@@ -167,8 +172,25 @@ namespace Ts3Fixes
 
         static CbCheck K(ulong id, long n) { return new CbCheck { Id = id, N = n, C = 1 }; }
 
+        // dead Sims the page-out took off live graves: back before EA's write. Lot 10 is out (fully or half loaded), lot 20 is in and its
+        // check still waits (a travel save never waits for it). "1010" = given back as a lot that is out
+        static void GraveCases()
+        {
+            Reset(); Rows.Add(10); Graves.AddRange(Us(10, 20));
+            Ok(GravesAt(true, "travel save") == "20,1010" && Graves.Count == 0, "graves: a travel save gives back both");
+            Ok(Logged("graves given back before the write lot=0x000000000000000A out=1") && Logged("lot=0x0000000000000014 out=0") && !Logged("in no save"), "graves: one line per lot");
+            Ok(GravesAt(true, "travel save") == "", "graves: once");
+            Graves.AddRange(Us(10, 20)); Ok(GravesAt(false, CloudedSaveGuardCore.kMove) == "20,1010", "graves: the town move too");
+            Graves.AddRange(Us(10, 20)); Ok(GravesAt(false, "save") == "20" && Graves.Count == 1, "graves: a normal save is refused for the lot that is out, its Sims stay held");
+            CloudedSaveGuardCore.MoveCancels = true; Ok(GravesAt(false, CloudedSaveGuardCore.kMove) == "", "graves: a move save that is refused"); CloudedSaveGuardCore.MoveCancels = false;
+            Stuck.Add(10); Ok(GravesAt(true, "travel save") == "1010" && Logged("ERROR graves lot=0x000000000000000A") && Logged("in no save"), "graves: a Sim without a live grave is named"); Stuck.Clear();
+            Graves.Clear(); Graves.AddRange(Us(10, 20)); GraveThrows = true; Ok(GravesAt(true, "travel save") == "20" && Logged("graves threw"), "graves: a throw does not stop the next lot");
+            Graves.Clear(); Back.Clear(); Reset();
+        }
+
         static void Game()
         {
+            GraveCases();
             List<string> src = Ls(L(1, "A"), L(2, "B"), L(3, "C"));
             // SgOut
             Reset(); Rows.AddRange(Us(10, 11, 12)); Def.Add(10); sCarry[11] = true;
