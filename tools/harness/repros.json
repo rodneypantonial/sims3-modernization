@@ -342851,6 +342851,947 @@
     }
   },
   {
+    "id": "clouded-belongings-switch-sv",
+    "bug": "docs/handoff/far-belongings-review-1213.md: items of NPCs the unload stub removes are lost, doubled or given to another Sim",
+    "fix": "far-belongings-1213: StashBook.cs",
+    "save": "menu",
+    "note": "UNVERIFIED in game. New game Sunset Valley, two households A and B 350 m apart, each seeded with six kinds of items. Switch from A to B, A's home clouds and its Sims go, save, reload, switch back to A. A refused re-cloud or no Sim removed = hollow, not a pass.",
+    "expect": "each Sim and the family inventory of both households hold exactly the items they held before",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-BelongSwitch1213"
+          ]
+        }
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "belongings-switch-1213"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": false,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false
+        },
+        "waitS": 1,
+        "note": "before the world loads. Far hand-off and the re-cloud trigger off: only this repro clouds homes after the second pass"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home, 250 m or more from the homes that cloud"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "fixed weekday and hour: residents are at home"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-seed",
+          "name": "belongings-switch-1213",
+          "key": "A"
+        },
+        "max": 3000,
+        "note": "household A: six kinds of items, the n-th Sim one fish more (a swap between Sims shows)"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-base",
+          "name": "belongings-switch-1213",
+          "key": "A"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@far:350"
+        },
+        "waitS": 30,
+        "note": "Edit Town \"Change Active Household\": B, its home 350 m or more away"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "the new household stays at home, 250 m or more from the home that clouds"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-check",
+          "name": "belongings-switch-1213",
+          "key": "A"
+        },
+        "max": 3000,
+        "note": "control: the switch alone loses nothing"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-seed",
+          "name": "belongings-switch-1213",
+          "key": "B"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-base",
+          "name": "belongings-switch-1213",
+          "key": "B"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-home",
+          "name": "belongings-switch-1213",
+          "key": "B"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-home",
+          "name": "belongings-switch-1213",
+          "key": "A"
+        },
+        "max": 3000,
+        "note": "a Sim in a bed refuses the re-cloud for another reason"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-out",
+          "name": "belongings-switch-1213",
+          "key": "A"
+        },
+        "max": 3000,
+        "note": "A's home clouds out; a refusal = FAIL (hollow) with its reason"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-away",
+          "name": "belongings-switch-1213",
+          "key": "A",
+          "min": 1,
+          "waitS": 60
+        },
+        "max": 3000,
+        "note": "at least one Sim of A is gone, the seeded items add up"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-check",
+          "name": "belongings-switch-1213",
+          "key": "B"
+        },
+        "max": 3000,
+        "note": "the active household is untouched"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-BelongSwitch1213"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "paused save"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "again: a dialog open at main_menu blocks it"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "leave the old world first: load_save from inside a world let the wait below be met by the old one"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-BelongSwitch1213.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "a real reload from the menu"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back after the reload"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "after the load: the household does not use its items"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-away",
+          "name": "belongings-switch-1213",
+          "key": "A",
+          "min": 0
+        },
+        "max": 3000,
+        "note": "after the load only the sum: the Sims may be back"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-check",
+          "name": "belongings-switch-1213",
+          "key": "B",
+          "waitS": 60
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@previous"
+        },
+        "waitS": 30,
+        "note": "back to A; the agent's memory of it must survive the load [inferred]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-check",
+          "name": "belongings-switch-1213",
+          "key": "A",
+          "homeIn": true,
+          "waitS": 240
+        },
+        "max": 3000,
+        "note": "every Sim of A and the family inventory hold what they held"
+      }
+    ]
+  },
+  {
+    "id": "clouded-belongings-opp-sv",
+    "bug": "docs/handoff/far-belongings-review-1213.md: F4, an NPC named by an accepted household opportunity is removed with its home and the opportunity loses its target",
+    "fix": "far-belongings-1213: FqOppTie in UdOdd (UnloadDesim.cs)",
+    "save": "menu",
+    "note": "UNVERIFIED in game. Control first: the NPCs of household A (no opportunity names one), seeded, standing on their home lot 350 m or more from the active household, are removed when their home clouds. Then an NPC in the same situation that an accepted opportunity names: the re-cloud must refuse and name it. The control runs first because belong_opp leaves the opportunities it tried accepted. One difference stays: A was the active household before.",
+    "expect": "control: the home clouds and at least one Sim is gone; named NPC: re-cloud refused with \"keep <its name>\", one body, still named, also after save and reload",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-BelongOpp1213"
+          ]
+        }
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "belongings-opp-1213"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": false,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false
+        },
+        "waitS": 1,
+        "note": "before the world loads. Far hand-off and the re-cloud trigger off: only this repro clouds homes after the second pass"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home, 250 m or more from the homes that cloud"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "fixed weekday and hour: residents are at home"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-seed",
+          "name": "belongings-opp-1213",
+          "key": "A"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-base",
+          "name": "belongings-opp-1213",
+          "key": "A"
+        },
+        "max": 3000,
+        "note": "the control household"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@far:350"
+        },
+        "waitS": 30,
+        "note": "A becomes an NPC household; no opportunity accepted yet"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "the new household stays at home, 250 m or more from the home that clouds"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-base",
+          "name": "belongings-opp-1213",
+          "key": "B"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-home",
+          "name": "belongings-opp-1213",
+          "key": "B"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-home",
+          "name": "belongings-opp-1213",
+          "key": "A"
+        },
+        "max": 3000,
+        "note": "same situation as the named NPC below: outside on the home lot, autonomy off"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-out",
+          "name": "belongings-opp-1213",
+          "key": "A"
+        },
+        "max": 3000,
+        "note": "control: without an opportunity the home clouds; a refusal = FAIL (hollow)"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-away",
+          "name": "belongings-opp-1213",
+          "key": "A",
+          "min": 1,
+          "waitS": 60
+        },
+        "max": 3000,
+        "note": "control: the NPC is removed"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "opp-start",
+          "name": "belongings-opp-1213"
+        },
+        "max": 3000,
+        "note": "a Sim of the active household accepts an opportunity that names an NPC; none = FAIL (hollow)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-seed",
+          "name": "belongings-opp-1213",
+          "key": "O",
+          "household": "opp"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-base",
+          "name": "belongings-opp-1213",
+          "key": "O",
+          "household": "opp"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-home",
+          "name": "belongings-opp-1213",
+          "key": "O",
+          "household": "opp"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "opp-cloud",
+          "name": "belongings-opp-1213"
+        },
+        "max": 3000,
+        "note": "must refuse with \"keep <name of the NPC>\"; out or another reason = FAIL (hollow)"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "opp-check",
+          "name": "belongings-opp-1213"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-BelongOpp1213"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "paused save"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "again: a dialog open at main_menu blocks it"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "leave the old world first: load_save from inside a world let the wait below be met by the old one"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-BelongOpp1213.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "a real reload from the menu"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back after the reload"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "after the load: the household does not use its items"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "opp-check",
+          "name": "belongings-opp-1213"
+        },
+        "max": 3000,
+        "note": "after the load: one body, still named"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "belong-check",
+          "name": "belongings-opp-1213",
+          "key": "O",
+          "homeIn": true,
+          "waitS": 60
+        },
+        "max": 3000
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
