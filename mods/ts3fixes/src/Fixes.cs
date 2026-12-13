@@ -2066,6 +2066,7 @@ namespace Ts3Fixes
         // shrug / puddle picks / held by another mopping Sim / took another puddle / none left / would / ordered: kept / holds / errors /
         // lines / household runs / household failed.
         // [9374-9376] playwaitguard (PlayWait.cs, docs/1016): "play: wait" lines / longest Play wait in ms / lot waits the guard ended.
+        // [9377-9382] lot-race-1214 (CloudedLimits, RecloudCore.cs).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {

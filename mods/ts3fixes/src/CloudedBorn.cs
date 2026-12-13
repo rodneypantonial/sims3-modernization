@@ -2661,6 +2661,13 @@ namespace Ts3Fixes
         // how many of these lots wait in sCbAfterFlush (harness recloud-in answer)
         static int CbAfterFlushCount(List<ulong> ids) { int n = 0; foreach (ulong id in ids) if (sCbAfterFlush.Has(id)) n++; return n; }
 
+        // one line and one count for every limit of CloudedLimits; end: "finished", "rolled back" or "refused"
+        static void LimitHit(string what, ulong id, long ms, long limitMs, string end)
+        {
+            PatchCounters()[CloudedLimits.kCtrLimit]++;
+            DiagLine(CloudedLimits.Line(what, id, ms, limitMs, end));
+        }
+
         // a deferred one-shot page-in (sCbAfterFlush) whose flush settle window is over pages in now. True = one was tried this frame.
         static bool CbAfterFlushStep()
         {

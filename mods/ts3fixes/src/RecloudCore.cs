@@ -19,6 +19,21 @@ namespace Ts3Fixes
     // Household = the chain meets a Sim or an owner of unknown scope: untouched, never paged.
     // Every class but Paged gets a token in the page, so nothing outside the vector is ever written inline (Atlas P1
     // rerun1-1204 wrote inventory contents inline: 169 objects after page-in for 167 in the page).
+    // Every time limit of a lot going out or coming in, and the counters of lot-race-1214. A limit always ends in one of three ways:
+    // the work is finished at once, rolled back, or refused; each hit has one "lot-limit:" line (Fixes.LimitHit).
+    public static class CloudedLimits
+    {
+        public const int kLoadMs = 15000;          // a load in progress (199 logs: p90 7.6 s, longest 14.2 s up to the end of its check)
+        // [9377] Play waits for a lot that was not in, [9378] failed queued page-ins that stayed queued, [9379] limits hit,
+        // [9380-9382] route check of the recloud trigger: Sims decided by distance / box / segments
+        public const int kCtrPlayWait = 9377, kCtrRequeued = 9378, kCtrLimit = 9379, kCtrRtDist = 9380, kCtrRtBox = 9381, kCtrRtSeg = 9382;
+
+        public static string Line(string what, ulong id, long ms, long limitMs, string end)
+        {
+            return "lot-limit: " + what + " lot=0x" + id.ToString("X16") + " ms=" + ms + " limit-ms=" + limitMs + " end=" + end;
+        }
+    }
+
     public static class RecloudCore
     {
         // docs/370 §205 (quit cancel): a sliced drop in flight at world quit is dropped, not finished (nothing is saved at quit; a
