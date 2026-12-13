@@ -41,7 +41,7 @@ using Sims3.SimIFace;
 // mutant: ["partial lots kept over a world quit", "sSgPartial.Clear(); ", ""]
 // mutant: ["a half loaded lot is waited for without the native skip", "SgOut().FindAll(id => !SgHold(id)).Count", "SgOut().Count"]
 // mutant: ["a half loaded lot is never tried again", "&& CloudedIc.Reserve(15, 0, 0) != 1", ""]
-// mutant: ["every lot waits without the native skip", "return sSgPartial.ContainsKey(id) && CloudedIc", "return CloudedIc"]
+// mutant: ["every lot waits without the native skip", "sSgPartial.ContainsKey(id) && CloudedIc.Reserve", "CloudedIc.Reserve"]
 // mutant: ["the mark outlives a whole load", "if (sSgPartial.Remove(k.Id))", "if (sSgPartial.ContainsKey(k.Id))"]
 // mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
 // mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
