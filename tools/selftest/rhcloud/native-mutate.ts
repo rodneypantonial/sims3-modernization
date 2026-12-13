@@ -32,6 +32,11 @@ const muts: [string, string, string][] = [
   ["OutBegin keeps a stale arm", "static void ClRhArmBegin() { g_clOutKeep = 0; }", "static void ClRhArmBegin() { }"],
   ["OutWrite keeps the arm", "g_clOutKeep == outId; g_clOutKeep = 0; return k;", "g_clOutKeep == outId; return k;"],
   ["OutWrite keeps for any lot", "g_clOutKeep != 0 && g_clOutKeep == outId;", "g_clOutKeep != 0 && outId != 0;"],
+  // docs/370 §220.5c: a twin's parent row (act 2 only: source pin in tools/selftest/cloudedtwinslot/run.ts)
+  ["twin link: dropped with the switch off", "    if (!g_clTwinLinkOn) return;\n", ""],
+  ["twin link: another object's row is dropped", "(e - 0x18) == fresh) *(DWORD*)", "(e - 0x18) == fresh || fresh) *(DWORD*)"],
+  ["twin link: the row stays", "*(DWORD*)(uintptr_t)(c + 0x2C) = e - 0x18, g_clTwinLinks++;", "g_clTwinLinks++;"],
+  ["twin link: another context is taken", "CL_RD(c) != CL_XCTX_VT) continue;", "!CL_RD(c)) continue;"],
   // save guard (docs/handoff/save-beside-skip-1213.md): ClBesideSkip, ClFixupNewOnly, ClRowEnds, ClReloadTakes, ClReloadWhole
   ["beside: another key is the same object", ", (const void*)(uintptr_t)(obj + 0x18), 16)) return false;", ", (const void*)(uintptr_t)(obj + 0x18), 0)) return false;"],
   ["beside: only the key's first dword compared", ", (const void*)(uintptr_t)(obj + 0x18), 16)) return false;", ", (const void*)(uintptr_t)(obj + 0x18), 4)) return false;"],

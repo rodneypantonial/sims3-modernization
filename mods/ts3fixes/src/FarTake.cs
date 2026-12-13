@@ -352,14 +352,14 @@ namespace Ts3Fixes
             string l = "clouded-desim: far census npc=" + npc + " held=" + held + " far=" + far + " nobody=" + nobody + " twice=" + twice + " household=" + hh + " why";
             foreach (KeyValuePair<string, int> w in why) l += " " + w.Key + "=" + w.Value;
             DiagLine(l);
-            // counters 9340-9344 (fixes-9340): the last census, not a sum. far-old / far-new = held + NPCs with a body that could go far now
+            // counters 9365-9369 (fixes-9365; 9340-9344 until the 12-13 merge): the last census, not a sum. far-old / far-new = held + NPCs with a body that could go far now
             string l2 = "clouded-desim: far buffcensus far-old=" + farOld + " far-new=" + farNew + " buff-end=" + bEnd + " buff-other=" + bOther + " buff-carry=" + bCarry + " rule-on=" + (buffsOn ? 1 : 0);
             int[] k = PatchCounters();
             if (kUhBuffCensus + 4 < k.Length) { k[kUhBuffCensus] = farOld; k[kUhBuffCensus + 1] = farNew; k[kUhBuffCensus + 2] = bEnd; k[kUhBuffCensus + 3] = bOther; k[kUhBuffCensus + 4] = bCarry; }
             DiagLine(l2);
             return l + " | " + l2;
         }
-        const int kUhBuffCensus = 9340;
+        const int kUhBuffCensus = 9365;
 
         // harness "cloudedborn farstate": one read-back line
 

@@ -25,6 +25,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { stopState } from './chain-resume.ts';
 import { GAME_EXE } from './game-exe.ts';
 import { findOrphans } from './reap-watchers.ts';
+import { isQueue, runsScript } from './proc-role.ts';
 import { CHECKOUT, MAIN_ROOT, QUEUE_DIR, holdOwner, holdText, mayRelease, readOwners, samePath } from './hold.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
 
@@ -79,7 +80,6 @@ const GIT_USR = 'C:\\Program Files\\Git\\usr\\bin', msys = (exe: string) => (pro
 const msysEnv = (): NodeJS.ProcessEnv => { const e = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k))); return { ...e, Path: `${GIT_USR};${process.env.PATH ?? ''}` }; };
 // mutant: ["kill from PATH", "execFileSync(msys('kill'), [", "execFileSync('kill', ["]
 const realTerm = (pid: number) => { try { execFileSync(msys('kill'), ['-W', '-s', 'TERM', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 }); return true; } catch { return false; } };
-const isQueue = (p: Proc) => /^node(\.exe)?$/i.test(p.name) && /harness[\\/]queue\.ts/.test(p.cmd) && !/--self-check|--dry-run/.test(p.cmd);
 // pids under root by Windows or MSYS parent (a subshell's exec breaks the Windows link); a "child" started before its parent is a reused pid
 export function descendants(all: Proc[], root: number) {
   const by = new Map(all.map(p => [p.pid, p])), out = new Set([root]);
@@ -93,7 +93,8 @@ export function descendants(all: Proc[], root: number) {
 // backlog/ and backlog/started/: waiters run in place from backlog/, the watchdog's own starts from started/ (idle-watchdog.ts, docs/409)
 // mutant: ["wait-chain shell counted as chain", " && !/\\bwait-chain\\b/.test(p.cmd));", ");"]
 // mutant: ["nohup parent via mppid ignored", "q.pid === p.ppid || (!!p.mppid && q.pid === p.mppid)", "q.pid === p.ppid"]
-// mutant: ["queue self-check counted", " && !/--self-check|--dry-run/.test(p.cmd);", ";"]
+// mutant: ["queue named in another script counted", "p.pid !== self && isQueue(p)", "p.pid !== self && /queue\\.ts/.test(p.cmd) && !/--self-check|--dry-run/.test(p.cmd)"]
+// mutant: ["chain named in another script counted", "runsScript(p.cmd, 'chain') && ", ""]
 // mutant: ["tail parent not a shell", "q.pid === p.ppid && /bash|sh|node/i.test(q.name)", "q.pid === p.ppid"]
 // mutant: ["ancestor mppid not walked", "todo.push(q.ppid, q.mppid ?? 0)", "todo.push(q.ppid)"]
 // mutant: ["tail filter dropped", "/^tail(\\.exe)?$/i.test(p.name) && /-F/.test(p.cmd)", "/^tail(\\.exe)?$/i.test(p.name)"]
@@ -108,7 +109,7 @@ export function classify(all: Proc[], self = process.pid) {
   const bashes = ps.filter(p => /^(bash|sh)(\.exe)?$/i.test(p.name) && CHAIN.test(p.cmd) && !/\bwait-chain\b/.test(p.cmd));
   // nohup'd scripts show as a bash with a bash parent running the same script: keep the outermost; an exec'd subshell has only an MSYS parent link
   // chain.ts (docs/283): a detached `node chain.ts run <name>` is a chain too, listed as chain-<name>.ts
-  const nodeChains = ps.filter(p => /^node(\.exe)?$/i.test(p.name) && /harness[\\/]chain\.ts"?\s+run\s+[\w.-]+/.test(p.cmd)).map(p => ({ ...p, script: `chain-${/chain\.ts"?\s+run\s+([\w.-]+)/.exec(p.cmd)![1]}.ts` }));
+  const nodeChains = ps.filter(p => /^node(\.exe)?$/i.test(p.name) && runsScript(p.cmd, 'chain') && /harness[\\/]chain\.ts"?\s+run\s+[\w.-]+/.test(p.cmd)).map(p => ({ ...p, script: `chain-${/chain\.ts"?\s+run\s+([\w.-]+)/.exec(p.cmd)![1]}.ts` }));
   const shChains = bashes.filter(p => !bashes.some(q => q.pid === p.ppid || (!!p.mppid && q.pid === p.mppid))).map(p => ({ ...p, script: basename(CHAIN.exec(p.cmd)![1].replace(/\\/g, '/')) }));
   const chains = [...shChains, ...nodeChains];
   const queues = ps.filter(p => p.pid !== self && isQueue(p))
@@ -415,6 +416,8 @@ if (import.meta.main) {
       assert.deepEqual(classify([{ pid: 92, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/backlog/05-rc-rerun.sh' }], 0).chains.map(p => [p.pid, p.script]), [[92, '05-rc-rerun.sh']], 'waiter run in place from backlog/ counts');
       assert.deepEqual(c.tails.map(t => t.orphan), [true, false]);
       assert.deepEqual(classify([{ pid: 83, ppid: 1, name: 'node.exe', cmd: 'node tools/harness/queue.ts --queue q --self-check' }, { pid: 84, ppid: 1, name: 'node.exe', cmd: 'node tools/harness/queue.ts --queue q --dry-run' }], 0).queues, [], 'queue.ts self-check/dry-run is not a queue');
+      { const named = classify([{ pid: 87, ppid: 1, name: 'node.exe', cmd: 'node tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts' }, { pid: 88, ppid: 1, name: 'node.exe', cmd: 'node tools/harness/waitfor.ts no-proc harness/queue.ts --label "harness/chain.ts run n1"' },
+        { pid: 89, ppid: 1, name: 'node.exe', cmd: 'node C:/r/.claude/worktrees/w/tools/harness/queue.ts q.json' }], 0); assert.deepEqual([named.queues.map(p => p.pid), named.chains], [[89], []], 'a script that only names queue.ts or chain.ts is neither; a worktree queue is one'); }
       assert.deepEqual(classify([{ pid: 85, ppid: 1, name: 'tail.exe', cmd: 'tail -n 5 probe-out/queue/a.log' }, { pid: 86, ppid: 1, name: 'tail.exe', cmd: 'tail -n 0 -F other/a.log' }], 0).tails, [], 'only tail -F on probe-out/queue');
       assert.deepEqual(classify([{ pid: 87, ppid: 88, name: 'cmd.exe', cmd: 'cmd' }, { pid: 89, ppid: 87, name: 'tail.exe', cmd: 'tail -n 0 -F probe-out/queue/a.log' }], 0).tails.map(t => t.orphan), [true], 'parent that is no shell: orphan');
       // caller chain: bash 30 (cmd names the script) -> node 31 = self: neither listed

@@ -38,6 +38,6 @@ has(buff, 'static bool FbRefuse(Sim s) { return FB.Refuse(FbClass(s), sFbAs >= 0
 has(take, 'sFbAs = buffsOn ? 0 : 1; try { xo = LgTakeExcl(s, d); } finally { sFbAs = -1; }', 'the other rule is asked for one call and always reset');
 has(take, 'FarReproCore.CensusFar(cls, buffsOn, w == "eligible", farOther)', 'the census uses the core rule');
 has(take, '"clouded-desim: far buffcensus far-old=" + farOld + " far-new=" + farNew + " buff-end=" + bEnd + " buff-other=" + bOther + " buff-carry=" + bCarry + " rule-on="', 'the census line');
-has(take, 'const int kUhBuffCensus = 9340;', 'counters 9340-9344 (fixes-9340)');
+has(take, 'const int kUhBuffCensus = 9365;', 'counters 9365-9369 (fixes-9365)');
 assert.equal((src('FarBuff.cs').match(/sFbAs/g) ?? []).length + (take.match(/sFbAs/g) ?? []).length, 5, 'sFbAs is written only by the census');
 console.log('farrepro: core and source lines ok');

@@ -28,6 +28,7 @@ import { dirname, join } from 'node:path';
 import { BIN } from './game-exe.ts';
 import { MAIN_ROOT, QUEUE_DIR } from './hold.ts';
 import { REWIND_ON } from './rewind-smoke.ts';
+import { runsQueue } from './proc-role.ts';
 
 export const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
 export const BASELINE_DIR = process.env.TS3_PLAYER_BASELINE ?? 'D:/Sims3-backup/baseline-player-1205';
@@ -183,12 +184,15 @@ export function check(base = BASELINE_DIR, user = USER, bin = BIN): string[] {
   }
   return out;
 }
+// "<image>|<command line>" lines of TS3W.exe and of a node that really runs queue.ts (Linux ps: no image, the command line only)
+// mutant: ["baseline busy: queue.ts named only", "runsQueue(l.replace(/^node\\.exe\\|/i, ''))", "/queue\\.ts/.test(l)"]
+export const busyLines = (out: string) => out.split(/\r?\n/).filter(l => /^TS3W\.exe\|/i.test(l) || (process.platform !== 'win32' && /TS3W\.exe/.test(l)) || runsQueue(l.replace(/^node\.exe\|/i, '')));
 const running = (): string => { // TS3W.exe or a queue.ts process, '' when none
   try {
     const out = process.platform === 'win32'
-      ? execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'TS3W.exe' -or ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'queue\\.ts') } | ForEach-Object { $_.Name }"], { timeout: 30000, windowsHide: true }).toString()
-      : execFileSync('ps', ['-eo', 'args'], { timeout: 30000, windowsHide: true }).toString().split('\n').filter(l => /TS3W\.exe|queue\.ts/.test(l)).join('\n');
-    return out.trim();
+      ? execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'TS3W.exe' -or ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'queue\\.ts') } | ForEach-Object { \"$($_.Name)|$($_.CommandLine)\" }"], { timeout: 30000, windowsHide: true }).toString()
+      : execFileSync('ps', ['-eo', 'args'], { timeout: 30000, windowsHide: true }).toString();
+    return busyLines(out).map(l => l.split('|')[0].slice(0, 200)).join('\n').trim();
   } catch (e) { return `process list failed: ${String(e).split('\n')[0]}`; }
 };
 const stamp = (d = new Date()) => { const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
@@ -329,6 +333,7 @@ function selfCheck() {
     assert.ok(!REWIND_ON.test(readFileSync(join(b2, 'bridge.conf'), 'utf8')), 'the restore put the conf back without rewindMode');
     assert.match(playerRewindOn(r2), /^Bin state player-rewind/); assert.ok(REWIND_ON.test(readFileSync(join(b2, 'bridge.conf'), 'utf8')), 'player-rewind on after the resume restore');
     restore(r2, { saves: ss, worlds: ws });
+    assert.deepEqual(busyLines('node.exe|node tools/harness/queue.ts a.json\r\nnode.exe|node tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts\r\nTS3W.exe|"C:/G/TS3W.exe" -w\r\nnode.exe|"C:\\n\\node.exe" tools/harness/lead-queue.ts\r\n').map(l => l.slice(0, 36)), ['node.exe|node tools/harness/queue.ts', 'TS3W.exe|"C:/G/TS3W.exe" -w']);
     console.log('player-baseline self-check: OK');
   } finally { rmSync(d, { recursive: true, force: true }); }
 }

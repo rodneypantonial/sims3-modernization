@@ -9752,6 +9752,32 @@ Four findings of the 1208z chain (release blocker for 12-17). Repro queue `probe
 - Not covered [inferred]: the same overwrite can empty any slot of a kept parent whose kept child is live at the page-in (every live id loads as a twin). No census shows a slot without an occupant. The general fix is native: drop the pending link row of a twin before 0x95ABA0 runs.
 - Proof job: `clouded-movieset-slot-1212-rerun2-1213`, not armed.
 
+#### 220.5c A twin no longer takes the slot (2026-12-13, branch `bugfix/twin-slot-overwrite-1213`, built, NOT RUN)
+- General case of 220.5b: on a page-in with the keep gate, every record whose id is live, or whose kept object the game destroyed, loads as a twin. EA's resolver 0x95ABA0 wrote that twin into the parent's slot over the object that stands there; the twin's destroy (0x959FC0) then left the slot empty [verified, disassembly]. So a kept register on a kept counter stayed where it was while the game read its place as free [inferred].
+- Fix (`clouded.cpp`, `ClTwinLinkDrop`): right after a twin is made, its own pending row, the last one of the transform context, is removed, so the resolver never sees it. Every other row, the live objects and the script context are not touched. `[Clouded] TwinLinkDrop=1`, active only with clouding on; 0 = the old behaviour. Line per page-in: `clouded: twin-links dropped lot=.. n=..`.
+- Static review (read in code):
+  - Only create act 2 (made with a fresh id and destroyed at the end of the load) drops a row. The first world load knows acts 0 and 1 only (`ClGateAct` gate 1, `RkAct` mode 1), so nothing happens there.
+  - Sliced and whole page-ins use the same I/O set and the same create site; the count starts over in `ClLayerPre`.
+  - A record whose object already stands on the lot (beside skip) is act 0 and goes its own way; its row is not touched here.
+  - No context, no rows, a size that does not divide by 0x18, unreadable memory, or a last row of another object: nothing is written and EA goes on as before. 220.5d reports the result.
+  - Household objects: no live object is written, so they only keep the slot they had.
+- EA 1.69: the vtable address 0x0108F87C comes from `bugfix/beside-skip-ea-1213`, which is not merged. Not compiled for EA here.
+
+#### 220.5d Detection: an object that lost its slot (same branch, NOT RUN)
+- `CloudedTwinSlot.cs`. Right before the native load (one call, sliced, and again before the second try) every object on the lot that really holds its parent's slot is noted with parent and slot. On a lot that is out these are the objects that stayed. In `CbFinish`, after the set pieces are put back, an object that still names the same parent and slot must still be in it.
+- Line, one per object: `clouded: ERROR slot-lost lot=0x.. object=0x.. class=.. parent=0x.. slot=0x.. has=0x..`. `has` = 0: the slot is empty (a twin was there); another id: a returning object that is no twin took a filled slot, the case 220.5c does not cover.
+- Left out: an object attached without holding its slot (`occupySlot` false), one on a bone, Sims and what Sims hold, and an object that moved or was destroyed before the check.
+- Read only, so there is no household exemption: household objects are checked too. Cost: a few native reads per object that stayed on the lot, twice per page-in.
+- The two silent catches of `CbPageInMovieSetPaired` now log `cloudedborn: movieset lot=.. mark|kept=.. threw ..`; a check that throws logs `clouded: slot-check lot=.. before|after threw ..`.
+- Queue rules (`queue.ts`): `slot-lost` and `movieset-reslot .. ok=False` fail every job. `ok=True` and the throw lines are a report line. With 220.5c a reslot should no longer be needed [inferred].
+- Tests: `tools/selftest/cloudedtwinslot/run.ts`, native selftest case 220.5c, mutants in both and in `queue.ts`.
+- Pre-mortem, if this goes wrong:
+  - the line appears for a Sim's work during the wait between load and check: an object taken out and put back into a place another object fills by then. It names the same parent and slot only if EA left the link behind;
+  - a twin without a parent stands at its slot-relative position near the world origin until the end of the load, hidden by nothing but its short life;
+  - on another edition the row layout differs: the vtable does not match, nothing is dropped, and the detection shows it;
+  - `slot-lost` with another id in `has` turns healthy jobs red: then the case that is only inferred today is real and needs its own fix.
+- Open, not from this branch: `ClBesideLink` can hand a row to an object whose slot is already taken [inferred]. `ClLayerPost` runs EA's fix-up 0xAB5130 over the whole lot on a keep page-in, and V-660-41 says it is not idempotent on live objects; not checked whether kept objects can move.
+
 ### 220.6 r3 open items, classified from the packs (2026-12-12, static, branch `bugfix/clouded-1208z-regex-1212`)
 - **season-settings** (FAIL, hollow): the picked lot (Crystal Springs, FishingVenue) paged in early by `why=clouded-create` (a SpiritMaker Spirit spawned on it during play) before step 36, so the state read `born=False` and the catch-up season path never ran on it. The 26 forbidden `season-skip=0 season-grow=0` lines are other lots (re-cloud and venue catch-ups with dt <= 45 h and no season change): the logForbid regex is too broad. Fix (open): the `catchup` pick skips lots with a spawner/Spirit maker (or the repro re-picks after a page-in), and the forbid regex names the picked lot (needs the pick line in the log). Not a product bug [verified, log lines].
   - Built 2026-12-12: harness op `catchuppick-nospawner[:item]` (CloudedCatchUp.CxCheck) skips lots holding an `InsectSpawner`, `RockGemMetalSpawner` or `SeedSpawnerRarity` (the three EA callers of `SpiritMaker.MakeSpiritFromSpawner(LotCurrent)` [verified, decompiled]); the repro uses it. The catch-up line of the picked lot ends with ` pick=1` (`CxPickTag`), and queue `clouded-season-settings-1212c` forbids `season-skip=0 season-grow=0 .*pick=1$` only (regexCases). Plain `catchuppick` is unchanged for the other catch-up repros.
@@ -9868,9 +9894,69 @@ Full history and open points: `docs/handoff/save-empty-lot-1212.md`. First game 
   4. The ghost's next visit hour is drawn again at each page-in: a ghost may come up to some hours earlier or later (accepted, as on the born path).
   5. A grave lot unchanged since the world file is written as a page now: a little more work at its page-out and at a save (accepted).
 
-## 227. Travel save: graves get their dead Sim back before the write (2026-12-13, `bugfix/travel-save-graves-1213`, NOT RUN in game)
+## 227. Handle waits are counted; ErrorTrap's broken load scan: cause found, first fix rejected (2026-12-13, `bugfix/recloud-wait-count-1213`, not run in game)
+
+- **Handle wait (report only):** `recloud: drop-wait released lot=0x... ms=N handles=N settle-over=yes|no`, counters 9340 (released waits) and 9341 (longest, ms). `settle-over=yes`: the 1 s settle window had ended too, so only the handles held the lot. `pagein-after-flush ... deferred` now ends in `cause=settle|script-handles|both handles=N`.
+- **"Collection was modified" in ErrorTrap `DereferenceController.Perform`:** ours, by a page-in, not by the re-cloud. ErrorTrap's replaced ScriptCore reports every reference `PersistReader` reads (`ExceptionTrap.OnLoadReference`), ErrorTrap appends it to `ObjectLookup.sRawList`; its scan one sim-minute after the load enumerates those lists and sleeps in `BuildReference` [verified, source and ScriptCore IL]. Destroying objects only touches `sPostDisposed`, which is never enumerated [verified]. ip-clouded-sweep-1208x3: the error is at 11:27:32, the re-cloud of 0x08F30052956C2AB0 at 11:27:40; the last scan line is right after the page-in of 0x08F300531997D750 (four `DoorFrenchTwoTile`, the class being scanned) [verified, log]. That this page-in is the one that broke it, and that careers-settle 12-12 00:22 is the same, is [inferred]. The plain game could only do it by reading saved objects in that window [inferred].
+- **Effect:** the exception leaves the scan. Remaining controllers, `PostPerform`, deletion of found leftovers and `ObjectLookup.Clear()` are skipped, so its lists stay in memory until the world quits [verified, source].
+- **Rejected fix (commit 09d4e656d, taken out, in no build):** our page-in reads set `ExceptionTrap.OnLoadReference` and `OnLoadArrayReference` to null from one sim-minute after the load on and put them back in a `finally`. The two fields were found by name in a replaced ScriptCore; the whole delegate was muted, so every mod listening there lost the calls, not only ErrorTrap. EA's ScriptCore has no such type [verified, IL], so no EA listener was affected.
+- **Why rejected: it can make ErrorTrap delete a good object** [verified in source as a possible path, not seen in a run]. `DereferenceGameObject.Perform` takes each object that is out of the world, not in an inventory and without a parent, and asks `ObjectLookup.GetReference` who holds it. A holder without a rule keeps the object ("RETAINED"); when every holder it knows may be cleared, the object goes to `AddToBeDeleted` and `ProcessToBeDeleted` destroys it. The reader reports a reference from a page to a live object outside the lot too (`PersistReader`, the same `LoadReference` call; our page marshaler returns the live object). With the listeners muted, a holder on a lot paged in during the scan is unknown, so the veto is missing. `DereferenceSimDescription` has the same shape: a description that is in no Sim list loses its references, a dead Sim held only by a paged-in grave for example [inferred]. The muted read also lets the scan reach its delete step, which the exception skipped. ErrorTrap has no household exemption, so controlled Sims' objects were in scope.
+- **Objects the scan never saw at all** are safe: it walks only reported children, and an object in the world returns early [verified, source].
+- **Left as it is:** the exception stays possible. It costs the rest of that scan and its lists stay in memory until the world quits; nothing is deleted by it.
+- **Better fix (not built):** keep the listeners and make ErrorTrap's two loops (`DereferenceController.Perform`, `ObjectLookup.BuildReference`) walk by index up to the current count, as an upstream patch or a ts3fixes swap beside `errortrapspread` (docs/146). A late reference is then seen and breaks nothing. `sLookup` keeps an answer built before the page-in, so the delete step must also ask again.
+- **Open, older than this branch:** a holder on a lot that is still out during the scan is unknown to ErrorTrap in the same way [inferred]. The delete step should wait, or skip an object, while a lot is out. Check: `Out of World Object Found` and `SimDescription Removed` in the ErrorTrap logs of clouded runs against a run without clouding.
+- **Static review:** what stays is report only: no page-in decision reads the new counters or lines. `RcDropPending` returns what it returned before.
+- **Pre-mortem:** the released line runs from the first ask that found a handle to the first that found none, so a lot nobody asks for again shows a wait that is too long; a lot dropped twice counts its first handles only until the wait ends.
+
+## 229. ErrorTrap deletes nothing while lots are out (2026-12-13, `bugfix/errortrap-cloud-compat-1213`, NOT RUN in game)
+
+Section 228 is on `research/errortrap-cloud-delete-1213`. Player decision: no comparison runs, make it compatible from the source.
+
+- **How it decides** [verified, NRaas source]: its scan takes the objects the save reader reported; one that is out of the world, without a parent and with no reported holder that objects is queued, and `ErrorTrap.ProcessToBeDeleted` destroys the queue at the end. An object flagged as in an inventory that has none is queued without asking a holder.
+- **Chosen: A, plus late references that do not break the scan.** B would need the references of every page without reading it. C would make a lot wait for a scan that sleeps per object and has no bound.
+- **Setting or hook of its own** [verified, source]: only `kPerformDereferencing`, which stops collecting for the whole session, so all its repairs too. No public hook for the delete step.
+- **Switch:** `kCloudedErrorTrap` (on), acts only while clouding is live (`CbLive`). Code: `ErrorTrapCloud.cs`, rules in `ErrorTrapCloudCore.cs`.
+- **When nothing is deleted:** a lot is out, loading or being dropped now; or lots were out at the world load; or one of our reads ran since the load. All lots in all the time: ErrorTrap as always.
+- **Guarded:**
+  - Both delete queues (`ProcessToBeDeleted` swapped): every object kept, queue emptied.
+  - `DereferenceManager.Perform` (the existing `etderefdiag` swap) answers "a holder keeps it" for live objects, Sim descriptions and event listeners, so a Sim description is not stripped from its family and no listener is removed.
+  - An object our page-out destroyed keeps its references while its lot is out. Other destroyed objects are cleaned up as before.
+  - Deletes queued by a page-in after the scan are dropped at world quit. ErrorTrap keeps that queue over a world change and would destroy by object in the next world [verified, source; not seen].
+- **Script error:** one read of ours now collects into empty lists, which are then added to ErrorTrap's lists. A list that grows is replaced by a longer copy, so a scan asleep in the old one goes on. Nothing is hidden (the rejected fix of sec. 227 hid it). Only from the load to the end of the scan. It needs the `PersistReader.ReadObjects` swap of the sliced read; without that swap the error can still happen, the delete guard still works.
+- **Not guarded:** repairs ErrorTrap makes directly in its checks and in `Inventories.CheckInventories`; deletes by other mods.
+- **Household, selected, unknown scope:** every object is kept, whoever owns it, so no exemption is needed.
+- **Missing or other members:** no guard, one line, no throw. ErrorTrap then deletes as before, also while lots are out.
+- **Log:** `errortrapcloud: ErrorTrap found version=100 guard=on ... lots-out=N` or `errortrapcloud: ErrorTrap <reason>, nothing guarded` per load; `errortrapcloud: kept <class> id= lot= reason=lot-out|lot-paged-in-since-load|lot-out-at-load` per object (first 200 of a load).
+- **Other NRaas modules** [source, partly read]:
+  - Overwatch `CleanupInventory`, `CleanupCellPhones`, `CleanupHomework`: judge inventories that are loaded, not who refers to an object.
+  - Overwatch `CleanupJigs`: commented out in the source, never runs [verified, source; the installed package was not compared].
+  - Overwatch `CleanupVehicles` (nightly): walks vehicles and parking spaces that are loaded, so a vehicle whose space is on a lot that is out may look stray. Owned cars and boats are skipped (`GeneratedOwnableForNpc`), so this reaches vehicles generated for NPCs [verified, source; the end of the method was not read].
+  - Register: no object deletes found. MasterController: only on a player's command. `CleanupRelationships` judges Sim descriptions, which stay in. `CleanseTheDead` collects dead Sims and looks for their graves among the loaded ones; a grave on a lot that is out is not found, so the dead Sim can look graveless and be disposed for good [inferred, I-1213-25].
+  - ErrorTrap at world quit only clears its lists [verified].
+- **Tests:** `tools/selftest/errortrapcloud` (rules, a merge in the middle of a walk, call sites), 16 of 16 mutants killed. Steam compile ok, review fixes included. EA compile not done: those assemblies are not on this machine.
+- **Pre-mortem:** real leftovers stay in a clouded save until a load with all lots in; a swap refused because ErrorTrap's method was already compiled shows as "nothing guarded"; a big list is copied once per lot read during the scan.
+- **Second review (2026-12-13):**
+  - The members decide, not the version number, which is only logged. The installed package of the test machine is version 100 and has all members used here [verified, its DLL].
+  - After the scan nothing in ErrorTrap reads its lists before the world quit, but every page-in added to them and so kept the paged-out objects alive [verified, source]. Those references are now thrown away. A sliced read is merged once, when it is complete.
+  - `ScriptProxy` sets the target's `Proxy` to null when it goes, so a destroyed object can have no id and did not match the dropped ids. Without an id it now counts as ours while a lot we dropped is out.
+  - Leftovers in a world where a lot is out at every load are never cleaned: accepted for this release, keeping too much is better than deleting. No catch-up. Each load ends with `errortrapcloud: load scan done, kept=N objects= sims= listeners= reason=`, so normal runs show whether the number grows from save to save.
+
+### 229.1 Graves, vehicles, the other checks: read through (2026-12-13)
+
+- **Overwatch `CleanseTheDead`: no risk from a lot that is out** [verified, source]. Off by default. It lists every dead Sim without a household, body or living family, but its alarm passes `requireMausoleum=true`, and `Cleanse` then skips each Sim that was not found through an urn in the inventory of a loaded mausoleum. A grave that is out is never in that list.
+- **The dead Sim stays known.** Re-cloud holds the description and `CiFindHook` answers `GetHomelessSimDescriptionsFromUrnstones`, `SimDescription.Find`, `DoesUrnstoneExistForSimDescriptionId` and the genealogy purge as if the grave were in. Graves born out at load stay loaded (`kCloudedKeepUrns`). `FindGhostsGrave` is not answered.
+- **ErrorTrap `DereferenceSimDescription`** [verified, source]: judges by resident or grave list, only strips references. The held Sims are in that list, and `EtcKeep` refuses the strip while lots are out.
+- **EA** [verified, decompiled]: `OnWorldLoadFinished` disposes a Sim without a household only when it has no death type, it does not look for a grave. `GameStates` disposes a Sim that died while travelling and has no grave; that Sim has a household, whose graves never go out.
+- **Story Progression, Register:** their removals start from households, not from the dead without a grave [source, callers only].
+- **Open:** a second grave made by a MasterController command while the first is out (I-1213-26).
+- **Overwatch `CleanupVehicles`:** no. It destroys loaded vehicles that no loaded residential space, rack or post holds. A vehicle that goes out with its lot is not looked at, and a kept vehicle keeps its holder (sec. 217) [inferred].
+- **ErrorTrap `Checks/*`:** no. The only delete is an object in an inventory without an owner, and that goes through the guarded queue. Roles are dropped only without a Sim, plants are only joined with their seed.
+- **ErrorTrap event-listener controller:** it removes a listener whose target is destroyed, so it would do that to a target our page-out took; `EtcKeep` refuses it while lots are out.
+
+## 230. Travel save: graves get their dead Sim back before the write (2026-12-13, `bugfix/travel-save-graves-1213`, NOT RUN in game)
 
 - Fault [verified, source]: a travel save never waits for page-in checks (`SaveDrainMore`), and `RcSavePageInOne` skips a lot whose row ended. A re-clouded lot that came in shortly before the trip is written before `RcFinish`, so its live graves go into the file without their dead Sim. The same for a lot still out or half loaded after the 30 s retry.
 - Evidence [verified, logs]: 8 of 17 runs with a travel save wrote it with such a lot waiting. None had a grave, so the loss on a grave lot is [inferred].
 - Fix: `SgGraves` in `SgRefuse`, right before EA's write. Lots that are in: every save. Lots that are out: only when the save is written anyway. Line `save-guard: graves given back before the write`.
 - Open: kept items of the same waiting lots are not put back either; exact change for `RcSavePageInOne` in `docs/handoff/travel-save-graves-1213.md`.
+

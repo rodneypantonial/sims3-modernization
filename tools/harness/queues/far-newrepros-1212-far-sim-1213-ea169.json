@@ -569,7 +569,7 @@
  "jobs": [
   {
    "id": "bp-far-tie",
-   "note": "Far stack on (farsim, farsimt3, farhold, farsimt4). A best friend of the selected Sim is refused as \"excluded tie\" and keeps its body for 180 s at ultra; control: the same NPC goes far without the tie. farcensus prints the old / new moodlet rule counts (9340-9344) with the rule off. Household: forced go-far of every household Sim refused. [est 13 min]",
+   "note": "Far stack on (farsim, farsimt3, farhold, farsimt4). A best friend of the selected Sim is refused as \"excluded tie\" and keeps its body for 180 s at ultra; control: the same NPC goes far without the tie. farcensus prints the old / new moodlet rule counts (9365-9369) with the rule off. Household: forced go-far of every household Sim refused. [est 13 min]",
    "asi": "game-copy/ts3native.asi.far-sim-1213-ea169",
    "iniBase": "game-copy/ts3native.ini.far-sim-1213-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.far-sim-1213-ea169",
