@@ -96,7 +96,7 @@ namespace Ts3Fixes
 
             // a page-in of a row without its reader
             World(A); sCslReader = new object(); CloudedIc.On[A] = 2; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A), "the reader is there: normal page-in");
-            World(A); Ok(!CslKeepLoaded(A, "t") && CslDeferred(A) && How.Count == 0, "empty lot: it loads, that is its first copy");
+            World(A); Ok(!CslKeepLoaded(A, "t") && CslDeferred(A) && How.Count == 0 && sSgPartial.Count == 0, "empty lot: it loads, that is its first copy");
             World(B); CloudedIc.On[A] = 2; Ok(!CslKeepLoaded(A, "t") && How.Count == 0 && sCslNoReader.Count == 0, "not a deferred row: normal page-in");
             World(A, B); CloudedIc.On[A] = 2; sCbFails[A] = 1;
             Ok(CslKeepLoaded(A, "t") && !CslDeferred(A) && CslDeferred(B) && sCslNoReader[A] == 2 && sCbEnsureHeld[A] == CloudedCore.kEnsureUnbound && sCbFails.Count == 0, "saved objects in: row ended, lot marked, no load");
@@ -112,7 +112,7 @@ namespace Ts3Fixes
             World(A); CslBlindIn(A, false, 0); Ok(sSgNoScript.Count == 0 && sCslNoReader.Count == 0, "with its reader: a normal lot");
             World(A); CloudedIc.All = 0; CslBlindIn(A, true, 0); Ok(sSgNoScript.Count == 0, "a lot saved empty loses nothing");
             World(A); CloudedIc.On[A] = 2; BookThrows = true; Ok(CslKeepLoaded(A, "t") && !CslDeferred(A) && How.Contains("threw"), "a throw in the books never loads it again");
-            World(A); CloudedIc.V = 16; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A), "an older native: the old path");
+            World(A); CloudedIc.V = 16; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A) && sSgPartial.Count == 0, "an older native: the old path, its census word is no object count");
             if (sBad == 0) Console.WriteLine("cslreader " + sRun + "/" + sRun + " ok");
             return sBad == 0 ? 0 : 1;
         }
