@@ -166,3 +166,9 @@ namespace Ts3Fixes
         }
     }
 }
+// check for the mutants: --check "node tools/selftest/rhhousehold/run.ts"
+// mutant: ["a left job is pushed","return ownersCareer && hasLevel","return hasLevel"]
+// mutant: ["a job whose lot is out is not pushed","(bound || targetsOn && parked) ?","bound ?"]
+// mutant: ["a second wait is queued","if (targetsOn && parked && waiting) return kPushWaiting;",""]
+// mutant: ["a late leave is logged as ours","&& hoursUntilStart >= lead - 5 / 60.0",""]
+// mutant: ["a missed start of an NPC is logged","return household && ownCareer","return ownCareer"]

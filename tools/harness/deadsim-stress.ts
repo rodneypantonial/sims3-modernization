@@ -22,6 +22,7 @@ import { parseArgs } from 'node:util';
 import assert from 'node:assert/strict';
 
 export const UNDER_TEST = ['errortrapsims', 'errortraplookup', 'errortrapctl', 'celebritydeadsim', 'ghostreactdeadsim', 'dreamnodedeadsim', 'overwatchdeadsim', 'outfitwaitsaved'];
+// mutant: ["a switch that must stay off may be on","if (p[n] !== false) f.push","if (false) f.push"]
 export const STAY_OFF = ['casuihandlers', 'simrefsdeadsim'];
 // > 0 in every one of Dalexlol's stress runs (PR #324: al355, al358); ghost / overwatch / dream-node were "up to", outfitwaitsaved al359 only: reported
 export const REQUIRED = ['errortrapsims_dropped', 'errortraplookup_dropped', 'errortrapctl_dropped', 'celebritydeadsim_unregistered'];
