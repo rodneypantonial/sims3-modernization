@@ -32,12 +32,12 @@ A contributor release on top of v0.3.4. It adds the contributor fixes that have 
 - **Social jigs (PR #1022).** An NPC whose route is blocked only by another pair's social jig walks through the jig after the grace. Your household is left to the game (`kSocialJigClip`).
 - **Children and teens go to school again (our bug, in v0.3.0 to v0.3.4).** Children and teens in town go to school again. A fix of ours kept them at home since v0.3.0. The cause: a fix of ours (`kGoToWorkStale`) wrongly dropped the game's "time to go to school" call. Neighbourhood children and teens, and any child of yours without a school bus, were not sent to school. Children picked up by the school bus were not affected. The fix still stops calls for a job the Sim has left.
 - **Door greetings (PR #1039).** The front-door greeting step also runs in the pre-planned route callback, so an NPC visitor is not left ungreeted at the door (`kPrePlanCallbackGreet`).
-- **Visible plans no longer wait on a finished route job (PR #1040).** With `jobyieldready`, a plan whose own route job is already done is collected at once instead of waiting for another Sim's job; only the collect tick moves, the route is the same (`kReadyOwnDone`, with a `ts3native` part).
 
 ### Still off
 
-- The household variants of every new fix except `kBunkMakeBedHousehold`.
+- The household variants of every new fix except `kBunkMakeBedHousehold` and the nine wish fixes named above.
 - `kReachDoor` (door openings in the older reach fixes): not proven. The fire put-out reach (`kFireClip`) works exactly as in v0.3.4: the part of PR #1003 that moved it onto the shared reach step is not in this release. The kitchen-chore reach (`kReachUse2`) also keeps its v0.3.4 steps while `kReachDoor` is off.
+- `kReadyOwnDone` (PR #1040, a finished route plan is collected at once): its in-game check has not passed yet, so it stays off. The code is in both files.
 - `kReachMemoFire`, `kReachMemoFireHh` (PR #1021, fire put-out memo): its in-game proof ran an earlier build.
 - `kWishDateRootHh` and `kWishPetGateHh`: they rewrite saved wish state of household Sims at load; no save test yet. Seven wish fixes with no in-game result yet: `kWishFortuneBranch`, `kWishFightWinner`, `kWishCanineLittle`, `kWishFashionAdvice`, `kWishGolfRange`, `kWishLifetimeLoad`, `kWishMealSubject`.
 - `kDoorSeatOpen`, `kFrontRoomOnce` (no real case found); `posturecastguard`, `petreactionclips`, `houseboatwait`, `stalelevel`, `levelpin` (no proof yet); the log-only switches `petidletrace`, `npcstallendlog`, `houseboatwaitlog`.

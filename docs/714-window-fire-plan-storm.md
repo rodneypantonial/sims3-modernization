@@ -101,7 +101,7 @@ tuned-gate, ea-ini, pr-preflight). Not run in game: no agent step starts a firef
 fires, so a forced repro cannot show the off case. Natural test: a firefighter large fire on a tall Bridgeport
 apartment building. With the switch on, 8220 rises and the `routefail` window-goal bursts stop after the first one.
 
-## 6. Proof on the shared memo (2026-12-13, built, NOT RUN)
+## 6. Proof on the shared memo (2026-12-13, PASS on EA 1.69, job bp-windowreachmemo-proof-ea of 2026-12-12 22:27 UTC: the on arm skips 4 of 30 plans for NPCs with the same answers and 0 for the selected Sim)
 
 s2591 ran the code from before the memo moved to `ReachMemo.cs` (docs/721), so it does not prove the v0.3.5 code. Repro
 `windowreachmemo-probe` (queue `v035-proof-1213-ea`, EA 1.69, Baseline-BP, both arms in one load) is the same forced probe plus:

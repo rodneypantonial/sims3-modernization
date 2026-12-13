@@ -337,4 +337,5 @@ reachmemofirehh
 # code plus a live-path check (hook runs), no behavioural off/on result, so they stay off until an in-game check shows the fix:
 #   wishfortunebranch wishfightwinner wishcaninelittle wishfashionadvice wishgolfrange wishlifetimeload wishmealsubject
 # preplancbgreet (#1039): moved to default ON in the v0.3.5 RC (forced repros ungreeted-frontdoor s2870 and ungreeted-celebrity: off enters, on stays outside), so no longer listed
-# readyowndone (#1040): moved to default ON in the v0.3.5 RC (two A/B soaks s2864/s2865 and s2868/s2869 on Isla Paradiso, no hitch regression), so no longer listed
+# readyowndone (#1040): default OFF in v0.3.5, its in-game proof has not passed (docs/664 §8), not proven ON:
+#   readyowndone

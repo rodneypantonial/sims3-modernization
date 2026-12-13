@@ -1,7 +1,7 @@
 # 664: visible Sims wait for a route job that is already done (readyowndone)
 
 2026-12-10, static + one player log (build 0.36.310-m1203d, Isla Paradiso, ~2.7 h), built from code; A/B s2864/65 and s2868/69 (contributor); ON in the v0.3.5 RC, needs CI / in-game confirmation of the native build.
-Switch `readyowndone` (ts3fixes, ON in the v0.3.5 RC; needs `jobyieldready` and a ts3native with JOBBUSY op 3), counters
+Switch `readyowndone` (ts3fixes, OFF in v0.3.5, §8; needs `jobyieldready` and a ts3native with JOBBUSY op 3), counters
 [6036-6038] ([6039] spare), native log line `route jobs ready own:`, native selftest `TestJobYield` case 7.
 
 ## 1. How an async plan runs [verified, code]
@@ -94,10 +94,20 @@ Household (gate WARN): the flagged lines are the existing `skipped` poll flag in
 its own finished job sooner, with the same planner, job and result, so household Sims get the vanilla result with less
 wait (CLAUDE.md: proven-exact speedups stay for controlled Sims). No exemption is needed.
 
-## 8. In-game proof (2026-12-13, built, NOT RUN)
+## 8. In-game proof (2026-12-13, run 5 times, no PASS: OFF in v0.3.5)
 
-`readyowndone` is on by default in v0.3.5, but ts3native's op 3 has never been seen working in a game. Rodney 2026-12-13: it
-ships on only if a repro shows that it runs. Repro `readyowndone-crowd` (queue `v035-proof-1213-ea`, EA 1.69, Baseline-BP,
+Result: `readyowndone` is OFF in v0.3.5, because Rodney's rule is "on only with a passing fresh repro" and no run passed. The
+last run (12:33 PHT, build a3d1955f5, EA 1.69) failed through a fault in the test, not in the switch. Its last check compares
+six route hashes, but the pattern expects `}` right after `"sig"` while the agent's answer has `"paths"` there, so it cannot
+match any answer. The answer itself is what the check was meant to accept: all six hashes are equal (CF5848C5, 3 off, 3 on).
+The steps before it passed: off arm asks +0 and native +0 with 1544 polls skipped, on arm asks +611, let through +370, native
++71. This is not a PASS: the step after it (switch still on at the end) did not run, the 9 minutes of play were cut short,
+and the run before it (10:22) had three different hashes in the on arm. That run was put down to the Sim's own route moving
+her start point, which the last run supports but does not prove. Next: correct the pattern, with the real answer as its test
+case, run once more, then decide for a later release. The two runs of 2026-12-12 (UTC) and the 10:05 run failed earlier, on the
+household route itself.
+
+Rodney 2026-12-13: the switch ships on only if a repro shows that it runs. Repro `readyowndone-crowd` (queue `v035-proof-1213-ea`, EA 1.69, Baseline-BP,
 both arms in one load). It is forced stress: 20 spawned Sims get one Go Here in the same tick, several times per arm.
 
 - Off arm: [1275] must rise (plans did wait behind other Sims' jobs), [6036] and the native let-through count must not.
