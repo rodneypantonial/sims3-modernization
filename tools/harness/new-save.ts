@@ -75,5 +75,6 @@ await agent('set_speed', { speed: 'pause' });
 const saveGuard = stallGuard('save', { port: Number(values.port) });
 // the agent waits for an open popup before it saves; nothing else clears dialogs in this script
 const saved = await saveAndCheck({ ag: agent, log }, values.save, { guard: async () => { await clearDialogs(); return saveGuard(); } });
+// mutant: ["failed save does not stop", "if (saved.error) throw", "if (false) throw"]
 if (saved.error) throw new Error(`save_game: ${saved.error}`);
 log(`created ${values.save}.sims3 in ${values.world} with the ${pick.name} household`);

@@ -672,3 +672,4 @@ tools/selftest/bornensure/run.ts TIMING
 tools/selftest/cslreader/run.ts SLOW
 tools/selftest/namedwarphold/run.ts TIMING
 tools/selftest/playwait/run.ts
+tools/selftest/savewiring/run.ts

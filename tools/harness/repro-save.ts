@@ -15,6 +15,7 @@ export async function reproSave(ag: Ag, tag: string, stuck: object[]): Promise<s
   await ag('autopilot', { enabled: false }); // it would unpause the save
   await ag('set_speed', { speed: 'pause' });
   const v = await saveAndCheck({ ag }, name);
+  // mutant: ["failed save returns a name", "if (v.error) {", "if (false) {"]
   if (v.error) { await ag('autopilot', { enabled: true }); console.log(`repro save ${name} not written: ${v.error}`); return null; }
   mkdirSync(join(ROOT, 'probe-out', 'repro'), { recursive: true });
   writeFileSync(join(ROOT, 'probe-out', 'repro', `${name}.json`), JSON.stringify({ save: name, tag, stuck }, null, 1));

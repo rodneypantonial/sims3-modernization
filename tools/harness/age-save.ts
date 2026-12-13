@@ -68,6 +68,7 @@ async function saveAsInner(name: string): Promise<void> {
   await dismissDialogs();
   // a save that is not on disk prints no "saved" line, so queue.ts records no checkpoint (and no final save: FAIL)
   const v = await saveAndCheck({ ag: agent, log: l => console.log(`${stamp()} ${l}`) }, name, { guard: stallGuard(`save ${name}`, { port: Number(values.port) }) });
+  // mutant: ["failed save still says saved", "if (v.error) {", "if (false) {"]
   if (v.error) { console.log(`${stamp()} save ${name} FAILED: ${v.error}`); return; }
   console.log(`${stamp()} saved ${name}`);
 }

@@ -597,6 +597,7 @@ const reproStep = async (s: any) => {
   if (save) { // the disk decides on a save, also with "until" or "optional" (as repro.ts); runStep takes saveCheckMs off the step's wait
     const v = await save.finish(r, { name: s.args?.name, expectRefused: s.expectRefused });
     console.log(`${stamp()} ${v.line}`);
+    // mutant: ["failed save does not fail the step", "if (v.error) await reproFail(", "if (false) await reproFail("]
     if (v.error) await reproFail(`save not written: ${v.error}`);
     r = { ...r, ok: true, saveCheckMs: v.spentMs };
   }

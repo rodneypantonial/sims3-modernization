@@ -177,6 +177,7 @@ if (values.save) {
       log(`agentArm ${arm}: ${st?.reads} of ${st?.want} done`);
     }
   }
+  // mutant: ["missing save file not looked for", "direct ? '' : missingSave(values.save!)", "''"]
   const gone = direct ? '' : missingSave(values.save!);
   if (gone) throw new Error(`load_save: ${gone}`);
   const tLoad = direct ? tStart : Date.now(); // direct: the load starts with the game

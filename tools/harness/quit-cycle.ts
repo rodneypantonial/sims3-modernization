@@ -93,6 +93,7 @@ if (import.meta.main ?? process.argv[1]?.endsWith('quit-cycle.ts')) {
   await ag('autopilot', { enabled: false });
   await ag('set_speed', { speed: 'pause' });
   const sv = await saveAndCheck({ ag, log: l => console.log(`${stamp()} ${l}`) }, name);
+  // mutant: ["failed save does not stop", "if (sv.error) {", "if (false) {"]
   if (sv.error) { console.log(`FAIL: save_game ${name}: ${sv.error}`); process.exit(1); }
   console.log(`${stamp()} saved ${name}`);
   await sleep(5000);  // the player quit some seconds after the save
