@@ -44,13 +44,15 @@ namespace Ts3Fixes
         }
 
         static readonly Dictionary<ulong, List<AcRec>> sAcCarry = new Dictionary<ulong, List<AcRec>>();
+        // Global timers left to EA at a page-out, with their owner's id: the page-in hands them to the new object (AcReown)
+        static readonly Dictionary<ulong, List<KeyValuePair<ulong, object>>> sAcLeft = new Dictionary<ulong, List<KeyValuePair<ulong, object>>>();
         static MethodInfo sAcAdd, sAcClone; static FieldInfo sAcIndex, sAcHandle, sAcComps;
 
         static bool AcOn() { return Instantiator.kCloudedAlarmCarry && ShortcutOn("cloudedborn"); }
         static bool AcAll() { return AcOn() && Instantiator.kCloudedAlarmCarryAll; }
 
         static string sAcLast = "clouded-alarmcarry: none";   // harness op catchupcarry: the last page-in line
-        static void AcWorldReset() { sAcCarry.Clear(); sAcWait.Clear(); sAcLast = "clouded-alarmcarry: none"; }
+        static void AcWorldReset() { sAcCarry.Clear(); sAcLeft.Clear(); sAcWait.Clear(); sAcLast = "clouded-alarmcarry: none"; }
 
         static bool AcReflect()
         {
@@ -75,6 +77,14 @@ namespace Ts3Fixes
                 && !typeof(InteractionInstance).IsAssignableFrom(t) && !typeof(Delegate).IsAssignableFrom(t);
         }
 
+        // a helper's fields with its base classes' private ones (Type.GetFields leaves those out: one would be neither checked nor remapped)
+        static List<FieldInfo> AcFields(Type t)
+        {
+            List<FieldInfo> l = new List<FieldInfo>();
+            for (; t != null; t = t.BaseType) l.AddRange(t.GetFields(kInstAll | BindingFlags.DeclaredOnly));
+            return l;
+        }
+
         // the object a callback acts on: its target object, a component's owner, or a closure's first object field
         static GameObject AcAnchor(object target)
         {
@@ -83,7 +93,7 @@ namespace Ts3Fixes
             ObjectComponent oc = target as ObjectComponent;
             if (oc != null) return oc.Owner;
             if (target == null || !AcClosureType(target.GetType())) return null;
-            foreach (FieldInfo f in target.GetType().GetFields(kInstAll)) { g = f.GetValue(target) as GameObject; if (g != null) return g; }
+            foreach (FieldInfo f in AcFields(target.GetType())) { g = f.GetValue(target) as GameObject; if (g != null) return g; }
             return null;
         }
 
@@ -91,7 +101,7 @@ namespace Ts3Fixes
         static bool AcClosure(object c, AcRec r)
         {
             r.RemapF = new List<FieldInfo>(); r.RemapId = new List<ulong>();
-            foreach (FieldInfo f in c.GetType().GetFields(kInstAll))
+            foreach (FieldInfo f in AcFields(c.GetType()))
             {
                 object v = f.GetValue(c);
                 GameObject g = v as GameObject;
@@ -113,7 +123,7 @@ namespace Ts3Fixes
         static bool AcPaged(GameObject g, Dictionary<ulong, bool> paged) { return g != null && paged.ContainsKey(g.ObjectId.Value); }
 
         // one manager's timers that belong to the paged set; Global / owner-less ones are removed from mgr after the walk
-        static int AcScan(AlarmManager mgr, bool global, bool all, Dictionary<ulong, bool> paged, List<AcRec> l, ref int removed, ref int left)
+        static int AcScan(AlarmManager mgr, bool global, bool all, Dictionary<ulong, bool> paged, List<AcRec> l, ref int removed, ref int left, List<KeyValuePair<ulong, object>> kept)
         {
             List<object> stale = new List<object>();
             IDictionary timers = mgr == null ? null : sCxTimers.GetValue(mgr) as IDictionary;
@@ -147,8 +157,12 @@ namespace Ts3Fixes
                     int kind = all
                         ? CloudedAlarmCarryCore.TargetAll(cb.Target == null, owner != null && cb.Target == (object)owner, tg != null, tg is Sim, oc != null && oc.Owner != null && !(oc.Owner is Sim), closureOk)
                         : CloudedAlarmCarryCore.Target(cb.Target == null, cb.Target == (object)owner, tg != null, tg is Sim);
+                    // a Global timer on a live object outside the page set (another lot's or a kept one, maybe the household's): EA fires by the
+                    // target alone, a dead owner does not stop it [verified], so it stays EA's and fires on time
+                    bool outside = global && ((tg != null && !AcPaged(tg, paged)) || (oc != null && !AcPaged(oc.Owner, paged)));
+                    if (outside) kind = CloudedAlarmCarryCore.kTargetOther;
                     // a Global / owner-less timer EA would still fire (its target is not the dead object): leave it to EA
-                    if (kind == CloudedAlarmCarryCore.kTargetOther && CloudedAlarmCarryCore.RemoveStale(global, ownerRaw == null)) { left++; continue; }
+                    if (kind == CloudedAlarmCarryCore.kTargetOther && CloudedAlarmCarryCore.RemoveStale(global, ownerRaw == null)) { left++; if (owner != null) kept.Add(new KeyValuePair<ulong, object>(owner.ObjectId.Value, t)); continue; }
                     r.Global = global; r.NoOwner = ownerRaw == null;
                     r.Owner = owner != null ? owner.ObjectId.Value : 0; r.TargetKind = kind;
                     r.Target = tg != null ? tg.ObjectId.Value : kind == CloudedAlarmCarryCore.kTargetComponent ? oc.Owner.ObjectId.Value : 0;
@@ -176,7 +190,7 @@ namespace Ts3Fixes
         // RcOut, after the page set is fixed and before the first Destroy (the timers are cleared by the drop)
         static void AcCapture(Lot lot, ulong id, List<ulong> vector)
         {
-            sAcCarry.Remove(id);
+            sAcCarry.Remove(id); sAcLeft.Remove(id);
             if (!AcOn()) return;
             if (!AcScopeOk(lot)) { DiagLine("clouded-alarmcarry: out lot=0x" + id.ToString("X16") + " captured=0 scope=" + (Household.ActiveHousehold == null ? "unknown" : "household")); return; }
             if (lot.AlarmManager == null || !AcReflect()) { DiagLine("clouded-alarmcarry: out lot=0x" + id.ToString("X16") + " captured=0 reflect-failed"); return; }
@@ -185,9 +199,11 @@ namespace Ts3Fixes
             bool all = AcAll() && AcAllReflect();
             List<AcRec> l = new List<AcRec>();
             int removed = 0, left = 0;
-            int seen = AcScan(lot.AlarmManager, false, all, paged, l, ref removed, ref left);
+            List<KeyValuePair<ulong, object>> kept = new List<KeyValuePair<ulong, object>>();
+            int seen = AcScan(lot.AlarmManager, false, all, paged, l, ref removed, ref left, kept);
             int lotN = l.Count;
-            if (all && AlarmManager.Global != null) seen += AcScan(AlarmManager.Global, true, true, paged, l, ref removed, ref left);
+            if (all && AlarmManager.Global != null) seen += AcScan(AlarmManager.Global, true, true, paged, l, ref removed, ref left, kept);
+            if (kept.Count > 0) sAcLeft[id] = kept;
             if (l.Count > 0) sAcCarry[id] = l;
             PatchCounters()[kAcCaptured] += l.Count;
             DiagLine("clouded-alarmcarry: out lot=0x" + id.ToString("X16") + " timers=" + seen + " captured=" + l.Count + (all ? " global=" + (l.Count - lotN) + " stale-removed=" + removed + " left=" + left : ""));
@@ -257,10 +273,42 @@ namespace Ts3Fixes
             return c;
         }
 
+        // a timer left in Global at the page-out still names the dropped object as its owner: EA's owner index (OnDispose of an object
+        // off a lot, MoveAlarms) would miss it for the new one. Hand it over: owner and index only, the time and the callback are not
+        // touched, nothing is removed. A timer that fired or was removed meanwhile, or whose owner did not come back, stays as it is.
+        static int AcReown(ulong id)
+        {
+            List<KeyValuePair<ulong, object>> l; int n = 0;
+            if (!sAcLeft.TryGetValue(id, out l)) return 0;
+            sAcLeft.Remove(id);
+            AlarmManager g = AlarmManager.Global;
+            if (g == null || !AcReflect()) return 0;
+            IDictionary idx = sAcIndex.GetValue(g) as IDictionary, timers = sCxTimers.GetValue(g) as IDictionary;
+            if (idx == null || timers == null) return 0;
+            foreach (KeyValuePair<ulong, object> kv in l)
+            {
+                try
+                {
+                    GameObject owner = RcObj(kv.Key); object t = kv.Value, h = sAcHandle.GetValue(t), old = sCxOwner.GetValue(t);
+                    IList ts = timers[h] as IList;
+                    if (owner == null || old == null || ts == null || !ts.Contains(t)) continue;   // fired or removed meanwhile: EA took it out of its handle's list
+                    IList nh = idx[owner] as IList, oh = idx[old] as IList;
+                    if (nh == null) idx[owner] = nh = (IList)Activator.CreateInstance(idx.GetType().GetGenericArguments()[1]);
+                    nh.Add(h);
+                    if (oh != null) { oh.Remove(h); if (oh.Count == 0) idx.Remove(old); }
+                    n++; sCxOwner.SetValue(t, (object)owner);
+                }
+                catch (Exception) { }   // the timer stays EA's with its old owner, as before
+            }
+            return n;
+        }
+
         // RcFinish, after the reattach and the census, before CxRecloud
         static void AcApply(Lot lot, ulong id, long outT)
         {
             List<AcRec> l;
+            int reowned = AcReown(id);
+            if (reowned > 0) DiagLine("clouded-alarmcarry: in lot=0x" + id.ToString("X16") + " left-reowned=" + reowned);
             if (!sAcCarry.TryGetValue(id, out l)) return;
             sAcCarry.Remove(id);
             if (!AcOn() || !AcScopeOk(lot) || lot.AlarmManager == null || !AcReflect()) { DiagLine("clouded-alarmcarry: in lot=0x" + id.ToString("X16") + " captured=" + l.Count + " restored=0 off-or-scope"); return; }
@@ -278,8 +326,8 @@ namespace Ts3Fixes
                 bool ownerBack = r.NoOwner || owner != null;
                 AlarmManager m = r.Global ? AlarmManager.Global : mgr;
                 object target = null;
-                if (ownerBack && r.Method != null && m != null) { try { target = AcTarget(r, owner); } catch (Exception) { target = null; } }
-                bool targetBack = r.Static != null || target != null;
+                if (ownerBack && r.Method != null) { try { target = AcTarget(r, owner); } catch (Exception) { target = null; } }
+                bool targetBack = m != null && (r.Static != null || target != null);   // no Global manager: counted target-skip and named, never a throw
                 object made = ownerBack && targetBack ? AcStartupMade(m, owner, target, r, taken) : null;
                 int d = CloudedAlarmCarryCore.Decide(ownerBack, targetBack, made != null);
                 if (d == CloudedAlarmCarryCore.kSkipOwnerGone) { gone++; if (sFpoKilled.Contains(r.Owner)) killed++; else lost.Add(r.Key); continue; }

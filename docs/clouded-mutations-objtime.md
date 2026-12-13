@@ -165,6 +165,28 @@ Static review (2026-12-13): scope `AcScopeOk` unchanged (active household and un
 
 Pre-mortem: (1) a startup that arms a yielding alarm itself: double arm; `AcArmed` covers the same callback on the same owner, others unread. (2) A callback that sleeps for long holds its lot in. (3) `StartAlarm` called on a placeholder whose lot manager is out: guarded by the live-timer check. (4) 1212d may carry the same filter [inferred, not checked]. (5) Mutants: CloudedAlarmCarryCore.cs 37 of 42 killed (5 survivors are constant off-by-one and period arithmetic), CloudedAlarmCarry.cs (shell, needs game DLLs) 1 of 12 killed: only text asserts cover it, the game run is its test; ChildPlaceholderAlarm.cs has no selftest that compiles it, no mutant run.
 
+## 4.5 Four findings fixed (2026-12-13, branch bugfix/alarmcarry-findings-1213, not run in game)
+
+All in `CloudedAlarmCarry.cs`; no new switch, counter or save data. Ledger: docs/51 "Alarm carry findings (2026-12-13)".
+
+- Global timer on a live outside object (wide mode): EA fires a timer by its callback target alone, a dead owner does not stop it.
+  The carry took such a timer off Global, so it fired late, when the lot came back, also on a household object or one kept on the
+  lot. Now a Global timer whose target is an object, or a component of an object, outside the page set stays in Global
+  (`left=`). A lot manager's timer still goes with its owner at the drop and is carried.
+- Base-class private fields: `Type.GetFields` leaves them out, so a helper's inherited private field was neither checked (a Sim
+  or an interaction passed) nor remapped (the copy named the dropped object). `AcFields` walks the base classes, for
+  `AcClosure` and `AcAnchor`.
+- No Global manager at the page-in: a static Global callback threw out of `AcApply` and the lot's remaining alarms were lost. It
+  is now counted target-skip and named on the "alarms unequal" line; the others come back.
+- Owner of a left timer: a timer left in Global (target a Sim, a live outside object, a helper that cannot be copied) kept the
+  dropped object as owner, so EA's owner index missed it for the new object (`OnDispose` of an object off a lot,
+  `MoveAlarms`). `AcReown` at the page-in sets the owner and moves the index entry; time, handle and callback are not touched
+  and nothing is removed. Line `clouded-alarmcarry: in lot=0x.. left-reowned=N` (only when N > 0). A timer that fired or was
+  removed meanwhile, or whose owner did not come back, stays as it is.
+- Two timers after a page-in: not found. A startup that arms a persisted alarm without a guard would double it at every vanilla
+  load too; one that guards by its saved handle sees the left timer as after a load.
+- Selftest `tools/selftest/alarmcarryshell`: 69 cases, 241 mutants; the three cases marked KNOWN are strict.
+
 ## 5. Next
 
 1. Run `clouded-alarmcarry-1209.json` once exact page-in/out testing allows a game run. Rerun with kCloudedAlarmCarry off as the
