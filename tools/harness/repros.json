@@ -243279,7 +243279,7 @@
         },
         "max": 1500,
         "note": "household: rows 1-3 off, 4-6 on",
-        "mustMatch": "^\\{\"rows\":\\[\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\}(?:,\\{\"plan\":\"Succeeded[^}]*\"sig\":\"(?:\\1|\\2|\\3)\"\\}){3}\\]\\}$"
+        "mustMatch": "^\\{\"rows\":\\[\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"[^}]*\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"[^}]*\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"[^}]*\\}(?:,\\{\"plan\":\"Succeeded[^}]*\"sig\":\"(?:\\1|\\2|\\3)\"[^}]*\\}){3}\\]\\}$"
       },
       {
         "cmd": "patches",
@@ -243302,8 +243302,9 @@
       }
     ],
     "regexCases": {
-      "^\\{\"rows\":\\[\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"\\}(?:,\\{\"plan\":\"Succeeded[^}]*\"sig\":\"(?:\\1|\\2|\\3)\"\\}){3}\\]\\}$": {
+      "^\\{\"rows\":\\[\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"[^}]*\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"[^}]*\\},\\{\"plan\":\"Succeeded[^}]*\"sig\":\"([0-9A-F]{8})\"[^}]*\\}(?:,\\{\"plan\":\"Succeeded[^}]*\"sig\":\"(?:\\1|\\2|\\3)\"[^}]*\\}){3}\\]\\}$": {
         "match": [
+          "{\"rows\":[{\"plan\":\"Succeeded\",\"ms\":469,\"sig\":\"CF5848C5\",\"paths\":3},{\"plan\":\"Succeeded\",\"ms\":31,\"sig\":\"CF5848C5\",\"paths\":3},{\"plan\":\"Succeeded\",\"ms\":31,\"sig\":\"CF5848C5\",\"paths\":3},{\"plan\":\"Succeeded\",\"ms\":78,\"sig\":\"CF5848C5\",\"paths\":3},{\"plan\":\"Succeeded\",\"ms\":31,\"sig\":\"CF5848C5\",\"paths\":3},{\"plan\":\"Succeeded\",\"ms\":31,\"sig\":\"CF5848C5\",\"paths\":3}]}",
           "{\"rows\":[{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"},{\"plan\":\"Succeeded\",\"paths\":4,\"ms\":12,\"sig\":\"0A1B2C3D\"}]}"
         ],
         "noMatch": [
