@@ -431,12 +431,16 @@ EA deletes every record and closes the `.nhd`. The MemoryDB is empty after the l
 - **Mark:** the world-file mark on a save load now logs `born mark-skip .. source=save` instead of `mark-refused` (by design).
 - **ts3fixes:** `CslStage` logs a refused source (`cloudedsaveload: mark refused source rc ..`) instead of returning silently; harness
   op `saveload-pageone` pages one deferred lot in on demand (not through a save) and compares it to the census of the save.
+  Since 2026-12-13 the op only starts the page-in (`pageone lot=0x.. started`): the census was taken in the same call as `CbPageIn`,
+  before the objects' script init, and differed (1212e smoke, sv-core-saveload `equal no objects 2/2`). `CbFinish` compares the lot
+  right after it judged it and before the catch-up (`CslPageOneJudge`); op `saveload-pageone-result` answers `pending` until then, and
+  the repros poll it (120 s cap, a page-in that never finishes fails) before the strict `in yes equal yes` read.
 - **EA parity:** row `0x00FFD5F8 -> 0x01048B50` (live EA log + .rdata, `docs/data/ea169-overrides.csv`); retail row 0 (clouded is
   compiled out on retail).
 
 **Selftest + mutation:** `TestClouded` covers the take rule, no record = 5, outside the load only the latch, the open `.nhd` decides
 and latches, a closed or re-pathed package = 5, the `.world` lot unchanged, snapshot refused on a changed pin, taken on a match,
-not on a mismatch or with nothing deferred, dropped at quit, the deferred page-in opens the copy (`ClPageFrom`). Mutation run (native selftest per mutant): 11 of 11 mutants killed (take rule x2, open-now path compare, latch only in load, MemoryDB branch, ClWhy load flag, snapshot pin, snapshot switches the source, match gate, drop deletes, page-in reads the copy); unmutated baseline passes. The managed parts (CslStage refusal line, `saveload-pageone`) are covered by the queue only.
+not on a mismatch or with nothing deferred, dropped at quit, the deferred page-in opens the copy (`ClPageFrom`). Mutation run (native selftest per mutant): 11 of 11 mutants killed (take rule x2, open-now path compare, latch only in load, MemoryDB branch, ClWhy load flag, snapshot pin, snapshot switches the source, match gate, drop deletes, page-in reads the copy); unmutated baseline passes. The managed parts (CslStage refusal line, `saveload-pageone`) are covered by the queue; the start / judge / result wiring of `saveload-pageone` and its repro steps are pinned by `tools/selftest/csldeferredcatchup/run.ts` (6 wiring mutants).
 
 **Repros:** `clouded-saveload-rv` switches to the largest playable household first (`switch_household @other`): Baseline-Rivervue has
 no active household, so `household deferred 0 of [1-9]` could never pass and the stage treated the town as unknown scope. New
