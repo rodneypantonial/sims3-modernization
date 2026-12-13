@@ -20,7 +20,7 @@ Done here: the ts3fixes missing-key fixes (commit of this file). Not compiled in
 - `SimResetAlarms.cs` line 178 reads `idx[sim]`: not checked whether the key can be missing.
 
 ## State after the second session (2026-12-13, stopped at the context limit)
-Written, NOT compiled, not run in game:
+(Superseded by the third session below.) Written, NOT compiled, not run in game:
 - Agent: `save_game` waits up to 45 s for a popup, then saves synchronously; new command `save_result` {name, state, error, popup, age_ms}; `game_state.save_in_progress` is also true while it waits; `load_save` refuses a name `WorldFileSearch(1u)` does not list.
 - `tools/harness/save-written.ts`: `startSave` / `saveAndCheck` / `missingSave`, self-check with a fake Saves folder, 12 mutants (not run yet). It is NOT called by any script yet, so no step is checked today.
 
@@ -33,3 +33,18 @@ Next, in this order:
 6. Wiring cases in repro-wiring-selftest.ts (its fake `fetch` must answer save_result and game_state).
 7. Compile ts3agent for 1.69 (`TS3_REF_DIR` = game-copy/assemblies-ea169) and 1.67 through capped.ps1; born-double-mailbox-1213 goes first.
 Not covered: save-reload.ts, tests-be.ts, story-fuzzer.ts, travel-trip.ts, `wildflower_drain save_pending`.
+
+## State after the third session (2026-12-13)
+Steps 1 to 6 are done. The disk check now runs after every `save_game` and before every `load_save` in:
+- repro.ts and profile-world.ts (`save not written: <reason>`, also with `until` or `optional`; in repro.ts a `soft` step records it as a soft failure). The time spent comes off `waitS`. A missing save stops the run even on a soft step.
+- cycle.ts (before the load from the menu) and the reload steps of `clouded_sweep` in repro.ts (`load_save` only; no entry saves there).
+- age-save.ts (no "saved" line, so queue.ts fails the job), new-save.ts (error), quit-cycle.ts (FAIL), repro-save.ts (returns no name and prints the reason; it does not change the run's verdict).
+An agent without `save_result` works: then the disk check and `save_in_progress` decide.
+
+Checks: save-written.ts --self-check (12 of 12 mutants killed), repro-wiring-selftest.ts (32 cases; it runs the real repro.ts, age-save.ts, new-save.ts and quit-cycle.ts with a fake agent, and the reproStep of profile-world.ts), repro.ts 18 of 18 mutants killed, 12 more hand mutants in the other callers killed. Its lint fails when another harness script sends `save_game` or `load_save` without the check.
+Not tested: the missing-save check in the `clouded_sweep` reload; a live run.
+
+Still open, without the check:
+- save-reload.ts, tests-be.ts, story-fuzzer.ts and travel-trip.ts (the lint's `UNCHECKED` list; remove a name there when it is done).
+- `wildflower_drain save_pending` in the agent.
+- A correctness run in the game of one good save and the three `expectRefused` entries.

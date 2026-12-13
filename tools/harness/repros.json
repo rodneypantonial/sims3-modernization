@@ -137175,6 +137175,7 @@
           "name": "Repro-atlas-rings-refused-1126"
         },
         "waitS": 10,
+        "expectRefused": true,
         "note": "refused at 0x742A50 (code 4281420); no until: EA's error dialog keeps the save flag until it is closed"
       },
       {
@@ -325409,6 +325410,7 @@
         "waitS": 90,
         "optional": true,
         "soft": true,
+        "expectRefused": true,
         "note": "the failing save over the same name: carry picked, emit forced to fail after the pick; the answer is an error / failed save (not a FAIL of this step)"
       },
       {
@@ -336397,6 +336399,7 @@
           "everyS": 2,
           "maxS": 180
         },
+        "expectRefused": true,
         "note": "must be refused: the lot cannot come in (the retry waits its full 10 s)"
       },
       {

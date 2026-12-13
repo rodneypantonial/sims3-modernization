@@ -257,10 +257,10 @@ export async function runStep(s: LoopStep, io: StepIO, read: string[] = []): Pro
   const simMin = async () => Number((await io.ag('time'))?.result?.minutes_total);
   const before = names.length ? await patches() : {}, min0 = conds.some(c => 'simMinutes' in c) ? await simMin() : NaN;
   const r = await io.step(s);
-  const t0 = io.now();
+  const spentMs = Number(r?.saveCheckMs ?? 0), t0 = io.now() - spentMs; // the disk check of a save (save-written.ts) is part of the step's wait
   if (s.between) await io.ag('set_speed', { speed: 'ultra' });
   let why: StepDone['why'] = 'fixed';
-  if (!conds.length) { if (s.waitS) await io.sleep(s.waitS * 1000); }
+  if (!conds.length) { if (s.waitS) await io.sleep(Math.max(0, s.waitS * 1000 - spentMs)); }
   else {
     const quiet = conds.filter((c): c is { quiet: number; iterMs?: number } => 'quiet' in c);
     const iterMs = Math.min(...quiet.map(c => c.iterMs ?? QUIET_ITER_MS)), quietMs = Math.max(0, ...quiet.map(c => c.quiet));
@@ -749,6 +749,12 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   }
   g = game({}); d = await runStep({ cmd: 'strand_many', waitS: 3, between: 'normal' }, g.io);
   assert.deepEqual([d.why, d.secs, g.calls], ['fixed', 3, ['set_speed ultra', 'set_speed normal']]);
+  // saveCheckMs (save-written.ts): the save check's time is part of waitS, never added to it
+  for (const [spent, left] of [[7000, 23000], [40000, 0]]) {
+    const slept: number[] = []; let clk = 0;
+    const x = await runStep({ cmd: 'save_game', waitS: 30 }, { ag: async () => ({}), step: async () => { clk += spent; return { ok: true, saveCheckMs: spent }; }, sleep: async (ms: number) => { slept.push(ms); clk += ms; }, now: () => clk, halted: () => false } as any);
+    assert.deepEqual(slept, [left]); assert.equal(x.secs, Math.max(30, spent / 1000));
+  }
   // runSteps: after the window end, stop at a step with an until (or right after one the end cut); fixed-wait steps run on
   {
     const ran: string[] = [], logs: string[] = [];

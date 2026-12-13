@@ -18,6 +18,7 @@ import { captureHang, hangDir, launchGuard, stallGuard } from './game-alive.ts';
 import { BIN, GAME_EXE, killLeftovers } from './game-exe.ts';
 import { defaultSpec, problems, vanilla } from './vanilla.ts';
 import { atMenu, directLoadLine, loadSplitLine, peakPrivateMB, sameSave } from './load-split.ts';
+import { missingSave } from './save-written.ts';
 
 const { values } = parseArgs({ options: { save: { type: 'string' }, restart: { type: 'boolean' }, direct: { type: 'boolean' }, port: { type: 'string', default: '47891' } } });
 const direct = !!values.direct;
@@ -176,6 +177,8 @@ if (values.save) {
       log(`agentArm ${arm}: ${st?.reads} of ${st?.want} done`);
     }
   }
+  const gone = direct ? '' : missingSave(values.save!);
+  if (gone) throw new Error(`load_save: ${gone}`);
   const tLoad = direct ? tStart : Date.now(); // direct: the load starts with the game
   let r = direct ? { ok: true } : await agent('load_save', { file: values.save });
   const loadGuard = stallGuard('world load', { port: Number(values.port) }); // the agent is silent while loading: heartbeat, flag, commit, log

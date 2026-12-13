@@ -85,7 +85,7 @@ export function startSave(io: SaveIo) {
       return end({ error: `${name} was not written: ${why}` });
     };
     // a lost answer is not a refusal: the save may already run, the disk tells. "still pending" = the request was never sent
-    if (!r?.ok && !/no reply|timeout|timed out|aborted/i.test(String(r?.error ?? ''))) return refused(String(r?.error ?? 'no answer'), false);
+    if (r && !r.ok && !/no reply|timeout|timed out|aborted/i.test(String(r?.error ?? ''))) return refused(String(r?.error ?? 'no answer'), false);
     if (!name) return end({ error: 'the save has no name and the agent named none' });
     let lastMark = '', wholeAt = 0, dialogAt = 0, idle = 0;
     for (;;) {
@@ -141,7 +141,7 @@ if (process.argv[1]?.endsWith('save-written.ts') && process.argv[2] === '--self-
   // one case: a fake Saves folder, a virtual clock and an agent that answers from `at(seconds since the step)`
   type Case = { old?: boolean; name?: string; reply?: any; at: (s: number, put: (file: string, size: number, name?: string, ageS?: number) => void) => { result?: any; inProgress?: boolean; dialog?: string[] | null; silent?: boolean }; o?: SaveOpts };
   const run = async (c: Case) => {
-    const dir = join(root, String(++n)), start = Date.now(); let t = 0;
+    const dir = join(root, String(++n)), start = 1.8e12; let t = 0; // a fixed clock: the check never reads the real one
     const put = (file: string, size: number, name = 'Foo', ageS = 0) => {
       const d = join(dir, `${name}.sims3`); mkdirSync(d, { recursive: true });
       writeFileSync(join(d, file), 'x'.repeat(size)); const w = new Date(start + t - ageS * 1000); utimesSync(join(d, file), w, w);
