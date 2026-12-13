@@ -203,19 +203,6 @@
       ]
     },
     {
-      "file": "tools/selftest-all.ts",
-      "replace": [
-        [
-          "repro-gif 14, ",
-          ""
-        ],
-        [
-          "^ *'tools/harness/repro-gif[.]ts': [0-9]+,\r?\n",
-          ""
-        ]
-      ]
-    },
-    {
       "file": "docs/1006-process-leaks.md",
       "replace": [
         [
