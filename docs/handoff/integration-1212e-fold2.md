@@ -42,6 +42,19 @@ Done: merges, `deadrefs` selftest (PASS, 9 of 9 mutants), Steam compile without 
 - Queues `integration-1212e-smoke`, `-sweep` (both standard package), `-recloud-auto` (-on) and `save-matrix-integration-1212e` dry-run with 0 errors. Not started.
 - Still missing: the job for a day with school and work, and the ErrorTrap lines.
 
+**Not landed (2026-12-13, stopped at the context limit).** The full selftest was red and was stopped before its end, so more failures are possible. No gate, dev `merge/integration-1212e` is still 401ae1a9d.
+Red, all from the fold, none caused by load:
+1. `fix-repro-check`: `householdtargets` and `cloudedrecloudroutecross` are missing from the agent's names list (mods/ts3agent, PatchHandlers.cs). This changes the agent package: build it again, replace `game-copy/ts3agent.package.integration-1212e` and the hash in its builds.json row (the set has never run).
+2. `proven-fixes`: `cloudedrecloudroutecross` is neither in the set nor in its excluded block (tools/harness/sets/proven-fixes.txt).
+3. `swap-stack-audit`: four new swaps of GraveLookup.cs (Urnstone.FindGhostsGrave, Urnstone.CreateGrave and the two originals): `--recompute`, then review (docs/242).
+4. `householdexempt`: eight unlisted scope lines: CloudedRabbitHoleHousehold.cs 3, CloudedRecloud.cs 1, CloudedRecloudTrigger.cs 3, CloudedSaveLoad.cs 1. Reviewed entries with reasons: dev `bugfix/no-active-household-pagein-1213` f07d66f32, tools/selftest/householdexempt/sites.json. Take only those whose line exists here, after an own look at each.
+
+Then, in this order:
+- Run the four checks alone, then `node probe-out/i1212e/gen-day.mjs . --write` (repro `clouded-workday-sv`, queue `integration-1212e-workday` with the ErrorTrap lines: two school and work days, the game sends the Sims itself). Tried without `--write` only: dry-run and review it. Commit everything.
+- `selftest-all.ts --timing` (BelowNormal priority), gate with `--full-timing`. The earlier gate run was red only on selftest, pushed and the save matrix; the queue `save-matrix-integration-1212e` was added for the last one, the gate was not repeated.
+- Fast-forward, notes, then the comment on PR #3: draft in probe-out/i1212e/pr3-comment.md (fill in SHA_FULL and SELFTEST). The Lenovo folds `merge/cand-1212e-ea-1213` after this lands.
+- If mods/ts3fixes/src changes, build the six packages again (`probe-out/i1212e/pkgs.sh`; the standard package by hand).
+
 ## Third agent (2026-12-13, stopped at the context limit): not landed
 State: dev `merge/integration-1212e` is still 401ae1a9d, the Lenovo has not pushed to it. Nothing built, no full selftest, no gate.
 
