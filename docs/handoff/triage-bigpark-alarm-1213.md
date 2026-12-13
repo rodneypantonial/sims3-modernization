@@ -58,3 +58,6 @@ Can the player lose something? Nothing lost in this log: `census=equal objects=7
 ## Next
 - Rerun queue: `tools/harness/queues/clouded-guard-tombstone-1213.json` (not started).
 - Ask Alienware for the queue log and results row of `bp-careers-settle-keep`.
+- **Compile is open.** `ts3fixes` was not compiled for EA 1.69 or Steam 1.67: another agent's selftest-all held the one heavy slot. Run `gt-build.sh` in the scratchpad through `capped.ps1`; it builds `ts3fixes.package.guard-tombstone-1213` (Steam) and `-ea169` into `build/steam` and `build/ea`. Then register both in builds.json.
+- The queue's dry run stopped at preflight on the EA laptop: the integration-1212e files and the new package are not in its `game-copy`. Its regex cases pass (checked with node). Repeat the dry run where those files are.
+- The queue runs `modguard-g-ops-1210` first: the harness destroys one object between two drop slices, so the fault happens every time. The alarm carry job alone can pass without any destroy.
