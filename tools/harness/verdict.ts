@@ -344,6 +344,7 @@ function selfTest() {
   assert.equal(ro(start + vc('asks', 594) + vc('through', 380) + vc('native', 0)), 'HOLLOW', 'one mark stayed 0');
   assert.equal(ro(start + on + start + vc('asks', 594)), 'HOLLOW', 'marks of an earlier run in the same log prove nothing');
   assert.equal(ro(), 'HOLLOW', 'no log, no proof');
+  assert.equal(stepProof('readyowndone', start + vc('asks', 594)), undefined, 'a mark that never came is unknown, not 0');
   // several switches in one job, judged one by one
   const multi = J({ verdict: ['PASS: aa-check: profile 2 min', 'PASS: bb-check: profile 2 min', 'PASS: cc-loop: loop cap reached: 0 events after 9 min, rule not met'] }, { id: 'a', run: {} });
   assert.deepEqual(multi.switches.map(s => `${s.sw}:${s.kind}`), ['aa:PASS', 'bb:PASS', 'cc-loop:HOLLOW']);

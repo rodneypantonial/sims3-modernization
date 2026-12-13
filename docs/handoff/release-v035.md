@@ -96,3 +96,20 @@ the EA set earc-v035-1213 is from 61f7252b4 and lacks the two buffgrid switches)
 EA queue row `release-verify-v035-rc1-ea` needs set earc-v035-1213 rebuilt from this tip (then release-onswitch-v035-rc1-ea); buffgridtick/buffgridreuse have no
 repro row in the EA queues (their repros ui-buffgridtick / ui-buffgridreuse exist in repros.json).
 Decisions for Rodney: buffgrid pair ON on his evidence only (gain small for tick: 212 folds / 10 min); the nine kWish*Hh and five weak lane A ONs from above stay open.
+
+## State 2026-12-13 late evening (EA laptop), replaces every older item above where they differ
+- `readyowndone` is ON (proof PASS on EA 1.69, 17:30 PHT, docs/664 §8). `buffgridtick` and `buffgridreuse` are ON (imports #1078, #1079).
+- Fault found in #1078 and fixed (e6069a8c7): its "queued" flag stayed set when a world quit killed the queued task; the moodlet panel
+  then never rebuilt from buff changes in the next world. Found by reading the code, not seen in a game. The panel pair is HUD only.
+- **Steam: build the final set from e6069a8c7 or later.** Later commits change tools, queues and docs only, no mod or native source.
+- EA set: `earc-v035-1213b` (built at e6069a8c7; `earc-v035-1213` is out of date). Same asi bytes and same EA ini bytes as
+  `earc-v035-1213`; ts3fixes and ts3agent compiled against assemblies-ea169. Both also compile against the Steam 1.67 assemblies.
+- Queue key `"edition": "steam"` or `"ea"`: gate-check.ts leaves such a queue out of the gate on the other edition's machine (TS3_EXE
+  decides). `v035-school-1213` is Steam; the proof queue and the two release queues are EA.
+- `release-verify-v035-rc1-ea` (5 jobs, about 93 min, has the moodlet panel checks now), then `release-onswitch-v035-rc1-ea` (6 jobs,
+  about 76 min). Not started. `fixesReport` names only switches verdict.ts can judge; the other repros judge themselves.
+- Gate: `TS3_EXE=Sims3Launcher.exe TS3_LAUNCH=ea TS3_REF_DIR=<repo>/game-copy/assemblies-ea169 node tools/harness/gate-check.ts --branch release/v035
+  --base dev/master`. A pass writes the stamp the queues ask for; any new commit needs selftest-all and the gate again.
+- Start (from this worktree): `TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe TS3_REF_DIR=<repo>/game-copy/assemblies-ea169 node
+  tools/harness/chain.ts start v035-release tools/harness/queues/release-verify-v035-rc1-ea.json tools/harness/queues/release-onswitch-v035-rc1-ea.json`
+- Not proven in a game: `readyowndone` on Steam, the moodlet pair on EA (first in the verify queue), the world-quit fix of #1078.

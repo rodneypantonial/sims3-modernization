@@ -73,7 +73,7 @@ export const pinnedOff = (ini: Record<string, string>, where: string) => Object.
   .filter(([k, v]) => ini[k] !== undefined && ini[k] !== v).map(([k, v]) => `ini ${k}=${ini[k]} in ${where}: pinned to ${v}`);
 // tuning keys the BUILT package must hold at one value; missing = fail. kCloudedSaveComplete off writes born lots empty into a save
 export const PINNED_TUNING: Record<string, string> = { kCloudedSaveComplete: 'True' };
-// mutant: ["missing pinned key passes", "tuning[k] !== v)", "k in tuning && tuning[k] !== v)"]
+// mutant: ["missing pinned key passes", ".filter(([k, v]) => tuning[k] !== v)", ".filter(([k, v]) => k in tuning && tuning[k] !== v)"]
 // mutant: ["pinned key ignored", ".filter(([k, v]) => tuning[k] !== v)", ".filter(() => false)"]
 export const pinnedTuningOff = (tuning: Record<string, string>, where: string) => Object.entries(PINNED_TUNING)
   .filter(([k, v]) => tuning[k] !== v).map(([k, v]) => `tuning ${k}=${tuning[k] ?? '(missing)'} in ${where}: pinned to ${v}`);
