@@ -67,7 +67,7 @@ function shape(): [string, boolean][] {
       && /g_clRhCloud = g_clKeepOn && GetPrivateProfileIntW\(L"Clouded", L"RabbitHoleCloud", 0, ini\) == 1;/.test(cl)],
     ['switch read-back in the native log line', /KeepObjects=%d RabbitHoleCloud=%d/.test(cl)],
     ['managed reads the switch through native op 15 (IC 14, merge 1212)', /RhCloudOn\(\) \{ return Fixes\.CbLive\(\) && CloudedNative\.Version\(\) >= 14 && CloudedNative\.Mark\(15,/.test(born)
-      && /CL_IC_VERSION = 1[4-7]/.test(cl)],
+      && /CL_IC_VERSION = 1[4-9]/.test(cl)],
     ['keep set by type (rabbit hole + door jig), KeepPlan closure', /kind\[i\] = g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig;/.test(rh) && /CloudedCore\.KeepPlan\(parent, kind, pins\)/.test(rh)],
     ['household / selected / unknown scope inside keeps the lot', /if \(UdPlayer\(s\) \|\| s == Sim\.ActiveActor\) player\+\+;/.test(rh)],
     ['RkBegin right after the first census, trims after every re-census', /List<string> before = RcCensus\(id, vector\);\s*string rkWhy = RkBegin\(lot, id, vector\);/.test(rc)

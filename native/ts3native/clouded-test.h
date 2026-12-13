@@ -716,6 +716,26 @@ static void TestClouded() {
             // load-now refuses a lot (here: no world): its row stays, so it still counts as out and the save is refused
             g_clSet[0] = g_clSet[1] = row, g_clSet[0].defer = CL_SLDEF, g_clSet[1].id = lotId + 1, g_clSet[1].defer = 0, g_clSetN = 2, g_clDefN = 1, g_clLive = true;
             assert(ClLoadNowImpl() == 1 && !g_clInLoad && g_clSetN == 2 && g_clDefN == 1 && g_clSet[0].id == lotId), g_clSetN = g_clDefN = 0;
+            // load-now: a lot is in only when every script row of it was bound
+            assert(ClLoadNowRc(0, 40, 5, 5) == 0 && ClLoadNowRc(-21, 40, 5, 5) == -21 && ClLoadNowRc(0, 0, 0, 0) == 0);
+            assert(ClLoadNowRc(0, 40, 0, 0) == -24 && ClLoadNowRc(-21, 40, 4, 5) == -24 && ClLoadNowRc(0, 40, 0, 5) == -24 && ClLoadNowRc(-4, 40, 0, 0) == -4);
+            static int bb, bn;
+            const auto one0 = g_clLoadNowOne;
+            g_clLoadNowOne = [](ClU64) { g_clBoundB = bb, g_clBoundN = bn; return 0; };
+            for (int i = 0; i < 2; i++) {  // 0 of 0, then 3 of 4
+                bb = i * 3, bn = i * 4, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clDefN = 1;
+                assert(ClLoadNowImpl() == 1 && g_clSetN == 1 && g_clDefN == 1);
+            }
+            g_clLoadNowOne = one0, g_clSetN = g_clDefN = 0, g_clBoundB = g_clBoundN = 0;
+            // the list's own count of a lot's objects
+            assert(ClWriteAll(nsrc, body, sizeof body)), list(mark);
+            assert(load() == 0 && ClIcDeferRow((DWORD)lotId, 0, 5) == 2 && ClIcDeferRow((DWORD)lotId + 1, 0, 5) == ~0u);
+            g_clDefCnt[0] = -1, assert(ClIcDeferRow((DWORD)lotId, 0, 5) == ~0u), g_clDefCnt[0] = 2;
+            // a travel save leaves the old save file: its list never matches that file
+            assert(SwMarkFile(0, nsrc) == nsrc && !SwMarkFile(1, nsrc) && !SwMarkFile(2, nsrc) && !SwMarkFile(0, NULL));
+            wcscpy_s(g_clStageSrc, nsrc), g_clStage[0] = row, g_clStageN = 1, g_clLive = true;
+            ClSavePost(0, SwMarkFile(1, nsrc));
+            assert(GetFileAttributesW(lf) != INVALID_FILE_ATTRIBUTES && load() == 6 && !dfr);
             // a save that works writes the list with the mark of the file it left; the next load of that file takes it
             assert(ClWriteAll(nsrc, body, sizeof body)), DeleteFileW(lf);
             wcscpy_s(g_clStageSrc, nsrc), g_clStage[0] = row, g_clStageN = 1, g_clLive = true;

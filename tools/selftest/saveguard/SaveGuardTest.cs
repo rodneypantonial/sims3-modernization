@@ -271,6 +271,14 @@ namespace Ts3Fixes
             Rows.Add(10); SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && !SgOutAsked(SgOut()), "out: out again starts anew");
             SgShortReset(); Ok(sSgOutAsked.Count == 0, "out: world quit clears");
             SgBegin(); Ok(SgOutRefuse(null, false, "save"), "out: unknown count refused"); SgBegin(); Ok(SgOutRefuse(null, false, "save") && !SgOutRefuse(null, true, "travel"), "out: unknown count, next save refused too");
+            // sec. 233: a lot that is in without its saved scripts (its row has ended): out at every save, named once, never loaded again
+            SgShortReset(); Rows.Clear(); Def.Clear(); How.Clear(); Log.Clear(); SgBegin(); Ok(!SgOutRefuse(SgOut(), false, "save"), "no scripts: nothing yet");
+            SgNoScript(12, "t"); Ok(Logged("ERROR lot=0x000000000000000C has objects without their saved scripts (t)"), "no scripts: named"); Log.Clear(); SgNoScript(12, "u"); Ok(Log.Count == 0, "no scripts: named once");
+            Ok(SgHold(12) && SgRetryLeft() == 0 && SgOutReason(12) == "no saved scripts, t", "no scripts: no second load: " + SgOutReason(12));
+            for (int i = 0; i < 3; i++) { SgBegin(); List<ulong> o = SgOut(); Ok(SgOutRefuse(o, false, "save") && o.Count == 1 && o[0] == 12, "no scripts: save " + i + " refused, the lot is named"); }
+            Ok(!SgOutRefuse(SgOut(), true, "travel"), "no scripts: a travel save goes on");
+            Rows.Add(12); Def.Add(12); { List<ulong> o = SgOut(); Ok(SgOutRefuse(o, false, "save") && o.Count == 1, "no scripts: a lot that is out is counted once"); } Rows.Clear(); Def.Clear();
+            SgShortReset(); Ok(sSgNoScript.Count == 0 && !SgOutRefuse(SgOut(), false, "save"), "no scripts: world quit clears");
             SgShortReset(); Def.Clear(); Instantiator.kCloudedSaveRefuseShort = false;
             // town move: long retry, never refused; background save: refused, the question stays open
             Reset(); Rows.Add(10); PageInAfter = 1; sSgMove = true; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();

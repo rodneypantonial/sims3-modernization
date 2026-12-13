@@ -78,6 +78,7 @@ typedef void* ClP;
 // 15 = carry-save lot format (docs/1001, bugfix/carry-layout-1212): ClCarry parser reads the real lot record
 // 16 = LodDist (docs/1007, clouding under Apex lot streaming) + TakeRequest (docs/1008, clouded lot query export), merge 1212: both lanes added the icalls at 15
 // 17 = DeferRow what 4 (saved objects on the lot now, docs/370 sec. 233), bugfix/born-double-mailbox-1213; 18 is feature/dive-lots-cloud-1213
+// 19 = DeferRow what 5 (how many objects the save's list names for the lot), bugfix/born-gaps-1213
 // docs/370 sec. 233 (tools/harness/gate-check.ts --run-mutants native/ts3native/clouded.cpp --check "node tools/selftest/bornensure/native-check.ts"):
 // mutant: ["a list of another save defers", "listMark != fileMark ?", "false ?"]
 // mutant: ["the mark is not asked", "const char* bad = g_clDefListN ? ClDeferMarkBad(mark, mark ? ClFileMark(src) : 0) : NULL", "const char* bad = NULL"]
@@ -92,9 +93,14 @@ typedef void* ClP;
 // mutant: ["load-now hides a refused lot", "fail += rc != 0;", ""]
 // mutant: ["load-now takes rows that are not deferred", "if (!(g_clSet[i].defer & CL_SLDEF)) continue;", ""]
 // mutant: ["load-now stays on", "g_clInLoad = false;  // a fault", "// a fault"]
+// mutant: ["load-now does not ask for the binds", "const int rc = ClLoadNowRc(g_clLoadNowOne(id), objects, g_clBoundB, g_clBoundN);", "const int rc = g_clLoadNowOne(id);"]
+// mutant: ["load-now: no bind at all is fine", "rows <= 0 || bound != rows", "bound != rows"]
+// mutant: ["load-now: a part of the binds is fine", "rows <= 0 || bound != rows", "rows <= 0"]
+// mutant: ["load-now: an empty lot is an error", "!objects || ", ""]
+// mutant: ["the list's object count is not told", "if (what == 5) return", "if (what == 99) return"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
-static const int CL_VERSION = 1, CL_IC_VERSION = 17, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 19, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -3591,16 +3597,23 @@ static DWORD ClDeferRowOn(int dk) {
 static int __cdecl ClIcDeferCount() { return g_clLive ? g_clDefN : -1; }
 static int __cdecl ClIcBound(int i) { return i < 0 ? g_clBoundN : i < g_clBoundN ? (int)g_clBound[i] : -1; }
 // the defer list row of a lot (0 count, 1 census); ~0 = not listed
-// what 4 (sec. 233): how many of the lot's saved objects are on it now
+// what 4 (sec. 233): how many of the lot's saved objects are on it now; what 5: how many the list names (~0 = no complete id line)
 static DWORD __cdecl ClIcDeferRow(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clDefList, g_clDefListN, ClU(lo, hi));
     if (k < 0) return ~0u;
     if (what == 4) return ClDeferRowOn(k);
+    if (what == 5) return g_clDefCnt[k] < 0 ? ~0u : (DWORD)g_clDefCnt[k];
     if (what == 2 || what == 3) return (DWORD)(what == 2 ? g_clDefList[k].t0 : g_clDefList[k].t0 >> 32);  // docs/1001: a carried row's T0 (0 = none)
     return what ? g_clDefList[k].census : g_clDefList[k].count;
 }
 // list mismatch: every deferred lot in now, from the EndLoadObjects pre-hook (the load's reader still live; EA's post-loads follow)
 static int ClLoadNowOne(ClU64 id) { CL_GUARDED(ClPageInImpl(id)) }  // sec. 233: a fault in one lot leaves the others their load
+static int (*g_clLoadNowOne)(ClU64) = ClLoadNowOne;  // selftest: a fake
+// A lot that is in (0 / -21) but whose objects did not all get their saved script is not in: -24, its row stays and the save is refused.
+static int ClLoadNowRc(int rc, DWORD objects, int bound, int rows) {
+    if (rc != 0 && rc != -21) return rc;
+    return !objects || !(rows <= 0 || bound != rows) ? rc : -24;
+}
 static int ClLoadNowImpl() {
     int fail = 0;
     g_clInLoad = true;
@@ -3608,7 +3621,9 @@ static int ClLoadNowImpl() {
         for (int i = g_clSetN - 1; i >= 0; i--) {
             if (!(g_clSet[i].defer & CL_SLDEF)) continue;
             const ClU64 id = g_clSet[i].id;
-            const int rc = ClLoadNowOne(id);
+            const DWORD objects = g_clSet[i].count;
+            const int rc = ClLoadNowRc(g_clLoadNowOne(id), objects, g_clBoundB, g_clBoundN);
+            if (rc == -24) Log("clouded: ERROR saveload load-now lot=0x%016I64X bound %d of %d save indexes, %lu objects: their saved scripts are missing, the lot counts as out", id, g_clBoundB, g_clBoundN, objects);
             ClDoneImpl(id, rc, 1);
             fail += rc != 0;
             if (i > g_clSetN) i = g_clSetN;

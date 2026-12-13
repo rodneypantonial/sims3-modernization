@@ -9,17 +9,21 @@ namespace Ts3Fixes
 
     static class CloudedIc
     {
-        public static int V = 17;
+        public static int V = 19;
         public static List<ulong> Rows = new List<ulong>(), Refuse = new List<ulong>();   // Refuse: load-now cannot read them
         public static Dictionary<ulong, uint> On = new Dictionary<ulong, uint>();         // saved objects on the lot now
         public static bool Match = true, LoadThrows;
+        public static uint All = 2;   // objects the list names per lot (~0 = no complete id line)
+        public static int Count() { return Rows.Count; }
+        public static ulong Id(int i) { return Rows[i]; }
         public static int Version() { return V; }
         static ulong U(uint lo, uint hi) { return lo | (ulong)hi << 32; }
         public static uint DeferRow(uint lo, uint hi, int what)
         {
             if (!Rows.Contains(U(lo, hi)) && !On.ContainsKey(U(lo, hi))) return uint.MaxValue;   // native asks the list, which also names lots that are in
             uint on; On.TryGetValue(U(lo, hi), out on);
-            return what == 4 ? (V < 17 ? 0xC1A55u : on) : 2;   // an older native answers its census word for an unknown question
+            if (what == 5) return V < 19 ? 0xC1A55u : All;
+            return what == 4 ? (V < 17 ? 0xC1A55u : on) : what == 0 && All == 0 ? 0u : 2;   // an older native answers its census word for an unknown question
         }
         public static void Done(uint lo, uint hi, int rc, int why) { if (rc == 0) Rows.Remove(U(lo, hi)); }
         public static int DeferMatch(uint a, uint b, uint c, uint d) { Fixes.How.Add("match"); return Match ? 1 : 0; }
@@ -38,6 +42,9 @@ namespace Ts3Fixes
         static object sCslReader;
         static bool HoldFails, HoldThrows, Off, BookThrows;
         static readonly Dictionary<ulong, int> sCbEnsureHeld = new Dictionary<ulong, int>(), sCbFails = new Dictionary<ulong, int>(), sCbSettle = new Dictionary<ulong, int>(), sCbBackoff = new Dictionary<ulong, int>();
+        static readonly Dictionary<ulong, int> sSgPartial = new Dictionary<ulong, int>();
+        static readonly Dictionary<ulong, string> sSgNoScript = new Dictionary<ulong, string>();
+        static void SgNoScript(ulong id, string why) { sSgNoScript[id] = why; }
         static readonly int[] sC = new int[10000];
         static int[] PatchCounters() { return sC; }
         static uint Lo(ulong v) { return (uint)v; }
@@ -58,7 +65,7 @@ namespace Ts3Fixes
         static bool Said(string s) { return Diag.Exists(l => l.Contains(s)); }
         static void World(params ulong[] rows)
         {
-            CloudedIc.V = 17; CloudedIc.Rows.Clear(); CloudedIc.Rows.AddRange(rows); CloudedIc.Refuse.Clear(); CloudedIc.On.Clear(); CloudedIc.Match = true; CloudedIc.LoadThrows = false;
+            CloudedIc.V = 19; CloudedIc.All = 2; sSgPartial.Clear(); sSgNoScript.Clear(); CloudedIc.Rows.Clear(); CloudedIc.Rows.AddRange(rows); CloudedIc.Refuse.Clear(); CloudedIc.On.Clear(); CloudedIc.Match = true; CloudedIc.LoadThrows = false;
             How.Clear(); Diag.Clear(); sCslReader = null; HoldFails = HoldThrows = Off = BookThrows = false;
             sCslNoReader.Clear(); sCbEnsureHeld.Clear(); sCbFails.Clear();
         }
@@ -74,13 +81,18 @@ namespace Ts3Fixes
             World(A, B); CloudedIc.Match = false; Ok(EndLoad() == "match,loadnow,ea" && CslDeferCount() == 0, "another game: every lot in, then EA's body");
             World(A, B); Off = true; Ok(EndLoad() == "loadnow,ea" && CslDeferCount() == 0, "switch off: every lot in");
             World(A, B); CloudedIc.Match = false; CloudedIc.Refuse.Add(B);
-            Ok(EndLoad() == "match,loadnow,hold" && sCslReader != null && CslDeferred(B) && !CslDeferred(A) && Said("load-now left 1 deferred lots with the reader held"), "a refused lot keeps the reader, EA does not dispose it");
+            Ok(EndLoad() == "match,loadnow,hold" && sCslReader != null && CslDeferred(B) && !CslDeferred(A) && sSgNoScript.Count == 0 && Said("load-now left 1 deferred lots with the reader held"), "a refused lot keeps the reader, EA does not dispose it");
             World(A); CloudedIc.Match = false; CloudedIc.Refuse.Add(A); HoldFails = true;
             Ok(EndLoad() == "match,loadnow,hold,ea" && Said("ERROR load-now left 1 deferred lots without a reader"), "refused and no hold: named, EA's body runs");
             World(A); HoldFails = true; Ok(EndLoad() == "match,hold,loadnow,ea" && CslDeferCount() == 0, "hold refused: every lot in");
             World(A); HoldThrows = true; Ok(EndLoad() == "match,hold,loadnow,ea", "the hold threw: every lot in");
             World(A); HoldThrows = true; CloudedIc.Refuse.Add(A); Ok(EndLoad() == "match,hold,loadnow,hold" && sCslReader != null, "the hold threw, a lot refused: held at the second try");
             World(A); CloudedIc.Match = false; CloudedIc.LoadThrows = true; Ok(EndLoad() == "match,loadnow,loadnow,ea", "load-now threw twice: EA's body still runs");
+
+            World(A, B); CloudedIc.Match = false; CloudedIc.Refuse.Add(A); CloudedIc.Refuse.Add(B); CloudedIc.On[B] = 1;
+            Ok(EndLoad() == "match,loadnow,hold" && !sSgNoScript.ContainsKey(A) && sSgNoScript.ContainsKey(B), "load-now left objects without scripts on B: out, never a second copy; A is empty and loads later");
+            World(A); CloudedIc.V = 16; CloudedIc.Match = false; CloudedIc.Refuse.Add(A); EndLoad(); Ok(sSgNoScript.Count == 0, "an older native is not asked what stands on the lot");
+            World(A); CloudedIc.Match = false; CloudedIc.Refuse.Add(A); CloudedIc.On[A] = uint.MaxValue; EndLoad(); Ok(sSgNoScript.Count == 0, "a lot the list does not name: no verdict");
 
             // a page-in of a row without its reader
             World(A); sCslReader = new object(); CloudedIc.On[A] = 2; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A), "the reader is there: normal page-in");
@@ -89,7 +101,16 @@ namespace Ts3Fixes
             World(A, B); CloudedIc.On[A] = 2; sCbFails[A] = 1;
             Ok(CslKeepLoaded(A, "t") && !CslDeferred(A) && CslDeferred(B) && sCslNoReader[A] == 2 && sCbEnsureHeld[A] == CloudedCore.kEnsureUnbound && sCbFails.Count == 0, "saved objects in: row ended, lot marked, no load");
             Ok(Said("ERROR lot kept as loaded, no reader left lot=0x" + A.ToString("X16") + " why=t saved objects on it 2") && string.Join(",", How.ToArray()) == "cancel,pagedin", "named and booked once");
-            World(A); CloudedIc.On[A] = 1; Ok(CslKeepLoaded(A, "t") && sCslNoReader[A] == 1, "a part of them counts too");
+            World(A); CloudedIc.On[A] = 1; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A) && sSgPartial[A] == 1 && sCslNoReader.Count == 0 && Said("ERROR lot half loaded, no reader left") && Said("saved objects on it 1 of 2"), "a part of them: the row stays, the lot counts as out");
+            sSgPartial[A] = 3; Diag.Clear(); Ok(!CslKeepLoaded(A, "t") && sSgPartial[A] == 3 && Diag.Count == 0, "still a part: the loads counted so far stay, no second line");
+            CloudedIc.On[A] = 2; Ok(CslKeepLoaded(A, "t") && sSgNoScript.ContainsKey(A), "the rest came later, without a reader: in, but no save writes it");
+            World(A); CloudedIc.On[A] = 2; Ok(CslKeepLoaded(A, "t") && sSgNoScript.Count == 0, "all in at once: a normal lot");
+            World(A); CloudedIc.V = 17; CloudedIc.On[A] = 2; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A) && sSgPartial.ContainsKey(A) && Said("saved objects on it 2 of ?"), "a native before 19 does not know the count: out");
+            World(A); CloudedIc.All = uint.MaxValue; CloudedIc.On[A] = 2; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A) && sSgPartial.ContainsKey(A), "no complete id line: out");
+            foreach (int rc in new int[] { 0, -21 }) { World(A); CslBlindIn(A, true, rc); Ok(sSgNoScript.ContainsKey(A) && sCslNoReader.ContainsKey(A), "paged in blind rc=" + rc + ": counts as out, stays loaded"); }
+            World(A); CslBlindIn(A, true, -4); Ok(sSgNoScript.Count == 0 && sCslNoReader.Count == 0, "blind and refused: the row says it is out");
+            World(A); CslBlindIn(A, false, 0); Ok(sSgNoScript.Count == 0 && sCslNoReader.Count == 0, "with its reader: a normal lot");
+            World(A); CloudedIc.All = 0; CslBlindIn(A, true, 0); Ok(sSgNoScript.Count == 0, "a lot saved empty loses nothing");
             World(A); CloudedIc.On[A] = 2; BookThrows = true; Ok(CslKeepLoaded(A, "t") && !CslDeferred(A) && How.Contains("threw"), "a throw in the books never loads it again");
             World(A); CloudedIc.V = 16; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A), "an older native: the old path");
             if (sBad == 0) Console.WriteLine("cslreader " + sRun + "/" + sRun + " ok");

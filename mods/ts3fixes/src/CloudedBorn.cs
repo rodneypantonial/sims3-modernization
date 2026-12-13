@@ -1679,6 +1679,7 @@ namespace Ts3Fixes
             else try { k.WbdPre = CbWbdIds(); } catch (Exception) { k.WbdPre = null; }
             k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1);
             k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3); k.Defer = CslDeferred(id);
+            bool blind = !spi && k.Defer && sCslReader == null;   // before the load: the last page-in drops the reader
             int rc = -40, lag = 0;
             bool judged = false;   // SgLoaded gave its verdict: until then a throw never leaves the lot as loaded
             if (!spi && sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);   // sliced: noted at its start
@@ -1718,6 +1719,7 @@ namespace Ts3Fixes
             // loaded 0 objects: native kept the row, so the lot is still out (this used to count as in and queue a check)
             if (rc == -21 && !sSgOff && CbIndex(id) >= 0) rc = -22;
             SgPageInEnd(k, rc);
+            try { CslBlindIn(id, blind, rc); } catch (Exception x) { SgThrew(id, "blind page-in", x); }   // sec. 233
             k.Rc = rc; k.Ms = spi ? spiMs : (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             int[] st;

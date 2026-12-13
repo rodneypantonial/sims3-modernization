@@ -45,6 +45,9 @@ need(/if \(CbEnsureHeld\(id\)\) \{ c\[kRcRefused\]\+\+;[^\n]*yield break; \}/.te
 need(/if \(csl && sCslReader == null\) DiagLine\("cloudedsaveload: ERROR deferred page-in without its reader/.test(born), 'a deferred page-in without its reader is named');
 need(/if \(left <= 0\) return false;\s+bool held = CslHold\(\);/.test(src('CloudedSaveLoad.cs')) && src('CloudedSaveLoad.cs').split('if (CslLoadNow(n, ').length === 3, 'lots a load-now refuses keep the reader (hold), in both paths of the end-load hook');
 need(/if \(!spi && CslKeepLoaded\(id, why\)\) return true;/.test(born) && born.split('sCslNoReader.Clear();').length === 3, 'a lot whose saved objects are in and has no reader is never loaded again');
+need(/bool blind = !spi && k\.Defer && sCslReader == null;/.test(born) && /SgPageInEnd\(k, rc\);\s+try \{ CslBlindIn\(id, blind, rc\); \}/.test(born), 'a page-in without its reader is marked after its result');
+need(/bool refuse = SgOutRefuse\(ids, ignored, why\);\s+if \(ids != null\) left = ids\.Count;/.test(src('CloudedSaveLoad.cs')), 'the refusal names the lots without scripts');
+need(/ClSavePost\(r, SwMarkFile\(g_swTravel, /.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8')), 'a travel save writes a list without a mark');
 if (fails.length) { fails.forEach(f => console.log('FAIL wiring: ' + f)); process.exit(1); }
 
 const mutants: [string, string, string][] = [

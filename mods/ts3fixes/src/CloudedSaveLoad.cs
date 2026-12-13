@@ -93,18 +93,52 @@ namespace Ts3Fixes
 
         // a deferred row whose saved objects are already on the lot while the load's reader is gone: a page-in would load every object
         // a second time and bind none. The row ends as loaded, nothing is read. An empty lot still loads (its first copy).
+        // Only when all of them are there: with a part, or an unknown count (native before 19), the lot is half loaded and stays out, so saves
+        // are refused; the save guard decides whether the rest may load beside it (SgHold).
         static bool CslKeepLoaded(ulong id, string why)
         {
             if (sCslReader != null || CloudedIc.Version() < 17 || !CslDeferred(id)) return false;   // DeferRow 4: IC 17
             uint on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);
             if (on == 0 || on == uint.MaxValue) return false;
+            uint all = CloudedIc.Version() < 19 ? uint.MaxValue : CloudedIc.DeferRow(Lo(id), Hi(id), 5);
+            if (on != all)
+            {
+                if (!sSgPartial.ContainsKey(id))
+                {
+                    sSgPartial[id] = 1;
+                    DiagLine("cloudedsaveload: ERROR lot half loaded, no reader left lot=0x" + id.ToString("X16") + " why=" + why + " saved objects on it " + on + " of " + (all == uint.MaxValue ? "?" : all.ToString()) + " (counts as out, saves are refused)");
+                }
+                return false;
+            }
+            if (sSgPartial.ContainsKey(id)) SgNoScript(id, "its objects came in more than one load");   // the rest came without the reader
             sCslNoReader[id] = (int)on;
             sCbEnsureHeld[id] = CloudedCore.kEnsureUnbound;   // EA's ensure step only once its objects are known ready
             CloudedIc.Done(Lo(id), Hi(id), 0, 1);
-            DiagLine("cloudedsaveload: ERROR lot kept as loaded, no reader left lot=0x" + id.ToString("X16") + " why=" + why + " saved objects on it " + on + " of " + CloudedIc.DeferRow(Lo(id), Hi(id), 0) + " (no second copy, not unloaded again)");
+            DiagLine("cloudedsaveload: ERROR lot kept as loaded, no reader left lot=0x" + id.ToString("X16") + " why=" + why + " saved objects on it " + on + " of " + all + " (no second copy, not unloaded again)");
             sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); SpiCancel(id);
             try { SgPagedIn(id); } catch (Exception x) { SgThrew(id, "kept as loaded", x); }
             return true;
+        }
+
+        // after a page-in (blind = a deferred row that had no reader): its objects are in without their saved scripts. They are never started
+        // or unloaded again, and no save writes them. A lot saved without objects loses nothing.
+        static void CslBlindIn(ulong id, bool blind, int rc)
+        {
+            if (!blind || !(rc == 0 || rc == -21) || CloudedIc.DeferRow(Lo(id), Hi(id), 0) == 0) return;
+            sCslNoReader[id] = 0;
+            SgNoScript(id, "paged in without the load's reader");
+        }
+
+        // a lot load-now left out with saved objects on it (native: too few scripts bound, or a partial load): a page-in would load them twice
+        static void CslLoadNowLeft()
+        {
+            for (int i = 0; i < CloudedIc.Count(); i++)
+            {
+                ulong id = CloudedIc.Id(i);
+                if (!CslDeferred(id)) continue;
+                uint on = CloudedIc.Version() < 17 ? 0 : CloudedIc.DeferRow(Lo(id), Hi(id), 4);
+                if (on != 0 && on != uint.MaxValue) SgNoScript(id, "load-now did not bind its scripts");
+            }
         }
 
         // every deferred lot in now, through the live reader. True = some lots refused and the reader is held for them: they load whole at
@@ -117,6 +151,7 @@ namespace Ts3Fixes
             ShortcutLog(l); DiagLine(l);
             int left = CslDeferCount();
             if (left <= 0) return false;
+            try { CslLoadNowLeft(); } catch (Exception x) { SgThrew(0, "load-now left", x); }
             bool held = CslHold();
             DiagLine("cloudedsaveload: " + (held ? "" : "ERROR ") + "load-now left " + left + " deferred lots " + (held ? "with the reader held: they load at page-in" : "without a reader"));
             return held;
@@ -814,6 +849,7 @@ namespace Ts3Fixes
             try { ids = SgOut(); left = ids.Count; } catch (Exception) { left = -1; }
             bool ignored = CloudedSaveGuardCore.Written(travel, why);   // a refusal would lose everything since the last save, not one lot
             bool refuse = SgOutRefuse(ids, ignored, why);
+            if (ids != null) left = ids.Count;   // with the lots that are in without their scripts
             if (left != 0)
             {
                 if (!counted) PatchCounters()[6077]++;

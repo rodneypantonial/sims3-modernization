@@ -123,6 +123,12 @@ using Sims3.SimIFace;
 // mutant: ["out: a background save asks the player", "if (r && CloudedSaveGuardCore.kBackground != kind) foreach", "if (r) foreach"]
 // mutant: ["out: a lot that came in stays asked", "if (!ids.Contains(id)) sSgOutAsked.Remove(id);", ""]
 // mutant: ["out: asked lots kept over a world quit", " sSgOutAsked.Clear(); }", " }"]
+// mutant: ["no scripts: the save is not refused", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", ""]
+// mutant: ["no scripts: a lot that is out is listed twice", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", "ids.AddRange(sSgNoScript.Keys);"]
+// mutant: ["no scripts: kept over a world quit", "sSgNoScript.Clear(); ", ""]
+// mutant: ["no scripts: loaded a second time", "return sSgNoScript.ContainsKey(id) || sSgPartial", "return sSgPartial"]
+// mutant: ["no scripts: the log gives another reason", "if (sSgNoScript.TryGetValue(id, out ns)) return", "if (false) return"]
+// mutant: ["no scripts: named at every look", "if (sSgNoScript.ContainsKey(id)) return;", ""]
 // mutant: ["out: written without the last try", "else if (left > 0 && SgOutAsked(SgOut())) left = SgLastTry(paged);", ""]
 // mutant: ["out: last try before the refusal", "else if (left > 0 && SgOutAsked(SgOut()))", "else if (left > 0)"]
 // mutant: ["no setting line", "ShortcutLog(s); DiagLine(s);", ""]
@@ -164,7 +170,18 @@ namespace Ts3Fixes
         static bool sSgMove;   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
 
         static readonly Dictionary<ulong, int> sSgOutAsked = new Dictionary<ulong, int>();   // lot that is out -> the save that was first refused for it
-        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgOutAsked.Clear(); }
+        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgOutAsked.Clear(); }
+
+        // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
+        // file that has them whole: they count as out at every save, until the world is loaded again. Also when their row has ended.
+        static readonly Dictionary<ulong, string> sSgNoScript = new Dictionary<ulong, string>();
+        static void SgNoScript(ulong id, string why)
+        {
+            if (sSgNoScript.ContainsKey(id)) return;
+            sSgNoScript[id] = why;
+            string l = "save-guard: ERROR lot=0x" + id.ToString("X16") + " has objects without their saved scripts (" + why + "): counts as out, saves are refused until the world is loaded again";
+            ShortcutLog(l); DiagLine(l);
+        }
 
         // docs/370 sec. 233: every lot that is out was refused in an earlier save: this save gives them the last try (SgLastTry) too
         static bool SgOutAsked(List<ulong> ids)
@@ -182,6 +199,7 @@ namespace Ts3Fixes
         static bool SgOutRefuse(List<ulong> ids, bool ignored, string kind)
         {
             if (ids == null) { ids = new List<ulong>(); ids.Add(0); }
+            foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);   // the caller's log names them too
             bool r = CloudedCore.SaveRefuse(ids.Count, ignored);
             foreach (ulong id in new List<ulong>(sSgOutAsked.Keys)) if (!ids.Contains(id)) sSgOutAsked.Remove(id);   // in again
             if (r && CloudedSaveGuardCore.kBackground != kind) foreach (ulong id in ids) if (!sSgOutAsked.ContainsKey(id)) sSgOutAsked[id] = sSgSave;
@@ -329,11 +347,13 @@ namespace Ts3Fixes
         static string SgOutReason(ulong id)
         {
             int rc; sSgRc.TryGetValue(id, out rc);
+            string ns; if (sSgNoScript.TryGetValue(id, out ns)) return "no saved scripts, " + ns;
             return CloudedSaveGuardCore.Reason(LotManager.GetLot(id) != null, sCbHhBorn.ContainsKey(id), sSgPartial.ContainsKey(id), CslDeferred(id), rc);
         }
 
         // a second load of a half loaded lot doubles what is in, unless native skips the objects that stand there (ClBesideSkip)
-        static bool SgHold(ulong id) { return sSgPartial.ContainsKey(id) && CloudedIc.Reserve(15, 0, 0) != 1; }
+        // a lot without its scripts that still has its row: never again, the native skip would keep the objects as they are
+        static bool SgHold(ulong id) { return sSgNoScript.ContainsKey(id) || sSgPartial.ContainsKey(id) && CloudedIc.Reserve(15, 0, 0) != 1; }
 
         // what stands on a half loaded lot is its own page's content: no kept spawn, so the check counts it.
         // shortcut: a spawn placed there after the half load counts too and can hide one lost object; a born row has the census ids against that
