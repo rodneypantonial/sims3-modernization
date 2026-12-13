@@ -45,6 +45,20 @@ if (!ac.includes('mgr.RemoveAlarm((AlarmHandle)sAcHandle.GetValue(t));')) fail('
 if (!ac.includes('AlarmManager m = r.Global ? AlarmManager.Global : mgr;') || !ac.includes('sAcAdd.Invoke(m, new object[] { t });')) fail('restore must go back to its own manager');
 if (!ac.includes('AcArmedTarget(m, target, r.Method)')) fail('owner-less restore must check a startup re-arm');
 if (!ac.includes('kind == CloudedAlarmCarryCore.kTargetOther && CloudedAlarmCarryCore.RemoveStale(global, ownerRaw == null)')) fail('a Global timer EA would still fire must be left to EA');
-if (!ac.includes('bool rep = !r.Global && owner != null')) fail('Global alarms are never replayed by CxRun');
+if (!ac.includes('CloudedAlarmCarryCore.Replays(r.Global, owner != null, r.Data, ')) fail('Global and yielding alarms are never replayed by CxRun');
+// §4.4 yielding alarms: the yielding bit goes back with the timer, a running callback holds the page-out, unequal counts are logged
+if (!ac.includes('r.Data = (byte)(data & ~0x20);') || !ac.includes('sCxData.SetValue(t, r.Data);')) fail('the yielding bit must come back with the timer');
+const wait = rc.indexOf('AcRunning(lot, vector)');
+if (!(wait > 0 && wait < rc.indexOf('CloudedIc.OutBegin(lo, hi)', wait) && wait < cap)) fail('RcOut must wait for a running yielding alarm before anything is written');
+if (!ac.includes('"clouded-alarmcarry: alarms unequal lot=0x"')) fail('carried and back unequal must be logged');
+// §4.4 ChildPlaceholder: EA's own StartAlarm, never a Sim call; after the carry at the page-in, at the world start, at a born / deferred page-in
+const cph = src('ChildPlaceholderAlarm.cs');
+if (!cph.includes('sCphStart.Invoke(p, null);') || !cph.includes('GetMethod("StartAlarm", kInstAll)')) fail('the placeholder must get its alarm from EA code');
+if (/Rematerialize\(|Instantiate\(|\.Destroy\(|SetObjectToReset|SetPosition/.test(cph.replace(/\/\/.*/g, ''))) fail('the placeholder repair must never make, move, reset or delete anything');
+const ph = fin.indexOf('CphPageIn(lot, "recloud"); CphCheckKids(lot, k.Id);');
+if (!(ph > ap && rc.indexOf('CphNote(lot, id, rkDrop);') > cap)) fail('placeholder: noted at the page-out, repaired after AcApply');
+const born = src('CloudedBorn.cs');
+if (!born.includes('CphPageIn(lot, "pagein");') || !born.includes('CphWorldStart();')) fail('placeholder: repaired at the world start and at a deferred home\'s page-in');
+if (!cph.includes('"childplaceholder: resident child without body and without placeholder sim="')) fail('a lost child must be logged');
 console.log(bad === 0 ? 'cloudedalarmcarry run: PASS' : `cloudedalarmcarry run: ${bad} FAIL`);
 process.exit(bad === 0 ? 0 : 1);

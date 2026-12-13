@@ -245,11 +245,14 @@ namespace Ts3Fixes
         static bool FpoKillPending(ulong lot) { return sFpoKill.ContainsKey(lot); }
 
         // RcFinish, after the census and the identity diff, before AcApply
+        static readonly List<ulong> sFpoKilled = new List<ulong>();   // the last page-in's: AcApply runs right after and expects no alarm back for them
         static void FpoKillAfterPageIn(ulong lot)
         {
             List<ulong> ids;
+            sFpoKilled.Clear();
             if (!sFpoKill.TryGetValue(lot, out ids)) return;
             sFpoKill.Remove(lot);
+            sFpoKilled.AddRange(ids);
             int done = 0, absent = 0;
             foreach (ulong id in ids)
             {

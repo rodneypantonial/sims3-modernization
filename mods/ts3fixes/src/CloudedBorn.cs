@@ -2180,6 +2180,7 @@ namespace Ts3Fixes
             if (rc == 0 && lot != null) MgTombPageIn(id);   // docs/402 G2: ids destroyed in D go again (stable ids)   // docs/370 sec. 65: ids against the mark, released holders reattached
             // §54: then the objects' own missed alarms. §54.10 ordering: the time statues (§72, built as the last pass left them) and the
             // spawner catch-ups (docs/380 S5 / S9) add objects and alarms the replay must not see, so they wait for the run's end
+            try { CphPageIn(lot, "pagein"); } catch (Exception x) { DiagLine("childplaceholder: page-in threw " + x.GetType().Name); }   // §4.4: a home the load left out (a parked alarm is live)
             CslAlarmBack(id, lot, rc == 0 && lot != null && CxOn());   // docs/418 §4.1: a save-load deferred lot's parked alarms, before its replay
             if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxFail cf = delegate { CbCatchUpFailed(id, ok, refill); }; CxThen after = delegate { CtsReplay(lot, id); SwPageIn(lot); }; CxCatchUp(lot, id, cf, after); }
             PcFinish(k, pf0, pf1, pf2, CbNowUs());
@@ -3104,6 +3105,7 @@ namespace Ts3Fixes
                 try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }
                 CiTreeWatchLog("world-start");   // docs/370 s118 diag: after EA's post-world initializers (CleanupObjectsNotOnLot included)
                 try { if (ShortcutOn("cloudedborn")) CbLoadSnapTake(); } catch (Exception) { }   // §82: the reloaded lots before any sim time
+                try { CphWorldStart(); } catch (Exception x) { DiagLine("childplaceholder: world-start threw " + x.GetType().Name); }   // clouded-mutations-objtime §4.4: saves our earlier builds damaged
                 try { UdReinstateArm(); } catch (Exception) { }   // docs/370 §42.4: de-simmed NPC residents of loaded homes, after the snapshot
                 try { if (ShortcutOn("cloudedborn")) HlArrivalWorldStart(); } catch (Exception x) { ShortcutLog("cloudedborn: homes-at-load world-start threw " + x.GetType().Name); }   // §216
                 // last post-world initializer done: the mark sees EA's whole world-start state, the one a page-in replay rebuilds

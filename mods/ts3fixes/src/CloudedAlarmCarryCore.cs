@@ -9,11 +9,35 @@ namespace Ts3Fixes
     {
         public const int kAlwaysPersisted = 0, kDeleteOnReset = 1, kNeverPersisted = 2;   // AlarmType order [verified]
 
-        // capture at page-out: only what a save + load keeps and a re-cloud cannot rebuild (a yielding alarm needs its Sim's task;
-        // DeleteOnReset alarms belong to interactions the drop ends, NeverPersisted ones the object re-arms itself at startup)
-        public static bool Capture(bool on, bool cleared, bool ownerPaged, bool ownerSim, int alarmType, bool yieldRequired)
+        // capture at page-out: only what a save + load keeps and a re-cloud cannot rebuild (DeleteOnReset alarms belong to
+        // interactions the drop ends, NeverPersisted ones the object re-arms itself at startup). A yielding alarm is captured like any
+        // other: until 2026-12-13 it was left out because it "needs its Sim's task" [inferred then, wrong]. EA runs it in a task of its
+        // own (AlarmManager.InvokeYieldingAlarm) and saves it with its yielding bit [verified]; left out, a ChildPlaceholder never made
+        // its child again. Only the catch-up may not fire one (it calls in our task): Replays.
+        public static bool Capture(bool on, bool cleared, bool ownerPaged, bool ownerSim, int alarmType)
         {
-            return on && !cleared && ownerPaged && !ownerSim && alarmType == kAlwaysPersisted && !yieldRequired;
+            return on && !cleared && ownerPaged && !ownerSim && alarmType == kAlwaysPersisted;
+        }
+
+        public const int kYieldBit = 0x40;   // Timer.mData, YieldRequired [verified]; EA's getter is swapped (GameSpeed787), read the bit
+        // an alarm the catch-up replays (and whose time is therefore shifted): the lot manager's, with an owner, never a yielding one
+        public static bool Replays(bool global, bool hasOwner, int data, bool catchUpTakes)
+        {
+            return !global && hasOwner && (data & kYieldBit) == 0 && catchUpTakes;
+        }
+
+        // the page-in gave back fewer alarms than the page-out took. never = targets no page-in can find (a Sim, an interaction: known
+        // at the capture), killed = owners the game destroyed during the drop
+        public static bool Unequal(int captured, int back, int never, int killed) { return back != captured - never - killed; }
+
+        // ChildPlaceholder: EA's own alarm is missing (a save written by a build that lost it, or a page-out between the placeholder and
+        // its alarm). A body = EA's swap is still running: an alarm now would end the placeholder under it.
+        public static bool PlaceholderRearm(bool noDescription, bool body, bool alarmLive) { return !noDescription && !body && !alarmLive; }
+
+        // a baby or toddler that had a placeholder or our claim at the page-out and has nothing at the page-in
+        public static bool ChildLost(bool residentNow, bool body, bool placeholder, bool claim, bool waiting, bool far, bool away)
+        {
+            return residentNow && !body && !placeholder && !claim && !waiting && !far && !away;
         }
 
         // kCloudedAlarmCarryAll (§4.2): everything a save keeps (Timer.Persisted = AlwaysPersisted or DeleteOnReset [verified]) on the
@@ -24,9 +48,9 @@ namespace Ts3Fixes
             return ownerNull ? anchorPaged && !anchorSim : ownerPaged && !ownerSim;
         }
 
-        public static bool CaptureAll(bool on, bool cleared, bool mine, int alarmType, bool yieldRequired)
+        public static bool CaptureAll(bool on, bool cleared, bool mine, int alarmType)
         {
-            return on && !cleared && mine && alarmType >= kAlwaysPersisted && alarmType < kNeverPersisted && !yieldRequired;
+            return on && !cleared && mine && alarmType >= kAlwaysPersisted && alarmType < kNeverPersisted;
         }
 
         // GameObject.Dispose clears only the owner's own lot manager by owner [verified]; a Global or owner-less timer stays with a dead

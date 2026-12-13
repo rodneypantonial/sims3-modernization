@@ -1,5 +1,34 @@
 # Handoff: ChildPlaceholder on a home that clouds (2026-12-13, first agent, stopped at the context cap)
 
+## State after the second agent (2026-12-13, stopped at the context cap): code built, NOT finished
+Done: To do 1 and 2 and the log lines of 3. Steam compile green, `cloudedalarmcarry` selftest green. No game run, no mutants, no full selftest.
+- Carry: `CloudedAlarmCarryCore.Capture` / `CaptureAll` take yielding alarms; `Replays` keeps their own due time; the yielding bit goes back with the timer.
+- Why they were skipped (80947b4b2, 2026-12-09): "a yielding alarm needs its Sim's task". Wrong: EA runs it in a task of its own
+  (`InvokeYieldingAlarm`) and saves it [verified in code]. What holds: the catch-up may not fire one, so it does not.
+- Running callback: `AcRunning` refuses the page-out (retry) while a yielding callback of a paged object is pending or running. While the lot is
+  out the timer exists only in our memory, and it is put back in `RcFinish`. Risk: a callback that sleeps for long holds its lot in; the log line names it.
+- Repair: `ChildPlaceholderAlarm.cs`, at world start, re-cloud page-in and deferred page-in, through EA's `StartAlarm`. Household is included on purpose
+  (the header says why). It needs clouding on: with cloudedborn off a damaged save is not repaired.
+- Log: `clouded-alarmcarry: alarms unequal` and `childplaceholder: resident child without body and without placeholder`.
+  In the old harness logs read, all 17 carry lines with these fields had owner-gone=0 target-skip=0.
+
+Left, in this order:
+1. `NEVER_LOG` in `tools/harness/queue.ts`: add both lines with regexCases. Not there yet, so today they fail no job.
+2. Mutants of `CloudedAlarmCarryCore.cs` (inline `// mutant:` lines), then `gate-check.ts --record-mutation`.
+3. Table of other persisted yielding alarms: extend `tools/clouded-mutation-census.ts` (`AlarmWillYield` sites joined to their `AddAlarm` type). A plain
+   search found sites in WashingMachine, BonehildaCoffin, Scarecrow, Sprinkler (Global), Spirit, ImaginaryDoll, MagicMirror, Jukebox, TattooChair, Shark,
+   GypsyCaravan, Mausoleum, and store: BabyDragon, CrystalBall, IceCreamMaker, SaunaClassic. Their alarm types, startups (double arm) and
+   player effect are NOT read. Repair of already damaged saves exists only for ChildPlaceholder; decide per class from EA's startup.
+4. Save-load: `CslAlarmPark` skips `AlarmManager.Global`. A Global alarm of an object on a deferred lot may be dropped by EA at its fire
+   (target without proxy) [inferred]. Check it, then fix or add a PLAN row.
+5. To do 5 (`npc_records`, `npc-ledger.ts`, own agent package).
+6. `kCloudedDesimReturn`: False in `Instantiator.cs:732` and in `tools/setup/build-fixes.ts:366`. Not checked: whether the 1212e packages turn it on
+   (`builds.json`), its own tests, open faults. Default unchanged.
+7. docs/clouded-mutations-objtime.md: new §4.4 (the code points to it), correct lines 23, 80, 94, 125; static review; pre-mortem; fix ledger; docs/51; PLAN;
+   builds.json registration (only a local `build/` package now); queue; full selftest (held back for two merge agents); gate-check.
+
+The trace by the first agent follows; its "no code changed" line is about that commit.
+
 Branch `bugfix/child-placeholder-1213` from `merge/integration-1212e-fold2` @ce6be834d. Only this file is committed: **no code changed,
 nothing compiled, no selftest run, no game run.** The trace is done, the fix is designed, not written.
 
