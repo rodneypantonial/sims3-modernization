@@ -193,6 +193,7 @@ namespace Ts3Fixes
             List<SimDescription> back = null;
             List<EventCrowdCore.Cand> away = null;
             bool awayAsked = false;
+            int awayTried = 0;
             sLaHostSpot.Clear();
             foreach (SimDescription d in hosts)
             {
@@ -201,7 +202,7 @@ namespace Ts3Fixes
                 bool t4 = sFt4.Has(d.SimDescriptionId) && LgT4(d.SimDescriptionId, out dist) == d;
                 if (!t4)
                 {   // farsimaway: a resident of a home that is out, on the festival crowd's removed list
-                    if (d.CreatedSim != null || !LivenessCore.AwayHostMore(sLaHostSpot.Count)) continue;
+                    if (d.CreatedSim != null || !LivenessCore.AwayHostMore(awayTried)) continue;
                     if (!awayAsked) { awayAsked = true; away = LaCands(Vector3.Zero, false); }
                     if (away == null || !away.Exists(delegate(EventCrowdCore.Cand c) { return c.Id == d.SimDescriptionId; })) continue;
                 }
@@ -213,6 +214,7 @@ namespace Ts3Fixes
                 Vector3 spot;
                 if (!t4)
                 {   // only a host that has a hidden spot beside its home now: a chosen host that cannot be made cancels the party
+                    awayTried++;   // counted before the search: with no hidden spot every candidate would search in this one EA call
                     if (!LaSpot(home, out spot)) continue;
                     sLaHostSpot[d.SimDescriptionId] = spot;
                 }

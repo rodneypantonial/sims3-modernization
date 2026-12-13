@@ -43,4 +43,7 @@ assert.ok(lv.includes('LivenessCore.IsArrived(gone, !gone && FsDistCm(s.Position
 assert.ok(lv.includes('sLg.Clear(); sLgForVenue.Clear();'), 'the venue table is dropped at reset');
 // cand-review-1213, where far-park-crowd meets farsimaway: residents of homes that are out have no far record, so "nobody is far" must ask farsimaway too
 assert.ok(lv.includes('if (forVenue && sFt4.Count == 0 && (!FrOn() || Fp.Count == 0) && !LaOn()) return false;'), 'the venue-first floor still runs when only away Sims can come');
+// cand-review-1213 F-E: the host cap counts footpath searches, not found spots (no hidden spot = every candidate searched in one EA call)
+assert.ok(!lv.includes('AwayHostMore(sLaHostSpot.Count)') && lv.includes('if (d.CreatedSim != null || !LivenessCore.AwayHostMore(awayTried)) continue;')
+  && lv.includes('awayTried++; // counted before the search') && lv.indexOf('awayTried++;') < lv.indexOf('if (!LaSpot(home, out spot)) continue;'), 'away hosts: the cap counts searches');
 console.log('liveness: source pins ok');
