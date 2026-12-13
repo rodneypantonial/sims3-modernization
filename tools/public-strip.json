@@ -7,6 +7,48 @@
     "tools/public-strip-preview.json"
   ],
   "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|\\banim_[bm][0-9]{2}_",
+  "guard": {
+    "text": [
+      [
+        "private e-mail address",
+        "rodney@pantonial\\.dev"
+      ],
+      [
+        "private e-mail domain",
+        "@pantonial\\.dev"
+      ],
+      [
+        "private dev repo",
+        "rodneypantonial\\/sims3-modernization-dev"
+      ],
+      [
+        "private dev repo name",
+        "\\bsims3-modernization-dev\\b"
+      ],
+      [
+        "session link",
+        "claude\\.ai/code/session_"
+      ],
+      [
+        "session link",
+        "Claude-Session:"
+      ]
+    ],
+    "paths": [
+      [
+        "private handoff folder",
+        "^docs/handoff/"
+      ],
+      [
+        "probe output",
+        "^probe-out/"
+      ],
+      [
+        "agent scratch folder",
+        "^\\.claude/(?!skills/|agents/|commands/)"
+      ]
+    ]
+  },
   "edits": [
     {
       "file": "tools/harness/queues/modtime-master-smoke-1120.json",
