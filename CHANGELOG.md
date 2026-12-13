@@ -17,10 +17,10 @@ A contributor release on top of v0.3.4. It adds the contributor fixes that have 
 
 - **Pet idle re-arm (PR #1024, by IceFlovver).** A pet that fell back into its default idle after a load or a reset gets its breathe/idle loop back (`kPetIdleRearm`, `kPetIdleVersion`).
 - **Basement visitors (PR #1017).** NPC visitors are greeted on a basement level like on the ground floor; Sims in water are left to the game (`kBasementGreet`).
-- **Turning while walking (PR #895).** Sims no longer keep a leftover walk style that made them turn on the spot (`kTurnRealWalk`).
+- **Running for ever after Turn Real (PR #895).** A Sim that is reset while it runs to turn an imaginary friend real no longer keeps running everywhere afterwards (`kTurnRealWalk`).
 - **NPC loop exit (PR #1028).** An NPC stuck in a loop interaction past the game's own timeout is let out (`kNpcLoopExit`). Household Sims are not touched.
 - **Fire and window routes (PRs #1019, #1025, #1021).** The game's repeated route planning to an unreachable window fire, sink or dishwasher is remembered for a short time, and forgotten when you build or buy on the lot (`kWindowReachMemo`, `kReachMemoDish`). Household Sims are not touched.
-- **Selection and build UI (PR #1034).** The selected Sim and the build UI keep their level after a build edit (`kHudSelectKeep`).
+- **Selected Sim and the HUD (PR #1034).** If an error happens while you select a Sim (for example after a mod reset it), the funds, opportunity panel, map tags and other panels keep following the selected Sim. Before, the game stopped updating them until you loaded the save again (`kHudSelectKeep`).
 - **Houseboat helm (PR #1037).** A houseboat captain who waits at the helm for ever is sent on after an hour when you cannot see the boat (`kHouseboatHelmEnd`).
 - **Gardening and fridges (PRs #1046, #1030).** A Sim whose route to a plant fails is no longer sent to the same plant over and over, and tends it by walking through movable objects when that is the only blocker (`kTendSkip`, `kTendClip`); a failed fridge route goes to the next fridge (`kFridgeSkip`). Your household Sims keep the game's behavior.
 - **Service Sims (PRs #1047, #1052).** Fade-out walks of service Sims check that the Sim is in the world; leaving service Sims and timer alarms no longer leave data behind.

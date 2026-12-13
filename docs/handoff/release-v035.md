@@ -36,18 +36,26 @@ Written 2026-12-12 on the EA laptop. Offline only: no game run. No tag, no GitHu
   - idle-watchdog: two causes. The resume scenario mixed the real clock with a fixed one (fails from 2026-12-12 12:04Z on). Behind
     it the fixtures used TS3W.exe; the deadlock sweep did too, a real harness fault on the EA app (a chain that runs the game
     without queue.ts could count as a waiter). Both use GAME_EXE now. No player file is touched.
-- Release gate (`gate-check.ts --branch release/v035 --base dev/master --no-stamp`, 2026-12-13 at 87fe3f41f): FAIL. Open rows:
-  - selftest: no full stamp for the final tree (above).
-  - mutation: no record on the EA laptop for 15 *Core.cs files of the import, and for fix-repro-check.ts, pet-idle-clips.ts,
-    build-fixes.ts, swap-stack-audit.ts. None has `// mutant:` markers. Find the records on the other machine or add markers.
-  - queues: 8 older queues (seven rc-v034-*, wishcontent-1207) name test packages that are not on the EA laptop.
-- No release queue pins 0.36.350-v035rc1 yet.
+- Release gate (`gate-check.ts --branch release/v035 --base dev/master --no-stamp`), state 2026-12-13 11:20 PHT:
+  - selftest: no full stamp for the final tree (above). Open.
+  - mutation: the 15 `*Core.cs` files and the four tools have `// mutant:` markers since 6d517e6f5. The run writes one record per
+    file into the main checkout's probe-out/mutation/; any later edit of such a file needs a new run. No record of another branch
+    could be reused: the file contents differ.
+  - queues: the eight older queues are replaced and moved to tools/harness/queues/archive/ (docs/data/queue-archive-1213-v035.md).
+- Release queues for EA, both pin set `earc-v035-1212`, dry run ok with `TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe`, not started:
+  - `release-verify-v035-rc1-ea` (5 jobs, about 84 min): smoke with one save and reload, ten short off/on checks in one load,
+    tendskip, pet idle with a reload, then 15 min of play on the release ini. Run this one first.
+  - `release-onswitch-v035-rc1-ea` (6 jobs, about 76 min): one forced repro per remaining switch whose repro judges itself.
+  - They name gateBranch release/v035, so they start only with a green gate.
+- Evidence and recommendation for tendskip, turnrealwalk, petidle*, hudselectkeep: last section of
+  docs/data/results/2026-12-12-import-v035-a.md.
+- Merging feature/v035-proof-1213 changes fix-repro-check.ts and the tree: run its mutants and selftest-all after that merge.
 - The worktree has a game-copy junction (made by the selftests): remove only with `node tools/worktree-clean.ts <path> --yes`.
 - Steam 1.67 build of the set (Alienware) and release queues: version read-back `^ts3native 0\.36\.350-v035rc1 ` and its
   regexCases; old v0.3.4 queues still pin 0.36.338-rc1211b (expected).
 - README "Latest release" line not touched (release wrap-up step).
-- Rodney's calls: the nine `kWish*Hh` ON (lane B: in-game off BROKEN / on FIXED), weakest lane A ONs (tendskip,
-  windowreachmemo, turnrealwalk, petidle*, hudselectkeep), readyowndone ON with a native part not run in game.
+- Rodney's calls: the nine `kWish*Hh` ON (lane B: in-game off BROKEN / on FIXED), the five weakly proven lane A ONs (recommendation: keep on if
+  `release-verify-v035-rc1-ea` passes), readyowndone ON with a native part not run in game.
 
 ## Commands
 `git -C .claude/worktrees/release-v035 log --oneline 58bc891e3..HEAD`; push with the PERSONAL_GITHUB_TOKEN credential helper.

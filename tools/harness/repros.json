@@ -180516,6 +180516,199 @@
     ]
   },
   {
+    "id": "turnrealwalk-check",
+    "bug": "OccultImaginaryFriend+AcceptOfferToTurnReal.Cleanup skips its base Cleanup, so a Sim that is reset while it runs to the turn-real spot keeps the Run walk style and runs everywhere from then on (docs/950 §2)",
+    "fix": "ts3fixes SibFix.cs: turnrealwalk (on since v0.3.5)",
+    "save": "any world with a selected Sim and one more Sim",
+    "note": "Short form of sibfix-force: only the turnrealwalk lead, no household or objects needed. Forced state: the check asks for the Run walk style as EA's Run does, then calls EA's Cleanup. Same calls as runs s1351 and s1352.",
+    "expect": "off: 'run walk style STILL REQUESTED' after EA's Cleanup and after the reset; on: 'walk style released' both times, errors 0, repro errors 0",
+    "regexCases": {
+      "OccultImaginaryFriend\\+AcceptOfferToTurnReal: at the cut run walk style requested; after EA's Cleanup run walk style STILL REQUESTED": {
+        "match": [
+          "cleanup (actor A B): | MobileRadioStation+ReportEvents: no target in the world | OccultImaginaryFriend+AcceptOfferToTurnReal: at the cut run walk style requested; after EA's Cleanup run walk style STILL REQUESTED"
+        ],
+        "noMatch": [
+          "cleanup (actor A B): | MobileRadioStation+ReportEvents: no target in the world | OccultImaginaryFriend+AcceptOfferToTurnReal: at the cut run walk style requested; after EA's Cleanup walk style released",
+          "cleanup (actor A B): | MobileRadioStation+ReportEvents: no target in the world | OccultImaginaryFriend+AcceptOfferToTurnReal: at the cut run walk style NOT requested; after EA's Cleanup walk style released"
+        ]
+      },
+      "OccultImaginaryFriend\\+AcceptOfferToTurnReal: at the cut run walk style requested; after EA's Cleanup walk style released": {
+        "match": [
+          "cleanup (actor A B): | MobileRadioStation+ReportEvents: no target in the world | OccultImaginaryFriend+AcceptOfferToTurnReal: at the cut run walk style requested; after EA's Cleanup walk style released"
+        ],
+        "noMatch": [
+          "cleanup (actor A B): | MobileRadioStation+ReportEvents: no target in the world | OccultImaginaryFriend+AcceptOfferToTurnReal: at the cut run walk style requested; after EA's Cleanup run walk style STILL REQUESTED",
+          "cleanup (actor A B): | MobileRadioStation+ReportEvents: no target in the world | OccultImaginaryFriend+AcceptOfferToTurnReal: at the cut run walk style NOT requested; after EA's Cleanup walk style released"
+        ]
+      },
+      "^after the reset:.*OccultImaginaryFriend\\+AcceptOfferToTurnReal: run walk style STILL REQUESTED": {
+        "match": [
+          "after the reset: | OccultImaginaryFriend+AcceptOfferToTurnReal: run walk style STILL REQUESTED"
+        ],
+        "noMatch": [
+          "after the reset: | OccultImaginaryFriend+AcceptOfferToTurnReal: walk style released",
+          "after the reset:"
+        ]
+      },
+      "^after the reset:.*OccultImaginaryFriend\\+AcceptOfferToTurnReal: walk style released": {
+        "match": [
+          "after the reset: | OccultImaginaryFriend+AcceptOfferToTurnReal: walk style released"
+        ],
+        "noMatch": [
+          "after the reset: | OccultImaginaryFriend+AcceptOfferToTurnReal: run walk style STILL REQUESTED",
+          "after the reset:"
+        ]
+      },
+      "^sibfix \\(turnrealwalk=on\\): walk styles released [1-9]\\d* \\(left, switch off [1-9]\\d*\\), errors 0; repro errors 0; ": {
+        "match": [
+          "sibfix (turnrealwalk=on): walk styles released 1 (left, switch off 1), errors 0; repro errors 0; last: x"
+        ],
+        "noMatch": [
+          "sibfix (turnrealwalk=on): walk styles released 0 (left, switch off 1), errors 0; repro errors 0; last: x",
+          "sibfix (turnrealwalk=on): walk styles released 1 (left, switch off 1), errors 1; repro errors 0; last: x",
+          "sibfix (turnrealwalk=off): walk styles released 1 (left, switch off 1), errors 0; repro errors 0; last: x"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "turnrealwalk": false
+        },
+        "waitS": 1,
+        "note": "off arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SibFixCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "max": 2500,
+        "waitS": 2,
+        "mustMatch": "OccultImaginaryFriend\\+AcceptOfferToTurnReal: at the cut run walk style requested; after EA's Cleanup run walk style STILL REQUESTED",
+        "note": "off: EA's Cleanup leaves the run walk style requested"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SibFixCheck",
+          "args": [
+            "reset"
+          ]
+        },
+        "max": 2500,
+        "waitS": 15,
+        "note": "EA resets the selected Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SibFixCheck",
+          "args": [
+            "after"
+          ]
+        },
+        "max": 2500,
+        "waitS": 1,
+        "mustMatch": "^after the reset:.*OccultImaginaryFriend\\+AcceptOfferToTurnReal: run walk style STILL REQUESTED",
+        "note": "off: the reset does not clear it either"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SibFixCheck",
+          "args": [
+            "undo"
+          ]
+        },
+        "max": 2500,
+        "waitS": 1,
+        "note": "take back what the arm left"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "turnrealwalk": true
+        },
+        "waitS": 1,
+        "note": "on arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SibFixCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "max": 2500,
+        "waitS": 2,
+        "mustMatch": "OccultImaginaryFriend\\+AcceptOfferToTurnReal: at the cut run walk style requested; after EA's Cleanup walk style released",
+        "note": "on: the fix releases the run walk style after EA's Cleanup"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SibFixCheck",
+          "args": [
+            "reset"
+          ]
+        },
+        "max": 2500,
+        "waitS": 15,
+        "note": "EA resets the selected Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SibFixCheck",
+          "args": [
+            "after"
+          ]
+        },
+        "max": 2500,
+        "waitS": 1,
+        "mustMatch": "^after the reset:.*OccultImaginaryFriend\\+AcceptOfferToTurnReal: walk style released",
+        "note": "on: still released after the reset"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SibFixCheck",
+          "args": [
+            "undo"
+          ]
+        },
+        "max": 2500,
+        "waitS": 1,
+        "note": "take back what the arm left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SibFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 2500,
+        "mustMatch": "^sibfix \\(turnrealwalk=on\\): walk styles released [1-9]\\d* \\(left, switch off [1-9]\\d*\\), errors 0; repro errors 0; ",
+        "note": "released in the on arm, left in the off arm, no errors"
+      }
+    ]
+  },
+  {
     "id": "clouded-born-sv",
     "bug": "docs/370 P2: born-paged new game, fill, save mid-fill, reload (Sunset Valley.world)",
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
@@ -232000,8 +232193,41 @@
     "bug": "Tend Garden keeps planning to a plant it cannot reach: Plant.TendGarden<T>.Run tries every wrapped chore (harvest, weed, water, fertilize, charge) on its target after the first one's route failed, each with a new plan and the route-fail balloon, before it goes on to the next plant (log 1209c: one boxed-in plant planned 5 times in two runs; docs/895 §1)",
     "fix": "ts3fixes TendSkip.cs: tendskip (Sims the player does not control), tendskiphh (household and selected Sims, only with tendskip), default off, docs/895 §1",
     "save": "any world with a vacant lot (an empty lot is bought by make_household)",
-    "note": "UNVERIFIED (2026-12-09, built from code, never run). The hook is installed only when kTendSkip is on at load: run with a package built by build-fixes.ts --on kTendSkip,kTendSkipHh (patches then flips the runtime switches per arm). Case check (docs/895 §1): EA's plant route (Plant.DoPlantRoute) is one radial plan to the soil inside the plant's own room with no fallback; plant0 sits in a 2x2 room closed by four walls (no door), so every chore's plan fails with no path, and our DoRoute rules cannot clip through walls (blockeduse snaps only to routing slots, reachuse needs no wall between). plant0 gets weeds and dry soil, so Tend Garden has two chores on it (weed, water); plant1 stands outside, reachable. The Sim is ordered to Tend Garden on plant0 (the player's pick stays the target and is tried first in both arms). Setup gate: garden_plant must report plant0 in a room other than plant1's. s2699 (2026-12-10): would=0 because a freshly planted plant's soil is Wet, so WaterTest failed and weed was plant0's only chore; TendGarden<T>.Run plans every chore whose test passes (IsChainingPermitted lets RouteFailed through), so the repro now sets plant0.WaterLevel 40 (soil Neutral) for a second chore.",
+    "note": "PROVEN on Steam by the contributor (runs s2796 and tendskip1211c, PR #1046 text); not run on EA yet. The hook is installed only when kTendSkip is on at load: run with a package built by build-fixes.ts --on kTendSkip,kTendSkipHh (patches then flips the runtime switches per arm). Case check (docs/895 §1): EA's plant route (Plant.DoPlantRoute) is one radial plan to the soil inside the plant's own room with no fallback; plant0 sits in a 2x2 room closed by four walls (no door), so every chore's plan fails with no path, and our DoRoute rules cannot clip through walls (blockeduse snaps only to routing slots, reachuse needs no wall between). plant0 gets weeds and dry soil, so Tend Garden has two chores on it (weed, water); plant1 stands outside, reachable. The Sim is ordered to Tend Garden on plant0 (the player's pick stays the target and is tried first in both arms). Setup gate: garden_plant must report plant0 in a room other than plant1's. s2699 (2026-12-10): would=0 because a freshly planted plant's soil is Wet, so WaterTest failed and weed was plant0's only chore; TendGarden<T>.Run plans every chore whose test passes (IsChainingPermitted lets RouteFailed through), so the repro now sets plant0.WaterLevel 40 (soil Neutral) for a second chore.",
     "expect": "off arm: TendSkipCheck result 'would=' >= 1 (the second chore on plant0 would have been skipped) and 'skipped=0'; hh-off phase (tendskip on, tendskiphh off, the selected Sim): 'exempt=' >= 1 and 'skipped=0'; on arm: 'skipped=' >= 1, 'errors=0'; in both arms the run goes on to plant1 (EA's chain). TendSkipCheck run: 'controls ok=True'; off 'verdict: BROKEN', on 'verdict: FIXED'.",
+    "regexCases": {
+      "^tendskip: patched=True on=False hh=False skipped=0 would=[1-9]\\d* exempt=\\d+ remembered=\\d+ errors=0 ": {
+        "match": [
+          "tendskip: patched=True on=False hh=False skipped=0 would=1 exempt=0 remembered=1 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none"
+        ],
+        "noMatch": [
+          "tendskip: patched=True on=False hh=False skipped=0 would=0 exempt=0 remembered=1 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none",
+          "tendskip: patched=True on=False hh=False skipped=1 would=1 exempt=0 remembered=1 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none",
+          "tendskip: patched=True on=True hh=False skipped=0 would=1 exempt=1 remembered=1 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none",
+          "tendskip: patched=True on=False hh=False skipped=0 would=1 exempt=0 remembered=1 errors=2 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none"
+        ]
+      },
+      "^tendskip: patched=True on=True hh=False skipped=0 would=\\d+ exempt=[1-9]\\d* remembered=\\d+ errors=0 ": {
+        "match": [
+          "tendskip: patched=True on=True hh=False skipped=0 would=1 exempt=1 remembered=4 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none"
+        ],
+        "noMatch": [
+          "tendskip: patched=True on=True hh=False skipped=0 would=1 exempt=0 remembered=1 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none",
+          "tendskip: patched=True on=True hh=False skipped=1 would=1 exempt=1 remembered=1 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none",
+          "tendskip: patched=True on=False hh=False skipped=0 would=1 exempt=1 remembered=1 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none"
+        ]
+      },
+      "^tendskip: patched=True on=True hh=True skipped=[1-9]\\d* would=\\d+ exempt=\\d+ remembered=\\d+ errors=0 ": {
+        "match": [
+          "tendskip: patched=True on=True hh=True skipped=1 would=1 exempt=1 remembered=5 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none"
+        ],
+        "noMatch": [
+          "tendskip: patched=True on=True hh=True skipped=0 would=1 exempt=1 remembered=1 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none",
+          "tendskip: patched=True on=True hh=False skipped=1 would=1 exempt=1 remembered=1 errors=0 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none",
+          "tendskip: patched=True on=True hh=True skipped=1 would=1 exempt=1 remembered=5 errors=1 last: none; tendclip: on=True hh=False cases=0 grace=0 clip=0 kept=0 would=0 exempt=0 stopped=0 errors=0 last: none"
+        ]
+      }
+    },
     "steps": [
       {
         "cmd": "make_household",
@@ -232182,6 +232408,7 @@
         },
         "max": 1500,
         "waitS": 1,
+        "mustMatch": "^tendskip: patched=True on=False hh=False skipped=0 would=[1-9]\\d* exempt=\\d+ remembered=\\d+ errors=0 ",
         "note": "off: would >= 1, skipped 0"
       },
       {
@@ -232229,6 +232456,7 @@
         },
         "max": 1500,
         "waitS": 1,
+        "mustMatch": "^tendskip: patched=True on=True hh=False skipped=0 would=\\d+ exempt=[1-9]\\d* remembered=\\d+ errors=0 ",
         "note": "hh-off: exempt >= 1, skipped still 0"
       },
       {
@@ -232288,6 +232516,7 @@
         },
         "max": 1500,
         "waitS": 1,
+        "mustMatch": "^tendskip: patched=True on=True hh=True skipped=[1-9]\\d* would=\\d+ exempt=\\d+ remembered=\\d+ errors=0 ",
         "note": "on: skipped >= 1, errors 0"
       }
     ],
@@ -232648,6 +232877,29 @@
     "save": "any world with a vacant lot (an empty lot is bought by make_household)",
     "note": "UNVERIFIED (2026-12-09, built from code, never run). Install: package built by build-fixes.ts --on kFridgeSkip,kFridgeSkipHh. Case check (docs/895 §6): EA's only fallback is its own loop of 3 tries, each to GetClosestObject<Fridge> (distance, all rooms, nothing ignored) = fridge f, whose RouteToOpen plan to RoutingSlot_0 fails every time because a floor lamp stands on that place; blockeduse (off in this package) would be the only DoRoute rule for a slot route. s2698: the Buy tool placed nothing in the walled no-door room and g landed a tile off, so f now stands in the open with the lamp set on its front by put_in_front, g is loose. The Sim picks the platter up in the open first. Gate: build_layout passed (both fridges placed); FridgeSkipCheck result must show remembered >= 1 in the off arm, else the case did not happen (VOID). s2796: all objects placed, f and the lamp a tile off in -z on a hill lot: now loose.",
     "expect": "off arm: FridgeSkipCheck result 'would=' >= 1 'remembered=' >= 1 'other=0', the platter still on the lot; on arm: 'other=' >= 1, 'errors=0', no platter left (put in fridge g). 'controls ok=True'.",
+    "regexCases": {
+      "^fridgeskip: patched=True on=False hh=False other=0 none=\\d+ would=[1-9]\\d* exempt=\\d+ remembered=[1-9]\\d* errors=0 ": {
+        "match": [
+          "fridgeskip: patched=True on=False hh=False other=0 none=0 would=1 exempt=0 remembered=1 errors=0 last: none"
+        ],
+        "noMatch": [
+          "fridgeskip: patched=True on=False hh=False other=0 none=0 would=0 exempt=0 remembered=1 errors=0 last: none",
+          "fridgeskip: patched=True on=False hh=False other=1 none=0 would=1 exempt=0 remembered=1 errors=0 last: none",
+          "fridgeskip: patched=True on=True hh=True other=0 none=0 would=1 exempt=0 remembered=1 errors=0 last: none",
+          "fridgeskip: patched=True on=False hh=False other=0 none=0 would=1 exempt=0 remembered=1 errors=1 last: none"
+        ]
+      },
+      "^fridgeskip: patched=True on=True hh=True other=[1-9]\\d* none=\\d+ would=\\d+ exempt=\\d+ remembered=\\d+ errors=0 ": {
+        "match": [
+          "fridgeskip: patched=True on=True hh=True other=1 none=0 would=1 exempt=0 remembered=2 errors=0 last: none"
+        ],
+        "noMatch": [
+          "fridgeskip: patched=True on=True hh=True other=0 none=0 would=1 exempt=0 remembered=2 errors=0 last: none",
+          "fridgeskip: patched=True on=False hh=False other=1 none=0 would=1 exempt=0 remembered=2 errors=0 last: none",
+          "fridgeskip: patched=True on=True hh=True other=1 none=0 would=1 exempt=0 remembered=2 errors=1 last: none"
+        ]
+      }
+    },
     "steps": [
       {
         "cmd": "make_household",
@@ -232831,6 +233083,7 @@
         },
         "max": 1500,
         "waitS": 1,
+        "mustMatch": "^fridgeskip: patched=True on=False hh=False other=0 none=\\d+ would=[1-9]\\d* exempt=\\d+ remembered=[1-9]\\d* errors=0 ",
         "note": "off: would >= 1, remembered >= 1, other 0"
       },
       {
@@ -232887,6 +233140,7 @@
         },
         "max": 1500,
         "waitS": 1,
+        "mustMatch": "^fridgeskip: patched=True on=True hh=True other=[1-9]\\d* none=\\d+ would=\\d+ exempt=\\d+ remembered=\\d+ errors=0 ",
         "note": "on: other >= 1, errors 0"
       },
       {
@@ -239146,6 +239400,17 @@
         }
       }
     ],
+    "regexCases": {
+      "^DoorStopCheck run: rules ok; ": {
+        "match": [
+          "DoorStopCheck run: rules ok; doorstop (off)"
+        ],
+        "noMatch": [
+          "DoorStopCheck run: rules WRONG; doorstop (off)",
+          "DoorStopCheck: NullReferenceException: x"
+        ]
+      }
+    },
     "steps": [
       {
         "cmd": "patches",
@@ -239164,6 +239429,7 @@
             "run"
           ]
         },
+        "mustMatch": "^DoorStopCheck run: rules ok; ",
         "note": "off: DoorStopCheck run",
         "max": 4000,
         "waitS": 2
@@ -239197,6 +239463,7 @@
             "run"
           ]
         },
+        "mustMatch": "^DoorStopCheck run: rules ok; ",
         "note": "on: DoorStopCheck run",
         "max": 4000,
         "waitS": 2
