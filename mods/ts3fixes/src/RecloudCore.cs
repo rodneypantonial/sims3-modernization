@@ -565,10 +565,10 @@ namespace Ts3Fixes
 
         // R5 (docs/370 §66): a queued re-cloud runs only unpaused and never during a save, including our pre-save page-in (EA sets
         // SaveGameInProgress inside OptionsModel.SaveGame, after the hook; the page-in yields to the clouded task).
-        // docs/370 §114: the re-cloud drop runs in slices across sim steps. 10 ms of drop work per step: one EA Destroy averages ~2.7 ms on
-        // a big lot (SV Central Park 726 objects in ~1.95 s), so a slice is ~3-4 objects and the step stays inside one 60 fps frame
-        // (16.7 ms) with room for one slow Destroy past the check; a lower budget only adds steps. The check runs before each object.
-        public const long kSliceBudgetUs = 10000;
+        // docs/370 §114: the re-cloud drop runs in slices across sim steps. One EA Destroy averages ~2.7 ms on a big lot (SV Central Park
+        // 726 objects in ~1.95 s) and the check runs before each object, so 5 ms of budget plus one Destroy stays under the 8 ms a step
+        // may take during play. Jobs of the trigger use 1 ms (RtBudget).
+        public const long kSliceBudgetUs = 5000;
         // At least one object per slice (doneThisTick 0): the outside-dead absorb before the loop walks every object token (12660 on SV)
         // and alone took 15-19 ms a step, so the budget was gone before the first Destroy and the drop stalled at 1/190 for 7978 steps
         // (preload-ring-sv-1207 c1207r2f rerun).

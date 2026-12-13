@@ -11,9 +11,10 @@ namespace Ts3Fixes
     public static class CloudedSlicedCore
     {
         // §3 / §5 budgets (ms per frame)
-        public const double kMinMs = 2, kMaxMs = 10, kEdgeMs = 35, kCeilingMs = 50;
+        public const double kMinMs = 2, kMaxMs = 8;   // during play: 2 wanted, 8 at most, also for a waiting household Sim (was 35, past its cap 50)
+        public const double kPreloadSpanMs = 7500;   // a preload takes 2 ms a frame, more only if its work would not fit in this time
         public const double kEdgeCapMs = 5000;       // Rodney 12-07: a household Sim waits at most 5 s, game running
-        public const double kHardCapMs = 30000;      // past the cap the Sim keeps waiting while loading at 50 ms; this long ends it with a flush
+        public const double kHardCapMs = 30000;      // past the cap the Sim keeps waiting while loading at kMaxMs; this long ends it with a flush
         public const double kDeadlineMarginMs = 1000;
         public const double kWorkFactor = 1.5;       // §3: estimated work x 1.5 until M0 measures it [inferred]
         public const double kWalkMps = 1.4;          // [inferred] walk speed; car legs are faster, so the ETA errs short (more budget)
@@ -34,15 +35,14 @@ namespace Ts3Fixes
             return distM / kWalkMps * 1000.0 / SpeedFactor(speed);
         }
 
-        // §3: b = clamp(W / F, 2, 10), F = frames until the deadline minus 1 s. Waiting household Sim: 35, past its cap 50.
-        // Preload (no deadline): min(10, slack). forcedMs > 0 (tuning kCloudedSliceBudgetMs) replaces the deadline / preload formula.
+        // §3: b = clamp(W / F, 2, 8), F = frames until the deadline minus 1 s. Waiting household Sim: 8.
+        // Preload (no deadline): the same with kPreloadSpanMs, never more than the slack. forcedMs > 0 (tuning kCloudedSliceBudgetMs) replaces the deadline / preload formula.
         public static double BudgetMs(double workMs, double deadlineInMs, double frameMs, bool preload, double slackMs, int waitState, double forcedMs)
         {
-            if (waitState == 2) return kCeilingMs;
-            if (waitState == 1) return kEdgeMs;
+            if (waitState > 0) return kMaxMs;
             if (forcedMs > 0) return forcedMs;
-            if (preload) return Math.Max(0, Math.Min(kMaxMs, slackMs));
             if (frameMs <= 0) frameMs = 16;
+            if (preload) return Math.Max(0, Math.Min(slackMs, Math.Max(kMinMs, Math.Min(kMaxMs, workMs * kWorkFactor * frameMs / kPreloadSpanMs))));
             double t = deadlineInMs - kDeadlineMarginMs;
             if (t <= frameMs) return kMaxMs;
             double f = t / frameMs;

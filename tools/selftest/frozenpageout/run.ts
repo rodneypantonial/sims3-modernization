@@ -344,7 +344,7 @@ if (MUTATE) {
     ['budget ignored', 'return stepsRun == 0 || elapsedUs < budgetUs;', 'return true;'],
     ['budget boundary', 'return stepsRun == 0 || elapsedUs < budgetUs;', 'return stepsRun == 0 || elapsedUs <= budgetUs;'],
     ['one step a call', 'return stepsRun == 0 || elapsedUs < budgetUs;', 'return stepsRun == 0;'],
-    ['budget 20 ms', 'kFBudgetUs = 10000L', 'kFBudgetUs = 20000L'],
+    ['budget 20 ms', 'kFBudgetUs = 5000L', 'kFBudgetUs = 20000L'],
     ['cancel never read', 'cancelWhy = cancel == null ? null : cancel();', 'cancelWhy = null;'],
     ['cancel read after the step', 'cancelWhy = cancel == null ? null : cancel();\n                if (cancelWhy != null) return kRunCancel;\n                steps++;\n                if (!it.MoveNext()) return kRunDone;', 'steps++;\n                if (!it.MoveNext()) return kRunDone;\n                cancelWhy = cancel == null ? null : cancel();\n                if (cancelWhy != null) return kRunCancel;'],
     ['steps not counted', 'steps++;\n                if (!it.MoveNext())', 'if (!it.MoveNext())'],

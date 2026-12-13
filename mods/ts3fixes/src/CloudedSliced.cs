@@ -492,7 +492,7 @@ namespace Ts3Fixes
                     if (s.HasExitReason(ExitReason.Canceled) || s.HasExitReason(ExitReason.CanceledByScript)) break;
                     if (etaMs >= 0)
                     {
-                        double left = CloudedSlicedCore.LeftRealMs(sSpiLoading.ContainsKey(id) ? 0 : Math.Max(0, SpiWorkMs(id) - (sSpiFlight == id ? sSpiFlightRec.NativeMs : 0)), CloudedSlicedCore.kEdgeMs, 25);
+                        double left = CloudedSlicedCore.LeftRealMs(sSpiLoading.ContainsKey(id) ? 0 : Math.Max(0, SpiWorkMs(id) - (sSpiFlight == id ? sSpiFlightRec.NativeMs : 0)), CloudedSlicedCore.kMaxMs, 25);
                         if (!CloudedSlicedCore.RouteWaitMore(left, etaMs, waited)) break;
                     }
                     int st = CloudedSlicedCore.WaitState(waited);

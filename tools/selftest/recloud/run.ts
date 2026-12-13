@@ -24,6 +24,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['lot-race: drop slices over 8 ms during play', 'public const long kSliceBudgetUs = 5000;', 'public const long kSliceBudgetUs = 10000;'],
   ['lot-race: a tried page-in leaves the queue', 'id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);', 'id = k; why = mWhy[k]; Done(k);'],
   ['lot-race: a tried page-in keeps its place in front', 'id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);', 'id = k; why = mWhy[k];'],
   ['refs-lost: unknown types pass', 'return isNull && !repaired && ident != "VisualEffect"', 'return isNull && !repaired && ident == "VisualEffect"'],
