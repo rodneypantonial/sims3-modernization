@@ -269,11 +269,14 @@ namespace Ts3Fixes
                 if (sDhDeadLines++ < 60) { string l = DH.DeadRefLine(fix, player, state, e.Key, e.Value, name); ShortcutLog(l); CbDiag(l); }
         }
 
-        // once a frame (UdTick): the pass after EA's Dispose, and the clean once per load
-        static void DhTick()
+        // once a frame (UdTick): the pass after EA's Dispose, and the clean once per load.
+        // save (S1, DsBeforeSave after its drain): the same pass for the bodies that save just ended, never the load clean, and only
+        // inside DH.SaveStep's budget; what is left stays pending for the frame after the save. No yield, nothing thrown to the save.
+        static void DhTick() { DhTick(false); }
+        static void DhTick(bool save)
         {
             bool on = DhOn();
-            if (on && sDhCleanDue && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState && !GameStates.IsTravelling && !SaveInProgress())
+            if (!save && on && sDhCleanDue && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState && !GameStates.IsTravelling && !SaveInProgress())
             {
                 sDhCleanDue = false;
                 try { DhClean(); } catch (Exception x) { DhAdd(kDhErrors, 1); DhLog("desimrefs: load clean threw " + x.GetType().Name); }
@@ -281,6 +284,7 @@ namespace Ts3Fixes
             if (sDhPending.Count == 0) return;
             long now = CbNowUs();
             List<Situation> all = null;   // one walk serves every Sim that went this frame
+            int done = 0;
             for (int i = sDhPending.Count - 1; i >= 0; i--)
             {
                 DhPend p = sDhPending[i];
@@ -288,12 +292,14 @@ namespace Ts3Fixes
                 try { step = DH.GoneStep(p.S.HasBeenDestroyed, p.D != null && p.D.CreatedSim == p.S, (now - p.T0) / 1e6); }
                 catch (Exception) { step = DH.kGoneDrop; }
                 if (step == DH.kGoneWait) continue;
+                if (save && !DH.SaveStep(done, (CbNowUs() - now) / 1000.0)) break;   // S1: the rest waits for the next frame
                 sDhPending.RemoveAt(i);
                 if (step == DH.kGoneDrop) continue;   // the Sim was never destroyed (its fade ended some other way): nothing is dead
                 try
                 {
                     Sim s = p.S;
-                    bool player = DhPlayer(s);   // the description may be the player's by now (a switch to that family)
+                    done++;
+                    bool player = DhPlayer(s);   // the description may be the player's by now (a switch to that family); no active household (S2) = household: reported, never cleared
                     string name = p.D == null ? "?" : p.D.FullName;
                     if (all == null) all = DhSituations();
                     if (on)

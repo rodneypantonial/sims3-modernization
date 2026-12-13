@@ -189,6 +189,7 @@ namespace Ts3Fixes
             // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
             for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => !DsPlayer(r.D) && DsDoomed(r.D)); k++)
                 try { Simulator.Sleep(0); } catch (Exception) { break; }
+            try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             UhTick();   // a far take whose Sim just went becomes a far record (its car with it)
             Dictionary<ulong, SimDescription> desc = new Dictionary<ulong, SimDescription>();
             foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc) desc[e.Key] = e.Value;

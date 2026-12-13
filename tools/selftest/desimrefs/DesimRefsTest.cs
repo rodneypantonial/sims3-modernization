@@ -66,6 +66,23 @@ static class T
         Eq(DH.KeepsBody(true, false, false, false, true), false, "keep: an exited situation keeps nobody");
         Eq(DH.KeepsBody(true, false, true, true, true), false, "keep: a conversation group keeps nobody");
         Eq(DH.KeepsBody(true, false, true, false, false), false, "keep: not named");
+        // S1 (docs/51 sec. 852): the pass after the dispose also runs in a save, under a budget (the rest waits for the next frame)
+        Eq(DH.SaveStep(0, 0), true, "save pass: the first Sim always runs");
+        Eq(DH.SaveStep(0, DH.kSaveBudgetMs * 10), true, "save pass: the first Sim runs even with the budget gone (the walk it shares is the cost)");
+        Eq(DH.SaveStep(3, DH.kSaveBudgetMs - 1), true, "save pass: goes on inside the budget");
+        Eq(DH.SaveStep(1, DH.kSaveBudgetMs), false, "save pass: stops at the budget");
+        Eq(DH.SaveStep(DH.kSaveMaxSims, 0), false, "save pass: stops at the Sim cap");
+        // S2: a save with no active household makes every destroyed body "household" (unknown scope): a line, never a repair
+        {
+            FakeSim gone = new FakeSim("gone"), other = new FakeSim("o"), third = new FakeSim("t");
+            Party s2 = Make(gone, other, third);
+            DH.Decide noActive = delegate (object o) { return DH.AtFade(ReferenceEquals(o, gone), true); };
+            int s2n = 0, s2k = 0;
+            DH.Scrub(s2, noActive, noActive, true, ref s2n, ref s2k, null);
+            Eq(s2n, 0, "S2: nothing is cleared for a body of unknown scope");
+            Eq(s2k > 0 && ReferenceEquals(s2.Host, gone) && s2.Guests.Contains(gone) && ReferenceEquals(s2.Row[0], gone) && s2.With.ContainsKey(gone) && s2.mForced.Count == 2 && s2.ById.Count == 2 && s2.mChecks.ContainsKey(gone), true, "S2: every holder still names it (counted, not written)");
+            Eq(DH.DeadRefLine(true, true, "stored", "Party.Host", 1, "gone").Contains(" scope=household "), true, "S2: the detection line says scope=household");
+        }
         // K2 (docs/51 sec. 852): the keep rule is asked by every removal path, so one ask has a bound and a kept answer is reused
         Eq(DH.KeepCapHit(0), false, "keep cap: the first situation is read");
         Eq(DH.KeepCapHit(DH.kKeepRootCap - 1), false, "keep cap: the last one under the cap is read");

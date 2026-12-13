@@ -26,11 +26,12 @@ const core = readFileSync(join(SRC, 'DesimRefsCore.cs'), 'utf8');
 const dh = readFileSync(join(SRC, 'DesimRefs.cs'), 'utf8'), ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
 const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
 const rc = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'latin1'), fpo = readFileSync(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1'), urn = readFileSync(join(SRC, 'CloudedIdentityUrn.cs'), 'latin1');
+const dsv = readFileSync(join(SRC, 'DesimSave.cs'), 'latin1');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1'), fx = readFileSync(join(SRC, 'Fixes.cs'), 'latin1'), born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const body = (src: string, from: string, to: string) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from) + 1));
 const fade = body(ud, 'static void UdFade(Sim s)', '\n        }\n');   // to the method's end (the next member differs per branch)
-const scrub = body(dh, 'static void DhScrub(Sim s)', 'static void DhTick()'), tick = body(dh, 'static void DhTick()', 'static bool DhNames(');
-const report = body(dh, 'static void DhReport(', 'static void DhTick()');
+const scrub = body(dh, 'static void DhScrub(Sim s)', 'static void DhTick(bool save)'), tick = body(dh, 'static void DhTick(bool save)', 'static bool DhNames(');
+const report = body(dh, 'static void DhReport(', 'static void DhTick(bool save)');
 const clean = body(dh, 'static void DhClean()', '// desimsitkeep'), census = dh.slice(dh.indexOf('static string DhCensus()'));
 const keeps = body(dh, 'static bool DhKeeps(Sim s)', 'static string DhCensus()');
 const shape: [string, boolean][] = [
@@ -50,10 +51,14 @@ const shape: [string, boolean][] = [
   ['stored: a root that cannot be read is EA\'s (never written)', dh.includes('catch (Exception) { return null; }   // unreadable: DhStored answers') && dh.includes('return r != null && DH.Stored(!r.SituationExited && Situation.sAllSituations.Contains(r));')],
   ['scope: every write names the other side (a household Sim as key, pair partner or interaction party keeps the entry)', dh.split('DhOther, true, ref').length === 5 && !/DH\.Scrub\(\w+, \w+, true, ref/.test(dh) && dh.split('return DhGuard(o, DH.AtFade(DhNames(o, s), ').length === 3 && dh.includes('return DhGuard(ii, a != DH.kLeave ? a : DhDeadSim(ii.Target as Sim));') && dh.includes('return (a != null && DhPlayer(a)) || (t != null && DhPlayer(t)) ? DH.kHousehold : DH.kLeave;') && dh.includes('if (x != null) return DhPlayer(x) ? DH.kHousehold : DH.kLeave;')],
   ['timers: ended through EA\'s RemoveAlarm, only by the orphan rule', dh.includes('if (!DH.OrphanTimer(true, t.HasOwner, a == DH.kClear)) continue;') && dh.includes('AlarmManager.Global.RemoveAlarm(t.Handle);') && dh.indexOf('if (a == DH.kHousehold) { kept++; continue; }') < dh.indexOf('AlarmManager.Global.RemoveAlarm(t.Handle);')],
-  ['clean: once per load, live mode, an active household, no save or travel', tick.includes('if (on && sDhCleanDue && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState && !GameStates.IsTravelling && !SaveInProgress())') && dh.includes('sDhCleanDue = true;') && ud.includes('DsReset(); DhReset();')],
+  ['clean: once per load, live mode, an active household, no save or travel', tick.includes('if (!save && on && sDhCleanDue && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState && !GameStates.IsTravelling && !SaveInProgress())') && dh.includes('sDhCleanDue = true;') && ud.includes('DsReset(); DhReset();')],
   ['clean: destroyed objects only, stored situations only', clean.includes('if (DhStored(x)) { stored++; DH.Scrub(x, DhDead, DhOther, true, ref n, ref kept, null); }') && dh.includes('return x == null || !x.HasBeenDestroyed ? DH.kLeave : DH.AtClean(true, DhPlayer(x));')],
   ['tick: polled each frame with the stub\'s tick', /try \{ DhTick\(\); \}[^\n]*\n\s*(try \{ DsHouseholdTick\(\); \}[^\n]*\n\s*)?UhTick\(\);/.test(ud)],
   ['keep: asked where the stub decides who is odd', ud.includes('|| UdTied(s) || DhKeeps(s);') && dh.includes('if (!DH.KeepsBody(true, false, !root.SituationExited, root is GroupInteractionSituation, n > 0)) continue;')],
+  // S1 (docs/51 sec. 852): the pass after EA's dispose is a save step too
+  ['save S1: DsBeforeSave runs the pass after its drain and before any Sim is made, and cannot fail the save', /try \{ Simulator\.Sleep\(0\); \} catch \(Exception\) \{ break; \}\s*\n\s*try \{ DhTick\(true\); \} catch \(Exception x\) \{ ShortcutLog\("desimrefs: save pass threw " \+ x\.GetType\(\)\.Name\); \}/.test(dsv) && dsv.indexOf('DhTick(true);') < dsv.indexOf('UD.SaveMake(') && dsv.indexOf('DhTick(true);') > dsv.indexOf('if (!DsDoomed(e.Value.D)) s.Destroy();') && dsv.split('DhTick(').length === 2],
+  ['save S1: in a save the load clean never runs and the pass stops at its budget', tick.includes('if (!save && on && sDhCleanDue && sCbWorldStarted') && tick.includes('if (save && !DH.SaveStep(done, (CbNowUs() - now) / 1000.0)) break;') && tick.indexOf('if (save && !DH.SaveStep(') < tick.indexOf('sDhPending.RemoveAt(i);') && /done\+\+;/.test(tick) && dh.includes('static void DhTick() { DhTick(false); }')],
+  ['save S2: the scope of a destroyed body is asked through IsPlayerDesc (no active household = household), and a household answer never writes', tick.includes('bool player = DhPlayer(s);') && tick.includes('return DhGuard(o, DH.AtFade(DhNames(o, s), player));') && body(dh, 'static int DhTimersEnd(', '\n        }\n').indexOf('if (a == DH.kHousehold) { kept++; continue; }') < body(dh, 'static int DhTimersEnd(', '\n        }\n').indexOf('RemoveAlarm')],
   // K2 (docs/51 sec. 852): every path of ours that removes an NPC body asks the keep rule
   ['keep K2: the far take (unload, arrival guard, teleport gate) asks after its rule and before any side effect', ft.includes('if (DhKeeps(s)) { UhCount(UhRefExcl); refuse = UD.kRefExcl; return FarTake.Refused; }') && ft.indexOf('if (DhKeeps(s)) {') > ft.indexOf('if (UdPlayer(s)) { UhCount(UhMust0);') && ft.indexOf('if (DhKeeps(s)) {') < ft.indexOf('UhTake t = new UhTake();')],
   ['keep K2: the T4 demote asks on the frame it would demote', /if \(why == T4\.ROk && DhKeeps\(s\)\) why = T4\.RExcl;[^\n]*\n\s*if \(why == T4\.ROk\) \{ Ft4Demote\(s, id, now\); break; \}/.test(t4)],
@@ -84,7 +89,7 @@ if (process.argv.includes('--mutate')) {
   process.exit(survived ? 1 : 0);
 }
 for (const [name, from] of mutants) if (lf.split(from).length !== 2) { bad++; console.log('FAIL mutant text not unique: ' + name); }
-if (mutants.length < 30 || parseMutants(core).errors.length) { bad++; console.log('FAIL mutant markers: ' + mutants.length + ' read, ' + parseMutants(core).errors.join('; ')); }
+if (mutants.length < 34 || parseMutants(core).errors.length) { bad++; console.log('FAIL mutant markers: ' + mutants.length + ' read, ' + parseMutants(core).errors.join('; ')); }
 const ok = run(core, '');
 console.log(`desimrefs shape: ${shape.length - bad}/${shape.length} ok, ${mutants.length} mutants listed`);
 process.exit(ok && !bad ? 0 : 1);

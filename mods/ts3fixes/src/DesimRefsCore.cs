@@ -22,6 +22,9 @@ namespace Ts3Fixes
     // mutant: ["keep memo never expires","return kept && ageS >= 0 && ageS < kKeepMemoS;","return kept && ageS >= 0;"]
     // mutant: ["keep memo reuses a miss","return kept && ageS >= 0 && ageS < kKeepMemoS;","return ageS >= 0 && ageS < kKeepMemoS;"]
     // mutant: ["keep memo trusts a clock that went back","return kept && ageS >= 0 && ageS < kKeepMemoS;","return kept && ageS < kKeepMemoS;"]
+    // mutant: ["save pass has no time budget","return done == 0 || (done < kSaveMaxSims && msUsed < kSaveBudgetMs);","return done == 0 || done < kSaveMaxSims;"]
+    // mutant: ["save pass has no Sim cap","return done == 0 || (done < kSaveMaxSims && msUsed < kSaveBudgetMs);","return done == 0 || msUsed < kSaveBudgetMs;"]
+    // mutant: ["save pass may do nothing","return done == 0 || (done < kSaveMaxSims && msUsed < kSaveBudgetMs);","return done < kSaveMaxSims && msUsed < kSaveBudgetMs;"]
     // mutant: ["gone pass before the dispose","if (destroyed && !descStillHasIt) return kGoneRun;","if (destroyed) return kGoneRun;"]
     // mutant: ["gone pass never drops","return ageS > kGoneMaxS ? kGoneDrop : kGoneWait;","return kGoneWait;"]
     // mutant: ["timer with an owner ended","return nodeCallback && !alarmHasOwner && nodeOwnerHit;","return nodeCallback && nodeOwnerHit;"]
@@ -79,6 +82,13 @@ namespace Ts3Fixes
             if (destroyed && !descStillHasIt) return kGoneRun;
             return ageS > kGoneMaxS ? kGoneDrop : kGoneWait;
         }
+
+        // S1 (docs/51 sec. 852): DsBeforeSave runs the pass after the dispose too, so a body a save ended is not written with its
+        // dead references. A save must not get longer by more than this: the first Sim always runs (it pays the one walk of the
+        // situations), the next ones only inside the budget and under the Sim cap; the rest wait for the frame after the save.
+        public const double kSaveBudgetMs = 50;
+        public const int kSaveMaxSims = 64;
+        public static bool SaveStep(int done, double msUsed) { return done == 0 || (done < kSaveMaxSims && msUsed < kSaveBudgetMs); }
 
         // an alarm timer is ours to end only when EA's own clean-up cannot find it: its callback is a wish timer node, the alarm has
         // no owner object (EA's AlarmManager.OnDispose walks its owner index) and the node's Sim is the one asked about
