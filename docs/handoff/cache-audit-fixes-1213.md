@@ -29,3 +29,9 @@ Source of the tasks: docs/handoff/clouding-off-audit-1213.md row A4 and PR #3 co
 `CbStoneSpawn` skips a drawn lot whose page-in failed (`CloudedCore.StoneSpawnLotOk`), and `SpawnHook` makes no stone at all, ours or EA's,
 while the pinned stone lot is still out after the settle (`CloudedCore.StoneSpawnHold`): that lot holds the saved stone, a spawn now would
 be a second stone once it returns. Lines `cloudedborn: weather stone lot=.. skipped` and `stonepin: spawn held`. Tests in keepkinds (4 mutants, 2 pins).
+
+## Task 3 (comment item 4), done
+Verified: both memos key by (Sim id, object id) and nothing cleared them at a page-in. `CbPageIn` (success path) now calls `FailMemoPageIn`:
+the lot's object ids (native lot vector) are dropped from `objfailmemo` and `poolfailmemo` (`ForgetObjects`, `ForgetPools`), line
+`failmemo: page-in lot=.. forgot ..`. Forgetting only gives EA's answer back. Tests: `tools/selftest/objfailmemo/run.ts` (core cases + glue pin),
+`tools/selftest/poolfailmemo/run.ts`. Inferred: a pool's object id is in its lot's native vector.
