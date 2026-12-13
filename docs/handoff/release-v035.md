@@ -26,12 +26,23 @@ Written 2026-12-12 on the EA laptop. Offline only: no game run. No tag, no GitHu
 - Mutants: no `// mutant:` marker line changed in the merge (only lane docs), so none run.
 
 ## Left / next
-- selftest-all on the final tree NOT done: a game job (france-identity-keep-roundtrip-ea) started, so the run was stopped
-  (no heavy compiling during a job). Last full run (tree before the ReachAssist gate / swap-stack-audit fix): 550 PASS,
-  3 FAIL, 6 SKIP. Fixed since: swap-stack-audit (gate passes alone), reachassist 117/117 after the gate. Still failing, code
-  and imports unchanged from master: tools/selftest-lock.ts ("foreign checkout" case) and tools/harness/idle-watchdog.ts
-  ("next day" resume case): environment / date, not the merge; check on master. Rerun when no job runs:
-  `TS3_REF_DIR=<repo>/game-copy/assemblies-ea169 node tools/selftest-all.ts`.
+- selftest-all on the final tree NOT done: run it when no game job runs:
+  `TS3_REF_DIR=<repo>/game-copy/assemblies-ea169 node tools/selftest-all.ts` (expected 3 SKIP without the call-graph index).
+  Run of 2026-12-13 at df9b4e0d1: 553 PASS, 4 FAIL, 2 SKIP. The four, fixed in a79e5cfbb, each passes alone since:
+  - selftest-lock: test fixture only. TEMP is an 8.3 path here, git answers with the long one.
+  - offload-override-scan: needs the call-graph index, which is not on the EA laptop; SKIP like its two neighbours now. With an
+    index built in a temp folder (1.67 and EA 1.69 assemblies) it passes, and offload3-closure and uselist-writers pass (1.67).
+  - track: the test wanted TS3W.exe, TS3_EXE is Sims3Launcher.exe here.
+  - idle-watchdog: two causes. The resume scenario mixed the real clock with a fixed one (fails from 2026-12-12 12:04Z on). Behind
+    it the fixtures used TS3W.exe; the deadlock sweep did too, a real harness fault on the EA app (a chain that runs the game
+    without queue.ts could count as a waiter). Both use GAME_EXE now. No player file is touched.
+- Release gate (`gate-check.ts --branch release/v035 --base dev/master --no-stamp`, 2026-12-13 at 87fe3f41f): FAIL. Open rows:
+  - selftest: no full stamp for the final tree (above).
+  - mutation: no record on the EA laptop for 15 *Core.cs files of the import, and for fix-repro-check.ts, pet-idle-clips.ts,
+    build-fixes.ts, swap-stack-audit.ts. None has `// mutant:` markers. Find the records on the other machine or add markers.
+  - queues: 8 older queues (seven rc-v034-*, wishcontent-1207) name test packages that are not on the EA laptop.
+  - mutant-left: an open journal in worktree desim-dead-refs-fix-1213 (another lane).
+- No release queue pins 0.36.350-v035rc1 yet.
 - The worktree has a game-copy junction (made by the selftests): remove only with `node tools/worktree-clean.ts <path> --yes`.
 - Steam 1.67 build of the set (Alienware) and release queues: version read-back `^ts3native 0\.36\.350-v035rc1 ` and its
   regexCases; old v0.3.4 queues still pin 0.36.338-rc1211b (expected).
