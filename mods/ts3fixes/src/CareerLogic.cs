@@ -100,7 +100,9 @@ namespace Ts3Fixes
                 try
                 {
                     Career c = (Career)(object)this;
-                    if (ShortcutOn("gotoworkstale") && GwSkip(true, c.OwnerDescription != null && c.OwnerDescription.Occupation == c, c.CareerLoc != null, c.CurLevel != null))
+                    if (ShortcutOn("gotoworkstale") && GwSkip(true, c.OwnerDescription != null && c.OwnerDescription.Occupation == c,
+                        c.CareerLoc != null || ShortcutOn("householdtargets") && RhHhParkedOcc(c),   // workplace lot out: EA's push gets the stand-in, which pages it in and waits
+                        c.CurLevel != null))
                     {
                         PatchCounters()[2672]++;
                         return;
