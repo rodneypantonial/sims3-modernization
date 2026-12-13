@@ -43,6 +43,10 @@ export function segments(cmd: string, naive = false): string[] {
   }
   out.push(cur); return out;
 }
+export function expandBraces(g: string): string[] {
+  const m = /\{([^{}]*)\}/.exec(g); if (!m) return g ? [g] : [];
+  return m[1].split(',').flatMap(a => expandBraces(g.slice(0, m.index) + a + g.slice(m.index + m[0].length)));
+}
 export function words(seg: string): string[] { return (seg.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(w => w.replace(/^["']|["']$/g, '')); }
 const tokens = (t: string) => norm(t).split(/[\s"'`=,;()|<>&{}]+/).filter(Boolean);
 
@@ -88,7 +92,10 @@ export function decide(input: Input, ctx: Ctx): Verdict {
   if (tool === 'Grep') {
     if (mut?.has('grepmode') ? false : (ti.output_mode ?? 'files_with_matches') !== 'content') return ok;
     const p = String(ti.path ?? ''), gl = String(ti.glob ?? '');
-    return isLog(p) || isDir(p) || /\.(log|jsonl|dmp)\b|ScriptError|ts3native|ts3fixes|crash/i.test(gl) ? deny() : ok;
+    // Cause of the 12-13 false positive: the glob regex matched the DIRECTORY part (mods/ts3fixes/src/...). Now every brace alternative is tested as a file name.
+    // A root path without a glob passes: ripgrep skips gitignored probe-out/ts3-runs; a path inside them is caught by isLog/isDir.
+    const globLog = expandBraces(gl).some(g => isLog(g) || /\.(log|jsonl|dmp)$/i.test(g) || /[^/]*(ts3native|ts3fixes|ScriptError|crash|hang)[^/]*\.(log|txt|xml|jsonl)$/i.test(g));
+    return isLog(p) || isDir(p) || globLog || ti.type === 'log' ? deny() : ok;
   }
   if (tool === 'Write' || tool === 'Edit' || tool === 'NotebookEdit') return /log-requests/i.test(norm(String(ti.file_path ?? ''))) ? deny(STORE_REASON) : ok;
   if (tool === 'Bash' || tool === 'PowerShell') {
@@ -160,6 +167,16 @@ function selfCheck() {
     ['ctx_execute no log ok', 'mcp__plugin_context-mode_context-mode__ctx_execute', { language: 'javascript', code: `console.log(1+1)` }, true, 'a1'],
     ['ctx_batch cat log', 'mcp__plugin_context-mode_context-mode__ctx_batch_execute', { commands: [{ label: 'a', command: `cat ${L}` }], queries: ['q'] }, false, 'a1'],
     ['ctx_batch git ok', 'mcp__plugin_context-mode_context-mode__ctx_batch_execute', { commands: [{ label: 'a', command: 'git status' }] }, true, 'a1'],
+    ['grep glob brace non-log (the reported case)', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: '{CHANGELOG.md,mods/ts3fixes/src/Instantiator.cs}' }, true, 'a1'],
+    ['grep glob CHANGELOG', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: 'CHANGELOG.md' }, true, 'a1'],
+    ['grep glob docs md', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: 'docs/*.md' }, true, 'a1'],
+    ['grep glob ts3fixes dir only', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: 'mods/ts3fixes/src/*.cs' }, true, 'a1'],
+    ['grep glob brace with a log', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: '{CHANGELOG.md,*.log}' }, false, 'a1'],
+    ['grep glob brace ScriptError', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: '{a.cs,ScriptError*.xml}' }, false, 'a1'],
+    ['grep glob glob ts3native txt', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: '**/ts3native*.log' }, false, 'a1'],
+    ['grep glob glob json csv', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: '*.{json,csv}' }, true, 'a1'],
+    ['grep type ts', 'Grep', { pattern: 'x', path: 'C:/r', output_mode: 'content', type: 'ts' }, true, 'a1'], ['grep type cs', 'Grep', { pattern: 'x', path: 'C:/r', output_mode: 'content', type: 'cs' }, true, 'a1'], ['grep type log', 'Grep', { pattern: 'x', path: 'C:/r', output_mode: 'content', type: 'log' }, false, 'a1'],
+    ['grep root no glob ok (rg skips ignored logs)', 'Grep', { pattern: 'x', path: 'C:/r', output_mode: 'content' }, true, 'a1'], ['grep in probe-out stays refused', 'Grep', { pattern: 'x', path: 'C:/r/probe-out/q', output_mode: 'content' }, false, 'a1'],
     ['unknown tool ok', 'Glob', { pattern: '**/*.log' }, true, 'a1'],
   ];
   const run = (mut?: string) => table.filter(([name, tool, ti, allow, agent]) => {
