@@ -1,5 +1,5 @@
 {
-  "gateWaived": "save tests of the fold-mbx-1214 set (merge/fold-mbx-1214 c7f6a650a), Rodney 2026-12-14",
+  "gateBranch": "merge/fold-mbx-1214",
   "note": "EA 1.69, correctness only, NOT RUN. Set fold-mbx-1214b-ea169 (native 0.36.365-mbx1214, the double mailbox fix and born-gaps-1213 in). First save tests: S smoke (save with unloaded lots, proved on disk, loaded again; stops the queue on a FAIL), A (guid of the defer list changed: load-now), T (two games of the same world), W (workday repro jobs B and C of test/workday-repro-ea-1213; short lots only a note). No travel. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe after the quiet window; saves only under Repro-Mbx* names (backup-docs runs at the start). Window per job = fixed waits of its repro steps + a load allowance; a run cut off by the window is a FAIL, never a PASS.",
   "rewind": "off",
   "stopQueueOnFail": false,
