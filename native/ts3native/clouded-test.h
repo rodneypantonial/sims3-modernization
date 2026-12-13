@@ -365,6 +365,25 @@ static void TestClouded() {
             assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && ClRhArmTake(7) && g_clOutKeep == 0 && !ClRhArmTake(7));   // consumed once
             ClKeptReset(), g_clOutKeep = 0;
         }
+        {   // §220.5c: a twin's parent row goes before EA's resolver sees it; every other row and context stays
+            DWORD x[16] = {CL_XCTX_VT}, sc[16] = {CL_CTX_VT}, ctxs[2] = {(DWORD)(uintptr_t)sc, (DWORD)(uintptr_t)x};
+            ClU64 rows[6] = {0xA1, 8, 0, 0xF1, 0x777, 3}, srows[3] = {0xF1, 9, 9};
+            const DWORD rb = (DWORD)(uintptr_t)rows, re = rb + 0x30, se = (DWORD)(uintptr_t)(srows + 3);
+            x[10] = rb, x[11] = re, sc[10] = (DWORD)(uintptr_t)srows, sc[11] = se;
+            u8 saveSet[sizeof g_clIo.set];
+            memcpy(saveSet, g_clIo.set, sizeof saveSet);
+            ((DWORD*)g_clIo.set)[1] = 2, ((DWORD*)g_clIo.set)[2] = (DWORD)(uintptr_t)ctxs;
+            const bool saveOn = g_clTwinLinkOn;
+            const int saveN = g_clTwinLinks;
+            g_clTwinLinks = 0;
+            g_clTwinLinkOn = false, ClTwinLinkDrop(0xF1), assert(x[11] == re);                                  // switch off: EA as is
+            g_clTwinLinkOn = true, ClTwinLinkDrop(0xF2), assert(x[11] == re);                                   // no row of its own (no parent)
+            ClTwinLinkDrop(0xA1), assert(x[11] == re);                                                           // an older row is not the last one
+            ClTwinLinkDrop(0xF1), assert(x[11] == re - 0x18 && x[10] == rb && rows[0] == 0xA1 && rows[1] == 8);  // the twin's row only
+            assert(sc[11] == se && g_clTwinLinks == 1);                                                          // the script context keeps its row
+            x[11] = rb, ClTwinLinkDrop(0xF1), assert(x[11] == rb && g_clTwinLinks == 1);                         // no rows
+            g_clTwinLinkOn = saveOn, g_clTwinLinks = saveN, memcpy(g_clIo.set, saveSet, sizeof saveSet);
+        }
         {   // §219.8 twin table: tail marks by fresh id only, take returns and drops only that lot's rows
             g_clTwinN = 0;
             ClTwinAdd(1, 0xA1, 0xF1, 0x100), ClTwinAdd(2, 0xA2, 0xF2, 0x200), ClTwinAdd(1, 0xA3, 0xF3, 0x300);
