@@ -1,5 +1,55 @@
 # Sunset Valley park: 10.4 Sims in vanilla, 2.1 with clouding and far-Sim on (2026-12-13)
 
+## Builder (bugfix/far-park-crowd-1213, 2026-12-13): done / left / next
+
+Branch `bugfix/far-park-crowd-1213` on dev, from `feature/far-sim-1212e` 6a6e62128 plus the triage commit below. Worktree `.claude/worktrees/far-park-crowd-fix-1213`
+(the folder `far-park-crowd-1213` is the triage worktree on `docs/far-park-crowd-1213`). Nothing was run in the game.
+
+**Done**
+1. Sample line (38a5e876b, 2b4966090). `live_census {detail: true}` (ts3agent, `LiveCensusHandlers.cs` `LotDetail`) and `live-tour.ts` print at the end of every `livesample:` line:
+   `onlot=` EA's Sims on the lot, `lotplayer=` household among them, `lothidden=` / `lotwhy=` NPCs there that nobody sees and why, `ea=` EA's own count, `going=` Sims on their way,
+   `want=` EA's wanted number, `wantnow=` the scaled number EA's score compares with, `vtype=` EA's venue type, `hiddenwhy=` the town-wide reasons. Read-only, one pass over the lot per sample,
+   the same without our mod; only tests ask for it. `live_tour`'s result ends with `venue detail <n>` (samples that carried EA's count). 12 of 12 mutants of `live-tour.ts` killed (5 new).
+2. Floor (e03e27e96, a59f564f9). `LivenessCore.Short(live, target, gap)`; `LgFloor` asks `LgVenue` first. Offline test first: with the old rule `short venue in view: want 8 got 0` and
+   `short venue pending: want 6 got 0`. 16 of 16 mutants of `LivenessCore.cs` killed (7 new). A parked Sim on screen is no candidate (no pop-in); player, selected and unknown-scope Sims stay excluded
+   (`IsPlayerSim` at the candidate list, `LgT4` for records, and again at every push). The lot scan is skipped when nobody is far. Cost: one pass over the lots every 10 sim frames while a Sim is far.
+   A Sim woken for a venue stays in the pending count until it is on that lot or in its use list (`LivenessCore.IsArrived`, 2 sim hours at most): being near the viewers no longer drops it,
+   so a venue whose visits are refused cannot drain every far Sim.
+3. EA's code, both editions (docs/51 V-1213-30 .. I-1213-37). The count includes hidden Sims and household Sims and the Sims of the lot's use list. Wanted number for the Summer Festival with the
+   household there: 15 from 10:00 (6 at 9:00), capped by the machine class (4 / 9 / 13 / 20) and scaled by live Sims over the town's total demand. **No lane of ours was found that keeps hidden Sims
+   on a venue the player is at** (far parking refuses viewer lots, Sims inside R_far and Sims on screen; the walk-time hold leaves a Sim at its start). So the "hidden Sims fill the count" cause is
+   not shown and **no count fix was built**. The sample line decides it: `ea` near `wantnow` with a high `lothidden` in our arms would prove it and `lotwhy` names the lane.
+4. Queue `tools/harness/queues/far-park-crowd-1213.json` (2b4966090): arms `fpc-sv-van`, `fpc-sv-noec` (package `-main`, `kEventCrowd` forbidden), `fpc-sv-ec` (package `-main-eventcrowd`,
+   `kEventCrowd` required); repro `world-far-park-crowd-sv` (Central Park, Monday 10:00 to 15:00). No save, no travel, `gateWaived`. Packages registered in `docs/data/builds.json`
+   (`ts3fixes.package.far-park-crowd-1213-ea169-main`, `-main-eventcrowd`: EA 1.69 managed build of a59f564f9; `ts3agent.package.far-park-crowd-1213-ea169`: of 38a5e876b; asi and ini stay `far-sim-1213-ea169`).
+   Dry run rc 0, `preflight: ok` (one WARN, `liveness hour:`, the same as the original queue). Not started.
+5. Both editions compile: `build-fixes.ts` and `build-agent.ts` against `assemblies-ea169` and `assemblies-steam167`; `refs-resolve-check` 0 unresolved on both `Ts3Fixes.dll`.
+
+**Start (from the main checkout, when no game job runs):**
+
+    TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe node tools/harness/chain.ts start far-park-crowd-1213 .claude/worktrees/far-park-crowd-fix-1213:tools/harness/queues/far-park-crowd-1213.json
+
+About 60 min for the three jobs [estimate: 20 min each]. Read:
+
+    node tools/harness/liveness-ratio.ts --main probe-out/queue/far-park-crowd-1213-*-fpc-sv-noec.log --vanilla probe-out/queue/far-park-crowd-1213-*-fpc-sv-van.log --repro world-far-park-crowd-sv
+    node tools/harness/liveness-ratio.ts --main probe-out/queue/far-park-crowd-1213-*-fpc-sv-ec.log --vanilla probe-out/queue/far-park-crowd-1213-*-fpc-sv-van.log --repro world-far-park-crowd-sv
+    grep -h "livesample: place=festival-summer" probe-out/queue/far-park-crowd-1213-*-fpc-sv-*.log | grep " ok=1 "
+
+Second venue of the finished 12-13 run, corrected (`--repro` gives the Sunset Valley places; second place `venue-b-gym`):
+
+    node tools/harness/liveness-ratio.ts --main probe-out/queue/liveness-visible-1212-*-lvv-sv-main.log --vanilla probe-out/queue/liveness-visible-1212-*-lvv-sv-van.log --repro world-liveness-visible-sv
+
+**Left**
+- The three-arm run and its reading (table "What would decide the cause" below; the queue note repeats it).
+- `gate-check.ts` on this branch (waived for this run only), `selftest-all.ts` (not run here: other agents' heavy jobs were running), fold into `merge/integration-1212e` by whoever owns the fold.
+  `repros.json`, `builds.json` and docs/51 will meet `bugfix/far-standdown-1213` there (both add entries; use `tools/agent-merge.cjs`).
+- The clock step of the repro still jumps while a page-out may be frozen ("Also found" below): not changed here.
+- `wait-progress` notice for step 1 of the repro (inherited from `world-liveness-visible-sv`; a violation from 2026-12-15).
+- The worktree has a `game-copy` junction (made by the dry run): remove the worktree only with `node tools/worktree-clean.ts <path> --yes`.
+- `tools/selftest/faron/run.ts --package` still reports `switch cloudedrecloudhomes is on` for every `-main` package: the set needs a decision or the check an allowed exception (triage, Fix 1).
+
+---
+
 Triage only, nothing was changed in code. Runs: EA laptop, `liveness-visible-1212-far-sim-1213-ea169`, jobs `lvv-sv-van` and `lvv-sv-main`
 (and the same pair for Bridgeport, `bp`). One run per arm. Code lines are those of `feature/far-sim-1212e` at 6a6e62128.
 [run] = seen in a log or a tool run, [code] = read in our source, [EA code] = read in EA's decompiled assemblies, [inferred] = not shown.

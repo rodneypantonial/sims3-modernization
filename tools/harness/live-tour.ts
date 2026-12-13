@@ -127,7 +127,7 @@ export async function selfCheck(): Promise<void> {
       if (o.work && !left && min > 1440 + 625) { left = true; sel = '0xW'; } // his job takes him away once
       const home = a.lot === 'home';
       return { ok: true, result: { day: 'Monday', hour: min / 60 - 24, minutes_total: min, speed, venue: 4, street: 1, near: 3, guests: 2, guest_ids: min > 1440 + 710 ? ['1', '2'] : ['1'], total: 50, hidden: 6, animals: 1,
-        hidden_why: { rabbit_hole: 4, low_autonomy: 2 }, ...(a.detail && !home && !o.old ? { lot_sims: 12, lot_player: 1, lot_hidden: 9, lot_hidden_why: { low_autonomy: 9 }, ea_count: 14, going: 2, want: 15, want_scaled: 13.5, venue_type: 'SummerFestival' } : {}),
+        hidden_why: { rabbit_hole: 4, low_autonomy: 2 }, ...(a.detail && !o.old ? { lot_sims: 12, lot_player: 1, lot_hidden: 9, lot_hidden_why: { low_autonomy: 9 }, ea_count: 14, going: 2, want: 15, want_scaled: 13.5, venue_type: 'SummerFestival' } : {}),
         errors: o.errors ?? 0, place_lot: home ? '0xH' : '0xV', place_type: home ? 'kNone' : o.type ?? 'kBigPark', sel_lot: sel, sel_trip: !!goal, cam_x: o.cam ?? 5, cam_z: 5 } };
     };
     const r = await liveTour({ places: o.places ?? places, everyS: 20 }, ag, { now: () => t, out: l => lines.push(l), sleep: async ms => { t += ms; if (!o.frozen) min += ms / 1000 * (speed === 'Triple' ? 5 : 1); } });
