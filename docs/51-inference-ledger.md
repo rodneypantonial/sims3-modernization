@@ -10244,4 +10244,11 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 ### Travel save and graves (2026-12-13, docs/370 sec. 227)
 - [verified, source + logs] A travel save is written with re-clouded lots whose check (`RcFinish`) has not run: 8 of 17 logged runs, `recloud save keep state=-1` then `save-flush travel frames=0 left=N`.
 - [inferred] A grave on such a lot, or on a half loaded or still clouded lot, is written without its dead Sim. Read in the code; no logged travel save had a grave lot in that state. Fixed by `SgGraves`, not run.
-- [inferred] Kept slotted items of such a lot are saved loose (`RcReattach` did not run). Check: reload after a travel save, compare the slots.
+- [disproved, was inferred] Kept slotted items of such a lot are saved loose: see the next entry.
+
+### Travel save and kept items (2026-12-13, docs/370 sec. 228)
+- [verified, logs] A kept item is an item in a container's inventory, not in a slot: 1014 page-outs, 469 with kept items, 13515 items, `detached` equal to `layout` in each, so no slotted one.
+- [verified, source] In a save before `RcReattach` ran, the paged-in container lists the item and only the item's `InventoryParent` is the old container's. EA repairs it at each world start: `PostWorldInitializers` (GameplayData.package) runs `Inventory.UpdateInventoryDataStructure`, same code in 1.67 and 1.69. A search of the C# callers alone finds none.
+- [verified, logs] Four waiting lots came back from such a save with their new-game object count plus all kept items (+47, +20, +8, +7). The count is taken before EA's repair, so it proves the save, not the repair.
+- [inferred] The repair destroys an item that its container refuses at that moment. `NectarMaker` refuses fruit in every state but `FruitAddable`; an interrupted squish leaves fruit in `SquishingFruit` with no Sim there. Not seen in a log.
+- [verified, source + logs] Carried alarms (`sAcCarry`) of a waiting lot are in no save: 11 runs, 1 to 9 alarms each. What the player sees is [inferred]. Fixed with the links in `RcSavePageInOne`, not run in the game.

@@ -33,13 +33,7 @@ Log, one line per lot: `save-guard: graves given back before the write lot=0x...
 
 ## Still open
 1. **A grave that is only in the page** (not kept live) of a lot that is out at a travel save: no live object can take the Sim. Named by the ERROR line, not fixed. `kCloudedTravelHold` (default off) would cancel such a trip out.
-2. **Kept items, same cause, NOT fixed here** (owner: Alienware). `RcFinish` also runs `RcReattach`, which puts kept items back into their slots and sets their inventory link. In 4 of the 8 runs above the waiting lots had 7 to 67 kept items. That slotted items are then saved loose is [inferred], no reload was compared.
-   Exact change, in `RcSavePageInOne` (`CloudedRecloud.cs`, the body of `RecloudSavePageIn`), replaces the condition of the `recloud save keep` branch:
-
-       bool waits = sCbChecks.Exists(x => x.Id == id);   // loaded, its check still waits: finished below, a travel save never waits for it
-       if (!waits && !RecloudCore.SavePageIn(st) && !FpoKillPending(id)) { ...unchanged... }
-
-   `CbPageIn` then answers "already whole", the loop below finds the check and runs `CbFinish`. It covers graves of loaded lots too; `SgGraves` is still needed for lots that are out. Not built or tested.
+2. **Kept items, same cause**: checked and fixed on `bugfix/travel-save-kept-items-1213` (docs/handoff/travel-save-kept-items-1213.md). They are not saved loose, as this file first said; the real loss there is the carried object alarms.
 
 ## Checks
 - Failing test first: 6 of the new cases in `tools/selftest/saveguard` failed without the fix. Now 152 of 152.

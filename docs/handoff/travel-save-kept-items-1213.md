@@ -1,0 +1,37 @@
+# Travel save and kept items (2026-12-13)
+
+Branch `bugfix/travel-save-kept-items-1213` on top of `bugfix/travel-save-graves-1213` @531b0d1d1. Not folded: `CloudedRecloud.cs` belongs to the Alienware, their answer on PR #3 comes first. NOT RUN in the game.
+
+## Verdict
+| Part of the claim | Result |
+|---|---|
+| A travel save is written before `RcFinish` ran on lots that just came in | true [verified, source + logs] |
+| Their kept items are then saved loose | false: they are in a container's inventory, the container lists them, and EA repairs the link back at every world start [verified, source + logs] |
+| Something is lost | yes: the **carried object alarms** are in no save [verified, source + logs], 11 runs, 1 to 9 alarms each |
+
+Evidence and sources: docs/370 sec. 228, docs/51 "Travel save and kept items".
+
+What the player sees [inferred]: after the return, plants on such a lot do not grow, harvestables do not time out, trash cans cannot be rummaged again. Nothing is gone or floating. Possible exception: fruit in a nectar maker whose squishing was interrupted is destroyed at the return.
+
+Households: a home or property of a household never pages out, and an item in a Sim's, family or fridge inventory is never a kept item. A household's item left in a container on a community or other Sim's lot is handled like the others.
+
+## Done
+- Fix in `RcSavePageInOne`. It differs from the change named in the graves handoff: it waits until the check's replay ran (one settle pass later), waits for dropped twins, and calls `MpQueue`. Without these a lot would be finished before its replay, or mods would miss its objects after a normal save.
+- `tools/selftest/savekept`: 13 of 18 cases failed on the old code, now 19 of 19; 10 of 10 source mutants killed (in temporary copies, `run-mutants.ts` was not needed).
+- Two text pins follow the new line: `recloud`, `frozenpageout`. Also rc 0: `saveguard`, `savebarrier`, `cloudedmodplaced`, `cloudedalarmcarry`, `cloudedidentity`.
+- ts3fixes compiles against Steam 1.67 and EA 1.69 (scratch builds, not registered).
+
+## Left
+1. Answer of the Alienware, then the fold by its owner.
+2. Full `node tools/selftest-all.ts` after the game chain.
+3. Game proof from the next normal travel run, no forced repro: for each lot that waits, `recloud save page-in lot=...` and `clouded-alarmcarry: in lot=...` come before `save: start`, and `save-flush travel ... left=0`.
+
+## Pre-mortem
+- The travel save takes longer: at most 60 frames for each waiting lot, normally 2 or 3 [inferred].
+- `CbStep` stands still while travelling, so script init of the objects may not move on in the yields. Then the lot is finished at the cap with what is there. `RcFinish` handles missing objects, but its census line may say `differs`.
+- Carried alarms go back into a world that is about to quit. The write comes next, no simulate tick of ours runs between them.
+- Mods were not told about lots that a save itself pages in before this change, and still are not. Left as it is.
+
+## Next commands
+    node tools/selftest/savekept/run.ts
+    node tools/selftest-all.ts
