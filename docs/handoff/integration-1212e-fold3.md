@@ -79,12 +79,11 @@ everything below; dev `merge/integration-1212e` is still at eed9f922e (not folde
 - eed9f922e on EA 1.69 (asked by Alienware): ts3fixes and ts3agent compile; `refs-resolve-check --game assemblies-ea169`
   reports 0 unresolved, 0 ambiguous name-only GetMethod, 0 missing by-name members, 0 public-only lookups of non-public
   members. The same check on the set built from 46d8d82f4 gives the same four zeros.
-- New model-world tests (46d8d82f4): `tools/selftest/alarmcarryshell` (61 cases, 222/222 mutants killed, 20 equivalents
-  listed) and `tools/selftest/childplaceholder` (36 cases, 67/67, 2 equivalents). Three findings in CloudedAlarmCarry.cs
-  are marked KNOWN in the test, not verified by a second read and not changed in code: (1) AcScan wide mode captures a
-  Global timer of a paged object whose callback sits on a live non-Sim object outside the vector; (2) AcClosure's
-  GetFields misses private fields of a base class; (3) AcApply throws when a static Global callback meets
-  AlarmManager.Global == null.
+- New model-world tests (46d8d82f4): `tools/selftest/alarmcarryshell` (then 61 cases, 222/222 mutants killed, 20 equivalents
+  listed) and `tools/selftest/childplaceholder` (36 cases, 67/67, 2 equivalents). The three findings in CloudedAlarmCarry.cs
+  (wide-mode Global timer on a live outside object, private fields of a helper's base class, no Global manager) and a
+  fourth (owner of a left Global timer) are **fixed** by `bugfix/alarmcarry-findings-1213` (d9b30a6e0, merged): the
+  asserts are strict, 69 cases, 241/241 mutants, docs/51 §861. Proven on the model world only, not in game.
 - saveload-pageone (Alienware's 1212e smoke, sv-core-saveload `equal no objects 2/2 census 811c9dc5/e0d1208f`): the
   reading is right, CslPageOne took the census in the call that started CbPageIn. Now the op only starts the page-in
   (`pageone lot=0x.. started`), CbFinish calls CslPageOneJudge right after it judged the lot and before the catch-up, and

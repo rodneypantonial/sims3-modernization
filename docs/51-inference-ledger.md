@@ -10449,7 +10449,7 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 - [inferred] The object of the bp run was a spawned wild bird worth 527 (Yellow-naped Amazon). Confirmed by `raw=100 spawn=1` on that run's `cloudedborn: parts` line; `raw=99 spawn=0` would mean a marked object moved out of the list. The log had not arrived when this was written.
 - [inferred, open] Kept spawns and random objects are never outside the lot's list when `CbState` counts them. Detection: `cut-outside=` on the `parts` line.
 
-### Alarm carry findings (2026-12-13, docs/clouded-mutations-objtime.md §4.5)
+## 861. Alarm carry findings (2026-12-13, docs/clouded-mutations-objtime.md §4.5; built, not run)
 - [verified, decompiled EA 1.69] `AlarmManager` drops a due timer only when its callback target is a script object without a proxy; the timer's owner is not looked at. A Global timer of a dropped object with a callback on a live object still fires.
 - [verified, decompiled EA 1.69] `GameObject.Dispose` of a non-Sim object on a lot clears its lot's manager by owner only; `AlarmManager.Global.OnDispose` runs for Sims and for objects off a lot. `OnDispose` and `MoveAlarms` find timers through the owner index.
 - [verified, .NET] `Type.GetFields` with instance, public and non-public flags does not return a base class's private fields.
