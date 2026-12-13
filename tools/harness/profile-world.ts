@@ -605,6 +605,7 @@ const reproStep = async (s: any) => {
   if (!r.ok && !s.optional) await reproFail(`repro step ${s.cmd} failed: ${String(r.error).split('\n')[0].slice(0, 300)}`);
   const mm = mmr.fail; // "mustMatch": the answer must show the case happened (an "N/A" answer is not a PASS)
   if (mm) await reproFail(mm);
+  // mutant: ["expected verdict not tested", "if (vf) await reproFail(vf);", ""]
   const vf = verdictFail(reproEntry.expect, r);
   if (vf) await reproFail(vf);
   // "expectLog": true | ["<logRequire regex>", ...]: queue.ts checks those logRequire lines now and stops the job if one is missing

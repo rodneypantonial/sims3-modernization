@@ -216,6 +216,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const { r: resF, fail: mm } = await mustMatchRetry(s, res, () => ag(s.cmd, args), sleep);  // the `left 0` race: re-read while the fill drains
   if (mm) await bad(s, stepNo, 'FAIL: ' + mm);
+  // mutant: ["expected verdict not tested", "if (vf) await bad(s, stepNo, 'FAIL: ' + vf);", ""]
   const vf = verdictFail(r.expect, resF);
   if (vf) await bad(s, stepNo, 'FAIL: ' + vf);
   if (resF.ok) prev = resF.result;

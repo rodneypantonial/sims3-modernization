@@ -185,6 +185,8 @@ export async function mustMatchRetry<R extends { ok?: boolean; result?: unknown 
 // "expect" verdicts: an answer that names its switch state ("check (switch off)") and a verdict must give the verdict the
 // repro's expect text names for that state ("off: 'verdict: BROKEN'. on: 'verdict: FIXED'."). 2026-12-09: five docs/623
 // checks PASSed on "steps done" while their verdicts were cut from the 160-char log line and never tested.
+// mutant: ["wrong verdict passes", "want && got !== want ?", "false ?"]
+// mutant: ["missing verdict passes", "want && got !== want ?", "want && got && got !== want ?"]
 export function verdictFail(expect: string | undefined, r: { ok?: boolean; result?: unknown }): string | null {
   if (!expect || !r?.ok) return null;
   const text = typeof r.result === 'string' ? r.result : JSON.stringify(r.result);

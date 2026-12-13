@@ -82,6 +82,7 @@ type Cand = { text: string; lineRe: string; managed: boolean };
 function candidates(srcs: Src[], manifest: Manifest | null): Cand[] {
   if (manifest) return manifest.formats.map(f => {
     const body = f.kind === 'printf' || !f.kind ? printfToRegex(f.format) : isCsFormat(f.format) ? csFormatToRegex(f.format) : escapeRe(f.format);
+    // mutant: ["manifest regex ignored", "lineRe: f.regex ?? (f.prefix", "lineRe: (f.prefix"]
     // a manifest regex is the whole line, anchored, and starts with the prefix itself: with the prefix in front again it matched no line
     return { text: f.format, lineRe: f.regex ?? (f.prefix ? escapeRe(f.prefix) : WILD + '*') + body, managed: !!f.partial || f.kind === 'concat' };
   });
