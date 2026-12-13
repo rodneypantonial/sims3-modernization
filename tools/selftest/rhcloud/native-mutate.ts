@@ -50,7 +50,7 @@ const muts: [string, string, string][] = [
   ["beside: the skip is not counted", "    g_clBesideN++, InterlockedIncrement(&g_clBesideAll);", "    InterlockedIncrement(&g_clBesideAll);"],
   ["beside: a linked object is linked again", "    if (!g_clBesideOps.parent(live)) ClBesideLink", "    ClBesideLink"],
   ["beside: an unlinked object stays unlinked", "    if (!g_clBesideOps.parent(live)) ClBesideLink(g_clIo.set, fresh, id);\n", ""],
-  ["beside link: another object's row is taken", "if (row[0] != fresh || !row[1]) return 0;", "if (!row[1]) return 0;"],
+  ["beside link: another object's row is taken", "if (row[0] != fresh || !row[1]) return 0;", "if ((row[0] != fresh && !fresh) || !row[1]) return 0;"],
   ["beside link: a row without a parent is taken", "if (row[0] != fresh || !row[1]) return 0;", "if (row[0] != fresh) return 0;"],
   ["beside link: the script context's row is taken", "!ClIsXformCtx(c)) continue;\n        const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);\n        if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) return 0;", "!CL_RD(c)) continue;\n        const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);\n        if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) return 0;"],
   ["beside link: a full list hands over", "|| g_clBesideRows >= CL_BESIDE_ROWS ", ""],
