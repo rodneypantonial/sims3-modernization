@@ -1541,6 +1541,8 @@ namespace Ts3Fixes
                 DiagLine(rl);
                 { ans[0] = "recloud: " + rl; yield break; }
             }
+            string acRun = AcRunning(lot, vector);   // nothing is written or taken yet: the lot stays as it is
+            if (acRun != null) { if (rkKept != null) CloudedIc.RcKeep(1, Lo(id), Hi(id), 0, 0); c[kRcRefused]++; string al = "recloud refused lot=0x" + id.ToString("X16") + ": " + acRun; DiagLine(al); ans[0] = "recloud: " + al; yield break; }
             List<string> keptLayout = RcLayout(kept);
             List<ulong> nativeOnly = RcNativeOnly(id, vector);
             List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);   // §98: out of `before` before its hash goes in the row
@@ -1621,6 +1623,7 @@ namespace Ts3Fixes
                 { ans[0] = "recloud: FAIL detach"; yield break; }
             }
             AcCapture(lot, id, rkDrop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
+            CphNote(lot, id, rkDrop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
             if (stepped) FpoGlobalRehold(id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
             MrpMark(lot, id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
             FlCapture(lot, id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
@@ -2123,6 +2126,7 @@ namespace Ts3Fixes
             // under kCloudedSpawnerCatchUp); a throw fails this page-in's check
             if (lot != null) { string dg = CbDestroyEnter(); try { FpoKillAfterPageIn(k.Id); } finally { CbDestroyLeave(dg); } }   // docs/405 §9   // docs/399 sec. 10.3 O3-b: the game's destroys during the drop, applied again
             if (why == null && lot != null) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
+            if (why == null && lot != null) try { CphPageIn(lot, "recloud"); CphCheckKids(lot, k.Id); } catch (Exception x) { DiagLine("childplaceholder: page-in threw " + x.GetType().Name); }   // §4.4, after the carry: an alarm that came back is left alone
             CxFail rf = delegate   // docs/370 §54.10: also when the run fails in a later slice
             {
                 if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }

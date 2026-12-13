@@ -38,12 +38,13 @@
 // mutant: ["uncounted loss passes","n('removed') !== n('back') + n('other') + n('gone')","false"]
 // mutant: ["run without a removal passes","n('removed') < (a.min ?? 1)","false"]
 // mutant: ["homeskeep with a waiting Sim passes","a.all && n('gone') > 0","false"]
+// mutant: ["placeholder not noted, passes as a body","a.child_placeholder) notes.push","true) notes.push"]
 // mutant: ["near home passes","(r.home_m ?? -1) >= minHomeM","true"]
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; bodies?: number; home_m?: number; needs?: Record<string, number> };
+export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; child_placeholder?: boolean; bodies?: number; home_m?: number; needs?: Record<string, number> };
 export type Ledger = { marked: Record<string, Row>; saved?: Row[]; held?: string[] };
 const key = (r: Row) => String(r.id);
 
@@ -84,7 +85,8 @@ export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string
     const a = now.get(key(b)), who = `${b.name} (${b.active ? 'household' : held.has(key(b)) ? 'held' : 'npc'})`;
     if (!a) { out.push(`${who}: record lost`); continue; }
     const mustBeIn = held.has(key(b)) || b.sim;
-    if (mustBeIn && !a.sim && !skip.includes('sim')) out.push(`${who}: record but no Sim, home ${a.home}`);
+    if (mustBeIn && !a.sim && a.child_placeholder) notes.push(`${who}: no body, EA's ChildPlaceholder stands in (a baby or toddler whose family is out)`);
+    else if (mustBeIn && !a.sim && !skip.includes('sim')) out.push(`${who}: record but no Sim, home ${a.home}`);
     for (const f of ['active', 'household', 'home', 'job', 'age', 'age_days'] as const) if (!skip.includes(f) && a[f] !== b[f]) out.push(`${who}: ${f} ${b[f]} -> ${a[f]}`);
     if ((!held.has(key(b)) && !b.active) || skip.includes('rel')) continue;
     for (const [o, v] of Object.entries(b.rel)) {
@@ -270,6 +272,9 @@ if (import.meta.main && process.argv[2] === '--self-check') {
   assert.match(check({ ...led(), held: [] }, ok)[0], /hollow/, 'nobody held');
   assert.deepEqual(homesToPageIn(led(), [R('a', { sim: false }), R('b', { sim: false, home: 'M' }), R('new', { sim: false, home: 'N' }), R('hh', { active: true, sim: false, home: 'H' })]), ['L', 'M']);
   assert.match(check(led(), [R('a'), R('b', { sim: false }), R('hh', { active: true })])[0], /b \(npc\): record but no Sim/, 'an NPC who had a Sim at the save');
+  { const nt: string[] = [], rows = [R('a'), R('b', { sim: false, child_placeholder: true }), R('hh', { active: true })];
+    assert.deepEqual(check(led(), rows, nt), [], 'a placeholder stands in for the body'); assert.match(nt.join(), /b \(npc\): no body, EA's ChildPlaceholder/);
+    assert.match(check(led(), [R('a'), R('b', { sim: false, child_placeholder: false }), R('hh', { active: true })])[0], /b \(npc\): record but no Sim/, 'no body and no placeholder stays a FAIL'); }
   { // the step itself: a fake agent, one clouded home that pages in at the second ask
     const { mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), dir = mkdtempSync(join(tmpdir(), 'npcl-'));
     let rows = [R('a', { home: 'F' }), R('b', { home: 'A' })], clouded = 1;

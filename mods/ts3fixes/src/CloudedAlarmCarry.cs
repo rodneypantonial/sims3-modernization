@@ -39,7 +39,7 @@ namespace Ts3Fixes
         sealed class AcRec
         {
             public ulong Owner, Target; public int TargetKind; public MethodInfo Method; public Delegate Static;
-            public long Ticks; public float RepeatLength; public byte Data; public object Handle; public string Key;
+            public long Ticks, Period; public float RepeatLength; public byte Data; public object Handle; public string Key;
             public bool Global, NoOwner; public Type Component; public object Closure; public List<FieldInfo> RemapF; public List<ulong> RemapId;
         }
 
@@ -50,7 +50,7 @@ namespace Ts3Fixes
         static bool AcAll() { return AcOn() && Instantiator.kCloudedAlarmCarryAll; }
 
         static string sAcLast = "clouded-alarmcarry: none";   // harness op catchupcarry: the last page-in line
-        static void AcWorldReset() { sAcCarry.Clear(); sAcLast = "clouded-alarmcarry: none"; }
+        static void AcWorldReset() { sAcCarry.Clear(); sAcWait.Clear(); sAcLast = "clouded-alarmcarry: none"; }
 
         static bool AcReflect()
         {
@@ -129,16 +129,16 @@ namespace Ts3Fixes
                     object ownerRaw = sCxOwner.GetValue(t);
                     GameObject owner = ownerRaw as GameObject;
                     byte data = (byte)sCxData.GetValue(t);
-                    bool cleared = (data & 0x20) != 0, yield = (data & 0x40) != 0;
+                    bool cleared = (data & 0x20) != 0;
                     int type = (data & 0x18) >> 3;
                     Delegate cb = sCxCb.GetValue(t) as Delegate;
                     if (all)
                     {
                         GameObject anchor = ownerRaw == null && cb != null ? AcAnchor(cb.Target) : null;
                         bool mine = CloudedAlarmCarryCore.Mine(ownerRaw == null, AcPaged(owner, paged), (ownerRaw != null && !(ownerRaw is GameObject)) || owner is Sim, AcPaged(anchor, paged), anchor is Sim);
-                        if (!CloudedAlarmCarryCore.CaptureAll(true, cleared, mine, type, yield)) continue;
+                        if (!CloudedAlarmCarryCore.CaptureAll(true, cleared, mine, type)) continue;
                     }
-                    else if (global || !CloudedAlarmCarryCore.Capture(true, cleared, AcPaged(owner, paged), owner is Sim, type, yield)) continue;
+                    else if (global || !CloudedAlarmCarryCore.Capture(true, cleared, AcPaged(owner, paged), owner is Sim, type)) continue;
                     if (cb == null || cb.Method == null) continue;
                     GameObject tg = cb.Target as GameObject;
                     ObjectComponent oc = cb.Target as ObjectComponent;
@@ -154,7 +154,7 @@ namespace Ts3Fixes
                     r.Target = tg != null ? tg.ObjectId.Value : kind == CloudedAlarmCarryCore.kTargetComponent ? oc.Owner.ObjectId.Value : 0;
                     if (kind == CloudedAlarmCarryCore.kTargetComponent) r.Component = oc.GetType();
                     r.Method = cb.Method as MethodInfo; r.Static = cb.Target == null ? cb : null;
-                    r.Ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks; r.RepeatLength = (float)sCxRepLen.GetValue(t);
+                    r.Ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks; r.RepeatLength = (float)sCxRepLen.GetValue(t); r.Period = AcPeriod(t);
                     r.Data = (byte)(data & ~0x20); r.Handle = sAcHandle.GetValue(t);
                     r.Key = (cb.Method.DeclaringType != null ? cb.Method.DeclaringType.Name : "?") + "." + cb.Method.Name;
                     l.Add(r);
@@ -193,39 +193,51 @@ namespace Ts3Fixes
             DiagLine("clouded-alarmcarry: out lot=0x" + id.ToString("X16") + " timers=" + seen + " captured=" + l.Count + (all ? " global=" + (l.Count - lotN) + " stale-removed=" + removed + " left=" + left : ""));
         }
 
-        static bool AcArmed(AlarmManager mgr, GameObject owner, MethodBase m)
+        // a timer's period in ticks, 0 = one-time
+        static long AcPeriod(object t)
         {
+            return (bool)sCxRepeating.GetValue(t, null) ? SimClock.ConvertToTicks((float)sCxRepLen.GetValue(t), (TimeUnit)sCxUnit.GetValue(t, null)) : 0;
+        }
+
+        // one manager's timers of this owner; owner null = its owner-less timers
+        static List<object> AcTimers(AlarmManager mgr, GameObject owner)
+        {
+            List<object> l = new List<object>();
             IDictionary idx = sAcIndex.GetValue(mgr) as IDictionary, timers = sCxTimers.GetValue(mgr) as IDictionary;
-            IList hs = idx != null && idx.Contains(owner) ? idx[owner] as IList : null;
-            if (hs == null || timers == null) return false;
+            if (timers == null) return l;
+            IEnumerable hs = owner == null ? timers.Keys : idx != null && idx.Contains(owner) ? idx[owner] as IList : null;
+            if (hs == null) return l;
             foreach (object h in hs)
             {
                 IList ts = timers.Contains(h) ? timers[h] as IList : null;
-                if (ts == null) continue;
-                foreach (object t in ts)
-                {
-                    Delegate cb = sCxCb.GetValue(t) as Delegate;
-                    if (cb != null && cb.Method == m && ((byte)sCxData.GetValue(t) & 0x20) == 0) return true;
-                }
+                if (ts != null) foreach (object t in ts) if (owner != null || sCxOwner.GetValue(t) == null) l.Add(t);
+            }
+            return l;
+        }
+
+        // any live alarm with this callback on this owner (ChildPlaceholderAlarm.cs)
+        static bool AcArmed(AlarmManager mgr, GameObject owner, MethodBase m)
+        {
+            foreach (object t in AcTimers(mgr, owner))
+            {
+                Delegate cb = sCxCb.GetValue(t) as Delegate;
+                if (cb != null && cb.Method == m && ((byte)sCxData.GetValue(t) & 0x20) == 0) return true;
             }
             return false;
         }
 
-        // owner-less: the same callback on the same target already armed (a startup re-arm)
-        static bool AcArmedTarget(AlarmManager mgr, object target, MethodBase m)
+        // the timer the startup made for this carried alarm, or null. taken = the timers that cannot be it (by the Timer object: one
+        // handle can hold a timer per weekday)
+        static object AcStartupMade(AlarmManager mgr, GameObject owner, object target, AcRec r, Dictionary<object, bool> taken)
         {
-            IDictionary timers = sCxTimers.GetValue(mgr) as IDictionary;
-            if (timers == null) return false;
-            foreach (DictionaryEntry e in timers)
+            long minute = SimClock.ConvertToTicks(1f, TimeUnit.Minutes), day = SimClock.ConvertToTicks(24f, TimeUnit.Hours);
+            foreach (object t in AcTimers(mgr, owner))
             {
-                IList ts = e.Value as IList;
-                if (ts != null) foreach (object t in ts)
-                {
-                    Delegate cb = sCxCb.GetValue(t) as Delegate;
-                    if (cb != null && cb.Method == m && cb.Target == target && ((byte)sCxData.GetValue(t) & 0x20) == 0) return true;
-                }
+                Delegate cb = sCxCb.GetValue(t) as Delegate;
+                if (cb == null || !CloudedAlarmCarryCore.StartupMade(cb.Method == r.Method, cb.Target == target, r.TargetKind == CloudedAlarmCarryCore.kTargetClosure, (byte)sCxData.GetValue(t), r.Data, taken.ContainsKey(t))) continue;
+                if (CloudedAlarmCarryCore.SameTime(((DateAndTime)sCxTicks.GetValue(t)).Ticks, AcPeriod(t), r.Ticks, r.Period, day, minute)) return t;
             }
-            return false;
+            return null;
         }
 
         // the callback target at page-in, or null when it did not come back
@@ -255,9 +267,11 @@ namespace Ts3Fixes
             AlarmManager mgr = lot.AlarmManager;
             Type tt = typeof(AlarmManager).GetNestedType("Timer", BindingFlags.NonPublic);
             int[] c = PatchCounters();
-            int restored = 0, startup = 0, gone = 0, tskip = 0, replayed = 0, threw = 0, glob = 0, wide = 0;
+            int restored = 0, startup = 0, gone = 0, tskip = 0, replayed = 0, threw = 0, glob = 0, wide = 0, yielding = 0, never = 0, killed = 0;
+            List<string> lost = new List<string>();
             long now = SimClock.CurrentTicks;
             Dictionary<string, int> mech = new Dictionary<string, int>();
+            Dictionary<object, bool> taken = new Dictionary<object, bool>(new CslRefEq());
             foreach (AcRec r in l)
             {
                 GameObject owner = r.NoOwner ? null : RcObj(r.Owner);
@@ -266,27 +280,35 @@ namespace Ts3Fixes
                 object target = null;
                 if (ownerBack && r.Method != null && m != null) { try { target = AcTarget(r, owner); } catch (Exception) { target = null; } }
                 bool targetBack = r.Static != null || target != null;
-                bool armed = ownerBack && targetBack && (owner != null ? AcArmed(m, owner, r.Method) : AcArmedTarget(m, target, r.Method));
-                int d = CloudedAlarmCarryCore.Decide(ownerBack, targetBack, armed);
-                if (d == CloudedAlarmCarryCore.kSkipOwnerGone) { gone++; continue; }
-                if (d == CloudedAlarmCarryCore.kSkipTarget) { tskip++; continue; }
-                if (d == CloudedAlarmCarryCore.kSkipStartup) { startup++; continue; }
+                object made = ownerBack && targetBack ? AcStartupMade(m, owner, target, r, taken) : null;
+                int d = CloudedAlarmCarryCore.Decide(ownerBack, targetBack, made != null);
+                if (d == CloudedAlarmCarryCore.kSkipOwnerGone) { gone++; if (sFpoKilled.Contains(r.Owner)) killed++; else lost.Add(r.Key); continue; }
+                if (d == CloudedAlarmCarryCore.kSkipTarget)
+                {
+                    tskip++;
+                    if (r.TargetKind == CloudedAlarmCarryCore.kTargetOther) never++; else if (sFpoKilled.Contains(r.Target)) killed++; else lost.Add(r.Key);
+                    continue;
+                }
+                if (d == CloudedAlarmCarryCore.kSkipStartup) { startup++; taken[made] = true; continue; }
                 try
                 {
                     Delegate cb = r.Static ?? Bind(typeof(AlarmTimerCallback), target, r.Method);
-                    bool rep = !r.Global && owner != null && CxOn() && (CxAllowed(cb) != null || ApOnce(cb, owner, lot));   // CxRun reads the lot manager only
+                    // CxRun reads the lot manager only and never fires a yielding alarm: those keep their own time, EA fires a late one once
+                    bool rep = CloudedAlarmCarryCore.Replays(r.Global, owner != null, r.Data, owner != null && CxOn() && (CxAllowed(cb) != null || ApOnce(cb, owner, lot)));
                     if (rep) replayed++;
                     object t = Activator.CreateInstance(tt, true);
                     sCxTicks.SetValue(t, new DateAndTime(CloudedAlarmCarryCore.At(r.Ticks, now, outT, rep)));
                     sCxCb.SetValue(t, cb); sCxRepLen.SetValue(t, r.RepeatLength); sCxOwner.SetValue(t, owner);
                     sCxData.SetValue(t, r.Data); sAcHandle.SetValue(t, r.Handle);
                     sAcAdd.Invoke(m, new object[] { t });
+                    taken[t] = true;
                     restored++;
+                    if ((r.Data & CloudedAlarmCarryCore.kYieldBit) != 0) yielding++;
                     if (r.Global) glob++;
                     if (r.NoOwner || r.TargetKind >= CloudedAlarmCarryCore.kTargetClosure || ((r.Data & 0x18) >> 3) == CloudedAlarmCarryCore.kDeleteOnReset) wide++;
                     int n; mech.TryGetValue(r.Key, out n); mech[r.Key] = n + 1;
                 }
-                catch (Exception) { threw++; }
+                catch (Exception) { threw++; lost.Add(r.Key); }
             }
             c[kAcRestored] += restored; c[kAcStartup] += startup; c[kAcOwnerGone] += gone; c[kAcTargetSkip] += tskip + threw;
             List<string> ms = new List<string>();
@@ -294,8 +316,57 @@ namespace Ts3Fixes
             ms.Sort(StringComparer.Ordinal);
             sAcLast = "clouded-alarmcarry: in lot=0x" + id.ToString("X16") + " captured=" + l.Count + " restored=" + restored + " startup=" + startup
                 + " owner-gone=" + gone + " target-skip=" + tskip + " replayed=" + replayed + (threw > 0 ? " threw=" + threw : "") + (glob + wide > 0 ? " global=" + glob + " wide=" + wide : "")
+                + (yielding > 0 ? " yielding=" + yielding : "")
                 + " mechanisms=" + (ms.Count > 0 ? string.Join(",", ms.ToArray()) : "none");
             DiagLine(sAcLast);
+            if (CloudedAlarmCarryCore.Unequal(l.Count, restored + startup, never, killed))
+                DiagLine("clouded-alarmcarry: alarms unequal lot=0x" + id.ToString("X16") + " carried=" + (l.Count - never - killed) + " back=" + (restored + startup) + " [" + string.Join(",", lost.ToArray()) + "]");   // NEVER_LOG
+        }
+
+        // a yielding callback of a paged object that EA has started or is about to start (its own task, AlarmOneShot): its one-time
+        // timer is gone already and the task would go on without its object, so the page-out waits for it. Null = none.
+        static FieldInfo sAcShots, sAcShotFn, sAcShotTimer;
+        static readonly Dictionary<ulong, long> sAcWait = new Dictionary<ulong, long>();   // lot -> when this first refused it (real time, us)
+        static string AcRunning(Lot lot, List<ulong> vector)
+        {
+            GameObject on;
+            string cb = AcRunningCb(lot, vector, out on);
+            if (cb == null) { sAcWait.Remove(lot.LotId); return null; }
+            long now = CbNowUs(), since;
+            if (!sAcWait.TryGetValue(lot.LotId, out since)) sAcWait[lot.LotId] = since = now;
+            return CloudedAlarmCarryCore.RunningAnswer(cb, on.GetType().Name, now - since);
+        }
+
+        static string AcRunningCb(Lot lot, List<ulong> vector, out GameObject on)
+        {
+            on = null;
+            if (!AcOn() || !AcReflect()) return null;
+            if (sAcShots == null)
+            {
+                Type st = typeof(AlarmManager).GetNestedType("AlarmOneShot", BindingFlags.NonPublic);
+                sAcShotFn = typeof(Sims3.Gameplay.OneShotFunction).GetField("mFunction", kInstAll);
+                sAcShotTimer = st == null ? null : st.GetField("mTimer", kInstAll);
+                sAcShots = typeof(AlarmManager).GetField("mAlarmOneShotList", kInstAll);
+            }
+            if (sAcShots == null || sAcShotFn == null || sAcShotTimer == null) return null;
+            Dictionary<ulong, bool> paged = null;
+            foreach (AlarmManager m in new AlarmManager[] { lot.AlarmManager, AlarmManager.Global })
+            {
+                IList shots = m == null ? null : sAcShots.GetValue(m) as IList;
+                if (shots == null || shots.Count == 0) continue;
+                if (paged == null) { paged = new Dictionary<ulong, bool>(); foreach (ulong o in vector) paged[o] = true; }
+                foreach (object s in shots)
+                {
+                    Delegate fn = s == null ? null : sAcShotFn.GetValue(s) as Delegate;
+                    Delegate cb = fn == null ? null : (fn.Target as Delegate) ?? fn;
+                    object t = s == null ? null : sAcShotTimer.GetValue(s);
+                    GameObject owner = t == null ? null : sCxOwner.GetValue(t) as GameObject, anchor = cb == null ? null : AcAnchor(cb.Target);
+                    on = AcPaged(owner, paged) && !(owner is Sim) ? owner : AcPaged(anchor, paged) && !(anchor is Sim) ? anchor : null;
+                    if (on == null) continue;
+                    return cb == null || cb.Method == null ? "?" : (cb.Method.DeclaringType != null ? cb.Method.DeclaringType.Name : "?") + "." + cb.Method.Name;
+                }
+            }
+            return null;
         }
     }
 }

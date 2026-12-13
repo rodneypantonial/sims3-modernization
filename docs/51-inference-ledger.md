@@ -10436,3 +10436,10 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 - [inferred] `ThHomeHold` without a household: one more round every 10 minutes (`HomeWaitMs`); it ends when a household is active. The trip home is never given up while nobody can ask again.
 - [inferred] Saving without an active household carries nothing (`CarryExempt`): every deferred lot is paged in by the settle passes and `SgRetry`, then the write goes ahead.
 - [unchecked on EA 1.69] `GameStates.sOldActiveHousehold`, `sNextSimToSelect`, `GetInWorldSubState`, `IsTravelling`, `TravelHousehold`: read in Steam 1.67 scripts only.
+
+## 993. Yielding alarm carry and ChildPlaceholder repair (2026-12-13, docs/clouded-mutations-objtime.md §4.4; built, not run)
+- [verified in code] A ChildPlaceholder makes its child again only from its own 5-minute alarm (a yielding alarm); EA saves yielding alarms (`AlarmManager.Write` tests only Persisted); the old carry left them out, so a re-clouded home paged in without it.
+- [inferred] The fault was seen in no run; the cause is read from our code and EA's code. Check: log lines `clouded-alarmcarry:` with `alarms unequal` (NEVER_LOG) and `childplaceholder:` in a clouded run with a baby or toddler of an NPC family on a re-clouded home.
+- [inferred] A yielding alarm of another class (washing machine, scarecrow, sprinkler, jukebox, store sauna, crystal ball and the others named in §4.4) comes back harmlessly: their startups (double arm) are not read; `AcArmed` covers the same callback on the same owner.
+- [inferred] 1212d has the same filter (the carry is older than both builds); not checked.
+- [inferred] A Global alarm of an object on a deferred lot may be dropped by EA at its fire; `CslAlarmPark` now parks it too (39ea91c39); not seen in a run.

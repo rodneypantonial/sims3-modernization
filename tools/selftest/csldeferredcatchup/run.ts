@@ -27,7 +27,15 @@ const csl = rd('CloudedSaveLoad.cs'), born = rd('CloudedBorn.cs'), cx = rd('Clou
 const hold = body(csl, 'static bool CslHold(');
 if (!hold.includes('CslAlarmPark(tables);')) fail('CslHold must park the held objects\' alarms');
 const park = body(csl, 'static void CslAlarmPark(');
-if (!park.includes('tg is Sim') || !park.includes('ReferenceEquals(m, AlarmManager.Global)')) fail('park must skip Sim targets and the global manager');
+const held = body(csl, 'static GameObject CslHeldTarget(');
+if (!held.includes('g is Sim || !sCslIndex.ContainsKey(g)') || !held.includes('AcClosure(tg, new AcRec())') || !park.includes('GameObject tg = CslHeldTarget(cb);')) fail('park must skip Sim targets and helpers that hold a Sim');
+// AlarmManager.Global: parked in both load orders (it is already Global, or still only the world lot's manager), never tied to a lot
+if (park.includes('m == null || ReferenceEquals(m, AlarmManager.Global)')) fail('park must not skip the global manager');
+if (!park.includes('CloudedAlarmCarryCore.ParkGlobal(ReferenceEquals(m, AlarmManager.Global), world)') || !park.includes('lots.Add(null);')) fail('park must know Global in both load orders');
+if (!park.includes('a.Deferred = !global && CslDeferred(lid);')) fail('a parked Global alarm must go back at CslFinish at the latest');
+const alBack = body(csl, 'static void CslAlarmBack(');
+if (!/== CloudedAlarmCarryCore\.kBackSaved; \}, false\);/.test(alBack) || !/== CloudedAlarmCarryCore\.kBackReplay; \}, model\);/.test(alBack)) fail('a Global alarm goes back at its saved time, never through the catch-up model');
+if (!/a\.Mgr = CslAlMgr\(a\);\s*a\.Mgr\.UpdateAlarmTime\(a\.Handle, -kCslParkH/.test(body(csl, 'static int CslAlarmBackIf('))) fail('the manager must be resolved at the give-back');
 const finish = body(born, 'static void CbFinish(');
 const back = finish.indexOf('CslAlarmBack(id, lot,'), cu = finish.indexOf('CxCatchUp(');
 if (back < 0 || cu < 0 || back > cu) fail('CbFinish: CslAlarmBack before CxCatchUp');
