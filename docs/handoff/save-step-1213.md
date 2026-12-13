@@ -48,3 +48,4 @@ Still open, without the check:
 - save-reload.ts, tests-be.ts, story-fuzzer.ts and travel-trip.ts (the lint's `UNCHECKED` list; remove a name there when it is done).
 - `wildflower_drain save_pending` in the agent.
 - A correctness run in the game of one good save and the three `expectRefused` entries.
+- Step 7, the ts3agent compile for EA 1.69 and Steam 1.67: not done, the machine was busy with other builds and checks. Run `TS3_REF_DIR=<main>/game-copy/assemblies-ea169 TS3_BUILD_DIR=<scratch> node tools/harness/build-agent.ts`, then the same with `<main>/game-copy/incoming-steam167/x/assemblies-steam167`.
