@@ -45,7 +45,7 @@ One path can reach the player [verified in code, not seen in a run]: `SgPageShor
 A different cause. There the census differed and one class was really missing: EA's containment slot was empty after the page-in (docs/370 §220.5b). Fixed by `d6f25ead9`, which is in the 1212d build (`c191ff1ec`).
 
 ### Known or fixed already?
-Not fixed. `CloudedWorldTypes.cs` is identical in `c191ff1ec` and this base, and the function is the same on the 80 newest dev branches that have it. The spawn worth subtraction came with docs/370 §167 (right for seeds in the lot list, wrong for objects outside it).
+Not fixed. `CloudedWorldTypes.cs` is identical in `c191ff1ec` and this base, and the function is the same on all 70 of the 80 newest dev branches that contain it. The spawn worth subtraction came with docs/370 §167 (right for seeds in the lot list, wrong for objects outside it).
 
 ### Fix design (not built)
 1. `CloudedBorn.cs:902` `CbLotState`: add `List<ulong> OutIds`. `CloudedBorn.cs:963`: add the id where `Outside++` is done.
