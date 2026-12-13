@@ -81,6 +81,12 @@ namespace Ts3Fixes
         public bool IsPending(ulong id) { return mPending.ContainsKey(id); }
         public void Woke(ulong id, long now) { mPending[id] = now; }
         public delegate bool Arrived(ulong id);
+        // When a woken Sim stops counting as "on its way": gone; woken for the radius count: near the viewers (it counts as live
+        // from then on); woken for a venue: on that lot or in its use list (EA's count has it from then on), never by being near.
+        // mutant: ["arrived: venue wake dropped when near", "forVenue ? atOrGoingToVenue : nearViewers", "nearViewers"]
+        // mutant: ["arrived: radius wake waits for a venue", "forVenue ? atOrGoingToVenue : nearViewers", "atOrGoingToVenue"]
+        // mutant: ["arrived: gone Sim stays pending", "gone || (", "("]
+        public static bool IsArrived(bool gone, bool nearViewers, bool forVenue, bool atOrGoingToVenue) { return gone || (forVenue ? atOrGoingToVenue : nearViewers); }
         public int Prune(long now, long maxTicks, Arrived arrived)
         {
             List<ulong> drop = new List<ulong>();

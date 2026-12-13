@@ -47,6 +47,13 @@ static class LivenessTest
         Eq("is pending", true, c.IsPending(1));
         Eq("not pending", false, c.IsPending(3));
 
+        // IsArrived (far-park-crowd-1213): a Sim woken for a venue stays pending while it is only near the viewers
+        Eq("arrived gone", true, LivenessCore.IsArrived(true, false, true, false));
+        Eq("arrived radius near", true, LivenessCore.IsArrived(false, true, false, false));
+        Eq("arrived radius far", false, LivenessCore.IsArrived(false, false, false, true));
+        Eq("arrived venue near only", false, LivenessCore.IsArrived(false, true, true, false));
+        Eq("arrived venue settled", true, LivenessCore.IsArrived(false, false, true, true));
+
         // Prune: timed out (>= max) or arrived
         c.Woke(3, 150);
         Eq("prune none", 0, c.Prune(199, 100, delegate(ulong id) { return false; }));

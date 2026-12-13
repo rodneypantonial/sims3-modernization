@@ -28,4 +28,7 @@ assert.ok(!lv.includes('if (sLg.Need(live, target) == 0) return false;'), 'the r
 assert.ok(lv.includes('Lot venue = LgVenue(rCm, hour, out gap); if (sLg.Short(live, target, venue != null ? (int)gap : 0) == 0) return false;'), 'venue gap goes into LivenessCore.Short');
 assert.ok(lv.indexOf('LgVenue(rCm, hour, out gap)') < lv.indexOf('if (venue == null) return false;'), 'venue first');
 assert.ok(lv.includes('IsPlayerSim(s) || World.IsObjectOnScreen(s.ObjectId) || s.SimDescription == null'), 'a parked Sim on screen is no floor candidate (no pop-in), player Sims never');
+assert.ok(lv.includes('bool forVenue = sLg.Need(live, target) == 0;') && (lv.match(/if \(forVenue\) sLgForVenue\[x\.Id\] = venue;/g) ?? []).length === 2, 'both wake paths mark a venue wake');
+assert.ok(lv.includes('LivenessCore.IsArrived(gone, !gone && FsDistCm(s.Position) <= rCm, fv, !gone && fv && (s.LotCurrent == v || (v.ReferenceList != null && v.ReferenceList.Contains(s))))'), 'a venue wake stays pending until EA counts it');
+assert.ok(lv.includes('sLg.Clear(); sLgForVenue.Clear();'), 'the venue table is dropped at reset');
 console.log('liveness: source pins ok');

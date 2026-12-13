@@ -44,7 +44,7 @@ namespace Ts3Fixes
     //     check. T3 parking keeps the Sim object, so it stays allowed. No mod: nothing.
     // Household, selected, unknown scope: never woken, sent or counted (IsPlayerDesc / IsPlayerSim; T4 and T3 hold none);
     // every push re-checks IsPlayerSim (K[Player] must be 0). HouseholdToo is not read.
-    // Leaks: pending, draw, plan and visitor tables keyed by description id, cleared at FsReset and world quit (LgReset).
+    // Leaks: pending, for-venue, draw, plan and visitor tables keyed by description id, cleared at FsReset and world quit (LgReset).
     public static partial class Fixes
     {
         static readonly LivenessCore sLg = new LivenessCore();
@@ -54,7 +54,12 @@ namespace Ts3Fixes
         const ulong kLgSlotVisit = 0x1002;   // own draw slots (G2), far from FarSimModel's
 
         static bool LgFloorOn() { return ShortcutOn("farsimfloor") && sFs != null && FsoLive(); }
-        static void LgReset() { sLg.Clear(); sLgHour = -1; EcReset(); }
+        static void LgReset() { sLg.Clear(); sLgForVenue.Clear(); sLgHour = -1; EcReset(); }
+        // far-park-crowd-1213: Sims the floor woke for a venue while the radius count was met. Such a Sim is often inside the radius at
+        // once, so "near" would drop it from the pending count before EA's count for the venue has it, and a venue whose visits are
+        // refused would drain every far Sim. It stays pending until it is on that lot or in its use list (or 2 sim hours).
+        // Leak: one entry per pending Sim, dropped with it and at LgReset.
+        static readonly Dictionary<ulong, Lot> sLgForVenue = new Dictionary<ulong, Lot>();
         // [9200-9215] liveness (fixes-9200, docs/registry.md): LivenessCore.K slot i at 9200 + i (FChecks .. Player), copied
         // each far frame while a G switch is on so the harness reads them; 9228 party hosts put back (LgPutBack), 9229-9231 spare.
         const int kLgSlots = 9200;
@@ -258,8 +263,12 @@ namespace Ts3Fixes
             {
                 SimDescription d = SimDescription.Find(id);
                 Sim s = d != null ? d.CreatedSim : null;
-                return s == null || s.HasBeenDestroyed || FsDistCm(s.Position) <= rCm;
+                Lot v;
+                bool gone = s == null || s.HasBeenDestroyed, fv = sLgForVenue.TryGetValue(id, out v);
+                return LivenessCore.IsArrived(gone, !gone && FsDistCm(s.Position) <= rCm, fv,
+                    !gone && fv && (s.LotCurrent == v || (v.ReferenceList != null && v.ReferenceList.Contains(s))));   // EA's count has it now
             });
+            if (sLgForVenue.Count > 0) foreach (ulong id in new List<ulong>(sLgForVenue.Keys)) if (!sLg.IsPending(id)) sLgForVenue.Remove(id);
             int live = 0;
             foreach (Sim s in LotManager.Actors)
             {
@@ -274,7 +283,8 @@ namespace Ts3Fixes
             int target = LivenessCore.Target(Instantiator.kFarSimFloorCount, MetaAutonomyManager.GetTotalSimsRequired(hour));
             // far-park-crowd-1213: the venue near the viewers is asked first. 8 live Sims within 250 m (hidden ones too) met the
             // target all day while the festival on screen had 2 of the 10 EA wanted, so the floor never looked at it.
-            if (sLg.Need(live, target) == 0 && sFt4.Count == 0 && (!FrOn() || Fp.Count == 0)) return false;   // nobody is far: no lot scan
+            bool forVenue = sLg.Need(live, target) == 0;   // a wake from here on is for the venue, not for the radius count
+            if (forVenue && sFt4.Count == 0 && (!FrOn() || Fp.Count == 0)) return false;   // nobody is far: no lot scan
             float gap;
             Lot venue = LgVenue(rCm, hour, out gap);
             if (sLg.Short(live, target, venue != null ? (int)gap : 0) == 0) return false;
@@ -305,12 +315,14 @@ namespace Ts3Fixes
                     if (d == null) continue;
                     if (!LgWakeT4(d, venue, LivenessCore.FWakeT4, LivenessCore.FPush, LivenessCore.FPushNo)) return true;
                     sLg.Woke(x.Id, now);
+                    if (forVenue) sLgForVenue[x.Id] = venue;
                     return true;
                 }
                 sFsvVenue[x.Id] = venue.LotId;
                 sFs.Forced(x.Id, now, FM.WVisit);   // FS-11's budgeted restore, then FsvGoneLive pushes the venue
                 sLg.Spent(sLgFrame);
                 sLg.Woke(x.Id, now);
+                if (forVenue) sLgForVenue[x.Id] = venue;
                 sLg.K[LivenessCore.FWakeT3]++;
                 return true;
             }
