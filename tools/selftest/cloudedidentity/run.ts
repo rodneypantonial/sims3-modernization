@@ -102,6 +102,16 @@ need.push(
   if (cancel < 0 || fade < 0 || fade < cancel) { console.log('FAIL ghost: EA cancel must run before the fade'); process.exit(1); }
   if (/Dispose\(/.test(step)) { console.log('FAIL ghost: the description must not be disposed'); process.exit(1); }
 }
+// every end of a page-out and of a page-in gives the released refs back
+const fpo = src('CloudedFrozenPageOut.cs');
+need.push(
+  [born, 'else if (lot != null) CiLotIn(id, k.Rc);', 'a born page-in whose check differs (rc -21) reattaches too'],
+  [glue, 'if (CloudedIdentityCore.LotIn(rc)) CiResPageIn(id);', 'id remap before the reattach'],
+  [glue, 'if (RcSlicing(id) || RcIsOut(id)) return;', 'a lot that went out keeps its refs held'],
+  [fpo, 'catch (Exception) { if (frozen) FpoCancel(id, "error"); throw; }\n            finally { CiOutEnd(id); }', 'one-call page-out: refs back on every end'],
+  [fpo, 'FpoFClear(); FpoCancel(id, "error"); throw; }\n            finally { CiOutEnd(id); }', 'frozen page-out: refs back on every end'],
+  [rc, 'CiUrnsWorldQuit();', 'held descriptions dropped with their world'],
+);
 let bad = 0;
 need.push([src('CloudedIdentityUrn.cs'), 'UdOn(), CiRelPlayer(d));', '§135 re-cloud urn passes the player relation'],
   [bu, 'UdOn(), CiRelPlayer(d));', '§135 born urn passes the player relation'],

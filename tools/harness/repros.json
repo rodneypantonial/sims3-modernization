@@ -338816,5 +338816,603 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "recloud-grave-desc-tb",
+    "bug": "A grave loses its dead Sim when its re-clouded lot pages in (RcFinish never reattached Urnstone.DeadSimsDescription)",
+    "fix": "ts3fixes CloudedRecloud.cs RcFinish -> CiLotIn",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-12-13). New game, second pass re-clouds the grave lots, page in, compare the dead Sims, save, reload, compare again.",
+    "expect": "urn out and urn in for the same urn and desc, deadrel differs 0 lost 0 before the save and after the reload, no refs-lost line",
+    "regexCases": {
+      "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 ": {
+        "match": [
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D"
+        ],
+        "noMatch": [
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 1 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 1 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Twinbrook.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Twinbrook (first visit, household unknown): the mark defers the urnstone-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "reference: every dead Sim in a grave (or held), its relationships and family tree",
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "re-clouded lots of this load (read-back)"
+      },
+      {
+        "cmd": "do_interaction",
+        "optional": true,
+        "args": {
+          "target": "@type:Urnstone",
+          "interaction": "mourn"
+        },
+        "waitS": 30,
+        "note": "urn-mourn safety: the selected Sim mourns at the nearest urnstone after the keep re-cloud (kept urns stay live; ghosts and mourn callbacks read them through queries). Optional: the nearest may be on a loaded lot; the bar is no fault / script error"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "keep re-clouded lots still out after the safety step (read-back)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
+        "note": "page the cemetery back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-ins done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300, "sameMaxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "each grave holds its own Sim again: same id and same relationship hash as the reference, ghost alarm there; an empty grave counts as differs",
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 "
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "GraveDesc-tb"
+        },
+        "waitS": 60,
+        "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "SV after the save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "GraveDesc-tb.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save: the keep rows were session only (paged in before the write, §75 D3); a save load does not mark"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "world runs after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "no lot left out after the reload (no keep row survived)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "the same after save and reload",
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 "
+      }
+    ]
+  },
+  {
+    "id": "recloud-grave-desc-sv",
+    "bug": "A grave loses its dead Sim when its re-clouded lot pages in (RcFinish never reattached Urnstone.DeadSimsDescription)",
+    "fix": "ts3fixes CloudedRecloud.cs RcFinish -> CiLotIn",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-12-13). New game, second pass re-clouds the grave lots, page in, compare the dead Sims, save, reload, compare again.",
+    "expect": "urn out and urn in for the same urn and desc, deadrel differs 0 lost 0 before the save and after the reload, no refs-lost line",
+    "regexCases": {
+      "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 ": {
+        "match": [
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D"
+        ],
+        "noMatch": [
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 1 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 1 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "reference: every dead Sim in a grave (or held), its relationships and family tree",
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "re-clouded lots of this load (read-back)"
+      },
+      {
+        "cmd": "do_interaction",
+        "optional": true,
+        "args": {
+          "target": "@type:Vehicle",
+          "interaction": "drive"
+        },
+        "waitS": 30,
+        "note": "vehicle-use safety: the selected Sim uses the nearest vehicle after the keep re-cloud (a kept NPC vehicle stays live; its holder lot is paged out). Optional: the nearest may be the household car; the bar is no fault / script error"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "keep re-clouded lots still out after the safety step (read-back)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
+        "note": "page the cemetery back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-ins done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300, "sameMaxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "each grave holds its own Sim again: same id and same relationship hash as the reference, ghost alarm there; an empty grave counts as differs",
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 "
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "GraveDesc-sv"
+        },
+        "waitS": 60,
+        "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "SV after the save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "GraveDesc-sv.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save: the keep rows were session only (paged in before the write, §75 D3); a save load does not mark"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "world runs after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "no lot left out after the reload (no keep row survived)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "the same after save and reload",
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 "
+      }
+    ]
   }
 ]

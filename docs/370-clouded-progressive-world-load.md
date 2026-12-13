@@ -9854,3 +9854,16 @@ Full history and open points: `docs/handoff/save-empty-lot-1212.md`. First game 
   6. Save and quit: what EA does after the refusal is not read; the old file stays, the session may be gone (F8, unknown).
   7. Travel: after 30 s the lot is written empty (known, low).
 - Open findings, none fixed in this build; the fixes go to `bugfix/save-paged-empty-fix2-1212`: **F1 and F2 block a release.** F3 to F8 are due before a release (F6 ranks the likely false alarms, so the healthy job must show no `save-guard: lot=` line; F8 also covers Save As). F9 to F12 are minor: scope of an unreadable lot, retry log spam and backoff, a swallowed task reset, the `Sg` name clash.
+
+## 226. Re-clouded graves keep their dead Sim (2026-12-13, `bugfix/recloud-grave-desc-1213`, in `merge/integration-1212e`, NOT RUN in game)
+
+- Fault [verified, source + 1212c logs]: the page-out takes `Urnstone.DeadSimsDescription` off the grave (sec. 65.7). A re-clouded lot's page-in returned from `CbFinish` through `RcFinish`, before `CiPageIn`, so the dead Sim never went back and the next save lost it.
+- Fix: `CiLotIn` (after a page-in: `RcFinish`, a born check that differs, a check that threw) and `CiOutEnd` (a page-out that ends with the lot still in). Once per release. `recloud: FAIL refs-lost` names every saved reference that stays null; `NEVER_LOG` fails the job. Path table, saves already damaged, queue draft: `docs/handoff/recloud-grave-desc-1213.md`.
+- No switch of its own: it runs only with `cloudedborn`, `kCloudedRecloud` and `kCloudedStableIds`, and gives back what they took. Household graves refuse the page-out as before.
+- Static review: second agent, at the fold (2026-12-13), whole diff against the object-loss fixes. One gap found and closed: a page-in check that throws (`SgFinishThrew`) skipped the reattach.
+- Pre-mortem:
+  1. A half loaded lot in a travel or town-move save: its live graves are written without their Sims (open, low; the half load fails the job, a normal save is refused).
+  2. The urn comes back under another id that the native pair list does not name: the Sim stays held, the grave is empty. `deadrel` counts it as `differs`; a missing urn also fails the census (low).
+  3. `refs-lost` fires for a field EA fills again later: a false FAIL of the job, no harm to the save. 411 page-ins showed only `Urnstone.DeadSimsDescription` and `ChairSectional.mBuildBuySuite` (low to medium on other worlds).
+  4. The ghost's next visit hour is drawn again at each page-in: a ghost may come up to some hours earlier or later (accepted, as on the born path).
+  5. A grave lot unchanged since the world file is written as a page now: a little more work at its page-out and at a save (accepted).

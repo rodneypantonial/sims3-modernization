@@ -52,7 +52,7 @@ namespace Ts3Fixes
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
         // ---- stubs ----
-        class CbCheck { public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
+        class CbCheck { public int Rc; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
         static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
@@ -81,6 +81,8 @@ namespace Ts3Fixes
         static bool ScOn() { return Complete; }
         static bool CslNative() { return true; }
         static bool CslDeferred(ulong id) { return Def.Contains(id); }
+        static readonly List<ulong> Back = new List<ulong>();   // lots whose released dead Sims were asked back
+        static void CiLotIn(ulong id, int rc) { Back.Add(id); }
         static long CbNowUs() { return DateTime.UtcNow.Ticks / 10; }
         static int CbIndex(ulong id) { return Rows.IndexOf(id); }
         static void In(string how, ulong id) { How.Add(how); if (--PageInAfter <= 0) Rows.Remove(id); }
@@ -370,7 +372,7 @@ namespace Ts3Fixes
             foreach (string s in page) { ulong o; if (CloudedSaveGuardCore.Id(s, out o)) Alive[o] = true; }
             Ok(SgLoaded(K(10, 22), -21, false) == -21, "unreadable with every id alive: RcFinish judges it"); Alive.Clear(); Throws = false;
             Throws = true; IdsThrow = true; Ok(SgLoaded(K(10, 22), 0, false) == S && Logged("page-in ids threw"), "not even the ids can be read: short"); Throws = IdsThrow = false;
-            open(); SgFinishThrew(K(10, 22), new InvalidOperationException()); Ok(sSgShort.Count == 1 && Logged("check threw"), "a check that threw: the short lot has its entry"); sSgShort.Clear();
+            open(); SgFinishThrew(K(10, 22), new InvalidOperationException()); Ok(sSgShort.Count == 1 && Logged("check threw"), "a check that threw: the short lot has its entry"); Ok(Back.Count == 1 && Back[0] == 10, "a check that threw: the dead Sims of its graves go back"); sSgShort.Clear();
             open(); LineThrows = true; Ok(SgLoaded(K(10, 22), 0, false) == S && Logged("short page-in line threw"), "a throw in the short line keeps the verdict"); LineThrows = false;
             open(); sSgPartial[10] = 1; LineThrows = true; SgPageInEnd(K(10, 22), 0); LineThrows = false; Ok(!sSgPartial.ContainsKey(10) && Logged("repaired line threw"), "a throw in the repaired line: the mark still goes"); open();
             Ok(CloudedSaveGuardCore.Thrown(0, false) == -99 && CloudedSaveGuardCore.Thrown(-21, false) == -99 && CloudedSaveGuardCore.Partial(-99, 5), "a throw between load and verdict: partial, out");

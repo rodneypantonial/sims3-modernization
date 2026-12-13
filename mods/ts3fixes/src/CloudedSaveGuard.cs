@@ -18,6 +18,7 @@ using Sims3.SimIFace;
 // mutant: ["unreadable ids count as loaded", "catch (Exception y) { SgThrew(k.Id, \"page-in ids\", y); }", "catch (Exception) { return rc; }"]
 // mutant: ["a throwing repaired line stops the page-in end", "catch (Exception x) { SgThrew(k.Id, \"repaired line\", x); }", "finally { }"]
 // mutant: ["a check that threw is never judged", "SgThrew(k.Id, \"check\", x); SgJudge(k, null, null, 0);", "SgThrew(k.Id, \"check\", x);"]
+// mutant: ["a check that threw leaves graves empty", "SgJudge(k, null, null, 0); CiLotIn(k.Id, k.Rc); }", "SgJudge(k, null, null, 0); }"]
 // mutant: ["partial load not kept out", "sSgPartial[k.Id] = 1;", ""]
 // mutant: ["a short page-in counts as in", "int verdict = sSgOff ? rc : CloudedSaveGuardCore.kRcShort;", "int verdict = rc;"]
 // mutant: ["every -21 is short", "if (!SgPageShort(e, null, 0)) return rc;", "SgPageShort(e, null, 0);"]
@@ -247,7 +248,7 @@ namespace Ts3Fixes
         }
 
         // CbFinish threw and its check is off the list: judged here, else no save would ever ask about the lot
-        static void SgFinishThrew(CbCheck k, Exception x) { SgThrew(k.Id, "check", x); SgJudge(k, null, null, 0); }
+        static void SgFinishThrew(CbCheck k, Exception x) { SgThrew(k.Id, "check", x); SgJudge(k, null, null, 0); CiLotIn(k.Id, k.Rc); }   // the dead Sims its page-out released go back all the same
 
         // a caught throw of a page-in or drop, in both logs; the log itself never throws into the result
         static void SgThrew(ulong id, string what, Exception x)
