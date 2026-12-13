@@ -326388,7 +326388,7 @@
               "kind": "venue",
               "visit": "0x7D6F001A00D62480",
               "event": true,
-              "from": "PLACEHOLDER-open-hour",
+              "from": 8,
               "hours": 4
             }
           ]
@@ -328266,7 +328266,7 @@
     "fix": "ts3fixes FarSimSearch.cs / FarSimSearchCore.cs (docs/handoff/far-search-1212.md), switch farsimsearch, default off",
     "save": "menu",
     "note": "NOT RUN (2026-12-12). Steps of clouded-desimfar-bp (an NPC goes far while its home is clouded), then the named search. The home must stay out: the Sim is built on an off-screen footpath near it. FAIL \"without an unseen place\" = EA's answer was kept (no footpath, or the home is a vehicle proxy that pages in at every Instantiate).",
-    "expect": "the search finds the far Sim on a footpath, made live 1, must-be-0 0 (a page-in inside the search counts there)",
+    "expect": "the search finds the far Sim at its own spot or on a footpath, made live 1, must-be-0 0 (a page-in inside the search counts there)",
     "regexCases": {
       "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
         "match": [
@@ -328339,7 +328339,7 @@
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
-      "^as expected: .+ found 1 \\(EA alone 0\\), live True, unseen True, footpath, made live 1, must-be-0 0 \\(find\\)$": {
+      "^as expected: .+ found 1 \\(EA alone 0\\), live True, unseen True, (?:own spot|footpath), made live 1, must-be-0 0 \\(find\\)$": {
         "match": [
           "as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, footpath, made live 1, must-be-0 0 (find)"
         ],
@@ -328743,8 +328743,8 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "^as expected: .+ found 1 \\(EA alone 0\\), live True, unseen True, footpath, made live 1, must-be-0 0 \\(find\\)$",
-        "note": "the named search; the home stays out"
+        "mustMatch": "^as expected: .+ found 1 \\(EA alone 0\\), live True, unseen True, (?:own spot|footpath), made live 1, must-be-0 0 \\(find\\)$",
+        "note": "the named search; the home stays out (must-be-0 counts a page-in). Own spot or footpath: the code takes the own spot when the lot there is in (run of 2026-12-12: the Sim stood on a loaded spot, its home was out), the footpath only when it is not"
       }
     ]
   },
