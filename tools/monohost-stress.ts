@@ -33,7 +33,7 @@ export function parseLog(text: string): RunResult {
 }
 
 // a word or dash-separated part of the job name, so "stable" or "saved-stacks" do not hold the loop
-// mutant: ["timing job: queue.ts only named", "runsQueue(cmd) && /(^|[-_\/\\.\s])(ab|timing)", "/queue\\.ts/.test(cmd) && /(^|[-_\/\\.\s])(ab|timing)"]
+// mutant: ["timing job: queue.ts only named","runsQueue(cmd) && /(^|[-_\\/\\\\.\\s])(ab|timing)","/queue\\\\.ts/.test(cmd) && /(^|[-_\\/\\\\.\\s])(ab|timing)"]
 export const isTimingJob = (cmd: string) => runsQueue(cmd) && /(^|[-_\/\\.\s])(ab|timing)([-_.\s]|$)/i.test(cmd);
 
 function timingJobRunning(): string {
