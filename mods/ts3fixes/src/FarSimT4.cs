@@ -227,6 +227,8 @@ namespace Ts3Fixes
                 // does; scope, age and invalid wakes stay at once
                 long us = CbNowUs();
                 bool near = T4.NearMay(us, sFt4NearUs);
+                // K4 rest (docs/handoff/cand-review-1213.md): no approach wake for a household the player evicted; once a real second
+                if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); }
                 foreach (ulong id in sFt4.Ids())
                 {
                     SimDescription d;
@@ -384,6 +386,13 @@ namespace Ts3Fixes
         // evicted or moved out the household) is dropped with no rebuild; Forget destroys the placeholder. Unreadable: kept, as before.
         // K3: a description with no household at all is unknown scope: kept (T4.HomeLost), the flush rebuilds it.
         const int kFt4HomeLost = 9364;
+        static long sFt4LostUs = -1;   // real time of the last evicted check of Ft4Frame
+        static bool Ft4Evicted(SimDescription d)
+        {
+            if (IsPlayerDesc(d)) return false;   // household, selected or unknown scope (no household, no active household): kept
+            bool home = DsHome(d) != null;
+            return EventCrowdCore.Evicted(d.Household != null, home, !home && EcInBin(d.Household));
+        }
         static void Ft4DropHomeLost()
         {
             if (sFt4.Count == 0) return;
@@ -394,6 +403,19 @@ namespace Ts3Fixes
                 {
                     SimDescription d;
                     if (!sFt4Desc.TryGetValue(id, out d) || d == null || !T4.HomeLost(!sUhNoPh.ContainsKey(id), d.Household != null, DsHome(d) != null)) return false;
+                    names.Add(d.FullName);
+                    return true;
+                }
+                catch (Exception) { return false; }
+            });
+            // K4 rest: a take (no placeholder) of a household in the game bin. G3 left takes alone because a take with no home is
+            // normally a homeless townie; the bin tells an evicted household apart (EventCrowdCore.Evicted, as EcMay). Unreadable: kept.
+            n += sFt4.DropHomeLost(sFt4Ops, delegate (ulong id)
+            {
+                try
+                {
+                    SimDescription d;
+                    if (!sFt4Desc.TryGetValue(id, out d) || d == null || !Ft4Evicted(d)) return false;
                     names.Add(d.FullName);
                     return true;
                 }
