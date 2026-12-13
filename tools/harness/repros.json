@@ -346979,5 +346979,556 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "workday-resave-sv",
+    "save": "Baseline-SV",
+    "bug": "is a save written with lots unloaded loadable again (EA 1.69, 1212e)",
+    "fix": "none: repro of a save fault",
+    "note": "NOT RUN (2026-12-13). Baseline-SV is only read; every save goes to a Repro-Workday* name.",
+    "expect": "every written save loads to live mode, no serious error dialog",
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 deferred 11 holds 11"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 deferred 0 holds 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-WorkdayB-1",
+            "Repro-WorkdayB-2",
+            "Repro-WorkdayB-3"
+          ]
+        },
+        "note": "no file of an earlier run"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayB-1"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayB-1"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayB-1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]",
+        "note": "lots are unloaded after the load"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayB-2"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayB-2"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayB-2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "two minutes of play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayB-3"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayB-3"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayB-3.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      }
+    ]
+  },
+  {
+    "id": "workday-resave-sv-off",
+    "save": "Baseline-SV",
+    "bug": "is a save written with lots unloaded loadable again (EA 1.69, 1212e)",
+    "fix": "none: repro of a save fault, control with clouding off",
+    "note": "NOT RUN (2026-12-13). Baseline-SV is only read; every save goes to a Repro-Workday* name.",
+    "expect": "every written save loads to live mode, no serious error dialog",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-WorkdayC-1",
+            "Repro-WorkdayC-2",
+            "Repro-WorkdayC-3"
+          ]
+        },
+        "note": "no file of an earlier run"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayC-1"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayC-1"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayC-1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayC-2"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayC-2"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayC-2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "two minutes of play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayC-3"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayC-3"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayC-3.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      }
+    ]
   }
 ]
