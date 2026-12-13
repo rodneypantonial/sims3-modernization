@@ -255227,7 +255227,7 @@
         "args": {
           "file": "CloudedSL-bp.sims3"
         },
-        "waitS": 10,
+        "waitS": 0,
         "until": {
           "cmd": "game_state",
           "all": [
@@ -255240,10 +255240,10 @@
               "equals": "LiveModeState"
             }
           ],
-          "everyS": 5,
+          "everyS": 1,
           "maxS": 900
         },
-        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in. Polled every second and paused at once: the background fill empties a short list within seconds, then saveload-hh reads 0 of 0 (tester run 12-13)"
       },
       {
         "cmd": "set_speed",
