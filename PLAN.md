@@ -2605,7 +2605,7 @@ content health: 1 warning(s) (details: node tools/setup/content-health.ts)
 
 | Switch | Fault | Fix | Owner | Date |
 |---|---|---|---|---|
-| `[Clouded] Offload` | reviewed 12-13: no wrong result found. Small: after a drain timeout (120 s) with 512 flushes waiting, `CoPostFlush` writes past its lists | ON in the ini, read pool 0, four never-allowed lines; bound the lists with the next native build | Alienware | 2026-12-15 |
+| `[Clouded] Offload` | reviewed 12-13: no wrong result found. `CoPostFlush` could write past its lists after a drain timeout with 512 flushes waiting: fixed 12-13, a flush that finds the list full runs on the sim thread (one log line, selftest) | ON in the ini, read pool 0, four never-allowed lines; one sweep (`offload-cloudwarm-sweep-1213`, not run) | Alienware | 2026-12-15 |
 | `[MonoJit] CloudWarm` | reviewed 12-13: none found | ON in the ini (CodeKB 14336, MaxMethods 9544, 3072 KB, 1352 slots), never-allowed line; one sweep. Steam only | Alienware | 2026-12-14 |
 | `[Clouded] PageInRequests` | no caller | stays off. Needs Apex PR 215: its lot streaming calls ts3native_lot_pagein_request and skips clouded lots | Apex | open |
 

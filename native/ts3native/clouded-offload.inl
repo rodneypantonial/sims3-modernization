@@ -43,7 +43,7 @@ struct CoJob {
 };
 struct CoVerdict { ClU64 id, guid, hs, ht, ps, pt; DWORD gen, world, stamp, us; const char* why; };
 struct CoStats {
-    LONG flushes, flushFails, snaps, snapFails, prunes, pruneDeleted, checks, checkStale, hits, misses, prefetches, waits, verOk, verDiff, verSkip, faults;
+    LONG flushes, flushFails, snaps, snapFails, prunes, pruneDeleted, checks, checkStale, hits, misses, prefetches, waits, verOk, verDiff, verSkip, faults, fullFlushes;
     ClU64 snapBytes, checkBytes, workerUs, waitUs;
     // moved-waits proof (docs/395 §7): per job kind (index CO_*), the sim-thread time the moved work no longer costs (a check only
     // when its verdict served a page-in), the count of those, and in verify mode the sim thread's own time for the same calls
@@ -377,13 +377,14 @@ static DWORD WINAPI CoPoolMain(LPVOID) {
         LeaveCriticalSection(&g_coCs);
     }
 }
+static DWORD g_coDrainMs = 120000;  // the bound of one drain; only the selftest shortens it
 static void CoDrain(const char* why) {  // waits until every posted job ran, then applies them
     if (!g_coThread) return;
     if (!strcmp(why, "world quit")) InterlockedIncrement(&g_coPEpoch);  // read pool: drop what is not running yet
     const HANDLE ev[2] = {g_coIdle, g_coPIdle};
     if (WaitForMultipleObjects(2, ev, TRUE, 0) == WAIT_TIMEOUT) {
         const LONGLONG t = ClQpc();
-        const DWORD w = WaitForMultipleObjects(2, ev, TRUE, 120000);  // shortcut: 120 s bound, then the step runs anyway (logged); a hung disk is the only cause seen
+        const DWORD w = WaitForMultipleObjects(2, ev, TRUE, g_coDrainMs);  // shortcut: 120 s bound, then the step runs anyway (logged); a hung disk is the only cause seen
         const DWORD us = ClUs(ClQpc() - t);
         g_coSt.waits++, g_coSt.waitUs += us;
         CoWait& c = g_coWait[CoWaitIdx(why)];
@@ -413,10 +414,13 @@ static void CoBeforeRewrite(const wchar_t* path) {
 }
 static void CoPostFlush(const wchar_t* path, const void* data, DWORD n) {
     if (g_coFlushPathN >= CL_MAX || g_coFlushIdN >= CL_MAX) CoDrain("flush list full");
-    CoJob* j = CoNew(CO_FLUSH);
-    if (!j) {  // no memory for the job: flush here, as before
+    // still full: the drain timed out, or faulted jobs left their entries. Nothing may be written past the lists.
+    const bool full = g_coFlushPathN >= CL_MAX || g_coFlushIdN >= CL_MAX;
+    if (full && !g_coSt.fullFlushes++) Log("cloudoff: flush list full after the drain (paths=%d pages=%d): flushing on the sim thread", g_coFlushPathN, g_coFlushIdN);
+    CoJob* j = full ? NULL : CoNew(CO_FLUSH);
+    if (!j) {  // no room in the lists or no memory for the job: flush here, as before
         static CoJob t;  // sim thread only
-        memset(&t, 0, sizeof t), wcscpy_s(t.a, path), CoRunFlush(&t), g_coSt.flushes++;
+        memset(&t, 0, sizeof t), wcscpy_s(t.a, path), CoRunFlush(&t), g_coSt.flushes++, g_coSt.flushFails += !t.ok;
         return;
     }
     wcscpy_s(j->a, path);
