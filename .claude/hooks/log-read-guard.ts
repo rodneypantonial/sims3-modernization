@@ -11,19 +11,21 @@ import { dirname, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 type Input = { agent_id?: string; agent_type?: string; cwd?: string; tool_name?: string; tool_input?: Record<string, any> };
-type Cfg = { logPatterns: string[]; allowPaths: string[]; guardedDirs: string[]; allowScripts: string[] };
+type Cfg = { dropPatterns?: string[]; logPatterns: string[]; allowPaths: string[]; guardedDirs: string[]; allowScripts: string[] };
 type Grant = { file: string; lines: number; agent: string; expires: string };
 type Ctx = { cfg: Cfg; grants: Grant[]; now: Date; mut?: Set<string> };
 type Verdict = { allow: true; updatedInput?: Record<string, any> } | { allow: false; reason: string };
 
 export const REASON = 'log-guard: no raw log reads (Rodney 2026-12-13). Use `node tools/harness/status.ts|verdict.ts|triage-diff.ts <queue>` or `log-lines.ts --job J --match RE` (max 40 lines). If still stuck: `node tools/harness/log-request.ts ask --file F --lines N --why "..." --tried "..."` (only Rodney approves), then take other work or leave it to the Lenovo (PR #3).';
 export const APPROVE_REASON = 'log-guard: approve/deny of log requests is for Rodney only; he types `!node tools/harness/log-request.ts approve <id>` himself. Agents: ask, then use other work.';
+export const DROP_REASON = 'log-guard: the to-lenovo exchange folder is written only by `node tools/harness/send-to-lenovo.ts --job J --why "..."` (no permission needed) and is never read back here; listing it is fine.';
 export const STORE_REASON = 'log-guard: probe-out/log-requests is written only by log-request.ts (ask/wait/list).';
 
 const norm = (p: string) => p.replace(/\\/g, '/');
 const READERS = new Set('cat head tail sed awk gawk grep egrep fgrep rg ag less more type bat strings xxd od hexdump jq cut sort uniq tr nl tac diff comm zcat base64 get-content gc select-string sls import-csv perl ruby'.split(' '));
 const RUNNERS = new Set('node python python3 py deno bun tsx ts-node npx powershell pwsh'.split(' '));
 const COPIERS = new Set('cp mv copy move copy-item move-item cpi mi ren rename'.split(' '));
+const LISTERS = new Set('ls dir stat wc du find test get-childitem gci'.split(' '));
 const WRAPPERS = new Set(['timeout', 'rtk', 'proxy', 'sudo', 'command', 'nohup', 'time', 'env', 'exec']);
 const CODE_READ = /readFile|createReadStream|\bopen\s*\(|read_text|readlines|ReadAll|ReadLines|Get-Content|\b(cat|grep|head|tail|sed|awk|rg)\b/;
 
@@ -51,7 +53,8 @@ export function words(seg: string): string[] { return (seg.match(/"[^"]*"|'[^']*
 const tokens = (t: string) => norm(t).split(/[\s"'`=,;()|<>&{}]+/).filter(Boolean);
 
 export function decide(input: Input, ctx: Ctx): Verdict {
-  const { cfg, mut } = ctx, logR = rx(cfg.logPatterns), allowR = rx(cfg.allowPaths), dirR = rx(cfg.guardedDirs), scrR = rx(cfg.allowScripts);
+  const { cfg, mut } = ctx, logR = rx(cfg.logPatterns), allowR = rx(cfg.allowPaths), dirR = rx(cfg.guardedDirs), scrR = rx(cfg.allowScripts), dropR = rx(cfg.dropPatterns ?? []);
+  const isDrop = (t: string) => dropR.some(r => r.test(norm(t)));
   const ti = input.tool_input ?? {}, tool = input.tool_name ?? '', me = input.agent_id ?? 'main';
   const isLog = (t: string) => { const n = norm(t).replace(/\*/g, 'x'); return !allowR.some(r => r.test(n)) && logR.some(r => r.test(n)); };
   const isDir = (t: string) => !allowR.some(r => r.test(norm(t))) && dirR.some(r => r.test(norm(t)));
@@ -68,7 +71,13 @@ export function decide(input: Input, ctx: Ctx): Verdict {
       const w = words(seg); let i = 0;
       while (i < w.length && (/^\w+=/.test(w[i]) || WRAPPERS.has(w[i].toLowerCase()) || /^\d+$/.test(w[i]) || (i > 0 && w[i].startsWith('-') && WRAPPERS.has(w[i - 1].toLowerCase())))) i++;
       const verb = norm(w[i] ?? '').split('/').pop()!.toLowerCase().replace(/\.exe$/, '');
-      const text = tokens(seg), logToks = text.filter(isLog), dirToks = text.filter(isDir);
+      const text = tokens(seg);
+      if (!mut?.has('drop') && text.some(isDrop)) {
+        const script = w.slice(i + 1).find(x => !x.startsWith('-') && x !== 'tsx');
+        const sender = RUNNERS.has(verb) && !!script && scrR.some(r => r.test(norm(script))) && !/\s-(e|c|p|command)\b|--eval|--print/i.test(' ' + w.slice(i + 1, i + 3).join(' '));
+        if (!sender && !LISTERS.has(verb)) return deny(DROP_REASON);
+      }
+      const logToks = text.filter(isLog), dirToks = text.filter(isDir);
       if (!logToks.length && !dirToks.length) continue;
       if (!mut?.has('script') && RUNNERS.has(verb)) {
         const script = w.slice(i + 1).find(x => !x.startsWith('-') && x !== 'tsx');
@@ -97,7 +106,7 @@ export function decide(input: Input, ctx: Ctx): Verdict {
     const globLog = expandBraces(gl).some(g => isLog(g) || /\.(log|jsonl|dmp)$/i.test(g) || /[^/]*(ts3native|ts3fixes|ScriptError|crash|hang)[^/]*\.(log|txt|xml|jsonl)$/i.test(g));
     return isLog(p) || isDir(p) || globLog || ti.type === 'log' ? deny() : ok;
   }
-  if (tool === 'Write' || tool === 'Edit' || tool === 'NotebookEdit') return /log-requests/i.test(norm(String(ti.file_path ?? ''))) ? deny(STORE_REASON) : ok;
+  if (tool === 'Write' || tool === 'Edit' || tool === 'NotebookEdit') { const fp = String(ti.file_path ?? ''); return /log-requests/i.test(norm(fp)) ? deny(STORE_REASON) : !mut?.has('drop') && isDrop(fp) ? deny(DROP_REASON) : ok; }
   if (tool === 'Bash' || tool === 'PowerShell') {
     const cmd = String(ti.command ?? ''), v = bash(cmd);
     if (v.allow && input.agent_id && /^\s*node\s+\S*tools\/harness\/log-request\.ts\s+ask\s[^|;&<>`$]*$/.test(norm(cmd)) && !/--agent\b/.test(cmd))
@@ -177,6 +186,19 @@ function selfCheck() {
     ['grep glob glob json csv', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: '*.{json,csv}' }, true, 'a1'],
     ['grep type ts', 'Grep', { pattern: 'x', path: 'C:/r', output_mode: 'content', type: 'ts' }, true, 'a1'], ['grep type cs', 'Grep', { pattern: 'x', path: 'C:/r', output_mode: 'content', type: 'cs' }, true, 'a1'], ['grep type log', 'Grep', { pattern: 'x', path: 'C:/r', output_mode: 'content', type: 'log' }, false, 'a1'],
     ['grep root no glob ok (rg skips ignored logs)', 'Grep', { pattern: 'x', path: 'C:/r', output_mode: 'content' }, true, 'a1'], ['grep in probe-out stays refused', 'Grep', { pattern: 'x', path: 'C:/r/probe-out/q', output_mode: 'content' }, false, 'a1'],
+    B('send-to-lenovo job ok', `node tools/harness/send-to-lenovo.ts --job job1 --why "triage by the Lenovo"`, true), B('send-to-lenovo file log ok', `node tools/harness/send-to-lenovo.ts --file ${L} --why "triage by the Lenovo"`, true),
+    B('send-to-lenovo timeout ok', `timeout 60 node tools/harness/send-to-lenovo.ts --job job1 --root C:/r/.claude/worktrees/w --why "triage by the Lenovo"`, true),
+    B('send-to-lenovo then cat log', `node tools/harness/send-to-lenovo.ts --file ${L} --why "triage by the Lenovo"; cat ${L}`, false), B('node -e copies into drop', `node -e "require('fs').copyFileSync('${L}','C:/ts3-exchange/to-lenovo/x/a.log')"`, false),
+    B('cp log to drop', `cp ${L} C:/ts3-exchange/to-lenovo/x/job1-ts3native.log`, false), B('copy log to drop backslash', `copy ${L} C:\\ts3-exchange\\to-lenovo\\x\\job1-ts3native.log`, false), B('cp log to drop dir', `cp ${L} C:/ts3-exchange/to-lenovo/`, false),
+    B('cp doc to drop', `cp docs/a.md C:/ts3-exchange/to-lenovo/x/a.md`, false), B('redirect into drop', `echo x > C:/ts3-exchange/to-lenovo/x/a.txt`, false), P('Copy-Item to drop', `Copy-Item ${L} C:/ts3-exchange/to-lenovo/x/`, false),
+    B('cat from drop', `cat C:/ts3-exchange/to-lenovo/x/manifest-1.txt`, false), B('head from drop', `head -5 C:/ts3-exchange/to-lenovo/x/a.md`, false), P('Get-Content drop', `Get-Content C:/ts3-exchange/to-lenovo/x/manifest-1.txt`, false),
+    B('grep drop', `grep -r why C:/ts3-exchange/to-lenovo`, false), B('node reads drop', `node scratch/a.cjs C:/ts3-exchange/to-lenovo/x/a.txt`, false), B('ls drop ok', `ls -la C:/ts3-exchange/to-lenovo/`, true), P('Get-ChildItem drop ok', `Get-ChildItem C:/ts3-exchange/to-lenovo`, true),
+    B('du drop ok', `du -sh C:/ts3-exchange/to-lenovo/x`, true), B('ls from-lenovo ok', `ls C:/ts3-exchange/from-lenovo`, true), B('cat from-lenovo ok', `cat C:/ts3-exchange/from-lenovo/note.txt`, true),
+    ['read drop file', 'Read', { file_path: 'C:/ts3-exchange/to-lenovo/x/manifest-1.txt' }, false, 'a1'], ['read drop md', 'Read', { file_path: 'C:/ts3-exchange/to-lenovo/x/a.md' }, false, 'a1'],
+    ['read from-lenovo ok', 'Read', { file_path: 'C:/ts3-exchange/from-lenovo/note.txt' }, true, 'a1'], ['grep content drop', 'Grep', { pattern: 'x', path: 'C:/ts3-exchange/to-lenovo', output_mode: 'content' }, false, 'a1'],
+    ['write into drop', 'Write', { file_path: 'C:/ts3-exchange/to-lenovo/x/a.md' }, false, 'a1'], ['edit in drop backslash', 'Edit', { file_path: 'C:\\ts3-exchange\\to-lenovo\\x\\a.md' }, false, 'a1'],
+    ['write from-lenovo ok', 'Write', { file_path: 'C:/ts3-exchange/from-lenovo/a.md' }, true, 'a1'],
+    ['ctx_execute_file drop', 'mcp__plugin_context-mode_context-mode__ctx_execute_file', { path: 'C:/ts3-exchange/to-lenovo/x/a.md', code: 'x', language: 'javascript' }, false, 'a1'],
     ['unknown tool ok', 'Glob', { pattern: '**/*.log' }, true, 'a1'],
   ];
   const run = (mut?: string) => table.filter(([name, tool, ti, allow, agent]) => {
@@ -184,14 +206,14 @@ function selfCheck() {
     return v.allow !== allow;
   }).map(r => r[0]);
   const bad = run(); assert.deepEqual(bad, [], 'table failures: ' + bad.join(', '));
-  for (const m of ['approve', 'reader', 'grant', 'script', 'cp', 'grepmode', 'quote']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
+  for (const m of ['approve', 'reader', 'grant', 'script', 'cp', 'grepmode', 'quote', 'drop']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
   // ask gets the agent id appended; main gets none
   const ask = decide({ tool_name: 'Bash', agent_id: 'a9', tool_input: { command: 'node tools/harness/log-request.ts ask --file x --lines 5 --why "w" --tried "t"' } }, { cfg, grants, now });
   assert.ok(ask.allow && ask.updatedInput?.command.endsWith('--agent a9'));
   const askMain = decide({ tool_name: 'Bash', tool_input: { command: 'node tools/harness/log-request.ts ask --file x' } }, { cfg, grants, now }); assert.ok(askMain.allow && !('updatedInput' in askMain));
   // every refusal explains itself
   const r = decide({ tool_name: 'Read', tool_input: { file_path: L } }, { cfg, grants: [], now }); assert.ok(!r.allow && r.reason.includes('log-request.ts ask'));
-  console.log(`log-read-guard self-check ok (${table.length} cases, 7 mutants killed)`);
+  console.log(`log-read-guard self-check ok (${table.length} cases, 8 mutants killed)`);
 }
 
 if (process.argv.includes('--self-check')) selfCheck();

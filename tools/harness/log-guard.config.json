@@ -12,8 +12,11 @@
     "(^|/)ts3-runs/.+\\.(log|jsonl|txt|xml)$",
     "(^|/)userlogs/",
     "(^|/)(queue|chain)[^/]*\\.(log|jsonl)$",
-    "(^|/)repro[^/]*\\.jsonl$"
+    "(^|/)repro[^/]*\\.jsonl$",
+    "(^|/)to-lenovo(/|$)"
   ],
+  "dropPatterns": ["(^|/)to-lenovo(/|$)"],
+  "lenovoDrop": "C:/ts3-exchange/to-lenovo",
   "allowPaths": [
     "(^|/)probe-out/log-requests/",
     "(^|/)probe-out/[^/]*/?selftest[^/]*$",
@@ -21,7 +24,7 @@
   ],
   "guardedDirs": ["(^|/)probe-out(/|$)", "(^|/)ts3-runs(/|$)", "(^|/)userlogs(/|$)"],
   "allowScripts": [
-    "(^|/)tools/harness/(status|verdict|triage-diff|waitfor|run-verdict|verify-verdicts|log-issues|log-sinks|log-lines|log-request|chain|propagate|reap-watchers|idle-watchdog)\\.ts$",
+    "(^|/)tools/harness/(status|verdict|triage-diff|waitfor|run-verdict|verify-verdicts|log-issues|log-sinks|log-lines|log-request|send-to-lenovo|chain|propagate|reap-watchers|idle-watchdog)\\.ts$",
     "(^|/)tools/(selftest-all|ai-usage)\\.ts$"
   ],
   "grantMinutes": 10,

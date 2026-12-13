@@ -54,6 +54,7 @@ const ARGS: Record<string, string[]> = {
   '.claude/hooks/log-read-guard.ts': ['--self-check'],
   'tools/harness/log-request.ts': ['--self-check'],
   'tools/harness/log-lines.ts': ['--self-check'],
+  'tools/harness/send-to-lenovo.ts': ['--self-check'],
   'tools/usage-latest.ts': ['--self-check'],
   'tools/local-re/run.ts': ['--selftest'],
   'tools/local-re/coverage.ts': ['--selftest'],
