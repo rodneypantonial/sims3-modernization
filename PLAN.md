@@ -2605,9 +2605,9 @@ content health: 1 warning(s) (details: node tools/setup/content-health.ts)
 
 | Switch | Fault | Fix | Owner | Date |
 |---|---|---|---|---|
-| `[Clouded] Offload` | none found, never run | ini row, detection lines, one sweep | Alienware | 2026-12-14 |
-| `[MonoJit] CloudWarm` | none found, never run | ini rows with the larger code budget, one sweep | Alienware | 2026-12-14 |
-| `[Clouded] PageInRequests` | no caller yet | ini row; Apex PR 215 | Alienware, then Apex | open |
+| `[Clouded] Offload` | reviewed 12-13: no wrong result found. Small: after a drain timeout (120 s) with 512 flushes waiting, `CoPostFlush` writes past its lists | ON in the ini, read pool 0, four never-allowed lines; bound the lists with the next native build | Alienware | 2026-12-15 |
+| `[MonoJit] CloudWarm` | reviewed 12-13: none found | ON in the ini (CodeKB 14336, MaxMethods 9544, 3072 KB, 1352 slots), never-allowed line; one sweep. Steam only | Alienware | 2026-12-14 |
+| `[Clouded] PageInRequests` | no caller | stays off. Needs Apex PR 215: its lot streaming calls ts3native_lot_pagein_request and skips clouded lots | Apex | open |
 
 
 - **[RouteSnap] SkipDeadCuts (2026-12-09, docs/94 §25, ledger §750; from the heap audit docs/66 §8.2):** built on `bugfix/routesnap-skip-dead-cuts-1209` (off f726afe15 = clouded-cost-1208o), NOT RUN. Default ON, 14/14 mutants killed (exact: no image reader in the release set, door tables / epoch / dirty set kept, selftest equal on/off). Build `native.routesnap-skipcuts-1209` (0.36.323-skipcuts1209). Queue `routesnap-skipcuts-correct-1209` (correctness, SV ON vs OFF + BP ON, dry-run ok, not chained): run after the clouded exactness chains, then merge into the next clouded-cost set.
