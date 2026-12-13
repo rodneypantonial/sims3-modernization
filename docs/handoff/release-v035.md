@@ -80,3 +80,19 @@ Written 2026-12-12 on the EA laptop. Offline only: no game run. No tag, no GitHu
 - The set `steam-v035-school-1213` was built with readyowndone on: the final Steam set needs a rebuild from this branch.
 - Start order: `release-verify-v035-rc1-ea` first, then `release-onswitch-v035-rc1-ea`. From this worktree:
   `TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe TS3_REF_DIR=<repo>/game-copy/assemblies-ea169 node tools/harness/chain.ts start <name> <queue file>`
+
+## Night of 2026-12-13 (Alienware, branch import/night-v035-1213, pushed to release/v035)
+Done: publish guard (51bcf074b without its proc-role.ts part, a1e3c2717, d73357f89; publish-public.ts / public-strip.json taken as in d73357f89;
+pinnedTuningOff from b671cf4b5 added; stale strip rule for tools/selftest-all.ts removed; `publish-public.ts --self-check` ok).
+Public PRs in (one commit each, author kept): #1053, #1074, #1075, #1082 (test tooling, no switch), #1078 buffgridtick + #1079 buffgridreuse (both ON,
+his harness A/B; selected-Sim HUD only; tuning XML + CHANGELOG line). Every other open PR: out for tonight (household scope, conflicts, no harness evidence or needs clouding).
+Built on Steam: ts3fixes + ts3agent compile (build/ in the worktree, not registered). Native unchanged, not built. `selftest-all --changed --base 61f7252b4`: 88 PASS 0 FAIL.
+Mutation record of BasementSweepCore.cs written on this machine (6 killed, 0 survived; run on an LF copy, a CRLF working copy makes the multi-line
+marker "NOT FOUND": run-mutants.ts should normalize CRLF in `from`).
+Left, in order (Monday 12:00 to 21:00): 1. merge feature/v035-proof-1213 (changes fix-repro-check.ts) and re-run its mutants; 2. full selftest-all on the final tree
+(`TS3_REF_DIR=<repo>/game-copy/assemblies-ea169`, no game job running); 3. the Lenovo MUST compile the EA set from this tip (ts3fixes + ts3agent against assemblies-ea169,
+the EA set earc-v035-1213 is from 61f7252b4 and lacks the two buffgrid switches); 4. Steam build of the set + builds.ts register, version read-back
+`^ts3native 0\.36\.350-v035rc1 `; 5. gate-check `--branch release/v035 --base dev/master` (stamps); 6. release queues:
+EA queue row `release-verify-v035-rc1-ea` needs set earc-v035-1213 rebuilt from this tip (then release-onswitch-v035-rc1-ea); buffgridtick/buffgridreuse have no
+repro row in the EA queues (their repros ui-buffgridtick / ui-buffgridreuse exist in repros.json).
+Decisions for Rodney: buffgrid pair ON on his evidence only (gain small for tick: 212 folds / 10 min); the nine kWish*Hh and five weak lane A ONs from above stay open.
