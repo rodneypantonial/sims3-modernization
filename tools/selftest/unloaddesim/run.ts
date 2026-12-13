@@ -48,7 +48,7 @@ const shape: [string, boolean][] = [
   ['tied: romance only with a household Sim', frb.includes('if (r.AreRomantic() && IsPlayerDesc(r.GetOtherSimDescription(d))) return true;')],
   ['tied: guest: on the way, same situation, invited', frb.includes('if (home != null && UdHeading(s, home)) return true;') && frb.includes('if (x.Lot == home) return true;') && frb.includes('if (his.Contains(x)) return true;') && frb.includes('party.InvitedGuests().Contains(d)) return true;')],
   ['tied: phone: calls, relation-panel calls, answers', frb.includes('if (ii is Phone.Call) return true;') && frb.includes('if (n.StartsWith("Call") || n.StartsWith("Answer")) return true;')],
-  ['tied: keeps the lot, the walk, the route and the interaction', ud.includes('Contains(d.SimDescriptionId) || UdTied(s);') && ud.includes('if (alive && !player && UdTied(w.S)) player = true;')
+  ['tied: keeps the lot, the walk, the route and the interaction', ud.includes('Contains(d.SimDescriptionId) || UdTied(s) || DhKeeps(s);') && ud.includes('if (alive && !player && UdTied(w.S)) player = true;')
     && /if \(UdTied\(x\.S\)\) return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
   ['tied: counted once per lot and reason', ud.includes('keep++; UdTieCount(s, lot, carriers);') && frb.includes('if (why == 0 || (had & (1 << why)) != 0) return;') && frb.includes('sTieN[why]++; FrbAdd(5);')],
   ['return: both switches default off', /public static bool kCloudedDesimReturn = false;/.test(inst) && /public static bool kCloudedHomesKeepOccupied = false;/.test(inst)],
@@ -59,7 +59,7 @@ const shape: [string, boolean][] = [
   ['return: away asked before the act', dr.indexOf('&& UdAway(d, home)) return UD.kRetAway;') > 0 && dr.indexOf('&& UdAway(d, home)) return UD.kRetAway;') < dr.indexOf('sDrPageAt = us +')],
   ['return: held in save, pause, travel, CAS, build, Edit Town', ['RcPaused()', 'sSaveBarrier', 'SaveInProgress()', 'GameStates.IsTravelling', 'GameStates.IsCasState', 'GameStates.IsBuildBuyLikeState', 'GameStates.IsEditTownState'].every(x => dr.slice(dr.indexOf('static bool DrHeld()'), dr.indexOf('static void DrTick()')).includes(x)) && dr.includes('|| DrHeld()) return;')],
   ['return: a lot already out removes nobody, before the hand-off', ud.indexOf('if (clouded && touch.Count > 0 && DrOn())') > 0 && ud.indexOf('if (clouded && touch.Count > 0 && DrOn())') < ud.indexOf('if (UdHandOff(s, lot, reason)) walk++;')],
-  ['return: reset per world', /DsReset\(\); DrReset\(\);/.test(ud) && /sUdRsLater\.Clear\(\);/.test(ud)],
+  ['return: reset per world', /DsReset\(\); DhReset\(\); DrReset\(\);/.test(ud) && /sUdRsLater\.Clear\(\);/.test(ud)],
   ['keep: game-started jobs only, after RtNpcHold', /why = RtNpcHold\(lot\);[^\n]*\n\s*if \(why == null && KoOurs\(id\)\) why = KoHold\(lot\);/.test(rcl) && /KoOn\(\) && id != 0 && \(RtOurs\(id\) \|\| sCb2FeedLot == id \|\| sScRunning == id\)/.test(dr)],
   ['keep: only a claim pages a home in or holds it', dr.includes('UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id))') && !dr.slice(dr.indexOf('static string KoHold(')).includes('sUdRsLater')],
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],

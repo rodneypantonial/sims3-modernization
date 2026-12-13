@@ -2635,6 +2635,7 @@ namespace Ts3Fixes
             if (op == "venuetele" || op == "venuetele-poll") return VnTeleCheck(op == "venuetele-poll");   // docs/370 §43.1 H8 teleport arrival
             if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §67
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
+            if (op == "desimrefs") return DhCensus();   // docs/handoff/desim-dead-refs-fix-1213.md: destroyed Sims still named by situations and wish timers
             if (op == "desimreturn") return DrStatus();   // docs/handoff/desim-return-1212.md
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
             if (op == "farstate") return UhState();   // docs/385 far hand-off: offered / pending / held / refused / confirms / must0
