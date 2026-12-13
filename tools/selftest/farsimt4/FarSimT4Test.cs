@@ -129,6 +129,19 @@ static class FarSimT4Test
         Check(!C.CarBack(true, false, false), "mutation guard: a destroyed vehicle is never reserved again");
         Check(!C.CarBack(true, true, true), "mutation guard: a Sim that reserved another vehicle keeps it");
 
+        // G3: an evicted household's placeholder record is dropped before a flush, never rebuilt (docs/handoff/far-gap-fix-1213.md)
+        Check(C.HomeLost(true, false), "home lost: a placeholder record whose description has no home");
+        Check(!C.HomeLost(true, true), "home lost: not with a home");
+        Check(!C.HomeLost(false, false), "home lost: a take with no home is a homeless townie, kept");
+        {
+            C tg = new C(); Ops og = new Ops();
+            tg.Held(21, 0); tg.Held(22, 0); tg.Held(23, 0);   // 21 evicted (placeholder kind), 22 at home, 23 a townie take
+            int dropped = tg.DropHomeLost(og, delegate (ulong id) { return C.HomeLost(id != 23, id == 22); });
+            Check(dropped == 1 && !tg.Has(21) && tg.Has(22) && tg.Has(23) && og.Forgot.Contains(21) && tg.Dropped == 1, "home lost: only the evicted record leaves, its placeholder forgotten");
+            int left = tg.Flush(og, true);
+            Check(left == 0 && og.Rebuilds == 2 && !og.Sims.Contains(21) && og.Sims.Contains(22) && tg.LeftAtSave == 0 && tg.Conflicts == 0, "home lost: the save flush builds no body for the evicted household and counts no conflict");
+        }
+
         // quit: nothing rebuilt, refs dropped
         o.Broken = false;
         t.Held(7, 0);

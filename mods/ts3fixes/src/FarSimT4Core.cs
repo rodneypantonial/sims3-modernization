@@ -114,6 +114,25 @@ namespace Ts3Fixes
             return true;
         }
 
+        // G3 (docs/handoff/far-gap-fix-1213.md): the player evicted the household of a placeholder record. EA's eviction destroys the
+        // household's Sims and leaves lot objects, so our placeholder stays on the old lot and the save's flush would rematerialize
+        // it: a body in the world for a household in the bin. Such a record is dropped with no rebuild before every flush; EA makes
+        // the Sim when the household is placed again. Only a record that had a placeholder: a take with no home is a homeless
+        // townie and keeps its rules.
+        // mutant: ["home lost: a take of a homeless townie dropped","return placeholderKind && !hasHome;","return !hasHome;"]
+        // mutant: ["home lost: a record with a home dropped","return placeholderKind && !hasHome;","return placeholderKind;"]
+        // mutant: ["home lost: never","return placeholderKind && !hasHome;","return false;"]
+        public static bool HomeLost(bool placeholderKind, bool hasHome) { return placeholderKind && !hasHome; }
+        public delegate bool IdRule(ulong id);
+        // mutant: ["home lost: every record dropped","if (lost(id) && Drop(id, ops)) n++;","if (Drop(id, ops)) n++;"]
+        // mutant: ["home lost: nothing dropped","if (lost(id) && Drop(id, ops)) n++;","if (lost(id)) n++;"]
+        public int DropHomeLost(IOps ops, IdRule lost)
+        {
+            int n = 0;
+            foreach (ulong id in Ids()) if (lost(id) && Drop(id, ops)) n++;
+            return n;
+        }
+
         // P4 (docs/349): some other path built the Sim (household switch, prom, moving, NRaas): the record and our placeholder
         // object go. True when the id was ours.
         public bool Built(ulong id, IOps ops)
