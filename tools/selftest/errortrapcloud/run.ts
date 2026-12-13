@@ -22,6 +22,7 @@ const WIRING: [string, string][] = [
   ['CloudedReadSlice.cs', 'try { ReadObjectsOrig(); } finally { EtcReadEnd(etc, true); }'],
   ['ErrorTrapCloud.cs', 'if (!scan && !sEtcScanDone) return false;'],
   ['ErrorTrapCloud.cs', 'if (scan && !complete) return;'],
+  ['ErrorTrapCloud.cs', '(id == 0 || r.Dropped.Contains(id))'],
   ['ErrorTrapCloud.cs', 'sEtcRead = sEtcScanDone; sEtcScanDone = false;'],
   ['ErrorTrapCloud.cs', 'sEtcScanDone = false; sEtcFresh = null;'],
   ['CloudedBorn.cs', 'EtcWorldLoaded(n);'],

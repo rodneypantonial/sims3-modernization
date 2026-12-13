@@ -9899,14 +9899,19 @@ Section 228 is on `research/errortrap-cloud-delete-1213`. Player decision: no co
 - **Script error:** one read of ours now collects into empty lists, which are then added to ErrorTrap's lists. A list that grows is replaced by a longer copy, so a scan asleep in the old one goes on. Nothing is hidden (the rejected fix of sec. 227 hid it). Only from the load to the end of the scan. It needs the `PersistReader.ReadObjects` swap of the sliced read; without that swap the error can still happen, the delete guard still works.
 - **Not guarded:** repairs ErrorTrap makes directly in its checks and in `Inventories.CheckInventories`; deletes by other mods.
 - **Household, selected, unknown scope:** every object is kept, whoever owns it, so no exemption is needed.
-- **Missing, other version (known: 100) or other members:** no guard, one line, no throw. ErrorTrap then deletes as before, also while lots are out.
+- **Missing or other members:** no guard, one line, no throw. ErrorTrap then deletes as before, also while lots are out.
 - **Log:** `errortrapcloud: ErrorTrap found version=100 guard=on ... lots-out=N` or `errortrapcloud: ErrorTrap <reason>, nothing guarded` per load; `errortrapcloud: kept <class> id= lot= reason=lot-out|lot-paged-in-since-load|lot-out-at-load` per object (first 200 of a load).
 - **Other NRaas modules** [source, partly read]:
   - Overwatch `CleanupInventory`, `CleanupCellPhones`, `CleanupHomework`: judge inventories that are loaded, not who refers to an object.
-  - Overwatch `CleanupJigs`: destroys social jigs without a valid Sim, at load; a Sim that is not there because of us could count as invalid [inferred].
-  - Overwatch `CleanupVehicles` (nightly): walks vehicles and parking spaces that are loaded, so a vehicle whose space is on a lot that is out may look stray [inferred].
-  - Register: no object deletes found. MasterController: only on a player's command. `CleanseTheDead` and `CleanupRelationships` were not read through.
+  - Overwatch `CleanupJigs`: commented out in the source, never runs [verified, source; the installed package was not compared].
+  - Overwatch `CleanupVehicles` (nightly): walks vehicles and parking spaces that are loaded, so a vehicle whose space is on a lot that is out may look stray. Owned cars and boats are skipped (`GeneratedOwnableForNpc`), so this reaches vehicles generated for NPCs [verified, source; the end of the method was not read].
+  - Register: no object deletes found. MasterController: only on a player's command. `CleanupRelationships` judges Sim descriptions, which stay in. `CleanseTheDead` collects dead Sims and looks for their graves among the loaded ones; a grave on a lot that is out is not found, so the dead Sim can look graveless and be disposed for good [inferred, I-1213-25].
   - ErrorTrap at world quit only clears its lists [verified].
 - **Tests:** `tools/selftest/errortrapcloud` (rules, a merge in the middle of a walk, call sites), 13 of 13 mutants killed. Steam compile ok. EA compile not done: those assemblies are not on this machine.
-- **Pre-mortem:** real leftovers stay in a clouded save until a load with all lots in; a swap refused because ErrorTrap's method was already compiled shows as "nothing guarded"; a big list is copied once per read during the scan.
+- **Pre-mortem:** real leftovers stay in a clouded save until a load with all lots in; a swap refused because ErrorTrap's method was already compiled shows as "nothing guarded"; a big list is copied once per lot read during the scan.
+- **Second review (2026-12-13):**
+  - The members decide, not the version number, which is only logged. The installed package of the test machine is version 100 and has all members used here [verified, its DLL].
+  - After the scan nothing in ErrorTrap reads its lists before the world quit, but every page-in added to them and so kept the paged-out objects alive [verified, source]. Those references are now thrown away. A sliced read is merged once, when it is complete.
+  - `ScriptProxy` sets the target's `Proxy` to null when it goes, so a destroyed object can have no id and did not match the dropped ids. Without an id it now counts as ours while a lot we dropped is out.
+  - Not settled: in a world where a lot is out at every load the leftovers are never cleaned, and this is not made up for later. ErrorTrap then repairs less than without clouding; whether a save grows from it is not measured.
 

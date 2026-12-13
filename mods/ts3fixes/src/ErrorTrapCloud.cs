@@ -118,7 +118,8 @@ namespace Ts3Fixes
             if (why == null) return false;
             GameObject g = obj as GameObject;
             bool dead = g != null && g.HasBeenDestroyed, ours = false;
-            if (dead) foreach (RcLot r in sRcLots.Values) if (r.Dropped != null && r.Dropped.Contains(g.ObjectId.Value)) { ours = true; break; }
+            ulong id = dead ? g.ObjectId.Value : 0;   // 0 when its script proxy was taken away (ScriptProxy): it cannot be told apart, so it counts as ours
+            if (dead) foreach (RcLot r in sRcLots.Values) if (r.Dropped != null && r.Dropped.Count > 0 && (id == 0 || r.Dropped.Contains(id))) { ours = true; break; }
             if (!ErrorTrapCloudCore.Keep(why, dead, ours)) return false;
             if (log) EtcKept(obj, why);
             return true;
