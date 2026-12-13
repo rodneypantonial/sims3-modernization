@@ -18,3 +18,4 @@ Not checked: FarCareer, FarBuff, the FarHoldSims hooks, the park path in FarSimP
 
 - F2, F3, F7: real, fixed. `StashBook.cs` notes each item with the inventory it went to and its inventory entry. It goes back out of that inventory past EA's NPC purge. An item somebody took out meanwhile has a new entry and stays with the family (logged `item-stays`). When a household is disposed (hook in Batch588bLogic.cs), the items of a Sim that moved out go to its household of now; with none on the next frame, to the NPC household's inventory, still noted as the Sim's. No more cap: from 512 NPCs on, entries with an invalid description are dropped first. Selftest `tools/selftest/belongings`.
 - Every item comes back now, also with `directsimitems` off; EA's fresh same-type copy is dropped one for one, as before.
+- F1: real, fixed: `Ft4Demote` (FarSimT4.cs) keeps items and bed with `UdKeepState` before `s.Destroy()`.

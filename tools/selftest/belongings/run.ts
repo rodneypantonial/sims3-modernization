@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
-const src: Record<string, string> = { book: rd('StashBook.cs'), ud: rd('UnloadDesim.cs'), ds: rd('DesimSave.cs'), dv: rd('Batch588bLogic.cs') };
+const src: Record<string, string> = { book: rd('StashBook.cs'), ud: rd('UnloadDesim.cs'), ds: rd('DesimSave.cs'), dv: rd('Batch588bLogic.cs'), t4: rd('FarSimT4.cs') };
 
 function run(book: string, tag: string): boolean {
   const f = join(out, `belongings${tag}.cs`), exe = join(out, `belongings-test${tag}.exe`), stdio = tag ? 'ignore' : 'inherit';
@@ -28,6 +28,7 @@ function shape(s: Record<string, string>): string[] {
     ['F3: each moved item noted with the inventory it went to', /if \(fam\.TryToAdd\(o\)\) \{ n\+\+; sUdStash\.Note\(s\.SimDescription\.SimDescriptionId, s\.SimDescription, fam, o, sUdStashOps\); \}/.test(keep)],
     ['F3: asked before EA disposes a household', /try \{ UdHouseGone\(\(Household\)\(object\)this\); \} catch[^]*DisposeOrig\(\);/.test(s.dv)],
     ['F3: waiting items settle each frame and before a save', /sUdStash\.Loose > 0\) try \{ sUdStash\.Settle\(sUdStashOps, true\)/.test(s.ud) && s.ds.indexOf('sUdStash.Settle(sUdStashOps, true)') > 0 && s.ds.indexOf('sUdStash.Settle(sUdStashOps, true)') < s.ds.indexOf('HeldSaveScan();')],
+    ['F1: the far demote keeps items and bed before EA destroys the Sim', /\n\s*UdKeepState\(s\);[^\n]*\n\s*s\.Destroy\(\); sFsSims\.Remove\(id\);/.test(s.t4)],
     ['F7: a Sim that no longer exists is EA\'s own flag', s.ud.includes('((SimDescription)who).IsValidDescription')],
   ];
   return c.filter(x => !x[1]).map(x => x[0]);
@@ -39,6 +40,7 @@ if (sh.length) { console.log('FAIL shape: ' + sh.join('; ')); process.exit(1); }
 console.log('belongings source shape ok');
 
 const mutants: [string, string, string, string][] = [
+  ['F1: the demote destroys the inventory', 't4', 'UdKeepState(s);', ''],
   ['F2: entry not asked', 'book', 'return it.Entry != null && ops.Entry(it.From, it.O) == it.Entry;', 'return ops.Entry(it.From, it.O) != null;'],
   ['F2: the note stays', 'book', '            mRecs.Remove(id);\n            int n', '            int n'],
   ['F2: no room loses the item', 'book', 'if (back != null) ops.Put(back, it.O);', ''],
