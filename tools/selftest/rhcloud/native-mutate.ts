@@ -55,7 +55,7 @@ const muts: [string, string, string][] = [
   ["beside link: the script context's row is taken", "!ClIsXformCtx(c)) continue;\n        const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);\n        if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) return 0;", "!CL_RD(c)) continue;\n        const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);\n        if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) return 0;"],
   ["beside link: a full list hands over", "|| g_clBesideRows >= CL_BESIDE_ROWS ", ""],
   ["beside link: handed over without EA's end", "            if (g_clXctxVt[3] != g_clBesideOps.xend) return 0;\n", ""],
-  ["beside link: a taken slot is overwritten", " || (in && in != live)) row[0] = 0", ") row[0] = 0"],
+  ["beside link: a taken slot is overwritten", "(in && in != live)", "(in && !in)"],
   ["beside link: its own slot counts as taken", "(in && in != live)", "in"],
   ["beside link: a slot it would not hold counts", "CL_RB(r + 0x14) && !CL_RB(r + 0x15)", "!CL_RB(r + 0x15)"],
   ["beside link: a bone counts as a slot", "CL_RB(r + 0x14) && !CL_RB(r + 0x15)", "CL_RB(r + 0x14)"],

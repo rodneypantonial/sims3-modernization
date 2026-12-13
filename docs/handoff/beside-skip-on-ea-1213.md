@@ -14,13 +14,24 @@ Nothing ran in the game. Evidence rows: docs/51 section 854.
 6. **EA default 1**: branch `bugfix/beside-skip-ea-default-1213`, one commit on top of this branch. Do NOT merge before the job passed.
 
 ## Test results
-@@RESULTS@@
+- Steam: full `build.cmd` with the native selftest: pass.
+- EA 1.69 (`CL=-DTS3A_TABLE`): the asi compiles and `selftest.exe --clouded` passes. The full EA selftest stops with an access violation in the MonoThread M5 test. It fits the known test-only fault that `bugfix/ea-selftest-crash-1213` fixes (not in this base); I did not rerun with that fix.
+- Native mutants: 37 of 39 run ones killed (link 19 of 21, reserve 1 of 1, beside 17 of 17). The other two, `another object's row is taken` and `a taken slot is overwritten`, did not compile (unused variable), so they prove nothing. Their text is corrected, **not run again**.
+- `CloudedSaveGuard.cs`: 125 of 125 managed mutants killed, selftest 157 of 157. ts3fixes compiles for both editions.
+- `selftest-all` was not run.
 
 ## Left
 1. Fold into the candidate, build set int1212e-ea169 (native and ts3fixes both changed), register, set the native version line in the draft if it is not `0.36.362-int1212e`.
 2. Queue preflight, then run the draft: `TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe node tools/harness/queue.ts <draft>`. Sunset Valley, because the repro's lot id is there.
 3. PASS: merge `bugfix/beside-skip-ea-default-1213`.
-4. `node tools/selftest-all.ts --changed` and the lane gate.
+4. When no game runs, from this worktree:
+   ```
+   node tools/selftest/rhcloud/native-mutate.ts --grep "beside link: another object"
+   node tools/selftest/rhcloud/native-mutate.ts --grep "beside link: a taken slot"
+   node tools/selftest-all.ts --changed
+   node tools/harness/gate-check.ts --branch bugfix/beside-skip-on-ea-1213 --base dev/merge/cand-1212e-ea-1213
+   ```
+   Each mutant takes about 35 s; both must say killed. `git status` must be clean after them.
 
 ## Pre-mortem
 - The job is red with `already-there=0`: the lot's second load found it empty, so the half load destroyed too much or the lot was cleared before the load.
