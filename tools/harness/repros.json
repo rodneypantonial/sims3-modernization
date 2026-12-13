@@ -328620,10 +328620,10 @@
       },
       "^as expected: .+ found 1 \\(EA alone 0\\), live True, unseen True, (?:own spot|footpath), made live 1, must-be-0 0 \\(find\\)$": {
         "match": [
-          "as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, footpath, made live 1, must-be-0 0 (find)"
+          "as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, footpath, made live 1, must-be-0 0 (find)",
+          "as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, own spot, made live 1, must-be-0 0 (find)"
         ],
         "noMatch": [
-          "as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, own spot, made live 1, must-be-0 0 (find)",
           "WRONG: no far Sim of 0 to search for, 0 without an unseen place (hollow) (find)",
           "as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, own spot, made live 1, must-be-0 1 (find)",
           "as expected: Ann Bee found 1 (EA alone 0), live True, unseen True, own spot, made live 0, must-be-0 0 (find)"
