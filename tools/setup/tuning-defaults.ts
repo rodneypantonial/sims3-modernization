@@ -8,6 +8,12 @@ import { join, resolve } from 'node:path';
 // tuningDigest pinned in builds.json): never extend this list, add the XML line instead
 const NO_XML_FALSE = new Set(['kPetStartleSkip', 'kPetArrivePoint', 'kStrayLeave', 'kLwishLog', 'kCarTrip', 'kCarTripLog', 'kRhImportCacheVerify', 'kFireGreet']);
 
+// Mutants (node tools/harness/run-mutants.ts tools/setup/tuning-defaults.ts --check "node tools/setup/tuning-defaults.ts --self-test"):
+// mutant: ["flipped default passes","else if (x[1].toLowerCase() !== m[2]) bad.push","else if (false) bad.push"]
+// mutant: ["orphan XML key passes","&& !seen.has(m[1])) bad.push","&& false) bad.push"]
+// mutant: ["switch on in the source needs no XML line","if (!(m[2] === 'false' && NO_XML_FALSE.has(m[1]))) bad.push","if (!NO_XML_FALSE.has(m[1])) bad.push"]
+// mutant: ["--on accepts a name that is not a False tuning","if (!xml.includes(off)) throw","if (false) throw"]
+// mutant: ["--on sets a key the XML does not hold","if (!line.test(xml)) throw","if (false) throw"]
 export const tuningDefaultProblems = (xml: string, sources: { f: string; text: string }[]): string[] => {
   const bad: string[] = [], seen = new Set<string>();
   for (const { f, text } of sources)

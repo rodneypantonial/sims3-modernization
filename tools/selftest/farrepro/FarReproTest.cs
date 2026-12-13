@@ -47,6 +47,7 @@ static class FarReproTest
         T(C.SwitchReady(false, 1, 0, 0) && C.SwitchReady(false, 0, 1, 0) && C.SwitchReady(false, 0, 0, 1) && !C.SwitchReady(false, 0, 0, 0) && !C.SwitchReady(true, 1, 0, 0), "switch ready");
         T(C.SwitchOk(true, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, true), "switch ok");
         T(!C.SwitchOk(true, 3, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, true), "switch: a member has no body");
+        T(!C.SwitchOk(true, 3, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, true), "switch: a member has no body, the at-home count alone does not show it");
         T(!C.SwitchOk(true, 3, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 3, true), "switch: a member is not at home");
         T(!C.SwitchOk(true, 3, 3, 3, 1, 0, 0, 0, 0, 0, 0, 0, 3, true), "switch: two bodies");
         T(!C.SwitchOk(true, 3, 3, 3, 0, 1, 0, 0, 0, 0, 0, 0, 3, true) && !C.SwitchOk(true, 3, 3, 3, 0, 0, 1, 0, 0, 0, 0, 0, 3, true) && !C.SwitchOk(true, 3, 3, 3, 0, 0, 0, 1, 0, 0, 0, 0, 3, true), "switch: still far, a claim, parked");

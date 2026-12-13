@@ -101,6 +101,11 @@ type Verdict = 'strict' | 'loose' | 'none' | 'unsupported';
 const texts = new WeakMap<Cand[], string>(), textOf = (c: Cand[]) => { let t = texts.get(c); if (t === undefined) texts.set(c, t = c.map(x => x.text).join('\n')); return t; };
 // relaxed: concatenation without the one-string anchor gate (a line joined at run time from pieces, "p1: RESULT " + "PASS drop " + n);
 // used only to lower a FAIL to WARN, never to pass a rule
+// Mutants (node tools/harness/run-mutants.ts tools/harness/preflight.ts):
+// mutant: ["over-budget joined search passes without the pieces","if (r.v !== 'none' && pieceCover(re, bin) >= PIECE_COVER) return","if (r.v !== 'none') return"]
+// mutant: ["over-budget joined search is a no-match","if (r.v !== 'none' && pieceCover","if ((r.v === 'strict' || r.v === 'loose') && pieceCover"]
+// mutant: ["a word in no build string passes","if (gone.some(w => /^[a-z]+$/.test(w))) return { v: 'none'","if (false) return { v: 'none'"]
+// mutant: ["a match through values only is strict","return best <= COVER * total ? { v: 'strict' }","return best <= total ? { v: 'strict' }"]
 export function matchRule(re: string, cands: Cand[], relaxed = false, budget?: number): { v: Verdict; why?: string } {
   let r; try { r = ruleNfa(re); } catch (e) { return { v: 'unsupported', why: (e as Error).message }; }
   const words = ruleWords(re), pool = cands.filter(c => hasWord(c.text, words));

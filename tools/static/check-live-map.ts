@@ -27,6 +27,12 @@ const SKIP = /^(Ep|Store)|^CheckLiveMap\.cs$|^EpLiveCheck\.cs$/;
 const PRIM = new Set(['int', 'bool', 'float', 'uint', 'long', 'ulong', 'string', 'double', 'short', 'ushort', 'byte']);
 
 // Body text from the `{` at or after i to its matching `}` (strings and chars skipped).
+// Mutants (node tools/harness/run-mutants.ts tools/static/check-live-map.ts):
+// mutant: ["live-swaps marker ignored","if (h) h.swaps = Math.max(h.swaps, Number(o[2]));",""]
+// mutant: ["live-swaps marker lowers a counted hook","h.swaps = Math.max(h.swaps, Number(o[2]))","h.swaps = Number(o[2])"]
+// mutant: ["conditional Patch counted as a sure swap","if (top) h.swaps++;","h.swaps++;"]
+// mutant: ["a Check's own copy counts as the live path","if (n > 0) live.add(name);","live.add(name);"]
+// mutant: ["switch of a called method not followed","for (const w of calledNames(cls)) own.add(w);",""]
 export function block(s: string, i: number): [number, number] {
   const a = s.indexOf('{', i);
   let d = 0;

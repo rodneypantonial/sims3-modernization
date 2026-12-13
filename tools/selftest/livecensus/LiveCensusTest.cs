@@ -58,6 +58,7 @@ static class LiveCensusTest
 
         string line = c.Line("end", 2.0);
         Eq("line", "livecensus end: days 2.00 samples 3 near 4.00 nearPeak 6 street 1.33 streetPeak 3 arrivals 5 arrivalsPerDay 2.50 visitStarts 1 visitsPerDay 0.50 venue 6.00 venueSamples 2 actors 32.00 farHeld 6.00", line);
+        Eq("hour line starts as every other", "livecensus hour: days 2.00 samples 3 near 4.00 ", c.Line("hour", 2.0).Substring(0, 47));
         c.Reset();
         Eq("reset", 0L, c.K[LiveCensusCore.Samples]);
         Eq("reset sets", 1, c.PollArrivals(L(9)));

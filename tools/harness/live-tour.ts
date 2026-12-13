@@ -136,6 +136,8 @@ export async function selfCheck(): Promise<void> {
   assert.match(a.of('livetour: place=h kind=home')[0], / bad=household:\d+ hours=11:\d\S* .*guests=2\.00 arrivals=1 /, 'the guest found at the start is no arrival');
   const hollow = async (o: any, re: RegExp) => { const x = await run(o); assert.equal(x.r.ok, false); assert.match(x.r.error!, re); };
   await hollow({ stay: true }, /^FAIL: hollow: no sample counts at v: household \d+/);
+  { const s = (await run({ stay: true })).of('livesample: place=v'); // the first sample still shows the speed of the way there
+    assert.ok(s.length > 5 && s.slice(1).every(l => / speed=Normal /.test(l)), `the hours of a place run at Normal speed also while the Sim is away: ${s[1]}`); }
   await hollow({ cam: 99 }, /hollow: no sample counts at v: camera/);
   await hollow({ type: 'kGym' }, /hollow: no sample counts at v: type/);
   await hollow({ errors: 1 }, /hollow: no sample counts at v: errors/);
