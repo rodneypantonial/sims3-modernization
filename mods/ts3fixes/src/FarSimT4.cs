@@ -23,8 +23,8 @@ namespace Ts3Fixes
     //     home lot, past R_far + 50 m and unseen, after T4AfterMin 30 sim-min. The parked Sim already meets the exit test of
     //     EA's DoDematerialize loop (idle, standing, no interaction), so its tail runs inline: CreatePlaceholder, the
     //     description field set as RunDematerialize does, FS-7's marks undone and the FS-8 row released, Sim.Destroy. No EA
-    //     one-shot task: a save inside it would leave vanilla a placeholder nobody rebuilds. The model sees T24 (gone); the
-    //     next boundary pass after the rebuild finds the Sim again as Live.
+    //     one-shot task: a save inside it would leave vanilla a placeholder nobody rebuilds. The model sees T24 (gone) at the
+    //     demote itself; the next boundary pass after the rebuild finds the Sim again as Live.
     //   - Wake first (docs/922 §4.3 rule 1, RX-6 docs/901 §3.2): the Sim is rebuilt before EA's code runs at every EA career
     //     level-change entry (FS-8's FhsLevel: PromoteIfShould, DemoteSim, XpBasedCareer.LevelUp), before a due alarm owned
     //     by the description or its occupation (FS-8's Hook A: go-to-work, work-day end, ageing), and before every FS-14
@@ -315,7 +315,12 @@ namespace Ts3Fixes
                 }
                 List<FbRec> buffs = FbTake(s);
                 if (buffs != null) sFbHeld[id] = buffs;
-                s.Destroy();  // the parked task's finally (FpAbandon) finds nothing parked; FsGonePoll drops the record (T24)
+                // T24 at the demote, not at the next FsGonePoll (docs/handoff/far-standdown-1213.md, 2026-12-13): EA disposes the Sim in
+                // its next script tick (autonomy and household gone) while HasBeenDestroyed is still false, so a due entry, an audit
+                // or the parked task's finally (FpAbandon -> Forced) asked a half-disposed Sim for its scope, got "unknown scope" and
+                // stood the whole machine down. With no record nothing asks. The hold itself lives in sFt4 (LgIdle, EcIdle and the
+                // rebuild read that); a record the pass makes again in this frame is Live and goes at the pass end or the next poll.
+                s.Destroy(); sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id);
                 if (sFt4Force > 0) sFt4Force--;
                 if (sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + d.FullName + " is a placeholder on the home lot (T4)");
                 if (p.LotCurrent != d.LotHome) { sFt4OffHome++; Ft4Wake(d, T4.KScope); }  // P3 broken: rebuilt at once (must be 0)

@@ -349,6 +349,42 @@ static class FarSimTest
                 Check(sinkFar >= FM.FarHome && sinkFar <= FM.VisitProposed && f.Find(71).State == FM.PendingLive, "the sink runs before the promote");
                 f.Audit(3L * kTpd / 2 + 1);
                 Check(sinkHits == 1 && f.N[FM.CStoodDown] == 1, "one stand-down a world");
+                // the T4 demote (FarSimT4.cs Ft4Demote) drops the record with the Sim: a later forced event, drain or audit finds
+                // nothing to ask, so a destroyed Sim cannot be read as unknown scope
+                {
+                    FM.Machine d = new FM.Machine(c, inp);
+                    inp.LateExclId = 0;
+                    Far(d, 80, noon); Far(d, 81, noon);
+                    inp.LateExclId = 80; inp.LateExcl = FM.XUnknownScope;   // what the half-disposed Sim would answer
+                    d.Gone(80);
+                    d.Forced(80, 3L * kTpd / 2, FM.WEaPush);
+                    d.Drain(3L * kTpd / 2, 0);
+                    d.Audit(3L * kTpd / 2);
+                    Check(d.Find(80) == null && !d.StoodDown && d.Hits.Count == 0 && d.N[FM.CHhCaughtInFar] == 0 && d.N[FM.CHouseholdInFar] == 0 && d.N[FM.CGone] == 1,
+                        "demoted Sim: record gone, nothing counted, no stand-down");
+                    Check(d.Find(81) != null && d.Find(81).State >= FM.FarHome && d.Find(81).State <= FM.VisitProposed, "the other far Sim stays far");
+                    // household protection is not weaker: a Sim whose record still exists and that IS household, selected or of
+                    // unknown scope stands the machine down, through the drain, a forced event and the audit
+                    foreach (int x in new int[] { FM.XHousehold, FM.XSelected, FM.XUnknownScope })
+                    {
+                        for (int route = 0; route < 3; route++)
+                        {
+                            FM.Machine g2 = new FM.Machine(c, inp);
+                            inp.LateExclId = 0;
+                            Far(g2, 90, noon); Far(g2, 91, noon);
+                            inp.LateExclId = 90; inp.LateExcl = x;
+                            long t = 3L * kTpd / 2;
+                            if (route == 0) g2.Drain(t, 0); else if (route == 1) g2.Forced(90, t, FM.WEaPush);
+                            if (route != 2 && g2.Find(90).State == FM.PendingLive) g2.GoLiveDone(90, t, true);
+                            g2.Audit(t);
+                            string what = FM.kExclName[x] + " route " + route;
+                            Check(g2.StoodDown && g2.Hits.Count == 1 && g2.Hits[0].Id == 90 && g2.Hits[0].Excl == x
+                                && g2.Hits[0].Counter == (route == 2 ? FM.CHouseholdInFar : FM.CHhCaughtInFar), "still stands down: " + what);
+                            Check(g2.Find(90).State != FM.Live && (g2.Find(90).State < FM.FarHome || g2.Find(90).State > FM.VisitProposed) && g2.Find(91).State == FM.PendingLive, "scope Sim out of far, the rest promoted: " + what);
+                        }
+                    }
+                    inp.LateExclId = 0;
+                }
                 // a direct stand-down (clamp, replay) carries its own reason and no Sim
                 FM.Machine g = new FM.Machine(c, inp);
                 string gWhy = null;
