@@ -558,7 +558,7 @@ namespace Ts3Fixes
             if (f == null) return kUnknownFact;
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
-            if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused until the native re-cloud keep set exists (gap K3, docs/414 sec. 3.5)
+            if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused unless a K3 keep op keeps the stone (RecloudStoneFact, docs/370 sec. 215.3)
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
                 kObjectsInUse, kOpenInteractions, kPendingRoutes };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.Occupied, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
@@ -937,19 +937,60 @@ namespace Ts3Fixes
             foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone") return false;
             return true;
         }
-        // docs/370 §217.5 (a) / §217.6: the kinds a live keep re-cloud may keep (1 vehicle, 2 urnstone, 4 gangway); any other kind on the
-        // row (role giver, role set, stone) keeps the lot loaded as before
+        // docs/370 §217.5 (a) / §217.6: the kinds a live keep re-cloud may keep (1 vehicle, 2 urnstone, 4 gangway; §215.3 weather stone);
+        // any other kind on the row (role giver, role set) keeps the lot loaded as before
         public static bool RecloudKeepKinds(string kinds)
         {
             if (string.IsNullOrEmpty(kinds)) return false;
-            foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone" && k != "gangway") return false;
+            foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone" && k != "gangway" && k != "weather stone") return false;
             return true;
+        }
+        // docs/370 §215.3: the StoneLot fact of a live re-cloud. Lifted only by a keep op (RkPlan passed RecloudKeepGate, native K3 on)
+        // whose kept set holds the live stone (stoneKept) and whose kinds name it; any other re-cloud of the stone lot is refused (kWeatherStoneLot)
+        public static int RecloudStoneFact(int stoneLot, bool stoneKept, string kinds)
+        {
+            return stoneKept ? StoneKeptLift(stoneLot, kinds) : stoneLot;
+        }
+        // docs/370 §215.8: the StoneLot fact of a born page row in the live must-load scan (CbScan): a keep row whose live stone is calm
+        // (idle, no household / selected / unknown-scope claim) stays out; a plain row or a busy / unread stone pages in as before
+        public static int StoneRowFact(int stoneLot, bool keepsRow, bool calm)
+        {
+            return keepsRow && calm ? kNo : stoneLot;
+        }
+        // docs/370 §215.3: the once-per-load stone step feeds the stone lot to the keep re-cloud only when it is loaded (no page row)
+        // and its keep plan keeps the stone with re-cloud kinds only (a busy / exempt stone gives no "weather stone" kind: lot whole)
+        public static bool StoneRecloudWant(bool on, bool lotLoaded, string kinds)
+        {
+            return on && lotLoaded && StoneKeptLift(kYes, kinds) == kNo && RecloudKeepKinds(kinds);
+        }
+        // docs/370 §215.6: the stone step retries a refusal whose live fact clears by itself (a Sim near or on the lot, the camera,
+        // an op or check in flight: "(retry)") after kStRcFirstUs, then every kStRcNextUs of unpaused game time, at most kStRcTries
+        // tries per load. Everything else stays final (rabbit hole / busy stone give no feed at all; household home, property,
+        // held, unknown scope, native refusals). Every retry runs the full gates again, so a retry never weakens the exemption.
+        public const int kStRcTries = 8;
+        public const long kStRcFirstUs = 30000000, kStRcNextUs = 60000000;
+        static readonly int[] sStRcTransient = { kActive, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kSelectedNear, kObjectsInUse, kOpenInteractions, kPendingRoutes };
+        public static long StoneRecloudRetryUs(string answer, int tries)
+        {
+            if (answer == null || tries >= kStRcTries || answer.IndexOf("recloud refused") < 0) return -1;
+            bool t = answer.Contains("(retry)") || answer.Contains(" in flight");
+            foreach (int r in sStRcTransient) if (answer.Contains(": " + Name(r))) t = true;
+            return !t ? -1 : tries <= 1 ? kStRcFirstUs : kStRcNextUs;
         }
         // may this lot re-cloud with its keep set now: switch + native gate, household known, not the household's lot (home,
         // property, held), no household / selected / unknown-scope Sim on it or living there, only kinds 1, 2, 4. Unknown counts as household.
         public static bool RecloudKeepGate(bool switchOn, bool nativeOk, bool hhKnown, bool hhLot, bool exemptSimOn, string kinds)
         {
             return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);
+        }
+        // docs/370 §215.7: the household reference walk reached the lot only through objects the keep op keeps live (EA's household
+        // map tag on the WeatherStone, docs/924 §1.3): the referenced objects never leave, so the reference does not hold the lot.
+        // via = ids that put the lot on the walk (0 = not an object, e.g. a wish lot); kept = the op's keep set (null = not a keep op).
+        public static bool HouseRefKeptOnly(List<ulong> via, Dictionary<ulong, bool> kept)
+        {
+            if (via == null || via.Count == 0 || kept == null) return false;
+            foreach (ulong id in via) if (id == 0 || !kept.ContainsKey(id)) return false;
+            return true;
         }
         // the drop list of a keep re-cloud: every vector id not kept (the kept objects stay live, never destroyed)
         public static List<ulong> RecloudKeepDrop(List<ulong> vector, Dictionary<ulong, bool> kept)

@@ -125,7 +125,7 @@ namespace Ts3Fixes
         static readonly FieldInfo sStoneInst = typeof(WeatherStone).GetField("sInstance", BindingFlags.NonPublic | BindingFlags.Static);
 
         static bool StonePinOn() { return ShortcutOn("cloudedborn"); }
-        static void StoneReset() { sStonePin = 0; sStoneSide = 0; sStoneSideAsked = false; }
+        static void StoneReset() { sStonePin = 0; sStoneSide = 0; sStoneSideAsked = false; sStRcLot = 0; }   // sStRcLot: an op the world change cut off is not answered in the next world
 
         // the StoneLot fact for CldFacts / RcFacts; a lot walk that throws refuses (kYes), as unknown scope does elsewhere
         static int CbStoneLotFact(Lot lot)
@@ -197,6 +197,21 @@ namespace Ts3Fixes
             if (lot.Household != null || a.LotHome == lot || lot == LotManager.ActiveLot) return CloudedCore.kYes;
             foreach (Sim s in lot.GetObjects<Sim>()) if (s != null && (HouseholdExempt(s) || IsPlayerSim(s))) return CloudedCore.kYes;
             return CloudedCore.kNo;
+        }
+
+        // docs/370 §215.8: the lot's live stones (at least one) are calm and idle, and the lot has no household, selected or
+        // unknown-scope claim; a read that throws reaches CbScan's catch (unknown fact: the lot pages in)
+        static bool StoneRowCalm(Lot lot)
+        {
+            if (!CbKeepStoneOn() || StoneLotScope(lot) != CloudedCore.kNo) return false;
+            bool any = false;
+            foreach (WeatherStone w in lot.GetObjects<WeatherStone>())
+            {
+                if (w == null || w.HasBeenDestroyed) continue;
+                if (!StoneCalmNow(w) || !StoneIdle(w)) return false;
+                any = true;
+            }
+            return any;
         }
 
         static void StoneSettle()
