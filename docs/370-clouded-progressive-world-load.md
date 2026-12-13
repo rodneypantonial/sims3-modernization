@@ -9752,6 +9752,32 @@ Four findings of the 1208z chain (release blocker for 12-17). Repro queue `probe
 - Not covered [inferred]: the same overwrite can empty any slot of a kept parent whose kept child is live at the page-in (every live id loads as a twin). No census shows a slot without an occupant. The general fix is native: drop the pending link row of a twin before 0x95ABA0 runs.
 - Proof job: `clouded-movieset-slot-1212-rerun2-1213`, not armed.
 
+#### 220.5c A twin no longer takes the slot (2026-12-13, branch `bugfix/twin-slot-overwrite-1213`, built, NOT RUN)
+- General case of 220.5b: on a page-in with the keep gate, every record whose id is live, or whose kept object the game destroyed, loads as a twin. EA's resolver 0x95ABA0 wrote that twin into the parent's slot over the object that stands there; the twin's destroy (0x959FC0) then left the slot empty [verified, disassembly]. So a kept register on a kept counter stayed where it was while the game read its place as free [inferred].
+- Fix (`clouded.cpp`, `ClTwinLinkDrop`): right after a twin is made, its own pending row, the last one of the transform context, is removed, so the resolver never sees it. Every other row, the live objects and the script context are not touched. `[Clouded] TwinLinkDrop=1`, active only with clouding on; 0 = the old behaviour. Line per page-in: `clouded: twin-links dropped lot=.. n=..`.
+- Static review (read in code):
+  - Only create act 2 (made with a fresh id and destroyed at the end of the load) drops a row. The first world load knows acts 0 and 1 only (`ClGateAct` gate 1, `RkAct` mode 1), so nothing happens there.
+  - Sliced and whole page-ins use the same I/O set and the same create site; the count starts over in `ClLayerPre`.
+  - A record whose object already stands on the lot (beside skip) is act 0 and goes its own way; its row is not touched here.
+  - No context, no rows, a size that does not divide by 0x18, unreadable memory, or a last row of another object: nothing is written and EA goes on as before. 220.5d reports the result.
+  - Household objects: no live object is written, so they only keep the slot they had.
+- EA 1.69: the vtable address 0x0108F87C comes from `bugfix/beside-skip-ea-1213`, which is not merged. Not compiled for EA here.
+
+#### 220.5d Detection: an object that lost its slot (same branch, NOT RUN)
+- `CloudedTwinSlot.cs`. Right before the native load (one call, sliced, and again before the second try) every object on the lot that really holds its parent's slot is noted with parent and slot. On a lot that is out these are the objects that stayed. In `CbFinish`, after the set pieces are put back, an object that still names the same parent and slot must still be in it.
+- Line, one per object: `clouded: ERROR slot-lost lot=0x.. object=0x.. class=.. parent=0x.. slot=0x.. has=0x..`. `has` = 0: the slot is empty (a twin was there); another id: a returning object that is no twin took a filled slot, the case 220.5c does not cover.
+- Left out: an object attached without holding its slot (`occupySlot` false), one on a bone, Sims and what Sims hold, and an object that moved or was destroyed before the check.
+- Read only, so there is no household exemption: household objects are checked too. Cost: a few native reads per object that stayed on the lot, twice per page-in.
+- The two silent catches of `CbPageInMovieSetPaired` now log `cloudedborn: movieset lot=.. mark|kept=.. threw ..`; a check that throws logs `clouded: slot-check lot=.. before|after threw ..`.
+- Queue rules (`queue.ts`): `slot-lost` and `movieset-reslot .. ok=False` fail every job. `ok=True` and the throw lines are a report line. With 220.5c a reslot should no longer be needed [inferred].
+- Tests: `tools/selftest/cloudedtwinslot/run.ts`, native selftest case 220.5c, mutants in both and in `queue.ts`.
+- Pre-mortem, if this goes wrong:
+  - the line appears for a Sim's work during the wait between load and check: an object taken out and put back into a place another object fills by then. It names the same parent and slot only if EA left the link behind;
+  - a twin without a parent stands at its slot-relative position near the world origin until the end of the load, hidden by nothing but its short life;
+  - on another edition the row layout differs: the vtable does not match, nothing is dropped, and the detection shows it;
+  - `slot-lost` with another id in `has` turns healthy jobs red: then the case that is only inferred today is real and needs its own fix.
+- Open, not from this branch: `ClBesideLink` can hand a row to an object whose slot is already taken [inferred]. `ClLayerPost` runs EA's fix-up 0xAB5130 over the whole lot on a keep page-in, and V-660-41 says it is not idempotent on live objects; not checked whether kept objects can move.
+
 ### 220.6 r3 open items, classified from the packs (2026-12-12, static, branch `bugfix/clouded-1208z-regex-1212`)
 - **season-settings** (FAIL, hollow): the picked lot (Crystal Springs, FishingVenue) paged in early by `why=clouded-create` (a SpiritMaker Spirit spawned on it during play) before step 36, so the state read `born=False` and the catch-up season path never ran on it. The 26 forbidden `season-skip=0 season-grow=0` lines are other lots (re-cloud and venue catch-ups with dt <= 45 h and no season change): the logForbid regex is too broad. Fix (open): the `catchup` pick skips lots with a spawner/Spirit maker (or the repro re-picks after a page-in), and the forbid regex names the picked lot (needs the pick line in the log). Not a product bug [verified, log lines].
   - Built 2026-12-12: harness op `catchuppick-nospawner[:item]` (CloudedCatchUp.CxCheck) skips lots holding an `InsectSpawner`, `RockGemMetalSpawner` or `SeedSpawnerRarity` (the three EA callers of `SpiritMaker.MakeSpiritFromSpawner(LotCurrent)` [verified, decompiled]); the repro uses it. The catch-up line of the picked lot ends with ` pick=1` (`CxPickTag`), and queue `clouded-season-settings-1212c` forbids `season-skip=0 season-grow=0 .*pick=1$` only (regexCases). Plain `catchuppick` is unchanged for the other catch-up repros.

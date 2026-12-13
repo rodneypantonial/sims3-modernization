@@ -10242,3 +10242,13 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 | I-1213-10 | Born and save-load deferred lots can still load short; the loss is logged, not repaired, and a later save writes it | read in code (`CbFinish`, `SgJudge`) | `save-guard: lot=... lost=` lines in the normal queues | - | verified in code, how often is not known |
 | I-1213-20 | The "Collection was modified" of `ip-clouded-sweep-1208x3` (11:27:32) came from the page-in of 0x08F300531997D750, and careers-settle 12-12 00:22 has the same cause (docs/370 sec. 227) | log order, ErrorTrap source | a run that logs page-in and scan times | the error falls inside a page-in read | - | inferred |
 | I-1213-21 | A lot that is still out while ErrorTrap scans hides its references, so ErrorTrap can destroy an out-of-world object, or strip a Sim description, that only this lot holds (docs/370 sec. 227) | the delete rule is read in source; whether such an object exists in a real save is not known | compare `Out of World Object Found` / `SimDescription Removed` lines of clouded and unclouded loads of one save | more lines with clouding | same lines | inferred |
+
+## 848. A page-in takes the slot of an object that stayed (docs/370 §220.5c, §220.5d; 2026-12-13, built, not run in the game)
+
+| ID | Claim | Evidence | Check | Refuted by | Verdict |
+|---|---|---|---|---|---|
+| I-1213-30 | Resolver `0x95ABA0` writes a loaded child into the parent's slot with no occupied test, and detach `0x959FC0` clears the slot only for the object in it, so a twin leaves the slot empty | disassembly | static only | - | verified static |
+| I-1213-31 | The twin's row is the last one of the transform context when EA's create returns | disassembly of `0x95ADB0`, one transform per record | `clouded: twin-links dropped` with n > 0 and no `slot-lost` line in a keep page-in | `slot-lost .. has=0x0000000000000000` with the switch on | inferred until a run |
+| I-1213-32 | Kept children of kept parents in general lose their slot without the fix, not only the movie set piece | code: every live id loads as a twin | `slot-lost` lines with `TwinLinkDrop=0` | none of them with the switch off | inferred |
+| I-1213-33 | A returning object that is no twin can overwrite a slot that was filled while the lot was out | code: the resolver has no test | `slot-lost` with another id in `has` | never seen in the clouded queues | inferred |
+| I-1213-34 | `ClBesideLink` can hand a row to an object whose slot another object has taken | code | as I-1213-33, after a half loaded lot | - | inferred, not fixed here |
