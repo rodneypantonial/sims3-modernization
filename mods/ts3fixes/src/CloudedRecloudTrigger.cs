@@ -428,6 +428,22 @@ namespace Ts3Fixes
                 else if (sRtProbeLot != sRtPending) { sRtProbeLot = sRtPending; CameraController.FocusOnLot(sRtPending, 20f, 45f, 0f); }
                 return RtHarness("status");
             }
+            // docs/1003: the lots this trigger took out that still hold hidden NPC workers; player = household, selected or unknown-scope Sims in any of them (must be 0)
+            if (op == "rh")
+            {
+                int lots = 0, inside = 0, player = 0;
+                foreach (KeyValuePair<ulong, RtLot> e in sRtLots)
+                {
+                    Lot lot = e.Value.Out && RcIsOut(e.Key) ? LotManager.GetLot(e.Key) : null;
+                    if (lot == null) continue;
+                    int n = 0;
+                    foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                        if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot) { if (UdPlayer(s)) player++; else n++; }
+                    if (n > 0) lots++;
+                    inside += n;
+                }
+                return "recloud-auto: rh lots=" + lots + " inside=" + inside + " player=" + player;
+            }
             if (op == "cam-home") { Sim a = Sim.ActiveActor; if (a == null) return "recloud-auto: cam-home no selected Sim"; Camera.FocusOnSim(a); return "recloud-auto: cam-home"; }
             if (op == "status")
             {

@@ -303139,6 +303139,259 @@
     ]
   },
   {
+    "id": "recloud-auto-rabbithole-sv",
+    "bug": "docs/1003 sec. 7: with RabbitHoleCloud=1 the in-play trigger refused every lot with NPC workers hidden inside (RtNpcHold, the ready rule and the Sim references counted them)",
+    "fix": "ts3fixes CloudedRecloudTrigger.cs RtOccupied / RtNpcHold / RkScanBegin (bugfix/clouded-deeds-1213)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-13). New game Sunset Valley, Monday 10:00, the household Sim at work: the trigger alone (no forced re-cloud) must take out a lot whose rabbit hole holds NPC workers, they stay inside, and no household Sim is in a lot that is out.",
+    "expect": "recloud-auto: rh lots >= 1 inside >= 1 player=0; hh-out=0; rhdiff differs 0",
+    "regexCases": {
+      "^recloud-auto: rh lots=[1-9][0-9]* inside=[1-9][0-9]* player=0$": {
+        "match": [
+          "recloud-auto: rh lots=1 inside=4 player=0"
+        ],
+        "noMatch": [
+          "recloud-auto: rh lots=0 inside=0 player=0",
+          "recloud-auto: rh lots=1 inside=4 player=1"
+        ]
+      },
+      "^recloud-auto: rh lots=[0-9]+ inside=[0-9]+ player=0$": {
+        "match": [
+          "recloud-auto: rh lots=0 inside=0 player=0"
+        ],
+        "noMatch": [
+          "recloud-auto: rh lots=1 inside=0 player=1"
+        ]
+      },
+      "^recloud-auto: on=1 .* hh-out=0 last ": {
+        "match": [
+          "recloud-auto: on=1 scans=9 starts=2 outs=2 round=none pending=0x0000000000000000 hh-out=0 last x"
+        ],
+        "noMatch": [
+          "recloud-auto: on=1 scans=9 starts=2 outs=2 round=none pending=0x0000000000000000 hh-out=1 last x",
+          "recloud-auto: on=0 scans=9 starts=2 outs=2 round=none pending=0x0000000000000000 hh-out=0 last x"
+        ]
+      },
+      "^recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$": {
+        "match": [
+          "recloud: rhsnap holes 14 jobs 120"
+        ],
+        "noMatch": [
+          "recloud: rhsnap holes 0 jobs 3",
+          "recloud: REFUSED unknown op recloud-rhsnap"
+        ]
+      },
+      "^recloud: rhdiff holes same [1-9][0-9]* differs 0 jobs same [0-9]+ differs 0 gone [0-9]+$": {
+        "match": [
+          "recloud: rhdiff holes same 14 differs 0 jobs same 118 differs 0 gone 2"
+        ],
+        "noMatch": [
+          "recloud: rhdiff holes same 13 differs 1 jobs same 118 differs 0 gone 2",
+          "recloud: rhdiff holes same 14 differs 0 jobs same 100 differs 3 gone 0",
+          "recloud: rhdiff REFUSED no snapshot"
+        ]
+      },
+      "^recloud-auto: now asked$": {
+        "match": [
+          "recloud-auto: now asked"
+        ],
+        "noMatch": [
+          "recloud-auto: REFUSED unknown op nowx"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5,
+        "note": "a new game starts on Sunday 08:00, no work day for the household career: on to Monday"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 30,
+        "note": "Monday 10:00, inside the day shifts: the household Sim and the NPC workers go to work"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhsnap"
+          ]
+        },
+        "mustMatch": "^recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$",
+        "note": "docs/1003: rabbit-hole object ids and every NPC job (career, level, pay, hours) before any re-cloud; the diff at the end must show none changed"
+      },
+      {
+        "soft": true,
+        "cmd": "go_to_work",
+        "setup": false,
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 20,
+        "note": "household Sim to work: the lot it is inside must stay loaded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        },
+        "mustMatch": "^recloud-auto: now asked$",
+        "note": "the first scan now; later scans run on their own (the harness quiet time of rhsnap ends after 120 s)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:rh"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: rh lots=[1-9][0-9]* inside=[1-9][0-9]* player=0$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          },
+          "hollow": "the trigger took out no lot with NPC workers inside in 400 s of the Monday shift (the recloud-auto lines name each refusal)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:rh"
+          ]
+        },
+        "mustMatch": "^recloud-auto: rh lots=[0-9]+ inside=[0-9]+ player=0$",
+        "waitS": 30,
+        "note": "no household, selected or unknown-scope Sim inside a lot that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:status"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
+        "note": "no household-scope lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhdiff"
+          ]
+        },
+        "mustMatch": "^recloud: rhdiff holes same [1-9][0-9]* differs 0 jobs same [0-9]+ differs 0 gone [0-9]+$",
+        "note": "NPC jobs and rabbit-hole ids unchanged"
+      }
+    ]
+  },
+  {
     "id": "careers-settle-bp-x2",
     "bug": "docs/370 sec. 201 careers settle: a rabbit hole is never out, so every EA career path reads the vanilla object graph",
     "fix": "ts3native why 13 (ClStaysIn) + CloudedCareersSettleCore",
