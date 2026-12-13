@@ -58,6 +58,7 @@ export function decide(input: Input, ctx: Ctx): Verdict {
 
   const bash = (cmd: string): Verdict => {
     if (!mut?.has('approve') && /log-request(\.ts)?["']?\s+(approve|deny)\b/i.test(cmd)) return deny(APPROVE_REASON);
+    if (input.agent_id && /log-request(\.ts)?["']?\s+usage\b/i.test(cmd)) return deny(APPROVE_REASON);
     if (/log-requests/i.test(cmd) && !/^\s*(timeout\s+\d+\s+)?node\s+\S*tools\/harness\/log-request\.ts\s+(ask|wait|list)\b/.test(norm(cmd))) return deny(STORE_REASON);
     for (const seg of segments(cmd, mut?.has('quote'))) {
       const w = words(seg); let i = 0;
@@ -149,7 +150,7 @@ function selfCheck() {
     B('approve agent', `node tools/harness/log-request.ts approve 123`, false), B('deny agent', `node tools/harness/log-request.ts deny 123`, false), B('approve main', `node tools/harness/log-request.ts approve 123`, false, ''),
     B('approve via timeout', `timeout 20 node tools/harness/log-request.ts approve 1`, false), B('approve in chain', `echo hi && node tools/harness/log-request.ts approve 1`, false),
     B('write grant by hand', `echo '{"status":"approved"}' > probe-out/log-requests/x.json`, false), B('node writes store', `node -e "require('fs').writeFileSync('probe-out/log-requests/x.json','{}')"`, false),
-    B('wait ok', `node tools/harness/log-request.ts wait 123 --minutes 10`, true), B('list ok', `node tools/harness/log-request.ts list`, true),
+    B('usage agent', `node tools/harness/log-request.ts usage 0`, false), B('usage main ok', `node tools/harness/log-request.ts usage 86`, true, ''), B('wait ok', `node tools/harness/log-request.ts wait 123 --minutes 10`, true), B('list ok', `node tools/harness/log-request.ts list`, true),
     B('head granted', `head -n 30 C:/r/probe-out/q/j-ts3native.log`, true), B('head granted too many', `head -n 300 C:/r/probe-out/q/j-ts3native.log`, false), B('tail -f granted', `tail -f C:/r/probe-out/q/j-ts3native.log`, false),
     B('cat granted', `cat C:/r/probe-out/q/j-ts3native.log`, false),
     ['write store file', 'Write', { file_path: 'C:/r/probe-out/log-requests/a.json' }, false, 'a1'], ['write source ok', 'Write', { file_path: 'C:/r/tools/x.ts' }, true, 'a1'],
@@ -182,9 +183,11 @@ else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.fil
     const input: Input = JSON.parse(readFileSync(0, 'utf8'));
     const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', cwd: input.cwd }).trim();
     if (process.env.LOG_GUARD_OFF === '1' || existsSync(resolve(dirname(common), '.claude', 'log-guard-off'))) process.exit(0);
-    const { loadAll } = await import('../../tools/harness/log-request.ts');
-    const grants = loadAll(resolve(dirname(common), 'probe-out', 'log-requests')).filter(r => r.status === 'approved' && r.expires) as unknown as Grant[];
-    const v = decide(input, { cfg: loadCfg(), grants, now: new Date() });
+    const { loadAll, readUsage, usageBlocked, loadLim } = await import('../../tools/harness/log-request.ts');
+    const store = resolve(dirname(common), 'probe-out', 'log-requests'), now = new Date();
+    const capped = usageBlocked(readUsage(store), now, loadLim()); // weekly usage above the cap: approvals stop counting
+    const grants = capped ? [] : loadAll(store).filter(r => r.status === 'approved' && r.expires) as unknown as Grant[];
+    const v = decide(input, { cfg: loadCfg(), grants, now });
     const out = !v.allow ? { permissionDecision: 'deny', permissionDecisionReason: v.reason } : v.updatedInput ? { permissionDecision: 'allow', updatedInput: v.updatedInput } : null;
     if (out) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...out } }));
   } catch (e) {

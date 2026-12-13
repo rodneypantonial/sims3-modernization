@@ -43,7 +43,7 @@ After the fix commits: register builds with their lineage (`builds.ts register -
 ## No raw log reads (hook-enforced, AGENTS.md Token discipline)
 Do not read logs by hand (the hook refuses it): use `status.ts`, `verdict.ts`, `triage-diff.ts` and `node tools/harness/log-lines.ts --job J --match RE` (max 40 lines).
 If a raw line is truly needed, `node tools/harness/log-request.ts ask --file F --lines N --why "..." --tried "..."` (only Rodney approves, 10 min), then `wait <id> --minutes 10`.
-No answer: take other work or leave the logs to the Lenovo (PR #3); name open request ids in your report.
+No answer (or night 20:00-08:00 PHT, or usage above 95%: scripts only): go on with the scripts, take other work or leave the logs to the Lenovo (PR #3); name open request ids in your report.
 
 ## Report (under 150 words)
 Verdict + quoted evidence, fix (branch, commit, build), rerun queue, what is still unproven.

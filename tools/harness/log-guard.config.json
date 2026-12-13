@@ -26,6 +26,9 @@
   ],
   "grantMinutes": 10,
   "logLinesPerHour": 30,
-  "nightStartPht": 23,
-  "nightEndPht": 8
+  "nightStartPht": 20,
+  "nightEndPht": 8,
+  "usageCapPercent": 95,
+  "usageResetDowPht": 4,
+  "usageResetHourPht": 14
 }
