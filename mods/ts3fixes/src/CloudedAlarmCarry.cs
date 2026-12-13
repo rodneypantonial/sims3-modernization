@@ -290,9 +290,9 @@ namespace Ts3Fixes
                 try
                 {
                     GameObject owner = RcObj(kv.Key); object t = kv.Value, h = sAcHandle.GetValue(t), old = sCxOwner.GetValue(t);
-                    IList ts = timers[h] as IList;
+                    IList ts = timers.Contains(h) ? timers[h] as IList : null;
                     if (owner == null || old == null || ts == null || !ts.Contains(t)) continue;   // fired or removed meanwhile: EA took it out of its handle's list
-                    IList nh = idx[owner] as IList, oh = idx[old] as IList;
+                    IList nh = idx.Contains(owner) ? idx[owner] as IList : null, oh = idx.Contains(old) ? idx[old] as IList : null;
                     if (nh == null) idx[owner] = nh = (IList)Activator.CreateInstance(idx.GetType().GetGenericArguments()[1]);
                     nh.Add(h);
                     if (oh != null) { oh.Remove(h); if (oh.Count == 0) idx.Remove(old); }

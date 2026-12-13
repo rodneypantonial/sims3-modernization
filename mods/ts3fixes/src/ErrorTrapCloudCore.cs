@@ -54,7 +54,8 @@ namespace Ts3Fixes
             int n = 0;
             foreach (DictionaryEntry e in fresh)
             {
-                IList add = (IList)e.Value, was = lists[e.Key] as IList;
+                // the game's Dictionary throws KeyNotFoundException on a missing key here, desktop .NET answers null
+                IList add = (IList)e.Value, was = lists.Contains(e.Key) ? lists[e.Key] as IList : null;
                 n += add.Count;
                 if (was == null) { lists[e.Key] = add; continue; }
                 IList all = (IList)Activator.CreateInstance(was.GetType());
@@ -81,4 +82,5 @@ namespace Ts3Fixes
 // mutant: ["grows a list the scan walks","IList all = (IList)Activator.CreateInstance(was.GetType());","IList all = was; was = new object[0];"]
 // mutant: ["loses the known holders","foreach (object o in was) all.Add(o);",""]
 // mutant: ["loses the new holders","foreach (object o in add) all.Add(o);",""]
+// mutant: ["a type not known yet loses its holders","lists.Contains(e.Key) ? lists[e.Key] as IList : null","lists[e.Key] as IList"]
 // mutant: ["counts Sims and listeners as objects","(kept - sims - listeners)","kept"]
