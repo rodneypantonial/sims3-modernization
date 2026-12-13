@@ -42,7 +42,7 @@ must(/const int kept = keeps && before > 0 \? \(rck >= 0 \? rck : ClKeptOn\(lot,
 must(/if \(g_clGate == 1 && !act && obj\) ClKeptAdd\(g_clGateLot, id\);/.test(native), 'born keep load records each kept object');
 must(/const bool kept = g_clGate == 2 && !clouds && !live && \(g_clKeptFull \|\| ClKept\(g_clGateLot, id\)\);/.test(native) && /act = ClGateAct\(g_clGate, clouds, live, kept\);/.test(native), 'page-in twin rule by identity / live / full');   // merge 1208z: 4-arg gate (§219.3)
 must(/if \(op == 12\) return ClKept\(/.test(native) && /if \(op == 13\) return ClKeptOn\(ClFindLot\(id\), id\);/.test(native), 'Mark ops 12 / 13');
-must(/CL_IC_VERSION = 1[3-6],/.test(native) && /Version\(\) >= 12/.test(born) && /if \(op == 14\)/.test(native), 'IC version 13+ native (14: rabbit-hole ops 15 / 16 and the carry-save icall, merge 1212; 15: carry-save lot format); managed keep ops floor 12 (Mark op 14 is the hbsail H0 probe)');
+must(/CL_IC_VERSION = 1[3-9],/.test(native) && /Version\(\) >= 12/.test(born) && /if \(op == 14\)/.test(native), 'IC version 13+ native (14: rabbit-hole ops 15 / 16 and the carry-save icall, merge 1212; 15: carry-save lot format); managed keep ops floor 12 (Mark op 14 is the hbsail H0 probe)');
 must(/ClKeptReset\(\)[;,]/.test(native) && /ClKeptReset\(\);/.test(ntest), 'identity reset at quit, asserted in the native selftest');
 must(/ClGateAct\(2, true, false, false\) == 0/.test(ntest) && /ClKeptLive\(lot, live, 5\)/.test(ntest), 'native selftest covers the gate and the live count');
 

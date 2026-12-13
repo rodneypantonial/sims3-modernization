@@ -122,7 +122,7 @@ const SHAPES: [string, string][] = [
   ['CloudedSaveGuard.cs', 'while (CloudedCore.SaveRetry(left, travel || sSgMove, unchecked(System.Environment.TickCount - sSgT0)))'],
   ['CloudedSaveGuard.cs', 'bool hh = CarryExempt(LotManager.GetLot(e.Id));'],
   ['CloudedSaveGuard.cs', 'bool r = CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, '],
-  ['CloudedSaveLoad.cs', 'bool refuse = CloudedCore.SaveRefuse(left, ignored);'],
+  ['CloudedSaveLoad.cs', 'bool refuse = SgOutRefuse(ids, ignored, why);'],
   ['CloudedSecondMark.cs', 'if (!Cb2On() || CbTravelHome(lot)) return;'],
   ['CloudedSecondMark.cs', 'r = Cb2HomeGate(lot, r, hh);'],
   ['CloudedSecondMark.cs', 'return CloudedCore.SecondHomeGate(r, true, CbTravelHome(lot), hhLot, CldHeld(lot, hh));'],

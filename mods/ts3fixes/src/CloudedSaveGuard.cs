@@ -41,7 +41,7 @@ using Sims3.SimIFace;
 // mutant: ["partial lots kept over a world quit", "sSgPartial.Clear(); ", ""]
 // mutant: ["a half loaded lot is waited for without the native skip", "SgOut().FindAll(id => !SgHold(id)).Count", "SgOut().Count"]
 // mutant: ["a half loaded lot is never tried again", "&& CloudedIc.Reserve(15, 0, 0) != 1", ""]
-// mutant: ["every lot waits without the native skip", "return sSgPartial.ContainsKey(id) && CloudedIc", "return CloudedIc"]
+// mutant: ["every lot waits without the native skip", "sSgPartial.ContainsKey(id) && CloudedIc.Reserve", "CloudedIc.Reserve"]
 // mutant: ["the mark outlives a whole load", "if (sSgPartial.Remove(k.Id))", "if (sSgPartial.ContainsKey(k.Id))"]
 // mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
 // mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
@@ -116,6 +116,21 @@ using Sims3.SimIFace;
 // mutant: ["old entry beside the new one", "sSgShort.RemoveAll(o => o.Id == k.Id);", ""]
 // mutant: ["short lots kept over a world quit", "sSgShort.Clear(); ", ""]
 // mutant: ["asked lots kept over a world quit", "sSgAsked.Clear(); ", ""]
+// mutant: ["out: refused once, then written empty (2262bd3bc)", "bool r = CloudedCore.SaveRefuse(ids.Count, ignored);", "bool r = CloudedCore.SaveRefuse(ids.Count, ignored) && !SgOutAsked(ids);"]
+// mutant: ["a lot that is out is never refused", "bool r = CloudedCore.SaveRefuse(ids.Count, ignored);", "bool r = false;"]
+// mutant: ["out: unknown count is written", "if (ids == null) { ids = new List<ulong>(); ids.Add(0); }", "if (ids == null) ids = new List<ulong>();"]
+// mutant: ["out: the retry of the same save counts as the next one", "a >= sSgSave", "a > sSgSave"]
+// mutant: ["out: a background save asks the player", "if (r && CloudedSaveGuardCore.kBackground != kind) foreach", "if (r) foreach"]
+// mutant: ["out: a lot that came in stays asked", "if (!ids.Contains(id)) sSgOutAsked.Remove(id);", ""]
+// mutant: ["out: asked lots kept over a world quit", " sSgOutAsked.Clear(); }", " }"]
+// mutant: ["no scripts: the save is not refused", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", ""]
+// mutant: ["no scripts: a lot that is out is listed twice", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", "ids.AddRange(sSgNoScript.Keys);"]
+// mutant: ["no scripts: kept over a world quit", "sSgNoScript.Clear(); ", ""]
+// mutant: ["no scripts: loaded a second time", "return sSgNoScript.ContainsKey(id) || sSgPartial", "return sSgPartial"]
+// mutant: ["no scripts: the log gives another reason", "if (sSgNoScript.TryGetValue(id, out ns)) return", "if (false) return"]
+// mutant: ["no scripts: named at every look", "if (sSgNoScript.ContainsKey(id)) return;", ""]
+// mutant: ["out: written without the last try", "else if (left > 0 && SgOutAsked(SgOut())) left = SgLastTry(paged);", ""]
+// mutant: ["out: last try before the refusal", "else if (left > 0 && SgOutAsked(SgOut()))", "else if (left > 0)"]
 // mutant: ["no setting line", "ShortcutLog(s); DiagLine(s);", ""]
 // mutant: ["graves stay empty in the write", "            SgGraves(ignored);\n", ""]
 // mutant: ["a refused save empties the hold of a lot that is out", "if (!isIn && !written) continue;", ""]
@@ -154,7 +169,42 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, List<string>> sSgBeside = new Dictionary<ulong, List<string>>();
         static bool sSgMove;   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
 
-        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); }
+        static readonly Dictionary<ulong, int> sSgOutAsked = new Dictionary<ulong, int>();   // lot that is out -> the save that was first refused for it
+        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgOutAsked.Clear(); }
+
+        // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
+        // file that has them whole: they count as out at every save, until the world is loaded again. Also when their row has ended.
+        static readonly Dictionary<ulong, string> sSgNoScript = new Dictionary<ulong, string>();
+        static void SgNoScript(ulong id, string why)
+        {
+            if (sSgNoScript.ContainsKey(id)) return;
+            sSgNoScript[id] = why;
+            string l = "save-guard: ERROR lot=0x" + id.ToString("X16") + " has objects without their saved scripts (" + why + "): counts as out, saves are refused until the world is loaded again";
+            ShortcutLog(l); DiagLine(l);
+        }
+
+        // docs/370 sec. 233: every lot that is out was refused in an earlier save: this save gives them the last try (SgLastTry) too
+        static bool SgOutAsked(List<ulong> ids)
+        {
+            int a;
+            foreach (ulong id in ids) if (!sSgOutAsked.TryGetValue(id, out a) || a >= sSgSave) return false;
+            return true;
+        }
+
+        // A lot that is out would be written empty, and the save file this save replaces can be the only one that holds it: every save
+        // retries it (SgRetry) and is refused as long as it is out (Rodney 2026-12-13: retry, then refuse; never written empty).
+        // SAVE-OUT-ANSWER: the one place for a better answer to a lot that can never be read (docs/370 sec. 233). It may take a lot off
+        // ids only when the new save file holds that lot's objects some other way.
+        // ids = the lots that are out, null = not known (kept under lot 0)
+        static bool SgOutRefuse(List<ulong> ids, bool ignored, string kind)
+        {
+            if (ids == null) { ids = new List<ulong>(); ids.Add(0); }
+            foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);   // the caller's log names them too
+            bool r = CloudedCore.SaveRefuse(ids.Count, ignored);
+            foreach (ulong id in new List<ulong>(sSgOutAsked.Keys)) if (!ids.Contains(id)) sSgOutAsked.Remove(id);   // in again
+            if (r && CloudedSaveGuardCore.kBackground != kind) foreach (ulong id in ids) if (!sSgOutAsked.ContainsKey(id)) sSgOutAsked[id] = sSgSave;
+            return r;
+        }
 
         static string SgSaveKind()
         {
@@ -297,11 +347,13 @@ namespace Ts3Fixes
         static string SgOutReason(ulong id)
         {
             int rc; sSgRc.TryGetValue(id, out rc);
+            string ns; if (sSgNoScript.TryGetValue(id, out ns)) return "no saved scripts, " + ns;
             return CloudedSaveGuardCore.Reason(LotManager.GetLot(id) != null, sCbHhBorn.ContainsKey(id), sSgPartial.ContainsKey(id), CslDeferred(id), rc);
         }
 
         // a second load of a half loaded lot doubles what is in, unless native skips the objects that stand there (ClBesideSkip)
-        static bool SgHold(ulong id) { return sSgPartial.ContainsKey(id) && CloudedIc.Reserve(15, 0, 0) != 1; }
+        // a lot without its scripts that still has its row: never again, the native skip would keep the objects as they are
+        static bool SgHold(ulong id) { return sSgNoScript.ContainsKey(id) || sSgPartial.ContainsKey(id) && CloudedIc.Reserve(15, 0, 0) != 1; }
 
         // what stands on a half loaded lot is its own page's content: no kept spawn, so the check counts it.
         // shortcut: a spawn placed there after the half load counts too and can hide one lost object; a born row has the census ids against that
@@ -366,6 +418,7 @@ namespace Ts3Fixes
                 left = SgRetryLeft(); tries++;
             }
             if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);
+            else if (left > 0 && SgOutAsked(SgOut())) left = SgLastTry(paged);   // sec. 233: a doubled spawn is better than no save
             if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - sSgT0));
             return Math.Max(0, n0 - left);
         }

@@ -170,7 +170,7 @@ namespace Ts3Fixes
 
         // a household or unknown-scope lot (the player may edit it) and a travel save (EA ignores the result) only log.
         // asked = an earlier save was refused for this lot: written now, unless always (kCloudedSaveRefuseShort).
-        // A lot that is still out is refused either way (CloudedCore.SaveRefuse).
+        // A lot that is still out: refused at every save, whatever the setting (SgOutRefuse).
         public static bool Refuses(bool isShort, bool travel, bool exempt, bool asked, bool always) { return isShort && !travel && !exempt && (always || !asked); }
     }
 }

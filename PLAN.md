@@ -2624,6 +2624,8 @@ content health: 1 warning(s) (details: node tools/setup/content-health.ts)
 
 ## Next tasks (backlog, by area)
 
+- **born-gaps-1213** (branch `bugfix/born-gaps-1213`, WIP): five gaps of the double mailbox review are written, compiled for both editions and pass their self-tests and mutants; no game run yet. Next steps: `docs/handoff/born-gaps-1213.md`.
+
 **Clouding switched off, to fix** (Alienware rows; docs/handoff/clouding-off-alienware-1213.md):
 - Lots loaded while no household is active (12-13, `bugfix/no-active-household-pagein-1213`, compiled, not run): `CbStep` refused every home with a household and something standing on it, so empty homes after Edit Town from a save made without a household, after edit other town and on a trip with all dead; fixed (`CbScopeHousehold`, `PageInScopeKnown`, `HomeWaitMs`, docs/51 sec. 860). Open: a first visit without base camp is paged in during travel but its checks only run after the arrival; not seen in a game.
 - Open (owner Alienware, due 2026-12-15, not fixed here): a lot that is loaded while no household is active skips its catch-up (`CloudedCatchUp.cs:192`); the player would probably see plants and the like on those lots standing still (not studied) for the time they were not loaded, as if no time had passed.

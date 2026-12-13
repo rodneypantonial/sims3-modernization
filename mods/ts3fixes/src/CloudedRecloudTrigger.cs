@@ -208,7 +208,7 @@ namespace Ts3Fixes
                     bool exempt = FarLotExempt(lot);
                     bool home = lot.Household != null, npcHome = home && !homes;   // the active home is exempt
                     foreach (Vector3 a in p.Anchors) dA = Math.Min(dA, CldDist(a, lot));
-                    bool held = PlHeld(id) || sCbChecks.Exists(ck => ck.Id == id);
+                    bool held = PlHeld(id) || sCbChecks.Exists(ck => ck.Id == id) || CbEnsureHeld(id);
                     bool far = RecloudTriggerCore.Far(dA, CldDist(p.Cam, lot), CldDist(p.Eye, lot), outM, camM);
                     bool seen = far && !exempt && !npcHome && !clouded && !held && RtSeen(lot);   // the camera is asked only for the rest
                     long at; if (!sRtBusyAt.TryGetValue(id, out at)) { at = now; sRtBusyAt[id] = now; }
@@ -272,6 +272,7 @@ namespace Ts3Fixes
             if (lot == null) return "lot gone";
             if (CbIndex(id) >= 0 || RcIsOut(id)) return "clouded already";
             if (sCbChecks.Exists(ck => ck.Id == id)) return "page-in check in flight";
+            if (CbEnsureHeld(id)) return "objects not started (ensure held)";   // docs/370 sec. 233: stays loaded
             string spi = SpiRecloudRefusal(id); if (spi != null) return spi;
             if (PlHeld(id)) return "held by the preload ring";
             if (FarLotExempt(lot)) return "exempt (household scope)";
