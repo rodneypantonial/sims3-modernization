@@ -87,7 +87,10 @@ typedef void* ClP;
 // mutant: ["the size is not in the mark", "h = (h ^ left) * 1099511628211ull;", ""]
 // mutant: ["the last odd bytes are not in the mark", "for (DWORD i = 0; i < got; i += 8) {", "for (DWORD i = 0; i + 8 <= got; i += 8) {"]
 // mutant: ["only the first MB is in the mark", "left -= got;", "left = 0;"]
-// mutant: ["the save writes no mark", "const ClU64 mark = nhd ? ClFileMark(nhd) : 0;", "const ClU64 mark = 0;"]
+// mutant: ["the save writes no mark", "const ClU64 mark = nhd ? ClFileMark(nhd, &err) : 0;", "const ClU64 mark = 0;"]
+// mutant: ["the log hides why the file was not opened", "*err = f == INVALID_HANDLE_VALUE ? GetLastError() : 0;", "*err = 0;"]
+// mutant: ["the log hides a short read", "if (!ok && err) *err = ERROR_HANDLE_EOF;", ""]
+// mutant: ["no path reads as not opened", "if (!nhd) return \" (no path", "if (false) return \" (no path"]
 // mutant: ["load-now defers the lot again", "CL_RB(wm + 0x41) || g_clInLoad) return 1;", "CL_RB(wm + 0x41)) return 1;"]
 // mutant: ["a second row of a lot", "if (ClFind(g_clSet, g_clSetN, *id) >= 0) return 8;", ""]
 // mutant: ["a lot load-now refused counts as loaded", "ClDoneImpl(id, rc, 1);", "ClDoneImpl(id, 0, 1);"]
@@ -98,7 +101,8 @@ typedef void* ClP;
 // mutant: ["load-now: no bind at all is fine", "rows <= 0 || bound != rows", "bound != rows"]
 // mutant: ["load-now: a part of the binds is fine", "rows <= 0 || bound != rows", "rows <= 0"]
 // mutant: ["load-now: an empty lot is an error", "!objects || ", ""]
-// mutant: ["the list's object count is not told", "if (what == 5) return", "if (what == 99) return"]
+// mutant: ["the list's object count is not told", "if (what == 5) return g_clDefCnt", "if (what == 99) return g_clDefCnt"]
+// mutant: ["the ext word of a row is not told", "if (what == 5) return k < 0", "if (what == 99) return k < 0"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
 static const int CL_VERSION = 1, CL_IC_VERSION = 19, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
@@ -540,8 +544,9 @@ static bool ClStat(const wchar_t* path, ClU64* size, ClU64* time) {
 }
 // docs/370 sec. 233: which file this is, by its bytes (size mixed in). EA copies the working .nhd to the save and back with
 // CopyFileW, so a list written for a save finds exactly that save again. 0 = not readable
-static ClU64 ClFileMark(const wchar_t* path) {
+static ClU64 ClFileMark(const wchar_t* path, DWORD* err = NULL) {  // err: why 0 (Windows error code; an empty file = 38, end of file)
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (err) *err = f == INVALID_HANDLE_VALUE ? GetLastError() : 0;
     if (f == INVALID_HANDLE_VALUE) return 0;
     const DWORD cap = 1 << 20;
     u8* b = (u8*)malloc(cap + 8);
@@ -561,6 +566,7 @@ static ClU64 ClFileMark(const wchar_t* path) {
         }
         left -= got;
     }
+    if (!ok && err) *err = ERROR_HANDLE_EOF;
     free(b);
     CloseHandle(f);
     return !ok ? 0 : h ? h : 1;
@@ -1455,7 +1461,7 @@ static bool ClDeferHead(const char* p, size_t n, ClU64* guid, ClU64* ticks, ClU6
 }
 // may this list defer lots of the file being loaded? NULL = yes, else why not (then every lot loads as EA loads it)
 static const char* ClDeferMarkBad(ClU64 listMark, ClU64 fileMark) {
-    return !listMark ? "list of an older build, names no save file" : !fileMark ? "save file not readable" : listMark != fileMark ? "written for another save of this world" : NULL;
+    return !listMark ? "list names no save file (an older build, or its save found none)" : !fileMark ? "save file not readable" : listMark != fileMark ? "written for another save of this world" : NULL;
 }
 static bool ClDeferPath(const wchar_t* src, wchar_t* out) {
     char k[128];
@@ -2469,11 +2475,18 @@ static int ClDeferFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 m
 // the next load reserves them while the lot is out. A lot whose vector is unreadable or holds an unreadable object gets no line
 // (never deferred at the load: it loads whole).
 // nhd: the save's world file, as SaveGame left it (NULL = unknown: the list then names no file and never defers)
+static const char* ClNoMarkText(const wchar_t* nhd, ClU64 mark, DWORD err, char* out, size_t cap) {
+    if (mark) return "";
+    if (!nhd) return " (no path of a saved file: the next load defers nothing)";
+    _snprintf_s(out, cap, _TRUNCATE, " (save file not opened or read, error %lu: the next load defers nothing)", err);
+    return out;
+}
 static void ClDeferWrite(const wchar_t* nhd) {
     if (g_clStageN < 0 || !g_clStageSrc[0]) return;
     wchar_t f[MAX_PATH];
     const LONGLONG tMark = ClQpc();
-    const ClU64 mark = nhd ? ClFileMark(nhd) : 0;
+    DWORD err = 0;
+    const ClU64 mark = nhd ? ClFileMark(nhd, &err) : 0;
     const DWORD markUs = ClUs(ClQpc() - tMark);
     size_t cap = CL_MAX * 96 + 160;  // docs/1001: a carried row is ~80 bytes
     for (int i = 0; i < g_clStageN; i++) {
@@ -2499,7 +2512,8 @@ static void ClDeferWrite(const wchar_t* nhd) {
     const bool ok = ClDeferPath(g_clStageSrc, f) && k > 0 && ClWriteAll(f, buf, (DWORD)k);
     free(buf);
     g_clDefFor[0] = 0;  // read again at the next load
-    Log("clouded: saveload defer-list-%s lots=%d ids-lots=%d ids=%d clock=%016I64x nhd=%016I64x mark-us=%lu %S%s", ok ? "written" : "fail", g_clStageN, lots, n, g_clTicks, mark, markUs, ClRel(f), mark ? "" : " (save file not readable: the next load defers nothing)");
+    char why[96];
+    Log("clouded: saveload defer-list-%s lots=%d ids-lots=%d ids=%d clock=%016I64x nhd=%016I64x mark-us=%lu %S%s", ok ? "written" : "fail", g_clStageN, lots, n, g_clTicks, mark, markUs, ClRel(f), ClNoMarkText(nhd, mark, err, why, sizeof why));
     g_clStageN = -1;
 }
 static void ClSavePost(DWORD result, const wchar_t* nhd) {
