@@ -742,8 +742,7 @@ namespace Ts3Fixes
             {
                 bool travelHome = CbTravelHome(lot);
                 bool homeCapable = travelHome || lot.IsResidentialLot || lot.IsHouseboatLot();
-                bool hhLot = hh != null && (lot.Household == hh || hh.LotHome == lot);
-                if (hh != null && !hhLot) foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) hhLot = true;
+                bool hhLot = hh != null && (lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId));
                 int inhabited = lot.Household != null ? CloudedCore.kYes : CloudedCore.kNo;   // §216: only an empty home may be born
                 g = CloudedHomesCore.MarkGate(r, Instantiator.kCloudedHomesAtLoad, hh != null, homeCapable, travelHome, hhLot, inhabited);
                 if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));
@@ -1795,9 +1794,11 @@ namespace Ts3Fixes
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
             if (sCbChecks.Count == 0 || !CbLive()) return 0;
             int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0, late = 0;
+            long t0 = CbNowUs(), waited = 0;
             try
             {
                 while (CloudedCore.SaveDrainMore(travel, first ? sCbChecks.Count : sCbChecks.FindAll(c => !c.Replayed).Count, frames)) { Simulator.Sleep(0); frames++; }
+                waited = CbNowUs() - t0;
                 if (sCbChecks.Count > 0)
                 {
                     if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign);
@@ -1819,7 +1820,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: save flush threw " + x.GetType().Name); }   // never block a save
-            CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept + (late > 0 ? " late=" + late : ""));
+            CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept + (late > 0 ? " late=" + late : "") + (frames > 0 ? " wait-ms=" + (waited / 1000.0).ToString("F1") : ""));
             return pending - sCbChecks.Count + forced + swept + late;
         }
 
@@ -1843,6 +1844,25 @@ namespace Ts3Fixes
                 return SbRun(true, "travel save", delegate { return SaveTravelOrig(); });
             }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
+        }
+
+        // docs/370 §231: how far a paged-in lot's script start-up is, over its own object list. nat = its objects that have a script or still
+        // get one, the answer = those the lot query shows. Not counted: an object with no started and no queued script (an effect, a type
+        // without a script; the load queues every start-up before it returns). Counted with them the two never met and the check ran to its
+        // cap. The query also lists objects that are not in the list (a Sim on the lot): never an answer for one that has not started.
+        static int CbStarted(Lot lot, ulong id, out int nat)
+        {
+            ulong[] ids = CbLotIds(id, out nat);
+            Dictionary<ulong, bool> shown = new Dictionary<ulong, bool>();
+            if (lot != null) try { foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) shown[g.ObjectId.Value] = true; } catch (Exception) { }
+            int vis = 0;
+            foreach (ulong o in ids)
+            {
+                if (shown.ContainsKey(o)) { vis++; continue; }
+                ObjectGuid g = new ObjectGuid(o);
+                if (Simulator.GetProxy(g) == null && Simulator.GetProxyPreInit(g) == null) nat--;
+            }
+            return vis;
         }
 
         static void CbRunChecks()
@@ -1874,9 +1894,7 @@ namespace Ts3Fixes
                 if (k.Replayed && CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, sCbWbHooked, k.Held, CbNowUs() - k.HeldT0)) { k.Held++; continue; }
                 k.Passes++;
                 Lot lot = LotManager.GetLot(k.Id);
-                int nat = CloudedIc.LotCount(Lo(k.Id), Hi(k.Id));
-                int vis = 0;
-                if (lot != null) try { vis = lot.GetObjects<GameObject>().Length; } catch (Exception) { }
+                int nat, vis = CbStarted(lot, k.Id, out nat);
                 if (lot != null && !CloudedCore.CheckReady(k.Passes, vis, nat)) continue;
                 PcInitDone(k);   // docs/384 §7: no script proxy of the lot pending init any more
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
@@ -2112,7 +2130,7 @@ namespace Ts3Fixes
             try { k.ReplayFail += MrpPageIn(lot, id); } catch (Exception x) { DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); k.ReplayFail++; }
             long pf1 = CbNowUs();
             // a lot re-clouded this session: checked against its census at re-cloud, not the world-file mark (CloudedRecloud.cs)
-            if (RcIsOut(id)) { sCbKept.Remove(id); TsAfter(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); return; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
+            if (RcIsOut(id)) { sCbKept.Remove(id); TsAfter(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
             if (lot != null)
                 try { CbTreasureCheck(lot, id); }   // §170: a spawn point's first roll this session (ours or EA's TravelComplete) is kept, not content
@@ -2183,6 +2201,7 @@ namespace Ts3Fixes
             CslAlarmBack(id, lot, rc == 0 && lot != null && CxOn());   // docs/418 §4.1: a save-load deferred lot's parked alarms, before its replay
             if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxFail cf = delegate { CbCatchUpFailed(id, ok, refill); }; CxThen after = delegate { CtsReplay(lot, id); SwPageIn(lot); }; CxCatchUp(lot, id, cf, after); }
             PcFinish(k, pf0, pf1, pf2, CbNowUs());
+            if (lot != null) Ft4Orphans(lot, "page-in");   // G1 belt (FarSimT4.cs), after every check of this page-in
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }
@@ -2644,6 +2663,7 @@ namespace Ts3Fixes
             if (op == "venuetele" || op == "venuetele-poll") return VnTeleCheck(op == "venuetele-poll");   // docs/370 §43.1 H8 teleport arrival
             if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §67
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
+            if (op == "desimrefs") return DhCensus();   // docs/handoff/desim-dead-refs-fix-1213.md: destroyed Sims still named by situations and wish timers
             if (op == "desimreturn") return DrStatus();   // docs/handoff/desim-return-1212.md
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
             if (op == "farstate") return UhState();   // docs/385 far hand-off: offered / pending / held / refused / confirms / must0

@@ -74,7 +74,7 @@ if (!c.includes('catch (Exception) { return true; }')) fail('CarryExempt must fa
 const shape: [string, string][] = [
   ['if (lot == null || hh == null || lot.Household == hh || hh.LotHome == lot) return true;', 'CarryExempt must exempt unknown scope and the household home'],
   ['if (IsPlayerSim(s)) return true;', 'CarryExempt must refuse a household, selected or unknown-scope Sim on the lot'],
-  ['if (p.LotId == lot.LotId) return true;', 'CarryExempt must refuse a property the household bought'],
+  ['if (HhDeedHolds(hh, lot.LotId)) return true;', 'CarryExempt must refuse a property the household bought'],
   ['return CldHeld(lot, hh) != CloudedCore.kNo;', 'CarryExempt must refuse household-owned objects on the lot'],
   ['bool exempt = on && CarryExempt(lot);', 'the household exemption must be asked before the pick'],
   ['bool go = on && !exempt && !travel;', 'an exempt lot must not reach native'],

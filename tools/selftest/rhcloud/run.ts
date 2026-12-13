@@ -44,6 +44,9 @@ const MUT: [string, string, string][] = [
   ['listed hidden NPCs count', 'other || listed + kept == 0', 'other || kept == 0'],
   ['another Sim on the lot ignored', 'other || listed + kept == 0', 'listed + kept == 0'],
   ['unexplained count ignored', 'other || listed + kept == 0', 'other'],
+  ['visible Sim passed over', 'return hidden && (!armed || counted);', 'return !armed || counted;'],
+  ['late worker passed over', 'return hidden && (!armed || counted);', 'return hidden;'],
+  ['hidden worker holds the pre-check', 'return hidden && (!armed || counted);', 'return hidden && counted;'],
   ['exit of a live lot pages in', 'rowOut && (player || seen)', '(player || seen)'],
   ['household exit waits', '(player || seen)', '(seen)'],
   ['seen exit waits', '(player || seen)', '(player)'],
@@ -55,7 +58,7 @@ const MUT: [string, string, string][] = [
 
 // game side and native: pinned by text (the game DLLs are not loadable here)
 function shape(): [string, boolean][] {
-  const rh = readFileSync(join(SRC, 'CloudedRabbitHoleLive.cs'), 'utf8'), rc = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8');
+  const rh = readFileSync(join(SRC, 'CloudedRabbitHoleLive.cs'), 'utf8'), rc = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8'), rt = readFileSync(join(SRC, 'CloudedRecloudTrigger.cs'), 'utf8');
   const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8'), ci = readFileSync(join(SRC, 'CloudedIdentity.cs'), 'utf8');
   const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8'), cl = readFileSync(join(NAT, 'clouded.cpp'), 'utf8');
   const ini = readFileSync(join(NAT, 'ts3native.ini'), 'utf8');
@@ -86,6 +89,11 @@ function shape(): [string, boolean][] {
       && /if \(RcWouldRefuse\(lots\[i\]\)\) continue;/.test(rc) && /if \(RcPickOk\(lot, out d, out obj\)\) return lot\.LotId;/.test(rc) && /return !RcPickOk\(lot, out d, out obj\);/.test(rc)],
     ['real re-cloud entries (after a save, second pass) name the lot and let RcOut decide', /sRcJob = "recloud:0x" \+ next/.test(readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8'))
       && /RcHarness\("recloud:0x" \+ id/.test(readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8'))],
+    ['the in-play trigger passes over hidden NPCs: ready rule, references (pre-check and sliced walk), facts, hold', /if \(RtOccupied\(lot\)\) v = RecloudTriggerCore\.kWait;/.test(rt)
+      && /RkScanBegin\(\);[^\n]*\n\s*try \{ p\.Refs = CldSimRefs\(p\.Sims, out p\.RefsKnown\); \} finally \{ sRkScan = null; \}/.test(rt)
+      && /RkScanBegin\(\);[^\n]*\n\s*try \{ W\.Refs = CldSimRefs\(W\.Sims, out W\.RefsKnown\); \} finally \{ sRkScan = null; \}/.test(rc)
+      && /RkScanBegin\(\);[^\n]*\n\s*try \{ CldFacts\(f, lot, [^\n]*\}\s*finally \{ sRkScan = null; \}/.test(rt)
+      && /RkScanBegin\(\);[^]{0,300}StaysInside\(RkHiddenOn\(s, lot\), RtOurs\(lot\.LotId\) && RkOn\(lot\.LotId\), RkStays\(lot\.LotId, s\)\)\) continue;[^]{0,500}finally \{ sRkScan = null; \}/.test(rt)],
     ['hidden NPCs leave only the scan and the re-cloud facts', /RkScanBegin\(\);[^]{0,120}try \{ CbScanBody\(\); \} finally \{ sRkScan = null; \}/.test(born) && /try \{ return RcFactsBody\(lot, ids\); \} finally \{ sRkScan = null; \}/.test(rc)],
     ['hidden / walk-out: household, selected, unknown scope count', /Hidden\(CloudedIc\.RhCloudOn\(\), UdPlayer\(s\) \|\| s == Sim\.ActiveActor, listed/.test(rh) && /bool out1 = false, player = true, seen = true;/.test(rh)],
     ['native: each page-out starts the identity over, a full table refuses before the twin-all rule', /if \(g_clKeptFull\) return -2;\s*if \(g_clOutKeep != lot\) ClKeptForget\(lot\);/.test(cl)],

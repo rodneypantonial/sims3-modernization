@@ -257,7 +257,7 @@ steam,ea,label,evidence
 0x00FB2600,0x00FFC7A8,vtable/data (clouded),constructor 0x4A8F70 -> 0x4A8EC0 stores it (0x4A8F98 -> 0x4A8EE8); all 41 slots hold matching functions
 0x00FFD790,0x01048CF0,vtable/data (clouded),stored at 0x72CC87 -> 0x72DAA7 in the identical constructor 0x72CC60 -> 0x72DA80; all 22 slots hold matching functions
 0x01043F8C,0x0108EF9C,vtable/data (clouded),"slot +4 holds the mapped 0x9501F0 -> 0x9508D0, the only pointer to it in EA data; all 9 slots hold matching functions; 2 code refs in both builds"
-0x0104486C,0x0108F87C,vtable/data (clouded),"transform context vtable: slot +0xC 0x95AD70 -> 0x95B480 calls the parent row resolver 0x95ABA0 -> 0x95B2B0 (V-1213-bs2, handoff save-beside-skip-1213)"
+0x0104486C,0x0108F87C,vtable/data (clouded),"transform context vtable: all 9 slot functions equal instruction by instruction (registers, offsets, constants; addresses masked), 2 = 2 absolute refs; slot +0xC 0x95AD70 -> 0x95B480 calls the parent row resolver 0x95ABA0 -> 0x95B2B0 (128 instructions equal)"
 0x01048DA0,0x01093480,vtable/data (clouded),stored at 0x99669B -> 0x993C9B in the identical constructor 0x996680 -> 0x993C80; all 41 slots hold matching functions
 0x010641B0,0x010AEAA8,vtable/data (clouded),"stored at 0xAA937D -> 0xAA7E3D in the identical function 0xAA9370 -> 0xAA7E30; 30 slots: 29 functions identical, slot +0x24 is the loader 0xC70320 -> 0xC6F690"
 0x01065268,0x010AFB50,vtable/data (clouded+treedrop+clouded-sliced),"stored at 0xAC1A19 -> 0xAC1159 in the identical lot constructor 0xAC19F0 -> 0xAC1130; 30 slots: 29 functions identical, slot +0x24 is the loader 0xC70320 -> 0xC6F690"
@@ -305,3 +305,5 @@ steam,ea,label,evidence
 0x01068D58,0x010B3648,name string LotRenderer/HouseboatLotSceneObject,"docs/51 §993: same string bytes; 1 = 1 absolute ref, in attach"
 0x01068D7C,0x010B366C,name string LotRenderer/HouseboatAttachment,"docs/51 §993: same string bytes; 1 = 1 absolute ref, in attach"
 0x011D1860,0x0122B910,scene global (houseboat visual),"docs/51 §993: 10 = 10 absolute refs, windows 19-25/28 in the mapped scene functions; delta 0x5A0B0 as the neighbour row 0x11D72C4"
+0x00951890,0x00951FA0,slot by name (clouded beside link),"46 of 46 instructions equal; called at +0x53 of IC Slots_GetContainedObjectImpl 0x76F820 -> 0x770770 (found by its name string), which reads the object at +0x1C in both"
+0x0095AD70,0x0095B480,transform context end (clouded beside link),"slot +0xC of vtable 0x0104486C -> 0x0108F87C; 16 of 16 instructions equal, calls the resolver 0x95ABA0 -> 0x95B2B0"

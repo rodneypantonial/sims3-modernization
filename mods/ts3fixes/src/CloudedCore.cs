@@ -393,6 +393,21 @@ namespace Ts3Fixes
             return held == kNo ? kCloudable : held == kYes ? kHouseholdHeld : kUnknownFact;
         }
 
+        // the lot a household property stands on. EA's PropertyData.RabbitHole.LotId is the constant 0 [verified IL, Steam 1.67 and EA
+        // 1.69]: a rabbit-hole partnership names only the object. liveLot = the object's lot, recordLot = the lot the mark recorded for it
+        // while its lot is clouded (0 = none). Nothing names it: known = false. 0 with known = it stands in another world.
+        public static ulong DeedLot(ulong lotId, bool otherWorld, ulong liveLot, ulong recordLot, out bool known)
+        {
+            known = true;
+            if (lotId != 0) return lotId;
+            if (otherWorld) return 0;
+            if (liveLot != 0) return liveLot;
+            known = recordLot != 0;
+            return recordLot;
+        }
+        // a property that cannot be placed may be on this lot: the lot counts as the household's
+        public static bool DeedHolds(ulong lot, ulong at, bool known) { return !known || at == lot; }
+
         // docs/370 §187 second mark pass, once the household is known (Play / arrival done, same load). Home gate, in place of
         // MarkHomeGate + HeldGate for the lots the first mark deferred: unknown household or a travel-home kind stays deferred, the
         // household's home or property refuses (kHome), held or unknown-held refuses. Unknown scope counts as household.

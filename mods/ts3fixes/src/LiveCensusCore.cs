@@ -10,6 +10,14 @@ namespace Ts3Fixes
     // L0 samples, L1 NPCs within the camera radius (sum), L2 of L1 on the street, L3 NPC arrivals on the household home
     // lot, L4 VisitSituation starts hosted by the household lot, L5 NPCs on community lots at peak hours (sum), L6 peak
     // samples, L7 live non-household actors (sum), L8 far-held records (sum), L9 peak of L1, L10 peak of L2.
+    // Mutants (node tools/harness/run-mutants.ts mods/ts3fixes/src/LiveCensusCore.cs --check "node tools/selftest/livecensus/run.ts")
+    // mutant: ["hour line worded apart", "? \"livecensus hour\" :", "? \"livecensus hourly\" :"]
+    // mutant: ["venue counted off peak", "if (peak) { K[Venue] += venue;", "{ K[Venue] += venue;"]
+    // mutant: ["peak is a sum", "if (near > K[NearPeak]) K[NearPeak] = near;", "K[NearPeak] += near;"]
+    // mutant: ["a stay counts at every poll", "if (last.BinarySearch(id) < 0) n++;", "n++;"]
+    // mutant: ["duplicate id counts twice", "if (!first && id == prev) continue;", ""]
+    // mutant: ["ratio bar off by the OFF arm", "return off <= 0.0 || on >= bar * off;", "return off <= 0.0 || on >= bar;"]
+    // mutant: ["evening peak ends late", "h >= 18f && h < 20f", "h >= 18f && h <= 20f"]
     public sealed class LiveCensusCore
     {
         public const int Samples = 0, Near = 1, Street = 2, Arrivals = 3, VisitStarts = 4, Venue = 5, VenueSamples = 6,
@@ -60,7 +68,8 @@ namespace Ts3Fixes
 
         public string Line(string why, double days)
         {
-            return "livecensus " + why + ": days " + days.ToString("0.00") + " samples " + K[Samples]
+            // "livecensus hour" as one literal: the queue preflight can only check a required line whose words sit in one build string
+            return (why == "hour" ? "livecensus hour" : "livecensus " + why) + ": days " + days.ToString("0.00") + " samples " + K[Samples]
                 + " near " + Mean(K[Near], K[Samples]).ToString("0.00") + " nearPeak " + K[NearPeak]
                 + " street " + Mean(K[Street], K[Samples]).ToString("0.00") + " streetPeak " + K[StreetPeak]
                 + " arrivals " + K[Arrivals] + " arrivalsPerDay " + PerDay(K[Arrivals], days).ToString("0.00")

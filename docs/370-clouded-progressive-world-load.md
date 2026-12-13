@@ -9531,6 +9531,9 @@ with `KeepObjects=1` and the 0xC71067 keep gate patched). ic version 12, new cal
   skips a Sim off the lot map: its queue is unread, again only the hook covers it. All three fall back on the §217.3 trigger.
 - **Open.** In-game proof: queue `ea-ip-gangway-r2-1211` (repro `clouded-recloudkeep-ip-land`).
 
+### 217.8a The shipped ini had no `RecloudKeep` row (2026-12-13, `bugfix/ini-recloudkeep-1213`)
+`kCloudedRecloudKeep` ships on, but the native half reads `[Clouded] RecloudKeep` with default 0 and the ini had no row, so the live keep re-cloud (sections 217.5 a and 217.6) never ran in a default install of a clouding build. Only queues that set the key themselves ran it. The row is `RecloudKeep=1` now. What changes: after Play, NPC lots held only by vehicles, urns or an empty gangway go out with those objects kept; a lot of the household, or with a household, selected or unknown-scope Sim, never does. The row needs the deeds fix of docs/1003 section 7 and is stacked on it. v0.3.4 and v0.3.5 ship without clouding and are not changed. Self-test `cloudedini` fails when a switch ships on and its `[Clouded]` key is missing or 0.
+
 ### 217.9 Not built yet
 
 Named-warp step 2 (keep row with the targets + page-in on dive start; docs/990 §3.6) and the WeatherStone keep row (docs/990 §3.7, other
@@ -9776,7 +9779,7 @@ Four findings of the 1208z chain (release blocker for 12-17). Repro queue `probe
   - a twin without a parent stands at its slot-relative position near the world origin until the end of the load, hidden by nothing but its short life;
   - on another edition the row layout differs: the vtable does not match, nothing is dropped, and the detection shows it;
   - `slot-lost` with another id in `has` turns healthy jobs red: then the case that is only inferred today is real and needs its own fix.
-- Open, not from this branch: `ClBesideLink` can hand a row to an object whose slot is already taken [inferred]. `ClLayerPost` runs EA's fix-up 0xAB5130 over the whole lot on a keep page-in, and V-660-41 says it is not idempotent on live objects; not checked whether kept objects can move.
+- `ClBesideLink` could hand a row to an object whose slot is already taken: fixed on `bugfix/beside-skip-on-ea-1213`, the handed rows are tested right before EA resolves (docs/51 §854). `ClLayerPost` runs EA's fix-up 0xAB5130 over the whole lot on a keep page-in, and V-660-41 says it is not idempotent on live objects; not checked whether kept objects can move.
 
 ### 220.6 r3 open items, classified from the packs (2026-12-12, static, branch `bugfix/clouded-1208z-regex-1212`)
 - **season-settings** (FAIL, hollow): the picked lot (Crystal Springs, FishingVenue) paged in early by `why=clouded-create` (a SpiritMaker Spirit spawned on it during play) before step 36, so the state read `born=False` and the catch-up season path never ran on it. The 26 forbidden `season-skip=0 season-grow=0` lines are other lots (re-cloud and venue catch-ups with dt <= 45 h and no season change): the logForbid regex is too broad. Fix (open): the `catchup` pick skips lots with a spawner/Spirit maker (or the repro re-picks after a page-in), and the forbid regex names the picked lot (needs the pick line in the log). Not a product bug [verified, log lines].
@@ -9888,7 +9891,7 @@ Full history and open points: `docs/handoff/save-empty-lot-1212.md`. First game 
 - No switch of its own: it runs only with `cloudedborn`, `kCloudedRecloud` and `kCloudedStableIds`, and gives back what they took. Household graves refuse the page-out as before.
 - Static review: second agent, at the fold (2026-12-13), whole diff against the object-loss fixes. One gap found and closed: a page-in check that throws (`SgFinishThrew`) skipped the reattach.
 - Pre-mortem:
-  1. A half loaded lot in a travel or town-move save: its live graves are written without their Sims (open, low; the half load fails the job, a normal save is refused).
+  1. A half loaded lot in a travel or town-move save: its live graves are written without their Sims (fixed in sec. 227, which also found the common case: a loaded lot whose check still waits).
   2. The urn comes back under another id that the native pair list does not name: the Sim stays held, the grave is empty. `deadrel` counts it as `differs`; a missing urn also fails the census (low).
   3. `refs-lost` fires for a field EA fills again later: a false FAIL of the job, no harm to the save. 411 page-ins showed only `Urnstone.DeadSimsDescription` and `ChairSectional.mBuildBuySuite` (low to medium on other worlds).
   4. The ghost's next visit hour is drawn again at each page-in: a ghost may come up to some hours earlier or later (accepted, as on the born path).
@@ -9965,3 +9968,25 @@ Section 228 is on `research/errortrap-cloud-delete-1213`. Player decision: no co
 - **Static review:** faults found and fixed: refusal of a dying Sim, the always-refused first lookup, refusal during a save when no grave was out, a same-tick second lookup, NRaas half hooked, a grave not placed in the world (Find Grave would put it in an inventory).
 - **Pre-mortem:** EA's `Init` run early could behave differently from the tick's (I-1213-27); "Reconstitute The Dead" stops after 2 s of page-ins per 10 s, the rest needs a second command.
 - **Tests:** `tools/selftest/gravelookup`, 27 of 27 mutants killed.
+
+## 230. Travel save: graves get their dead Sim back before the write (2026-12-13, `bugfix/travel-save-graves-1213`, NOT RUN in game)
+
+- Fault [verified, source]: a travel save never waits for page-in checks (`SaveDrainMore`), and `RcSavePageInOne` skips a lot whose row ended. A re-clouded lot that came in shortly before the trip is written before `RcFinish`, so its live graves go into the file without their dead Sim. The same for a lot still out or half loaded after the 30 s retry.
+- Evidence [verified, logs]: 8 of 17 runs with a travel save wrote it with such a lot waiting. None had a grave, so the loss on a grave lot is [inferred].
+- Fix: `SgGraves` in `SgRefuse`, right before EA's write. Lots that are in: every save. Lots that are out: only when the save is written anyway. Line `save-guard: graves given back before the write`.
+- Kept items and carried alarms of the same waiting lots: sec. 231.
+
+## 231. Travel save: a lot that just came in is finished before the write (2026-12-13, `bugfix/travel-save-kept-items-1213`, NOT RUN in game)
+
+- Same cause as sec. 227: a lot whose row ended and whose check still waits took the `recloud save keep` branch of `RcSavePageInOne`, so a travel or town-move save wrote it before `RcFinish`.
+- Lost for good: **carried object alarms** (`AcApply`, switch `kCloudedAlarmCarry`, on in the package). They are only in memory, EA's `Dispose` removed the originals at the page-out, and EA does not create them again at a load. [verified, source + logs] 11 logged runs wrote a travel save with 1 to 9 such alarms missing (`alarmcarry: out ... captured=N`, no `in` line before the save). What the player would see is [inferred] from the alarm kinds: plants that stop growing, harvest timeouts, trash cans without rummage.
+- Kept items are **not** saved loose. All 13515 kept items in 1014 logged page-outs lay in the inventory of a container, none in a slot. The paged-in container lists them; only the item's link back names the old container. EA repairs that link at every world start (`Inventory.UpdateInventoryDataStructure`, in the game's `PostWorldInitializers` list). The repair takes the item out and adds it again, so an item its container refuses at that moment is destroyed. One such case was found by reading: fruit in a nectar maker whose squishing was interrupted [inferred].
+- Fix, in `RcSaveLoad` / `RcSaveWait` / `RcSaveFinish` (were one function, `RcSavePageInOne`): a waiting check whose replay ran is ended in the save (`CbFinish`, then `MpQueue` as in play). `CbSaveFlush` forces the missing replays, so a fresh lot is finished one settle pass later. Lots that are out go the old way. A normal save that still has a waiting check uses the same path.
+- **The wait.** `CheckReady` asked for `visible >= native`. `native` was the length of the lot's object list, which also holds objects without a script (effects `2DA18F83`, object type `319E4F1D`). `visible` was the lot query, which returns only ids in the script host's two maps of started scripts [verified, disassembly 1.67: `0xD798F0`, host `+0x1660` and `+0x1680`]. On a lot with such an object the two never met, and the check ran to its cap of 60 passes. [verified, logs] 1575 files: re-clouds with `native-only` above 0 hit the cap 243 times of 249, with 0 never (135). Born page-ins hit it 1174 times of 2185; that this is the same cause is [inferred], their lines do not name the objects.
+- The 6 short ones: 5 are lots with a flag pole, whose flag effect comes back outside the lot's list (`objects=211` of 212) and is moved on at the finish (`fx-onlist moved=1`). So the number from the page-out would have been wrong there. On the sixth, a houseboat port, the query showed one object more than the list has scripted ones, which made up for the effect.
+- Now `CbStarted` counts over the lot's own list. An object with no started script and no queued one (`GetProxyPreInit`, host map `+0xBE4`) is not waited for. The bind puts every start-up in that queue at once (`0xD7EC50`), and the script tick empties it (`0xD80BC0`). An object outside the list, such as a Sim on the lot, no longer stands in for one that has not started; before, it could end the wait too early. At least 2 passes and the cap stay. `CbRunChecks` uses the same count, so checks in play and normal saves get it too.
+- In a save all lots are loaded first and then wait in the same frames: one cap (60 frames) for the whole save. A lot that is loaded after the cap was used still gets 2. The save guard's retry of one lot has its own cap.
+- Log: `recloud save wait lots=N frames=F ms=M unready=U save-frames=S`, where `unready` is the number of lots finished with objects that had not started. `save-flush` ends with `wait-ms=M` when it waited.
+- The wait is for the game's own script start-up on the sim thread. There is no computing in it that another thread or native code could take over.
+- `SgGraves` (sec. 227) stays: it runs later, right before the write, for lots that are still out. For a finished lot it finds nothing held.
+- Check: `node tools/selftest/savekept/run.ts`, which runs the real source on a model world.

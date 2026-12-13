@@ -360,6 +360,8 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["a written loss is allowed", "(lost=|objects=|unreadable)': 0", "(lost=|unreadable)': 0"]
 // mutant: ["a travel save without its lots is allowed", "'cloudedsaveload: ERROR .*written as their page': 0,", ""]
 // mutant: ["the barrier's net is allowed", "'save-barrier: native net fired': 0,", ""]
+// mutant: ["a far-Sim audit stand-down is allowed", "  'farsim: stood down reason=audit': 0,", ""]
+// mutant: ["every far-Sim stand-down is never-allowed", "'farsim: stood down reason=audit': 0", "'farsim: stood down reason=': 0"]
 // mutant: ["never-allowed lines not checked", "const never = logForbidFails(everyLog, Object", "const never = logForbidFails('', Object"]
 // mutant: ["collisions not forbidden", "  'clouded: identity collisions=[1-9]': 0,", ""]
 // mutant: ["no collision is forbidden too", "'clouded: identity collisions=[1-9]': 0", "'clouded: identity collisions=': 0"]
@@ -1622,6 +1624,9 @@ export const NEVER_LOG: Record<string, number> = {
   'cloudedborn: movieset-reslot lot=0x\\w+ .*ok=False': 0,
   // a household Sim missed the start of work or school because the lot was out (CloudedRabbitHoleHousehold.cs HwMiss)
   'household-miss: \\w+ lost to a lot that is out': 0,
+  // the far-Sim machine's own audit switched it off for the rest of the world: a household, selected or unknown-scope Sim was found far, or an
+  // NPC was misread as one (docs/handoff/far-standdown-1213.md). Deliberate stand-downs (reason=clamp, reason=nraas) are not this line
+  'farsim: stood down reason=audit': 0,
 };
 // first loads the save guard cannot judge by id: refill rows, and born or deferred rows with only counts, where an extra object may hide a lost one.
 // Healthy lots log them too (script-made objects), so this is a REPORT, never a FAIL. '' = none
@@ -2264,6 +2269,11 @@ if (values['self-check']) {
       'ts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the travel save (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest) lots 0x6C11001CBF267060 (page-in not started)',
       'save-barrier: native net fired (sliced page-in flushed at native save)', 'ts3fixes: save-barrier: native net fired n=1 (a barrier bug: the settle left a slice or page-out open)'])
       assert.match(neverLogVerdict(bad).join(), /^FAIL: never-allowed log lines: log \/[^;]*\/ 1 lines \(want <= 0\)$/, bad);   // one rule each
+    // far-Sim: the audit stand-down fails any job; the clamp repro (farsim-own-clamp) and the NRaas rule stand down on purpose, and the
+    // per-Sim lines and the hour line are no second hit
+    assert.deepEqual(neverLogVerdict('ts3fixes: farsim: stood down reason=audit tick=108388 householdInFar=0 hhCaught=1 drift=0 ownerConflict=0 sims=1 more=0\nts3fixes: farsim: stood down sim: counted=hhCaught id=7 state=FarHome scope=unknownScope via=drain tick=108388 name=Agnes Crumplebottom fact=noAutonomy'),
+      ['FAIL: never-allowed log lines: log /farsim: stood down reason=audit/ 1 lines (want <= 0)']);
+    assert.deepEqual(neverLogVerdict('ts3fixes: farsim: stood down reason=clamp tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0\nts3fixes: farsim: stood down reason=nraas tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0\nts3fixes: farsim: hour far=0 held=0 goFar=3 demotes=1 takes=0 stood=1'), []);
     // the refused-save jobs (sv-save-refused, sv-save-refused-repeat) need no neverLogControl: their lines hit no rule here
     assert.deepEqual(neverLogVerdict('save-guard: TEST MODE page-ins refused\nsave-guard: page-in refused by the harness lot=0x6C11001CBF267060 why=save\nsave-guard: kCloudedSaveRefuseShort=1 (short lot: every save refused)\nts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the save (save refused: EA keeps the old file) lots 0x6C11001CBF267060 (page-in not started)\nsave-guard: off=0 fail=1'), []);
     const unjudged = [['refill', 1], ['born', 25], ['deferred', 22]].map(([c, n]) => `ts3fixes: save-guard: not judged by id lot=0x6C11001CBF267060 found=${n} stored=22 row=${c}`).join('\r\n');

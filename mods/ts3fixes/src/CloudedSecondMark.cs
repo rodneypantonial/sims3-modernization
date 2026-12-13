@@ -208,8 +208,7 @@ namespace Ts3Fixes
             if (r != CloudedCore.kCloudable) return r;
             try
             {
-                bool hhLot = lot.Household == hh || hh.LotHome == lot;
-                if (!hhLot) foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) hhLot = true;
+                bool hhLot = lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId);
                 return CloudedCore.SecondHomeGate(r, true, CbTravelHome(lot), hhLot, CldHeld(lot, hh));
             }
             catch (Exception) { return CloudedCore.kUnknownFact; }

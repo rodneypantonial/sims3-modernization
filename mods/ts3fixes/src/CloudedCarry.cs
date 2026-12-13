@@ -31,7 +31,7 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold;
                 if (lot == null || hh == null || lot.Household == hh || hh.LotHome == lot) return true;
                 foreach (Sim s in lot.GetObjects<Sim>()) if (IsPlayerSim(s)) return true;
-                foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) return true;
+                if (HhDeedHolds(hh, lot.LotId)) return true;
                 return CldHeld(lot, hh) != CloudedCore.kNo;
             }
             catch (Exception) { return true; }

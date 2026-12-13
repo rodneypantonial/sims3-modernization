@@ -843,12 +843,14 @@ static void ClCostLog(bool final) {
                            ClUs(g_clCxTicks), g_clCxLoCalls, g_clCxLoObjs, g_clLmHits, g_clLmWalks, final ? " (quit)" : "");
     g_clCxCalls = g_clCxCmp = g_clCxLoCalls = g_clCxLoObjs = g_clLmHits = g_clLmWalks = 0, g_clCxTicks = 0;
 }
+// EA's vtable, or the private copy of it that ClLayerPre puts there for a sliced or timed load
+static bool ClIsScriptCtx(DWORD c) { return CL_RD(c) == CL_CTX_VT || CL_RD(c) == (DWORD)(uintptr_t)g_clCtxVt; }
 static DWORD ClScriptCtx(const u8* set) {
     const DWORD n = *(const DWORD*)(set + 4), arr = *(const DWORD*)(set + 8);
     if (!arr || n > 64 || !Readable((const void*)(uintptr_t)arr, n * 4)) return 0;
     for (DWORD i = 0; i < n; i++) {
         const DWORD c = CL_RD(arr + i * 4);
-        if (c && Readable((const void*)(uintptr_t)c, 0x44) && CL_RD(c) == CL_CTX_VT) return c;
+        if (c && Readable((const void*)(uintptr_t)c, 0x44) && ClIsScriptCtx(c)) return c;
     }
     return 0;
 }
@@ -1238,6 +1240,7 @@ static void ClCreateFailLog(const char* what, ClU64 lot, DWORD svc, DWORD lo, DW
 static int ClRemapCount();  // pairs so far, after the id reserve
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair);
 static int g_clBesideN;    // this page-in's records whose object was on the lot already (skipped)
+static int g_clBesideRows, g_clBesideDropped;  // parent rows handed to such objects, and those of them dropped before the resolve
 static bool g_clBesideOn;  // the create site is ours and the edition is verified (ClBesideArm), so such a record can be skipped
 static void ClTwinLinkDrop(ClU64 fresh);
 static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) {
@@ -1691,6 +1694,11 @@ static struct {
 // the slot empty. The row is the last one of the transform context (one transform per record); without it the twin has no parent, as a
 // record whose parent is gone. [Clouded] TwinLinkDrop, default 1 (twins exist only on a page-in of a born lot). No live object is touched.
 static const DWORD CL_XCTX_VT = TS3A(0x0104486C);  // transform context vtable: +8 begin 0x957AD0, +0xC end 0x95AD70 (calls the resolver)
+static DWORD g_clXctxVt[9], g_clXctx;  // a private copy of it, and the context that has it: from the first row ClBesideLink hands over to the context's end
+static bool ClIsXformCtx(DWORD c) { return CL_RD(c) == CL_XCTX_VT || CL_RD(c) == (DWORD)(uintptr_t)g_clXctxVt; }
+static void ClXctxRestore() {
+    if (g_clXctx) *(DWORD*)(uintptr_t)g_clXctx = CL_XCTX_VT, g_clXctx = 0;
+}
 static bool g_clTwinLinkOn;
 static int g_clTwinLinks;  // this page-in's rows dropped (ClLayerPre starts it over)
 static void ClTwinLinkDrop(ClU64 fresh) {
@@ -1699,7 +1707,7 @@ static void ClTwinLinkDrop(ClU64 fresh) {
     if (!arr || n > 64 || !Readable((const void*)(uintptr_t)arr, n * 4)) return;
     for (DWORD i = 0; i < n; i++) {
         const DWORD c = CL_RD(arr + i * 4);
-        if (!c || !Readable((const void*)(uintptr_t)c, 0x30) || CL_RD(c) != CL_XCTX_VT) continue;
+        if (!c || !Readable((const void*)(uintptr_t)c, 0x30) || !ClIsXformCtx(c)) continue;
         const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);
         if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) return;
         if (*(const ClU64*)(uintptr_t)(e - 0x18) == fresh) *(DWORD*)(uintptr_t)(c + 0x2C) = e - 0x18, g_clTwinLinks++;
@@ -1781,7 +1789,7 @@ static bool ClB7First(ClU64 id) {
 // page-in runs the same steps in the same order with the call on a fiber. Pre: stream context, I/O set, resource table, the
 // script context vtable copy (PageInCost timers; always for a sliced load: its begin / drain proxies), lot+0xD0 entered, gates set.
 static bool ClLayerPre(ClLayerState& s, bool sliced) {
-    g_clBesideN = 0, g_clTwinLinks = 0, s.before = ClLotObjects(s.lot), s.last = s.before > 0 ? CL_RD(CL_RD(s.lot + 0x14) + (DWORD)s.before * 4 - 4) : 0;
+    g_clBesideN = g_clBesideRows = g_clBesideDropped = 0, g_clTwinLinks = 0, s.before = ClLotObjects(s.lot), s.last = s.before > 0 ? CL_RD(CL_RD(s.lot + 0x14) + (DWORD)s.before * 4 - 4) : 0;
     g_clTBegin = g_clTEnd = 0;
     s.t0 = ClQpc();
     g_clStep = "stream context", CL_T2(CL_CTX_CTOR, g_clIo.ctx, s.pkg, 1);
@@ -1833,6 +1841,7 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
     g_clGate = 0, g_clGateLot = 0, g_rkMode = 0, g_rkLot = 0;
     if (s.keepGate == 2 && g_clVerbose) Log("clouded: keep-live lot=0x%016I64X live=%d dead=%ld", s.id, (int)ClKeepLiveGet(s.id, -1), g_clKeepDead);
     if (g_clTwinLinks) Log("clouded: twin-links dropped lot=0x%016I64X n=%d", s.id, g_clTwinLinks);
+    if (g_clBesideRows) Log("clouded: beside-links lot=0x%016I64X handed=%d dropped=%d (it has a parent or the slot another object)", s.id, g_clBesideRows, g_clBesideDropped);
     s.ctxOk = g_clIo.ctx[0x14];
     if (s.flag && s.rsMode == 2) g_clStep = "transform fix-up (created only)", RkFixupMade(lot);  // §57: 0xAB5130 is not idempotent on live objects (V-660-41)
     else if (s.flag && ClFixupNewOnly(g_clBesideN, s.before, s.last, (const DWORD*)(uintptr_t)CL_RD(lot + 0x14), ClLotObjects(lot))) g_clStep = "transform fix-up (new only)", ClFixupFrom(lot, s.before);
@@ -1862,6 +1871,7 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
 }
 static void ClLayerTeardown(ClLayerState& s) {
     if (s.swapped) *(DWORD*)(uintptr_t)s.swapped = CL_CTX_VT, s.swapped = 0;  // EA's vtable back before the set (and the context) goes
+    ClXctxRestore();  // a load that stopped before the context's end
     g_clGate = 0, g_clGateLot = 0, g_rkMode = 0, g_rkLot = 0;
     if (s.locked) LeaveCriticalSection((CRITICAL_SECTION*)(uintptr_t)(s.lot + 0xD0)), s.locked = false;
     if (s.table) ClQuiet(CL_TAB_DTOR, g_clIo.table), s.table = false;
@@ -3055,7 +3065,8 @@ static int g_clRemapFailN;
 static ClU64 g_clInPageIn;  // the lot of the clouded page-in in progress, 0 outside
 static LONG g_clRedraws, g_clRemapFails, g_clCollisions;  // g_clCollisions: stream creates whose saved id was live (expected 0 with the reserve)
 static bool g_clReserveLive, g_clRemapMgr;  // g_clRemapMgr: ts3fixes asked for the pairs (ops 5, 10, 13), so it drains them
-static DWORD ClResSlot(ClU64 v) { return (DWORD)((v * 0x9E3779B97F4A7C15ULL) >> 50) & (CL_RES_CAP - 1); }
+static_assert(CL_RES_CAP == 1 << 16, "ClResSlot takes the top 16 bits");
+static DWORD ClResSlot(ClU64 v) { return (DWORD)((v * 0x9E3779B97F4A7C15ULL) >> 48); }
 static bool ClResHas(ClU64 v) {
     if (v < 2 || !g_clResN) return false;
     for (DWORD i = ClResSlot(v), n = 0; n < CL_RES_CAP && g_clRes[i]; i = (i + 1) & (CL_RES_CAP - 1), n++)
@@ -3098,27 +3109,23 @@ static bool ClBesideSame(DWORD live, DWORD obj, const DWORD* onLot, int n) {  //
 }
 // The first try can have loaded a child and not its parent: the child stands unlinked. The parent row the skipped record just queued
 // (transform context +0x28 / +0x2C, 0x18 bytes: u64 child, u64 parent, slot, 2 flags; 0x95ADB0 adds, 0x95ABA0 resolves both by id)
-// is then handed to the object on the lot. Found by its child id, the last row of a context. Returns rows handed over.
-static int ClBesideLink(const u8* set, ClU64 fresh, ClU64 live) {
-    const DWORD n = *(const DWORD*)(set + 4), arr = *(const DWORD*)(set + 8);
-    if (!arr || n > 64 || !Readable((const void*)(uintptr_t)arr, n * 4)) return 0;
-    int k = 0;
-    for (DWORD i = 0; i < n; i++) {
-        const DWORD c = CL_RD(arr + i * 4);
-        if (!c || !Readable((const void*)(uintptr_t)c, 0x30) || CL_RD(c) == CL_CTX_VT) continue;
-        const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);
-        if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) continue;
-        ClU64* row = (ClU64*)(uintptr_t)(e - 0x18);
-        if (row[0] == fresh && row[1]) row[0] = live, k++;
-    }
-    return k;
-}
+// is then handed to the object on the lot. Found by its child id, the last row of the context. Returns rows handed over.
+// Only the transform context: the script context's rows at the same place have the same size (u64 id, class name begin / end;
+// 0x9501B0 adds), and its drain 0x94FB60 would make a new script for an object on the lot that has none.
+// I-1213-34: the resolver writes the child into the parent's slot with no occupied test, and the game runs between the slices of a
+// sliced load. So the handed rows are tested when the context ends, right before EA resolves (ClXctxEnd, on a private vtable as the
+// script context has): an object that got a parent meanwhile, or whose slot holds another object, stays where it is.
+// shortcut: an object that was put down elsewhere goes back to its saved slot (nothing tells it from one that never got its parent);
+// compare its position with the record's if a player sees that.
 static const DWORD CL_XFORM_KEY = TS3A(0x011E9158);  // transform component key; the component's parent object is at +0x30
+static const DWORD CL_SLOT_KEY = TS3A(0x011E9114), CL_SLOT_FIND = TS3A(0x00951890);  // slot component key; its slot by name (thiscall, ret 4), the object in it at +0x1C (as 0x76F820 reads it)
 struct ClBesideOps {  // the game calls of ClBesideSkip (selftest: fakes)
     DWORD (*find)(DWORD svc, ClU64 id);
     DWORD (*parent)(DWORD obj);  // its transform parent; 1 = no transform (nothing to link)
     void (*destroy)(DWORD svc, ClU64 id);
     DWORD (*lot)(ClU64 id);
+    DWORD (*inSlot)(DWORD svc, ClU64 parent, DWORD slot);  // the object in a parent's slot, 0 = none, no such slot, no parent
+    DWORD xvt, xend;                                       // the transform context's vtable and its end slot
 };
 static DWORD ClBsdFind(DWORD svc, ClU64 id) { return CL_T2(CL_OBJ_FIND, svc, (DWORD)id, (DWORD)(id >> 32)); }
 static DWORD ClBsdParent(DWORD obj) {
@@ -3126,11 +3133,61 @@ static DWORD ClBsdParent(DWORD obj) {
     return tc ? CL_RD(tc + 0x30) : 1;
 }
 static void ClBsdDestroy(DWORD svc, ClU64 id) { CL_T2(CL_DESTROY_FN, svc, (DWORD)id, (DWORD)(id >> 32)); }
-static ClBesideOps g_clBesideOps = {ClBsdFind, ClBsdParent, ClBsdDestroy, ClFindLot};
+static DWORD ClBsdInSlot(DWORD svc, ClU64 parent, DWORD slot) {
+    const DWORD p = ClBsdFind(svc, parent), sc = p ? CL_T1(CL_COMP, p, CL_RD(CL_SLOT_KEY)) : 0, e = sc ? CL_T1(CL_SLOT_FIND, sc, slot) : 0;
+    return e ? CL_RD(e + 0x1C) : 0;
+}
+static ClBesideOps g_clBesideOps = {ClBsdFind, ClBsdParent, ClBsdDestroy, ClFindLot, ClBsdInSlot, CL_XCTX_VT, TS3A(0x0095AD70)};
+enum { CL_BESIDE_ROWS = 256 };  // more than that stay unlinked, as before the second try
+static ClU64 g_clBesideRow[CL_BESIDE_ROWS];  // child ids of this page-in's handed rows
+static DWORD g_clBesideSvc;
+static int ClBesideVet(DWORD c) {  // drops handed rows (child id 0: EA finds no object and goes on); returns how many
+    const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);
+    if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)b, e - b)) return 0;
+    int k = 0;
+    for (DWORD r = b; r < e; r += 0x18) {
+        ClU64* row = (ClU64*)(uintptr_t)r;
+        bool ours = false;
+        for (int i = 0; i < g_clBesideRows && !ours; i++) ours = g_clBesideRow[i] == row[0];
+        const DWORD live = ours ? g_clBesideOps.find(g_clBesideSvc, row[0]) : 0;
+        if (!live) continue;
+        // +0x14: the child holds the slot; +0x15: the name is a bone, which holds nothing
+        const DWORD in = CL_RB(r + 0x14) && !CL_RB(r + 0x15) ? g_clBesideOps.inSlot(g_clBesideSvc, row[1], CL_RD(r + 0x10)) : 0;
+        if (g_clBesideOps.parent(live) || (in && in != live)) row[0] = 0, k++;
+    }
+    return k;
+}
+static DWORD __fastcall ClXctxEnd(void* self, void*, DWORD a, DWORD b) {  // 0x95AD70: thiscall, 2 stack args, ret 8 [verified capstone]
+    ClXctxRestore();
+    g_clBesideDropped = ClBesideVet((DWORD)(uintptr_t)self);
+    return ((DWORD(__fastcall*)(void*, void*, DWORD, DWORD))(uintptr_t)g_clBesideOps.xend)(self, 0, a, b);
+}
+static int ClBesideLink(const u8* set, ClU64 fresh, ClU64 live) {
+    const DWORD n = *(const DWORD*)(set + 4), arr = *(const DWORD*)(set + 8);
+    if (!arr || n > 64 || g_clBesideRows >= CL_BESIDE_ROWS || !Readable((const void*)(uintptr_t)arr, n * 4)) return 0;
+    for (DWORD i = 0; i < n; i++) {
+        const DWORD c = CL_RD(arr + i * 4);
+        if (!c || !Readable((const void*)(uintptr_t)c, 0x30) || !ClIsXformCtx(c)) continue;
+        const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);
+        if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) return 0;
+        ClU64* row = (ClU64*)(uintptr_t)(e - 0x18);
+        if (row[0] != fresh || !row[1]) return 0;
+        if (!g_clXctx) {  // no test at the end, no hand-over
+            if (!Readable((const void*)(uintptr_t)g_clBesideOps.xvt, sizeof g_clXctxVt)) return 0;
+            memcpy(g_clXctxVt, (const void*)(uintptr_t)g_clBesideOps.xvt, sizeof g_clXctxVt);
+            if (g_clXctxVt[3] != g_clBesideOps.xend) return 0;
+            g_clXctxVt[3] = (DWORD)(uintptr_t)ClXctxEnd;
+            *(DWORD*)(uintptr_t)c = (DWORD)(uintptr_t)g_clXctxVt, g_clXctx = c;
+        }
+        row[0] = live, g_clBesideRow[g_clBesideRows++] = live;
+        return 1;
+    }
+    return 0;
+}
 static volatile LONG g_clBesideAll;
 static int ClRemapCount() { return g_clRemapN; }
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
-    if (!g_clBesideOn) return false;  // KeepObjects / RecordSkip patch the create site too, also where the skip is off (EA 1.69)
+    if (!g_clBesideOn) return false;  // KeepObjects / RecordSkip patch the create site too, also where the skip is off (EA 1.69 default)
     const ClU64 fresh = CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32;
     const DWORD live = g_clBesideOps.find(svc, id), lot = g_clBesideOps.lot(g_clInPageIn);
     const int n = lot ? ClLotObjects(lot) : 0;
@@ -3139,6 +3196,7 @@ static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
         return false;
     }
     g_clRemapN = pair, InterlockedDecrement(&g_clCollisions);  // no pair: binds and the census go on by the saved id
+    g_clBesideSvc = svc;
     if (!g_clBesideOps.parent(live)) ClBesideLink(g_clIo.set, fresh, id);
     g_clBesideOps.destroy(svc, fresh);
     g_clBesideN++, InterlockedIncrement(&g_clBesideAll);
@@ -3589,11 +3647,14 @@ static DWORD __fastcall ClPkgOpenHook(ClP pkg, ClP edx, DWORD mode, DWORD flags,
     }
     return r;
 }
-// The one place to switch ClBesideSkip on for EA 1.69 (second value): only after its bytes and struct offsets are compared with a
-// decrypted 1.69 image (list: docs/handoff/save-beside-skip-1213.md). Off = the old remap, Reserve(15) 0, a partial lot's save is refused.
-static volatile bool g_clBesideVerified = TS3A_PICK(true, false, false);
-static bool ClBesideArm(bool verified) {
-    if (!verified) { Log("SKIP clouded: beside-skip off: 1.69 not verified"); return false; }
+// ClBesideSkip per edition. Verified = bytes and struct offsets read in that exe (docs/handoff/save-beside-skip-1213.md: Steam 1.67 and
+// EA 1.69; not retail 1.67). [Clouded] BesideSkip: default 1 on Steam, 0 on EA 1.69 (no live run there yet: it decides what a save
+// writes). Off = the old remap, Reserve(15) 0, a partial lot's save is refused.
+static const bool CL_BESIDE_VERIFIED = TS3A_PICK(true, true, false);
+static const int CL_BESIDE_DEF = TS3A_PICK(1, 0, 0);
+static bool ClBesideArm(bool verified, bool want) {
+    if (!verified) { Log("SKIP clouded: beside-skip off: exe edition not verified"); return false; }
+    if (!want) { Log("SKIP clouded: beside-skip off: BesideSkip=0"); return false; }
     return g_clKeepOn || g_rkOn || PatchCalls("clouded: records of objects already on the lot skipped (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
 }
 static const char* ClNhdApply() {
@@ -3631,7 +3692,7 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
     if (g_clLive)  // §65.8; docs/418 §9.1: on wherever clouding is on (deferred save-load lots and born pages need it); no own switch
         g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
-    if (g_clReserveLive) g_clBesideOn = ClBesideArm(g_clBesideVerified);
+    if (g_clReserveLive) g_clBesideOn = ClBesideArm(CL_BESIDE_VERIFIED, GetPrivateProfileIntW(L"Clouded", L"BesideSkip", CL_BESIDE_DEF, ini) == 1);
     if (g_clLive && g_clCostOn) Log("OK   clouded: page-in cost timers PageInCost=1 (script context slots +8 0x950240 / +0xC 0x94FB60 timed on a vtable copy, EA stopwatch ctx+0x50)");
     g_clQtWant = g_clLive && GetPrivateProfileIntW(L"Clouded", L"QtDiag", 0, ini) == 1;  // docs/67 §49: default 0, log only; installed last (ClQtApplyLate)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"SlicedPageIn", 0, ini) == 1) ClSlApply(ini);  // docs/384 §13, default 0

@@ -57,7 +57,7 @@ The near rule is asked only after the job's own walk, so each refusal also froze
   unreadable route, a rider, a seated Sim in a standing vehicle, or a route longer than its straight segments holds the lot.
   Household, selected and unknown-scope Sims block as before (`PendingRoutes`). Nobody is cancelled, faded or moved.
 - Always: `recloud-auto: sum min=N out=N refused=N asks/lots: reason=asks/lots; ...`, at most one line per 10 minutes.
-- Pre-mortem: segments that are not straight (length check, ledger §850); a Sim that replans across the lot after the commit meets an
+- Pre-mortem: segments that are not straight (length check, ledger §859); a Sim that replans across the lot after the commit meets an
   out lot as on any other day (`CaArrive`).
 - Rabbit holes (design, not built): `RtNpcHold` counts every Sim with `LotCurrent == lot`, also NPC workers kept inside, so with
   RabbitHoleCloud=1 the trigger cannot take such a lot while one is inside. Fix: skip `RkStays` Sims at the facts and the commit and

@@ -117,7 +117,18 @@ using Sims3.SimIFace;
 // mutant: ["short lots kept over a world quit", "sSgShort.Clear(); ", ""]
 // mutant: ["asked lots kept over a world quit", "sSgAsked.Clear(); ", ""]
 // mutant: ["no setting line", "ShortcutLog(s); DiagLine(s);", ""]
+// mutant: ["graves stay empty in the write", "            SgGraves(ignored);\n", ""]
+// mutant: ["a refused save empties the hold of a lot that is out", "if (!isIn && !written) continue;", ""]
+// mutant: ["only lots that are in get their dead Sims", "if (!isIn && !written) continue;", "if (!isIn) continue;"]
+// mutant: ["only a travel save gives dead Sims back", "if (!isIn && !written) continue;", "if (!written) continue;"]
+// mutant: ["a lot that is out counts as in", "bool isIn = CbIndex(id) < 0;", "bool isIn = true;"]
+// mutant: ["a grave that throws stops the next lot", "catch (Exception x) { SgThrew(id, \"graves\", x); }", "catch (Exception x) { SgThrew(id, \"graves\", x); return; }"]
+// mutant: ["a dead Sim in no save is not named", "bool left = CiUrnsHeld(id);", "bool left = false;"]
 // mutant: ["no load line", "if (ScOn()) return;", "return;"]
+// mutant: ["the half load is forced on every lot", "if (id != sSgHalf) return;", "if (sSgHalf == 0) return;"]
+// mutant: ["the half load is forced again on the retry", "sSgHalf = 0;   // one load", "// one load"]
+// mutant: ["the half load takes every object", "|| i++ % 3 != 0) continue;", ") continue;"]
+// mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = false; sSgHalf = 0; }", "sSgOff = sSgFailIn = false;"]
 // mutant: ["load line always", "if (ScOn()) return;", ""]
 namespace Ts3Fixes
 {
@@ -127,6 +138,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static bool sSgOff, sSgFailIn;   // harness only (saveguard-off / -fail), cleared by saveguard-on; every save logs them
+        static ulong sSgHalf;   // harness only (saveguard-half:<lot>): the next page-in of this re-clouded lot loses every third object
         static int sSgT0;
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
         // Beside = what stood on the lot before its page loaded beside it (a page-in of this save), BesideLost as Lost
@@ -220,6 +232,7 @@ namespace Ts3Fixes
         {
             RcLot r;
             if (!(rc == 0 || rc == -21) || !sRcLots.TryGetValue(k.Id, out r)) return rc;
+            SgHalve(k.Id, r.Census);
             SgEntry e = new SgEntry(); e.K = k; e.Id = k.Id; e.Source = r.Census;
             try { if (!SgPageShort(e, null, 0)) return rc; }
             catch (Exception x)
@@ -233,6 +246,22 @@ namespace Ts3Fixes
             try { SgShortLog(k, e, rc, sliced); }
             catch (Exception x) { SgThrew(k.Id, "short page-in line", x); }
             return verdict;
+        }
+
+        // harness only: right after the native load, as the loader itself loses objects (docs/handoff/short-pagein-rootcause-1213.md)
+        static void SgHalve(ulong id, List<string> page)
+        {
+            if (id != sSgHalf) return;
+            sSgHalf = 0;   // one load
+            int n = 0, i = 0; ulong o;
+            foreach (string s in page)
+            {
+                if (!CloudedSaveGuardCore.Id(s, out o) || i++ % 3 != 0) continue;
+                try { Sims3.SimIFace.Simulator.DestroyObject(new ObjectGuid(o)); n++; }
+                catch (Exception x) { SgThrew(id, "half load", x); }
+            }
+            string l = "save-guard: TEST MODE half load lot=0x" + id.ToString("X16") + " destroyed=" + n + " of " + i;
+            ShortcutLog(l); DiagLine(l);
         }
 
         static void SgShortLog(CbCheck k, SgEntry e, int rc, bool sliced)
@@ -488,12 +517,30 @@ namespace Ts3Fixes
             return n;
         }
 
+        // The page-out took the dead Sims off graves that stay live; RcFinish gives them back, but EA can write before it: a travel or town-move
+        // save with the lot still out (fully or half), or any save with the lot in and its check still waiting. An urn without its Sim is
+        // written as an empty grave. A lot that is out in a refused save keeps its hold: nothing is written.
+        static void SgGraves(bool written)
+        {
+            foreach (ulong id in CiUrnLots())
+            {
+                bool isIn = CbIndex(id) < 0;
+                if (!isIn && !written) continue;
+                try { CiUrnsBack(id, isIn); }
+                catch (Exception x) { SgThrew(id, "graves", x); }
+                bool left = CiUrnsHeld(id);
+                string l = "save-guard: " + (left ? "ERROR graves" : "graves given back before the write") + " lot=0x" + id.ToString("X16") + " out=" + (isIn ? 0 : 1) + (left ? ": a dead Sim has no live urn and is in no save" : "");
+                ShortcutLog(l); DiagLine(l);
+            }
+        }
+
         // right before EA's write: every lot found short, in this save or an earlier one, unless it is whole again by now. No page-in attempt
         // here: a short lot is in, its page is used up (a lot that is out gets its attempts in SgRetry). An unreadable lot counts as short.
         static bool SgRefuse(bool travel, string kind)
         {
             if (sSgOff) return false;
             bool ignored = CloudedSaveGuardCore.Written(travel, kind);
+            SgGraves(ignored);
             foreach (CbCheck k in sCbChecks) if (!sSgShort.Exists(e => e.K == k)) SgJudge(k, null, null, 0);   // paged in, check still waiting
             bool refuse = false;
             for (int i = sSgShort.Count - 1; i >= 0; i--)
@@ -522,7 +569,13 @@ namespace Ts3Fixes
         {
             if (op == "saveguard-off") sSgOff = true;
             else if (op == "saveguard-fail") sSgFailIn = true;
-            else if (op == "saveguard-on") sSgOff = sSgFailIn = false;
+            else if (op == "saveguard-on") { sSgOff = sSgFailIn = false; sSgHalf = 0; }
+            else if (op.StartsWith("saveguard-half:") && ulong.TryParse(op.Substring(15).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out sSgHalf) && sSgHalf != 0)
+            {
+                string h = "save-guard: half load armed lot=0x" + sSgHalf.ToString("X16");
+                DiagLine(h);
+                return h;
+            }
             else return "save-guard: unknown op " + op;
             string r = "save-guard: off=" + (sSgOff ? 1 : 0) + " fail=" + (sSgFailIn ? 1 : 0);
             DiagLine(r);

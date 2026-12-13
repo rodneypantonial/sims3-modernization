@@ -154,7 +154,9 @@ namespace Ts3Fixes
             if (p.Sims == null)
             {
                 p.Sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
-                p.Refs = CldSimRefs(p.Sims, out p.RefsKnown); p.ScriptRefs = CldScriptRefs(out p.ScriptKnown);
+                RkScanBegin();   // docs/1003: as CbScan
+                try { p.Refs = CldSimRefs(p.Sims, out p.RefsKnown); } finally { sRkScan = null; }
+                p.ScriptRefs = CldScriptRefs(out p.ScriptKnown);
                 return;
             }
             if (p.Next >= p.Order.Count) { RtEnd("pre-check: every ready lot refused"); return; }
@@ -222,7 +224,11 @@ namespace Ts3Fixes
                     if (v == RecloudTriggerCore.kWait && live > 0) sRtLiveWait++;
                     if (v == RecloudTriggerCore.kWait && cap > 0) sRtCapped++;
                     if (v == RecloudTriggerCore.kWait && cool > now) c[kRt + 4]++;
-                    if (v == RecloudTriggerCore.kReady && lot.GetSimsCount() != 0) v = RecloudTriggerCore.kWait;   // an occupied lot costs no household walk
+                    if (v == RecloudTriggerCore.kReady && lot.GetSimsCount() != 0)   // an occupied lot costs no household walk
+                    {
+                        gated = true;   // reads the Sims inside rabbit holes
+                        if (RtOccupied(lot)) v = RecloudTriggerCore.kWait;
+                    }
                     if (v == RecloudTriggerCore.kReady && home)
                     {
                         gated = true;   // the gate walks the lot's objects: the clock is read before the next lot
@@ -281,7 +287,9 @@ namespace Ts3Fixes
                 if (RkExemptSimOn(lot)) return "home: a household-scope Sim lives there (unknown counts)";
             }
             CloudedCore.LotFacts f = new CloudedCore.LotFacts();
-            CldFacts(f, lot, hh, LotManager.ActiveLot, CameraController.GetTarget(), p.Sims, p.Refs, p.RefsKnown, GameUtils.IsFutureWorld());
+            RkScanBegin();   // docs/1003: as CbScan
+            try { CldFacts(f, lot, hh, LotManager.ActiveLot, CameraController.GetTarget(), p.Sims, p.Refs, p.RefsKnown, GameUtils.IsFutureWorld()); }
+            finally { sRkScan = null; }
             if (f.WorldLot != CloudedCore.kNo) return "world lot";
             CldScriptFact(f, lot, p.ScriptRefs, p.ScriptKnown);
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
@@ -314,13 +322,16 @@ namespace Ts3Fixes
 
         // docs/416 sec. 1: the trigger never de-sims, cancels or fades anyone: a lot with a Sim on it or heading there (queued target, exit
         // slot, posture container, planned route) is given up for this round. Read in the pre-check, before the facts act and at the commit.
+        // docs/1003: an NPC hidden inside a rabbit hole that stays live is none of them (household, selected, unknown scope: RkHidden is false).
         static string RtNpcHold(Lot lot)
         {
             try
             {
+                RkScanBegin();   // read again at each call: an NPC that walked out since counts
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
                     if (s == null || s.HasBeenDestroyed) continue;
+                    if (CloudedRhCloudCore.StaysInside(RkHiddenOn(s, lot), RtOurs(lot.LotId) && RkOn(lot.LotId), RkStays(lot.LotId, s))) continue;
                     string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
                     if (r == null && RtRouteTo(s, lot)) r = "route";
                     if (r == null && RtCrossOn() && RtCrosses(s, lot)) return "a planned route crosses the lot: " + RcSimName(s) + " (retry)";   // docs/416 sec. 8
@@ -329,6 +340,13 @@ namespace Ts3Fixes
                 return null;
             }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
+            finally { sRkScan = null; }
+        }
+        // EA counts a Sim on the lot: is it one that counts? (docs/1003: workers hidden inside a rabbit hole do not)
+        static bool RtOccupied(Lot lot)
+        {
+            RkScanBegin();
+            try { return sRkScan == null || RkSimsOn(lot, Sims3.Gameplay.Queries.GetObjects<Sim>()); } finally { sRkScan = null; }   // null: switch off or unreadable
         }
 
         // docs/416 sec. 8: lots taken and refused per reason, one line per 10 minutes at most, none when nothing was asked
@@ -464,6 +482,22 @@ namespace Ts3Fixes
                 if (sRtPending == 0) sRtNow = true;
                 else if (sRtProbeLot != sRtPending) { sRtProbeLot = sRtPending; CameraController.FocusOnLot(sRtPending, 20f, 45f, 0f); }
                 return RtHarness("status");
+            }
+            // docs/1003: the lots this trigger took out that still hold hidden NPC workers; player = household, selected or unknown-scope Sims in any of them (must be 0)
+            if (op == "rh")
+            {
+                int lots = 0, inside = 0, player = 0;
+                foreach (KeyValuePair<ulong, RtLot> e in sRtLots)
+                {
+                    Lot lot = e.Value.Out && RcIsOut(e.Key) ? LotManager.GetLot(e.Key) : null;
+                    if (lot == null) continue;
+                    int n = 0;
+                    foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                        if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot) { if (UdPlayer(s)) player++; else n++; }
+                    if (n > 0) lots++;
+                    inside += n;
+                }
+                return "recloud-auto: rh lots=" + lots + " inside=" + inside + " player=" + player;
             }
             if (op == "cam-home") { Sim a = Sim.ActiveActor; if (a == null) return "recloud-auto: cam-home no selected Sim"; Camera.FocusOnSim(a); return "recloud-auto: cam-home"; }
             if (op == "status")

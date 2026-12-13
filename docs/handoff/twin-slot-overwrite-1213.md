@@ -1,7 +1,7 @@
 # Handoff: twin takes the slot of a live object (bugfix/twin-slot-overwrite-1213, 2026-12-13, second agent stopped at its context cap)
 
 State: code, detection, queue rules, tests and docs are written. NOT gated, NOT folded, no comment on PR #3. Nothing was run in the game. Base: dev `merge/integration-1212e` at 7d3a8240c, which had not moved at the last fetch (13:05 PHT).
-What it does and the static review: docs/370 §220.5c, §220.5d; claims: docs/51 §848 (number reserved with `tools/registry.ts`).
+What it does and the static review: docs/370 §220.5c, §220.5d; claims: docs/51 §853 (number reserved with `tools/registry.ts`).
 
 ## Done
 - Review of `ClTwinLinkDrop`: no fault found, native code unchanged since 5391f90a6.

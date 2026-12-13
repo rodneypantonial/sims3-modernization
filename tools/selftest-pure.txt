@@ -180,6 +180,7 @@ tools/selftest/reactoverlay/run.ts
 tools/selftest/readwalk/run.ts
 tools/selftest/replandefer/run.ts
 tools/selftest/rhexitshare/run.ts
+tools/selftest/desimrefs/run.ts SLOW
 tools/selftest/rhhousehold/run.ts SLOW
 tools/selftest/rhlive/run.ts SLOW
 tools/selftest/rhquery/run.ts SLOW
@@ -596,6 +597,8 @@ tools/selftest/cloudedmasterpush/run.ts PURE
 tools/selftest/cloudedmodplaced/run.ts PURE
 tools/selftest/cloudednativeguard/run.ts PURE
 tools/selftest/cloudedpreload/run.ts PURE
+tools/selftest/cloudeddeeds/run.ts PURE
+tools/selftest/cloudedini/run.ts PURE
 tools/selftest/cloudeds2/run.ts PURE
 tools/selftest/cloudedsaveloadgroups/run.ts PURE
 tools/selftest/cloudedsliced/run.ts PURE
@@ -636,6 +639,7 @@ tools/selftest/modguard/run.ts PURE
 tools/selftest/nraascompat/run.ts PURE
 tools/selftest/rhcloud/run.ts SLOW
 tools/selftest/savebarrier/run.ts SLOW
+tools/selftest/savekept/run.ts SLOW
 tools/selftest/tpgate/run.ts PURE
 tools/selftest/worldview/run.ts PURE
 tools/setup/tuning-defaults.ts PURE
@@ -647,6 +651,12 @@ tools/harness/audit/split.ts
 tools/harness/audit/input-exists.ts SLOW
 tools/selftest/farsimsearch/run.ts PURE
 tools/selftest/recloudtrigger/run.ts PURE
+tools/selftest/farsimbuffs/run.ts PURE
+tools/selftest/faron/run.ts PURE
+tools/selftest/farrepro/run.ts PURE
+tools/harness/festival-read.ts PURE
+tools/harness/live-tour.ts TIMING
+tools/selftest/burnttilefloor/run.ts PURE
 tools/selftest/farsimbuffs/run.ts SLOW
 tools/harness/gen/recloud-auto-visits-1212.mjs PURE
 tools/harness/festival-read.ts PURE

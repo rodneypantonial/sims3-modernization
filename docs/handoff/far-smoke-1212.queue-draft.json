@@ -1,8 +1,8 @@
 {
-  "note": "DRAFT, NOT ARMED, pins = set integration-1212d (the newer steps S1-S7 are on bugfix/far-testfix-1212). Far smoke: docs/handoff/far-smoke-1212.md",
+  "note": "DRAFT, NOT ARMED, asi / ini / ts3fixes pins are placeholders for 1212d; the agent pin is built from bugfix/far-testfix-1212 (an older agent sends no bodies count and npc_ledger check then fails as hollow), not dry-run. Far smoke: docs/handoff/far-smoke-1212.md",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
+  "agentPackage": "game-copy/ts3agent.package.far-testfix-1212-ea169",
   "independentJobs": true,
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
@@ -751,13 +751,14 @@
         "ts3fixes: desim: reinstate count made=1 failed=0"
       ]
     },
-    "clouded-desim: far state on=True .* farfirst=True wake-cld=True/\\d+ at-home=True/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": {
+    "clouded-desim: far state on=True .* farfirst=True wake-cld=True/\\d+ at-home=False/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": {
       "match": [
-        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/2 at-home=True/1 npc-homes=True listed=3 load-held=0"
+        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/2 at-home=False/0 npc-homes=True listed=3 load-held=0"
       ],
       "noMatch": [
-        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 inflight=0 ordered=1 order-bad=0 farfirst=False wake-cld=True/2 at-home=True/1 npc-homes=True listed=3 load-held=0",
-        "ts3fixes: clouded-desim: far state on=False gate=far driver save-keep=True farfirst=True wake-cld=True/0 at-home=True/0 npc-homes=True listed=0 load-held=0"
+        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 inflight=0 ordered=1 order-bad=0 farfirst=False wake-cld=True/2 at-home=False/1 npc-homes=True listed=3 load-held=0",
+        "ts3fixes: clouded-desim: far state on=False gate=far driver save-keep=True farfirst=True wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0",
+        "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/2 at-home=True/1 npc-homes=True listed=3 load-held=0"
       ]
     },
     "^ts3native 0[.]36[.]354-int1212d ": {
@@ -768,14 +769,18 @@
         "ts3native 0.36.341-cc1208y (built Dec 11 2026)"
       ]
     },
-    "^ts3fixes: farsimt4: golive sim=.+ kind=0 onscreen=False cam=([5-9][0-9]{2}|[0-9]{4,})m household=([5-9][0-9]{2}|[0-9]{4,})m rfar=450m$": {
+    "^ts3fixes: farsimt4: golive sim=.+ kind=0 onscreen=False cam=(2[5-9][0-9]|[3-9][0-9]{2}|[0-9]{4,})m household=(2[5-9][0-9]|[3-9][0-9]{2}|[0-9]{4,})m rfar=450m$": {
       "match": [
-        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=812m household=640m rfar=450m"
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=312m household=305m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=250m household=250m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=1204m household=99999m rfar=450m"
       ],
       "noMatch": [
-        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=True cam=812m household=640m rfar=450m",
-        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=120m household=640m rfar=450m",
-        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=812m household=90m rfar=450m"
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=249m household=305m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=312m household=249m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=True cam=312m household=305m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=3 onscreen=False cam=312m household=305m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=312m household=305m rfar=300m"
       ]
     },
     "far census .* twice=[1-9]": {
@@ -784,6 +789,71 @@
       ],
       "noMatch": [
         "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85"
+      ]
+    },
+    "^ts3fixes: farsimt4: golive sim=.+ kind=0 onscreen=False cam=(4[5-9][0-9]|[5-9][0-9]{2}|[0-9]{4,})m household=(4[5-9][0-9]|[5-9][0-9]{2}|[0-9]{4,})m rfar=450m$": {
+      "match": [
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=455m household=498m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=450m household=450m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=1204m household=99999m rfar=450m"
+      ],
+      "noMatch": [
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=449m household=498m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=455m household=449m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=False cam=312m household=305m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=0 onscreen=True cam=455m household=498m rfar=450m",
+        "ts3fixes: farsimt4: golive sim=Ann Bee kind=3 onscreen=False cam=455m household=498m rfar=450m"
+      ]
+    },
+    "^ts3fixes: farsim: stood down ": {
+      "match": [
+        "ts3fixes: farsim: stood down reason=audit tick=108388 householdInFar=0 hhCaught=1 drift=0 ownerConflict=0 sims=1 more=0",
+        "ts3fixes: farsim: stood down sim: counted=hhCaught id=7215113988226514 state=FarHome scope=unknownScope via=forced eaPush tick=108388 name=Agnes Crumplebottom fact=noAutonomy inPass=1 destroyed=0 desc=1 body=0 autonomy=0 household=1 active=0 parked=0 held=1",
+        "ts3fixes: farsim: stood down reason=clamp tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0",
+        "ts3fixes: farsim: stood down reason=nraas tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0"
+      ],
+      "noMatch": [
+        "ts3fixes: farsim: hour far=0 held=0 goFar=3 demotes=1 takes=0 stood=1",
+        "ts3fixes: farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 hhBlockedAtGoFar 0 scopePromoted 0",
+        "ts3fixes: clouded-desim: far gate open"
+      ]
+    },
+    "far gate closed \\(first missing stood down\\)": {
+      "match": [
+        "ts3fixes: clouded-desim: far gate closed (first missing stood down)",
+        "clouded-desim: far gate closed (first missing stood down)"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: far gate open",
+        "ts3fixes: clouded-desim: far gate closed (first missing farsimoneinst)",
+        "ts3fixes: clouded-desim: far gate closed (first missing far driver)"
+      ]
+    },
+    "^ts3fixes: farsim: hour .* stood=1$": {
+      "match": [
+        "ts3fixes: farsim: hour far=0 held=0 goFar=3 demotes=1 takes=0 stood=1"
+      ],
+      "noMatch": [
+        "ts3fixes: farsim: hour far=3 held=1 goFar=3 demotes=1 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=1 held=0 goFar=1 demotes=0 takes=0 stood=10",
+        "ts3fixes: farsim: stood down reason=audit tick=1 householdInFar=0 hhCaught=1 drift=0 ownerConflict=0 sims=1 more=0"
+      ]
+    },
+    "^ts3fixes: farsim: hour .*\\b(far|held|goFar|demotes|takes)=[1-9]": {
+      "match": [
+        "ts3fixes: farsim: hour far=3 held=0 goFar=3 demotes=0 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=2 goFar=0 demotes=2 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=0 goFar=1 demotes=0 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=0 goFar=0 demotes=1 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=0 goFar=0 demotes=0 takes=1 stood=0",
+        "ts3fixes: farsim: hour far=12 held=10 goFar=40 demotes=11 takes=2 stood=0"
+      ],
+      "noMatch": [
+        "ts3fixes: farsim: hour far=0 held=0 goFar=0 demotes=0 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=0 goFar=0 demotes=0 takes=0 stood=1",
+        "ts3fixes: farsim: shadow on (docs/345), model v2",
+        "farsim: hour far=3 held=0 goFar=3 demotes=0 takes=0 stood=0",
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2"
       ]
     }
   },
@@ -817,7 +887,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
+      "agentPackage": "game-copy/ts3agent.package.far-testfix-1212-ea169",
       "logRequire": {
         "^ts3native 0[.]36[.]354-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
@@ -874,8 +944,9 @@
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "clouded-desim: far gate open$": 1,
         "^ts3fixes: settings on: (.*, )?kUnloadDesimFarSave(, |$)": 1,
-        "clouded-desim: far state on=True .* farfirst=True wake-cld=True/\\d+ at-home=True/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": 1,
-        "^ts3fixes: farsimt4: golive sim=.+ kind=0 onscreen=False cam=([5-9][0-9]{2}|[0-9]{4,})m household=([5-9][0-9]{2}|[0-9]{4,})m rfar=450m$": 1
+        "clouded-desim: far state on=True .* farfirst=True wake-cld=True/\\d+ at-home=False/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": 1,
+        "^ts3fixes: farsimt4: golive sim=.+ kind=0 onscreen=False cam=(2[5-9][0-9]|[3-9][0-9]{2}|[0-9]{4,})m household=(2[5-9][0-9]|[3-9][0-9]{2}|[0-9]{4,})m rfar=450m$": 1,
+        "^ts3fixes: farsim: hour .*\\b(far|held|goFar|demotes|takes)=[1-9]": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -909,7 +980,10 @@
         "farsimt4: .*must be 0": 0,
         "desim: reinstate count made=[0-9]+ failed=[1-9]": 0,
         "desim: reinstate (retry )?threw": 0,
-        "far census .* twice=[1-9]": 0
+        "far census .* twice=[1-9]": 0,
+        "^ts3fixes: farsim: stood down ": 0,
+        "far gate closed \\(first missing stood down\\)": 0,
+        "^ts3fixes: farsim: hour .* stood=1$": 0
       }
     },
     {
@@ -935,18 +1009,22 @@
       "run": {
         "repro": "far-smoke-only-bp"
       },
-      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
+      "agentPackage": "game-copy/ts3agent.package.far-testfix-1212-ea169",
       "logRequire": {
         "^ts3native 0[.]36[.]354-int1212d ": 1,
         "far surface v2 on": 1,
-        "^ts3fixes: farsimt4: golive sim=.+ kind=0 onscreen=False cam=([5-9][0-9]{2}|[0-9]{4,})m household=([5-9][0-9]{2}|[0-9]{4,})m rfar=450m$": 1
+        "^ts3fixes: farsimt4: golive sim=.+ kind=0 onscreen=False cam=(4[5-9][0-9]|[5-9][0-9]{2}|[0-9]{4,})m household=(4[5-9][0-9]|[5-9][0-9]{2}|[0-9]{4,})m rfar=450m$": 1,
+        "^ts3fixes: farsim: hour .*\\b(far|held|goFar|demotes|takes)=[1-9]": 1
       },
       "logForbid": {
         "far surface: error": 0,
         "farsimt4: .*must be 0": 0,
         "desim: reinstate count made=[0-9]+ failed=[1-9]": 0,
         "desim: reinstate (retry )?threw": 0,
-        "far census .* twice=[1-9]": 0
+        "far census .* twice=[1-9]": 0,
+        "^ts3fixes: farsim: stood down ": 0,
+        "far gate closed \\(first missing stood down\\)": 0,
+        "^ts3fixes: farsim: hour .* stood=1$": 0
       }
     }
   ],

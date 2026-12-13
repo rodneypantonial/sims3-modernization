@@ -325,6 +325,78 @@ static class FarSimTest
             inp.LateExclId = 60; inp.LateExcl = FM.XUnknownScope;
             v2.Audit(noon + c.Ticks(4));
             Check(v2.N[FM.CHouseholdInFar] == 1 && v2.StoodDown && v2.Find(60).State == FM.PendingLive, "V2: unknown scope in a far state is counted and stands the machine down");
+            // the stand-down names its cause (docs/handoff/far-standdown-1213.md): every counted Sim is kept with counter, state, scope
+            // answer and the call that counted it, and the sink runs before the promote
+            Check(m.Hits.Count == 1 && m.Hits[0].Counter == FM.CHhCaughtInFar && m.Hits[0].Id == 50 && FM.ScopeExcl(m.Hits[0].Excl) && m.Hits[0].Excl == FM.XHousehold
+                && m.Hits[0].State >= FM.FarHome && m.Hits[0].State <= FM.VisitProposed && m.Hits[0].Via == "drain" && m.DownReason == "audit", "EP3 hit: counter, id, far state, scope answer, via drain");
+            Check(v2.Hits.Count == 1 && v2.Hits[0].Counter == FM.CHouseholdInFar && v2.Hits[0].Id == 60 && v2.Hits[0].Excl == FM.XUnknownScope && v2.Hits[0].State >= FM.FarHome
+                && v2.Hits[0].Via == "audit" && v2.DownReason == "audit", "V2 hit: counter, id, far state, unknown scope, via audit");
+            {
+                // the park's abandon path: a forced event settles a due entry first; the hit names the forced reason
+                FM.Machine f = new FM.Machine(c, inp);
+                inp.LateExclId = 0;
+                Far(f, 70, noon); Far(f, 71, noon);
+                int sinkFar = -1, sinkHits = -1; string sinkWhy = null, note = null;
+                f.OnHit = delegate(FM.Hit h) { h.Note = "n" + h.Id; };
+                f.OnStandDown = delegate(string why, long now) { sinkWhy = why; sinkHits = f.Hits.Count; sinkFar = f.Find(71).State; note = f.Hits[0].Note; };
+                inp.LateExclId = 70; inp.LateExcl = FM.XUnknownScope;
+                f.Forced(70, 3L * kTpd / 2, FM.WEaPush);
+                Check(f.N[FM.CHhCaughtInFar] == 1 && f.Hits.Count == 1 && f.Hits[0].Id == 70 && f.Hits[0].Via == "forced eaPush" && f.Hits[0].Tick <= 3L * kTpd / 2, "forced settle: hit names the forced reason");
+                Check(!f.StoodDown && sinkWhy == null, "no stand-down before the audit");
+                f.GoLiveDone(70, 3L * kTpd / 2, false);   // as the park's abandon path (FpDone)
+                f.Audit(3L * kTpd / 2);
+                Check(f.StoodDown && sinkWhy == "audit" && sinkHits == 1 && note == "n70", "stand-down sink: reason, hits and the note of the count");
+                Check(sinkFar >= FM.FarHome && sinkFar <= FM.VisitProposed && f.Find(71).State == FM.PendingLive, "the sink runs before the promote");
+                f.Audit(3L * kTpd / 2 + 1);
+                Check(sinkHits == 1 && f.N[FM.CStoodDown] == 1, "one stand-down a world");
+                // the T4 demote (FarSimT4.cs Ft4Demote) drops the record with the Sim: a later forced event, drain or audit finds
+                // nothing to ask, so a destroyed Sim cannot be read as unknown scope
+                {
+                    FM.Machine d = new FM.Machine(c, inp);
+                    inp.LateExclId = 0;
+                    Far(d, 80, noon); Far(d, 81, noon);
+                    inp.LateExclId = 80; inp.LateExcl = FM.XUnknownScope;   // what the half-disposed Sim would answer
+                    d.Gone(80);
+                    d.Forced(80, 3L * kTpd / 2, FM.WEaPush);
+                    d.Drain(3L * kTpd / 2, 0);
+                    d.Audit(3L * kTpd / 2);
+                    Check(d.Find(80) == null && !d.StoodDown && d.Hits.Count == 0 && d.N[FM.CHhCaughtInFar] == 0 && d.N[FM.CHouseholdInFar] == 0 && d.N[FM.CGone] == 1,
+                        "demoted Sim: record gone, nothing counted, no stand-down");
+                    Check(d.Find(81) != null && d.Find(81).State >= FM.FarHome && d.Find(81).State <= FM.VisitProposed, "the other far Sim stays far");
+                    // household protection is not weaker: a Sim whose record still exists and that IS household, selected or of
+                    // unknown scope stands the machine down, through the drain, a forced event and the audit
+                    foreach (int x in new int[] { FM.XHousehold, FM.XSelected, FM.XUnknownScope })
+                    {
+                        for (int route = 0; route < 3; route++)
+                        {
+                            FM.Machine g2 = new FM.Machine(c, inp);
+                            inp.LateExclId = 0;
+                            Far(g2, 90, noon); Far(g2, 91, noon);
+                            inp.LateExclId = 90; inp.LateExcl = x;
+                            long t = 3L * kTpd / 2;
+                            if (route == 0) g2.Drain(t, 0); else if (route == 1) g2.Forced(90, t, FM.WEaPush);
+                            if (route != 2 && g2.Find(90).State == FM.PendingLive) g2.GoLiveDone(90, t, true);
+                            g2.Audit(t);
+                            string what = FM.kExclName[x] + " route " + route;
+                            Check(g2.StoodDown && g2.Hits.Count == 1 && g2.Hits[0].Id == 90 && g2.Hits[0].Excl == x
+                                && g2.Hits[0].Counter == (route == 2 ? FM.CHouseholdInFar : FM.CHhCaughtInFar), "still stands down: " + what);
+                            Check(g2.Find(90).State != FM.Live && (g2.Find(90).State < FM.FarHome || g2.Find(90).State > FM.VisitProposed) && g2.Find(91).State == FM.PendingLive, "scope Sim out of far, the rest promoted: " + what);
+                        }
+                    }
+                    inp.LateExclId = 0;
+                }
+                // a direct stand-down (clamp, replay) carries its own reason and no Sim
+                FM.Machine g = new FM.Machine(c, inp);
+                string gWhy = null;
+                g.OnStandDown = delegate(string why, long now) { gWhy = why; };
+                g.StandDown(noon, "clamp");
+                Check(g.StoodDown && gWhy == "clamp" && g.DownReason == "clamp" && g.Hits.Count == 0, "direct stand-down: reason, no Sim");
+                // the list is capped, the cut is counted
+                FM.Machine cap = new FM.Machine(c, inp);
+                for (int i = 0; i < FM.Machine.kHitCap + 3; i++) cap.AddHit(FM.CDriftHousehold, (ulong)(900 + i), FM.XHousehold, noon, "drift");
+                Check(cap.Hits.Count == FM.Machine.kHitCap && cap.HitsCut == 3 && cap.Hits[0].State == -1, "hit cap: the first kHitCap kept, the rest counted; no record = state -1");
+                inp.LateExclId = 0;
+            }
             // reset clears the stand-down and every table; drops reach the sink
             m.Reset();
             Check(m.Count == 0 && m.N[FM.CRecords] == 0 && m.N[FM.CDueSize] == 0 && m.N[FM.CPlanCache] == 0 && !m.StoodDown && drops > 0, "reset: tables empty");

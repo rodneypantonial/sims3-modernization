@@ -14,7 +14,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { TYPE_S3SA, fnv64, s3saEncode, writePackage } from '../dbpf.ts';
 import { publicize } from './publicize.ts';
-import { readSources, tuningDefaultProblems } from './tuning-defaults.ts';
+import { applyOn, readSources, tuningDefaultProblems } from './tuning-defaults.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const CSC = process.env.TS3_CSC ?? 'C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe'; // TS3_CSC: another C# compiler, e.g. Roslyn on Linux
@@ -367,6 +367,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarRebuildUnseen value="False" />
     <kCloudedDesimWake value="False" />
     <kCloudedDesimTied value="False" />
+    <kDesimRefs value="False" />
+    <kDesimSitKeep value="False" />
     <kCloudedHomesKeepOccupied value="False" />
     <kUnloadDesimFar value="True" />
     <kDirectSimItems value="False" />
@@ -596,6 +598,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarSimBuffs value="False" />
     <kFarSimOccult value="False" />
     <kFarFirst value="False" />
+    <kFarSimRing value="False" />
+    <kFarSimNraas value="True" />
     <kFarHoldShadow value="False" />
     <kFarObj value="False" />
     <kFarObjLight value="False" />
@@ -1428,6 +1432,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCompatOverwatchShim value="False" />
     <kFarSimFloor value="False" />
     <kFarSimVisitT4 value="False" />
+    <kFarSimAway value="False" />
     <kNpcPartyHostWake value="False" />
     <kClubKeep value="False" />
     <kEventCrowd value="False" />
@@ -1496,18 +1501,7 @@ const onArg = process.argv.indexOf('--on');
 if (onArg > 0) {
   const names = (process.argv[onArg + 1] ?? '').split(',').filter(Boolean);
   let xml = tagXml(TUNING_XML);
-  for (const n of names) {
-    const [key, value] = n.split('=');
-    if (value !== undefined) { // any tuning, e.g. kAutUnseenPacePct=50 or kAutLive=False
-      const line = new RegExp(`<${key} value="[^"]*" />`);
-      if (!line.test(xml)) { console.error(`--on: ${key} is not in TUNING_XML`); process.exit(1); }
-      xml = xml.replace(line, `<${key} value="${value}" />`);
-      continue;
-    }
-    const off = `<${n} value="False" />`;
-    if (!xml.includes(off)) { console.error(`--on: ${n} is not a False tuning in TUNING_XML`); process.exit(1); }
-    xml = xml.replace(off, `<${n} value="True" />`);
-  }
+  try { xml = applyOn(xml, names); } catch (e: any) { console.error(e.message); process.exit(1); }
   const variant = writePackage([
     { type: TYPE_S3SA, group: 0, instance: fnv64(ASSEMBLY), data: s3saEncode(readFileSync(dll)) },
     { type: TYPE_XML, group: 0, instance: fnv64(`${ASSEMBLY}.Instantiator`), data: Buffer.from(xml, 'utf8') },
