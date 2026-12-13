@@ -242238,7 +242238,8 @@
         "waitS": 20,
         "note": "the selected Sim ends what he does"
       },
-      { "cmd": "go_here", "args": { "target": "home" }, "waitS": 45, "note": "the selected Sim was asleep in bed at the first run and no path was found from there: walk to open ground on the home lot first" },
+      { "cmd": "place_sim", "args": { "sim": "active", "x": 580, "z": 1533 }, "waitS": 5, "note": "the same street point before the route of each arm: in the run of 2026-12-13 10:22 the selected Sim had a route of her own 2 s before the on arm and its 3 hashes differed from each other" },
+      { "cmd": "sim_where", "args": { "sim": "active" }, "note": "position read back: both arms must start at the same point" },
       {
         "cmd": "sim_route_to",
         "args": {
@@ -242406,6 +242407,8 @@
         "waitS": 10,
         "note": "on wave 1"
       },
+      { "cmd": "place_sim", "args": { "sim": "active", "x": 580, "z": 1533 }, "waitS": 5, "note": "the same street point before the route of each arm: in the run of 2026-12-13 10:22 the selected Sim had a route of her own 2 s before the on arm and its 3 hashes differed from each other" },
+      { "cmd": "sim_where", "args": { "sim": "active" }, "note": "position read back: both arms must start at the same point" },
       { "cmd": "sim_route_to", "args": { "sim": "active", "x": 312.4, "z": 1496.7 }, "mustMatch": "\"plan\":\"Succeeded", "note": "the same household route again: the game had disposed the one of the off arm (run of 2026-12-13); same start, same goal" },
       {
         "cmd": "crowd_go",
@@ -242422,6 +242425,7 @@
         },
         "waitS": 10
       },
+      { "cmd": "sim_where", "args": { "sim": "active" }, "note": "position read back: both arms must start at the same point" },
       {
         "cmd": "crowd_go",
         "args": {
