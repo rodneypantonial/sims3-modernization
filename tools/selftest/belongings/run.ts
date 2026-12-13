@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
-const src: Record<string, string> = { book: rd('StashBook.cs'), ud: rd('UnloadDesim.cs'), ds: rd('DesimSave.cs'), dv: rd('Batch588bLogic.cs'), t4: rd('FarSimT4.cs') };
+const src: Record<string, string> = { book: rd('StashBook.cs'), ud: rd('UnloadDesim.cs'), ds: rd('DesimSave.cs'), dv: rd('Batch588bLogic.cs'), t4: rd('FarSimT4.cs'), fq: rd('FarSimSearch.cs') };
 
 function run(book: string, tag: string): boolean {
   const f = join(out, `belongings${tag}.cs`), exe = join(out, `belongings-test${tag}.exe`), stdio = tag ? 'ignore' : 'inherit';
@@ -29,6 +29,8 @@ function shape(s: Record<string, string>): string[] {
     ['F3: asked before EA disposes a household', /try \{ UdHouseGone\(\(Household\)\(object\)this\); \} catch[^]*DisposeOrig\(\);/.test(s.dv)],
     ['F3: waiting items settle each frame and before a save', /sUdStash\.Loose > 0\) try \{ sUdStash\.Settle\(sUdStashOps, true\)/.test(s.ud) && s.ds.indexOf('sUdStash.Settle(sUdStashOps, true)') > 0 && s.ds.indexOf('sUdStash.Settle(sUdStashOps, true)') < s.ds.indexOf('HeldSaveScan();')],
     ['F1: the far demote keeps items and bed before EA destroys the Sim', /\n\s*UdKeepState\(s\);[^\n]*\n\s*s\.Destroy\(\); sFsSims\.Remove\(id\);/.test(s.t4)],
+    ['F4: an accepted opportunity keeps the Sim, whatever the switch', /static bool FqOppTie\(Household act, Sim s\)\s*\{\s*if \(act == null\) return true;[^\n]*\n\s*foreach/.test(s.fq) && s.ud.includes('|| FqOppTie(Household.ActiveHousehold, s) ||')],
+    ['F4: a suspended one too', s.fq.includes('o.TargetSimDescription == s.SimDescription ||')],
     ['F7: a Sim that no longer exists is EA\'s own flag', s.ud.includes('((SimDescription)who).IsValidDescription')],
   ];
   return c.filter(x => !x[1]).map(x => x[0]);
@@ -56,6 +58,9 @@ const mutants: [string, string, string, string][] = [
   ['F3: spare never used', 'book', '(late ? ops.Spare() : null)', 'null'],
   ['F3: spare too early', 'book', '(late ? ops.Spare() : null)', 'ops.Spare()'],
   ['F3: not settled before a save', 'ds', 'sUdStash.Settle(sUdStashOps, true);', ''],
+  ['F4: the stub does not ask', 'ud', 'FqOppTie(Household.ActiveHousehold, s) || ', ''],
+  ['F4: only with the search switch', 'fq', 'if (act == null) return true;', 'if (!ShortcutOn("farsimsearch")) return false;'],
+  ['F4: suspended not seen', 'fq', 'o.TargetSimDescription == s.SimDescription || ', ''],
   ['F7: no purge', 'book', 'if (mRecs.Count >= kPurgeAt) Purge(ops);', ''],
   ['F7: the living purged', 'book', 'if (ops.Valid(r.Who) || ', 'if ('],
 ];

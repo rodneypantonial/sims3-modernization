@@ -46,7 +46,7 @@ namespace Ts3Fixes
             {
                 SimDescription d = s.SimDescription;
                 return s.Parent != null || carriers.ContainsKey(s) || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend
-                    || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId) || UdTied(s) || DhKeeps(s);   // clouddesimtied, desimsitkeep
+                    || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s);   // accepted opportunity, clouddesimtied, desimsitkeep
             }
             catch (Exception) { return true; }
         }

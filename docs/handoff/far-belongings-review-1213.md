@@ -19,3 +19,14 @@ Not checked: FarCareer, FarBuff, the FarHoldSims hooks, the park path in FarSimP
 - F2, F3, F7: real, fixed. `StashBook.cs` notes each item with the inventory it went to and its inventory entry. It goes back out of that inventory past EA's NPC purge. An item somebody took out meanwhile has a new entry and stays with the family (logged `item-stays`). When a household is disposed (hook in Batch588bLogic.cs), the items of a Sim that moved out go to its household of now; with none on the next frame, to the NPC household's inventory, still noted as the Sim's. No more cap: from 512 NPCs on, entries with an invalid description are dropped first. Selftest `tools/selftest/belongings`.
 - Every item comes back now, also with `directsimitems` off; EA's fresh same-type copy is dropped one for one, as before.
 - F1: real, fixed: `Ft4Demote` (FarSimT4.cs) keeps items and bed with `UdKeepState` before `s.Destroy()`.
+- F4: real in the code, fixed: `FqOppTie` no longer asks the `farsimsearch` switch, also names a suspended target (`TargetSimDescription`), and `UdOdd` (the stub) asks it. Such an NPC stays and keeps its lot loaded.
+- Compiled for EA 1.69 and Steam 1.67 (`build/belongings-ea169`, `build/belongings-steam167` in the worktree; sha256 a850b728..., c25c1e45...), not registered in builds.json, not run.
+
+## Open, for the next agent
+
+- F8 (DesimRefs.cs `sDhKeepAt`, DesimSave.cs `sDsEver`): not checked, not fixed.
+- F5: not fixed. `UdKeepState` still moves an item in use by force. Place: skip `FindAll<IGameObject>(true)` misses in the first pass, stash the rest one frame after the reset. DsBeforeSave and DesimSave.cs:103 destroy a fading Sim early, so they need the second pass before the destroy too.
+- F6: not checked (imaginary friend doll).
+- Queue draft (two households, save, switch, switch back, item counts per Sim and family inventory, regexCases, dry run): not written.
+- Not in the review: if a family inventory is missing or refuses an item, the item goes back into the Sim and is destroyed with it (`UdKeepState`). EA only refuses beds, soil, snow angels and Sims, so no case is known.
+- Selftests run: belongings, unloaddesim (shape and cases; `--mutate` not run), directsave, farsimsearch. selftest-all not run.
