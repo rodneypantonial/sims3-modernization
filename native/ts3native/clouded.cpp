@@ -101,7 +101,8 @@ typedef void* ClP;
 // mutant: ["load-now: no bind at all is fine", "rows <= 0 || bound != rows", "bound != rows"]
 // mutant: ["load-now: a part of the binds is fine", "rows <= 0 || bound != rows", "rows <= 0"]
 // mutant: ["load-now: an empty lot is an error", "!objects || ", ""]
-// mutant: ["the list's object count is not told", "if (what == 5) return", "if (what == 99) return"]
+// mutant: ["the list's object count is not told", "if (what == 5) return g_clDefCnt", "if (what == 99) return g_clDefCnt"]
+// mutant: ["the ext word of a row is not told", "if (what == 5) return k < 0", "if (what == 99) return k < 0"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
 static const int CL_VERSION = 1, CL_IC_VERSION = 19, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan

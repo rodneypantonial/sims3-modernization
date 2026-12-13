@@ -395,18 +395,18 @@ static void ClSavePost(DWORD result, const wchar_t* nhd);  // clouded.cpp: born 
 static void ClSavePre();          // clouded.cpp: born lots hold their imposter-dirty byte for the save
 // The file whose mark the defer list gets (docs/370 sec. 233). A travel save only writes the working copy (docs/15 "Where a save goes",
 // step 7) and leaves the old save file: no mark, so its list never matches a load.
-// mutant: ["a travel save marks the old file", "return travel ? NULL : nhd;", "return nhd;"]
-// mutant: ["no save marks its file", "return travel ? NULL : nhd;", "return NULL;"]
-static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return travel ? NULL : nhd; }
+// mutant: ["a travel save marks the old file", "return (travel || !nhd || !nhd[0]) ? NULL : nhd;", "return (!nhd || !nhd[0]) ? NULL : nhd;"]
+// mutant: ["no save marks its file", "return (travel || !nhd || !nhd[0]) ? NULL : nhd;", "return NULL;"]
+static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return (travel || !nhd || !nhd[0]) ? NULL : nhd; }
 // The running save's world file: copied at the info step, the only hook that sees it. Never a file of an earlier save.
 // mutant: ["the path of an earlier save stays at the start", "g_swNhd[0] = 0;  // no path yet", ""]
 // mutant: ["the path stays after the save", "g_swNhd[0] = 0;  // used", ""]
 // mutant: ["the path is not noted", "if (r == 0) SwNoteNhd(info);", ""]
 // mutant: ["the path of a failed info step is used", "if (r == 0) SwNoteNhd(info);", "SwNoteNhd(info);"]
 // mutant: ["any file is marked", " && EndsWithI(nhd, L\".nhd\")) WCpy(g_swNhd, nhd);", ") WCpy(g_swNhd, nhd);"]
-// mutant: ["the noted path is not passed on", "g_swNhd[0] ? g_swNhd : NULL", "NULL"]
-// mutant: ["an empty path counts as a path", "g_swNhd[0] ? g_swNhd : NULL", "g_swNhd"]
-// mutant: ["the path is read from the caller's struct", "SwMarkFile(g_swTravel, g_swNhd[0] ? g_swNhd : NULL)", "SwMarkFile(g_swTravel, (const wchar_t*)((const u8*)desc + kInfoNhdPath))"]
+// mutant: ["the noted path is not passed on", "SwMarkFile(g_swTravel, g_swNhd)", "SwMarkFile(g_swTravel, NULL)"]
+// mutant: ["an empty path counts as a path", "return (travel || !nhd || !nhd[0]) ? NULL : nhd;", "return (travel || !nhd) ? NULL : nhd;"]
+// mutant: ["the path is read from the caller's struct", "SwMarkFile(g_swTravel, g_swNhd)", "SwMarkFile(g_swTravel, (const wchar_t*)((const u8*)desc + kInfoNhdPath))"]
 static wchar_t g_swNhd[MAX_PATH];
 static void SwNoteNhd(const u8* info) {
     const wchar_t* nhd = (const wchar_t*)(info + kInfoNhdPath);
@@ -428,7 +428,7 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     const LONG ch0 = k.cacheHits, cmi0 = k.cacheMisses, chm0 = k.cacheHitMB, cx0 = k.cacheMismatches, chs0 = k.cacheHashMs;
     ClSavePre();
     const DWORD r = g_saveGameOrig(lsm, NULL, desc, travelSave, traveling);
-    ClSavePost(r, SwMarkFile(g_swTravel, g_swNhd[0] ? g_swNhd : NULL));  // the file is complete after step 9 (0xAB1363)
+    ClSavePost(r, SwMarkFile(g_swTravel, g_swNhd));  // the file is complete after step 9 (0xAB1363)
     g_swNhd[0] = 0;  // used
     UdPhase("after the game's save (our flush and log)");
     InterlockedExchange(&g_saveTid, outerTid);
