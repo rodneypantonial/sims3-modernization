@@ -70,7 +70,7 @@ namespace Ts3Fixes
 
         static void CslArm()
         {
-            try { if (CslNative()) CloudedIc.DeferStage(3, sCslHooked && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn") ? 1u : 0u, 0, 0, 0, 0); }
+            try { if (CslNative()) CloudedIc.DeferStage(3, sCslHooked && CslFields() && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn") ? 1u : 0u, 0, 0, 0, 0); }
             catch (Exception) { }
         }
 
@@ -86,6 +86,42 @@ namespace Ts3Fixes
             sCslTablesF = typeof(ScriptCore.PersistReader).GetField("mObjectTables", BindingFlags.Instance | BindingFlags.NonPublic);
             return sCslReaderF != null && sCslTasksF != null && sCslNativeF != null && sCslTablesF != null;
         }
+
+        // ---- docs/370 sec. 233: rows without a reader (this block runs on a model in tools/selftest/cslreader) ----
+        // lots kept as they are, with the number of their saved objects found on them. Session only: CbEnsureHeld keeps them from a re-cloud.
+        static readonly Dictionary<ulong, int> sCslNoReader = new Dictionary<ulong, int>();
+
+        // a deferred row whose saved objects are already on the lot while the load's reader is gone: a page-in would load every object
+        // a second time and bind none. The row ends as loaded, nothing is read. An empty lot still loads (its first copy).
+        static bool CslKeepLoaded(ulong id, string why)
+        {
+            if (sCslReader != null || CloudedIc.Version() < 17 || !CslDeferred(id)) return false;   // DeferRow 4: IC 17
+            uint on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);
+            if (on == 0 || on == uint.MaxValue) return false;
+            sCslNoReader[id] = (int)on;
+            sCbEnsureHeld[id] = CloudedCore.kEnsureUnbound;   // EA's ensure step only once its objects are known ready
+            CloudedIc.Done(Lo(id), Hi(id), 0, 1);
+            DiagLine("cloudedsaveload: ERROR lot kept as loaded, no reader left lot=0x" + id.ToString("X16") + " why=" + why + " saved objects on it " + on + " of " + CloudedIc.DeferRow(Lo(id), Hi(id), 0) + " (no second copy, not unloaded again)");
+            sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); SpiCancel(id);
+            try { SgPagedIn(id); } catch (Exception x) { SgThrew(id, "kept as loaded", x); }
+            return true;
+        }
+
+        // every deferred lot in now, through the live reader. True = some lots refused and the reader is held for them: they load whole at
+        // their page-in, with their scripts, and a save waits for them; EA's body must not run (it disposes the reader).
+        static bool CslLoadNow(int n, string cause)
+        {
+            int fail = CloudedIc.DeferLoadNow();
+            PatchCounters()[6076]++;
+            string l = "cloudedsaveload: load-now lots " + n + " failed " + fail + " (" + cause + ")";
+            ShortcutLog(l); DiagLine(l);
+            int left = CslDeferCount();
+            if (left <= 0) return false;
+            bool held = CslHold();
+            DiagLine("cloudedsaveload: " + (held ? "" : "ERROR ") + "load-now left " + left + " deferred lots " + (held ? "with the reader held: they load at page-in" : "without a reader"));
+            return held;
+        }
+        // ---- end of the rows without a reader ----
 
         static object[][] CslTables(object reader) { return reader == null ? null : (object[][])sCslTablesF.GetValue(reader); }
 
@@ -754,18 +790,13 @@ namespace Ts3Fixes
                             match = CloudedIc.DeferMatch(Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t)) != 0;
                         }
                         if (match && CslHold()) return;   // EA's statics are stashed: its body would find nothing to do
-                        int fail = CloudedIc.DeferLoadNow();
-                        PatchCounters()[6076]++;
-                        string l = "cloudedsaveload: load-now lots " + n + " failed " + fail + (match ? " (hold refused)" : " (list for another game or clock, or switch off)");
-                        ShortcutLog(l); DiagLine(l);
-                        int left = CslDeferCount();   // sec. 233: EA's body below disposes the reader these rows would bind against
-                        if (left > 0) DiagLine("cloudedsaveload: ERROR load-now left " + left + " deferred lots without a reader");
+                        if (CslLoadNow(n, match ? "hold refused" : "list for another game or clock, or switch off")) return;
                     }
                     catch (Exception x)
                     {
                         ShortcutLog("cloudedsaveload: end-load threw " + x.GetType().Name + ": " + x.Message);
                         if (sCslReader != null) return;   // held and stashed: the page-ins bind it
-                        try { CloudedIc.DeferLoadNow(); } catch (Exception) { }   // not held: vanilla load
+                        try { if (CslLoadNow(n, "end-load threw")) return; } catch (Exception) { if (sCslReader != null) return; }   // not held: vanilla load
                     }
                 }
                 EndLoadOrig();

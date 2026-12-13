@@ -535,7 +535,7 @@ namespace Ts3Fixes
             EtcWorldQuit();
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -552,7 +552,7 @@ namespace Ts3Fixes
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
             try { CloudedIc.Quit(); } catch (Exception) { }
-            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear();
+            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCslNoReader.Clear();
         }
 
         // the skip list of this world file (native refuses a save load: no world-file source)
@@ -1666,6 +1666,7 @@ namespace Ts3Fixes
             }
             sCbAfterFlush.Done(id);
             if (CbCount() <= 0 || CbIndex(id) < 0) { SpiCancel(id); return true; }   // already whole: a queued entry is stale
+            if (!spi && CslKeepLoaded(id, why)) return true;   // sec. 233: its saved objects are in and no reader is left: a load would be a second copy
             if (!spi && (SgHold(id) || SgWait(id))) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
@@ -2141,7 +2142,7 @@ namespace Ts3Fixes
         // lots whose EnsureLotObjects is held back, with the state at the last look. Session only, never saved.
         static readonly Dictionary<ulong, int> sCbEnsureHeld = new Dictionary<ulong, int>();
         static int sCbEnsureTick;
-        static bool CbEnsureHeld(ulong id) { return sCbEnsureHeld.ContainsKey(id); }
+        static bool CbEnsureHeld(ulong id) { return sCbEnsureHeld.ContainsKey(id) || sCslNoReader.ContainsKey(id); }
 
         // ns = objects of the lot's own list with no started and no queued script that are no effect and no recorded transient
         static int CbEnsureState(Lot lot, ulong id, out int ns)

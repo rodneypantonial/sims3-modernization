@@ -287,7 +287,7 @@ static void TestClCarry() {
         static char buf[1024];
         ClLot l[2] = {{0x55, 9, 0xC0FFEE, 3, 0}, {0x56, 4, 1, 0, CL_VACANT}};
         l[0].t0 = 0x00000ABC12345678ull;
-        const int k = ClDeferFormat(buf, sizeof buf, 1, 2, l, 2);
+        const int k = ClDeferFormat(buf, sizeof buf, 1, 2, 3, l, 2);
         ClLot b[2];
         assert(k > 0 && ClParseList(buf, k, b, 2) == 2 && b[0].t0 == 0x00000ABC12345678ull && b[1].t0 == 0);
         assert(b[0].count == 9 && b[0].census == 0xC0FFEE && b[0].ext == 0 && b[0].gen == 0 && b[1].flags == CL_VACANT);

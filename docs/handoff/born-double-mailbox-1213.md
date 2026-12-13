@@ -1,6 +1,41 @@
 # Handoff: born-double-mailbox-1213
 
-## State after the second builder (2026-12-13, about 22:45): READ THIS FIRST
+## State after the third builder (2026-12-13, about 22:40): READ THIS FIRST
+Code for steps 1, 2, 3 and the failed-save fix is written. **Not proven yet:** no managed compile (`ts3fixes`), no EA 1.69 build,
+no native mutants, no game run. No review.
+
+| Step | Built | Tested |
+|---|---|---|
+| 1 fingerprint | `ClFileMark` (size + all bytes of the `.nhd`); list head `nhd=<mark>` written by `ClDeferWrite(nhd)` from the save info +0x430 (`SaveGameHook`); `ClReadDefer` drops the list before the first lot (`ClDeferMarkBad`: other save, no mark, unreadable), line `saveload defer list dropped` | cases in `clouded-test.h` ("sec. 233"), result below |
+| 2 load-now | `ClWhy` passes to EA while `g_clInLoad`; one guard per lot (`ClLoadNowOne`); a lot with a row never gets a second (why 8); managed `CslLoadNow`: refused lots keep the reader (`CslHold`), they load whole at page-in and the save barrier waits; arming needs `CslFields()` | native cases as above; managed only by text checks in `bornensure` |
+| 3 no reader | `CslKeepLoaded` in `CbPageIn`: saved objects on the lot (`DeferRow` what 4, by saved id) and no reader = row ends without a load, lot marked in `sCslNoReader`, `CbEnsureHeld` refuses re-cloud, `ERROR lot kept as loaded` line | text checks only; **no model test yet** |
+| 5 failed save | `ClSavePost`: `if (result) g_clStageN = -1` | native case |
+
+Step 2 is NOT what the brief asked word for word: a refused lot is not loaded by EA at once (its load arguments are gone), it stays out
+with the reader held until its page-in. If `CslHold` also fails, the lot stays empty until a page-in without scripts (logged as ERROR).
+`CL_IC_VERSION` is 17 now (the fold branch is at 16: check for a clash at the merge).
+
+Results on this machine:
+- Full native build and selftest of the tree BEFORE these edits (9681b656d, Steam): compiled; the selftest had not ended when this was written.
+- Native selftest.cpp with the edits: compiles clean with /W4 /WX. `--clouded` run: see "Open" 1.
+- `node tools/selftest/bornensure/run.ts`: pass, 21 of 21 mutants killed.
+
+Open, in this order:
+1. `selftest.exe --clouded` with the edits had not ended after 3 minutes (idle priority was off; other heavy jobs ran). Run it again and
+   read the last line: it may be slow, or a new case may hang. Until it passes, treat steps 1, 2 and 5 as untested.
+2. Compile `ts3fixes` for Steam 1.67 and EA 1.69, and the asi for both.
+3. Model self-test `tools/selftest/cslreader/run.ts`: cut the block between "rows without a reader" and "end of the rows without a reader" out of
+   `CloudedSaveLoad.cs`. Cases: refused lot = reader held; hold fails = false + ERROR; saved objects in + no reader = no load, row ended,
+   marked; empty lot = loads; old native (IC < 17) = old path. Mutants for each. Add it to `tools/selftest-all.ts`.
+4. Native mutants (each must fail): `ClDeferMarkBad` returns NULL; `|| g_clInLoad` dropped; the second-row check dropped; the stage reset
+   dropped; the last odd bytes not hashed. `tools/mutate-clouding-native.ts` kills every `selftest.exe` on the machine: not beside other agents.
+5. Existing self-tests: savekept, saveguard, cloudedsaveloadgroups, savebarrier, savecomplete, csldeferredcatchup, keepidentity, rhcloud, cloudedcensus.
+6. [inferred] the working `.nhd` the load opens is byte-equal to the one in `Saves` (EA uses CopyFileW, docs/15 steps 9 and 3). If it is not, every
+   list is dropped and nothing is ever deferred: safe, but SaveLoad is dead. Check: save, reload the same save, want `defer list ... lots=N`
+   without a `dropped` line. `mark-us` in the `defer-list-written` line is the cost at the save.
+7. docs/370 sec. 233, docs/51 (item 6), step 4 (unexplained fresh pair), the class-count op, the game queue, PLAN.md, the review guide.
+
+## State after the second builder (2026-12-13, about 22:45)
 Context cap reached. One native edit made, **NOT compiled, NOT tested, not reviewed**. Steps 1, 3, 4, 7, 8 have no new code.
 
 **Root cause of the 0 objects (step 2) [verified: source + log].** `ClLayerRun` calls the lot's vtable slot +0x24, which is our own

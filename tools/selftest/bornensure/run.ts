@@ -18,7 +18,7 @@ function cut(f: string, a: string, b: string): string {
   return t.slice(from, to);
 }
 const body = cut('CloudedBorn.cs', '        static int CbStarted(', '        static void CbRunChecks()')
-  + cut('CloudedBorn.cs', '        // ---- docs/370 sec. 233: the ensure gate', '        // ---- end of the ensure gate ----');
+  + '        static readonly Dictionary<ulong, int> sCslNoReader = new Dictionary<ulong, int>();\n' + cut('CloudedBorn.cs', '        // ---- docs/370 sec. 233: the ensure gate', '        // ---- end of the ensure gate ----');
 const libs = ['CloudedCore.cs', 'CloudedSaveGuardCore.cs', 'UnloadDesimCore.cs', 'CloudedSpawnGateCore.cs', 'RecloudCore.cs', 'CloudedIdentityCore.cs'].map(f => join(SRC, f));
 
 function run(code: string, tag: string): 'pass' | 'fail' | 'no-compile' {
@@ -43,7 +43,8 @@ need(born.split('sCbEnsureHeld.Clear();').length === 3, 'both world resets clear
 need(/\|\| CbEnsureHeld\(id\);/.test(src('CloudedRecloudTrigger.cs')) && /if \(CbEnsureHeld\(id\)\) return "objects not started \(ensure held\)";/.test(src('CloudedRecloudTrigger.cs')), 'the re-cloud trigger leaves a held lot loaded');
 need(/if \(CbEnsureHeld\(id\)\) \{ c\[kRcRefused\]\+\+;[^\n]*yield break; \}/.test(src('CloudedRecloud.cs')), 'the re-cloud job refuses a held lot');
 need(/if \(csl && sCslReader == null\) DiagLine\("cloudedsaveload: ERROR deferred page-in without its reader/.test(born), 'a deferred page-in without its reader is named');
-need(/if \(left > 0\) DiagLine\("cloudedsaveload: ERROR load-now left "/.test(src('CloudedSaveLoad.cs')), 'a load-now that leaves rows is named');
+need(/if \(left <= 0\) return false;\s+bool held = CslHold\(\);/.test(src('CloudedSaveLoad.cs')) && src('CloudedSaveLoad.cs').split('if (CslLoadNow(n, ').length === 3, 'lots a load-now refuses keep the reader (hold), in both paths of the end-load hook');
+need(/if \(!spi && CslKeepLoaded\(id, why\)\) return true;/.test(born) && born.split('sCslNoReader.Clear();').length === 3, 'a lot whose saved objects are in and has no reader is never loaded again');
 if (fails.length) { fails.forEach(f => console.log('FAIL wiring: ' + f)); process.exit(1); }
 
 const mutants: [string, string, string][] = [
