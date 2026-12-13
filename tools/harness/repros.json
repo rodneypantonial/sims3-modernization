@@ -337172,6 +337172,616 @@
     }
   },
   {
+    "id": "far-away-sv",
+    "bug": "return-table F2 (docs/handoff/far-return-table-1212.md rows 2a, 2e, 2g): EA's pickers for venue visitors, household visitors and NPC party hosts never see the residents of a home that stays out (unload takes without a placeholder, claims of the unload stub); the placeholder pickers (LgT4) refuse them all",
+    "fix": "ts3fixes Liveness.cs La* / LivenessCore.cs AwayMay, AwayMake (docs/handoff/far-liveness-f2-1213.md), switch farsimaway, default off; harness FarReproChecks.cs away-arm / away",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-13, built without a game run). Prefix of far-eventcrowd-sv up to the far state gate, then Sunday 11:00. No save, no travel (the far build sets are not save-safe). Off arm is a read; on arm: one forced venue bring, one forced visit bring and EA's party start with away hosts (test ops, labelled), each followed by its check. Hollow (FAIL) when no Sim is away with a home that is out, or no hidden footpath spot is found.",
+    "expect": "off: brought 0 with away >= 1 and placeholder-pickable 0; on: venue Sim and visitor each one body, on the lot, home still out; host has one body and hosts EA's party; paged 0, failed 0, player 0, household held 0; census twice=0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-away"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": false,
+          "farsimvisitt4": false,
+          "farsimaway": false
+        },
+        "waitS": 1,
+        "note": "far stack on; farsimaway off first (the off arm). farsimfloor and farsimvisitt4 stay off so only the test ops bring a Sim and the last-bring line stays the one under test; npcpartyhost on for the party hooks"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Sunday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "Sunday 11:00: no work or school shift, venues open, EA allows visits"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=0 \\(away-arm\\)$",
+        "note": "the camera looks at a community lot EA wants more Sims on, away from the household; read-back away-on=0; none of the Sims away with their home is placeholder-pickable (the cause)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: liveaway: state on=0 lists=0 venue=0 visit=0 host=0 nospot=0 failed=0 paged=0 player=0; away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0, household held 0 \\(away expect broken\\)$",
+        "note": "OFF arm (a read, nothing forced): nobody brought, at least one Sim is away with a home that is out (hollow otherwise), household held 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimaway": true
+        },
+        "waitS": 2,
+        "note": "on: farsimaway"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=1 \\(away-arm\\)$",
+        "note": "switch read-back away-on=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessOp",
+          "args": [
+            "away"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "away-venue"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=venue src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no venue bring: no candidate whose home is out, or no hidden footpath spot near the venue"
+        },
+        "note": "FORCED (test op, labelled): one venue bring now, without the floor count; the rest is the play path (crowd list, LaBring, EA's VisitCommunityLot). Polled: the list is paced to one a second and the spot search asks a few places per call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away venue wait"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "away venue wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: venue body 1, on the lot 1, home out 1; "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "the Sim walks from the hidden spot onto the venue; its home stays out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away venue expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[0-9]+ host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away venue expect fixed\\)$",
+        "note": "NEGATIVE household check inside: player 0, household held 0; one body, paged 0, failed 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessOp",
+          "args": [
+            "away"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "away-visit"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=visit src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no visit bring: EA's visit gate refused every candidate, or no hidden footpath spot near the household home"
+        },
+        "note": "FORCED (test op, labelled): one visit bring now, without the day's draw and visit minute; EA's own gates and VisitLot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away visit wait"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "away visit wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: visit body 1, on the lot 1, home out 1; "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "the visitor walks to the household home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away visit expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[1-9][0-9]* host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away visit expect fixed\\)$",
+        "note": "NEGATIVE household check inside: player 0, household held 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessOp",
+          "args": [
+            "away"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "npcparty-away:2"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^npcparty-away: ok host=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} guests \\d+ candidates [1-9]\\d* woke [1-9]\\d* player 0$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no party: EA found no host and guests among the residents of homes that are out, or none had a hidden spot"
+        },
+        "note": "FORCED (stress, labelled): EA's own NPC party start with the hosts limited to residents of a home that is out; the chosen host is made on the footpath beside its home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away host expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: host body 1, hosts EA's party 1, home out now [01]; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[1-9][0-9]* host=[1-9][0-9]* nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away host expect fixed\\)$",
+        "note": "the host has one body and hosts EA's party; the make paged no home in (EA and clouding's party rule may page the host's home in afterwards, so the home is not asked)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice in the world after the crowd (the census moves counter 9315; no gate reads it)"
+      }
+    ],
+    "regexCases": {
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
+          "clouded-desim: far census none (no far driver)"
+        ]
+      },
+      "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=0 \\(away-arm\\)$": {
+        "match": [
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=0 away-on=0 (away-arm)"
+        ],
+        "noMatch": [
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=0 away-on=1 (away-arm)",
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=1 away-on=0 (away-arm)",
+          "WRONG: no community lot EA wants Sims on now, away from the household (hollow) (away-arm)"
+        ]
+      },
+      "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=1 \\(away-arm\\)$": {
+        "match": [
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=0 away-on=1 (away-arm)"
+        ],
+        "noMatch": [
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=0 away-on=0 (away-arm)"
+        ]
+      },
+      "^as expected: liveaway: state on=0 lists=0 venue=0 visit=0 host=0 nospot=0 failed=0 paged=0 player=0; away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0, household held 0 \\(away expect broken\\)$": {
+        "match": [
+          "as expected: liveaway: state on=0 lists=0 venue=0 visit=0 host=0 nospot=0 failed=0 paged=0 player=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away expect broken)"
+        ],
+        "noMatch": [
+          "as expected: liveaway: state on=1 lists=0 venue=0 visit=0 host=0 nospot=0 failed=0 paged=0 player=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away expect broken)",
+          "as expected: liveaway: state on=0 lists=0 venue=1 visit=0 host=0 nospot=0 failed=0 paged=0 player=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away expect broken)",
+          "as expected: liveaway: state on=0 lists=0 venue=0 visit=0 host=0 nospot=0 failed=0 paged=0 player=0; away takes=4 claims=2 placeholder-pickable=0, household held 1 (away expect broken)",
+          "WRONG: liveaway: state on=0 lists=0 venue=0 visit=0 host=0 nospot=0 failed=0 paged=0 player=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away expect broken)"
+        ]
+      },
+      "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=venue src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$": {
+        "match": [
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0"
+        ],
+        "noMatch": [
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0",
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>0 onscreen=0",
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=1",
+          "liveaway: op REFUSED held or paced",
+          "liveaway: op REFUSED no hidden spot or no budget (candidates 6)"
+        ]
+      },
+      "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=visit src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$": {
+        "match": [
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0"
+        ],
+        "noMatch": [
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0",
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=0>0 onscreen=0",
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6)"
+        ]
+      },
+      "^armed: venue body 1, on the lot 1, home out 1; ": {
+        "match": [
+          "armed: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)"
+        ],
+        "noMatch": [
+          "armed: venue body 1, on the lot 0, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)",
+          "armed: venue body 1, on the lot 1, home out 0; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)",
+          "armed: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit wait)"
+        ]
+      },
+      "^armed: visit body 1, on the lot 1, home out 1; ": {
+        "match": [
+          "armed: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit wait)"
+        ],
+        "noMatch": [
+          "armed: visit body 0, on the lot 0, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit wait)",
+          "armed: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)"
+        ]
+      },
+      "^as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[0-9]+ host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away venue expect fixed\\)$": {
+        "match": [
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: venue body 1, on the lot 0, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue expect fixed)",
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=1 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue expect fixed)",
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=1 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue expect fixed)",
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 1 (away venue expect fixed)",
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)"
+        ]
+      },
+      "^as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[1-9][0-9]* host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away visit expect fixed\\)$": {
+        "match": [
+          "as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit expect fixed)",
+          "as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=1 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit expect fixed)",
+          "WRONG: the last bring is not a visit: liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit expect fixed)"
+        ]
+      },
+      "^npcparty-away: ok host=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} guests \\d+ candidates [1-9]\\d* woke [1-9]\\d* player 0$": {
+        "match": [
+          "npcparty-away: ok host=0x00000000075BCD15 lot=0x0908001F397A8970 guests 3 candidates 2 woke 1 player 0"
+        ],
+        "noMatch": [
+          "npcparty-away: ok host=0x00000000075BCD15 lot=0x0908001F397A8970 guests 3 candidates 2 woke 0 player 0",
+          "npcparty-away: ok host=0x00000000075BCD15 lot=0x0908001F397A8970 guests 3 candidates 2 woke 1 player 1",
+          "npcparty-t4: ok host=0x00000000075BCD15 lot=0x0908001F397A8970 guests 3 candidates 2 woke 1 player 0",
+          "npcparty-away: REFUSED no resident of a home that is out (farsimaway 1)"
+        ]
+      },
+      "^as expected: host body 1, hosts EA's party 1, home out now [01]; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[1-9][0-9]* host=[1-9][0-9]* nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away host expect fixed\\)$": {
+        "match": [
+          "as expected: host body 1, hosts EA's party 1, home out now 0; liveaway: state on=1 lists=5 venue=1 visit=1 host=1 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=host src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away host expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: host body 1, hosts EA's party 0, home out now 0; liveaway: state on=1 lists=5 venue=1 visit=1 host=1 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=host src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away host expect fixed)",
+          "as expected: host body 1, hosts EA's party 1, home out now 0; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=host src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away host expect fixed)",
+          "as expected: host body 1, hosts EA's party 1, home out now 0; liveaway: state on=1 lists=5 venue=1 visit=1 host=1 nospot=2 failed=0 paged=1 player=0 | liveaway: brought sim=0x00000000075BCD15 for=host src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away host expect fixed)"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
