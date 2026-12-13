@@ -165,6 +165,30 @@ namespace Ts3Fixes
         // docs/handoff/desimsave-1211.md: before a save every NPC we made Sim-less gets its Sim (kRsYes); a clouded home is no reason
         // to leave it out of the file. SaveMake: far = far-Sim's records, gone = every other Sim we removed.
         public static int SaveDecide(bool hasSim, bool player, bool away, bool dead, bool odd) { return Reinstate(hasSim, player, false, away, dead, odd); }
+        // G2 (docs/handoff/far-gap-fix-1213.md): the scope question of the save only. With no active household (the choose-a-household
+        // screen; EA allows a save there) IsPlayerDesc answers household for every description, so every NPC we removed was skipped and
+        // the file had no Sim for it. Every id asked here was an NPC when we took it and nobody is played now: only a description
+        // with no household stays unknown. With an active household: IsPlayerDesc as before.
+        public static bool SaveScope(bool activeNull, bool descNull, bool householdNull, bool playerDesc) { return activeNull ? descNull || householdNull : playerDesc; }
+
+        // G1 (docs/handoff/far-gap-fix-1213.md): an FS-16 placeholder of ours on a lot that is about to page out. EA's Sim.Placeholder is
+        // a lot object: the page takes it, the drop destroys it and the page-in makes a new one that no record owns. Before the lot
+        // goes the record becomes a clouding take (placeholder destroyed, no placeholder by design). A description of household,
+        // selected or unknown scope keeps the lot loaded; the T4 frame rebuilds it.
+        public const int kPhNone = 0, kPhTake = 1, kPhKeep = 2;
+        public static int PlaceholderOnUnload(bool live, bool onLot, bool player)
+        {
+            if (!live || !onLot) return kPhNone;
+            return player ? kPhKeep : kPhTake;
+        }
+        // G1 belt: an EA Sim.Placeholder nobody owns is destroyed at a page-in and once after a load. Only the exact type (never
+        // ChildPlaceholder), not the object a record of ours holds, not one whose description an AgeUpNpcSituation names (EA's only
+        // maker of the exact type), and only when the description has a Sim or a far record: with neither, the placeholder is all
+        // that marks the Sim and it stays EA's. Household, selected, unknown scope: left.
+        public static bool PlaceholderOrphan(bool exactType, bool descKnown, bool oursLive, bool ageUpNamed, bool hasSim, bool hasRecord, bool player)
+        {
+            return exactType && descKnown && !oursLive && !ageUpNamed && (hasSim || hasRecord) && !player;
+        }
         public const int kSaveTries = 3;
         public delegate int SaveRule(ulong id);
         public delegate bool SaveTry(ulong id, int attempt);

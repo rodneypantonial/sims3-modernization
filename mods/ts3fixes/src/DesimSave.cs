@@ -60,7 +60,7 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDs.Clear(); sDsResume.Clear(); sDsHhUs = 0; sDsHhLines = 0; DvReset(); }
+        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsHhUs = 0; sDsHhLines = 0; DvReset(); }
 
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
 
@@ -115,13 +115,22 @@ namespace Ts3Fixes
             if (sDsHhLines++ < 60) { ShortcutLog(l); DiagLine(l); }
         }
 
+        // G2: the save's scope answer (UD.SaveScope). Only for the ids of sDs / sFt4Desc, NPCs when we took them; every other site keeps IsPlayerDesc
+        static int sDsNoActive;   // NPCs made in saves with no active household (counter kDsNoActive)
+        const int kDsNoActive = 9363;
+        static bool DsPlayer(SimDescription d)
+        {
+            try { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, IsPlayerDesc(d)); }
+            catch (Exception) { return true; }   // unreadable = unknown scope = household
+        }
+
         // UdRsDecide's rules without the clouded-home one; no home = EA's service / townie pool
         static int DsDecide(SimDescription d)
         {
             try
             {
                 Lot home = d == null ? null : DsHome(d);
-                return UD.SaveDecide(d == null || DsHasSim(d), IsPlayerDesc(d), home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
+                return UD.SaveDecide(d == null || DsHasSim(d), DsPlayer(d), home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
                     d != null && (home == null || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend));
             }
             catch (Exception) { return UD.kRsScope; }   // unreadable = unknown scope = household: EA's
@@ -171,14 +180,14 @@ namespace Ts3Fixes
                 try
                 {
                     Sim s = e.Value.Old;
-                    if (s == null || e.Value.D.CreatedSim != s || UdPlayer(s)) continue;
+                    if (s == null || e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;   // G2: s is this description's Sim, so DsPlayer covers UdPlayer(s)
                     sDvFading.Add(e.Key);
                     if (!DsDoomed(e.Value.D)) s.Destroy();
                     AlarmManager.Global.OnDispose(s);   // EA's own cleanup, run again by its Dispose: the fade alarm is never in the file
                 }
                 catch (Exception) { }
             // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
-            for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => !IsPlayerDesc(r.D) && DsDoomed(r.D)); k++)
+            for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => !DsPlayer(r.D) && DsDoomed(r.D)); k++)
                 try { Simulator.Sleep(0); } catch (Exception) { break; }
             UhTick();   // a far take whose Sim just went becomes a far record (its car with it)
             Dictionary<ulong, SimDescription> desc = new Dictionary<ulong, SimDescription>();
@@ -202,8 +211,11 @@ namespace Ts3Fixes
                 return true;
             });
             if (far.Count + gone.Count > 0) Ft4Counters();
+            bool noActive = false;
+            try { noActive = Household.ActiveHousehold == null; } catch (Exception) { }
+            if (noActive) { sDsNoActive += n.Made; PatchCounters()[kDsNoActive] = sDsNoActive; }
             string l = "desimsave: held " + n.Held + " made " + n.Made + " refused " + n.Refused + " simless-by-us " + n.Left + " kind=" + kind + " placeholders-left=" + placeholders
-                + " not-ours scope=" + n.Skip[UD.kRsScope] + " away=" + n.Skip[UD.kRsAway] + " dead=" + n.Skip[UD.kRsDead] + " odd=" + n.Skip[UD.kRsOdd] + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1");
+                + " not-ours scope=" + n.Skip[UD.kRsScope] + " away=" + n.Skip[UD.kRsAway] + " dead=" + n.Skip[UD.kRsDead] + " odd=" + n.Skip[UD.kRsOdd] + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + (noActive ? " no-active-household=1" : "");   // appended: older regexes still match
             ShortcutLog(l); DiagLine(l);
             if (direct)
             {
