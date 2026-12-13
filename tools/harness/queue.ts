@@ -1622,6 +1622,9 @@ export const NEVER_LOG: Record<string, number> = {
   'cloudedborn: movieset-reslot lot=0x\\w+ .*ok=False': 0,
   // a household Sim missed the start of work or school because the lot was out (CloudedRabbitHoleHousehold.cs HwMiss)
   'household-miss: \\w+ lost to a lot that is out': 0,
+  // a yielding alarm carried over a re-cloud did not come back equal; a resident child with neither body nor placeholder (CloudedAlarmCarry.cs, ChildPlaceholderAlarm.cs)
+  'clouded-alarmcarry: alarms unequal lot=0x\\w+': 0,
+  'childplaceholder: resident child without body and without placeholder': 0,
 };
 // first loads the save guard cannot judge by id: refill rows, and born or deferred rows with only counts, where an extra object may hide a lost one.
 // Healthy lots log them too (script-made objects), so this is a REPORT, never a FAIL. '' = none
@@ -2290,6 +2293,10 @@ if (values['self-check']) {
     assert.equal(neverLogVerdict('ts3fixes: household-miss: school lost to a lot that is out sim=Judy Bunch start').length, 1);
     assert.deepEqual(neverLogVerdict('ts3fixes: cloudedborn: rhhh late page-in sim=Judy Bunch wait=0.4 min'), []);
     assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedRabbitHoleHousehold.cs'), 'utf8').includes('"household-miss: " + what + " lost to a lot that is out sim="'), 'the household-miss text NEVER_LOG matches');
+    assert.equal(neverLogVerdict('ts3fixes: clouded-alarmcarry: alarms unequal lot=0xF590003350CDCE20 carried=3 back=2 [x]').length, 1);
+    assert.equal(neverLogVerdict('ts3fixes: childplaceholder: resident child without body and without placeholder sim=Judy Bunch home=0xF590003350CDCE20').length, 1);
+    assert.deepEqual(neverLogVerdict('ts3fixes: clouded-alarmcarry: lot=0xF590003350CDCE20 carried=3 back=3'), []);
+    for (const [f, t] of [['CloudedAlarmCarry.cs', '"clouded-alarmcarry: alarms unequal lot=0x"'], ['ChildPlaceholderAlarm.cs', '"childplaceholder: resident child without body and without placeholder sim="']]) assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src', f), 'utf8').includes(t), 'the ' + f + ' text NEVER_LOG matches');
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);
