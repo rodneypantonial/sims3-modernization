@@ -41,7 +41,6 @@ Written 2026-12-12 on the EA laptop. Offline only: no game run. No tag, no GitHu
   - mutation: no record on the EA laptop for 15 *Core.cs files of the import, and for fix-repro-check.ts, pet-idle-clips.ts,
     build-fixes.ts, swap-stack-audit.ts. None has `// mutant:` markers. Find the records on the other machine or add markers.
   - queues: 8 older queues (seven rc-v034-*, wishcontent-1207) name test packages that are not on the EA laptop.
-  - mutant-left: an open journal in worktree desim-dead-refs-fix-1213 (another lane).
 - No release queue pins 0.36.350-v035rc1 yet.
 - The worktree has a game-copy junction (made by the selftests): remove only with `node tools/worktree-clean.ts <path> --yes`.
 - Steam 1.67 build of the set (Alienware) and release queues: version read-back `^ts3native 0\.36\.350-v035rc1 ` and its
