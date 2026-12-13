@@ -535,7 +535,7 @@ namespace Ts3Fixes
             EtcWorldQuit();
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -552,7 +552,7 @@ namespace Ts3Fixes
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
             try { CloudedIc.Quit(); } catch (Exception) { }
-            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
+            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear();
         }
 
         // the skip list of this world file (native refuses a save load: no world-file source)
@@ -1685,6 +1685,7 @@ namespace Ts3Fixes
             try
             {
                 bool csl = !spi && CslDeferred(id);   // docs/370 §10.2: a save-load deferred row binds against the held reader (never sliced: SpiWantLot)
+                if (csl && sCslReader == null) DiagLine("cloudedsaveload: ERROR deferred page-in without its reader lot=0x" + id.ToString("X16") + " why=" + why + " (its saved scripts cannot bind)");   // sec. 233: detection only
                 if (csl) CslT0Note(id);   // docs/418 §4.1: its catch-up and day replay count from the save clock
                 if (spi) rc = spiRc;
                 else RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
@@ -1826,6 +1827,7 @@ namespace Ts3Fixes
             CiTreeWatchLog("save");   // docs/370 s118 diag
             sCbFreezeChecks = false;
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
+            if (sCbEnsureHeld.Count > 0) { sCdOwn++; try { CbEnsureLate("save", true); } catch (Exception) { } finally { sCdOwn--; } }   // sec. 233: a lot ready by now gets EA's step before the write; one that is not is written as it is (no second pair)
             if (sCbChecks.Count == 0 || !CbLive()) return 0;
             int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0, late = 0;
             long t0 = CbNowUs(), waited = 0;
@@ -2135,6 +2137,60 @@ namespace Ts3Fixes
             if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);
         }
 
+        // ---- docs/370 sec. 233: the ensure gate (this block runs on a model world in tools/selftest/bornensure) ----
+        // lots whose EnsureLotObjects is held back, with the state at the last look. Session only, never saved.
+        static readonly Dictionary<ulong, int> sCbEnsureHeld = new Dictionary<ulong, int>();
+        static int sCbEnsureTick;
+        static bool CbEnsureHeld(ulong id) { return sCbEnsureHeld.ContainsKey(id); }
+
+        // ns = objects of the lot's own list with no started and no queued script that are no effect and no recorded transient
+        static int CbEnsureState(Lot lot, ulong id, out int ns)
+        {
+            int nat, n, vis = CbStarted(lot, id, out nat);
+            ns = 0;
+            foreach (ulong o in CbLotIds(id, out n))
+            {
+                ObjectGuid g = new ObjectGuid(o);
+                if (Simulator.GetProxy(g) != null || Simulator.GetProxyPreInit(g) != null) continue;
+                uint kt = 0;
+                try { kt = World.ObjectGetProductKey(g).TypeId; } catch (Exception) { }   // unreadable counts as script-less (no ensure)
+                if (!CloudedCore.NativeOnlyOut(kt) && !CbTransientNative(o)) ns++;
+            }
+            List<string> mark;
+            return CloudedCore.EnsureState(vis, nat, ns, sCbMarkNoScript.TryGetValue(id, out mark) && mark != null ? mark.Count : -1);
+        }
+
+        // EA's post-load step for one lot, only when its objects are known ready. True = it ran. Else the lot is held: it stays
+        // loaded (re-cloud refuses it) and CbEnsureLate asks again; nothing here waits for a simulate tick.
+        static bool CbEnsure(Lot lot, ulong id, string at)
+        {
+            int ns, was, st = CbEnsureState(lot, id, out ns);
+            bool held = sCbEnsureHeld.TryGetValue(id, out was);
+            if (st != CloudedCore.kEnsureReady)
+            {
+                if (!held || was != st) DiagLine("cloudedborn: ensure-held lot=0x" + id.ToString("X16") + " at=" + at + " state=" + CloudedCore.EnsureName(st) + " noscript=" + ns);
+                sCbEnsureHeld[id] = st;
+                return false;
+            }
+            lot.EnsureLotObjects();
+            if (held) { sCbEnsureHeld.Remove(id); DiagLine("cloudedborn: ensure-late lot=0x" + id.ToString("X16") + " at=" + at + " was=" + CloudedCore.EnsureName(was)); }
+            return true;
+        }
+
+        // the held lots again: every kEnsureLateEvery steps (the task runs while paused too) and, now = true, before a save
+        static void CbEnsureLate(string at, bool now)
+        {
+            if (sCbEnsureHeld.Count == 0 || (!now && ++sCbEnsureTick % CloudedCore.kEnsureLateEvery != 0)) return;
+            foreach (ulong id in new List<ulong>(sCbEnsureHeld.Keys))
+            {
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null) { sCbEnsureHeld.Remove(id); continue; }   // gone with its world
+                try { if (CbEnsure(lot, id, at)) { lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); } }
+                catch (Exception x) { DiagLine("cloudedborn: ensure-late lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+            }
+        }
+        // ---- end of the ensure gate ----
+
         static void CbFinish(CbCheck k, Lot lot)
         {
             ulong id = k.Id;
@@ -2149,7 +2205,7 @@ namespace Ts3Fixes
             if (lot != null)
             {
                 // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen
-                try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots();
+                try { CbEnsure(lot, id, "check"); lot.UpdateVirtualResidentialSlots();   // sec. 233: only on a lot known ready
                       // §143: EA's slots formula on every page-in (a pre-start page-in skips the replay's apartment step and its line)
                       if (sCbAptFlagLines < 40 && lot.IsResidentialLot && lot.GetObjects<Sims3.Gameplay.Objects.PublicRoomMarker>().Length > 0) { sCbAptFlagLines++; DiagLine("cloudedborn: apartment-flag lot=0x" + id.ToString("X16") + " flag=" + lot.HasVirtualResidentialSlots + " prestart=" + k.PreStart); }
                       lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot);
@@ -2512,6 +2568,7 @@ namespace Ts3Fixes
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
+            if (sCbEnsureHeld.Count > 0) { sCdOwn++; try { CbEnsureLate("step", false); } finally { sCdOwn--; } }   // sec. 233: held lots asked again (objects it makes are ours)
             long mt0 = CbNowUs();
             CxTick(mt0);   // docs/389 R2 summary lines
             CxPump();   // docs/370 §54.10: one slice of the oldest open catch-up run

@@ -2470,6 +2470,21 @@ namespace Ts3Fixes
             return passes >= kCheckMaxPasses || (passes >= 2 && visible >= native);
         }
 
+        // docs/370 sec. 233: may EA's Lot.EnsureLotObjects run on a paged-in lot? It counts with the lot query, which lists only objects
+        // whose script has started: one it cannot see is not missing, and it would make a second mailbox / trash can beside it.
+        // Ready = every object of the lot's own list that has or gets a script is listed, and the list holds no more script-less
+        // objects (effects and recorded transients left out by the caller) than the mark did (markNoScript < 0: no mark in this
+        // session, none allowed). Pending = start-ups still queued. Unbound = objects whose script never came (a save-load bind
+        // that found no reader, sec. 189). Neither is "missing": the lot stays loaded and is asked again.
+        public const int kEnsureReady = 0, kEnsurePending = 1, kEnsureUnbound = 2;
+        public static int EnsureState(int visible, int scripted, int noScript, int markNoScript)
+        {
+            if (visible < scripted) return kEnsurePending;
+            return noScript > (markNoScript < 0 ? 0 : markNoScript) ? kEnsureUnbound : kEnsureReady;
+        }
+        public static string EnsureName(int st) { return st == kEnsureReady ? "ready" : st == kEnsurePending ? "pending" : "unbound"; }
+        public const int kEnsureLateEvery = 60;   // steps between two looks at the held lots (a save looks at once)
+
         // docs/370 §30: after the world-start replay destroyed the lot's world-builder data objects, the check waits until none is
         // left on the lot (a destroy leaves the lot list a few passes later; rerun3 read `diff extra WorldBuilderDataObject` at
         // passes=6, none at 61); after 2 x kCheckMaxPasses it is checked anyway (fails closed as differs)

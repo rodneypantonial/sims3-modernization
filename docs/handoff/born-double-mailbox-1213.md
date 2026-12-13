@@ -4,7 +4,60 @@ Task: lots that come back with a second Mailbox / TrashcanOutside pair and then 
 (job sv-int1212e-matrix, build 1212e eed9f922e, dev PR #3 comments 7673545563, 7673182061, 7673551952).
 The job's log is on the other machine; only the quoted lines were available here.
 
-## Findings (step 1, static)
+## Findings from the job's logs (step 2; these replace the guesses in step 1 where they differ)
+
+Logs: share folder `save-matrix-1212e`, files `...sv-int1212e-matrix-1330-matrix-ts3native.log` (first game, "M") and
+`...-1330-ts3native.log` (second load, "S"). Line numbers are of those files. Never commit them.
+
+1. **Start** [verified, M 898-954]. The world's defer list was written for another game (`saveload defer-match NO`, list guid
+   f875..., load guid f1b5...), but native had already deferred its 10 lots. The load-now in `EndLoadObjects` loaded **0
+   objects** on every one (`in lot=... objects 0 (vanilla 2, at save)`, `bound 0 of 0`, `rc=-21 objects=0`), so all 10 rows
+   stayed deferred, and EA disposed the reader. Why the in-load page-in reads 0 objects is **not known**: read the lot's
+   vtable +0x24 thunk for a `CL_SLDEF` row while `g_clInLoad` is set (does it still skip?). This is the first fault.
+2. **EA's own world start** [verified, M 1395-1400] then ran `Lot.EnsureLotObjects` on the empty lots and made a mailbox and
+   trash can on three of them (creator `Sims3.Gameplay.Core.Lot.EnsureLotObjects`, phase=play).
+3. **The later page-ins bind nothing** [verified, M 1406-1463]: every `saveload in lot=... bound 0 of 0 save indexes`, with 2
+   or 3 objects loaded. The saved pair is on the lot without a script: `parts ... noscript=2` (M 1510-1554).
+4. **CbFinish makes the second pair** [verified, M 1510-1557]: each `parts at=pagein` line shows 2 `unlisted` objects,
+   `Mailbox` and `TrashcanOutside`, proxied and not yet in the lot query, with ids that are new at every check of the same
+   lot (0x...D610/D620 at the first check of 0x6C11001AE9B8F4F0, 0x...D8B0/D8C0 at its savecomplete check). That is EA's step
+   called from `CbFinish`, seeing no started mailbox. `objects=4 raw=4 native=4`.
+5. **It repeats and grows** [verified, M 1848-1897]: the same lots are paged in again at savecomplete and before the save
+   (`rc=-21`), each time 2 more script-less objects: `noscript=4 native=6`, then `noscript=6 native=8` on 0xF32A0015C37424A0.
+   So the lot is loaded a second and third time; the gate alone does not stop that.
+6. **It is written** [verified, M 1897 and 1969: `parts ... at=stage ... noscript=6 native=8`; S 1341: the next load of that
+   save reads `objects 8 (vanilla 5)` for the same lot, `bound 2 of 2`]. A save with extra objects exists (a test save).
+7. **rc=-22 first** [verified, M 1441-1459]: three lots loaded 3 objects against a row count of 2 (`rc=-21 objects=3`),
+   managed turned that into -22 (row still in the set) and retried: `pagein-forced-retry`. The third object is not named.
+8. **Paused clock: not the cause** [verified]. The checks ran (passes counted to 61 in live mode, near the camera); the saved
+   objects had no script to start (`noscript=2`), and the fresh pair is made in the same call as the census. In 1212e the
+   ready test compared against the full native list, so script-less objects always ran it to the cap (fixed by be953b006).
+9. **Household** [verified for scope, M 1158: `cloudedcensus lot=... community=False objects=0 -> near a household Sim`]: the
+   lots are vacant homes with 2 objects that a household Sim or the camera came near; `simheld 0/0` everywhere. No line shows
+   a household home among them; the `household deferred` line is not in M (the hold never ran).
+10. **Line B** (S 1389-1392, lot 0xF32A0015C37424A0, `objects=4/5`, census equal, `passes=3`, again 2 unlisted fresh
+    Mailbox / TrashcanOutside, `native=6`): the lot was loaded from the damaged save (finding 6). Here the lot's own pair
+    *was* started and listed (census equal) and a fresh pair still appeared. **Open**: either EA's step does not count with
+    the lot query on such a lot, or the unlisted pair has another maker. The builder must add one log line in `CbEnsure`
+    (mailbox and trash-can counts by the lot query before and after EA's step) to settle it. Until then the gate is proven
+    for findings 3-5 only.
+
+## What the gate in this branch covers and what it does not
+
+- Covers: finding 4 (state `unbound`: `noscript=2` with no mark, EA's step is held, no second pair).
+- Does not cover: finding 1 (load-now reads nothing), finding 5 (a deferred row without a reader is loaded again and again),
+  finding 10. **Required next step for the builder, in this order:**
+  1. Native: make the in-load page-in of a `CL_SLDEF` row load its objects (finding 1). Then `defer-match NO` is a vanilla
+     load and none of the rest happens.
+  2. Managed belt: a deferred row with no held reader is paged in at most once, and only natively complete: if
+     `sCslReader == null`, do not call the bind path again for a lot that already holds objects from its row (compare the
+     lot's native count with 0 before `CloudedIc.PageIn`; a non-empty lot of a reader-less row ends its row instead of
+     loading a second copy). Test: model with rc -21 / -22 retries, the native count must not grow.
+  3. The `CbEnsure` count line of finding 10, then decide.
+- Save while such a lot exists: after step 2 the lot holds the saved pair without scripts once; EA writes it, the next
+  vanilla load shows a dead mailbox. Only step 1 removes that.
+
+## Findings (step 1, static, before the logs came; 3 and 6-8 are superseded above)
 
 1. **The doubling step** [verified, source]. `CbFinish` (CloudedBorn.cs) called `lot.EnsureLotObjects()` on every finished
    check. `CloudedCore.CheckReady` answers true at `kCheckMaxPasses` (60) whatever the lot's state, and the save paths
@@ -30,16 +83,112 @@ The job's log is on the other machine; only the quoted lines were available here
 5. **Age**: the unconditional `EnsureLotObjects` at the cap exists since the check was introduced (docs/370 sec. 14,
    2026-12-04); the deferred-row path without a reader since save-load deferral (sec. 10.2). Not new in 1212e.
 
-## Plan
+6. **Paused clock** (the other machine's guess) [inferred, not the cause]. `CbTask` loops on `Simulator.Sleep(0)`, so each pass
+   it counts is a pass of the script host, the same tick that empties the start-up queue (sec. 231, `0xD80BC0`). 60 counted
+   passes with the queue never emptied would also have failed the smoke, which settled at passes=4. A pause or a save does
+   not explain an object that never starts; a bind that never happened does. The gate below does not depend on either answer.
+7. **Does the extra pair reach the save?** [verified, source] Yes when a save follows: the twins are ordinary script objects on
+   the lot, nothing removes them, and "before save" / "savecomplete" lines show the state at the write. The script-less saved
+   pair is written too (native rows). Proof needs the re-read of a written save (queue draft below); no log line shows it.
+8. **Household lots among the 7?** [inferred] No: all 7 are save-load deferred rows, and `CloudedCore.Decide` never lists a
+   household home, the active lot, or a lot with a Sim, an owner or a household Sim near it (unknown = not listed). Four of the
+   page-ins were *started* because a household Sim came near; that is the trigger, not the lot's scope. `simheld 0/0` on all.
+   Confirm from the log: `cloudedsaveload: household deferred 0 of N`.
+9. **Line B** (`rc=-21 objects 4/5`, census equal, random=2, class diff Mailbox,TrashcanOutside): not explained. Needs its
+   `objdiff` / `parts` lines.
 
-- `EnsureLotObjects` behind a three-state gate (ready / scripts pending / script-less objects); held lots stay loaded, are
-  judged again each step and before a save, and refuse a re-cloud.
-- Detection lines for a deferred row paged in without its reader and for a load-now that leaves rows.
-- Model-world selftest `tools/selftest/bornensure` with mutants; queue draft for this laptop.
+## Design (sec. 233 to be written in docs/370)
+
+States of a paged-in lot for EA's `Lot.EnsureLotObjects` (pure: `CloudedCore.EnsureState(visible, scripted, noScript, markNoScript)`):
+
+| State | Meaning | EA's step |
+|---|---|---|
+| ready | every list object that has or gets a script is shown by the lot query, and the list holds no more script-less objects (effects, recorded transients left out) than the mark (`sCbMarkNoScript`; no mark in this session = 0 allowed) | runs |
+| pending | a start-up is still queued (`visible < scripted`, counted by `CbStarted`) | held |
+| unbound | script-less objects beyond the mark: a script that never came (sec. 189 signature) | held |
+
+"Held" is not "missing": the lot stays loaded, its check still ends (the census fails closed as before, counter 6010), and the
+lot is asked again every `kEnsureLateEvery` (60) steps of `CbStep` (runs while paused) and at once in `CbSaveFlush` before the
+write. No wait on a simulate tick anywhere. A held lot refuses every re-cloud (trigger pick, trigger reason, the job's gate),
+so it is never unloaded and never loaded a second time; a save writes it as it is, with no second pair. A lot that truly lacks
+its pair is `ready` and gets it in the same call as before. Household lots are never born or deferred; the gate only holds
+back a call of ours that vanilla does not make at that moment, so nothing changes for them. No switch (it removes our own
+damage), no counter (lines only), nothing in the save.
+
+Known limit: a deferred lot (no mark) with a legitimate script-less object of type `319E4F1D` reads `unbound` and gets no
+ensure step this session; EA's own world load runs the step at the next load. Upgrade: let the defer list carry the lot's
+script-less count (native `ClDeferRow`, new `what`), then pass it as `markNoScript`.
+
+### Code places (all DONE in the working tree of this branch, compiled only by the selftest, NOT by build-fixes)
+
+- `CloudedCore.cs`, after `CheckReady`: `kEnsureReady/Pending/Unbound`, `EnsureState`, `EnsureName`, `kEnsureLateEvery`.
+- `CloudedBorn.cs`, block "docs/370 sec. 233: the ensure gate" before `CbFinish`: `sCbEnsureHeld`, `CbEnsureHeld`,
+  `CbEnsureState`, `CbEnsure`, `CbEnsureLate`.
+- `CbFinish`: `lot.EnsureLotObjects()` became `CbEnsure(lot, id, "check")` (the only caller of EA's step in ts3fixes).
+- `CbStep`: `CbEnsureLate("step", false)` after `CbRunChecks`. `CbSaveFlush`: `CbEnsureLate("save", true)` after `CtsTick`.
+- Both world resets clear `sCbEnsureHeld`.
+- `CloudedRecloudTrigger.cs`: `held` includes `CbEnsureHeld(id)`; the refusal reason "objects not started (ensure held)".
+- `CloudedRecloud.cs`, the job's gate (sec. 172 place): `recloud refused lot=... objects not started (ensure held)`.
+- Detection only: `CbPageIn` logs `cloudedsaveload: ERROR deferred page-in without its reader lot=...`; `EndLoadHook` logs
+  `cloudedsaveload: ERROR load-now left N deferred lots without a reader`.
+- `tools/selftest/cloudedcensus/run.ts` line 174: the pinned text follows the rename. `tools/selftest-all.ts`: bornensure listed.
+
+### Test (DONE): `node tools/selftest/bornensure/run.ts`
+
+Real source (`CbStarted` + the gate block) on a model world where EA's step makes what the lot query does not show. Cases:
+check at the ceiling with queued start-ups (the reported failure), paused game (300 steps without a tick), save while not ready,
+save right after start-up, later tick (judged late, one pair), unbound saved pair, repeated retries, truly missing pair, one of
+two missing, empty lot, effect and transient, the mark's own script-less object with and without a mark, unreadable key, state
+change logged once, gone lot, EA's step throwing, step counter. Wiring checks on the live files (9). 21 mutants on copies in
+`build/selftest`, never the live file; mutant 1 is the old code and reproduces the failure. Result: all checks passed, 21/21 killed.
+
+## Root cause still open (for the builder, needs the other machine's log)
+
+The gate stops the doubling. It does not repair the lot: a deferred row whose reader is gone still loads script-less objects.
+Do not guess this fix. With the log lines named in finding 3, pick one:
+- load-now failed with a refusal rc (-3, -4, -13, -5, -7): fix that refusal so the vanilla load-now works; or
+- rows are left after load-now: call `CslHold()` before `EndLoadOrig()` so the reader survives and later page-ins bind (check
+  first that the expectations of a foreign defer list, count and census and T0, are not used for the verdict of such rows).
+A plain refusal of the page-in is wrong: `CslSaveRefuse` would then refuse every normal save.
+
+## Saves that already hold a second pair (proposal only, nothing built)
+
+Can exist: any save written after a "differs objects=4/2" lot (this job; 1209f sec. 189; rerun6 on 2026-12-04, test saves).
+Two shapes:
+- A. after a bind failure: the old pair has no script (dead for the player), the new pair works. A vanilla load of that save
+  gives the same picture.
+- B. after an early check (rerun6 shape): two working pairs.
+No mod data is in the save, so "ours" can only be proven from the lot itself. Safe rule, at world load after EA's start-up, for
+lots that are not the household's, not the active lot, hold no Sim, and are not in use (mail, bills, rummage, a route to them):
+- only classes of the ensure set (`CldHooksOf(...) & kRuleEnsure`: mailbox, outside trash can), never anything else;
+- only when the lot holds more of one class than EA's step would ever make (2 mailboxes on a house lot; apartment mailboxes
+  and lots with several by design are left alone: count against the world file's mark where one exists);
+- shape A: remove nothing with a script; the script-less object with a mailbox / trash-can product key is the damaged one, but
+  destroying a native object without a script needs its own proof, so the first version only logs it;
+- shape B: of two scripted ones, remove the one standing exactly on EA's default spot (`Lot.EnsureLotObjects` places by the
+  lot's mailbox / trash slot) with a default product and no state (empty mail and bills, no contained items, no owner); if
+  both or neither match, touch nothing and log `ensure-double unsure lot=...`.
+- default off, report-only first (one line per lot), then the removal behind a switch after a run on copies of real saves.
+
+## Queue draft (not written as a file: the repro steps need the harness owner's ops)
+
+Laptop, EA 1.69, correctness, `scriptErrorsMax: 0`, save on a copy. Steps: load a save with deferred lots (repro
+`clouded-saveload-sv` up to its hold) -> pause -> page 3 deferred lots in (`saveload-pageone` + `saveload-pageone-result`) ->
+count `Mailbox` / `TrashcanOutside` per lot (new read-only agent op needed: class count of a lot) -> save while paused -> load
+that save -> count again. Expect per lot 1/1 at all three counts.
+logForbid (with regexCases): `^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* objects=4 vanilla=2 `,
+`cloudedborn: ensure-held .* state=unbound`, `cloudedsaveload: ERROR `. logExpect: `cloudedsaveload: hold lots [1-9]`.
+`ensure-held ... state=pending` is allowed (it must be followed by `ensure-late` for the same lot).
 
 ## Done / left
 
-- [x] findings written
-- [ ] gate + selftest
-- [ ] compile EA 1.69 + Steam 1.67
-- [ ] docs/370 section, PLAN.md, docs/51, queue draft
+- [x] findings, design, gate code, selftest + mutants (21/21), wiring checks
+- [x] existing selftests run on the changed tree: see the commit message for the list
+- [ ] `build-fixes.ts` compile for EA 1.69 and Steam 1.67 (TS3_REF_DIR per today-rules), capped
+- [ ] root cause of the failed load-now / the reader-less bind (needs the log)
+- [ ] docs/370 sec. 233, docs/index.md line, docs/51 entries (findings 3, 6, 8 are the inferred ones), PLAN.md
+- [ ] queue file + the class-count agent op, dry run
+- [ ] review by Fable after the build
+
+Next commands: `node tools/selftest/bornensure/run.ts`; `TS3_REF_DIR=game-copy/assemblies-ea169 node tools/setup/build-fixes.ts`;
+the same with `game-copy/incoming-steam167/x/assemblies-steam167` (paths in the main checkout).

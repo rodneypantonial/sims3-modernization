@@ -171,7 +171,7 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
 const census = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCensus.cs'), 'utf8');
 if (!census.includes('f.UntaggedVenue = CloudedCensusCore.Untagged(lot.LotType == LotType.Residential, lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);')) { console.log('FAIL CloudedCensus: UntaggedVenue must use the EA condition'); process.exit(1); }
 const fin = body('static void CbFinish(');
-if (!(fin.indexOf('CbVenueReplay(lot, id); }') > fin.indexOf('lot.EnsureLotObjects();') && fin.indexOf('lot.EnsureLotObjects();') > 0)) { console.log('FAIL CbFinish: replay the venue step (G5) inside the post-load try'); process.exit(1); }
+if (!(fin.indexOf('CbVenueReplay(lot, id); }') > fin.indexOf('CbEnsure(lot, id, "check");') && fin.indexOf('CbEnsure(lot, id, "check");') > 0)) { console.log('FAIL CbFinish: replay the venue step (G5) inside the post-load try'); process.exit(1); }
 const day = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedDayReplay.cs'), 'utf8');
 const ven = day.slice(day.indexOf('static void CbVenueReplay('), day.indexOf('static string CbCleanupReplay('));
 if (!ven.includes('lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects();') || !ven.includes('if (untagged && lot.IsCommunityLot)') || !ven.includes('Lot.GetCommercialLotSubTypeFromMetaAutonomyType(')) { console.log('FAIL CbVenueReplay: EA venue step (type, pet bowls, untagged sub type)'); process.exit(1); }

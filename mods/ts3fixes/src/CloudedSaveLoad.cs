@@ -758,6 +758,8 @@ namespace Ts3Fixes
                         PatchCounters()[6076]++;
                         string l = "cloudedsaveload: load-now lots " + n + " failed " + fail + (match ? " (hold refused)" : " (list for another game or clock, or switch off)");
                         ShortcutLog(l); DiagLine(l);
+                        int left = CslDeferCount();   // sec. 233: EA's body below disposes the reader these rows would bind against
+                        if (left > 0) DiagLine("cloudedsaveload: ERROR load-now left " + left + " deferred lots without a reader");
                     }
                     catch (Exception x)
                     {
