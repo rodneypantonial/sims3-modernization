@@ -161,7 +161,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   // S4 addendum (docs/399 sec. 14.4): Dispose cascade kids
   const dr = s['DeadRefsPerLot.cs'];
   need(rc.includes('bool fz = FpoFrozen(s.Id), noteOnly = false;') && /if \(fz\) FpoOwnNote\(g\);\s*try \{ g\.Destroy\(\); s\.Destroyed\+\+; \}/.test(rc), 'S4a: a frozen drop notes the owner kids before its Destroy');
-  need(dr.indexOf('if (sFpoOwn.Count > 0 && id != 0) FpoCascadeSeen(id);') > 0 && dr.indexOf('FpoCascadeSeen(id)') < dr.indexOf('DestroyOrig();' + String.fromCharCode(10) + '                SdiUrnDestroy'), 'S4a: the Destroy hook sees the cascade before the original runs');
+  need(dr.indexOf('if (sFpoOwn.Count > 0 && id != 0) FpoCascadeSeen(id);') > 0 && dr.indexOf('FpoCascadeSeen(id)') < dr.indexOf('try { DestroyOrig(); } finally'), 'S4a: the Destroy hook sees the cascade before the original runs');
   need(fp.includes('FrozenPageOutCore.CascadeKid(true, FpoDisposeOnStack(owners))) sFpoCasc[id] = true;'), 'S4a: a kid counts only with the owner Dispose on the stack');
   need(fp.includes('dt == typeof(GameObject) || dt.Name == "ScriptObject") continue;') && fp.includes('if (FrozenPageOutCore.AnyOwner(owners, delegate (Type o) { return dt.IsAssignableFrom(o); })) return true;'), 'S4a: the Dispose frame is the owner type own, not the base chain');
   need(/static bool FpoForgive\(ulong id\)\s*\{\s*(if \(MgForgive\(id\)\) return true;[^\n]*\s*)?if \(!sFpoCasc\.ContainsKey\(id\)\) return false;/.test(fp), 'S4a: only noted cascade kids are forgiven');

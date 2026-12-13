@@ -1,6 +1,6 @@
 # Triage: bp-careers-settle-* and sv-clouded-alarmcarry-1209 on build 1212d (2026-12-13)
 
-Branch `bugfix/triage-bigpark-alarm-1213`, base `89f2055f3` (merge/fold-int1212e-1213). Read from the complete job logs. No code changed, nothing built, nothing run.
+Branch `bugfix/triage-bigpark-alarm-1213`, base `89f2055f3` (merge/fold-int1212e-1213). Read from the complete job logs. The triage changed no code; the fix below was built later the same day.
 
 ## A. bp-careers-settle-whole, lot 0x6C1100342B1C14A0 (Butterfly Esplanade)
 
@@ -40,19 +40,21 @@ Failed step: `recloud-in`, answer `recloud: in asked 0 started 0 pending 0 defer
 
 Can the player lose something? Nothing lost in this log: `census=equal objects=70/70 pose=equal state=equal`. The open risk is the opposite: 70 of 70 came back although EA had destroyed one, so an object EA removed may return. Cost otherwise: a wasted page-out.
 
-### Fix design (not built)
-1. `DrPlDestroyHook.DestroyHook` (`DeadRefsPerLot.cs`): when `MgDestroy` answered "tombstone", run `DestroyOrig()` with `sMgOwn++` / `sMgOwn--` in a `finally`. `MgDestroy` must then report three results, not a bool. Household, selected and unknown-scope actors never get a tombstone, so they keep the flush.
-2. Read `FpoKillAfterPageIn` and `FpoDestroyNote`. If a tombstoned id is not among them, call `MgTombPageIn(k.Id)` in `RcFinish` next to `FpoKillAfterPageIn`.
-3. Log: add the class, the id and the caller to the guard line; update `reGuard` in `tools/selftest/modguard/run.ts` with a real old and new line.
-4. Tests: `tools/selftest/modguard` pins for 1 and 2, with mutants.
-5. Check before building: with the lot no longer flushed, contained objects that EA destroys in the same call also run as "own" and get no tombstone of their own.
+### Fix (built, not run in the game)
+- **Guard.** `DrPlDestroyHook.DestroyHook` marks a tombstoned object as `sMgDying` while EA's destroy runs. `MgObjects` (E3, E6) lets a call pass when one of its two objects is the marked one. `GameObject.Destroy` takes the object out of its inventory (E6), calls `UnParent` (E3) and then destroys the contained objects, in that order [verified, IL of the 1.69 assembly]. So the inventory removal had the same fault as the UnParent.
+- The design asked for `sMgOwn++` around the destroy. Not done: that would also switch off E5 for the contained objects and the guard for every other object. Contained objects still get their own tombstone, and a write to another object still flushes.
+- A destroy for a household Sim, the selected Sim or an unknown scope never gets a tombstone [verified, `ModGuardCore.Act`], so it is never marked and flushes as before.
+- A class that calls `UnParent` in its own `Destroy` override before the base call is not covered: no tombstone exists yet at that point. The lot then comes back as before, nothing is lost.
+- **Log.** A new line after the tombstone line: `recloud: guard target lot= id= class= caller=`. The old guard line is unchanged, because queues match it to its end.
 
-This fix is about 15 lines and outside `CheckReady`, the pass ceiling and `EnsureLotObjects`. It was not built because the triage reached its context limit.
+**Does `FpoKillAfterPageIn` cover a tombstone? No** [verified, source]. `FpoForgive` asks `MgForgive` first, so a tombstoned id never enters `sFpoKill`. The object came back with the lot. Fixed:
+- `FpoKillAfterPageIn` now calls `MgTombPageIn(lot)`. It runs in `RcFinish`, after the census and before the alarm carry. The list is removed before the replay, so it runs once; an object already gone is skipped.
+- The ids also go into `sFpoKilled`, so the alarm carry does not report their alarms as lost.
+- `FpoKillPending` is also true for a lot with tombstones, so a save pages the lot in first and the file does not keep the object.
 
 ### Test
 `clouded-alarmcarry-sv` pauses only after `recloud out`. The lot can come back before that, as here. After the product fix, let the step fail with its reason: a check after the pause that the lot is still out.
 
 ## Next
-- Build the fix above in this worktree (`.claude/worktrees/triage-1213b`), then `node tools/selftest/modguard/run.ts`.
-- Rerun `sv-clouded-alarmcarry-1209` on the next build. No rerun queue was written.
+- Rerun queue: `tools/harness/queues/clouded-guard-tombstone-1213.json` (not started).
 - Ask Alienware for the queue log and results row of `bp-careers-settle-keep`.

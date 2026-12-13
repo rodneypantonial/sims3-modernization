@@ -37,6 +37,7 @@ const lines = base.text.split(/\r?\n/).filter((l) => l.startsWith('LINE ')).map(
 export const reDirty = /^recloud: frozen dirty-why lot=0x[0-9A-F]{16} why=(none|mark|census|both) mark=(arrive|run|build|-) base=[01] census-add=\d+\(mod=\d+,ea=\d+,unknown=\d+\) census-gone=\d+ frozen-moved=\d+$/;
 export const reGuard = /^recloud: guard act=(cancel|flush|tombstone) entry=E(2|3|5|6|10|11) by=(mod|ea|hh|unknown|unsampled) phase=[FD] lot=0x[0-9A-F]{16}$/;
 export const reTomb = /^recloud: guard tombstone lot=0x[0-9A-F]{16} ids=\d+ destroyed=\d+$/;
+export const reTarget = /^recloud: guard target lot=0x[0-9A-F]{16} id=[0-9A-F]{16} class=\S+ caller=\S+$/;
 const cases: [RegExp, string, boolean][] = [
   [reDirty, lines[0], true], [reDirty, lines[1], true], [reDirty, lines[2], true],
   [reDirty, 'recloud: frozen dirty-why lot=0x7D6F001A00D62480 why=wet mark=- base=1 census-add=0(mod=0,ea=0,unknown=0) census-gone=0 frozen-moved=0', false],
@@ -46,6 +47,7 @@ const cases: [RegExp, string, boolean][] = [
   [reGuard, 'recloud: guard act=cancel entry=E4 by=mod phase=F lot=0x7D6F001A00D62480', false],
   [reGuard, 'recloud: guard act=cancel entry=E2 by=mod phase=W lot=0x7D6F001A00D62480', false],
   [reTomb, lines[6], true], [reTomb, 'recloud: guard tombstone lot=0x7D6F001A00D62480 ids=3', false], [reTomb, lines[3], false],
+  [reTarget, lines.find((l) => l.includes('guard target')) ?? '', true], [reTarget, 'recloud: guard target lot=0x7D6F001A00D62480 id=00000000000000AB class=PuddleObject', false],
 ];
 for (const [re, l, want] of cases) if (re.test(l ?? '') !== want) fail(`regex ${re} on "${l}" should be ${want}`);
 
@@ -96,6 +98,12 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/MgDestroy\(this, id\)\) return;/.test(s['DeadRefsPerLot.cs']) && s['DeadRefsPerLot.cs'].indexOf('MgDestroy(this, id)') < s['DeadRefsPerLot.cs'].indexOf('DestroyOrig();'), 'E5 guard before the original');
   need(s['DeadRefsPerLot.cs'].includes('if (sFpoId != 0 && Instantiator.kCloudedModGuardG2 && MgDestroy(this, id)) return;'), 'E5 needs G2');
   need(mg.includes('if (act == ModGuardCore.kTombstone)') && mg.includes('return false;   // vanilla destroy now'), 'tombstone keeps the vanilla destroy');
+  need(/ulong was = sMgDying;\s*if \(sFpoId != 0 && sMgTombIds\.ContainsKey\(id\)\) sMgDying = id;[^\n]*\n\s*try \{ DestroyOrig\(\); \} finally \{ sMgDying = was; \}/.test(s['DeadRefsPerLot.cs']), 'a tombstoned destroy marks its object for the time of the vanilla destroy only');
+  need(/static int MgObjects\([^)]*\)\s*\{\s*if \(sFpoId == 0\) return ModGuardCore\.kVanilla;\s*try \{ if \(ModGuardCore\.Dying\(sMgDying, [^\n]*\) return ModGuardCore\.kVanilla; ulong lot = MgTarget\(a, b\);/.test(mg), 'E3 / E6 of the dying object pass before the guard');
+  need(mg.includes('sMgOwn = 0; sMgDying = 0;'), 'world reset clears the dying object');
+  need(/sFpoKilled\.Clear\(\);\s*MgTombPageIn\(lot\);[^\n]*\n\s*if \(!sFpoKill\.TryGetValue\(lot, out ids\)\) return;/.test(fp), 're-cloud page-in replays tombstones, also with no kill list');
+  need(fp.includes('return sFpoKill.ContainsKey(lot) || sMgTomb.ContainsKey(lot);'), 'a save pages a lot with tombstones in first');
+  need(/sMgTomb\.Remove\(lotId\);\s*sFpoKilled\.AddRange\(t\);/.test(mg), 'tombstones replayed once, and their alarms are not missed');
   need(s['CloudedBorn.cs'].includes('if (rc == 0 && lot != null) MgTombPageIn(id);'), 'tombstones replayed after page-in');
   need((s['CloudedBorn.cs'].match(/MgLot\(ModGuardCore\.kE10, \(Lot\)\(object\)this\);/g) ?? []).length === 2, 'E10 move-in and move-out');
   need((fp.match(/MgLot\(ModGuardCore\.kE11, /g) ?? []).length === 2, 'E11 lot type and bulldoze');
@@ -145,6 +153,11 @@ if (COVER) {
 if (MUTATE) {
   let caught = 0, total = 0;
   const cm: [string, string, string][] = [
+    ['dying item not matched', '(a == dying || b == dying)', '(a == dying)'],
+    ['dying owner not matched', '(a == dying || b == dying)', '(b == dying)'],
+    ['nothing dying matches null', 'dying != 0 && (a', '(a'],
+    ['everything passes while one dies', 'dying != 0 && (a == dying || b == dying)', 'dying != 0'],
+    ['caller is the destroy', ' && !f.EndsWith(".Destroy", StringComparison.Ordinal)', ''],
     ['own writes guarded', 'if (own) return kVanilla;', ''],
     ['W guarded', 'if (phase != kPhF && phase != kPhD) return kVanilla;', 'if (phase == kPhNone) return kVanilla;'],
     ['G2 ignores its switch', 'if (!g2) return kVanilla;', ''],
@@ -199,10 +212,18 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'tombstones not forgiven', 'if (MgForgive(id)) return true;', ''],
     ['CloudedFrozenPageOut.cs', 'world reset keeps the state', 'MgReset(); }   // world reset', '}   // world reset'],
     ['CloudedFrozenPageOut.cs', 'mark kind lost', 'MgMarkNote(lot.LotId, counter); }', '}'],
+    ['DeadRefsPerLot.cs', 'destroy of a tombstone not marked', 'if (sFpoId != 0 && sMgTombIds.ContainsKey(id)) sMgDying = id;', ''],
+    ['DeadRefsPerLot.cs', 'dying mark kept', 'finally { sMgDying = was; }', 'finally { }'],
+    ['ModGuard.cs', 'UnParent of the dying object flushes', 'if (ModGuardCore.Dying(', 'if (false && ModGuardCore.Dying('],
+    ['ModGuard.cs', 'dying mark across worlds', 'sMgOwn = 0; sMgDying = 0;', 'sMgOwn = 0;'],
+    ['ModGuard.cs', 'tombstones replayed at every page-in', 'sMgTomb.Remove(lotId);', ''],
+    ['ModGuard.cs', 'tombstone alarms count as lost', 'sFpoKilled.AddRange(t);', ''],
+    ['CloudedFrozenPageOut.cs', 'tombstones not replayed for a re-cloud', 'MgTombPageIn(lot);', ''],
+    ['CloudedFrozenPageOut.cs', 'save writes the destroyed object', ' || sMgTomb.ContainsKey(lot)', ''],
     ['CloudedBorn.cs', 'tombstones not replayed', 'if (rc == 0 && lot != null) MgTombPageIn(id);', ''],
     ['DeadRefsPerLot.cs', 'E5 without G2', 'if (sFpoId != 0 && Instantiator.kCloudedModGuardG2 && MgDestroy(this, id)) return;', 'if (sFpoId != 0 && MgDestroy(this, id)) return;'],
-    ['Instantiator.cs', 'G1 default on', 'kCloudedModGuardG1 = false;', 'kCloudedModGuardG1 = true;'],
-    ['Instantiator.cs', 'G2 default on', 'kCloudedModGuardG2 = false;', 'kCloudedModGuardG2 = true;'],
+    ['Instantiator.cs', 'G1 default off', 'kCloudedModGuardG1 = true;', 'kCloudedModGuardG1 = false;'],
+    ['Instantiator.cs', 'G2 default off', 'kCloudedModGuardG2 = true;', 'kCloudedModGuardG2 = false;'],
     ['Instantiator.cs', 'M default off', 'kCloudedModGuardLog = true;', 'kCloudedModGuardLog = false;'],
   ];
   for (const [file, n, a, b] of wm) {

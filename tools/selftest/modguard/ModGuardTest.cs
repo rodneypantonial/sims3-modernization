@@ -37,6 +37,13 @@ static class ModGuardTest
         Check(ModGuardCore.Act(false, true, e5, D, false, true) == Fl, "G2 D household / selected / unknown scope: flush, never a tombstone");
         Check(ModGuardCore.Act(false, true, e5, W, false, false) == V && ModGuardCore.Act(false, true, e5, N, false, true) == V, "G2 W / none: vanilla");
         Check(ModGuardCore.Act(false, true, e5, D, true, false) == V, "G2 own drop destroy: vanilla");
+        // a call about the object being destroyed is part of that destroy; nothing dying, or another pair, is still guarded
+        Check(ModGuardCore.Dying(7, 7, 0) && ModGuardCore.Dying(7, 7, 9), "dying: its own UnParent (E3: this, parent)");
+        Check(ModGuardCore.Dying(7, 9, 7), "dying: its own inventory removal (E6: owner, item)");
+        Check(!ModGuardCore.Dying(7, 8, 9) && !ModGuardCore.Dying(7, 8, 0), "dying: another object still flushes");
+        Check(!ModGuardCore.Dying(0, 0, 9) && !ModGuardCore.Dying(0, 8, 0), "nothing dying: a null parent is no match");
+        Check(ModGuardCore.Caller(L("Ts3Fixes.Fixes+DrPlDestroyHook.DestroyHook", "Sims3.Gameplay.Abstracts.GameObject.Destroy", "Sims3.X.Dispose", "Sims3.Y.Clean", "Sims3.Z.Run")) == "Sims3.Y.Clean", "caller: first outside frame");
+        Check(ModGuardCore.Caller(L("Ts3Fixes.A.B")) == "?", "caller: none");
         // names
         Check(ModGuardCore.ActName(V) == "vanilla" && ModGuardCore.ActName(C) == "cancel" && ModGuardCore.ActName(Fl) == "flush" && ModGuardCore.ActName(T) == "tombstone", "act names");
         Check(ModGuardCore.PhaseName(F) == "F" && ModGuardCore.PhaseName(D) == "D" && ModGuardCore.PhaseName(W) == "W" && ModGuardCore.PhaseName(N) == "-", "phase names");
@@ -90,6 +97,7 @@ static class ModGuardTest
         Console.WriteLine("LINE " + l1); Console.WriteLine("LINE " + l2); Console.WriteLine("LINE " + l3);
         Console.WriteLine("LINE " + g1l); Console.WriteLine("LINE " + g2l); Console.WriteLine("LINE " + g3l); Console.WriteLine("LINE " + tl);
         Console.WriteLine("LINE " + ModGuardCore.GuardLine(Fl, 2, "ea", D, lot)); Console.WriteLine("LINE " + ModGuardCore.GuardLine(C, 5, "unsampled", F, lot)); Console.WriteLine("LINE " + ModGuardCore.TombLine(lot, 1, 1));
+        Console.WriteLine("LINE " + ModGuardCore.TargetLine(lot, 0xAB, "PuddleObject", "Sims3.Y.Clean"));
         Console.WriteLine(sFail == 0 ? "modguard core ok" : "modguard core FAIL " + sFail);
         return sFail == 0 ? 0 : 1;
     }
