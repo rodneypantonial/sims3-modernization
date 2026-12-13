@@ -2478,7 +2478,10 @@ namespace Ts3Fixes
         {
             {
                 int st = CloudedIc.PagedState(Lo(id), Hi(id));
-                if (!RecloudCore.SavePageIn(st) && !FpoKillPending(id)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RecloudCore.KeepPose(r.Pose, RcPose(id)); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
+                // §228: the lot is in, its check waits and its replay ran (CbSaveFlush forces it, so the next settle pass comes here): a travel
+                // save never waits for checks, so its kept items, graves and carried alarms would miss the file. Finished below
+                bool ends = sCbChecks.Exists(x => x.Id == id && x.Replayed);
+                if (!ends && !RecloudCore.SavePageIn(st) && !FpoKillPending(id)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RecloudCore.KeepPose(r.Pose, RcPose(id)); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
                 long t0 = CbNowUs();
                 CbPageIn(id, "save");
                 // the check needs the objects' script init (the host's next simulate pass): yield when the save runs in a task
@@ -2490,10 +2493,10 @@ namespace Ts3Fixes
                     k.Passes++;
                     int nat = CloudedIc.LotCount(Lo(id), Hi(id)), vis = 0;
                     if (lot != null) try { vis = lot.GetObjects<GameObject>().Length; } catch (Exception) { }
-                    if (lot == null || CloudedCore.CheckReady(k.Passes, vis, nat)) break;
+                    if (lot == null || CloudedCore.CheckReady(k.Passes, vis, nat) && CbStillOnLot(lot, k.Dropped) == 0) break;
                     try { Simulator.Sleep(0); } catch (Exception) { break; } // not in a task: check what is there
                 }
-                if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
+                if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
                 int n = CloudedIc.LotCount(Lo(id), Hi(id));
                 sRcSaved[id] = RcCensus(id, null);
                 if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page
