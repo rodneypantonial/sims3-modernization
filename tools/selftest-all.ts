@@ -82,7 +82,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/harness/layout-map.ts': CSC,
   'tools/harness/stove-repeat-core.ts': CSC,
   'tools/binder-bodies.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/mscorlib.dll' },
-  'tools/offload-override-scan.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
+  'tools/offload-override-scan.ts': { why: 'game script assemblies + managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/mod-method-diff.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/selftest/eabugs500/run.ts': CSC,
   'tools/offload3-closure.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
