@@ -3107,7 +3107,7 @@ static ClBesideOps g_clBesideOps = {ClBsdFind, ClBsdParent, ClBsdDestroy, ClFind
 static volatile LONG g_clBesideAll;
 static int ClRemapCount() { return g_clRemapN; }
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
-    if (!g_clBesideOn) return false;  // KeepObjects / RecordSkip patch the create site too, also where the skip is off (EA 1.69)
+    if (!g_clBesideOn) return false;  // KeepObjects / RecordSkip patch the create site too, also where the skip is off (EA 1.69 default)
     const ClU64 fresh = CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32;
     const DWORD live = g_clBesideOps.find(svc, id), lot = g_clBesideOps.lot(g_clInPageIn);
     const int n = lot ? ClLotObjects(lot) : 0;
@@ -3566,11 +3566,14 @@ static DWORD __fastcall ClPkgOpenHook(ClP pkg, ClP edx, DWORD mode, DWORD flags,
     }
     return r;
 }
-// The one place to switch ClBesideSkip on for EA 1.69 (second value): only after its bytes and struct offsets are compared with a
-// decrypted 1.69 image (list: docs/handoff/save-beside-skip-1213.md). Off = the old remap, Reserve(15) 0, a partial lot's save is refused.
-static volatile bool g_clBesideVerified = TS3A_PICK(true, false, false);
-static bool ClBesideArm(bool verified) {
-    if (!verified) { Log("SKIP clouded: beside-skip off: 1.69 not verified"); return false; }
+// ClBesideSkip per edition. Verified = bytes and struct offsets read in that exe (docs/handoff/save-beside-skip-1213.md: Steam 1.67 and
+// EA 1.69; not retail 1.67). [Clouded] BesideSkip: default 1 on Steam, 0 on EA 1.69 (no live run there yet: it decides what a save
+// writes). Off = the old remap, Reserve(15) 0, a partial lot's save is refused.
+static const bool CL_BESIDE_VERIFIED = TS3A_PICK(true, true, false);
+static const int CL_BESIDE_DEF = TS3A_PICK(1, 0, 0);
+static bool ClBesideArm(bool verified, bool want) {
+    if (!verified) { Log("SKIP clouded: beside-skip off: exe edition not verified"); return false; }
+    if (!want) { Log("SKIP clouded: beside-skip off: BesideSkip=0"); return false; }
     return g_clKeepOn || g_rkOn || PatchCalls("clouded: records of objects already on the lot skipped (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
 }
 static const char* ClNhdApply() {
@@ -3605,7 +3608,7 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
     if (g_clLive)  // §65.8; docs/418 §9.1: on wherever clouding is on (deferred save-load lots and born pages need it); no own switch
         g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
-    if (g_clReserveLive) g_clBesideOn = ClBesideArm(g_clBesideVerified);
+    if (g_clReserveLive) g_clBesideOn = ClBesideArm(CL_BESIDE_VERIFIED, GetPrivateProfileIntW(L"Clouded", L"BesideSkip", CL_BESIDE_DEF, ini) == 1);
     if (g_clLive && g_clCostOn) Log("OK   clouded: page-in cost timers PageInCost=1 (script context slots +8 0x950240 / +0xC 0x94FB60 timed on a vtable copy, EA stopwatch ctx+0x50)");
     g_clQtWant = g_clLive && GetPrivateProfileIntW(L"Clouded", L"QtDiag", 0, ini) == 1;  // docs/67 §49: default 0, log only; installed last (ClQtApplyLate)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"SlicedPageIn", 0, ini) == 1) ClSlApply(ini);  // docs/384 §13, default 0

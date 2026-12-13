@@ -883,8 +883,8 @@ static void TestClouded() {
             assert(!ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && !B::Dead() && ClRemapCount() == p0 + 1), g_clRemapN = p0;
             const bool saveLive = g_clReserveLive, saveKeep = g_clKeepOn;
             g_clReserveLive = g_clKeepOn = true;
-            assert(ClBesideArm(true) && ClReserveImpl(15, 0, 0) == 1);
-            g_clBesideOn = ClBesideArm(false);  // EA 1.69, with the create site patched by KeepObjects: the old remap, no second load
+            assert(ClBesideArm(true, true) && !ClBesideArm(false, true) && ClReserveImpl(15, 0, 0) == 1);
+            g_clBesideOn = ClBesideArm(true, false);  // EA 1.69 default, with the create site patched by KeepObjects: the old remap, no second load
             assert(!g_clBesideOn && kept() && ClReserveImpl(15, 0, 0) == 0);
             g_clBesideOn = true, g_clReserveLive = saveLive, g_clKeepOn = saveKeep;
             // old layers: the fix-up runs on the new objects only

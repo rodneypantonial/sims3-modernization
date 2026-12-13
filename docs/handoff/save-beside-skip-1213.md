@@ -22,60 +22,67 @@ Branch `bugfix/save-paged-empty-fix2-1212`. Answers R1, R2 and part of R4 / R6 o
 ## Open, in this order
 1. **Native mutants**: done 2026-12-13, 34 of 34 killed (numbers 11 to 44 of `tools/selftest/rhcloud/native-mutate.ts`, four new ones for the 1.69 switch). Two survived at first (another record's pair, a gone foreign lot) and got a test case.
 2. **Queue mutants**: done 2026-12-13, all 17 markers of `queue.ts` killed. Three `NEVER_LOG` markers were not found at first: they ended in a newline and the checkout has CRLF; they match without it now. The mutation record of the new file blob is not written: run `gate-check.ts --run-mutants tools/harness/queue.ts` (about 25 min) before the merge gate.
-3. **EA 1.69 bytes**: the skip is OFF on EA 1.69 until the list "For the Lenovo" below is compared. Both exes in `game-copy/ea` are encrypted on disk and `probe-out/ts3-ea169.bin` (docs/230) is gone here.
+3. **EA 1.69 bytes**: compared 2026-12-13, all rows equal. The skip stays off there by default until a game run (last section).
 4. PLAN.md, fix ledger, docs/51 rows, full selftest-all, gate-check, build registration.
 
 ## Pre-mortem
 - The keep gate (KeepObjects=1) still uses twins destroyed in EA's tail, not this path.
 - A page smaller than EA's few fix-up objects is now left out with an earlier manifest (backstop cost).
-- EA 1.69: not byte-checked, so the skip is off there (next section). A half loaded lot stays half loaded for the session and its saves are refused.
+- EA 1.69: checked in the exe, not run, so the skip is off there by default (next section). A half loaded lot stays half loaded for the session and its saves are refused.
 - A spawn placed on a half loaded lot counts as its content and can hide one lost object of a lot compared by count only.
 - A lot whose page always fails makes every save wait the 10 s ceiling before it is refused.
 - The last try can leave a doubled placeholder or spawn on the lot; the alternative is the lot's whole content lost.
 
-## EA 1.69: off, and the list for the Lenovo
-Behaviour on EA 1.69 now: `ClBesideArm` logs `SKIP clouded: beside-skip off: 1.69 not verified` once at start, the create site is not patched for the skip, `ClBesideSkip` answers false also when KeepObjects or RecordSkip patched that site, `Reserve(15)` is 0. So the old remap and its collision line apply, and `SgHold` keeps a partial lot from a second load and refuses the save.
+## EA 1.69: checked in the exe, off by default (branch `bugfix/beside-skip-ea-1213`)
+Checked 2026-12-13, static only, no game run. Image: the decrypted 1.69.47 memory image of docs/230 rewritten as a file (local, `game-copy/ea169/ts3-ea169-file.exe`, PE timestamp 0x6707155C, `.text` entropy 6.58). The note that no readable image was left was wrong.
 
-**Switch on, one place**: `g_clBesideVerified = TS3A_PICK(true, false, false)` in `native/ts3native/clouded.cpp`, second value to `true`, only when every row below is equal. A different offset needs a `TS3A_PICK` at its use first.
+**All rows below are verified and no offset differs, so no new `TS3A_PICK` or address row is needed.** Two sources per address:
+- A: `docs/data/ea169-clouded-addr-map-1208.csv` (2026-12-08, made with both exes: whole functions compared instruction by instruction), and a second read of the 1.69 code in this check (capstone).
+- B and C: read in 1.69 and placed by structure. The Steam exe is not on this machine, so the Steam side is the list of instruction addresses that was here before. Each one sits at the same distance from its function start in 1.69.
 
-Image: `python tools/probe/dump-image.py --out probe-out/ts3-ea169.bin --name Sims3Launcher.exe --wait 120` (docs/230), base 0x400000. Compare instruction by instruction; only rel32 and absolute data operands may differ. Never commit the image or its bytes.
+**Switch**: `[Clouded] BesideSkip`. Without the row: 1 on Steam 1.67, 0 on EA 1.69. EA then logs `SKIP clouded: beside-skip off: BesideSkip=0` and behaves as before: old remap, `Reserve(15)` 0, a partial lot's save is refused. Turn it on for a test with `BesideSkip=1`. Retail 1.67 stays off whatever the ini says (`exe edition not verified`).
 
-### A. Addresses (EA column = the row in `ts3addr-ea169.h`, not byte-checked)
-| Role | Steam 1.67 | EA 1.69 | Must hold |
-|---|---|---|---|
-| CreateFromStream | 0x939B60 | 0x939F20 | thiscall, 11 stack arguments, `ret 0x2C`; 0 = no object |
-| its call in the record loop | 0xC71067 | 0xC703A3 | E8 to the row above; argument 10 is the report byte; a 0 return skips the push to the local vector (0xC7106E), and with report byte 0 it goes on to the next record (0xC710C6, 0xC710CB) |
-| ReserveId, and its call | 0x9399F0, 0x939B94 | 0x939DB0, 0x939F54 | thiscall (lo, hi); 0 = id is live |
-| id generator, its two calls | 0x7CFC00, 0x93968B, 0x9396D7 | 0x7D09A0, 0x939A4B, 0x939A97 | cdecl, one argument, 64-bit answer |
-| FindById | 0x939560 | 0x939920 | thiscall (lo, hi), `ret 8`; 0 for a missing id |
-| DestroyById | 0x939420 | 0x9397E0 | thiscall (lo, hi), `ret 8`; sets +0x28 bit 0x400000 |
-| GetComponent | 0x935770 | 0x935BE0 | thiscall (mask), `ret 4`; 0 when absent |
-| transform component key (data) | 0x11E9158 | 0x12431F8 | the mask the transform reader passes to GetComponent |
-| script context vtable | 0x1043F8C | 0x108EF9C | the context `ClBesideLink` leaves out |
-| transform fix-up | 0xAB5130 | 0xAB3D00 | thiscall (lot), walks lot +0x14 to +0x18 only (`ClFixupFrom` moves +0x14 during the call) |
-| script drain | 0x94FB60 | 0x950240 | skips ids that FindById does not find |
-| context set fill | 0x9375A0 | 0x937970 | set +4 = context count, +8 = pointer array |
+Guards when it is on, the same as on Steam: the call at the create site must go to CreateFromStream (`PatchCalls`), the record's object must have the same resource key and be in this lot's object vector and not destroyed, the fix-up runs on new objects only when the last old object is still at its place, else EA's whole run.
 
-### B. Functions without an EA row (layout only; find them by their callers or by a byte pattern)
-| Role | Steam 1.67 | Near |
-|---|---|---|
-| object constructor | 0x9361D0 (stores from 0x9362B4 on) | EA 0x9365A0 to 0x936640, called from CreateFromStream (Steam 0x939F6C) |
-| queue a parent row | 0x95ADB0 | after EA 0x950240 |
-| resolve the parent rows | 0x95ABA0 | just before the row above; calls FindById twice, then GetComponent twice |
+### A. Addresses
+| Role | Steam 1.67 | EA 1.69 | Seen in 1.69 | State |
+|---|---|---|---|---|
+| CreateFromStream | 0x939B60 | 0x939F20 | all exits `ret 0x2C`, 0 when ReserveId gives 0; one caller, the record loop | verified |
+| its call in the record loop | 0xC71067 | 0xC703A3 | E8 to the row above, 11 pushes, argument 10 is the byte tested at 0xC70402; a 0 return jumps over the push to the local vector (0xC703C8 to 0xC703FB), with the byte 0 also over message 0x7E44AD3, to the next record (0xC7045B) | verified |
+| ReserveId, and its call | 0x9399F0, 0x939B94 | 0x939DB0, 0x939F54 | id 0 draws a new one, a live id gives 0, `ret 8` | verified |
+| id generator, its two calls | 0x7CFC00, 0x93968B, 0x9396D7 | 0x7D09A0, 0x939A4B, 0x939A97 | cdecl, one argument, 64-bit answer, never the last value again | verified |
+| FindById | 0x939560 | 0x939920 | 0 for a missing id, `ret 8` | verified |
+| DestroyById | 0x939420 | 0x9397E0 | `ret 8`; the bit at 0x939848 | verified |
+| GetComponent | 0x935770 | 0x935BE0 | mask test on +0x2C, array +0x34, `ret 4`, 0 when absent | verified |
+| transform component key (data) | 0x11E9158 | 0x12431F8 | stored at 0x93453D from the descriptor named `Transform` (0x11D1A38, size 0x40, alignment 16); the resolver and the fix-up pass it to GetComponent | verified |
+| script context vtable | 0x1043F8C | 0x108EF9C | slot +8 0x950920, slot +0xC the drain 0x950240 | verified |
+| transform fix-up | 0xAB5130 | 0xAB3D00 | reads lot +0x14 and +0x18 once, skips objects with a parent | verified |
+| script drain | 0x94FB60 | 0x950240 | skips ids FindById does not find, and bound components (+0x20) | verified |
+| context set fill | 0x9375A0 | 0x937970 | set +4 = count, +8 = pointer array | verified |
 
-### C. Struct offsets
-| Struct | Offset | Meaning | Steam instruction that shows it |
-|---|---|---|---|
-| object | +0x08 / +0x0C | id, low and high | 0x9362B4, 0x9362BB |
-| object | +0x18 to +0x24 | resource key, 4 dwords | 0x9362C6, 0x9362CC, 0x9362D6 and the next store |
-| object | +0x28, bit 0x400000 | destroyed | 0x939488 |
-| object | +0x2C, +0x34 | component mask and array (inside GetComponent only) | 0x935770, 0x9357B3 |
-| transform component | +0x30 | parent object | 0x95AC85 |
-| transform context | +0x28 / +0x2C | begin and end of the parent rows | 0x95ADB3, 0x95ADBB; 0x95ABAD, 0x95ABB0 |
-| parent row | 0x18 bytes: +0 child id, +8 parent id, +0x10 slot, +0x14 and +0x15 flags | | 0x95ADC6 to 0x95ADEE |
-| lot | +0x14 / +0x18 | begin and end of the object vector | 0xC6F5D0, 0xC6F5D3 |
-| world manager | +0x9C / +0xA0 | begin and end of the lot nodes (used by all of clouding already) | `ClFindLotWalk` |
+### B. Functions that had no EA row
+Only their layout matters; the code never calls them.
 
-Every Steam address in B and C was read again in the 1.67 exe on 2026-12-13 [verified, capstone]. The EA ranges in B come from the neighbour rows' deltas [inferred].
+| Role | Steam 1.67 | EA 1.69 | How found | State |
+|---|---|---|---|---|
+| object constructor | 0x9361D0 | 0x936670 (not in the range 0x9365A0 to 0x936640 guessed before) | called at 0x93A32C = CreateFromStream +0x40C, as on Steam (0x939F6C) | verified |
+| queue a parent row | 0x95ADB0 | 0x95B4C0 | called by the two transform readers (0x95B8DF, 0x95BB57) with the object's id +8 / +0xC first; 0x210 bytes after the resolver, as on Steam | verified |
+| resolve the parent rows | 0x95ABA0 | 0x95B2B0 | the transform context's end slot (vtable 0x108F87C +0xC, 0x95B480) calls it; FindById twice, a missing id skips the row, then GetComponent twice | verified |
 
-After the switch: the EA asi's log has no `beside-skip off` line, and one EA run of a half loaded lot shows `already-there=N` with `collisions=0`.
+### C. Struct offsets (all equal to Steam)
+| Struct | Offset | Meaning | EA 1.69 instruction | State |
+|---|---|---|---|---|
+| object | +0x08 / +0x0C | id, low and high | 0x936754, 0x93675B | verified |
+| object | +0x18 to +0x24 | resource key, 4 dwords | 0x936766, 0x93676C, 0x936776, 0x936782 | verified |
+| object | +0x28, bit 0x400000 | destroyed | 0x939848 | verified |
+| object | +0x2C, +0x34 | component mask and array | 0x935BE0, 0x935C23 | verified |
+| transform component | +0x30 | parent object | 0x95B395, 0xAB3D44 | verified |
+| transform context | +0x28 / +0x2C | begin and end of the parent rows | 0x95B2BD, 0x95B2C0; 0x95B4C3, 0x95B4CB; set to 0 at 0x95822C | verified |
+| parent row | 0x18 bytes: +0 child id, +8 parent id, +0x10 slot, +0x14 and +0x15 flags | | 0x95B4D6 to 0x95B4FE | verified |
+| lot | +0x14 / +0x18 | begin and end of the object vector | 0xC6E940, 0xC6E943 (lot writer) | verified |
+| world manager | +0x9C / +0xA0 | begin and end of the lot nodes | 0xD4345B to 0xD43461, on the global 0x1246C54 | verified |
+
+### Left before the default can be 1 on EA 1.69
+1. Compile the branch and run the native selftest without a mutant. Not done: a game chain was running. The two new or changed mutants of `native-mutate.ts` (`--grep "beside: on"`) are not run. The tool has no `--help`: any unknown flag starts all mutants.
+2. One EA run of a half loaded lot with `BesideSkip=1`: `already-there=N`, `collisions=0`, the same census before and after a save and a load.
+3. Both editions, read in our source, effect [inferred]: `ClBesideLink` leaves the script context out by its vtable, but a sliced load or the cost timers give that context a private vtable (`g_clCtxVt` in `ClLayerPre`). It is then not left out, and a script row of the skipped record can be handed to the object on the lot, only when that object has no transform parent. The drain skips a bound script, so this matters only for an object whose script did not load the first time. Decide: compare with `g_clCtxVt` too, plus a test case. The skip is on by default on Steam.
