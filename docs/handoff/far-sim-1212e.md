@@ -39,14 +39,26 @@ source, [log] = read in a job log, [inferred].
      (as if not found). No household Sim is touched. **Not fixed** (not a must). Smallest fix if wanted: `CaOut(...)` in place
      of `CbOut(...)` for `spotOut` and the footpath lot in `FqFar.Place` / `FqClaim.Place` (FarSimSearch.cs, 3 places), plus a farsimsearch selftest pin.
 
+6. **Mutant runs** [run, one at a time]: tuning-defaults.ts 5/5, build-fixes.ts 2/2, check-live-map.ts 5/5, compat-scan.ts 4/4,
+   festival-read.ts 4/4, live-tour.ts 8/8 (the "ultra while away" mutant is killed now), LiveCensusCore.cs 7/7, FarReproCore.cs 15/15,
+   preflight.ts 4/4. Tree clean after each. Gate on aa72fa52f: **mutation PASS, docs PASS**.
+7. **farsim-search-clouded** (692625ecc): the far state check (held >= 1) moved behind the third take. Why the 11:07 PHT run failed
+   [log + code]: `farnpc` prepared Wayne Bumble on lot 0x..F11ED680, but `recloud-npc` ranks the homes again (`RcPickNpc`: far home
+   with a Sim first) and three seconds later picked 0x..5CBEAE40, where the resident Vladimir Schlick stood. He was refused with
+   `excl/timedBuff`: a timed moodlet with `farsimbuffs` off. That exclusion is the rule as designed (the moodlet's minutes would be
+   lost), not a bug. The weak spot is the harness: the two steps do not share the lot. Not changed; a `recloud:<lot>` from the
+   farnpc answer would close it.
+
 ## Left
-- Mutant runs (one at a time per machine; a run of another agent on release-v035 `tools/selftest-all.ts` was live at 10:47 PHT):
-  script `mut1212e.sh` in the temp folder ran / runs them in this order: tuning-defaults.ts, build-fixes.ts, check-live-map.ts,
-  compat-scan.ts, festival-read.ts, live-tour.ts, LiveCensusCore.cs, FarReproCore.cs, preflight.ts. After each: `git status` must be clean.
-- After the game chain: `node tools/selftest-all.ts`, then `--timing` (farsimshells, cloudinggates), native build
-  (`ea-build.bat`), build set registered in builds.json with a row naming far-sim-1212e, EA queue copies repinned to it.
-- Gate FAILs that stay for Alienware or Rodney: the Steam originals name `*.integration-1212d` packages this laptop does not have;
-  the save matrix (diff touches DesimSave.cs) is blocked by the save bug and needs a `saveMatrix` job on the new build.
+- **After the game chain** (was still running at 11:22 PHT): `node tools/selftest-all.ts`, then `--timing` (farsimshells,
+  cloudinggates), native build for EA 1.69 and Steam 1.67 (both editions rule), build set registered in builds.json with a row
+  naming far-sim-1212e (gate "build+queues"), EA queue copies repinned to it (desim-return passes the preflight only on the new build).
+- Gate FAILs left on aa72fa52f: selftest stamp (above); builds.json row (above); the Steam originals name
+  `*.integration-1212d` packages this laptop does not have (Alienware); save matrix: the diff touches DesimSave.cs and no
+  `saveMatrix` job pins a build of this branch (blocked by the save bug, Rodney's call).
+- "mutant-left" in the gate names a run-mutants journal of another worktree (release-v035 at 10:40, recloud-grave-desc-1213 at 11:25);
+  both were live runs of other agents, not leftovers of this branch.
+- docs/51: this branch holds section 848 only; other lanes use 849 and 850 (F2 and dead references both took 850): renumber at the fold.
 - Not folded into `merge/integration-1212e` (by brief).
 
 ## Next commands (worktree root)
