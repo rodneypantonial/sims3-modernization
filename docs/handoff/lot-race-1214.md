@@ -1,6 +1,6 @@
 # lot-race-1214 handoff
 
-Nothing here was compiled or run (game tests ran beside it). Open: the route check (5) with the household gap, then 6.
+Nothing here was compiled or run (game tests ran beside it), point 5 included. Open: the distance decision below, then 6.
 
 Done
 - Earlier: G1, G3, G4, G5, G6, and a save with a half loaded lot is refused.
@@ -27,19 +27,40 @@ known) and one step of a take-out outside its slices, probably the end check (ma
 
 Longer totals [inferred, 60 fps]: at 8 ms a frame 1 s of native work takes about 3 s (35 ms: 1.5 s). A household Sim's 5 s therefore covers
 about 1.7 s of work, before about 3.5 s; after it the Sim waits on, at most 30 s as before. A 726-object take-out (1.95 s of work) needs
-about 6 to 8 s at 5 ms, so it can reach the 5 s limit; the rest then runs in one step. That step is a visible hitch.
+about 6 to 8 s at 5 ms; the limit is 15 s since point 5 was built, full budget from 7.5 s.
+
+## Point 5: the Sim check before a take-out (CloudedRecloudTrigger.cs, RecloudTriggerCore.cs)
+- Group first: `RtScan` links each Sim with its `Parent` chain (8 levels), its `RoutingParent` (set by EA before `Parent` when a Sim gets into
+  a vehicle [verified, EA 1.69 code]), its posture container (a rider's horse [verified]) and a stroller's pusher. One household, selected or
+  unknown-scope member, or one link that cannot be read, makes the group household (`SimGroups`).
+- Order: on the lot or mid-use; distance (`RtFar`, NPC groups only, route not read); box (`RoutePath.BoxFrees`); segments (`PathHolds`).
+  Counters 9380 / 9381 / 9382 = Sims decided per stage, per Sim and lot.
+- Positions, groups and routes once per scan. The pre-check goes on over several steps (2 ms goal, plus the rest of `RtPreRefusal`); the last
+  check scans again and stops at 8 ms with "(retry)". `RtScan` itself is one step and not sliced; its cost is not measured.
+- The `RcReach` walk (5000 nodes) only runs with `cloudedrecloudroutecross` off, and stops at the same time limit.
+- The crossing rule, and with it the household gap, depends on `cloudedrecloudroutecross` (default off). Off: only a route end on the lot holds.
+
+**Decision needed: the distance limit.** `RouteLimitM(kDropMs)` = 105 m per sim minute (highest `Speed` in EA's tuning; the tunable says
+metres per sim minute) x 15 sim minutes per real second (measured 11 to 13.1 at the highest speed) x (15 s + 1 s) = 25,200 m. A normal car
+(18) needs 4,300 m. Both are larger than a world, so the distance stage frees nobody, and one NPC with an unreadable route, or one seated in
+a parked vehicle, holds every lot again (as before rcauto-1214). 250 m covers about 1 s of a normal car at the highest speed. No useful
+distance gives the promise; the page-in on arrival does. Proposed: pass `kCldFarM` (250 m) in `RtFar` as a cost rule and rely on the arrival.
+
+Arrival of a far NPC: `VnSim.SetLotHook` (CloudedVenues.cs) calls `CaArrive` (CloudedArrive.cs), which pages the lot in with `CbFirst`; `CaStep`
+tries again. During the frozen steps `FpoArriveCancel` keeps the lot in; during the drop `RcSliceFlushLot` ends it first. An unseen NPC with the
+far switch on becomes a far Sim instead of paging the lot in.
+
+## For the chain design (lots and far Sims), read from the code, nothing built
+- Take-out: begin = `RcOutIter` after the last `RtNpcHold` (CloudedRecloud.cs, "F step 5"); done = `RcSliceEnd`, then `RtAfter`; not begun or
+  rolled back = the refusal branch of `RcOutIter` and `FpoArriveCancel`.
+- Page-in: begin = `CbFirst`; done = `RtIn` (called for every page-in, any cause); failed = the `pagein-queued FAILED` entry stays queued.
+  Not checked: whether every page-in passes `CbFirst`.
+- A lot step asks for a Sim in: `RtNpcHold`, `KoHold`, `ClearArea`, `RcRouteClear`, `FpoArriveCancel`, `FpoDropGate`, `CaArrive` / `CaStep` (far take).
+  It waits for one only by "(retry)" / "in flight" answers that queue the job again (`RcStep`, at most 60 s). `ClearArea` was not read for this.
+- The other way round, a Sim or Play waits for a lot: `WaitForLotHook` / `PwAsk` (15 s), the waiting household Sim of CloudedSliced.cs (30 s).
+- Nothing in point 5 reserves a Sim. Order for the chain: the lot first, then Sims by rising id.
 
 Open
-- 5, CloudedRecloudTrigger.cs `RtNpcHold`, `RtRouteTo`, `RtCrosses`, `RtPathHolds`; nothing is changed there yet. Order per Sim and lot:
-  (0) group: whoever carries, holds, drives or is ridden by a household, selected or unknown-scope Sim counts as household, over all levels;
-  an unreadable group counts as household. The gap: `s.Parent != null && v == null` leaves as "carried" and the carrier is then judged as a
-  plain NPC. Proposal: docs/handoff/fold-next-1214.md on merge/fold-next-1214 (6db449e35); do not merge that branch.
-  (a) plain NPC groups: squared distance to the lot's box over the limit = does not hold, its route is not read. `RtRouteTo` runs before
-  `RtCrosses` and must obey it too: its `RcReach` walk (5000 nodes) is the likely cause of the 44-65 ms steps.
-  (b) box of the route points against the lot's box. (c) segments, only within the limit. Household groups: (b) and (c) over the whole
-  route; an unreadable route holds every lot. Positions and boxes once per scan and Sim. Same order again before the take-out.
-  The limit must cover the fastest car at the highest game speed for 5 s plus the last check; 250 m (`kCldFarM`) is not checked yet.
-  Name the page-in on arrival (start at `CaStep`, CloudedArrive.cs). Counters 9380-9382 are reserved for distance / box / segments.
 - 6: forced steps for G1 and G2, the per-lot record.
 - A reader of a lot whose take-out only waits for its retry does not cancel that job yet.
 - `CloudedCensusTest.cs` line 1463 models the old 10 ms preload budget.

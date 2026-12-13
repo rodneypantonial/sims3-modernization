@@ -323,7 +323,7 @@ static class RecloudTest
         Chk(RecloudCore.DiffRow(1UL, "extra", RecloudCore.CensusLine(0xABUL, "Sims3.Gameplay.Objects.FoodObjects.Pumpkin"), null) == "cloudedborn: objdiff lot=0x0000000000000001 kind=extra class=Sims3.Gameplay.Objects.FoodObjects.Pumpkin key=- id=00000000000000AB pos=- owner=-", "diff row: script object by id");
         Chk(RecloudCore.DiffRow(1UL, "missing", RecloudCore.CensusLine(0xABUL, null), null).Contains(" class=<no_script> key=- id=00000000000000AB "), "diff row: native-only by id");
         // docs/370 §114 sliced drop: budget check before each object; the summary line the queue requires
-        Chk(!CloudedLimits.Over(14999, CloudedLimits.kLoadMs) && CloudedLimits.Over(15000, CloudedLimits.kLoadMs) && CloudedLimits.kDropMs == 5000 && CloudedLimits.kRetryMs == 60000, "limits: load 15 s, take-out 5 s, queued take-out 60 s");
+        Chk(!CloudedLimits.Over(14999, CloudedLimits.kLoadMs) && CloudedLimits.Over(15000, CloudedLimits.kLoadMs) && CloudedLimits.kDropMs == 15000 && CloudedLimits.kRetryMs == 60000, "limits: load 15 s, take-out 5 s, queued take-out 60 s");
         Chk(!CloudedLimits.Hurry(2499, 5000) && CloudedLimits.Hurry(2500, 5000), "limits: full budget from half of the limit on");
         Chk(!CloudedLimits.Late(false, 1000000, 2000000, 6999999) && CloudedLimits.Late(false, 1000000, 2000000, 7000000) && CloudedLimits.Late(false, 2000000, 1000000, 7000000), "limits: a needed load is late 5 s after its deadline or its request, the later one");
         Chk(!CloudedLimits.Late(true, 1, 1, 99000000) && !CloudedLimits.Late(false, 1, long.MaxValue, 99000000), "limits: a preload or a load without deadline is never late");

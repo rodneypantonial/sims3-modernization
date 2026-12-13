@@ -24,7 +24,7 @@ namespace Ts3Fixes
     public static class CloudedLimits
     {
         public const int kLoadMs = 15000;          // a load in progress (199 logs: p90 7.6 s, longest 14.2 s up to the end of its check)
-        public const int kDropMs = 5000;           // a take-out in progress (same logs: longest 2.7 s)
+        public const int kDropMs = 15000;          // a take-out in progress (same logs: longest 2.7 s; 726 objects need 6-8 s at the 5 ms slices)
         public const int kRetryMs = 60000;         // a queued take-out that waits for its Sims to leave
         public const int kNeededMs = 5000;         // a queued load somebody needs: from then on it goes first
         // The save's own limits stay in CloudedCore: kSaveRetryMs, kSaveRetryTravelMs (30 s).
