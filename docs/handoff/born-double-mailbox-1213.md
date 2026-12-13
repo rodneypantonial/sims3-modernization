@@ -16,13 +16,14 @@ with the reader held until its page-in. If `CslHold` also fails, the lot stays e
 `CL_IC_VERSION` is 17 now (the fold branch is at 16: check for a clash at the merge).
 
 Results on this machine:
-- Full native build and selftest of the tree BEFORE these edits (9681b656d, Steam): compiled; the selftest had not ended when this was written.
+- Full native build and selftest of the tree BEFORE these edits (9681b656d, Steam): compiled; `--clouded` passes; the full selftest was still running after 20 minutes.
 - Native selftest.cpp with the edits: compiles clean with /W4 /WX. `--clouded` run: see "Open" 1.
 - `node tools/selftest/bornensure/run.ts`: pass, 21 of 21 mutants killed.
 
 Open, in this order:
-1. `selftest.exe --clouded` with the edits had not ended after 3 minutes (idle priority was off; other heavy jobs ran). Run it again and
-   read the last line: it may be slow, or a new case may hang. Until it passes, treat steps 1, 2 and 5 as untested.
+1. **FAILS NOW: `selftest.exe --clouded` with the edits hangs** (killed after 200 s, empty log; the tree before the edits passes in 14 s). Fault in a
+   new case or in the new code, not looked into. Start in `clouded-test.h`, block "sec. 233: the list names its save"; suspects not checked.
+   Steps 1, 2 and 5 are untested until this passes.
 2. Compile `ts3fixes` for Steam 1.67 and EA 1.69, and the asi for both.
 3. Model self-test `tools/selftest/cslreader/run.ts`: cut the block between "rows without a reader" and "end of the rows without a reader" out of
    `CloudedSaveLoad.cs`. Cases: refused lot = reader held; hold fails = false + ERROR; saved objects in + no reader = no load, row ended,
