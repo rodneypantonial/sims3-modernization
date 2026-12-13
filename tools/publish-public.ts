@@ -467,7 +467,7 @@ function selfCheck(): void {
     assert.equal((blk + 'let reproSeq = 0; // n\nconst reproStep = 1;\n').replace(pw, ''), 'let reproSeq = 0; // n\nconst reproStep = 1;\n', 'gif block before reproSeq removed');
     assert.equal((blk + 'const reproStep = 1;\n').replace(pw, ''), 'const reproStep = 1;\n', 'gif block before reproStep removed');
     assert.equal((blk + 'const other = 1;\n').replace(pw, ''), blk + 'const other = 1;\n', 'gif block before other code not matched');
-    for (const e of cfg.edits) { // every rule still matches its real file, so a stale rule fails here, not in a chain's publish step
+    for (const e of cfg.edits.filter(x => x.file)) { // `match` rules (path regex) have no single file // every rule still matches its real file, so a stale rule fails here, not in a chain's publish step
       const f = join(ROOT, e.file);
       if (!existsSync(f)) continue;
       const t = readFileSync(f, 'utf8');
