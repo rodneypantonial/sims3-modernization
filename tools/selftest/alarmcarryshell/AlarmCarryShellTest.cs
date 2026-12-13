@@ -209,12 +209,18 @@ namespace Ts3Fixes
             Ok(Only(L.AlarmManager).CallBack.Method.Name == "Idle", "the lot one is back in the lot's manager");
             Ok(Log[1] == kInLine + "captured=2 restored=2 startup=0 owner-gone=0 target-skip=0 replayed=0 global=1 wide=0 mechanisms=Plant.Grow:1,Plant.Idle:1", "line: " + Log[1]);
 
-            // KNOWN: a Global timer of a paged object whose callback is on a live object outside the page set (no Sim). The comment at
-            // left++ says EA would still fire it; the code takes it, so it is off Global while the lot is out.
+            // a Global timer of a paged object whose callback is on a live object outside the page set (no Sim): EA fires by the target, so it
+            // stays in Global and fires on time; a lot manager's one goes with its owner at the drop and is carried
             Reset(true); p = Put<Plant>(5); far = Put<Plant>(8); Add(AlarmManager.Global, p, far.Grow, kOut + 1); Capture(5);
-            // Ok(Live(AlarmManager.Global).Count == 1 && Logged(" left=1"), "a Global timer on a live object is left to EA");
+            Ok(Live(AlarmManager.Global).Count == 1 && Logged(" captured=0 global=0 stale-removed=0 left=1"), "a Global timer on a live object is left to EA: " + Log[0]);
             Drop(5); Back(5); Apply();
-            Ok(Only(AlarmManager.Global).CallBack.Target == (object)far && Only(AlarmManager.Global).ObjectRef == (object)W[5], "after the page-in it is in Global again");
+            Ok(Live(AlarmManager.Global).Count == 1 && Only(AlarmManager.Global).CallBack.Target == (object)far, "it is in Global once, never doubled");
+            Reset(true); p = Put<Plant>(5); Coop live = Put<Coop>(8); Add(AlarmManager.Global, p, live.Egg.Hatch, kOut + 1); Capture(5);
+            Ok(Live(AlarmManager.Global).Count == 1 && Logged(" left=1"), "the same for a component of a live object");
+            Reset(true); p = Put<Plant>(5); Plant pq = Put<Plant>(6); Add(AlarmManager.Global, p, pq.Grow, kOut + 1); Capture(5, 6);
+            Ok(Live(AlarmManager.Global).Count == 0 && Logged(" captured=1 global=1 stale-removed=1 left=0"), "a Global timer on another paged object is carried");
+            Reset(true); p = Put<Plant>(5); far = Put<Plant>(8); Add(L.AlarmManager, p, far.Grow, kOut + 1); Trip(5);
+            Ok(Only(L.AlarmManager).CallBack.Target == (object)far && Only(L.AlarmManager).ObjectRef == (object)W[5] && Logged(" restored=1 "), "a lot timer on a live outside object is carried");
 
             // a static Global callback would still fire while the lot is out: taken off Global too
             Reset(true); p = Put<Plant>(5); Add(AlarmManager.Global, p, Plant.Tick, kOut + 1); Capture(5);
@@ -248,9 +254,13 @@ namespace Ts3Fixes
             Ok(Of(L.AlarmManager, "Rot").mData == kReset, "a delete-on-reset alarm is carried in the wide mode");
             Ok(Logged(" restored=5 ") && Logged(" wide=3 ") && !Unequal(), "wide counts the helper, the component and the delete-on-reset alarm: " + Log[1]);
 
-            // KNOWN: Type.GetFields does not list a base class's private fields, so the copy still names the dropped object
+            // Type.GetFields does not list a base class's private fields: they are remapped and checked like the own ones
             Reset(true); p = Put<Plant>(5); Add(L.AlarmManager, p, new HelperKid(p).Run, kOut + 1); Trip(5);
-            // Ok(Live(L.AlarmManager).TrueForAll(t => ((HelperKid)t.CallBack.Target).Seen != p), "a helper's inherited private object field is remapped, or the alarm is refused");
+            Ok(Live(L.AlarmManager).Count == 1 && ((HelperKid)Only(L.AlarmManager).CallBack.Target).Seen == W[5] && W[5] != p, "a helper's inherited private object field is remapped");
+            Reset(true); p = Put<Plant>(5); Add(L.AlarmManager, p, new HelperKid(Put<Sim>(7)).Run, kOut + 1); Trip(5);
+            Ok(Live(L.AlarmManager).Count == 0 && Logged(" restored=0 ") && Logged(" target-skip=1 "), "a helper with a Sim in an inherited private field is refused: " + Log[1]);
+            Reset(true); p = Put<Plant>(5); Add(L.AlarmManager, null, new HelperKid(p).Run, kOut + 1); Capture(5);
+            Ok(Logged(" captured=1 ") && Live(L.AlarmManager).Count == 0, "an owner-less helper is found by its inherited private object field: " + Log[0]);
         }
 
         static void Startup()
@@ -339,9 +349,9 @@ namespace Ts3Fixes
             Ok(Logged(" restored=1 ") && Logged(" target-skip=1 ") && Logged("[Plant.Grow]"), "without a Global manager at the page-in only the lot's alarms come back");
             Reset(true); p = Put<Plant>(5); AlarmManager.Global = null; Add(L.AlarmManager, p, p.Grow, kOut + 1); Capture(5);
             Ok(Log[0] == kOutLine + "timers=1 captured=1 global=0 stale-removed=0 left=0", "a page-out without one");
-            // KNOWN: the same page-in with a static callback throws out of AcApply (targetBack is true without a manager), the lot's other alarms are lost
-            Reset(true); p = Put<Plant>(5); Add(AlarmManager.Global, p, Plant.Tick, kOut + 1); OutIn(5); AlarmManager.Global = null;
-            // Apply(); Ok(Logged(" target-skip=1 "), "a static Global callback without a Global manager is counted");
+            // the same page-in with a static callback: counted and named, the lot's other alarms still come back
+            Reset(true); p = Put<Plant>(5); Add(AlarmManager.Global, p, Plant.Tick, kOut + 1); Add(L.AlarmManager, p, p.Rot, kOut + 1); OutIn(5); AlarmManager.Global = null;
+            Apply(); Ok(Logged(" restored=1 ") && Logged(" target-skip=1 ") && Logged("[Plant.Tick]") && Only(L.AlarmManager).CallBack.Method.Name == "Rot", "a static Global callback without a Global manager is counted");
         }
 
         static void Armed()

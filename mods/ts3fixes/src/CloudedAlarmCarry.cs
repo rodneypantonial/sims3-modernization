@@ -75,6 +75,14 @@ namespace Ts3Fixes
                 && !typeof(InteractionInstance).IsAssignableFrom(t) && !typeof(Delegate).IsAssignableFrom(t);
         }
 
+        // a helper's fields with its base classes' private ones (Type.GetFields leaves those out: one would be neither checked nor remapped)
+        static List<FieldInfo> AcFields(Type t)
+        {
+            List<FieldInfo> l = new List<FieldInfo>();
+            for (; t != null; t = t.BaseType) l.AddRange(t.GetFields(kInstAll | BindingFlags.DeclaredOnly));
+            return l;
+        }
+
         // the object a callback acts on: its target object, a component's owner, or a closure's first object field
         static GameObject AcAnchor(object target)
         {
@@ -83,7 +91,7 @@ namespace Ts3Fixes
             ObjectComponent oc = target as ObjectComponent;
             if (oc != null) return oc.Owner;
             if (target == null || !AcClosureType(target.GetType())) return null;
-            foreach (FieldInfo f in target.GetType().GetFields(kInstAll)) { g = f.GetValue(target) as GameObject; if (g != null) return g; }
+            foreach (FieldInfo f in AcFields(target.GetType())) { g = f.GetValue(target) as GameObject; if (g != null) return g; }
             return null;
         }
 
@@ -91,7 +99,7 @@ namespace Ts3Fixes
         static bool AcClosure(object c, AcRec r)
         {
             r.RemapF = new List<FieldInfo>(); r.RemapId = new List<ulong>();
-            foreach (FieldInfo f in c.GetType().GetFields(kInstAll))
+            foreach (FieldInfo f in AcFields(c.GetType()))
             {
                 object v = f.GetValue(c);
                 GameObject g = v as GameObject;
@@ -147,6 +155,10 @@ namespace Ts3Fixes
                     int kind = all
                         ? CloudedAlarmCarryCore.TargetAll(cb.Target == null, owner != null && cb.Target == (object)owner, tg != null, tg is Sim, oc != null && oc.Owner != null && !(oc.Owner is Sim), closureOk)
                         : CloudedAlarmCarryCore.Target(cb.Target == null, cb.Target == (object)owner, tg != null, tg is Sim);
+                    // a Global timer on a live object outside the page set (another lot's or a kept one, maybe the household's): EA fires by the
+                    // target alone, a dead owner does not stop it [verified], so it stays EA's and fires on time
+                    bool outside = global && ((tg != null && !AcPaged(tg, paged)) || (oc != null && !AcPaged(oc.Owner, paged)));
+                    if (outside) kind = CloudedAlarmCarryCore.kTargetOther;
                     // a Global / owner-less timer EA would still fire (its target is not the dead object): leave it to EA
                     if (kind == CloudedAlarmCarryCore.kTargetOther && CloudedAlarmCarryCore.RemoveStale(global, ownerRaw == null)) { left++; continue; }
                     r.Global = global; r.NoOwner = ownerRaw == null;
@@ -278,8 +290,8 @@ namespace Ts3Fixes
                 bool ownerBack = r.NoOwner || owner != null;
                 AlarmManager m = r.Global ? AlarmManager.Global : mgr;
                 object target = null;
-                if (ownerBack && r.Method != null && m != null) { try { target = AcTarget(r, owner); } catch (Exception) { target = null; } }
-                bool targetBack = r.Static != null || target != null;
+                if (ownerBack && r.Method != null) { try { target = AcTarget(r, owner); } catch (Exception) { target = null; } }
+                bool targetBack = m != null && (r.Static != null || target != null);   // no Global manager: counted target-skip and named, never a throw
                 object made = ownerBack && targetBack ? AcStartupMade(m, owner, target, r, taken) : null;
                 int d = CloudedAlarmCarryCore.Decide(ownerBack, targetBack, made != null);
                 if (d == CloudedAlarmCarryCore.kSkipOwnerGone) { gone++; if (sFpoKilled.Contains(r.Owner)) killed++; else lost.Add(r.Key); continue; }
