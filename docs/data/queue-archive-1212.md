@@ -187,3 +187,9 @@ Counts: {"B":45,"C":6,"A":26,"EA":52,"D":42,"L":10}. "Replaced" compares repro i
 | ea-save-barrier-matrix-1211 | L | lenovo/ | 0/6 | package only on the Lenovo, open until the Lenovo reports |
 | ea-stone-keep-1211 | L | lenovo/ | 0/3 | package only on the Lenovo, open until the Lenovo reports |
 | ea-stone-keep-r1-1211 | L | lenovo/ | 0/3 | package only on the Lenovo, open until the Lenovo reports |
+
+## 2026-12-14 (merge/fold-mbx-1214 gate)
+Gate selected four queues (changed repros) whose pinned builds are not on this machine.
+- clouded-carrysave-e-1211: archived (build integration-1212b replaced by the fold set; no PLAN.md task names it).
+- atlas-rings-fog-1126, atlas-rings-fog-1126-m1126c: archived (Atlas pins main20g / m1126b replaced by newer atlas-main20n; PLAN.md only lists them as a 11-26 history line).
+- save-empty-lot-1212: stays (PLAN.md names it as the first game run), repinned to fold-mbx-1214-ea169 with --include-pinned (its control job pinned the same build).
