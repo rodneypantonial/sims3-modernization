@@ -3,6 +3,10 @@
 //        clone the public repo into a temp dir, new branch, replace the tree with `git archive <ref>` of this repo, apply
 //        tools/public-strip.json (held-back files and hooks), scrub personal names, check-docs-code, secret scan of the staged diff, commit; with --yes: push, PR, watch checks,
 //        squash-merge with --admin; --no-merge stops after the PR (left open, no merged marker), e.g. to share an RC branch
+//   node tools/publish-public.ts sync --branch-only --branch <name> --ref <sha> [--strip-extra <json>] [--readme-notice <f>] --message-file <f> [--yes]
+//        share a tree for review: same checks, then push the one branch; no PR, no merge, no sync marker, never the default branch or an
+//        existing branch. --strip-extra: a second strip list for this publish only (same format as tools/public-strip.json);
+//        --readme-notice: text put as a quote at the top of README.md in the published tree only
 //   node tools/publish-public.ts release v0.1.6 --native-version 0.36.40 --prev-ini <prev ts3native.ini> --prev-package <prev ts3fixes.package> --message-file <f> [--yes]
 //        sync, then (with --yes) tag the merge commit, watch the tag's build.yml run, download the draft's ts3native zip and
 //        verify it (asi version string, ini sha256 = the tested ini, enabled sections), check and attach the ts3fixes
@@ -36,6 +40,13 @@ const ROOT = resolve(import.meta.dirname, '..');
 // built from pieces so this file survives its own scrub
 // mutant: ["made-up name scrubbed", "Public|Default|someone)", "Public|Default)"]
 // mutant: ["kept name matches as a prefix", "Public|Default|someone)(?:[^\\w~.-]|$))", "Public|Default|someone))"]
+// mutant: ["branch-only opens a PR", "if (o.branchOnly) { log(", "if (false) { log("]
+// mutant: ["branch-only takes the default branch", "if (o.branchOnly) refuseBranch(", "if (false) refuseBranch("]
+// mutant: ["branch-only takes an existing branch", "if (taken) throw", "if (false) throw"]
+// mutant: ["removeNew deletes public files too", "rx.test(f) && !pub.has(f)", "rx.test(f)"]
+// mutant: ["extra strip list ignored", "for (const l of [base, ...(extra ? [extra] : [])])", "for (const l of [base])"]
+// mutant: ["stale match rule accepted", "if (!changed.length) throw", "if (false) throw"]
+// mutant: ["readme notice dropped", "if (o.readmeNotice) {", "if (false) {"]
 const SCRUB: [RegExp, string][] = [[new RegExp('rod' + 'ne\\b', 'gi'), '<user>'], [new RegExp('LAPTOP' + '-M15', 'gi'), '<pc>'], [new RegExp('ALRPan' + 'tonial1', 'gi'), '<pc2>'], [new RegExp('RPan' + 'tonial', 'gi'), '<user>'], // host before user: the host name contains the user name
   // any Windows home folder: back/forward/doubled slashes, 8.3 names (ABC~1); Public/Default stay, <user> and other <placeholders> never match.
   // `someone` is the made-up name for test data (queue regexCases, self-check paths): it stays, or the scrubbed copy fails its own checks (PR 1060)
@@ -97,32 +108,53 @@ export function secretScan(diff: string): string[] {
 }
 
 // tools/public-strip.json (private: it lists itself in remove): what stays off the public repo even though master has it.
-// { remove: [paths], edits: [{ file, replace: [[regex (gm), to]] }], banned: regex }. A rule that matches nothing or a banned
+// { remove: [paths], edits: [{ file | match, replace: [[regex (gm), to]] }], banned: regex }. A rule that matches nothing or a banned
 // hit afterwards throws, so a hook that moved on master stops the sync instead of going public. Returns the edited files.
-export function publicStrip(clone: string): string[] {
+// edits[].match: regex on repo-relative paths (/): the rules run on every matching file, each rule must change at least one.
+// removeNew: regexes on paths; a matching file goes unless the public repo (HEAD of the clone) already has it.
+// extra: a second list for one publish (--strip-extra); both lists apply, both `banned` count.
+type Strip = { remove?: string[]; removeMatch?: string[]; removeNew?: string[]; banned?: string; edits?: { file?: string; match?: string; replace: [string, string][] }[] };
+export function publicStrip(clone: string, extra?: Strip, publicPaths: string[] = []): string[] {
   const p = join(clone, 'tools/public-strip.json');
-  if (!existsSync(p)) return [];
-  const s = JSON.parse(readFileSync(p, 'utf8')) as { remove: string[]; removeMatch?: string[]; banned: string; edits: { file: string; replace: [string, string][] }[] };
-  for (const e of s.edits) {
-    const f = join(clone, e.file);
-    let t = readFileSync(f, 'latin1');
+  if (!existsSync(p)) { if (extra) throw new Error('public-strip: an extra list needs tools/public-strip.json in the source tree'); return []; }
+  const base = JSON.parse(readFileSync(p, 'utf8')) as Strip;
+  const paths = () => walk(clone).map(f => relative(clone, f).replaceAll('\\', '/'));
+  const edited = new Set<string>(), pub = new Set(publicPaths);
+  const lists: Strip[] = [];
+  for (const l of [base, ...(extra ? [extra] : [])]) lists.push(l);
+  for (const e of lists.flatMap(l => l.edits ?? [])) {
+    const files = e.match ? paths().filter(f => new RegExp(e.match!).test(f)) : [e.file!];
     for (const [re, to] of e.replace) {
-      const n = t.replace(new RegExp(re, 'gm'), to);
-      if (n === t) throw new Error(`public-strip: ${e.file}: /${re}/ matched nothing`);
-      t = n;
+      const changed = files.filter(f => {
+        const t = readFileSync(join(clone, f), 'latin1'), n = t.replace(new RegExp(re, 'gm'), to);
+        if (n !== t) writeFileSync(join(clone, f), n, 'latin1');
+        return n !== t;
+      });
+      if (!changed.length) throw new Error(`public-strip: ${e.file ?? e.match}: /${re}/ matched nothing`);
+      for (const f of changed) edited.add(f);
     }
-    writeFileSync(f, t, 'latin1');
   }
-  for (const r of s.remove) rmSync(join(clone, r), { recursive: true, force: true });
+  for (const r of lists.flatMap(l => l.remove ?? [])) rmSync(join(clone, r), { recursive: true, force: true });
   // removeMatch: regexes on repo-relative paths (/); every match goes; a rule that matches nothing throws
-  for (const re of s.removeMatch ?? []) {
-    const rx = new RegExp(re), hit = walk(clone).filter(f => rx.test(relative(clone, f).replaceAll('\\', '/')));
+  for (const re of lists.flatMap(l => l.removeMatch ?? [])) {
+    const rx = new RegExp(re), hit = paths().filter(f => rx.test(f));
     if (!hit.length) throw new Error(`public-strip: removeMatch /${re}/ matched nothing`);
-    for (const f of hit) rmSync(f, { force: true });
+    for (const f of hit) rmSync(join(clone, f), { force: true });
   }
-  const banned = new RegExp(s.banned), left = walk(clone).filter(f => banned.test(readFileSync(f, 'latin1'))).map(f => relative(clone, f));
+  for (const re of lists.flatMap(l => l.removeNew ?? [])) {
+    const rx = new RegExp(re), hit = paths().filter(f => rx.test(f) && !pub.has(f));
+    if (!hit.length) throw new Error(`public-strip: removeNew /${re}/ matched nothing`);
+    for (const f of hit) rmSync(join(clone, f), { force: true });
+  }
+  const banned = lists.flatMap(l => l.banned ? [new RegExp(l.banned)] : []);
+  const left = paths().filter(f => { const t = readFileSync(join(clone, f), 'latin1'); return banned.some(b => b.test(t)); });
   if (left.length) throw new Error(`public-strip: banned text left in:\n${left.join('\n')}`);
-  return s.edits.map(e => e.file);
+  return [...edited];
+}
+
+// --branch-only: a plain name that can never be the default branch
+export function refuseBranch(branch: string, defaultName: string): void {
+  if (!/^[a-z][\w.-]*(\/[\w.-]+)+$/i.test(branch) || branch === defaultName) throw new Error(`--branch-only: "${branch}" must be a <prefix>/<name> branch, not the default branch (${defaultName})`);
 }
 
 // built files and kits never go public as tree files (Atlas asi/kit zips, our asi, EA exe/dll/package): release assets only
@@ -181,7 +213,12 @@ export function pickTagRun(runs: TagRun[], sha: string, pushedAtMs: number): num
 // --- runner ---
 
 type Opts = { yes: boolean; repo: string; remote: string; src: string; ref: string; branch: string; message: string;
+<<<<<<< HEAD
   authorName: string; authorEmail: string; tag?: string; nativeVersion?: string; ini: string; pkg: string; prevIni?: string; prevPkg?: string; quiet?: boolean; noMerge?: boolean };
+=======
+  authorName: string; authorEmail: string; tag?: string; nativeVersion?: string; ini: string; pkg: string; prevIni?: string; prevPkg?: string; quiet?: boolean; noMerge?: boolean; tmpRoot?: string;
+  branchOnly?: boolean; stripExtra?: Strip; readmeNotice?: string; gh?: (args: string[]) => string };  // gh: self-check stub
+>>>>>>> a1e3c2717 (🔧 publish-public: --branch-only, --strip-extra and --readme-notice)
 
 // Every child gets a timeout and no prompts (a credential helper waiting for input hung the queue-end sync 3x on 2026-11-09).
 // Network git/gh: 120 s, local git/tar: 30 s, node check scripts: 600 s. Auth for git over https comes from the env token as an
@@ -232,6 +269,8 @@ function walk(dir: string, out: string[] = []): string[] {
 
 export function publish(o: Opts): { clone: string; commit: string } {
   const log = (s: string) => { if (!o.quiet) console.log(s); };
+  const gh = o.gh ?? ((args: string[]) => run('gh', args));
+  if (o.branchOnly && o.tag) throw new Error('--branch-only is for sync only');
   let n = 0, stopped = false;
   const step = (s: string) => log(`${++n}. ${s}`);
   // a network write (or anything after one): runs only with --yes; a dry run prints it and every later step
@@ -250,7 +289,7 @@ export function publish(o: Opts): { clone: string; commit: string } {
     step(`tested ini ${o.ini}: sha256 ${sha256(testedIni!)}, enabled ${enabledSections(testedIni!.toString('latin1')).join(' ')}`);
   }
   if (o.yes) {
-    const login = run('gh', ['api', 'user', '-q', '.login']);
+    const login = gh(['api', 'user', '-q', '.login']);
     if (login !== o.repo.split('/')[0]) throw new Error(`gh is logged in as ${login}, not ${o.repo.split('/')[0]}: set GH_TOKEN to the personal token`);
     step(`gh account ${login}`);
   }
@@ -258,7 +297,10 @@ export function publish(o: Opts): { clone: string; commit: string } {
   const tmp = mkdtempSync(join(tmpdir(), 'ts3-publish-')), clone = join(tmp, 'pub');
   step(`clone ${o.remote} -> ${clone}`);
   run('git', ['clone', '-q', '--depth', '1', '--filter=blob:none', '--no-checkout', '-c', 'core.autocrlf=false', ...(token() ? [] : ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']), o.remote, clone]);
+  if (o.branchOnly) refuseBranch(o.branch, git(clone, 'rev-parse', '--abbrev-ref', 'origin/HEAD').replace(/^origin\//, ''));
+  if (o.branchOnly) { const taken = git(clone, 'ls-remote', '--heads', 'origin', `refs/heads/${o.branch}`); if (taken) throw new Error(`--branch-only: ${o.branch} already exists on the remote`); }
   step(`branch ${o.branch}`);
+  const publicPaths = git(clone, '-c', 'core.quotePath=false', 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
   git(clone, 'switch', '-q', '-c', o.branch);
   step('empty the tree (git rm -rq . + clean)');
   if (git(clone, 'ls-files')) git(clone, 'rm', '-rq', '.');
@@ -269,10 +311,16 @@ export function publish(o: Opts): { clone: string; commit: string } {
   rmSync(join(tmp, 'src.tar'));
 
   step('public-strip.json: held-back files and hooks');
-  const stripped = publicStrip(clone);
+  const stripped = publicStrip(clone, o.stripExtra, publicPaths);
   log(`   ${stripped.length} files edited`);
   const bins = binaryPaths(walk(clone).map(f => relative(clone, f).replaceAll('\\', '/')));
   if (bins.length) throw new Error(`binary or kit files in the tree (release assets only, never synced):\n${bins.join('\n')}`);
+
+  if (o.readmeNotice) {
+    step('notice at the top of README.md (published tree only)');
+    const f = join(clone, 'README.md'), quote = o.readmeNotice.trim().split(/\r?\n/).map(l => `> ${l}`.trimEnd()).join('\n');
+    writeFileSync(f, `${quote}\n\n${readFileSync(f, 'utf8')}`);
+  }
 
   step('scrub personal names');
   let changed = 0; const left: string[] = [];
@@ -321,9 +369,10 @@ export function publish(o: Opts): { clone: string; commit: string } {
     log('   ok');
   }
   const R = ['--repo', o.repo];
-  remote(`push ${o.branch}`, () => git(clone, 'push', '-q', '-u', 'origin', o.branch), '');
+  remote(`push ${o.branch}`, () => git(clone, 'push', '-q', 'origin', `refs/heads/${o.branch}:refs/heads/${o.branch}`), '');
+  if (o.branchOnly) { log(`   branch only: no PR, no merge (${commit})`); return { clone, commit }; }
   const [title, ...body] = o.message.split('\n');
-  const pr = remote('gh pr create', () => run('gh', ['pr', 'create', ...R, '--head', o.branch, '--title', title, '--body', body.join('\n').trim() || title]), '<pr url>');
+  const pr = remote('gh pr create', () => gh(['pr', 'create', ...R, '--head', o.branch, '--title', title, '--body', body.join('\n').trim() || title]), '<pr url>');
   // --no-merge: share a branch (e.g. an RC for the EA laptop) as an open PR; merged later by a normal sync
   if (o.noMerge) { log(`   left open (--no-merge): ${pr}`); return { clone, commit }; }
   remote(`gh pr checks ${pr} --watch`, () => {
@@ -450,6 +499,18 @@ function selfCheck(): void {
       assert.throws(() => publicStrip(d), /matched nothing/, 'stale rule refused');
       put({ ...cfg, edits: [] });
       assert.throws(() => publicStrip(d), /banned text left in:\s+a\.ts/, 'banned hit refused');
+      const self = { ...cfg, remove: ['tools/public-strip.json'], banned: 'zzz', edits: [] };
+      put({ ...self, edits: [{ match: '[.]ts$', replace: [['^hook.*\n', '']] }] });
+      assert.deepEqual(publicStrip(d), ['a.ts'], 'match: only the changed file is listed');
+      put({ ...self, edits: [{ match: '[.]ts$', replace: [['^gone', '']] }] });
+      assert.throws(() => publicStrip(d), /matched nothing/, 'stale match rule refused');
+      put(self);
+      publicStrip(d, { removeNew: ['^[ab][.]ts$'] }, ['a.ts']);
+      assert.ok(existsSync(join(d, 'a.ts')) && !existsSync(join(d, 'b.ts')), 'extra removeNew: the public file stays, the new one goes');
+      put(self);
+      assert.throws(() => publicStrip(d, { removeNew: ['^a[.]ts$'] }, ['a.ts']), /removeNew .* matched nothing/, 'stale removeNew refused');
+      put(self);
+      assert.throws(() => publicStrip(d, { banned: 'hook' }), /banned text left in:\s+a\.ts/, 'extra banned counts');
     } finally { rmSync(d, { recursive: true, force: true }); }
   }
   assert.deepEqual(binaryPaths(['docs/367-atlas-x.md', 'tools/harness/queues/atlas-p0.json', 'game-copy/atlas-main/atlas.asi', 'kits/atlas-kit-12.zip', 'Bin/TS3W.EXE', 'a/ts3fixes.package']),
@@ -537,7 +598,22 @@ function selfCheck(): void {
     assert.equal(head(), before, 'dry run pushed nothing');
     assert.equal(run('git', ['--git-dir', bare, 'branch', '--list', 'sync/test']), '', 'no branch on the remote');
     const nm = publish({ ...o, branch: 'sync/test-nm', noMerge: true }); // dry run: stops after the PR step, nothing pushed
+<<<<<<< HEAD
     assert.ok(nm.commit, '--no-merge still commits in the clone'); assert.equal(head(), before, '--no-merge dry run pushed nothing');
+=======
+    assert.ok(nm.commit, '--no-merge still commits in the clone');
+    for (const k of [r, nm]) rmSync(resolve(k.clone, '..'), { recursive: true, force: true }); assert.equal(readdirSync(tmpRoot).length, 0, 'review clones removed'); assert.equal(head(), before, '--no-merge dry run pushed nothing');
+    // --branch-only --yes against the local bare repo: one new branch, main untouched, no gh call but the login
+    writeFileSync(join(src, 'README.md'), '# T\n'); g(src, 'add', '-A'); g(src, 'commit', '-qm', 'readme');
+    const ghCalls: string[] = [], bo: Opts = { ...o, yes: true, branchOnly: true, branch: 'preview/t', readmeNotice: 'PREVIEW\nsecond', gh: a => { ghCalls.push(a[0]!); if (a[0] !== 'api') throw new Error('gh ' + a.join(' ')); return 'example'; } };
+    const br = publish(bo);
+    assert.equal(run('git', ['--git-dir', bare, 'rev-parse', 'preview/t']), br.commit, '--branch-only pushed the branch');
+    assert.equal(run('git', ['--git-dir', bare, 'show', 'preview/t:README.md']), '> PREVIEW\n> second\n\n# T', 'notice on top of README.md');
+    assert.equal(head(), before, '--branch-only leaves main alone'); assert.deepEqual(ghCalls, ['api'], '--branch-only opens no PR');
+    assert.throws(() => publish(bo), /already exists on the remote/, '--branch-only never updates a branch');
+    assert.throws(() => publish({ ...bo, branch: 'main' }), /not the default branch/, '--branch-only refuses main');
+    assert.throws(() => refuseBranch('release/main', 'release/main'), /not the default branch/); refuseBranch('preview/x-1', 'main');
+>>>>>>> a1e3c2717 (🔧 publish-public: --branch-only, --strip-extra and --readme-notice)
     // a secret in the source stops the sync before the commit
     writeFileSync(join(src, 'docs/b.md'), `token ${fake[2]}\n`); g(src, 'add', '-A'); g(src, 'commit', '-qm', 'two');
     assert.throws(() => publish({ ...o, branch: 'sync/test2' }), /possible secrets[\s\S]*docs\/b.md: AWS access key/, 'secret stops the sync');
@@ -564,7 +640,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
     yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, 'self-check': { type: 'boolean' },
     repo: { type: 'string', default: 'rodneypantonial/sims3-modernization' }, remote: { type: 'string' }, ref: { type: 'string', default: 'master' },
     branch: { type: 'string' }, message: { type: 'string' }, 'message-file': { type: 'string' },
-    'if-behind': { type: 'boolean' }, 'no-merge': { type: 'boolean' }, 'min-gap-min': { type: 'string', default: '60' },
+    'if-behind': { type: 'boolean' }, 'no-merge': { type: 'boolean' }, 'branch-only': { type: 'boolean' }, 'strip-extra': { type: 'string' }, 'readme-notice': { type: 'string' }, 'min-gap-min': { type: 'string', default: '60' },
     'author-name': { type: 'string' }, 'author-email': { type: 'string' }, 'native-version': { type: 'string' },
     'prev-ini': { type: 'string' }, 'prev-package': { type: 'string' },
     ini: { type: 'string', default: join(ROOT, 'native/ts3native/out/ts3native.ini') }, package: { type: 'string', default: join(ROOT, 'build/ts3fixes.package') },
@@ -575,6 +651,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
       if (a.yes && a['dry-run']) throw new Error('--yes and --dry-run together');
       if (a['if-behind'] && p[0] !== 'sync') throw new Error('--if-behind is for sync only');
       if (a['no-merge'] && (p[0] !== 'sync' || a['if-behind'])) throw new Error('--no-merge is for a manual sync only');
+      if (a['branch-only'] && (p[0] !== 'sync' || a['if-behind'] || a['no-merge'] || !a.branch)) throw new Error('--branch-only is for a manual sync and needs --branch <name>');
       const synced = a['if-behind'] || a.yes ? run('git', ['rev-parse', (a.ref ?? defaultBranch(ROOT))], ROOT) : ''; // read before the sync starts: a later commit is not marked synced
       if (a['if-behind']) {
         const d = behindDecision(synced, readMarker(), Date.now(), Number(a['min-gap-min']));
@@ -589,11 +666,12 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
       const tag = p[0] === 'release' ? p[1] : undefined;
       const r = publish({ yes: !!a.yes, repo: a.repo!, remote: a.remote ?? `https://github.com/${a.repo}.git`, src: ROOT, ref: (a.ref ?? defaultBranch(ROOT)),
         branch: a.branch ?? (tag ? `release/${tag}` : `sync/${new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')}`), message, authorName, authorEmail,
-        tag, nativeVersion: a['native-version'], ini: a.ini!, pkg: a.package!, prevIni: a['prev-ini'], prevPkg: a['prev-package'], noMerge: !!a['no-merge'] });
+        tag, nativeVersion: a['native-version'], ini: a.ini!, pkg: a.package!, prevIni: a['prev-ini'], prevPkg: a['prev-package'], noMerge: !!a['no-merge'],
+        branchOnly: !!a['branch-only'], stripExtra: a['strip-extra'] ? JSON.parse(readFileSync(a['strip-extra'], 'utf8')) : undefined, readmeNotice: a['readme-notice'] ? readFileSync(a['readme-notice'], 'utf8') : undefined });
       console.log(a.yes ? 'done' : `dry run done; the clone stays for review: ${r.clone}`);
       if (a.yes) {
         rmSync(resolve(r.clone, '..'), { recursive: true, force: true });
-        if (!tag && !a['no-merge']) { mkdirSync(resolve(MARKER, '..'), { recursive: true }); writeFileSync(MARKER, JSON.stringify({ sha: synced, at: new Date().toISOString() }) + '\n'); }
+        if (!tag && !a['no-merge'] && !a['branch-only']) { mkdirSync(resolve(MARKER, '..'), { recursive: true }); writeFileSync(MARKER, JSON.stringify({ sha: synced, at: new Date().toISOString() }) + '\n'); }
       }
     } else {
       console.error('usage: node tools/publish-public.ts sync|release <vX.Y.Z> --message-file <f> [--native-version X.Y.Z] [--yes] | --self-check');
