@@ -83,6 +83,25 @@ namespace Ts3Fixes
             return n;
         }
 
+        // farsimaway: Sims removed with a home that is out, and how many of them the placeholder pickers could take (the cause: 0)
+        static int sFnrAway, sFnrAwayT4;
+        static string FnrAwayCount()
+        {
+            int takes = 0, claims = 0, t4 = 0, dist;
+            foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)
+                if (e.Value != null && e.Value.CreatedSim == null && sUhNoPh.ContainsKey(e.Key) && !IsPlayerDesc(e.Value) && CbOut(DsHome(e.Value))) { takes++; if (LgT4(e.Key, out dist) != null) t4++; }
+            foreach (KeyValuePair<ulong, DsRec> e in sDs)
+                if (e.Value.D != null && e.Value.D.CreatedSim == null && !sFt4Desc.ContainsKey(e.Key) && !IsPlayerDesc(e.Value.D) && CbOut(DsHome(e.Value.D))) { claims++; if (LgT4(e.Key, out dist) != null) t4++; }
+            sFnrAway = takes + claims; sFnrAwayT4 = t4;
+            return "away takes=" + takes + " claims=" + claims + " placeholder-pickable=" + t4;
+        }
+        static ulong FnrHex(string line, string key)
+        {
+            int i = line != null ? line.IndexOf(key) : -1;
+            ulong v;
+            return i >= 0 && line.Length >= i + key.Length + 16 && ulong.TryParse(line.Substring(i + key.Length, 16), System.Globalization.NumberStyles.HexNumber, null, out v) ? v : 0;
+        }
+
         static bool FnrFarState(ulong id) { FM.Rec r = sFs == null ? null : sFs.Find(id); return r != null && FarSimShadowCore.Far(r.State); }
 
         // an NPC the far model would take now, lowest id first; never household, selected or unknown scope
@@ -264,6 +283,53 @@ namespace Ts3Fixes
                 bool on = ShortcutOn("npcpartyhost");
                 bool ok = what.EndsWith("expect broken") ? FRC.PartyOff(on, back) : FRC.PartyOk(on, back, player, FnrHouseholdHeld());
                 return (ok ? "as expected: " : "WRONG: ") + "far hosts offered " + n + ", kept by EA's list " + l.Count + ", put back " + back + ", player " + player + ", npcpartyhost " + on + hh;
+            }
+
+            // ---- farsimaway (return table F2): residents of a home that stays out visit, fill a venue, host a party
+            if (mode == "away-arm")
+            {   // the camera looks at a community lot EA wants more Sims on, away from the household, as a player would
+                Household act = Household.ActiveHousehold;
+                Lot hhLot = act != null ? act.LotHome : null, best = null;
+                float h = SimClock.HoursPassedOfDay, gap = 0.999f;
+                foreach (object o in LotManager.AllLots)
+                {
+                    Lot l = o as Lot;
+                    if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null || CbOut(l)) continue;
+                    MetaAutonomyTuning t = MetaAutonomyManager.GetTuning(l.GetMetaAutonomyVenueType());
+                    if (t == null || (hhLot != null && EcDistCm(l.GetCenterPosition(), hhLot.GetCenterPosition()) < 2 * LgRadiusCm())) continue;
+                    float g = t.DesiredNumSims(l, h, false) - LgOnLot(l);
+                    if (g > gap) { gap = g; best = l; }
+                }
+                if (best == null) return "WRONG: no community lot EA wants Sims on now, away from the household (hollow)";
+                CameraController.FocusOnLot(best.LotId, 20f, 45f, 0f);
+                sFnrLot = best.LotId;
+                return "armed: away venue lot=0x" + best.LotId.ToString("X16") + " venue=" + best.GetMetaAutonomyVenueType() + " want=" + (int)gap + " hour=" + (int)h + " " + FnrAwayCount() + " away-on=" + (LaOn() ? 1 : 0);
+            }
+            if (mode == "away")
+            {
+                int brought = (int)(sLg.A[LivenessCore.AVenue] + sLg.A[LivenessCore.AVisit] + sLg.A[LivenessCore.AHost]), paged = (int)sLg.A[LivenessCore.APaged],
+                    failed = (int)sLg.A[LivenessCore.AFailed], player = (int)sLg.K[LivenessCore.Player];
+                string st = LaStatus() + "; " + FnrAwayCount();
+                if (what.EndsWith("expect broken")) return (FRC.AwayOff(LaOn(), brought, sFnrAway, sFnrAwayT4) ? "as expected: " : "WRONG: ") + st + hh;
+                // the Sim of the last bring (sLaLast: "... sim=0x<id> for=<venue|visit|host> ... to=0x<lot> home=0x<lot> ...")
+                ulong id = FnrHex(sLaLast, " sim=0x"), to = FnrHex(sLaLast, " to=0x"), homeId = FnrHex(sLaLast, " home=0x");
+                string want = w.Length > 1 ? w[1] : "";
+                bool poll = what.EndsWith(" wait");   // the queue polls the arrival: never WRONG (a WRONG answer throws), the verdict is "expect fixed"
+                if (sLaLast == null || !sLaLast.Contains(" for=" + want + " ")) return "WRONG: the last bring is not a " + want + ": " + st;
+                SimDescription d = SimDescription.Find(id);
+                Sim s = d != null ? d.CreatedSim : null;
+                bool body = s != null && !s.HasBeenDestroyed;
+                if (d != null && IsPlayerDesc(d)) player++;
+                if (want == "host")
+                {
+                    FieldInfo cur = typeof(NpcParty).GetField("sNpcParty", BindingFlags.Static | BindingFlags.NonPublic);
+                    NpcParty p = cur != null ? cur.GetValue(null) as NpcParty : null;
+                    return (FRC.AwayHostOk(LaOn(), body, FnrBodies(id), body && p != null && p.Host == s, (int)sLg.A[LivenessCore.AHost], paged, failed, player, FnrHouseholdHeld()) ? "as expected: " : "WRONG: ")
+                        + "host body " + (body ? 1 : 0) + ", hosts EA's party " + (body && p != null && p.Host == s ? 1 : 0) + ", home out now " + (CbOut(LotManager.GetLot(homeId)) ? 1 : 0) + "; " + st + hh;
+                }
+                bool onLot = body && s.LotCurrent != null && s.LotCurrent.LotId == to, homeOut = CbOut(LotManager.GetLot(homeId));
+                return (poll ? "armed: " : FRC.AwayOk(LaOn(), body, FnrBodies(id), onLot, homeOut, paged, failed, player, FnrHouseholdHeld()) ? "as expected: " : "WRONG: ")
+                    + want + " body " + (body ? 1 : 0) + ", on the lot " + (onLot ? 1 : 0) + ", home out " + (homeOut ? 1 : 0) + "; " + st + hh;
             }
 
             // ---- festival crowd (eventcrowd): the camera looks at the festival lot, as a player would

@@ -1072,6 +1072,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9339 | reserved (short-pagein-rootcause-1213, `fixes-9339`) | page-ins refused because a dropped object's script handle stayed (stuck drop) |
 | 9340-9344 | reserved (far-newrepros-1212, `fixes-9340`) | farcensus moodlet rule counts (last census): far-old, far-new, buff-end, buff-other, buff-carry (FarTake.cs UhCensus) |
 | 9345-9354 | reserved (desim-dead-refs-fix-1213, `fixes-9345`) | desimrefs (DesimRefs.cs): Sims scrubbed, situation refs cleared at the fade, timer alarms removed, refs cleared after the dispose, refs cleaned at load, household / unknown skipped, bodies kept (desimsitkeep), roster unreadable, errors, census dead (gauge) |
+| 9355-9362 | reserved (far-liveness-f2-1213, `fixes-9355`) | liveness pickers for residents of homes that stay out (Liveness.cs La*, switch farsimaway; mirror of LivenessCore.A): 9355 candidate lists built, 9356 venue brings, 9357 visit brings, 9358 party hosts made, 9359 no hidden spot, 9360 make failed, 9361 homes paged in by a make (must be 0), 9362 spare (walkers, not built). Player Sims reached: 9215 (must be 0) |
 | 9363 | reserved (ea-laptop-agent, `fixes-9363`) | desimsave G2: NPCs made in saves with no active household (DesimSave.cs kDsNoActive), docs/handoff/far-gap-fix-1213.md |
 | 9364 | reserved (ea-laptop-agent, `fixes-9364`) | farsimt4 G3: placeholder records dropped because the description lost its home (FarSimT4.cs Ft4DropHomeLost), docs/handoff/far-gap-fix-1213.md |
 | **9365+** | next free | reserve here  |

@@ -53,7 +53,7 @@ const pins = (): Pin[] => {
     const g = groups.find((x) => x.names.includes(n))?.g, l = on.find((x) => x.includes(` far switches ${g}: `)) ?? '';
     return { re: `clouded-desim: far switches ${g}: (.* )?${n}=${v}( |$)`, match: l, noMatch: l.replace(new RegExp(`(^| )${n}=${v}( |$)`), `$1${n}=${1 - v}$2`) };
   };
-  const live = 'ts3fixes: clouded-desim: far switches live-state: surface=1 driver=1 t4=1 ring=1 floor=1 crowd=1 hbsaillive=1';
+  const live = 'ts3fixes: clouded-desim: far switches live-state: surface=1 driver=1 t4=1 ring=1 floor=1 crowd=1 hbsaillive=1 away=1';
   return [...[...set.on, ...set.tunablesOn].map((k) => ({ re: `^ts3fixes: settings on: (.*, )?${k}(, |$)`, match: `ts3fixes: settings on: kAutLive, ${k}, kZd`, noMatch: `ts3fixes: settings on: kAutLive, ${k}X, kZd` })),
     ...set.switchesOn.map((n) => swPin(n, 1)), ...set.switchesOff.map((n) => swPin(n, 0)),
     { re: 'clouded-desim: far switches live-state: surface=1 driver=1 t4=1 ring=1 floor=1 crowd=1 ', match: live, noMatch: live.replace('ring=1', 'ring=0') }];

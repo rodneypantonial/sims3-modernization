@@ -32,6 +32,21 @@ namespace Ts3Fixes
             return on && events >= 1 && brought >= 1 && errors == 0 && player == 0 && hhHeld == 0;
         }
 
+        // farsimaway (return table F2, Liveness.cs La*). off: nobody brought, and the cause shows: Sims away with their home, none of
+        // which the placeholder pickers can take. paged = homes a make paged in (must be 0).
+        public static bool AwayOff(bool on, int brought, int away, int t4Pickable) { return !on && brought == 0 && away >= 1 && t4Pickable == 0; }
+        // a venue or visit Sim: one body, on the lot it was sent to, its home still out, nothing paged in by the make
+        public static bool AwayOk(bool on, bool body, int bodies, bool onLot, bool homeOut, int paged, int failed, int player, int hhHeld)
+        {
+            return on && body && bodies == 1 && onLot && homeOut && paged == 0 && failed == 0 && player == 0 && hhHeld == 0;
+        }
+        // a party host: EA has its party with this host. The home is not asked: EA places the host at home at once
+        // (DisplayInvitation.EnsureHostAtHome) and clouding's own party rule pages the home in for that.
+        public static bool AwayHostOk(bool on, bool body, int bodies, bool hostsParty, int made, int paged, int failed, int player, int hhHeld)
+        {
+            return on && body && bodies == 1 && hostsParty && made >= 1 && paged == 0 && failed == 0 && player == 0 && hhHeld == 0;
+        }
+
         // no = FscForce's answer (null = accepted)
         public static bool TieOk(bool body, string no, bool farOrParked, int hhHeld) { return body && no == "excluded tie" && !farOrParked && hhHeld == 0; }
 
@@ -71,6 +86,13 @@ namespace Ts3Fixes
         // mutant: ["tied: taken Sim passes", "body && lotLoaded && !taken", "body && lotLoaded"]
         // mutant: ["party: household host passes", "back >= 1 && player == 0 && hhHeld", "back >= 1 && hhHeld"]
         // mutant: ["crowd: player passes", "errors == 0 && player == 0 && hhHeld", "errors == 0 && hhHeld"]
+        // mutant: ["away: off arm passes with the switch on", "return !on && brought == 0 && away", "return brought == 0 && away"]
+        // mutant: ["away: off arm hollow", "brought == 0 && away >= 1 && t4Pickable", "brought == 0 && t4Pickable"]
+        // mutant: ["away: second body passes", "return on && body && bodies == 1 && onLot", "return on && body && onLot"]
+        // mutant: ["away: never arrived passes", "bodies == 1 && onLot && homeOut", "bodies == 1 && homeOut"]
+        // mutant: ["away: home paged in passes", "onLot && homeOut && paged == 0 && failed", "onLot && failed"]
+        // mutant: ["away host: no party passes", "bodies == 1 && hostsParty && made", "bodies == 1 && made"]
+        // mutant: ["away host: make paged the home", "made >= 1 && paged == 0 && failed", "made >= 1 && failed"]
         // mutant: ["tie: other refusal passes", "no == \"excluded tie\"", "no != null"]
         // mutant: ["buff: end effect accepted", "noEnd == \"excluded timedBuff\"", "true"]
         // mutant: ["buff: no run-down", "left > 0f && left < left0 &&", "left > 0f &&"]

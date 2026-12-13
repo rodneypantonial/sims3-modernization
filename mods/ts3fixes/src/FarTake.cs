@@ -374,7 +374,7 @@ namespace Ts3Fixes
             CbDiag(FwState());
             foreach (string[] grp in sUhSw) CbDiag(UhSwLine(grp));
             CbDiag("clouded-desim: far switches live-state: surface=" + (FxSurface(OnSimThread()) ? 1 : 0) + " driver=" + (sFs != null && FsoLive() ? 1 : 0) + " t4=" + (Ft4On() ? 1 : 0)
-                + " ring=" + (FrOn() ? 1 : 0) + " floor=" + (LgFloorOn() ? 1 : 0) + " crowd=" + (EcOn() ? 1 : 0) + " hbsaillive=" + (HsLiveOn() ? 1 : 0));
+                + " ring=" + (FrOn() ? 1 : 0) + " floor=" + (LgFloorOn() ? 1 : 0) + " crowd=" + (EcOn() ? 1 : 0) + " hbsaillive=" + (HsLiveOn() ? 1 : 0) + " away=" + (LaOn() ? 1 : 0));
             return r;
         }
 
@@ -386,7 +386,7 @@ namespace Ts3Fixes
             new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
                 "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems" },
             new[] { "live", "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "clouddesimkeep",
-                "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes" } };
+                "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes", "farsimaway" } };
         static string UhSwLine(string[] g)
         {
             string r = "clouded-desim: far switches " + g[0] + ":";

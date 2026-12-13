@@ -206,16 +206,17 @@ namespace Ts3Fixes
             return FarSimShadowCore.DistCm(dx * dx + dz * dz);
         }
 
-        static List<EventCrowdCore.Cand> EcCands(Vector3 at)
+        // only: one source (Liveness.cs LaCands asks for the removed ones, return-table F2); -1 = all, the festival's list
+        static List<EventCrowdCore.Cand> EcCands(Vector3 at, int only = -1)
         {
             List<EventCrowdCore.Cand> c = new List<EventCrowdCore.Cand>();
             foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)
             {
-                if (!sFt4.Has(e.Key) || sEc.Has(e.Key) || !EcMay(e.Value)) continue;
+                if (!sFt4.Has(e.Key) || sEc.Has(e.Key) || (only >= 0 && only != (sUhNoPh.ContainsKey(e.Key) ? EventCrowdCore.SRemoved : EventCrowdCore.SFar)) || !EcMay(e.Value)) continue;
                 Vector3 p;
                 c.Add(new EventCrowdCore.Cand(e.Key, sUhNoPh.ContainsKey(e.Key) ? EventCrowdCore.SRemoved : EventCrowdCore.SFar, sFt4Pos.TryGetValue(e.Key, out p) ? EcDistCm(p, at) : int.MaxValue));
             }
-            if (DrOn())
+            if (DrOn() && (only < 0 || only == EventCrowdCore.SRemoved))
                 foreach (KeyValuePair<ulong, DsRec> e in sDs)
                 {
                     SimDescription d = e.Value.D;
@@ -224,12 +225,13 @@ namespace Ts3Fixes
                 }
             foreach (Household hh in Household.sHouseholdList)
             {
+                if (only >= 0) break;
                 if (hh == null || hh.IsSpecialHousehold || hh.IsTravelHousehold || hh == Household.ActiveHousehold || hh.LotHome != null) continue;
                 foreach (SimDescription d in hh.SimDescriptions)
                     if (d != null && d.LotHome == null && !sEc.Has(d.SimDescriptionId) && !sFt4Desc.ContainsKey(d.SimDescriptionId) && !sDs.ContainsKey(d.SimDescriptionId) && EcMay(d))
                         c.Add(new EventCrowdCore.Cand(d.SimDescriptionId, EventCrowdCore.SHomeless, 0));
             }
-            if (FrOn())
+            if (FrOn() && only < 0)
                 foreach (ulong id in Fp.Ids())
                 {
                     Sim s;
@@ -244,7 +246,7 @@ namespace Ts3Fixes
         // A hidden footpath spot near the lot: the entry, then 8 directions at 100, 150 and 200 m, a few asks per check.
         static bool EcSpot(EcEvent e, out Vector3 spot)
         {
-            Vector3 entry = e.L.EntryPoint();
+            Vector3 entry = CbOut(e.L) ? e.L.GetCenterPosition() : e.L.EntryPoint();   // a home that is out (Liveness.cs LaBring): no object of it is asked
             for (int i = 0; i < kEcTriesPerCheck; i++, e.Probe = (e.Probe + 1) % kEcProbes)
             {
                 Vector3 p = entry;
