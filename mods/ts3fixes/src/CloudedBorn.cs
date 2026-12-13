@@ -1033,14 +1033,43 @@ namespace Ts3Fixes
             return s;
         }
 
+        // The household whose lots a page-in keeps its hands off: the active one, on a trip without one the last one (EA keeps it there when
+        // the last Sim died or was taken away). A first visit without a base camp opens Edit Town while still travelling: the travelling one.
+        // known = false: the world is still loading or a Sim is about to be selected, so wait.
+        // Only for page-ins; every gate that lets a lot go reads Household.ActiveHousehold and refuses without one.
+        static Household CbScopeHousehold(out bool known)
+        {
+            Household h = Household.ActiveHousehold;
+            if (h == null && GameStates.IsOnVacation) h = GameStates.sOldActiveHousehold;
+            if (h == null && GameStates.IsTravelling && GameStates.IsEditTownState) h = GameStates.TravelHousehold;
+            known = CloudedCore.PageInScopeKnown(h != null, GameStates.IsPlayFlowState, GameStates.GetInWorldSubState() != null, GameStates.IsTravelling, GameStates.sNextSimToSelect != null);
+            return h;
+        }
+
+        // mutant: ["without a household no other Sim's queue counts","if (!anySimIsPlayers) return false;","return false;"]
+        // mutant: ["a placeholder in use by a Sim on the lot is destroyed","if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return true;","if (false) return true;"]
+        // mutant: ["a placeholder somebody walks to is destroyed","q.Target == g) return true;","q.Target == null) return true;"]
+        // an EnsureLotObjects placeholder somebody needs. No household to tell the player's Sims by: every Sim in the world counts as one,
+        // and what he is on his way to is in use too
+        static bool CbInUse(GameObject g, bool anySimIsPlayers)
+        {
+            if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return true;
+            if (!anySimIsPlayers) return false;
+            foreach (Sim s in LotManager.Actors)
+                if (s != null && s.InteractionQueue != null)
+                    foreach (Sims3.Gameplay.Interactions.InteractionInstance q in s.InteractionQueue.InteractionList) if (q != null && q.Target == g) return true;
+            return false;
+        }
+
         // docs/370 §168: EA's owner lot (set once at the object's first lot, persisted) is another lot whose household is not exempt
         static bool CbForeignOwned(GameObject g, Lot lot)
         {
             Lot ol;
             try { ol = g.GetOwnerLot(); } catch (Exception) { return false; }   // unresolved: counted (strict)
             if (ol == null || lot == null) return false;
-            Household ah = Household.ActiveHousehold, oh = ol.Household;
-            return CloudedCore.ForeignOwnedOut(true, ol != lot && !ol.IsWorldLot, oh != null && (oh == ah || (ah == null && !GameStates.IsPlayFlowState)));
+            bool known;
+            Household ah = CbScopeHousehold(out known), oh = ol.Household;
+            return CloudedCore.ForeignOwnedOut(true, ol != lot && !ol.IsWorldLot, oh != null && (oh == ah || !known));
         }
 
         // docs/370 §96: per-object detail for the object diff, numbers only (id, class ref, product key, tenth-unit position, parent / other owner lot, level).
@@ -1268,8 +1297,10 @@ namespace Ts3Fixes
             // the household now lives on a born lot (docs/370 §38 G10): never touched, logged once so a run shows it
             // NPC homes (VacantRow under unloaddesim) are born with a Household: they page in like a vacant home once the active
             // household is known (play flow: none yet; live: set). Unknown (still loading) stays -7 unlogged: the play flow / live retry pages it.
-            Household ah = Household.ActiveHousehold;
-            bool hhKnown = ah != null || GameStates.IsPlayFlowState;
+            // Edit Town, CAS, build mode and a town whose household is gone have none and never will by waiting: known (CbScopeHousehold).
+            bool hhKnown;
+            Household ah = CbScopeHousehold(out hhKnown);
+            bool anySim = ah == null && !GameStates.IsPlayFlowState;
             if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }   // a wait, not a failure (no forced retry)
             // a half loaded lot: the rest of its own page comes in, also where the household lives by now
             bool half = sSgPartial.ContainsKey(id), hhLot = !CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot);
@@ -1279,7 +1310,7 @@ namespace Ts3Fixes
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = SgSpawns(id, CbSpawns(lot));
             if (half) e.RemoveAll(g => hhLot || SgOnPage(id, g.ObjectId.Value));   // the page's own (native skips them), and nothing of the household's lot is destroyed
             bool any = sSgLastTry == id;   // save guard's last try: a placeholder in use stays, and a destroyed one still listed is no reason to wait
-            if (any) e.RemoveAll(g => g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0);
+            if (any) e.RemoveAll(g => CbInUse(g, anySim));
             int nk = CloudedCore.BesideKept(n, CloudedIc.KeptOn(id));   // §56.5: the lot's objects beside its kept ones (native count)
             if (!CloudedCore.KeepBeside(nk, e.Count, p.Count, sp.Count, tries > 0 || last))
             {
@@ -1290,7 +1321,7 @@ namespace Ts3Fixes
             }
             int hidden = nk - e.Count - p.Count - sp.Count;   // native objects script does not see (retry only, §22): not layer content
             uint rowFlags = CloudedIc.Expect(Lo(id), Hi(id), 3);   // §209: read while the row is still listed
-            foreach (GameObject g in e) if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return -7;
+            foreach (GameObject g in e) if (CbInUse(g, anySim)) return -7;
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { CbDestroyGated(g); PatchCounters()[6012]++; }
             int stay = CloudedIc.LotCount(Lo(id), Hi(id));
             if (stay != n - e.Count && !any) { lag = CloudedCore.kLagDestroy; return -7; }
@@ -1711,6 +1742,8 @@ namespace Ts3Fixes
             // docs/370 §58: a lag is no failure: tried again next frame, no backoff, no line (rc1i/rerun19: 14 vacant lots -7 at Play)
             if (CloudedCore.SettleWait(st == null ? 0 : st[0], lag)) { if (st == null) sCbSettle[id] = st = new int[] { 0, lag }; st[0]++; return false; }
             sCbSettle.Remove(id);
+            // the wait for a household ended without one: the lot would stay empty for good (NEVER_LOG)
+            if (lag == CloudedCore.kLagHousehold) DiagLine("cloudedborn: no-household refused lot=0x" + id.ToString("X16") + " why=" + why);
             int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = ++f;
             if (f == 1) PatchCounters()[6005]++;   // lots, not retries (rerun8: failed 23 = 2 lots at -21 + 3 lots' -7 retries)
             sCbBackoff[id] = CbNowUs() + (long)Math.Min(300000000.0, 5000000.0 * Math.Pow(2, Math.Min(f - 1, 6)));   // 5 s doubling to 5 min
@@ -1744,22 +1777,23 @@ namespace Ts3Fixes
             // §99: an NPC home's leftover data object goes too (EA's StartupComplete destroys every one in the world, homes included;
             // bp c1205d2: 5 NPC homes wbd-pending left=1 objects +1). The active household's lot, or any household lot while the
             // active household is unknown outside Play Flow, stays untouched.
-            Household ah = Household.ActiveHousehold;
-            if (lot.Household != null && (lot.Household == ah || (ah == null && !GameStates.IsPlayFlowState))) return 0;
+            bool known;
+            Household ah = CbScopeHousehold(out known);
+            if (lot.Household != null && (lot.Household == ah || !known)) return 0;
             if (!CloudedCore.WbdReplayDue(k.Flags)) return 0;
             List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject> w = new List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>();
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
                 if (o != null && !o.HasBeenDestroyed) w.Add(o);
             if (w.Count == 0) return 0;
-            bool known = k.WbdPre != null;
-            bool surplus = !known && CbStateMk(lot, k.Id, null, null).Count - w.Count == (int)k.N;
+            bool origin = k.WbdPre != null;
+            bool surplus = !origin && CbStateMk(lot, k.Id, null, null).Count - w.Count == (int)k.N;
             int n = 0, kept = 0;
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in w)
             {
-                if (!CloudedCore.WbdLateKill(known, known && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId), surplus)) { kept++; continue; }
+                if (!CloudedCore.WbdLateKill(origin, origin && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId), surplus)) { kept++; continue; }
                 try { CbDestroyGated(o); n++; } catch (Exception) { }
             }
-            if (n > 0 || kept > 0) CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " kept=" + kept + " basis=" + (known ? "origin" : "count") + " passes=" + k.Passes);
+            if (n > 0 || kept > 0) CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " kept=" + kept + " basis=" + (origin ? "origin" : "count") + " passes=" + k.Passes);
             return n;
         }
 
@@ -2458,7 +2492,12 @@ namespace Ts3Fixes
             int n = CbCount();
             FpoDirtyPoll(); FpoSpawnReplay();   // docs/399 S5: Build/Buy / Edit Town marks the active lot dirty
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
-            if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            if (GameStates.IsTravelling)
+            {   // first visit without a base camp: Edit Town opens before the arrival ends. Page-ins only, their checks run after the arrival
+                if (n > 0 && !sSaveBarrier && GameStates.IsEditTownState) { CbClock(); CbPageAll("edit town", false, null); }
+                return;
+            }
             MrpLaterStep();   // docs/370 §166: unknown-scope page-ins re-pushed once there is an active household
             EvrStep();   // docs/405 §10: EP-venue targets kept for EA's placement re-cloud (before ScStep / RcStep: hands its lot when the job is free)
             ScStep();   // docs/370 §67: the save-complete re-cloud hands its next lot to the re-cloud job

@@ -10428,3 +10428,11 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 ## 859. Re-cloud: planned route against the lot (2026-12-13, docs/416 §8; not run)
 - [inferred] `Route.GetSegmentStartPoint` / `GetSegmentEndPoint` describe straight lines. Guard: segments shorter than 95% of `GetRouteLength` less 1 m hold the lot.
 - [inferred] Most of the 97 near refusals of sv-rcauto-visits (1212d) had a route that passes the lot by; the log holds no route geometry. Check: the `sum` line with the switch on.
+
+## 860. Lots loaded while no household is active (2026-12-13, docs/handoff/no-active-household-pagein-1213.md; compiled, not run)
+- [read in code] Without an active household `CbStep` refused every home that had a household and something standing on it (native -7); Edit Town from a save made without a household goes to `InWorldState`, not play flow. Fix: `CbScopeHousehold` + `CloudedCore.PageInScopeKnown`.
+- [inferred] A first visit without a base camp opens Edit Town while `IsTravelling` is still true, so `CbStep` returned early there; it now does page-ins only until the arrival. Check: first trip of a save without base camp, `cloudedborn:` lines.
+- [inferred] `CbInUse` over every Sim of `LotManager.Actors` finds a placeholder somebody walks to from another lot (`InteractionQueue.InteractionList`, `Target`).
+- [inferred] `ThHomeHold` without a household: one more round every 10 minutes (`HomeWaitMs`); it ends when a household is active. The trip home is never given up while nobody can ask again.
+- [inferred] Saving without an active household carries nothing (`CarryExempt`): every deferred lot is paged in by the settle passes and `SgRetry`, then the write goes ahead.
+- [unchecked on EA 1.69] `GameStates.sOldActiveHousehold`, `sNextSimToSelect`, `GetInWorldSubState`, `IsTravelling`, `TravelHousehold`: read in Steam 1.67 scripts only.

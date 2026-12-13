@@ -1940,6 +1940,11 @@ static class CloudedCensusTest
             CloudedCore.LotFacts v = Clear(); v.Residential = 1; v.DesimClear = 1;
             Check(CloudedCore.Decide(v, false) == CloudedCore.kCloudable && CloudedCore.VacantRow(v, true), "vacant home with the stub: row flagged vacant");
             Check(!CloudedCore.VacantRow(v, false), "vacant flag only with kCloudedVacant");
+            for (int i = 0; i < 32; i++)
+            {
+                bool hh = (i & 1) != 0, pf = (i & 2) != 0, up = (i & 4) != 0, trav = (i & 8) != 0, sim = (i & 16) != 0;
+                Check(CloudedCore.PageInScopeKnown(hh, pf, up, trav, sim) == (i % 4 != 0 || i == 4), "page-in scope, input " + i);   // without household and play flow: only a world that is up, not travelling, no Sim pending
+            }
             Check(CloudedCore.BornHouseholdPageIn(false, false, false, false), "born page-in: no household, always");
             Check(CloudedCore.BornHouseholdPageIn(true, true, false, false), "born page-in: NPC home pages in once the active household is known");
             Check(!CloudedCore.BornHouseholdPageIn(true, false, false, false), "born page-in: active household unknown counts as household");

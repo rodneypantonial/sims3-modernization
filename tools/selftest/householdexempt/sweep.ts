@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 export const SRC = join(resolve(import.meta.dirname, '..', '..', '..'), 'mods', 'ts3fixes', 'src');
 export const FILES = /^(Clouded|FarSim|UnloadDesim|DesimReturn|DesimRefs|EventCrowd|Liveness)\w*\.cs$|^\w*Trip\w*\.cs$/;
 const PURE = /Core\.cs$|^FarSimModel\.cs$|Checks\.cs$/;
-const PRED = /IsPlayerSim\(|IsNpcSim\(|IsPlayerDesc\(|HouseholdExempt\(|HouseholdLift\(|UdPlayer\(|CiPlayer\(|CiRelPlayer\(|RhAwayPlayer\(|DeadDescPlayer\(|RhScope\(|ActiveHousehold\b|IsSelectable|SelectedActor|ActiveActor|IsInActiveHousehold|HouseholdTooOn\(|ScopeExcl\(|UnknownScope|\bIsActive\b/;
+const PRED = /IsPlayerSim\(|IsNpcSim\(|IsPlayerDesc\(|HouseholdExempt\(|HouseholdLift\(|UdPlayer\(|CiPlayer\(|CiRelPlayer\(|RhAwayPlayer\(|DeadDescPlayer\(|RhScope\(|ActiveHousehold\b|CbScopeHousehold\(|IsSelectable|SelectedActor|ActiveActor|IsInActiveHousehold|HouseholdTooOn\(|ScopeExcl\(|UnknownScope|\bIsActive\b/;
 const COND = /(\bif\s*\(|\bwhile\s*\(|\?|&&|\|\||\breturn\b).*(household|selected|exempt|player)/i;
 
 export const norm = (l: string) => l.trim().replace(/\s+/g, ' ');

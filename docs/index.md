@@ -1,4 +1,5 @@
 - `docs/370-clouded-progressive-world-load.md` §229.2 (2026-12-13, built, not run): grave lookup while the lot is out: `kCloudedGraveLookup`, `GraveLookup.cs`, log `gravelookup:`.
+- `docs/handoff/no-active-household-pagein-1213.md` (2026-12-13, compiled, NOT RUN; ledger §860): lots refused while no household is active (Edit Town from a save without one, edit other town, trip with all dead), `CbScopeHousehold`, `PageInScopeKnown`, `HomeWaitMs`; docs/51 �851.
 - `docs/handoff/integration-1212e-fold2.md` (2026-12-13): second fold into 1212e, conflicts, test package list, open gaps.
 - `docs/handoff/household-wish-load-1213.md` (2026-12-13, compiled, NOT RUN): household wishes, opportunities and jobs on clouded lots, `householdtargets`.
 - `docs/handoff/beside-skip-on-ea-1213.md` (2026-12-13, built for Steam and EA, not run; ledger §854): `[Clouded] BesideSkip` made ready for EA 1.69: a handed parent row is tested before EA resolves it (`ClXctxEnd`, I-1213-34), id table hash, harness op `saveguard-half:<lot>`, repro `clouded-half-load-beside-sv`, queue draft beside it
