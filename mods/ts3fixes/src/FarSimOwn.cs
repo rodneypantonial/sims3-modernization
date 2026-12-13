@@ -27,14 +27,14 @@ namespace Ts3Fixes
     {
         const int kFsoC = 5160, kFsoRingCm = 2500;  // RingMinM 25 (docs/355 §2.3)
         static readonly FarSimOwnCore sFso = new FarSimOwnCore();
-        static int sFsoT2, sFsoTwo0;  // sFsoTwo0: second claims before this machine started
+        static int sFsoT2, sFsoTwo0, sFsoTwoSeen;  // sFsoTwo0: second claims before this machine started; sFsoTwoSeen: already named in a stand-down hit
 
         static bool FsoLive() { return ShortcutOn("farsimt3") && !ShortcutOn("farsimshadow"); }
 
         // At start (after the machine exists) and after every key change. True: stood down (§2.3).
         static bool FsoClamp(FM.Cfg c, bool start)
         {
-            if (start) sFsoTwo0 = sFso.TwoOwners;
+            if (start) sFsoTwo0 = sFsoTwoSeen = sFso.TwoOwners;
             if (start && FsoLive()) { c.RingCm = kFsoRingCm; c.BoundaryPassMin = 1; }
             int b = FarSimOwnCore.Clamp(c);
             if (b == 0) return false;
@@ -42,7 +42,7 @@ namespace Ts3Fixes
             DiagLine("farsimt3: clamp " + b + " (1/2 dwell raised, 4 ring lowered, 8 stand-down): R_live " + c.LiveRadiusCm / 100 + " ring "
                 + c.RingCm / 100 + " R_far " + c.FarRadiusCm / 100 + " m, dwell " + c.FarDwellMin + "/" + c.ParkedDwellMin + " min");
             if ((b & 8) == 0 || sFs == null) return false;
-            sFs.StandDown(SimClock.CurrentTicks);
+            sFs.StandDown(SimClock.CurrentTicks, "clamp");
             return true;
         }
 
@@ -59,6 +59,7 @@ namespace Ts3Fixes
             int[] k = PatchCounters();
             k[kFsoC + 9] = sFsoT2;
             sFsoT2 = 0;
+            if (sFso.TwoOwners > sFsoTwoSeen) { sFsoTwoSeen = sFso.TwoOwners; FsHit(FM.COwnerConflict, sFso.TwoOwnersId, FM.XNone, "secondClaim", "twoOwners"); }
             sFs.N[FM.COwnerConflict] = sFso.TwoOwners - sFsoTwo0 + sFsnConflict;  // + FS-14: a story action that found the Sim still parked  // docs/345 V1: the next Audit stands the machine down (§14)
             if (sFso.Count == 0) return;
             foreach (ulong id in sFso.Ids())

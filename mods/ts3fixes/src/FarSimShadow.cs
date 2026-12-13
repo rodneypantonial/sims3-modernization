@@ -86,7 +86,7 @@ namespace Ts3Fixes
         static readonly FsTabs sFsNear = new FsTabs(), sFsHour = new FsTabs();
         static readonly FM.ErrTable sFsRelDrift = new FM.ErrTable("relDrift", 0, 1, 3, 6, 15);
         static int sFsGen, sFsPassAt = -1, sFsPendAt, sFsHhCount, sFsSwitches = -1;
-        static bool sFsTaskUp, sFsSaid, sFsDrift;
+        static bool sFsTaskUp, sFsSaid, sFsDrift, sFsFarSaid;
         static long sFsNextPass, sFsNextSample, sFsNextVenues, sFsEaBelow40, sFsFriendHours, sFsDriftSkipped, sFsModelDrift, sFsEaDrift, sFsNeedLod;
         static Household sFsHh;
         static Sim sFsSel;
@@ -155,9 +155,11 @@ namespace Ts3Fixes
                     else { sFrecNone++; DiagLine("farsim: replay off, the machine runs live: " + (src == null ? "no record from ts3native" : sFs.ReplayState)); }
                 }
                 sFs.OnDrop = delegate(ulong id) { sFsSnap.Remove(id); };
+                sFs.M.OnHit = FsHitNote;
+                sFs.M.OnStandDown = FsStoodLine;   // before FsoClamp and FsnStart: both can stand the machine down at start
                 FsoClamp(c, true);  // FS-6: live ring and pass, dwell and radius clamps (FarSimOwn.cs)
                 FsnStart();  // FS-14: NRaas StoryProgression compat stand-down while farsimnraas is off (FarSimNraas.cs)
-                sFsSaid = false;
+                sFsSaid = sFsFarSaid = false;
                 sFsNextPass = sFsNextSample = sFsNextVenues = 0;
                 sFsSwitches = -1;
             }
@@ -307,6 +309,47 @@ namespace Ts3Fixes
             }
         }
 
+        // The stand-down lines (docs/handoff/far-standdown-1213.md): one head line and one line per counted Sim at EVERY stand-down,
+        // before the promote. Never capped by a line counter (a machine stands down once a world; at most FM.Machine.kHitCap Sims).
+        // Sim names are in-game names; no path, no account name.
+        static string sFsExclWhy = "none";   // the fact or error behind the last FsExcl / FsInputs.Excl answer
+        static void FsStoodLine(string reason, long now)
+        {
+            try
+            {
+                FM.Machine m = sFs.M;
+                string head = FarSimShadowCore.DownHead(reason, now, m.N, m.Hits.Count, m.HitsCut);
+                DiagLine(head); ShortcutLog(head);
+                for (int i = 0; i < m.Hits.Count; i++) DiagLine(FarSimShadowCore.DownSim(m.Hits[i]));
+            }
+            catch (Exception) { PatchCounters()[kFsErrors]++; }
+        }
+
+        // At the count: the Sim may be half disposed or gone one frame later, so its facts are read now. Each read on its own.
+        static void FsHitNote(FM.Hit h)
+        {
+            string name = "?", facts = "";
+            try
+            {
+                Sim s; SimDescription d = null;
+                bool inPass = sFsSims.TryGetValue(h.Id, out s) && s != null;
+                if (inPass) d = s.SimDescription;
+                if (d == null) sFt4Desc.TryGetValue(h.Id, out d);
+                if (d != null) name = d.FullName;
+                facts = " inPass=" + (inPass ? 1 : 0) + " destroyed=" + (inPass && s.HasBeenDestroyed ? 1 : 0) + " desc=" + (d != null ? 1 : 0) + " body=" + (d != null && d.CreatedSim != null ? 1 : 0)
+                    + " autonomy=" + (inPass && s.Autonomy != null ? 1 : 0) + " household=" + (d != null && d.Household != null ? 1 : 0)
+                    + " active=" + (d != null && d.Household != null && d.Household == Household.ActiveHousehold ? 1 : 0) + " parked=" + (sFpCore != null && Fp.Parked(h.Id) ? 1 : 0) + " held=" + (sFt4.Has(h.Id) ? 1 : 0);
+            }
+            catch (Exception e) { facts += " noteError=" + e.GetType().Name; }
+            h.Note = "name=" + name + " fact=" + sFsExclWhy + facts;
+        }
+        // a count made outside the machine (drift pair, ownership): fact = the test that counted it
+        static void FsHit(int counter, ulong id, int excl, string via, string fact)
+        {
+            try { sFsExclWhy = fact; sFs.M.AddHit(counter, id, excl, SimClock.CurrentTicks, via); }
+            catch (Exception) { PatchCounters()[kFsErrors]++; }
+        }
+
         static void FsOffHhLot(ulong id) { int at = sFsOnHhLot.BinarySearch(id); if (at >= 0) sFsOnHhLot.RemoveAt(at); }
 
         // EP6 by polling: the active household, its size or the selected Sim changed. Every record of a Sim now in scope is
@@ -385,9 +428,11 @@ namespace Ts3Fixes
             sFs.Audit(now);         // V2, V4, stand-down
             FsoPassEnd(now);        // FS-6: tier gauge, ownership audit
             FsFinishPending(now);
+            bool hour = false;
             if (now >= sFsNextSample)
             {
                 sFsNextSample = now + sFs.C.Ticks(60);
+                hour = true;
                 for (int i = 0; i < sFsPass.Count; i++)
                 {
                     Sim s = sFsPass[i];
@@ -400,6 +445,14 @@ namespace Ts3Fixes
                 }
             }
             FsCounters();
+            {
+                // once a sim hour, and at the first pass end after the first far Sim of this world (a short job has no full hour)
+                long far = 0;
+                for (int i = FM.FarHome; i <= FM.VisitProposed; i++) far += sFs.ByState[i];
+                long taken = far + sFt4.Count + sFs.N[FM.CGoFar] + sFt4.Demotes + sUhN[UhHeld];
+                if (FarSimShadowCore.HourDue(hour, taken, sFsFarSaid)) DiagLine(FarSimShadowCore.HourLine(far, sFt4.Count, sFs.N[FM.CGoFar], sFt4.Demotes, sUhN[UhHeld], sFs.StoodDown));
+                if (taken > 0) sFsFarSaid = true;
+            }
             k[kFsPasses]++;
             k[kFsSnaps] = sFsSnap.Count;
             sFsPassAt = -1;
@@ -473,8 +526,10 @@ namespace Ts3Fixes
                 Household act = Household.ActiveHousehold;
                 // the order and the exclusion each fact names: FarSimShadowCore.Excl (scope first); each probe runs only when every
                 // earlier fact was false
+                int fact = -1;
                 int x = FarSimShadowCore.Excl(delegate(int f)
                 {
+                    fact = f;
                     switch (f)
                     {
                         case FarSimShadowCore.FGone: return s == null || s.HasBeenDestroyed;
@@ -508,9 +563,17 @@ namespace Ts3Fixes
                     }
                     return false;
                 });
+                sFsExclWhy = x != FM.XNone ? FarSimShadowCore.kFactName[fact] : "none";   // the last fact asked is the one that answered
                 return x != FM.XNone ? x : EcExcl(s);   // eventcrowd: a Sim brought to a running festival stays live
             }
-            catch (Exception) { return FM.XUnknownScope; }
+            catch (Exception e) { sFsExclWhy = FsErrText(e); return FM.XUnknownScope; }
+        }
+
+        // type and throwing method only: a message could carry a path
+        static string FsErrText(Exception e)
+        {
+            try { return "error:" + e.GetType().Name + (e.TargetSite != null ? "@" + e.TargetSite.Name : ""); }
+            catch (Exception) { return "error"; }
         }
 
         // §5.4 safe point, the parts a getter can answer: empty queue, no running interaction, standing, not carried or
@@ -774,7 +837,8 @@ namespace Ts3Fixes
             public int Excl(ulong id)
             {
                 Sim s;
-                return sFsSims.TryGetValue(id, out s) ? FsExcl(s) : FM.XUnknownScope;  // a Sim the last pass did not see: unknown scope
+                if (!sFsSims.TryGetValue(id, out s)) { sFsExclWhy = "notInPass"; return FM.XUnknownScope; }  // a Sim the last pass did not see: unknown scope
+                return FsExcl(s);
             }
             public int WakeMin(ulong id) { FsSnap sn; return sFsSnap.TryGetValue(id, out sn) ? sn.WakeMin : 360; }
             // shortcut: start / finish hour and work days of the current level, not Occupation.IsWorkHour with its overrides
