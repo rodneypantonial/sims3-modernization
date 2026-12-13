@@ -252,13 +252,13 @@ namespace Ts3Fixes
         }
 
         // read only: what still names the destroyed s, one DEADREF line per holder field (at most 60 lines per load)
-        static void DhReport(Sim s, string name, bool fix, bool player, List<Situation> all)
+        static void DhReport(Sim s, string name, bool fix, bool player, List<Situation> all, List<DhTimer> tm)
         {
             DH.Decide hit = delegate (object o) { return DhNames(o, s) ? DH.kClear : DH.kLeave; };
             Dictionary<string, int> run = new Dictionary<string, int>(), stored = new Dictionary<string, int>(), timer = new Dictionary<string, int>();
             int n = 0, none = 0;
             foreach (Situation x in all) DH.Scrub(x, hit, false, ref n, ref none, DhStored(x) ? stored : run);
-            foreach (DhTimer t in DhNodeTimers(true))
+            foreach (DhTimer t in tm)
                 try { if (ReferenceEquals(t.Node.Owner, s)) { string key = t.Node.GetType().Name + ".mOwner"; int had; timer.TryGetValue(key, out had); timer[key] = had + 1; } }
                 catch (Exception) { }
             DhReportLines(fix, player, "running", run, name); DhReportLines(fix, player, "stored", stored, name); DhReportLines(fix, player, "timer", timer, name);
@@ -284,6 +284,7 @@ namespace Ts3Fixes
             if (sDhPending.Count == 0) return;
             long now = CbNowUs();
             List<Situation> all = null;   // one walk serves every Sim that went this frame
+            List<DhTimer> tm = null;      // the alarms too (was one full walk per Sim, fix on or off); read again only after timers were ended
             int done = 0;
             for (int i = sDhPending.Count - 1; i >= 0; i--)
             {
@@ -309,10 +310,12 @@ namespace Ts3Fixes
                         if (p.Running != null) foreach (Situation x in p.Running) if (DhStored(x)) DH.Scrub(x, hit, DhOther, true, ref n, ref kept, null);   // exited since the fade; one that still runs is never written
                         foreach (Situation x in all) if (DhStored(x)) DH.Scrub(x, hit, DhOther, true, ref n, ref kept, null);
                         int timers = DhTimersEnd(hit, ref kept);
+                        if (timers > 0) tm = null;
                         DhAdd(kDhGone, n); DhAdd(kDhTimers, timers); DhAdd(kDhHh, kept);
                         if (n + timers + kept > 0) DhLog("desimrefs: scrub sim=" + name + " at=gone refs=" + n + " timers=" + timers + " household-left=" + kept);
                     }
-                    DhReport(s, name, on, player, all);
+                    if (tm == null) tm = DhNodeTimers(true);   // one alarm walk per pass
+                    DhReport(s, name, on, player, all, tm);
                 }
                 catch (Exception x) { DhAdd(kDhErrors, 1); DhLog("desimrefs: gone pass threw " + x.GetType().Name); }
             }
