@@ -37,6 +37,7 @@ namespace Ts3Fixes
                 + " scope=" + (h.Excl >= 0 && h.Excl < FM.kExcl ? FM.kExclName[h.Excl] : "excl" + h.Excl) + " via=" + h.Via + " tick=" + h.Tick + " " + (h.Note ?? "name=?");
         }
         // once a sim hour while the far machine runs: a queue requires a far Sim (taken or held) from it
+        public static bool HourDue(bool hour, long taken, bool said) { return hour || (taken > 0 && !said); }
         public static string HourLine(long far, int held, long goFar, int demotes, int takes, bool stood)
         {
             return "farsim: hour far=" + far + " held=" + held + " goFar=" + goFar + " demotes=" + demotes + " takes=" + takes + " stood=" + (stood ? 1 : 0);

@@ -118,6 +118,10 @@ static class ShellsTest
             Eq("activeHousehold", FarSimShadowCore.kFactName[FarSimShadowCore.FInActive], "fact name: household");
             Eq("selected", FarSimShadowCore.kFactName[FarSimShadowCore.FSelected], "fact name: selected");
             Eq("farsim: hour far=3 held=2 goFar=7 demotes=4 takes=1 stood=0", FarSimShadowCore.HourLine(3, 2, 7, 4, 1, false), "hour line");
+            Eq(true, FarSimShadowCore.HourDue(true, 0, true), "hour line: every sim hour");
+            Eq(true, FarSimShadowCore.HourDue(false, 1, false), "hour line: at the first far Sim");
+            Eq(false, FarSimShadowCore.HourDue(false, 1, true), "hour line: the first far Sim once");
+            Eq(false, FarSimShadowCore.HourDue(false, 0, false), "hour line: not without a far Sim");
             Eq("farsim: hour far=0 held=0 goFar=7 demotes=4 takes=1 stood=1", FarSimShadowCore.HourLine(0, 0, 7, 4, 1, true), "hour line, stood down");
         }
 #endif

@@ -86,7 +86,7 @@ namespace Ts3Fixes
         static readonly FsTabs sFsNear = new FsTabs(), sFsHour = new FsTabs();
         static readonly FM.ErrTable sFsRelDrift = new FM.ErrTable("relDrift", 0, 1, 3, 6, 15);
         static int sFsGen, sFsPassAt = -1, sFsPendAt, sFsHhCount, sFsSwitches = -1;
-        static bool sFsTaskUp, sFsSaid, sFsDrift;
+        static bool sFsTaskUp, sFsSaid, sFsDrift, sFsFarSaid;
         static long sFsNextPass, sFsNextSample, sFsNextVenues, sFsEaBelow40, sFsFriendHours, sFsDriftSkipped, sFsModelDrift, sFsEaDrift, sFsNeedLod;
         static Household sFsHh;
         static Sim sFsSel;
@@ -159,7 +159,7 @@ namespace Ts3Fixes
                 sFs.M.OnStandDown = FsStoodLine;   // before FsoClamp and FsnStart: both can stand the machine down at start
                 FsoClamp(c, true);  // FS-6: live ring and pass, dwell and radius clamps (FarSimOwn.cs)
                 FsnStart();  // FS-14: NRaas StoryProgression compat stand-down while farsimnraas is off (FarSimNraas.cs)
-                sFsSaid = false;
+                sFsSaid = sFsFarSaid = false;
                 sFsNextPass = sFsNextSample = sFsNextVenues = 0;
                 sFsSwitches = -1;
             }
@@ -428,14 +428,11 @@ namespace Ts3Fixes
             sFs.Audit(now);         // V2, V4, stand-down
             FsoPassEnd(now);        // FS-6: tier gauge, ownership audit
             FsFinishPending(now);
+            bool hour = false;
             if (now >= sFsNextSample)
             {
                 sFsNextSample = now + sFs.C.Ticks(60);
-                {
-                    long far = 0;
-                    for (int i = FM.FarHome; i <= FM.VisitProposed; i++) far += sFs.ByState[i];   // Sizes of the last pass end
-                    DiagLine(FarSimShadowCore.HourLine(far, sFt4.Count, sFs.N[FM.CGoFar], sFt4.Demotes, sUhN[UhHeld], sFs.StoodDown));
-                }
+                hour = true;
                 for (int i = 0; i < sFsPass.Count; i++)
                 {
                     Sim s = sFsPass[i];
@@ -448,6 +445,14 @@ namespace Ts3Fixes
                 }
             }
             FsCounters();
+            {
+                // once a sim hour, and at the first pass end after the first far Sim of this world (a short job has no full hour)
+                long far = 0;
+                for (int i = FM.FarHome; i <= FM.VisitProposed; i++) far += sFs.ByState[i];
+                long taken = far + sFt4.Count + sFs.N[FM.CGoFar] + sFt4.Demotes + sUhN[UhHeld];
+                if (FarSimShadowCore.HourDue(hour, taken, sFsFarSaid)) DiagLine(FarSimShadowCore.HourLine(far, sFt4.Count, sFs.N[FM.CGoFar], sFt4.Demotes, sUhN[UhHeld], sFs.StoodDown));
+                if (taken > 0) sFsFarSaid = true;
+            }
             k[kFsPasses]++;
             k[kFsSnaps] = sFsSnap.Count;
             sFsPassAt = -1;
