@@ -3,6 +3,7 @@
   "stopQueueOnFail": true,
   "agentPackage": "game-copy/earc-v035-1213/ts3agent.package",
   "gateBranch": "release/v035",
+  "edition": "ea",
   "rewind": "off",
   "regexCases": {
     "^ts3native 0\\.36\\.350-v035rc1 ": {

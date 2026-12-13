@@ -1,5 +1,6 @@
 {
   "note": "v035-proof-1213-ea (2026-12-13): in-game proof of two v0.3.5 switches on the EA laptop, correctness only (no timing), off arm and on arm in one load, forced stress. No job saves, reloads or travels (release/v035 has no 69b170f33; clouding is off in this set). A switch whose job is not PASS goes OFF in the release; HOLLOW proves nothing. Handoff: docs/handoff/v035-proof-1213.md.",
+  "edition": "ea",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.earc-v035-proof-1213",
   "rewind": "off",

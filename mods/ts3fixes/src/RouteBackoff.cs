@@ -286,7 +286,7 @@ namespace Ts3Fixes
                 // moving and the READY poll that follows finds it done: the same drain, no wait. Same poll cap. Cost: a job of
                 // another task that starts right after ours delays this task's collect until it ends. Timing only, no Sim
                 // scope (same as jobyield's StepAside). Counters [1275] polls skipped, [1276] waits with one.
-                // readyowndone (docs/664, default off; needs jobyieldready and a ts3native with JOBBUSY op 3): the same ask on this
+                // readyowndone (docs/664, default on; needs jobyieldready and a ts3native with JOBBUSY op 3): the same ask on this
                 // plan's own route, so ts3native answers "not busy" once this route's job is done (and READY would force no
                 // footprint drain): the task collects its result at once instead of skipping polls while other Sims' jobs run back
                 // to back. Same result, same collect; only the tick moves. An older ts3native answers false (EA's GetOption: bit

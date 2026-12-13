@@ -2,6 +2,7 @@
   "note": "v035-school-1213 (2026-12-13): normal-play proof that children and teens in town go to school again (docs/574 §9, our bug in v0.3.0 to v0.3.4, fixed in release/v035). Steam 1.67, set steam-v035-school-1213. Sunset Valley, clock moved only to 05:00, then normal speed through the school start; school_census counts who went. HOLLOW = no school day or nobody of school age. Fits after the running 1212d run or at the v0.3.5 start check, about 15 min.",
   "stopQueueOnFail": false,
   "gateBranch": "release/v035",
+  "edition": "steam",
   "agentPackage": "game-copy/ts3agent.package.steam-v035-school-1213",
   "rewind": "off",
   "regexCases": {

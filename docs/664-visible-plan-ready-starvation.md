@@ -1,7 +1,7 @@
 # 664: visible Sims wait for a route job that is already done (readyowndone)
 
-2026-12-10, static + one player log (build 0.36.310-m1203d, Isla Paradiso, ~2.7 h), built from code; A/B s2864/65 and s2868/69 (contributor); ON in the v0.3.5 RC, needs CI / in-game confirmation of the native build.
-Switch `readyowndone` (ts3fixes, OFF in v0.3.5, §8; needs `jobyieldready` and a ts3native with JOBBUSY op 3), counters
+2026-12-10, static + one player log (build 0.36.310-m1203d, Isla Paradiso, ~2.7 h), built from code; A/B s2864/65 and s2868/69 (contributor); ON in v0.3.5 after its in-game proof on EA 1.69 (§8).
+Switch `readyowndone` (ts3fixes, ON in v0.3.5, §8; needs `jobyieldready` and a ts3native with JOBBUSY op 3), counters
 [6036-6038] ([6039] spare), native log line `route jobs ready own:`, native selftest `TestJobYield` case 7.
 
 ## 1. How an async plan runs [verified, code]
@@ -94,10 +94,18 @@ Household (gate WARN): the flagged lines are the existing `skipped` poll flag in
 its own finished job sooner, with the same planner, job and result, so household Sims get the vanilla result with less
 wait (CLAUDE.md: proven-exact speedups stay for controlled Sims). No exemption is needed.
 
-## 8. In-game proof (2026-12-13, run 5 times, no PASS: OFF in v0.3.5)
+## 8. In-game proof (2026-12-13, PASS in the 6th run: ON in v0.3.5)
 
-Result: `readyowndone` is OFF in v0.3.5, because Rodney's rule is "on only with a passing fresh repro" and no run passed. The
-last run (12:33 PHT, build a3d1955f5, EA 1.69) failed through a fault in the test, not in the switch. Its last check compares
+Result: PASS on EA 1.69, queue `v035-proof-1213-ea`, job `bp-readyowndone-proof-ea`, 17:30 PHT, build b9cd21be7 (the corrected check).
+Off arm: asks +0, native let through +0, 1785 polls skipped. On arm: asks +594, READY let through +380, native +89. All six route
+hashes of the selected Sim are equal (CF5848C5, 3 off, 3 on). 0 script errors, 0 forbidden log lines. `verdict.ts` first called the row
+HOLLOW because no counter family is named after the switch; it now reads the repro's own `value_check` marks (`STEP_PROOF`).
+Not covered: a run on Steam 1.67 (same code path, offline selftest only).
+
+### The five runs before it
+
+The switch was off while no run had passed (Rodney's rule: on only with a passing fresh repro). The
+fifth run (12:33 PHT, build a3d1955f5, EA 1.69) failed through a fault in the test, not in the switch. Its last check compares
 six route hashes, but the pattern expects `}` right after `"sig"` while the agent's answer has `"paths"` there, so it cannot
 match any answer. The answer itself is what the check was meant to accept: all six hashes are equal (CF5848C5, 3 off, 3 on).
 The steps before it passed: off arm asks +0 and native +0 with 1544 polls skipped, on arm asks +611, let through +370, native

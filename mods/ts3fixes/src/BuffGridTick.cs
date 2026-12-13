@@ -31,23 +31,23 @@ namespace Ts3Fixes
         public class BuffGridTickHook
         {
             static SimInfo sInfo;         // the SimInfo the queued task updates (the last one this frame)
-            static bool sQueued, sRunning;
+            static ObjectGuid sTask;      // the queued task: a world quit kills it unrun, so a plain "queued" flag would stay set and the panel would never rebuild again
+            static bool sRunning;
 
             public void ChangedHook(SimInfo info)
             {
                 if (sRunning || !sBuffGridTickReady || !ShortcutOn("buffgridtick")) { ChangedOrig(info); return; }
                 int[] c = PatchCounters();
                 sInfo = info;
-                if (sQueued) { c[kBgtFolded]++; return; }
-                sQueued = true;
+                if (TaskAlive(sTask)) { c[kBgtFolded]++; return; }
                 c[kBgtQueued]++;
-                Simulator.AddObject(new LoopTask(Run));
+                sTask = Simulator.AddObject(new LoopTask(Run));
             }
 
             static void Run()
             {
                 SimInfo i = sInfo;
-                sInfo = null; sQueued = false;
+                sInfo = null; sTask = ObjectGuid.InvalidObjectGuid;
                 Sims3.Gameplay.UI.HudModel hm = Sims3.Gameplay.UI.Responder.Instance == null ? null : Sims3.Gameplay.UI.Responder.Instance.HudModel as Sims3.Gameplay.UI.HudModel;
                 if (i == null || hm == null) return;
                 sRunning = true;
