@@ -7,9 +7,9 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
-    "^ts3native 0[.]36[.]353-int1212d ": {
+    "^ts3native 0[.]36[.]354-int1212d ": {
       "match": [
-        "ts3native 0.36.353-int1212d 2026-12-12 21:00:00"
+        "ts3native 0.36.354-int1212d 2026-12-12 21:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.348-int1212c 2026-12-12 21:00:00"
@@ -198,7 +198,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]353-int1212d ": 1,
+        "^ts3native 0[.]36[.]354-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
         "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1,
@@ -248,7 +248,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]353-int1212d ": 1,
+        "^ts3native 0[.]36[.]354-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1
       },
       "logForbid": {
@@ -295,7 +295,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]353-int1212d ": 1,
+        "^ts3native 0[.]36[.]354-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
         "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1,

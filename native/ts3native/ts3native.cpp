@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.353-int1212d"  // integration-1212d with [EaCrashFixes] DeviceListLock (docs/51 §847)
+#define TS3NATIVE_VERSION "0.36.354-int1212d"  // integration-1212d + the three object-loss fixes of clouding (docs/handoff/dataloss-fold-1212d.md)
+// was "0.36.353-int1212d"  // integration-1212d with [EaCrashFixes] DeviceListLock; never run
 // was "0.36.352-devlist1213"  // test build: int1212d + DeviceListLock
 // was "0.36.351-int1212d"  // integration-1212d = 1212c + far-Sim folds, re-cloud trigger, rabbit-hole cloud fixes, save guard both halves (docs/handoff/integration-1212d.md)
 // was "0.36.350-savepaged1212"  // test build: integration-1212d a51a05941 + save guard first half; 0.36.349 was never built

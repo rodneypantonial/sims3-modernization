@@ -1067,6 +1067,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9324-9329 | `FarBuff.cs` / `FarBuffCore.cs` (`fixes-9324`), `farsimbuffs` | built 2026-12-12 (branch feature/far-buff-rule-1212, default off, not run in game): takes the moodlet rule saves (switch off: would save) / refused for an end effect / refused, other / moodlets put back / ran out while away / errors. Moved from 9289-9294. 9300-9307 far-rebuild-1212 and 9308-9323 event-crowds-1212 are reserved on their own branches |
 | 9330-9332 | reserved (generic-catchup-1212, `fixes-9330`; was 9248-9250, taken by desim-return) | generic catch-up G1-G3 calls per family: R producers, D decay, T processes (docs/403 §4.8) |
 | 9333-9334 | reserved (save-paged-empty-1212, `fixes-9333`) | save guard: lots short of their page census before the write; travel saves written with a lot still out |
+| 9335 | reserved (save-paged-empty-fix2-1212, `fixes-9335`) | save guard: page-ins outside a save that lost objects |
 | 9336-9338 | reserved (recloud-short-1213, `fixes-9336`) | clouding: page-ins found short, shorts repaired by a retry, lots given up on |
 | 9339 | reserved (short-pagein-rootcause-1213, `fixes-9339`) | page-ins refused because a dropped object's script handle stayed (stuck drop) |
 | **9340+** | next free | reserve here  |
