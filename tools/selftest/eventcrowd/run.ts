@@ -20,6 +20,9 @@ import assert from 'node:assert/strict';
 const ec = readFileSync(src('EventCrowd.cs'), 'utf8').replace(/\s+/g, ' ');
 assert.ok(ec.includes('if (!EventCrowdCore.HomePagesIn(home != null, home != null && CbOut(home), home != null && CbIsProxy(home.LotId, CloudedReaderProxyCore.kPxVehicle))) return true; sEc.K[EventCrowdCore.EProxyHome]++; return false;'),
   'EcMay leaves out a Sim whose home is out as a vehicle proxy and counts it');
+assert.ok(ec.includes('if (EventCrowdCore.Evicted(d.Household != null, home != null, home == null && EcInBin(d.Household))) { EcEvicted(d); return false; }') && ec.indexOf('EventCrowdCore.Evicted(') < ec.indexOf('if (!EventCrowdCore.HomePagesIn('),
+  'K4: EcMay (the one predicate of the festival crowd and farsimaway) refuses a member of a household in the bin');
+assert.ok(/static bool EcInBin\(Household h\) \{ foreach \(HouseholdContents c in Bin\.Singleton\.Households\) if \(c != null && c\.Household == h\) return true; return false; \}/.test(ec), 'K4: the bin is read through EA\'s own list; unreadable throws into EcMay\'s catch (never taken)');
 assert.equal(ec.split('EcMay(').length - 1, 4, 'EcMay: its definition and the three description sources of EcCands');
 console.log('eventcrowd: source pins ok');
 

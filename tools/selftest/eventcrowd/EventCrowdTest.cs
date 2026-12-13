@@ -39,6 +39,11 @@ static class EventCrowdTest
         Eq("proxy row, home loaded", false, EventCrowdCore.HomePagesIn(true, false, true));
         Eq("no home", false, EventCrowdCore.HomePagesIn(false, false, false));
         Eq("proxy slot", 8, EventCrowdCore.EProxyHome);
+        // K4 (docs/51 sec. 852): a member of a household the player evicted (in the bin, no home) is never brought
+        Eq("evicted: household in the bin, no home", true, EventCrowdCore.Evicted(true, false, true));
+        Eq("homeless townie: no home, not in the bin", false, EventCrowdCore.Evicted(true, false, false));
+        Eq("a household with a home is not evicted", false, EventCrowdCore.Evicted(true, true, true));
+        Eq("no household: not this rule (the scope rule refuses it)", false, EventCrowdCore.Evicted(false, false, true));
         Eq("player", false, EventCrowdCore.MayTake(true, false, false, true));
         Eq("odd", false, EventCrowdCore.MayTake(false, true, false, true));
         Eq("away", false, EventCrowdCore.MayTake(false, false, true, true));

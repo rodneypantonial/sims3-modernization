@@ -71,6 +71,14 @@ namespace Ts3Fixes
         // player = household, selected or unknown scope; odd = role, service, dead, not human, under teen
         public static bool MayTake(bool player, bool odd, bool away, bool idle) { return !player && !odd && !away && idle; }
 
+        // K4 (docs/51 sec. 852): a household the player evicted stays a household with no home, its members keep it and it stays on
+        // EA's household list [verified, EA 1.69 and Steam 1.67 IL: EditTownModel.EvictHousehold, Bin.StoreHousehold,
+        // Bin.RemoveHouseholdFromWorld]. It is in the game bin; a homeless townie household is not. A member is never brought.
+        // mutant: ["evicted member brought", "return hasHousehold && !hasHome && inBin;", "return false;"]
+        // mutant: ["every homeless townie refused", "return hasHousehold && !hasHome && inBin;", "return hasHousehold && !hasHome;"]
+        // mutant: ["a housed Sim refused over a bin row", "return hasHousehold && !hasHome && inBin;", "return hasHousehold && inBin;"]
+        public static bool Evicted(bool hasHousehold, bool hasHome, bool inBin) { return hasHousehold && !hasHome && inBin; }
+
         // Making this Sim would page its home in (CloudedProxy.cs CbProxyHome): the home is out and stands as a vehicle proxy.
         public static bool HomePagesIn(bool hasHome, bool homeOut, bool vehicleProxy) { return hasHome && homeOut && vehicleProxy; }
 

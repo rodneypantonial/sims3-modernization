@@ -181,6 +181,7 @@ namespace Ts3Fixes
                 // far-review M3: its home is out as a vehicle proxy, so SimDescription.Instantiate would page the home in inside the bring
                 // (UdDescHook -> CbProxyHome); the test of FarSimSearch.cs FqFar.Place. A crowd never pages a lot in.
                 Lot home = d.LotHome;
+                if (EventCrowdCore.Evicted(d.Household != null, home != null, home == null && EcInBin(d.Household))) { EcEvicted(d); return false; }   // K4: the player evicted this household
                 if (!EventCrowdCore.HomePagesIn(home != null, home != null && CbOut(home), home != null && CbIsProxy(home.LotId, CloudedReaderProxyCore.kPxVehicle))) return true;
                 sEc.K[EventCrowdCore.EProxyHome]++;
                 return false;
@@ -188,6 +189,11 @@ namespace Ts3Fixes
             catch (ResetException) { throw; }
             catch (Exception) { sEc.K[EventCrowdCore.Errors]++; return false; }
         }
+
+        // K4: the household is one of the game bin's (EA's own list; an eviction puts it there). Unreadable: throws into EcMay's catch.
+        static bool EcInBin(Household h) { foreach (HouseholdContents c in Bin.Singleton.Households) if (c != null && c.Household == h) return true; return false; }
+        static int sEcEvictedLines;
+        static void EcEvicted(SimDescription d) { if (sEcEvictedLines++ < 5) DiagLine("eventcrowd: not brought, its household is in the bin (evicted): " + d.FullName); }
 
         // The far row's state; without a far row EA's own shifts (LgIdleEa needs a placeholder, a removed Sim has none).
         static bool EcIdle(SimDescription d)
