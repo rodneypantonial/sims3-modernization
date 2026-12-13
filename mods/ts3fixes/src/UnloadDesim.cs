@@ -133,7 +133,10 @@ namespace Ts3Fixes
             if (held > 0) { refs += "desim in flight " + held; return false; }
             int far;   // docs/385: the area unloads only after far-Sim confirms every Sim it took
             if (!FarSurface.UnloadConfirmed(lot.LotId, out far)) { refs += "far in flight " + far; return false; }
-            return Ft4UnloadLot(lot, ref refs);   // G1: last, so a record changes only when nothing else keeps the lot
+            // G1: last here. The re-cloud can still refuse after this answer (routes, objects; cand-review-1213 F-C): the record is
+            // then a take with the lot still loaded until the next pass. It must stay before RcObjectsRefusal, which would page a
+            // live placeholder out with the lot as a plain object.
+            return Ft4UnloadLot(lot, ref refs);
         }
 
         // docs/385 (unloaddesimfar, default off): far-Sim takes the Sim first (FX-1 v2 TakeForUnload); NotAvailable or Refused
