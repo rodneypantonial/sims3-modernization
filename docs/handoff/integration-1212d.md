@@ -1,3 +1,9 @@
+# Handoff: merge/integration-1212d (2026-12-13, stage A, seventh agent: mutants done, selftest and gate next)
+
+- Mutants, all killed, records written: CloudedSaveGuard.cs 113, RecloudCore.cs 7 (new markers, comments only), build-fixes.ts 2, queue.ts 22.
+- queue.ts: the rule for `beside-lost=` had no test of its own, because such a line also holds `lost=0` and the lost rule matches it. New self-check case: a job that exempts the lost rule still fails on it.
+- Section A below is done except step 3. After the full selftest is green: gate check (section B step 3), no commit after the stamp.
+
 # Handoff: merge/integration-1212d (2026-12-13, stage A, sixth agent: 0.36.354 built and registered, selftest NOT run)
 
 **State.** Native 0.36.354-int1212d, nine files built from c191ff1ec, registered with `--no-repin`, every `builds.ts check` OK. Read back: DeviceListLock=1;
