@@ -19,13 +19,6 @@ namespace Ts3Fixes
             return reason == CloudedCore.kSimsOn || reason == CloudedCore.kSimRefers || reason == CloudedCore.kResidential || reason == CloudedCore.kOccupied;
         }
 
-        // an NPC's own item back into its inventory: EA destroys what it adds to an NPC and is not marked non-purgeable
-        // [verified, decompiled Inventory.AddInternal], so that one stays in the family inventory
-        public static bool ItemBack(bool npc, bool nonPurgeable) { return !npc || nonPurgeable; }
-        // how many NPCs' items are remembered; the items of any NPC past it still go to the family inventory, and stay there
-        public const int kStashMax = 512;
-        public static bool StashNoted(int noted) { return noted < kStashMax; }
-
         // per-Sim answer for one lot
         public const int kIgnore = 0, kKeep = 1, kDestroy = 2, kWalkOff = 3, kPageIn = 4;
         static readonly string[] sNames = { "ignore", "keep", "destroy", "walkoff", "pagein" };
@@ -95,6 +88,19 @@ namespace Ts3Fixes
             return r == kRefExcl ? exclName : r == kRefAgeCareer ? (ageOk ? "career" : "age") : r == kRefSeen ? (homeNear ? "homeNear" : seen ? "seen" : "near") : homeNear ? "homeNear" : "eligible";
         }
 
+        // harness "farnpc" (FarTake.cs UhPlaceNpc): FarSimT4Check "level-arm" needs a held NPC with a career, so pass 0 takes
+        // career holders only and pass 1 anyone. Harness only: who may be taken at all is UhEligible, unchanged.
+        // mutant: ["farnpc: anyone in the first pass","return pass > 0 || career;","return true;"]
+        // mutant: ["farnpc: nobody without a career","return pass > 0 || career;","return career;"]
+        public const int kPlacePasses = 2;
+        public static bool PlaceTakes(int pass, bool career) { return pass > 0 || career; }
+        // harness: the home "farnpc" put an NPC on is the home "recloud-npc" and the checks that ask for its pick get, while it is
+        // still a loaded NPC home; else the ranked pick. Each step used to rank the homes itself: farsim-search-clouded 12-13 prepared
+        // one home and re-clouded another, whose resident was refused (docs/handoff/far-sim-1212e.md 7).
+        // mutant: ["farnpc: the prepared home is not the pick","return prepared != 0 && stillNpcHome ? prepared : ranked;","return ranked;"]
+        // mutant: ["farnpc: a prepared home that went is the pick","return prepared != 0 && stillNpcHome ? prepared : ranked;","return prepared != 0 ? prepared : ranked;"]
+        public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return prepared != 0 && stillNpcHome ? prepared : ranked; }
+
         // a far hold stays only past R_far + gap of every viewer (gap: the same hysteresis as the T4 demote rule, FarSimT4Core.Eligible)
         public static bool HoldStays(int distCm, int farCm, int gapCm) { return distCm > farCm + gapCm; }
 
@@ -158,6 +164,30 @@ namespace Ts3Fixes
         // docs/handoff/desimsave-1211.md: before a save every NPC we made Sim-less gets its Sim (kRsYes); a clouded home is no reason
         // to leave it out of the file. SaveMake: far = far-Sim's records, gone = every other Sim we removed.
         public static int SaveDecide(bool hasSim, bool player, bool away, bool dead, bool odd) { return Reinstate(hasSim, player, false, away, dead, odd); }
+        // G2 (docs/handoff/far-gap-fix-1213.md): the scope question of the save only. With no active household (the choose-a-household
+        // screen; EA allows a save there) IsPlayerDesc answers household for every description, so every NPC we removed was skipped and
+        // the file had no Sim for it. Every id asked here was an NPC when we took it and nobody is played now: only a description
+        // with no household stays unknown. With an active household: IsPlayerDesc as before.
+        public static bool SaveScope(bool activeNull, bool descNull, bool householdNull, bool playerDesc) { return activeNull ? descNull || householdNull : playerDesc; }
+
+        // G1 (docs/handoff/far-gap-fix-1213.md): an FS-16 placeholder of ours on a lot that is about to page out. EA's Sim.Placeholder is
+        // a lot object: the page takes it, the drop destroys it and the page-in makes a new one that no record owns. Before the lot
+        // goes the record becomes a clouding take (placeholder destroyed, no placeholder by design). A description of household,
+        // selected or unknown scope keeps the lot loaded; the T4 frame rebuilds it.
+        public const int kPhNone = 0, kPhTake = 1, kPhKeep = 2;
+        public static int PlaceholderOnUnload(bool live, bool onLot, bool player)
+        {
+            if (!live || !onLot) return kPhNone;
+            return player ? kPhKeep : kPhTake;
+        }
+        // G1 belt: an EA Sim.Placeholder nobody owns is destroyed at a page-in and once after a load. Only the exact type (never
+        // ChildPlaceholder), not the object a record of ours holds, not one whose description an AgeUpNpcSituation names (EA's only
+        // maker of the exact type), and only when the description has a Sim or a far record: with neither, the placeholder is all
+        // that marks the Sim and it stays EA's. Household, selected, unknown scope: left.
+        public static bool PlaceholderOrphan(bool exactType, bool descKnown, bool oursLive, bool ageUpNamed, bool hasSim, bool hasRecord, bool player)
+        {
+            return exactType && descKnown && !oursLive && !ageUpNamed && (hasSim || hasRecord) && !player;
+        }
         public const int kSaveTries = 3;
         public delegate int SaveRule(ulong id);
         public delegate bool SaveTry(ulong id, int attempt);
@@ -183,6 +213,37 @@ namespace Ts3Fixes
         public static bool SaveRefuses(bool travel, bool left) { return left && !travel; }
         // after a game save: ours, not a player's, unseen, and far before or its home still out
         public static bool SaveResume(bool ours, bool player, bool seen, bool wasFar, bool homeOut) { return ours && !player && !seen && (wasFar || homeOut); }
+
+        // F5 (docs/handoff/far-household-1212.md): the stub takes the reserved vehicle off a Sim it fades when EA's dispose would park
+        // or sell it (a Sim with a home; the sale pays the active household). A Sim with no home: EA destroys the car, left to EA.
+        // mutant: ["car: a Sim with no car","return hasCar && hasHome;","return hasHome;"]
+        // mutant: ["car: homeless Sim's car kept for nobody","return hasCar && hasHome;","return hasCar;"]
+        public static bool CarOff(bool hasCar, bool hasHome) { return hasCar && hasHome; }
+
+        // F9 (docs/handoff/far-household-1212.md): the player switched to the family of an NPC we removed. EA's
+        // Household.PrepareToBecomeActiveHousehold makes only members that are not in the household's actor list, and a Sim that still
+        // fades is in it [verified, EA 1.69 and Steam 1.67 IL]: EA makes no new Sim, then the fade's alarm destroys a household Sim.
+        // The return and the save leave household scope alone, so nobody made it again.
+        // active: the description is in the active household or its Sim is the selected one. Known scope only: with no active
+        // household the caller does not ask, nothing is destroyed and nothing is made. kHhEnd: the fading Sim goes now, as before a
+        // save (DsBeforeSave); kHhMake: no Sim, made at the home's entry point as EA makes a missing member; kHhWait: destroyed and
+        // not disposed yet, or no make in this game state. skip: away (boarding school, a trip), dead, deleted, no home: EA's.
+        // mutant: ["switch: an NPC's fade ended","if (!active) return kHhNone;",""]
+        // mutant: ["switch: destroyed twice","if (doomed) return kHhWait;",""]
+        // mutant: ["switch: the fade still destroys the household Sim","if (fading) return kHhEnd;",""]
+        // mutant: ["switch: a second body","if (hasSim || skip) return kHhNone;","if (skip) return kHhNone;"]
+        // mutant: ["switch: boarding school child made","if (hasSim || skip) return kHhNone;","if (hasSim) return kHhNone;"]
+        // mutant: ["switch: made in Edit Town","return held ? kHhWait : kHhMake;","return kHhMake;"]
+        // mutant: ["switch: never made","return held ? kHhWait : kHhMake;","return kHhWait;"]
+        public const int kHhNone = 0, kHhEnd = 1, kHhWait = 2, kHhMake = 3;
+        public static int HouseholdClaim(bool active, bool fading, bool doomed, bool hasSim, bool skip, bool held)
+        {
+            if (!active) return kHhNone;
+            if (doomed) return kHhWait;
+            if (fading) return kHhEnd;
+            if (hasSim || skip) return kHhNone;
+            return held ? kHhWait : kHhMake;
+        }
 
         // a later make waits for the whole page-in: live native answer, home in, not in the sliced pipeline, its checks done
         public static bool LaterReady(bool live, bool pipeline, bool checking) { return live && !pipeline && !checking; }
@@ -210,6 +271,14 @@ namespace Ts3Fixes
         // mutant: ["claim wake: scope, dead, odd","return !hasSim && !worldEnds && returnable && !away;","return !hasSim && !worldEnds && !away;"]
         // mutant: ["claim wake: away","return !hasSim && !worldEnds && returnable && !away;","return !hasSim && !worldEnds && returnable;"]
         public const int kFrbWaitS = 20;   // [assumed]
+        // farrebuildunseen, a far record: its own spot is asked before the home footpath when it has a placeholder, or when the spot is
+        // known and not on a lot that is out (a build there would page the lot in). far-review-1212 M2.
+        // mutant: ["own first: unknown spot","return placeholder || (known && !spotOut);","return placeholder || !spotOut;"]
+        // mutant: ["own first: spot on a lot that is out","return placeholder || (known && !spotOut);","return placeholder || known;"]
+        // mutant: ["own first: never without a placeholder","return placeholder || (known && !spotOut);","return placeholder;"]
+        public static bool TakeOwnFirst(bool placeholder, bool known, bool spotOut) { return placeholder || (known && !spotOut); }
+        public const int kSrcOwn = 0, kSrcFootpath = 1, kSrcEntry = 2, kSrcLeast = 3, kSrcs = 4;
+        public static string SrcName(int s) { return s == kSrcOwn ? "own" : s == kSrcFootpath ? "footpath" : s == kSrcEntry ? "entry" : "least-visible"; }
         public static bool RebuildWaits(bool unseenSpot, long waitedUs) { return !unseenSpot && waitedUs < kFrbWaitS * 1000000L; }
         public static bool ClaimWakes(bool hasSim, bool worldEnds, bool returnable, bool away) { return !hasSim && !worldEnds && returnable && !away; }
         // clouddesimtied: why an NPC must not lose its body (0 = nothing). KeptWhy: the same for a Sim ClearArea kept, for the counters;

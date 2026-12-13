@@ -32,22 +32,24 @@ static void TestCloudedSaveLoad() {
     ClStemKey(L"C:\\u\\x\\Sunset Valley0x0859db3c.nhd", a, sizeof a), assert(strcmp(a, b) != 0);            // no underscore
     static char buf[2048];
     ClLot l[3] = {{0x4F3A21, 12, 0xABCD, 7, 0}, {0x99, 3, 1, 0, CL_VACANT | CL_PAGED}};  // only the vacant bit is written
-    const int k = ClDeferFormat(buf, sizeof buf, 0x1122334455667788ull, 0x42, l, 2);
-    ClU64 g = 0, t = 0;
+    const int k = ClDeferFormat(buf, sizeof buf, 0x1122334455667788ull, 0x42, 0x99AABBCCDDEEFF01ull, l, 2);
+    ClU64 g = 0, t = 0, mk = 0;
     ClLot back[3];
-    assert(k > 0 && ClDeferHead(buf, k, &g, &t) && g == 0x1122334455667788ull && t == 0x42);
+    assert(k > 0 && ClDeferHead(buf, k, &g, &t, &mk) && g == 0x1122334455667788ull && t == 0x42 && mk == 0x99AABBCCDDEEFF01ull);
+    assert(!ClDeferMarkBad(5, 5) && ClDeferMarkBad(5, 6) && ClDeferMarkBad(0, 5) && ClDeferMarkBad(5, 0) && ClDeferMarkBad(0, 0));  // sec. 233: only the proven file
     assert(ClParseList(buf, k, back, 3) == 2 && back[0].id == 0x4F3A21 && back[0].count == 12 && back[0].census == 0xABCD && back[1].id == 0x99);
     assert(back[0].flags == 0 && back[1].flags == CL_VACANT);
     {   // docs/370 §218.1: the keep bit survives the defer file (it was dropped: the reload skipped the keep lot whole)
         ClLot kl[2] = {{0x77, 4, 1, 0, CL_KEEPS | CL_FOREIGN | CL_PAGED}, {0x78, 5, 1, 0, CL_VACANT}};
         ClLot kb[2];
-        const int kk = ClDeferFormat(buf, sizeof buf, 1, 2, kl, 2);
+        const int kk = ClDeferFormat(buf, sizeof buf, 1, 2, 3, kl, 2);
         assert(kk > 0 && ClParseList(buf, kk, kb, 2) == 2 && kb[0].flags == CL_KEEPS && kb[1].flags == CL_VACANT);
         assert(ClDeferKeepWhy(kb[0].flags) == 14 && ClDeferKeepWhy(kb[1].flags) == 0);  // a keep row is never deferred
         const char* old = "# clouded defer 1 guid=0000000000000001 ticks=0000000000000002\n0000000000000077 4 00000001 0 0\n";  // an older file: no keep bit
-        assert(ClParseList(old, strlen(old), kb, 2) == 1 && ClDeferKeepWhy(kb[0].flags) == 0);  // deferred as before
+        assert(ClParseList(old, strlen(old), kb, 2) == 1 && ClDeferKeepWhy(kb[0].flags) == 0);  // its rows read; sec. 233: ClReadDefer drops it, it names no file
+        assert(ClDeferHead(old, strlen(old), &g, &t, &mk) && g == 1 && t == 2 && mk == 0);
     }
-    assert(!ClDeferHead("# clouded born-skip 1 size=1 time=2\n", 34, &g, &t));
+    assert(!ClDeferHead("# clouded born-skip 1 size=1 time=2\n", 34, &g, &t, &mk));
     assert(ClDeferMatchPure(7, 9, 7, 9) == 1 && !ClDeferMatchPure(7, 9, 7, 8) && !ClDeferMatchPure(7, 9, 6, 9) && !ClDeferMatchPure(0, 0, 0, 0));  // no list: never
     // rows: id 0 ok + stack 4, 1 bind fails, 2 component +0x20 (skipped), 3 component +0x22 (bound, flagged), 5 gone, 6 no component
     const ClRow rows[] = {{0, 0, 10, 4}, {1, 0, 11, -1}, {2, 0, 12, 0}, {3, 0, 13, -1}, {5, 0, 15, 0}, {6, 0, 16, 0}};
@@ -135,10 +137,15 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
                     else push(c, 0);                                                           // a null slot comes or goes
                 }
                 (void)dupNow;
+                // the walk once per step, then searched as ClFindIn does (first match): a walk is ~60 VirtualQuery, and a build this machine
+                // never ran before answers those 5x slower or worse on its first run (Defender, inferred): 14 s became minutes, read as a hang
+                static DWORD walk[NLOT * NC * 2];
+                const int nw = ClCollect(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), walk, NLOT * NC * 2, 0);
+                assert(nw <= NLOT * NC * 2);
                 for (int p = 0; p < 6; p++) {
                     const int j = (int)(ClTrRand(s) % (NLOT + 2));
                     const ClU64 id = j < NLOT ? (CL_RD(lotp(j) + 0x48) | (ClU64)CL_RD(lotp(j) + 0x4C) << 32) : j == NLOT ? 0x77 : 0;
-                    const DWORD got = ClFindLotIn(wm, id), want = ClFindIn(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), id);
+                    const DWORD got = ClFindLotIn(wm, id), want = [&]() -> DWORD { for (int w = 0; w < nw; w++) if (CL_RD(walk[w] + 0x48) == (DWORD)id && CL_RD(walk[w] + 0x4C) == (DWORD)(id >> 32)) return walk[w]; return 0; }();
                     checks++;
                     if (got != want) (mode == 0 ? strict : mode == 1 ? dup : lay)++;
                     if (got != want) printf("lot memo != walk: mode %d round %u step %d op %d id %I64X\n", mode, round, step, op, id);
@@ -662,6 +669,99 @@ static void TestClouded() {
         wcscpy_s(snap, g_clSnap), ClSnapDrop(), assert(!g_clSnap[0] && GetFileAttributesW(snap) == INVALID_FILE_ATTRIBUTES);
         wcscpy_s(g_clDefFrom, nsrc), assert(ClIcDeferMatch(7, 0, 8, 0) == 0 && !g_clSnap[0]);  // no match: no copy (load-now reads the live reader)
         g_clDefN = 0, assert(ClIcDeferMatch(7, 0, 9, 0) == 1 && !g_clSnap[0]);              // nothing deferred: no copy
+        {   // sec. 233: the list names its save's .nhd by its bytes and is proven before the first lot (sv-int1212e-matrix: another game
+            // of the same world deferred 10 lots that could only be repaired afterwards)
+            static char lb[1024], big[(1 << 20) + 13];
+            static const char gameB[] = "DBPF test bodY";  // another game of the same world: same file name and size
+            const ClU64 lotId = 0x4F3A21, ids[2] = {0x5100000000000004ull, 0x5100000000000008ull};
+            const bool live0 = g_clReserveLive, on0 = g_clLive;
+            const int set0 = g_clSetN;
+            wchar_t lf[MAX_PATH], cp[MAX_PATH], src0[MAX_PATH];
+            wcscpy_s(src0, g_clStageSrc);
+            ClLot row = {lotId, 2, 1, 0, 0};
+            auto load = [&]() { g_clDefFor[0] = 0, dfr = false; const int w = ClWhy(W, L, S, &id, s2, &dfr); if (dfr) ClDeferUnreserve(lotId); return w; };
+            auto list = [&](ClU64 mark) {
+                int n = ClDeferFormat(lb, sizeof lb, 7, 9, mark, &row, 1);
+                n += ClDeferIdsFormat(lb + n, sizeof lb - n, lotId, ids, 2);
+                assert(ClDeferPath(nsrc, lf) && ClWriteAll(lf, lb, (DWORD)n));
+            };
+            g_clReserveLive = true, g_clSetN = 0, g_clDefN = 0, g_clSaveLoad = 1, g_clArmed = true, ctx[0x42] = 1, *(DWORD*)pkg = CL_MEMDB_VT;
+            wcscpy_s(g_clNhd, nsrc), g_clNhdPkg = (DWORD)(uintptr_t)open;
+            *(DWORD*)(open + 0x24) = (DWORD)(uintptr_t)nsrc, *(DWORD*)(open + 0x28) = (DWORD)(uintptr_t)(nsrc + wcslen(nsrc));
+            _snwprintf_s(cp, MAX_PATH, _TRUNCATE, L"%scopy.nhd", tmp);
+            const ClU64 mark = ClFileMark(nsrc);
+            assert(mark && CopyFileW(nsrc, cp, FALSE) && ClFileMark(cp) == mark && !ClFileMark(L"C:\\no\\such.nhd"));  // EA's copy of the save is the same file
+            HANDLE rd = CreateFileW(nsrc, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+            assert(rd != INVALID_HANDLE_VALUE && ClFileMark(nsrc) == mark), CloseHandle(rd);  // the load holds it open
+            list(mark);
+            assert(load() == 0 && dfr && g_clDefListN == 1 && g_clDefGuid == 7 && g_clDefIdN == 2);  // the same game
+            g_clInLoad = true, assert(load() == 1 && !dfr), g_clInLoad = false;  // load-now: EA's load runs, the lot is not deferred again
+            g_clSet[0] = row, g_clSetN = 1, assert(load() == 8 && !dfr), g_clSetN = 0;  // one row per lot
+            assert(ClWriteAll(nsrc, gameB, sizeof gameB) && ClFileMark(nsrc) != mark);
+            assert(load() == 6 && !dfr && !g_clDefListN && !g_clDefIdN && !g_clDefGuid && ClIcDeferRow((DWORD)lotId, 0, 0) == ~0u);  // another game: nothing deferred
+            assert(ClWriteAll(nsrc, body, sizeof body) && load() == 0);
+            list(0), assert(load() == 6 && !dfr);  // names no file
+            const char* old = "# clouded defer 1 guid=0000000000000007 ticks=0000000000000009\n00000000004f3a21 2 00000001 0 0\ni 00000000004f3a21 2 5100000000000004 5100000000000008\n";
+            assert(ClWriteAll(lf, old, (DWORD)strlen(old)) && load() == 6 && !dfr);  // an older build's list
+            list(mark), DeleteFileW(nsrc), assert(load() == 6 && !dfr);  // the save file is not readable
+            for (DWORD i = 0; i < sizeof big; i++) big[i] = (char)(i * 7);
+            assert(ClWriteAll(cp, big, sizeof big));
+            const ClU64 bm = ClFileMark(cp);
+            big[sizeof big - 1] ^= 1, assert(ClWriteAll(cp, big, sizeof big) && ClFileMark(cp) != bm), big[sizeof big - 1] ^= 1;  // the last odd bytes count
+            big[5] ^= 1, assert(ClWriteAll(cp, big, sizeof big) && ClFileMark(cp) != bm), big[5] ^= 1;
+            assert(ClWriteAll(cp, big, sizeof big - 1) && ClFileMark(cp) != bm);
+            big[sizeof big - 1] = 0, assert(ClWriteAll(cp, big, sizeof big));  // a zero byte more: only the size tells
+            const ClU64 bz = ClFileMark(cp);
+            assert(ClWriteAll(cp, big, sizeof big - 1) && ClFileMark(cp) != bz);
+            // load-now refuses a lot that is in the world (here: a save is being written): its row stays, so it still counts as out and the save is refused
+            static DWORD wpp, wl[1];
+            const DWORD pp0 = CL_WM_PP, v0 = CL_RD(W + 0x9C), v1 = CL_RD(W + 0xA0);
+            const u8 sv0 = wm[0x45];
+            wpp = W, CL_WM_PP = (DWORD)(uintptr_t)&wpp, wl[0] = L, CL_RD(W + 0x9C) = (DWORD)(uintptr_t)wl, CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1), wm[0x45] = 1;
+            g_clSet[0] = g_clSet[1] = row, g_clSet[0].defer = CL_SLDEF, g_clSet[1].id = lotId + 1, g_clSet[1].defer = 0, g_clSetN = 2, g_clDefN = 1, g_clLive = true;
+            assert(ClLoadNowImpl() == 1 && !g_clInLoad && g_clSetN == 2 && g_clDefN == 1 && g_clSet[0].id == lotId);
+            // a lot that is not in the world (ClRowEnds): nothing of it can be written, its row ends, the other lot's row stays
+            CL_RD(W + 0xA0) = CL_RD(W + 0x9C);
+            assert(ClLoadNowImpl() == 1 && !g_clInLoad && g_clSetN == 1 && g_clDefN == 0 && g_clSet[0].id == lotId + 1), g_clSetN = g_clDefN = 0;
+            CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1);
+            // load-now: a lot is in only when every script row of it was bound
+            assert(ClLoadNowRc(0, 40, 5, 5) == 0 && ClLoadNowRc(-21, 40, 5, 5) == -21 && ClLoadNowRc(0, 0, 0, 0) == 0);
+            assert(ClLoadNowRc(0, 40, 0, 0) == -24 && ClLoadNowRc(-21, 40, 4, 5) == -24 && ClLoadNowRc(0, 40, 0, 5) == -24 && ClLoadNowRc(-4, 40, 0, 0) == -4);
+            static int bb, bn;
+            const auto one0 = g_clLoadNowOne;
+            g_clLoadNowOne = [](ClU64) { g_clBoundB = bb, g_clBoundN = bn; return 0; };
+            for (int i = 0; i < 2; i++) {  // 0 of 0, then 3 of 4
+                bb = i * 3, bn = i * 4, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clDefN = 1;
+                assert(ClLoadNowImpl() == 1 && g_clSetN == 1 && g_clDefN == 1);
+            }
+            g_clLoadNowOne = one0, g_clSetN = g_clDefN = 0, g_clBoundB = g_clBoundN = 0;
+            ClLmDrop(), CL_WM_PP = pp0, CL_RD(W + 0x9C) = v0, CL_RD(W + 0xA0) = v1, wm[0x45] = sv0;
+            // the list's own count of a lot's objects
+            assert(ClWriteAll(nsrc, body, sizeof body)), list(mark);
+            assert(load() == 0 && ClIcDeferRow((DWORD)lotId, 0, 5) == 2 && ClIcDeferRow((DWORD)lotId + 1, 0, 5) == ~0u);
+            g_clDefCnt[0] = -1, assert(ClIcDeferRow((DWORD)lotId, 0, 5) == ~0u), g_clDefCnt[0] = 2;
+            // a travel save leaves the old save file: its list never matches that file
+            assert(SwMarkFile(0, nsrc) == nsrc && !SwMarkFile(1, nsrc) && !SwMarkFile(2, nsrc) && !SwMarkFile(0, NULL));
+            wcscpy_s(g_clStageSrc, nsrc), g_clStage[0] = row, g_clStageN = 1, g_clLive = true;
+            ClSavePost(0, SwMarkFile(1, nsrc));
+            assert(GetFileAttributesW(lf) != INVALID_FILE_ATTRIBUTES && load() == 6 && !dfr);
+            // a save that works writes the list with the mark of the file it left; the next load of that file takes it
+            assert(ClWriteAll(nsrc, body, sizeof body)), DeleteFileW(lf);
+            wcscpy_s(g_clStageSrc, nsrc), g_clStage[0] = row, g_clStageN = 1, g_clLive = true;
+            ClSavePost(0, nsrc);
+            DWORD ln = 0;
+            u8* lp = ClReadAll(lf, &ln);
+            ClU64 hg = 0, ht = 0, hm = 0;
+            assert(lp && ClDeferHead((const char*)lp, ln, &hg, &ht, &hm) && hm == mark && g_clStageN == -1), free(lp);
+            // a save that failed: the staged rows go, the next good save must not write them
+            DeleteFileW(lf), g_clStage[0] = row, g_clStageN = 1;
+            ClSavePost(1, nsrc), assert(g_clStageN == -1 && GetFileAttributesW(lf) == INVALID_FILE_ATTRIBUTES);
+            ClSavePost(0, nsrc), assert(GetFileAttributesW(lf) == INVALID_FILE_ATTRIBUTES);
+            const ClU64 onLot[3] = {ids[1], 0x77, ids[1]};
+            assert(ClIdsIn(ids, 2, onLot, 3) == 1 && ClIdsIn(ids, 2, onLot + 1, 1) == 0 && ClIdsIn(ids, 2, ids, 2) == 2);  // saved objects on the lot
+            DeleteFileW(cp), wcscpy_s(g_clStageSrc, src0), g_clLive = on0, g_clReserveLive = live0, g_clSetN = set0, g_clDefListN = g_clDefIdN = 0, g_clNhdWorld[0] = 0;
+            *(DWORD*)pkg = CL_PKG_VT, g_clSaveLoad = 0, g_clArmed = false, ctx[0x42] = 0, g_clNhd[0] = 0, g_clNhdPkg = 0, g_clDefFor[0] = 0, dfr = false;
+        }
         DeleteFileW(nsrc), g_clDefSrc[0] = 0, g_clDefFrom[0] = 0, g_clDefGuid = g_clDefTicks = 0, g_clDefSize = g_clDefTime = 0;
         wcscpy_s(g_clRoot, root0);
     }
@@ -832,6 +932,11 @@ static void TestClouded() {
         for (DWORD i = 0; i < 200; i++) assert(ClReserveImpl(1, 0x1000 + i * CL_RES_CAP, 7) == 1);  // many ids: probing works
         assert(ClReserveImpl(2, 0x1000 + 50 * CL_RES_CAP, 7) == 1 && ClReserveImpl(4, 0x1000 + 50 * CL_RES_CAP, 7) == 0);
         assert(ClReserveImpl(4, 0x1000 + 199 * CL_RES_CAP, 7) == 1);  // a deleted slot does not cut the chain
+        {  // every start slot is in use: 4096 ids in a row reach all four quarters of the table about evenly
+            int q[4] = {};
+            for (DWORD i = 0; i < 4096; i++) q[ClResSlot(0x700000000ULL + i) / (CL_RES_CAP / 4)]++;
+            for (int i = 0; i < 4; i++) assert(q[i] > 900 && q[i] < 1150);
+        }
         struct G { static ClU64 __cdecl Seq(int) { static ClU64 n = 0x700000000ULL; return ++n; } };
         ClDrawFn saveDraw = g_clDraw;
         g_clDraw = G::Seq;
@@ -858,17 +963,24 @@ static void TestClouded() {
                 static DWORD Parent(DWORD) { return Par(); }
                 static void Destroy(DWORD, ClU64 sid) { Dead() = sid; }
                 static DWORD LotOf(ClU64 sid) { return sid == 0x1234 ? (DWORD)(uintptr_t)Lot() : 0; }
+                static DWORD& In() { static DWORD i; return i; }  // the object in slot 3 of 0x777
+                static DWORD InSlot(DWORD svc, ClU64 p, DWORD slot) { return svc == 0x50 && p == 0x777 && slot == 3 ? In() : 0; }
+                static DWORD* End() { static DWORD e[3]; return e; }  // EA's end: the context's vtable then, calls
+                static DWORD __fastcall XEnd(void* c, void*, DWORD a, DWORD b) { return End()[0] = CL_RD((DWORD)(uintptr_t)c), End()[1]++, a * 16 + b; }
             };
             const ClU64 sid = 0x6600000055ULL, nu = 0x900000001ULL;
             const ClBesideOps saveOps = g_clBesideOps;
-            g_clBesideOps = {B::Find, B::Parent, B::Destroy, B::LotOf};
+            DWORD xvt[9] = {1, 2, 3, (DWORD)(uintptr_t)B::XEnd, 5, 6, 7, 8, 9};
+            g_clBesideOps = {B::Find, B::Parent, B::Destroy, B::LotOf, B::InSlot, (DWORD)(uintptr_t)xvt, xvt[3]};
+            const int saveRows = g_clBesideRows, saveDropped = g_clBesideDropped;
+            g_clBesideRows = 0;
             DWORD vec[2] = {(DWORD)(uintptr_t)B::Obj(2), (DWORD)(uintptr_t)B::Obj(0)};
             B::Lot()[5] = (DWORD)(uintptr_t)vec, B::Lot()[6] = (DWORD)(uintptr_t)(vec + 2);
             DWORD* live = B::Obj(0), *obj = B::Obj(1);
             live[2] = 0x55, live[3] = 0x66, obj[2] = 1, obj[3] = 9;
             for (int i = 6; i < 10; i++) live[i] = obj[i] = 0x100 + i;
             // the transform context of this load: the skipped record's parent row is the last one
-            DWORD xctx[16] = {}, ctxs[1] = {(DWORD)(uintptr_t)xctx};
+            DWORD xctx[16] = {CL_XCTX_VT}, ctxs[1] = {(DWORD)(uintptr_t)xctx};
             ClU64 rows[6] = {7, 8, 0, nu, 0x777, 3};
             xctx[10] = (DWORD)(uintptr_t)rows, xctx[11] = (DWORD)(uintptr_t)(rows + 6);
             u8 saveSet[sizeof g_clIo.set];
@@ -883,9 +995,42 @@ static void TestClouded() {
             assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && B::Dead() == nu && ClRemapCount() == p0 && g_clCollisions == c0 && ClReserveImpl(16, 0, 0) == 1);
             assert(rows[3] == nu);  // the one on the lot has its parent: the row goes with the fresh object
             B::Par() = 0, ClReserveRetry(NULL, 0, 0x55, 0x66);
-            assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && rows[3] == sid && rows[4] == 0x777 && rows[0] == 7);  // loaded without its parent: linked now
+            assert(ClBesideSkip(0x50, sid, (DWORD)(uintptr_t)obj, p0) && rows[3] == sid && rows[4] == 0x777 && rows[0] == 7);  // loaded without its parent: linked now
+            // I-1213-34: the context has the private vtable now, and its end tests the handed row before EA resolves it
+            auto end = [&] { return ((DWORD(__fastcall*)(void*, void*, DWORD, DWORD))(uintptr_t)CL_RD(xctx[0] + 12))(xctx, 0, 5, 6); };
+            auto hand = [&](ClU64 slot) {
+                ClXctxRestore(), g_clBesideRows = g_clBesideDropped = 0, B::Par() = B::In() = 0;
+                rows[3] = nu, rows[4] = 0x777, rows[5] = slot;
+                return ClBesideLink(g_clIo.set, nu, sid) == 1 && rows[3] == sid && g_clBesideRows == 1 && CL_RD(xctx[0] + 8) == 3 && CL_RD(xctx[0] + 32) == 9;
+            };
+            const ClU64 held = 3 | 1ULL << 32, bone = 3 | 0x101ULL << 32;  // +0x14 holds the slot, +0x15 a bone
+            assert(xctx[0] != CL_XCTX_VT && g_clXctx == ctxs[0] && end() == 86 && B::End()[0] == CL_XCTX_VT && B::End()[1] == 1 && !g_clXctx && xctx[0] == CL_XCTX_VT);
+            assert(rows[3] == sid && g_clBesideDropped == 0);
+            assert(hand(held) && end() == 86 && rows[3] == sid && !g_clBesideDropped);                                                // the slot is free
+            assert(hand(held)), B::In() = (DWORD)(uintptr_t)B::Obj(2), assert(end() == 86 && rows[3] == 0 && g_clBesideDropped == 1);  // another object took it
+            assert(rows[0] == 7 && rows[4] == 0x777 && B::End()[1] == 3);
+            assert(hand(held)), B::In() = (DWORD)(uintptr_t)live, end(), assert(rows[3] == sid && !g_clBesideDropped);                 // it holds the slot itself
+            assert(hand(3)), B::In() = (DWORD)(uintptr_t)B::Obj(2), end(), assert(rows[3] == sid && !g_clBesideDropped);               // attached without holding a slot
+            assert(hand(bone)), B::In() = (DWORD)(uintptr_t)B::Obj(2), end(), assert(rows[3] == sid && !g_clBesideDropped);
+            assert(hand(held)), B::Par() = 0x999, end(), assert(rows[3] == 0 && g_clBesideDropped == 1);                               // picked up meanwhile
+            assert(hand(held)), g_clBesideRow[0] = 0x31, B::In() = (DWORD)(uintptr_t)B::Obj(2), end(), assert(rows[3] == sid && !g_clBesideDropped);  // not a handed row
+            assert(hand(held)), g_clBesideRows = CL_BESIDE_ROWS, rows[3] = nu, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == nu);        // list full
+            assert(hand(held) && g_clXctx), ClXctxRestore(), assert(xctx[0] == CL_XCTX_VT && !g_clXctx), g_clBesideRows = 0;                             // the load stopped early
+            xvt[3]++, rows[3] = nu, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == nu && xctx[0] == CL_XCTX_VT && !g_clBesideRows), xvt[3]--;  // not EA's end: no test, no link
+            B::Par() = 0, rows[5] = 3;
             rows[3] = nu, rows[4] = 0, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == nu);  // no parent in the record
             rows[3] = 5, rows[4] = 6, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == 5);    // another object's row
+            // I-1213-bs5: the script context's row (id, class name) has the same shape and stays, also under the private vtable of a sliced or timed load
+            ClU64 srow[3] = {nu, 0x888, 0};
+            DWORD sctx[17] = {}, two[2] = {(DWORD)(uintptr_t)sctx, (DWORD)(uintptr_t)xctx};
+            const DWORD svt[2] = {CL_CTX_VT, (DWORD)(uintptr_t)g_clCtxVt};
+            sctx[10] = (DWORD)(uintptr_t)srow, sctx[11] = (DWORD)(uintptr_t)(srow + 3);
+            ((DWORD*)g_clIo.set)[1] = 2, ((DWORD*)g_clIo.set)[2] = (DWORD)(uintptr_t)two;
+            for (int i = 0; i < 2; i++) {
+                ClXctxRestore(), sctx[0] = svt[i], rows[3] = nu, rows[4] = 0x777;
+                assert(ClScriptCtx(g_clIo.set) == two[0] && ClBesideLink(g_clIo.set, nu, sid) == 1 && rows[3] == sid && srow[0] == nu);
+            }
+            ((DWORD*)g_clIo.set)[1] = 1, ((DWORD*)g_clIo.set)[2] = (DWORD)(uintptr_t)ctxs;
             B::Dead() = 0;
             auto kept = [&] {  // remapped as before: the pair stays, the object stays, the collision counts
                 const LONG c = g_clCollisions;
@@ -902,12 +1047,13 @@ static void TestClouded() {
             assert(!ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && !B::Dead() && ClRemapCount() == p0 + 1), g_clRemapN = p0;
             const bool saveLive = g_clReserveLive, saveKeep = g_clKeepOn;
             g_clReserveLive = g_clKeepOn = true;
-            assert(ClBesideArm(true) && ClReserveImpl(15, 0, 0) == 1);
-            g_clBesideOn = ClBesideArm(false);  // EA 1.69, with the create site patched by KeepObjects: the old remap, no second load
+            assert(ClBesideArm(true, true) && !ClBesideArm(false, true) && ClReserveImpl(15, 0, 0) == 1);
+            g_clBesideOn = ClBesideArm(true, false);  // EA 1.69 default, with the create site patched by KeepObjects: the old remap, no second load
             assert(!g_clBesideOn && kept() && ClReserveImpl(15, 0, 0) == 0);
             g_clBesideOn = true, g_clReserveLive = saveLive, g_clKeepOn = saveKeep;
             // old layers: the fix-up runs on the new objects only
             assert(ClFixupNewOnly(1, 2, vec[1], vec, 2) && !ClFixupNewOnly(0, 2, vec[1], vec, 2) && !ClFixupNewOnly(1, 0, 0, vec, 2) && !ClFixupNewOnly(1, 2, vec[1], vec, 1) && !ClFixupNewOnly(1, 2, 0x5, vec, 2));
+            ClXctxRestore(), g_clBesideRows = saveRows, g_clBesideDropped = saveDropped;
             g_clBesideOps = saveOps, g_clBesideOn = saveOn, g_clBesideN = 0, g_clCollisions = c0, g_clRemapN = p0;
             memcpy(g_clIo.set, saveSet, sizeof saveSet);
         }
@@ -919,7 +1065,7 @@ static void TestClouded() {
         static char rb[1024];
         const ClU64 ida[3] = {0x5000000000000004ULL, 0x5000000000000008ULL, 0x500000000000000CULL}, idb[1] = {0x6000000000000004ULL};
         ClLot rrows[3] = {{0xA1, 3, 1, 0, 0}, {0xB2, 1, 1, 0, 0}, {0xC3, 3, 1, 0, 0}};
-        int rk = ClDeferFormat(rb, sizeof rb, 1, 2, rrows, 3);
+        int rk = ClDeferFormat(rb, sizeof rb, 1, 2, 3, rrows, 3);
         rk += ClDeferIdsFormat(rb + rk, sizeof rb - rk, 0xA1, ida, 3);
         rk += ClDeferIdsFormat(rb + rk, sizeof rb - rk, 0xB2, idb, 1);
         rk += ClDeferIdsFormat(rb + rk, sizeof rb - rk, 0xD4, idb, 1);  // not a listed lot: ignored

@@ -302,3 +302,5 @@
 #   cloudedrecloudroutecross
 # the household, selected-Sim and unknown-scope exemption of owresethidden (OverwatchNotice.cs, review 2026-12-03), off:
 #   owresethiddenhhx
+# candidate cand-1212e-ea-1213, default off, built from code, not yet run in game: dead references of removed NPC bodies, the body a running situation names, far residents of homes that are out (docs/handoff/desim-dead-refs-fix-1213.md, far-liveness-f2-1213.md):
+#   desimrefs desimsitkeep farsimaway

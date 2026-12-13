@@ -6,6 +6,16 @@
   "independentJobs": true,
   "agentPackage": "game-copy/ts3agent.package.integration-1212d",
   "regexCases": {
+    "^ts3native 0[.]36[.][0-9]+-int1212d ": {
+      "match": [
+        "ts3native 0.36.349-int1212d loaded"
+      ],
+      "noMatch": [
+        "ts3native 0.36.348-int1212c loaded",
+        "ts3native 0.35.349-int1212d loaded",
+        " ts3native 0.36.349-int1212d loaded"
+      ]
+    },
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedA, kCloudedBornIdentity, kCloudedZ",
@@ -412,6 +422,18 @@
       "noMatch": [
         "ts3fixes: clouded-desim: fade sim=Ann Bee kind=Human/Adult stash=0"
       ]
+    },
+    "^ts3fixes: desimreturn: state on=0 keep=0 removed=[1-9][0-9]* back=": {
+      "match": [
+        "ts3fixes: desimreturn: state on=0 keep=0 removed=2 back=0 other=0 gone=2 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+        "ts3fixes: desimreturn: state on=0 keep=0 removed=13 back=0 other=0 gone=2 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+      ],
+      "noMatch": [
+        "ts3fixes: desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=2 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+        "ts3fixes: desimreturn: state on=1 keep=0 removed=2 back=0 other=0 gone=2 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+        "ts3fixes: desimreturn: state on=0 keep=1 removed=2 back=0 other=0 gone=2 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+        "ts3fixes: desimreturn: removed=2 back=0 other=0 gone=2 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+      ]
     }
   },
   "jobs": [
@@ -441,6 +463,7 @@
         "repro": "clouded-desim-return-sv"
       },
       "logRequire": {
+        "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
@@ -523,6 +546,7 @@
         "repro": "clouded-desim-return-homeskeep-sv"
       },
       "logRequire": {
+        "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
@@ -581,7 +605,7 @@
     },
     {
       "id": "sv-desim-return-ctl",
-      "note": "about 23 min. CONTROL, both switches off, checks inverted: PASS = removed NPCs are still gone after ten hours. FAIL = the repro does not separate the arms",
+      "note": "about 23 min. CONTROL, both switches off, checks inverted: PASS = removed NPCs are still gone after ten hours. FAIL = the repro does not separate the arms. The required desimreturn line is the harness read-back (state on=0 keep=0 removed>=1): with the switch off DrTick never writes its own line",
       "asi": "game-copy/ts3native.asi.integration-1212d",
       "iniBase": "game-copy/ts3native.ini.integration-1212d",
       "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
@@ -605,10 +629,11 @@
         "repro": "clouded-desim-return-ctl-sv"
       },
       "logRequire": {
+        "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
-        "^ts3fixes: desimreturn: removed=[1-9][0-9]* back=": 1,
+        "^ts3fixes: desimreturn: state on=0 keep=0 removed=[1-9][0-9]* back=": 1,
         "^ts3fixes: livecensus: on [(]docs/1002[)], radius 60 m": 1,
         "^ts3fixes: livecensus hour: days [0-9.]+ samples [1-9]": 1
       },
@@ -688,6 +713,7 @@
         "repro": "clouded-desim-return-far-sv"
       },
       "logRequire": {
+        "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,

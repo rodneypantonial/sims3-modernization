@@ -21,7 +21,7 @@ import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, ste
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.ts';
-import { classifyRefusal, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, noMenuDialog, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { classifyRefusal, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch, stageSave } from './scratch-files.ts';
 import { npcLedger } from './npc-ledger.ts';
 import { liveTour } from './live-tour.ts';
@@ -29,6 +29,7 @@ import { festivalRead } from './festival-read.ts';
 import { saveHashStep } from './save-hash.ts';
 import { carryDiffStep } from './carry-diff.ts';
 import { lotCensusStep, saveLotStep, type LotStore } from './lot-check.ts';
+import { missingSave, startSave } from './save-written.ts';
 import { pageFilesBack, pageFilesStep, type PageMark } from './page-files.ts';
 const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
 import { homedir } from 'node:os';
@@ -108,6 +109,8 @@ function sweepDeps(a: any): Partial<SweepDeps> {
     // args.reload: the born-clouded load steps (main_menu, load_world, picker_play, ...): cmd + args, optional until / mustMatch
     reload: Array.isArray(a.reload) ? async () => {
       for (const s of a.reload) {
+        const gone = s.cmd === 'load_save' ? missingSave(s.args?.file) : '';
+        if (gone) return `load_save: ${gone}`;
         const res = await ag(s.cmd, s.args), mm = mustMatchFail(s, res);
         if (!res?.ok && !s.until) return `${s.cmd}: ${res?.error ?? 'failed'}`;
         if (mm) return mm;
@@ -214,6 +217,9 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     const why = await untilMenuSettled(ag, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) });
     if (why) await bad(s, stepNo, why);
   }
+  const gone = s.cmd === 'load_save' ? missingSave(args?.file) : ''; // a hard stop, soft or not: every later step would run in the wrong world
+  if (gone) await fail(`${stamp()} FAIL: step ${stepNo} load_save: ${gone}`);
+  const save = s.cmd === 'save_game' ? startSave({ ag, sleep }) : null;
   // "clouded_sweep" runs here too: the per-world page-in / re-cloud loop over every clouded lot (clouded-sweep.ts, docs/370 §81)
   const res0 = s.cmd === 'clouded_sweep'
     ? await cloudedSweep({ ...(args ?? {}), resume: process.argv.includes('--sweep-resume') || args?.resume }, { ...sweepDeps(args ?? {}), ag, out: l => console.log(`${stamp()} ${l}`), sleep, now: Date.now, logSince: from => logTail(1 << 22, from),
@@ -246,12 +252,21 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // main_menu refused while a dialog is open the same way (ip-clouded-integ 2026-12-05)
   const lockIo = { sleep, now: Date.now, log: (l: string) => console.log(`${stamp()} ${l}`),
     dialog: async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300) };
-  const res = s.cmd === 'set_speed' ? await untilUnlocked(() => ag(s.cmd, args), res0, lockIo)
+  let res = s.cmd === 'set_speed' ? await untilUnlocked(() => ag(s.cmd, args), res0, lockIo)
     : s.cmd === 'main_menu' ? await untilUnlocked(() => ag(s.cmd, args), res0, lockIo, MENU_LOCKED, 'main_menu: dialog') : resL;
   // "show": "<prefix>" prints only the result keys with that prefix (the 160-char cut hid the compaction_* counters, 2026-11-02); "max": chars logged
   const show = (v: any, prefix?: string) => prefix && v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith(prefix))) : v;
   console.log(`${stamp()} step ${s.cmd} ${JSON.stringify(args ?? {}).slice(0, 200)}: ${res.ok ? JSON.stringify(show(res.result, s.show)).slice(0, s.max ?? (s.show ? 1200 : 160)) : 'ERROR ' + res.error}`);
+  // the disk decides on a save, also with "until" or "optional" (both hide a refused save); "expectRefused": true = the game must refuse it
+  let spentMs = 0;
+  if (save) {
+    const v = await save.finish(res, { name: args?.name, expectRefused: s.expectRefused });
+    console.log(`${stamp()} ${v.line}`);
+    if (v.error) await bad(s, stepNo, `FAIL: save not written: ${v.error}`);
+    else res = { ...res, ok: true }; // a lost answer does not matter once the file is there
+    spentMs = v.spentMs;
+  }
   // a step with "until" lets the poll decide: its own command may get no reply when the game is between worlds (the
   // compaction's direct route after a save or an answered offer, 2026-11-02 20:23 / 20:36); the poll tolerates a silent agent
   // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
@@ -265,7 +280,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // clouded): a miss is "FAIL: HOLLOW-PRE <need>: ..." (hollow, harness), never a clouding FAIL
   if (mm) await bad(s, stepNo, 'FAIL: ' + (s.preNeed ? `HOLLOW-PRE ${s.preNeed}: ` : '') + mm);
   if (resF.ok) prev = resF.result;
-  if (s.waitS) await sleep(s.waitS * 1000);
+  if (s.waitS) await sleep(Math.max(0, s.waitS * 1000 - spentMs));
 // the wait logic below is checked by repro-wiring-selftest.ts (run-mutants.ts ... --check "node tools/harness/repro-wiring-selftest.ts --self-check")
 // mutant: ["delta base reset on every poll", "res?.ok && untilAll(u.all, base,", "res?.ok && untilAll(u.all, {},"]
 // mutant: ["bad progress entry accepted", "if (prBad) await fail(", "if (false) await fail("]
@@ -276,10 +291,13 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
 // mutant: ["a silent game counts as answering", "progressStuck(seenPr, { ok: last?.ok,", "progressStuck(seenPr, { ok: true,"]
 // mutant: ["a soft stuck wait reads as met", "${still}`)) { met = false;", "${still}`)) { met = true;"]
 // mutant: ["hollow text dropped from a stuck wait", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ?", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${false ?"]
-// mutant: ["no menu dialog fails the step", "&& await noMenuDialog(u, last, ag)) {", "&& false) {"]
-// mutant: ["menu rule only at maxS", "if ((still || same || Date.now()", "if ((Date.now()"]
 // mutant: ["sameMaxS runs on through silence", "if (!last?.ok) seenSame.since = undefined;", ""]
 // mutant: ["native_log signal reads another file", "{ ag, log: join(BIN, 'ts3native.log')", "{ ag, log: join(BIN, 'other.log')"]
+// mutant: ["missing save is loaded","if (gone) await fail(","if (false) await fail("]
+// mutant: ["unwritten save passes","if (v.error) await bad(","if (false) await bad("]
+// mutant: ["expectRefused not passed","expectRefused: s.expectRefused","expectRefused: undefined"]
+// mutant: ["a lost answer fails a written save","else res = { ...res, ok: true };",""]
+// mutant: ["check time added to waitS","s.waitS * 1000 - spentMs","s.waitS * 1000"]
 // mutant: ["saves_mark signal reads another folder", "'The Sims 3'), 'Saves') }) : null", "'The Sims 3'), 'Other') }) : null"]
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
   // warm-up waits for temperature instead of a fixed time and the save step for save_in_progress false (2026-10-17);
@@ -318,11 +336,10 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
       if (stuck && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: ${stuck}`)) { met = false; break; }
       // "progress": neither the polled values nor the signal moved for progress.maxS (repro-loop.ts progressStuck)
       const still = pr ? progressStuck(seenPr, { ok: last?.ok, value: u.all.map((x: any) => get(last?.result, x.path)) }, await signal!(), Date.now(), pr) : '';
+      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${s.cmd} until ${JSON.stringify(u.all)}: ${still}`)) { met = false; break; }
       if (!last?.ok) seenSame.since = undefined; // a silent game (load, blocked sim thread) is stallGuard's, as for progress
       // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §210), not after maxS
       const same = u.sameMaxS && last?.ok ? sameStuck(seenSame, get(last.result, u.all[0]?.path ?? ''), Date.now(), u.sameMaxS) : '';
-      if ((still || same || Date.now() - t0 > (u.maxS ?? 300) * 1000) && await noMenuDialog(u, last, ag)) { console.log(`${stamp()}   no menu dialog in this game ("Mod Scripts Found" not shown): step passed`); break; }
-      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${s.cmd} until ${JSON.stringify(u.all)}: ${still}`)) { met = false; break; }
       if (same && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until ${JSON.stringify(u.all)}: ${same}`)) { met = false; break; }
       // "retryOn": {"path","matches","maxS"}: a failOn answer whose text at path matches is a transient refusal (P1 page-out of a lot a Sim is routing near): re-send the step every everyS until maxS, then FAIL as before; without failOn the text match alone retries (recloud: a final refusal "in use" re-begins the re-cloud)
       const ro = u.retryOn, rt = ro && (!u.failOn || get(last?.result, u.failOn)) ? String(get(last.result, ro.path) ?? '') : '';

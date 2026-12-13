@@ -385,7 +385,8 @@ namespace Ts3Fixes
             public void GoLiveDone(ulong id, long now, bool ok) { if (Skip) return; if (On) Put("L " + now + " " + id + " " + (ok ? 1 : 0)); M.GoLiveDone(id, now, ok); Done(now); }
             // format 2: FS-8 / FS-9 callers (EA push, flush, no safe point, scope; stand-down)
             public void Forced(ulong id, long now, int why) { if (Skip) return; if (On) Put("X " + now + " " + id + " " + why); M.Forced(id, now, why); Done(now); }
-            public void StandDown(long now) { if (Skip) return; if (On) Put("S " + now); M.StandDown(now); Done(now); }
+            public void StandDown(long now) { StandDown(now, "caller"); }
+            public void StandDown(long now, string reason) { if (Skip) return; if (On) Put("S " + now); M.StandDown(now, reason); Done(now); }  // the reason is log text only: not in the record
             public void Gone(ulong id) { if (Skip) return; if (On) Put("G " + id); M.Gone(id); Done(); }
 
             // written as the Gone of each record the pass did not see, not as the whole seen list

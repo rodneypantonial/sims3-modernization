@@ -41,16 +41,16 @@ using Sims3.SimIFace;
 // mutant: ["partial lots kept over a world quit", "sSgPartial.Clear(); ", ""]
 // mutant: ["a half loaded lot is waited for without the native skip", "SgOut().FindAll(id => !SgHold(id)).Count", "SgOut().Count"]
 // mutant: ["a half loaded lot is never tried again", "&& CloudedIc.Reserve(15, 0, 0) != 1", ""]
-// mutant: ["every lot waits without the native skip", "return sSgPartial.ContainsKey(id) && CloudedIc", "return CloudedIc"]
+// mutant: ["every lot waits without the native skip", "sSgPartial.ContainsKey(id) && CloudedIc.Reserve", "CloudedIc.Reserve"]
 // mutant: ["the mark outlives a whole load", "if (sSgPartial.Remove(k.Id))", "if (sSgPartial.ContainsKey(k.Id))"]
 // mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
 // mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
 // mutant: ["every retry is a new loss", "SgLoadedAgain(k, n); return;", "SgLoadedAgain(k, n);"]
 // mutant: ["the lot's own half counts as spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return sp;"]
 // mutant: ["no lot has spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return new List<GameObject>();"]
-// mutant: ["a deferred lot is not loaded beside content", "if (left > 0 && (travel || sSgMove)) left = SgLastTry(paged);", ""]
-// mutant: ["a normal save loads beside everything", "if (left > 0 && (travel || sSgMove))", "if (left > 0)"]
-// mutant: ["a town move has no last try", "if (left > 0 && (travel || sSgMove))", "if (left > 0 && travel)"]
+// mutant: ["a deferred lot is not loaded beside content", "if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);", ""]
+// mutant: ["a normal save loads beside everything", "if (left > 0 && (travel || sSgMove || sThLast))", "if (left > 0)"]
+// mutant: ["a town move has no last try", "if (left > 0 && (travel || sSgMove || sThLast))", "if (left > 0 && travel)"]
 // mutant: ["a lot with a page gets the last try", "if (!CslDeferred(id) || sCbHhBorn", "if (sCbHhBorn"]
 // mutant: ["a household-born lot gets the last try", " || sCbHhBorn.ContainsKey(id) || ", " || "]
 // mutant: ["a lot without a Lot object gets the last try", " || LotManager.GetLot(id) == null || SgHold(id)", " || SgHold(id)"]
@@ -116,8 +116,34 @@ using Sims3.SimIFace;
 // mutant: ["old entry beside the new one", "sSgShort.RemoveAll(o => o.Id == k.Id);", ""]
 // mutant: ["short lots kept over a world quit", "sSgShort.Clear(); ", ""]
 // mutant: ["asked lots kept over a world quit", "sSgAsked.Clear(); ", ""]
+// mutant: ["out: refused once, then written empty (2262bd3bc)", "bool r = CloudedCore.SaveRefuse(ids.Count, ignored);", "bool r = CloudedCore.SaveRefuse(ids.Count, ignored) && !SgOutAsked(ids);"]
+// mutant: ["a lot that is out is never refused", "bool r = CloudedCore.SaveRefuse(ids.Count, ignored);", "bool r = false;"]
+// mutant: ["out: unknown count is written", "if (ids == null) { ids = new List<ulong>(); ids.Add(0); }", "if (ids == null) ids = new List<ulong>();"]
+// mutant: ["out: the retry of the same save counts as the next one", "a >= sSgSave", "a > sSgSave"]
+// mutant: ["out: a background save asks the player", "if (r && CloudedSaveGuardCore.kBackground != kind) foreach", "if (r) foreach"]
+// mutant: ["out: a lot that came in stays asked", "if (!ids.Contains(id)) sSgOutAsked.Remove(id);", ""]
+// mutant: ["out: asked lots kept over a world quit", " sSgOutAsked.Clear(); }", " }"]
+// mutant: ["no scripts: the save is not refused", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", ""]
+// mutant: ["no scripts: a lot that is out is listed twice", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", "ids.AddRange(sSgNoScript.Keys);"]
+// mutant: ["no scripts: kept over a world quit", "sSgNoScript.Clear(); ", ""]
+// mutant: ["no scripts: loaded a second time", "return sSgNoScript.ContainsKey(id) || sSgPartial", "return sSgPartial"]
+// mutant: ["no scripts: the log gives another reason", "if (sSgNoScript.TryGetValue(id, out ns)) return", "if (false) return"]
+// mutant: ["no scripts: named at every look", "if (sSgNoScript.ContainsKey(id)) return;", ""]
+// mutant: ["out: written without the last try", "else if (left > 0 && SgOutAsked(SgOut())) left = SgLastTry(paged);", ""]
+// mutant: ["out: last try before the refusal", "else if (left > 0 && SgOutAsked(SgOut()))", "else if (left > 0)"]
 // mutant: ["no setting line", "ShortcutLog(s); DiagLine(s);", ""]
+// mutant: ["graves stay empty in the write", "            SgGraves(ignored);\n", ""]
+// mutant: ["a refused save empties the hold of a lot that is out", "if (!isIn && !written) continue;", ""]
+// mutant: ["only lots that are in get their dead Sims", "if (!isIn && !written) continue;", "if (!isIn) continue;"]
+// mutant: ["only a travel save gives dead Sims back", "if (!isIn && !written) continue;", "if (!written) continue;"]
+// mutant: ["a lot that is out counts as in", "bool isIn = CbIndex(id) < 0;", "bool isIn = true;"]
+// mutant: ["a grave that throws stops the next lot", "catch (Exception x) { SgThrew(id, \"graves\", x); }", "catch (Exception x) { SgThrew(id, \"graves\", x); return; }"]
+// mutant: ["a dead Sim in no save is not named", "bool left = CiUrnsHeld(id);", "bool left = false;"]
 // mutant: ["no load line", "if (ScOn()) return;", "return;"]
+// mutant: ["the half load is forced on every lot", "if (id != sSgHalf) return;", "if (sSgHalf == 0) return;"]
+// mutant: ["the half load is forced again on the retry", "sSgHalf = 0;   // one load", "// one load"]
+// mutant: ["the half load takes every object", "|| i++ % 3 != 0) continue;", ") continue;"]
+// mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = false; sSgHalf = 0; }", "sSgOff = sSgFailIn = false;"]
 // mutant: ["load line always", "if (ScOn()) return;", ""]
 namespace Ts3Fixes
 {
@@ -127,6 +153,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static bool sSgOff, sSgFailIn;   // harness only (saveguard-off / -fail), cleared by saveguard-on; every save logs them
+        static ulong sSgHalf;   // harness only (saveguard-half:<lot>): the next page-in of this re-clouded lot loses every third object
         static int sSgT0;
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
         // Beside = what stood on the lot before its page loaded beside it (a page-in of this save), BesideLost as Lost
@@ -142,7 +169,42 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, List<string>> sSgBeside = new Dictionary<ulong, List<string>>();
         static bool sSgMove;   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
 
-        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); }
+        static readonly Dictionary<ulong, int> sSgOutAsked = new Dictionary<ulong, int>();   // lot that is out -> the save that was first refused for it
+        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgOutAsked.Clear(); }
+
+        // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
+        // file that has them whole: they count as out at every save, until the world is loaded again. Also when their row has ended.
+        static readonly Dictionary<ulong, string> sSgNoScript = new Dictionary<ulong, string>();
+        static void SgNoScript(ulong id, string why)
+        {
+            if (sSgNoScript.ContainsKey(id)) return;
+            sSgNoScript[id] = why;
+            string l = "save-guard: ERROR lot=0x" + id.ToString("X16") + " has objects without their saved scripts (" + why + "): counts as out, saves are refused until the world is loaded again";
+            ShortcutLog(l); DiagLine(l);
+        }
+
+        // docs/370 sec. 233: every lot that is out was refused in an earlier save: this save gives them the last try (SgLastTry) too
+        static bool SgOutAsked(List<ulong> ids)
+        {
+            int a;
+            foreach (ulong id in ids) if (!sSgOutAsked.TryGetValue(id, out a) || a >= sSgSave) return false;
+            return true;
+        }
+
+        // A lot that is out would be written empty, and the save file this save replaces can be the only one that holds it: every save
+        // retries it (SgRetry) and is refused as long as it is out (Rodney 2026-12-13: retry, then refuse; never written empty).
+        // SAVE-OUT-ANSWER: the one place for a better answer to a lot that can never be read (docs/370 sec. 233). It may take a lot off
+        // ids only when the new save file holds that lot's objects some other way.
+        // ids = the lots that are out, null = not known (kept under lot 0)
+        static bool SgOutRefuse(List<ulong> ids, bool ignored, string kind)
+        {
+            if (ids == null) { ids = new List<ulong>(); ids.Add(0); }
+            foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);   // the caller's log names them too
+            bool r = CloudedCore.SaveRefuse(ids.Count, ignored);
+            foreach (ulong id in new List<ulong>(sSgOutAsked.Keys)) if (!ids.Contains(id)) sSgOutAsked.Remove(id);   // in again
+            if (r && CloudedSaveGuardCore.kBackground != kind) foreach (ulong id in ids) if (!sSgOutAsked.ContainsKey(id)) sSgOutAsked[id] = sSgSave;
+            return r;
+        }
 
         static string SgSaveKind()
         {
@@ -220,6 +282,7 @@ namespace Ts3Fixes
         {
             RcLot r;
             if (!(rc == 0 || rc == -21) || !sRcLots.TryGetValue(k.Id, out r)) return rc;
+            SgHalve(k.Id, r.Census);
             SgEntry e = new SgEntry(); e.K = k; e.Id = k.Id; e.Source = r.Census;
             try { if (!SgPageShort(e, null, 0)) return rc; }
             catch (Exception x)
@@ -233,6 +296,22 @@ namespace Ts3Fixes
             try { SgShortLog(k, e, rc, sliced); }
             catch (Exception x) { SgThrew(k.Id, "short page-in line", x); }
             return verdict;
+        }
+
+        // harness only: right after the native load, as the loader itself loses objects (docs/handoff/short-pagein-rootcause-1213.md)
+        static void SgHalve(ulong id, List<string> page)
+        {
+            if (id != sSgHalf) return;
+            sSgHalf = 0;   // one load
+            int n = 0, i = 0; ulong o;
+            foreach (string s in page)
+            {
+                if (!CloudedSaveGuardCore.Id(s, out o) || i++ % 3 != 0) continue;
+                try { Sims3.SimIFace.Simulator.DestroyObject(new ObjectGuid(o)); n++; }
+                catch (Exception x) { SgThrew(id, "half load", x); }
+            }
+            string l = "save-guard: TEST MODE half load lot=0x" + id.ToString("X16") + " destroyed=" + n + " of " + i;
+            ShortcutLog(l); DiagLine(l);
         }
 
         static void SgShortLog(CbCheck k, SgEntry e, int rc, bool sliced)
@@ -268,11 +347,13 @@ namespace Ts3Fixes
         static string SgOutReason(ulong id)
         {
             int rc; sSgRc.TryGetValue(id, out rc);
+            string ns; if (sSgNoScript.TryGetValue(id, out ns)) return "no saved scripts, " + ns;
             return CloudedSaveGuardCore.Reason(LotManager.GetLot(id) != null, sCbHhBorn.ContainsKey(id), sSgPartial.ContainsKey(id), CslDeferred(id), rc);
         }
 
         // a second load of a half loaded lot doubles what is in, unless native skips the objects that stand there (ClBesideSkip)
-        static bool SgHold(ulong id) { return sSgPartial.ContainsKey(id) && CloudedIc.Reserve(15, 0, 0) != 1; }
+        // a lot without its scripts that still has its row: never again, the native skip would keep the objects as they are
+        static bool SgHold(ulong id) { return sSgNoScript.ContainsKey(id) || sSgPartial.ContainsKey(id) && CloudedIc.Reserve(15, 0, 0) != 1; }
 
         // what stands on a half loaded lot is its own page's content: no kept spawn, so the check counts it.
         // shortcut: a spawn placed there after the half load counts too and can hide one lost object; a born row has the census ids against that
@@ -336,11 +417,13 @@ namespace Ts3Fixes
                 }
                 left = SgRetryLeft(); tries++;
             }
-            if (left > 0 && (travel || sSgMove)) left = SgLastTry(paged);
+            if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);
+            else if (left > 0 && SgOutAsked(SgOut())) left = SgLastTry(paged);   // sec. 233: a doubled spawn is better than no save
             if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - sSgT0));
             return Math.Max(0, n0 - left);
         }
 
+        static bool sThLast;   // last round of the trip home (CloudedTravelHold.cs): ends with SgLastTry, as a travel save
         static ulong sSgLastTry;   // the lot in its last try (CbClearEnsure: loads beside whatever stands there)
 
         // A travel or town-move save is never refused, and a deferred lot's content is only in the save file it replaces: loaded beside what
@@ -488,12 +571,30 @@ namespace Ts3Fixes
             return n;
         }
 
+        // The page-out took the dead Sims off graves that stay live; RcFinish gives them back, but EA can write before it: a travel or town-move
+        // save with the lot still out (fully or half), or any save with the lot in and its check still waiting. An urn without its Sim is
+        // written as an empty grave. A lot that is out in a refused save keeps its hold: nothing is written.
+        static void SgGraves(bool written)
+        {
+            foreach (ulong id in CiUrnLots())
+            {
+                bool isIn = CbIndex(id) < 0;
+                if (!isIn && !written) continue;
+                try { CiUrnsBack(id, isIn); }
+                catch (Exception x) { SgThrew(id, "graves", x); }
+                bool left = CiUrnsHeld(id);
+                string l = "save-guard: " + (left ? "ERROR graves" : "graves given back before the write") + " lot=0x" + id.ToString("X16") + " out=" + (isIn ? 0 : 1) + (left ? ": a dead Sim has no live urn and is in no save" : "");
+                ShortcutLog(l); DiagLine(l);
+            }
+        }
+
         // right before EA's write: every lot found short, in this save or an earlier one, unless it is whole again by now. No page-in attempt
         // here: a short lot is in, its page is used up (a lot that is out gets its attempts in SgRetry). An unreadable lot counts as short.
         static bool SgRefuse(bool travel, string kind)
         {
             if (sSgOff) return false;
             bool ignored = CloudedSaveGuardCore.Written(travel, kind);
+            SgGraves(ignored);
             foreach (CbCheck k in sCbChecks) if (!sSgShort.Exists(e => e.K == k)) SgJudge(k, null, null, 0);   // paged in, check still waiting
             bool refuse = false;
             for (int i = sSgShort.Count - 1; i >= 0; i--)
@@ -522,7 +623,13 @@ namespace Ts3Fixes
         {
             if (op == "saveguard-off") sSgOff = true;
             else if (op == "saveguard-fail") sSgFailIn = true;
-            else if (op == "saveguard-on") sSgOff = sSgFailIn = false;
+            else if (op == "saveguard-on") { sSgOff = sSgFailIn = false; sSgHalf = 0; }
+            else if (op.StartsWith("saveguard-half:") && ulong.TryParse(op.Substring(15).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out sSgHalf) && sSgHalf != 0)
+            {
+                string h = "save-guard: half load armed lot=0x" + sSgHalf.ToString("X16");
+                DiagLine(h);
+                return h;
+            }
             else return "save-guard: unknown op " + op;
             string r = "save-guard: off=" + (sSgOff ? 1 : 0) + " fail=" + (sSgFailIn ? 1 : 0);
             DiagLine(r);

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
@@ -69,7 +70,7 @@ namespace Ts3Fixes
 
         static void CslArm()
         {
-            try { if (CslNative()) CloudedIc.DeferStage(3, sCslHooked && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn") ? 1u : 0u, 0, 0, 0, 0); }
+            try { if (CslNative()) CloudedIc.DeferStage(3, sCslHooked && CslFields() && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn") ? 1u : 0u, 0, 0, 0, 0); }
             catch (Exception) { }
         }
 
@@ -85,6 +86,77 @@ namespace Ts3Fixes
             sCslTablesF = typeof(ScriptCore.PersistReader).GetField("mObjectTables", BindingFlags.Instance | BindingFlags.NonPublic);
             return sCslReaderF != null && sCslTasksF != null && sCslNativeF != null && sCslTablesF != null;
         }
+
+        // ---- docs/370 sec. 233: rows without a reader (this block runs on a model in tools/selftest/cslreader) ----
+        // lots kept as they are, with the number of their saved objects found on them. Session only: CbEnsureHeld keeps them from a re-cloud.
+        static readonly Dictionary<ulong, int> sCslNoReader = new Dictionary<ulong, int>();
+
+        // a deferred row whose saved objects are already on the lot while the load's reader is gone: a page-in would load every object
+        // a second time and bind none. The row ends as loaded, nothing is read. An empty lot still loads (its first copy).
+        // Only when all of them are there: with a part, or an unknown count (native before 19), the lot is half loaded and stays out, so saves
+        // are refused; the save guard decides whether the rest may load beside it (SgHold).
+        static bool CslKeepLoaded(ulong id, string why)
+        {
+            if (sCslReader != null || CloudedIc.Version() < 17 || !CslDeferred(id)) return false;   // DeferRow 4: IC 17
+            uint on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);
+            if (on == 0 || on == uint.MaxValue) return false;
+            uint all = CloudedIc.Version() < 19 ? uint.MaxValue : CloudedIc.DeferRow(Lo(id), Hi(id), 5);
+            if (on != all)
+            {
+                if (!sSgPartial.ContainsKey(id))
+                {
+                    sSgPartial[id] = 1;
+                    DiagLine("cloudedsaveload: ERROR lot half loaded, no reader left lot=0x" + id.ToString("X16") + " why=" + why + " saved objects on it " + on + " of " + (all == uint.MaxValue ? "?" : all.ToString()) + " (counts as out, saves are refused)");
+                }
+                return false;
+            }
+            SgNoScript(id, "kept without the load's reader");   // whatever brought them (a blind page-in that ended -20 / -22 too): nothing shows that their scripts were bound
+            sCslNoReader[id] = (int)on;
+            sCbEnsureHeld[id] = CloudedCore.kEnsureUnbound;   // EA's ensure step only once its objects are known ready
+            CloudedIc.Done(Lo(id), Hi(id), 0, 1);
+            DiagLine("cloudedsaveload: ERROR lot kept as loaded, no reader left lot=0x" + id.ToString("X16") + " why=" + why + " saved objects on it " + on + " of " + all + " (no second copy, not unloaded again)");
+            sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); SpiCancel(id);
+            try { SgPagedIn(id); } catch (Exception x) { SgThrew(id, "kept as loaded", x); }
+            return true;
+        }
+
+        // after a page-in (blind = a deferred row that had no reader): its objects are in without their saved scripts. They are never started
+        // or unloaded again, and no save writes them. A lot saved without objects loses nothing.
+        static void CslBlindIn(ulong id, bool blind, int rc)
+        {
+            if (!blind || !(rc == 0 || rc == -21) || CloudedIc.DeferRow(Lo(id), Hi(id), 0) == 0) return;
+            sCslNoReader[id] = 0;
+            SgNoScript(id, "paged in without the load's reader");
+        }
+
+        // a lot load-now left out with saved objects on it (native: too few scripts bound, or a partial load): a page-in would load them twice
+        static void CslLoadNowLeft()
+        {
+            for (int i = 0; i < CloudedIc.Count(); i++)
+            {
+                ulong id = CloudedIc.Id(i);
+                if (!CslDeferred(id)) continue;
+                uint on = CloudedIc.Version() < 17 ? 0 : CloudedIc.DeferRow(Lo(id), Hi(id), 4);
+                if (on != 0 && on != uint.MaxValue) SgNoScript(id, "load-now did not bind its scripts");
+            }
+        }
+
+        // every deferred lot in now, through the live reader. True = some lots refused and the reader is held for them: they load whole at
+        // their page-in, with their scripts, and a save waits for them; EA's body must not run (it disposes the reader).
+        static bool CslLoadNow(int n, string cause)
+        {
+            int fail = CloudedIc.DeferLoadNow();
+            PatchCounters()[6076]++;
+            string l = "cloudedsaveload: load-now lots " + n + " failed " + fail + " (" + cause + ")";
+            ShortcutLog(l); DiagLine(l);
+            int left = CslDeferCount();
+            if (left <= 0) return false;
+            try { CslLoadNowLeft(); } catch (Exception x) { SgThrew(0, "load-now left", x); }
+            bool held = CslHold();
+            DiagLine("cloudedsaveload: " + (held ? "" : "ERROR ") + "load-now left " + left + " deferred lots " + (held ? "with the reader held: they load at page-in" : "without a reader"));
+            return held;
+        }
+        // ---- end of the rows without a reader ----
 
         static object[][] CslTables(object reader) { return reader == null ? null : (object[][])sCslTablesF.GetValue(reader); }
 
@@ -285,7 +357,9 @@ namespace Ts3Fixes
         // else at the saved time (EA's late fire, once, no replay). No deferred lot: back at CslFinish; the save snapshot puts back
         // anything still parked first (never written parked). Household lots are never deferred; the model path skips the active
         // household's lot and an unknown scope; Sim targets are never parked.
-        sealed class CslAl { public AlarmManager Mgr; public AlarmHandle Handle; public ulong Lot; public bool Deferred; public long Saved; public double PeriodH; public long T0; }
+        // AlarmManager.Global is parked too (2026-12-13: a running sprinkler's watering alarm is on it): back at its saved time as soon
+        // as its object has a proxy, else at CslFinish. A callback on a component or helper of a held object counts as that object's.
+        sealed class CslAl { public AlarmManager Mgr; public AlarmHandle Handle; public ulong Lot; public bool Deferred; public long Saved; public double PeriodH; public long T0; public bool Global; public GameObject Target; }
         static readonly List<CslAl> sCslAl = new List<CslAl>();
         static readonly Dictionary<ulong, long> sCslT0Of = new Dictionary<ulong, long>();
         static long sCslT0 = -1;   // the save clock at EndLoadObjects (DeferMatch proved it is the staged save's)
@@ -316,6 +390,28 @@ namespace Ts3Fixes
             foreach (object k in drop) sCslAtOff.Remove(k);
         }
 
+        // the held non-Sim object a callback acts on, or null (a helper that also holds a Sim or an interaction: not ours)
+        static GameObject CslHeldTarget(Delegate cb)
+        {
+            object tg = cb == null ? null : cb.Target;
+            if (tg == null || (!(tg is GameObject) && !(tg is ObjectComponent) && !(AcClosureType(tg.GetType()) && AcClosure(tg, new AcRec())))) return null;
+            GameObject g;
+            try { g = AcAnchor(tg); } catch (Exception) { return null; }
+            return g == null || g is Sim || !sCslIndex.ContainsKey(g) ? null : g;
+        }
+
+        // the manager that holds a parked alarm now: Global may have been replaced since the hold
+        static AlarmManager CslAlMgr(CslAl a)
+        {
+            AlarmManager g = AlarmManager.Global;
+            if (!a.Global || g == null || ReferenceEquals(g, a.Mgr)) return a.Mgr;
+            IDictionary timers = sCxTimers.GetValue(g) as IDictionary;
+            IList ts = timers != null && timers.Contains(a.Handle) ? timers[a.Handle] as IList : null;
+            if (ts == null || ts.Count == 0) return a.Mgr;
+            Delegate cb = sCxCb.GetValue(ts[0]) as Delegate;
+            return cb != null && ReferenceEquals(AcAnchor(cb.Target), a.Target) ? g : a.Mgr;
+        }
+
         static void CslAlarmPark(object[][] tables)
         {
             CslAlarmReset();
@@ -326,11 +422,16 @@ namespace Ts3Fixes
             List<Lot> lots = new List<Lot>();
             try { foreach (Lot l in LotManager.AllLots) if (l != null) lots.Add(l); } catch (Exception) { }
             for (int i = 0; i < tables.Length; i++) for (int j = 0; j < tables[i].Length; j++) { Lot l = tables[i][j] as Lot; if (l != null) lots.Add(l); }
+            lots.Add(null);   // AlarmManager.Global itself, when it is no loaded lot's
+            int globals = 0;
             foreach (Lot l in lots)
             {
-                AlarmManager m;
-                try { m = l.AlarmManager; } catch (Exception) { continue; }
-                if (m == null || ReferenceEquals(m, AlarmManager.Global) || mgrs.ContainsKey(m)) continue;
+                AlarmManager m; bool world = false;
+                try { m = l == null ? AlarmManager.Global : l.AlarmManager; } catch (Exception) { continue; }
+                try { world = l != null && l.IsWorldLot; } catch (Exception) { }
+                if (m == null || mgrs.ContainsKey(m)) continue;
+                bool global = CloudedAlarmCarryCore.ParkGlobal(ReferenceEquals(m, AlarmManager.Global), world);
+                ulong lid = global ? 0 : l.LotId;
                 mgrs[m] = true;
                 IDictionary timers = sCxTimers.GetValue(m) as IDictionary;
                 if (timers == null) continue;
@@ -340,16 +441,17 @@ namespace Ts3Fixes
                     IList ts = e.Value as IList;
                     if (ts == null || ts.Count == 0 || (bool)sCxCleared.GetValue(ts[0], null)) continue;
                     Delegate cb = sCxCb.GetValue(ts[0]) as Delegate;
-                    object tg = cb == null ? null : cb.Target;
-                    if (tg == null || tg is Sim || !sCslIndex.ContainsKey(tg)) continue;
-                    CslAl a = new CslAl(); a.Mgr = m; a.Handle = (AlarmHandle)e.Key; a.Lot = l.LotId; a.Deferred = CslDeferred(l.LotId); a.T0 = CslLotT0(l.LotId);
+                    GameObject tg = CslHeldTarget(cb);
+                    if (tg == null) continue;
+                    CslAl a = new CslAl(); a.Mgr = m; a.Handle = (AlarmHandle)e.Key; a.Global = global; a.Target = tg;
+                    a.Lot = lid; a.Deferred = !global && CslDeferred(lid); a.T0 = global ? sCslT0 : CslLotT0(lid);
                     a.Saved = ((DateAndTime)sCxTicks.GetValue(ts[0])).Ticks;
                     a.PeriodH = (bool)sCxRepeating.GetValue(ts[0], null) ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(ts[0]), (TimeUnit)sCxUnit.GetValue(ts[0], null)) / tph : 0;
                     found.Add(a);
                 }
-                foreach (CslAl a in found) { m.UpdateAlarmTime(a.Handle, kCslParkH, TimeUnit.Hours); sCslAl.Add(a); }
+                foreach (CslAl a in found) { m.UpdateAlarmTime(a.Handle, kCslParkH, TimeUnit.Hours); sCslAl.Add(a); if (global) globals++; }
             }
-            string ln = "cloudedsaveload: alarms parked " + sCslAl.Count + " managers " + mgrs.Count;
+            string ln = "cloudedsaveload: alarms parked " + sCslAl.Count + " managers " + mgrs.Count + " global " + globals;
             ShortcutLog(ln); DiagLine(ln);
         }
 
@@ -358,9 +460,13 @@ namespace Ts3Fixes
         {
             if (sCslAl.Count == 0) return;
             if (model && (lot == null || Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold)) model = false;   // unknown scope / household: EA's late fire, no replay
-            int n = CslAlarmBackIf(delegate(CslAl a) { return a.Lot == id; }, model);
+            int g = CslAlarmBackIf(delegate(CslAl a) { return CslBackHow(a, id) == CloudedAlarmCarryCore.kBackSaved; }, false);
+            if (g > 0) CbDiag("cloudedsaveload: global alarms back lot=0x" + id.ToString("X16") + " n=" + g);
+            int n = CslAlarmBackIf(delegate(CslAl a) { return CslBackHow(a, id) == CloudedAlarmCarryCore.kBackReplay; }, model);
             if (n > 0) CbDiag("cloudedsaveload: alarms back lot=0x" + id.ToString("X16") + " n=" + n + " model=" + (model ? "yes" : "no"));
         }
+
+        static int CslBackHow(CslAl a, ulong id) { return CloudedAlarmCarryCore.ParkedBack(a.Global, a.Lot == id, a.Global && CslBound(a.Target) == CloudedCore.kYes); }
 
         // all = the save snapshot (nothing written parked); else the leftovers of no deferred lot (CslFinish); both at the saved time
         static void CslAlarmBackRaw(bool all, string why)
@@ -399,6 +505,7 @@ namespace Ts3Fixes
                 if (into != null) into.Add(a);
                 try
                 {
+                    a.Mgr = CslAlMgr(a);
                     a.Mgr.UpdateAlarmTime(a.Handle, -kCslParkH, TimeUnit.Hours);   // its saved time (a removed handle: EA's no-op)
                     double dtH = (double)(now - a.T0) / tph;   // docs/1001: per lot (a carried lot counts from its own T0)
                     if (model && dtH > 0)
@@ -455,7 +562,7 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
             Dictionary<ulong, bool> sp = CbSpawned();   // as the mark: without the random fruit and spawns (docs/370 §104 R2)
-            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0, npcHomes = 0;
+            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0, npcHomes = 0, warpKept = 0;
             bool npcOn = ShortcutOn("cloudedsaveloadnpc") && UdOn(), gate = npcOn && UhOn();   // docs/370 §10.2 NPC homes (docs/410 S6)
             int[] why = new int[64];
             // householdtargets: a lot the household reaches (wish, opportunity, job target) loads whole at the next load: EA drops a wish
@@ -486,6 +593,7 @@ namespace Ts3Fixes
                     // docs/370 §208: a lot re-clouded this session (out now, or paged in for this save) loads whole at the next load: its
                     // deferred page-in read 0 objects from the save (EA 1208w China, bound 0 of 0, rc=-21 forever)
                     if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }
+                    if (CbWarpRefusal(lot, true) != null) { warpKept++; continue; }   // docs/370 §234: Decide saw no object hold (they are the mark's)
                     CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
                     if (st.Count <= 0) { empty++; continue; }
                     if (CloudedIc.DeferStage(vac || npc ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; if (npc) { npcHomes++; PatchCounters()[kUhNpcListed]++; } FpMark(lot, lot.LotId, sp); }   // op 4: residential row (native CL_VACANT), as born NPC homes   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
@@ -495,6 +603,7 @@ namespace Ts3Fixes
             string mix = "";
             for (int i = 0; i < why.Length; i++) if (why[i] > 0) mix += (mix.Length > 0 ? ", " : "") + (i == CloudedCore.kCloudable ? "not community / vacant / owned" : CloudedCore.Name(i)) + " " + why[i];
             if (hwKept > 0) mix += (mix.Length > 0 ? ", " : "") + "household target " + hwKept + (hwKnown ? "" : " (unknown)");
+            if (warpKept > 0) mix += (mix.Length > 0 ? ", " : "") + "named warp " + warpKept;
             if (empty > 0) mix += (mix.Length > 0 ? ", " : "") + "no objects " + empty;
             if (reclouded > 0) mix += (mix.Length > 0 ? ", " : "") + "re-clouded " + reclouded;
             if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;
@@ -595,6 +704,9 @@ namespace Ts3Fixes
             if (!CxReflect()) return "cloudedsaveload: parked " + sCslAl.Count + " far reflect-failed";
             long now = SimClock.CurrentTicks, lim = now + (long)(kCslFarH * SimClock.ConvertToTicks(1f, TimeUnit.Hours));
             Dictionary<object, bool> mgrs = new Dictionary<object, bool>(new CslRefEq());
+            int globalFar = 0;
+            IDictionary gts = AlarmManager.Global == null ? null : sCxTimers.GetValue(AlarmManager.Global) as IDictionary;
+            if (gts != null) foreach (DictionaryEntry e in gts) { IList tl = e.Value as IList; if (tl != null && tl.Count > 0 && ((DateAndTime)sCxTicks.GetValue(tl[0])).Ticks > lim) globalFar++; }
             foreach (Lot l in LotManager.AllLots)
             {
                 AlarmManager m;
@@ -611,7 +723,7 @@ namespace Ts3Fixes
                     if (((DateAndTime)sCxTicks.GetValue(tl[0])).Ticks > lim) far++;
                 }
             }
-            string r = "cloudedsaveload: parked " + sCslAl.Count + " far " + far + " timers " + timers + " managers " + mgrN;
+            string r = "cloudedsaveload: parked " + sCslAl.Count + " far " + far + " timers " + timers + " managers " + mgrN + " global-far " + globalFar;
             DiagLine(r);
             return r;
         }
@@ -632,16 +744,44 @@ namespace Ts3Fixes
             for (int i = 0; i < CloudedIc.Count() && id == 0; i++) if (CslDeferred(CloudedIc.Id(i))) id = CloudedIc.Id(i);
             if (id == 0) return "cloudedsaveload: pageone none deferred";
             sCxPick = id;
+            // The page-in is only started here. The objects get their script init in the host's next simulate pass, so a census taken
+            // in this call differed from the save's (1212e smoke, sv-core-saveload: "equal no objects 2/2"). CbFinish judges the lot;
+            // CslPageOneJudge compares there and saveload-pageone-result answers once it has.
+            sCslPageOne = id; sCslPageOneLine = null; sCslPageOneParked = byAlarms ? parked : -1; sCslPageOneN = uint.MaxValue; sCslPageOneC = 0;
             bool ok = CbPageIn(id, "harness saveload-pageone");
             Lot lot = LotManager.GetLot(id);
-            if (!ok || lot == null || CslDeferred(id)) return "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in no";
-            uint lo = Lo(id), hi = Hi(id), wantN = CloudedIc.Census(3, lo, hi, 0, 0), wantC = CloudedIc.Census(3, lo, hi, 1, 0);
-            CbLotState st = CbStateMk(lot, id, CbSpawned(), "pageone");
-            bool eq = wantN != uint.MaxValue && st.Count == (int)wantN && st.Census == wantC;
-            string r = "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in yes equal " + (eq ? "yes" : "no") + " objects " + st.Count + "/" +
-                       (wantN == uint.MaxValue ? "none" : wantN.ToString()) + " census " + st.Census.ToString("x8") + "/" + wantC.ToString("x8") + (byAlarms ? " parked " + parked : "");
+            if (!ok || lot == null || CslDeferred(id)) { sCslPageOne = 0; return "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in no"; }
+            uint lo = Lo(id), hi = Hi(id);
+            if (sCslPageOneLine == null) { sCslPageOneN = CloudedIc.Census(3, lo, hi, 0, 0); sCslPageOneC = CloudedIc.Census(3, lo, hi, 1, 0); }   // the save's census as of the start, used if the row is gone at the check
+            string r = "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " started" + (byAlarms ? " parked " + parked : "");
             DiagLine(r);
             return r;
+        }
+
+        static ulong sCslPageOne; static string sCslPageOneLine; static int sCslPageOneParked = -1; static uint sCslPageOneN, sCslPageOneC;
+        static void CslPageOneReset() { sCslPageOne = 0; sCslPageOneLine = null; sCslPageOneParked = -1; }
+
+        // CbFinish, right after it judged the lot (before the catch-up changes it): the harness lot against the census of the save
+        static void CslPageOneJudge(Lot lot, ulong id, bool judged)
+        {
+            if (id != sCslPageOne || sCslPageOneLine != null) return;
+            string head = "cloudedsaveload: pageone lot=0x" + id.ToString("X16");
+            if (lot == null || CslDeferred(id)) { sCslPageOneLine = head + " in no"; DiagLine(sCslPageOneLine); return; }
+            uint lo = Lo(id), hi = Hi(id), wantN = CloudedIc.Census(3, lo, hi, 0, 0), wantC = CloudedIc.Census(3, lo, hi, 1, 0);   // the census of the save the lot was deferred from
+            if (wantN == uint.MaxValue) { wantN = sCslPageOneN; wantC = sCslPageOneC; }
+            CbLotState st = CbStateMk(lot, id, CbSpawned(), "pageone");
+            bool eq = wantN != uint.MaxValue && st.Count == (int)wantN && st.Census == wantC;
+            sCslPageOneLine = head + " in yes equal " + (eq ? "yes" : "no") + " objects " + st.Count + "/" +
+                       (wantN == uint.MaxValue ? "none" : wantN.ToString()) + " census " + st.Census.ToString("x8") + "/" + wantC.ToString("x8") + " check " + (judged ? "ok" : "failed")
+                       + (sCslPageOneParked >= 0 ? " parked " + sCslPageOneParked : "");
+            DiagLine(sCslPageOneLine);
+        }
+
+        // op saveload-pageone-result: the judged line, "pending" until CbFinish ran (the repro polls it and fails when it never does)
+        static string CslPageOneResult()
+        {
+            if (sCslPageOne == 0) return "cloudedsaveload: pageone none started";
+            return sCslPageOneLine ?? "cloudedsaveload: pageone lot=0x" + sCslPageOne.ToString("X16") + " pending";
         }
 
         // harness gate (household untouched): no deferred row is the active household's home, a lot it owns, the active lot, or a
@@ -654,7 +794,6 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> hhLots = new Dictionary<ulong, bool>();
             if (hh.LotHome != null) hhLots[hh.LotHome.LotId] = true;
             if (LotManager.ActiveLot != null) hhLots[LotManager.ActiveLot.LotId] = true;
-            foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) hhLots[p.LotId] = true;
             foreach (Sim s in hh.AllActors) if (s != null && s.LotCurrent != null) hhLots[s.LotCurrent.LotId] = true;
             int deferred = 0, bad = 0;
             string named = "";
@@ -663,7 +802,7 @@ namespace Ts3Fixes
                 ulong id = CloudedIc.Id(i);
                 if (!CslDeferred(id)) continue;
                 deferred++;
-                if (hhLots.ContainsKey(id)) { bad++; named += " 0x" + id.ToString("X16"); }
+                if (hhLots.ContainsKey(id) || HhDeedHolds(hh, id)) { bad++; named += " 0x" + id.ToString("X16"); }
             }
             string r = "cloudedsaveload: household deferred " + bad + " of " + deferred + " (household lots " + hhLots.Count + ")" + named;
             DiagLine(r);
@@ -688,16 +827,13 @@ namespace Ts3Fixes
                             match = CloudedIc.DeferMatch(Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t)) != 0;
                         }
                         if (match && CslHold()) return;   // EA's statics are stashed: its body would find nothing to do
-                        int fail = CloudedIc.DeferLoadNow();
-                        PatchCounters()[6076]++;
-                        string l = "cloudedsaveload: load-now lots " + n + " failed " + fail + (match ? " (hold refused)" : " (list for another game or clock, or switch off)");
-                        ShortcutLog(l); DiagLine(l);
+                        if (CslLoadNow(n, match ? "hold refused" : "list for another game or clock, or switch off")) return;
                     }
                     catch (Exception x)
                     {
                         ShortcutLog("cloudedsaveload: end-load threw " + x.GetType().Name + ": " + x.Message);
                         if (sCslReader != null) return;   // held and stashed: the page-ins bind it
-                        try { CloudedIc.DeferLoadNow(); } catch (Exception) { }   // not held: vanilla load
+                        try { if (CslLoadNow(n, "end-load threw")) return; } catch (Exception) { if (sCslReader != null) return; }   // not held: vanilla load
                     }
                 }
                 EndLoadOrig();
@@ -714,7 +850,8 @@ namespace Ts3Fixes
             List<ulong> ids = null;
             try { ids = SgOut(); left = ids.Count; } catch (Exception) { left = -1; }
             bool ignored = CloudedSaveGuardCore.Written(travel, why);   // a refusal would lose everything since the last save, not one lot
-            bool refuse = CloudedCore.SaveRefuse(left, ignored);
+            bool refuse = SgOutRefuse(ids, ignored, why);
+            if (ids != null) left = ids.Count;   // with the lots that are in without their scripts
             if (left != 0)
             {
                 if (!counted) PatchCounters()[6077]++;
@@ -722,7 +859,7 @@ namespace Ts3Fixes
                 string lots = "";
                 if (ids != null) foreach (ulong id in ids) { if (lots.Length > 900) { lots += " ..."; break; } lots += " 0x" + id.ToString("X16") + " (" + SgOutReason(id) + ")"; }
                 string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why
-                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest)") + " lots" + (lots.Length > 0 ? lots : " ?");
+                    + (refuse ? " (save refused: EA keeps the old file; these lots would be written empty, every save tries them again)" : " (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest)") + " lots" + (lots.Length > 0 ? lots : " ?");
                 ShortcutLog(l); DiagLine(l);
             }
             return refuse;

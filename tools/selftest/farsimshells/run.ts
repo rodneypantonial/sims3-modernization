@@ -55,7 +55,20 @@ const SHAPES: Shape[] = [
   ['shadow: household fact', 'FarSimShadow.cs', 'case FarSimShadowCore.FInActive: return d.Household == act;', ['return d.Household == act;', 'return false;']],
   ['shadow: selected fact', 'FarSimShadow.cs', 'case FarSimShadowCore.FSelected: return s == PlumbBob.SelectedActor || s.IsSelectable;', ['return s == PlumbBob.SelectedActor || s.IsSelectable;', 'return s.IsSelectable;']],
   ['shadow: unknown scope from IsPlayerSim', 'FarSimShadow.cs', 'case FarSimShadowCore.FPlayer: return IsPlayerSim(s);', ['case FarSimShadowCore.FPlayer: return IsPlayerSim(s);', 'case FarSimShadowCore.FPlayer: return false;']],
-  ['shadow: an error is unknown scope', 'FarSimShadow.cs', 'catch (Exception) { return FM.XUnknownScope; }', ['catch (Exception) { return FM.XUnknownScope; }', 'catch (Exception) { return FM.XNone; }']],
+  ['shadow: an error is unknown scope', 'FarSimShadow.cs', 'catch (Exception e) { sFsExclWhy = FsErrText(e); return FM.XUnknownScope; }', ['sFsExclWhy = FsErrText(e); return FM.XUnknownScope; }', 'sFsExclWhy = FsErrText(e); return FM.XNone; }']],
+  ['shadow: a Sim not in the pass is unknown scope', 'FarSimShadow.cs', 'if (!sFsSims.TryGetValue(id, out s)) { sFsExclWhy = "notInPass"; return FM.XUnknownScope; }', ['sFsExclWhy = "notInPass"; return FM.XUnknownScope; }', 'sFsExclWhy = "notInPass"; return FM.XNone; }']],
+  ['stand-down: the line sink is set before the start clamps', 'FarSimShadow.cs', 'sFs.M.OnStandDown = FsStoodLine;   // before FsoClamp and FsnStart', ['sFs.M.OnStandDown = FsStoodLine;', '']],
+  ['stand-down: the Sim facts are read at the count', 'FarSimShadow.cs', 'sFs.M.OnHit = FsHitNote;', ['sFs.M.OnHit = FsHitNote;', '']],
+  ['stand-down: head line reaches ts3native.log', 'FarSimShadow.cs', 'DiagLine(head); ShortcutLog(head);', ['DiagLine(head); ShortcutLog(head);', 'ShortcutLog(head);']],
+  ['stand-down: one line per counted Sim, no line cap', 'FarSimShadow.cs', 'for (int i = 0; i < m.Hits.Count; i++) DiagLine(FarSimShadowCore.DownSim(m.Hits[i]));', ['for (int i = 0; i < m.Hits.Count; i++) DiagLine(FarSimShadowCore.DownSim(m.Hits[i]));', 'for (int i = 0; i < m.Hits.Count; i++) if (sFt4Lines++ < kFt4LogCap) DiagLine(FarSimShadowCore.DownSim(m.Hits[i]));']],
+  ['stand-down: the clamp names itself', 'FarSimOwn.cs', 'sFs.StandDown(SimClock.CurrentTicks, "clamp");', ['sFs.StandDown(SimClock.CurrentTicks, "clamp");', 'sFs.StoodDown = true;']],
+  ['stand-down: the NRaas rule writes the line', 'FarSimNraas.cs', 'FsStoodLine("nraas", Sims3.Gameplay.Utilities.SimClock.CurrentTicks);', ['FsStoodLine("nraas", Sims3.Gameplay.Utilities.SimClock.CurrentTicks);', '']],
+  ['stand-down: a second claim names its Sim', 'FarSimOwn.cs', 'FsHit(FM.COwnerConflict, sFso.TwoOwnersId, FM.XNone, "secondClaim", "twoOwners");', ['FsHit(FM.COwnerConflict, sFso.TwoOwnersId,', 'FsHit(FM.COwnerConflict, 0,']],
+  ['stand-down: a drift write names its Sim', 'FarSimLive.cs', 'sFs.N[FM.CDriftHousehold]++; FsHit(FM.CDriftHousehold, IsPlayerDesc(d) ? id : other,', ['sFs.N[FM.CDriftHousehold]++; FsHit(FM.CDriftHousehold, IsPlayerDesc(d) ? id : other,', 'sFs.N[FM.CDriftHousehold]++; FsHit(FM.CDriftHousehold, 0,']],
+  ['hour line: stood from the machine', 'FarSimShadow.cs', 'DiagLine(FarSimShadowCore.HourLine(far, sFt4.Count, sFs.N[FM.CGoFar], sFt4.Demotes, sUhN[UhHeld], sFs.StoodDown));', ['sUhN[UhHeld], sFs.StoodDown));', 'sUhN[UhHeld], false));']],
+  ['t4 demote: the record goes with the Sim', 'FarSimT4.cs', 's.Destroy(); sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id);', ['s.Destroy(); sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id);', 's.Destroy();']],
+  ['t4 demote: refused for household, selected and unknown scope', 'FarSimT4.cs', 'f.Player = IsPlayerSim(s) || FM.ScopeExcl(excl);', ['f.Player = IsPlayerSim(s) || FM.ScopeExcl(excl);', 'f.Player = false;']],
+  ['hour line: asked through the core', 'FarSimShadow.cs', 'if (FarSimShadowCore.HourDue(hour, taken, sFsFarSaid)) DiagLine(', ['if (FarSimShadowCore.HourDue(hour, taken, sFsFarSaid)) DiagLine(', 'if (hour) DiagLine(']],
   ['shadow: drift skips a player pair', 'FarSimShadow.cs', 'if (FarSimShadowCore.DriftSkip(IsPlayerSim(s), known, known && IsPlayerSim(os))) { sFsDriftSkipped++; continue; }', ['DriftSkip(IsPlayerSim(s), known,', 'DriftSkip(false, known,']],
   ['shadow: visit mark scope', 'FarSimShadow.cs', 'FarSimShadowCore.HomeArrival(FM.ScopeExcl(excl), pass,', ['HomeArrival(FM.ScopeExcl(excl), pass,', 'HomeArrival(false, pass,']],
   ['shadow: safe gate before the getters', 'FarSimShadow.cs', 'bool safe = FarSimShadowCore.SafeGate(FsoLive(), before, trigger, lc != null) && FsSafe(s) && !World.IsObjectOnScreen(s.ObjectId);', ['&& !World.IsObjectOnScreen(s.ObjectId);', ';']],
@@ -118,6 +131,25 @@ const MUTS: [string, string, string, string, string][] = [
   ['SHADOW', 'FarSimShadowCore.cs', 'excl: no autonomy = situation', 'FM.XService, FM.XUnknownScope, FM.XSituation', 'FM.XService, FM.XSituation, FM.XSituation'],
   ['SHADOW', 'FarSimShadowCore.cs', 'excl: last fact skipped', 'for (int f = 0; f < kFacts; f++) if (p(f)) return kExcl[f];', 'for (int f = 0; f < kFacts - 1; f++) if (p(f)) return kExcl[f];'],
   ['SHADOW', 'FarSimShadowCore.cs', 'excl: first fact skipped', 'for (int f = 0; f < kFacts; f++) if (p(f)) return kExcl[f];', 'for (int f = 1; f < kFacts; f++) if (p(f)) return kExcl[f];'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down head: caught reads the audit counter', '" hhCaught=" + n[FM.CHhCaughtInFar]', '" hhCaught=" + n[FM.CHouseholdInFar]'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down head: drift reads the owner counter', '" drift=" + n[FM.CDriftHousehold]', '" drift=" + n[FM.COwnerConflict]'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down head: owner reads the drift counter', '" ownerConflict=" + n[FM.COwnerConflict]', '" ownerConflict=" + n[FM.CDriftHousehold]'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down head: reason lost', '"farsim: stood down reason=" + reason', '"farsim: stood down reason=" + "audit"'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down head: cut count lost', '" more=" + cut;', '" more=" + 0;'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down sim: caught named as audit', 'h.Counter == FM.CHhCaughtInFar ? 1', 'h.Counter == FM.CHhCaughtInFar ? 0'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down sim: drift named as owner', 'h.Counter == FM.CDriftHousehold ? 2', 'h.Counter == FM.CDriftHousehold ? 3'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down sim: no record shown as Live', '? FM.kStateName[h.State] : "noRecord")', '? FM.kStateName[h.State] : "Live")'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down sim: scope answer lost', '? FM.kExclName[h.Excl] : "excl" + h.Excl)', '? FM.kExclName[0] : "excl" + h.Excl)'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down sim: via lost', '" via=" + h.Via + " tick="', '" via=" + " tick="'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'down sim: note lost', '(h.Note ?? "name=?")', '"name=?"'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'fact names: household and selected swapped', '"activeHousehold", "selected", "playerSim"', '"selected", "activeHousehold", "playerSim"'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'fact names: no autonomy named situation', '"service", "noAutonomy", "situation"', '"service", "situation", "situation"'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'hour due: only hourly', 'return hour || (taken > 0 && !said); }', 'return hour; }'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'hour due: every pass', 'return hour || (taken > 0 && !said); }', 'return hour || taken > 0; }'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'hour due: without a far Sim', 'return hour || (taken > 0 && !said); }', 'return hour || !said; }'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'hour line: stood always 0', '" stood=" + (stood ? 1 : 0)', '" stood=" + 0'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'hour line: held shows far', '" held=" + held', '" held=" + far'],
+  ['SHADOW', 'FarSimShadowCore.cs', 'hour line: far shows go-fars', '"farsim: hour far=" + far', '"farsim: hour far=" + goFar'],
   ['SHADOW', 'FarSimShadowCore.cs', 'drift: self player ignored', 'return selfPlayer || !otherKnown || otherPlayer; }', 'return !otherKnown || otherPlayer; }'],
   ['SHADOW', 'FarSimShadowCore.cs', 'drift: other player ignored', 'return selfPlayer || !otherKnown || otherPlayer; }', 'return selfPlayer || !otherKnown; }'],
   ['SHADOW', 'FarSimShadowCore.cs', 'drift: unknown other computed', 'return selfPlayer || !otherKnown || otherPlayer; }', 'return selfPlayer || otherPlayer; }'],
@@ -332,7 +364,7 @@ const only = process.argv.includes('--area') ? process.argv[process.argv.indexOf
 let killed = 0;
 MUTS.forEach(([area, file, name, a0, b0], i) => {
   if (only && area !== only) return;
-  const text = readFileSync(join(SRC, file), 'utf8');
+  const text = readFileSync(join(SRC, file), 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
   const eol = (t: string) => text.includes('\r\n') ? t : t.replace(/\r\n/g, '\n');   // anchors are written CRLF (Windows checkout); LF trees too
   const a = eol(a0), b = eol(b0);
   if (text.split(a).length !== 2) { fail(`mutation anchor not unique or missing: ${area} ${name}`); return; }

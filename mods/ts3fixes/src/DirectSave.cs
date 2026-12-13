@@ -87,7 +87,7 @@ namespace Ts3Fixes
                     || d.DeathStyle != SimDescription.DeathType.None || d.IsTravelingForPassport || d.IsAwayForPassport || sHeldNeeded.ContainsKey(id) || sFt4Ph.ContainsKey(id) && sFt4Ph[id] != null;
                 FC.Rec r;
                 sFc.TryGetValue(id, out r);
-                int w = DV.Sort(sDvFading.Contains(id), DV.ItemsBlock(sUdStash.ContainsKey(id), DvItemsOn(), DvFamily(d) != null), special, homeGone, sFt4Car.ContainsKey(id), r != null && (r.Handed || r.Pending != 0));
+                int w = DV.Sort(sDvFading.Contains(id), DV.ItemsBlock(sUdStash.Has(id), DvItemsOn(), DvFamily(d) != null), special, homeGone, sFt4Car.ContainsKey(id), r != null && (r.Handed || r.Pending != 0));
                 if (w != DV.kDirect || r == null) return w;
                 // the far career's pay applies now and EA's work alarms are in the file; FcTick takes it far again after the save
                 if (!FcReflect()) return DV.kCareer;

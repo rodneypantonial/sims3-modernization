@@ -154,7 +154,9 @@ namespace Ts3Fixes
             if (p.Sims == null)
             {
                 p.Sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
-                p.Refs = CldSimRefs(p.Sims, out p.RefsKnown); p.ScriptRefs = CldScriptRefs(out p.ScriptKnown);
+                RkScanBegin();   // docs/1003: as CbScan
+                try { p.Refs = CldSimRefs(p.Sims, out p.RefsKnown); } finally { sRkScan = null; }
+                p.ScriptRefs = CldScriptRefs(out p.ScriptKnown);
                 return;
             }
             if (p.Next >= p.Order.Count) { RtEnd("pre-check: every ready lot refused"); return; }
@@ -206,7 +208,7 @@ namespace Ts3Fixes
                     bool exempt = FarLotExempt(lot);
                     bool home = lot.Household != null, npcHome = home && !homes;   // the active home is exempt
                     foreach (Vector3 a in p.Anchors) dA = Math.Min(dA, CldDist(a, lot));
-                    bool held = PlHeld(id) || sCbChecks.Exists(ck => ck.Id == id);
+                    bool held = PlHeld(id) || sCbChecks.Exists(ck => ck.Id == id) || CbEnsureHeld(id);
                     bool far = RecloudTriggerCore.Far(dA, CldDist(p.Cam, lot), CldDist(p.Eye, lot), outM, camM);
                     bool seen = far && !exempt && !npcHome && !clouded && !held && RtSeen(lot);   // the camera is asked only for the rest
                     long at; if (!sRtBusyAt.TryGetValue(id, out at)) { at = now; sRtBusyAt[id] = now; }
@@ -222,7 +224,11 @@ namespace Ts3Fixes
                     if (v == RecloudTriggerCore.kWait && live > 0) sRtLiveWait++;
                     if (v == RecloudTriggerCore.kWait && cap > 0) sRtCapped++;
                     if (v == RecloudTriggerCore.kWait && cool > now) c[kRt + 4]++;
-                    if (v == RecloudTriggerCore.kReady && lot.GetSimsCount() != 0) v = RecloudTriggerCore.kWait;   // an occupied lot costs no household walk
+                    if (v == RecloudTriggerCore.kReady && lot.GetSimsCount() != 0)   // an occupied lot costs no household walk
+                    {
+                        gated = true;   // reads the Sims inside rabbit holes
+                        if (RtOccupied(lot)) v = RecloudTriggerCore.kWait;
+                    }
                     if (v == RecloudTriggerCore.kReady && home)
                     {
                         gated = true;   // the gate walks the lot's objects: the clock is read before the next lot
@@ -266,6 +272,7 @@ namespace Ts3Fixes
             if (lot == null) return "lot gone";
             if (CbIndex(id) >= 0 || RcIsOut(id)) return "clouded already";
             if (sCbChecks.Exists(ck => ck.Id == id)) return "page-in check in flight";
+            if (CbEnsureHeld(id)) return "objects not started (ensure held)";   // docs/370 sec. 233: stays loaded
             string spi = SpiRecloudRefusal(id); if (spi != null) return spi;
             if (PlHeld(id)) return "held by the preload ring";
             if (FarLotExempt(lot)) return "exempt (household scope)";
@@ -281,7 +288,9 @@ namespace Ts3Fixes
                 if (RkExemptSimOn(lot)) return "home: a household-scope Sim lives there (unknown counts)";
             }
             CloudedCore.LotFacts f = new CloudedCore.LotFacts();
-            CldFacts(f, lot, hh, LotManager.ActiveLot, CameraController.GetTarget(), p.Sims, p.Refs, p.RefsKnown, GameUtils.IsFutureWorld());
+            RkScanBegin();   // docs/1003: as CbScan
+            try { CldFacts(f, lot, hh, LotManager.ActiveLot, CameraController.GetTarget(), p.Sims, p.Refs, p.RefsKnown, GameUtils.IsFutureWorld()); }
+            finally { sRkScan = null; }
             if (f.WorldLot != CloudedCore.kNo) return "world lot";
             CldScriptFact(f, lot, p.ScriptRefs, p.ScriptKnown);
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
@@ -309,26 +318,37 @@ namespace Ts3Fixes
                 r = CloudedCore.Decide(f, false, VnOn());   // CbScan's rule for a lot that is out: what it refuses would page straight back in
                 if (r != CloudedCore.kCloudable) return "home: would page back in: " + CloudedCore.Name(r);
             }
-            return r == CloudedCore.kCloudable ? null : (home ? "home: " : "") + CloudedCore.Name(r);
+            if (r == CloudedCore.kCloudable) return CbWarpRefusal(lot, false);   // docs/370 §234, before the job clears Sims and routes
+            return (home ? "home: " : "") + CloudedCore.Name(r);
         }
 
         // docs/416 sec. 1: the trigger never de-sims, cancels or fades anyone: a lot with a Sim on it or heading there (queued target, exit
         // slot, posture container, planned route) is given up for this round. Read in the pre-check, before the facts act and at the commit.
+        // docs/1003: an NPC hidden inside a rabbit hole that stays live is none of them (household, selected, unknown scope: RkHidden is false).
         static string RtNpcHold(Lot lot)
         {
             try
             {
+                RkScanBegin();   // read again at each call: an NPC that walked out since counts
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
                     if (s == null || s.HasBeenDestroyed) continue;
+                    if (CloudedRhCloudCore.StaysInside(RkHiddenOn(s, lot), RtOurs(lot.LotId) && RkOn(lot.LotId), RkStays(lot.LotId, s))) continue;
                     string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
                     if (r == null && RtRouteTo(s, lot)) r = "route";
-                    if (r == null && RtCrossOn() && RtCrosses(s, lot)) return "a planned route crosses the lot: " + RcSimName(s) + " (retry)";   // docs/416 sec. 8
+                    if (r == null && RtCrossOn() && RtCrosses(s, lot)) return "a planned route crosses the lot: " + RcSimName(s) + " held=" + sRtHeld + " (retry)";   // docs/416 sec. 8
                     if (r != null) return "a Sim is on the lot or heads there: " + RcSimName(s) + " " + r + " (retry)";
                 }
                 return null;
             }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
+            finally { sRkScan = null; }
+        }
+        // EA counts a Sim on the lot: is it one that counts? (docs/1003: workers hidden inside a rabbit hole do not)
+        static bool RtOccupied(Lot lot)
+        {
+            RkScanBegin();
+            try { return sRkScan == null || RkSimsOn(lot, Sims3.Gameplay.Queries.GetObjects<Sim>()); } finally { sRkScan = null; }   // null: switch off or unreadable
         }
 
         // docs/416 sec. 8: lots taken and refused per reason, one line per 10 minutes at most, none when nothing was asked
@@ -349,35 +369,39 @@ namespace Ts3Fixes
         }
 
         // the planned route (the Sim's own, or its vehicle's) touches the lot's box; anything unreadable or carried otherwise = yes
+        static string sRtHeld = "";   // the branch behind the last yes; it goes out with the refusal line, so it adds no line
+        static bool RtHeld(string why) { sRtHeld = why; return true; }
         static bool RtCrosses(Sim s, Lot lot)
         {
             SimRoutingComponent rc = s.SimRoutingComponent;
-            if (rc == null) return true;
+            if (rc == null) return RtHeld("no-routing-component");
             Vehicle v = s.Parent as Vehicle;
             if (!rc.IsRouting && v == null) return false;
-            if (s.Parent != null && v == null) return true;   // carried or riding: its carrier's route is not read here
+            if (s.Parent != null && v == null) return RtHeld("carried");   // carried or riding: its carrier's route is not read here
             float[] box = new float[4];
-            if (!HpBox(lot, out box[0], out box[1], out box[2], out box[3])) return true;
+            if (!HpBox(lot, out box[0], out box[1], out box[2], out box[3])) return RtHeld("no-lot-box");
             Route sr = rc.IsRouting ? rc.GetCurrentRoute() : null, vr = null;
             bool vehRouting = v != null && v.RoutingComponent != null && v.RoutingComponent.IsRouting;
             if (vehRouting) vr = v.RoutingComponent.GetCurrentRoute();
             int plan = CloudedHouseholdCore.RoutePlan(rc.IsRouting, HpSegCount(sr), v != null, vehRouting, HpSegCount(vr));
-            if ((plan & CloudedHouseholdCore.kBlind) != 0) return true;
-            return (plan & CloudedHouseholdCore.kReadSim) != 0 && RtPathHolds(sr, s.Position, box)
-                || (plan & CloudedHouseholdCore.kReadVehicle) != 0 && RtPathHolds(vr, v.Position, box);
+            if ((plan & CloudedHouseholdCore.kBlind) != 0) return RtHeld(v != null ? "blind-vehicle" : "blind");
+            return (plan & CloudedHouseholdCore.kReadSim) != 0 && RtPathHolds(sr, s.Position, box, UdPlayer(s))
+                || (plan & CloudedHouseholdCore.kReadVehicle) != 0 && RtPathHolds(vr, v.Position, box, UdPlayer(s));
         }
 
-        static bool RtPathHolds(Route r, Vector3 at, float[] box)
+        static bool RtPathHolds(Route r, Vector3 at, float[] box, bool household)
         {
             uint n = r.GetNumSegments();
             float[] seg = new float[n * 4];
             for (uint i = 0; i < n; i++)
             {
                 Vector3 a, b;
-                if (!r.GetSegmentStartPoint(i, out a) || !r.GetSegmentEndPoint(i, out b)) return true;
+                if (!r.GetSegmentStartPoint(i, out a) || !r.GetSegmentEndPoint(i, out b)) return RtHeld("segment-unreadable");
                 seg[i * 4] = a.x; seg[i * 4 + 1] = a.z; seg[i * 4 + 2] = b.x; seg[i * 4 + 3] = b.z;
             }
-            return RecloudTriggerCore.PathHolds(seg, at.x, at.z, r.GetRouteLength(), box);
+            float len = Math.Max(r.GetRouteLength(), r.GetDistanceRemaining());
+            string why = RecloudTriggerCore.PathHolds(seg, at.x, at.z, len, box, household);
+            return why != null && RtHeld(why + " segs=" + n + " len=" + (int)len);
         }
 
         // the planned route ends on the lot (5 m: mailbox, front path); no readable end = the page-out's own route walk, past its cap = yes
@@ -464,6 +488,22 @@ namespace Ts3Fixes
                 if (sRtPending == 0) sRtNow = true;
                 else if (sRtProbeLot != sRtPending) { sRtProbeLot = sRtPending; CameraController.FocusOnLot(sRtPending, 20f, 45f, 0f); }
                 return RtHarness("status");
+            }
+            // docs/1003: the lots this trigger took out that still hold hidden NPC workers; player = household, selected or unknown-scope Sims in any of them (must be 0)
+            if (op == "rh")
+            {
+                int lots = 0, inside = 0, player = 0;
+                foreach (KeyValuePair<ulong, RtLot> e in sRtLots)
+                {
+                    Lot lot = e.Value.Out && RcIsOut(e.Key) ? LotManager.GetLot(e.Key) : null;
+                    if (lot == null) continue;
+                    int n = 0;
+                    foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                        if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot) { if (UdPlayer(s)) player++; else n++; }
+                    if (n > 0) lots++;
+                    inside += n;
+                }
+                return "recloud-auto: rh lots=" + lots + " inside=" + inside + " player=" + player;
             }
             if (op == "cam-home") { Sim a = Sim.ActiveActor; if (a == null) return "recloud-auto: cam-home no selected Sim"; Camera.FocusOnSim(a); return "recloud-auto: cam-home"; }
             if (op == "status")

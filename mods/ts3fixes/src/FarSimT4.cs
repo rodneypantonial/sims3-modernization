@@ -23,8 +23,8 @@ namespace Ts3Fixes
     //     home lot, past R_far + 50 m and unseen, after T4AfterMin 30 sim-min. The parked Sim already meets the exit test of
     //     EA's DoDematerialize loop (idle, standing, no interaction), so its tail runs inline: CreatePlaceholder, the
     //     description field set as RunDematerialize does, FS-7's marks undone and the FS-8 row released, Sim.Destroy. No EA
-    //     one-shot task: a save inside it would leave vanilla a placeholder nobody rebuilds. The model sees T24 (gone); the
-    //     next boundary pass after the rebuild finds the Sim again as Live.
+    //     one-shot task: a save inside it would leave vanilla a placeholder nobody rebuilds. The model sees T24 (gone) at the
+    //     demote itself; the next boundary pass after the rebuild finds the Sim again as Live.
     //   - Wake first (docs/922 §4.3 rule 1, RX-6 docs/901 §3.2): the Sim is rebuilt before EA's code runs at every EA career
     //     level-change entry (FS-8's FhsLevel: PromoteIfShould, DemoteSim, XpBasedCareer.LevelUp), before a due alarm owned
     //     by the description or its occupation (FS-8's Hook A: go-to-work, work-day end, ageing), and before every FS-14
@@ -41,11 +41,13 @@ namespace Ts3Fixes
     // Counters [5540-5559]: held now / demotes / rebuilds / wakes before: a career level change, a due alarm, a story entry,
     // approach, flush, scope or age (5543-5548) / P4 built by another path / must be 0: conflict (no Sim after a wake-first),
     // left with no Sim when EA saved, errors, placeholder off the home lot / demotes refused (all reasons) / of them player
-    // scope / fallback rebuilds (EA placeholder gone) / save flushes.
+    // scope / fallback rebuilds (EA placeholder gone) / save flushes / placeholders turned into takes before an unload (G1) /
+    // orphan EA placeholders destroyed (G1 belt).
     public static partial class Fixes
     {
-        const int kFt4 = 5540, kFt4LogCap = 20, kFt4PerFrame = 2, kFt4GapCm = 5000, kFt4DwellMin = 30;
+        const int kFt4 = 5540, kFt4LogCap = 20, kFt4GapCm = 5000, kFt4DwellMin = 30;
         static readonly FarSimT4Core sFt4 = new FarSimT4Core();
+        static long sFt4NearUs = -1;   // real time of the last approach wake
         static readonly Dictionary<ulong, SimDescription> sFt4Desc = new Dictionary<ulong, SimDescription>();
         static readonly Dictionary<ulong, Sim.Placeholder> sFt4Ph = new Dictionary<ulong, Sim.Placeholder>();
         static readonly Dictionary<ulong, Vector3> sFt4Pos = new Dictionary<ulong, Vector3>();
@@ -62,6 +64,8 @@ namespace Ts3Fixes
         // Still refused with farcareer on. Its detach removes the work-day-end alarm (docs/349 C-a), but the end of a running beeper page
         // is an alarm on the Sim: it dies with the Sim, mPunishForMissingWork stays set and HoursUntilWork is 0 for good [verified, read].
         static bool Ft4CareerOk(SimDescription d) { return !(d.Occupation is Medical) && !(d.Occupation is LawEnforcement); }
+        // which spot farrebuildunseen asks first for a far record: its own, or the home footpath (UnloadDesimCore.TakeOwnFirst)
+        static bool Ft4OwnFirst(bool placeholder, ulong id, Vector3 at) { return UnloadDesimCore.TakeOwnFirst(placeholder, sFt4Pos.ContainsKey(id), sFt4Pos.ContainsKey(id) && CbOut(LotManager.GetLotAtPoint(at))); }
         static FieldInfo Ft4DescField() { return sFt4DescF ?? (sFt4DescF = typeof(Sim.Placeholder).GetField("mSimDescription", BindingFlags.Instance | BindingFlags.NonPublic)); }
 
         sealed class Ft4Ops : T4.IOps
@@ -94,7 +98,9 @@ namespace Ts3Fixes
                     sFt4Pos.TryGetValue(id, out at);
                     if (!sUhNoPh.ContainsKey(id)) sFt4Fallback++;   // docs/385: an unload take has no placeholder by design
                     Vector3 spot;
-                    if (sFt4AsPlaced != id && FrbAt(d, at, false, "far take", out spot)) at = spot;   // a search's footpath is already unseen
+                    // own spot first when it is known and not on a lot that is out (far-review M2): a venue visitor comes back at the
+                    // venue and a festival spot (EventCrowd.cs EcMake) is kept; else beside its home
+                    if (sFt4AsPlaced != id && FrbAt(d, at, Ft4OwnFirst(false, id, at), "far take", out spot)) at = spot;   // a search's footpath is already unseen
                     Sim s = d.Instantiate(at);
                     if (s != null && sFt4AsPlaced != id) s.AttemptToPutInSafeLocation(false);
                 }
@@ -199,7 +205,7 @@ namespace Ts3Fixes
             try
             {
                 if (GameStates.IsGameShuttingDown || GameStates.IsWorldShuttingDown) { sFt4.Reset(sFt4Ops); left = 0; }  // world quit
-                else left = sFt4.Flush(sFt4Ops, save, savePath && ShortcutOn("unloaddesimfarsave") ? sUhNoPh : null);
+                else { Ft4DropHomeLost(); left = sFt4.Flush(sFt4Ops, save, savePath && ShortcutOn("unloaddesimfarsave") ? sUhNoPh : null); }   // G3 first
             }
             catch (Exception) { sFt4.Errors++; left = sFt4.Count; }
             if (left != 0) ShortcutLog("farsimt4: " + left + " description(s) with no Sim after the " + (save ? "save" : "unpark") + " flush (must be 0)");
@@ -217,7 +223,12 @@ namespace Ts3Fixes
             try
             {
                 if (!on || sFs == null) { Ft4Flush(false); return; }  // farsimt4, farsimt3 or farhold switched off
-                int budget = kFt4PerFrame;
+                // F4 (docs/handoff/far-household-1212.md): an approach or camera jump makes one Sim per real second, as the desim return
+                // does; scope, age and invalid wakes stay at once
+                long us = CbNowUs();
+                bool near = T4.NearMay(us, sFt4NearUs);
+                // K4 rest (docs/handoff/cand-review-1213.md): no approach wake for a household the player evicted; once a real second
+                if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); }
                 foreach (ulong id in sFt4.Ids())
                 {
                     SimDescription d;
@@ -234,8 +245,9 @@ namespace Ts3Fixes
                     bool cld = sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimfarwake");
                     int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
                         live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm));
-                    if (k == T4.KNear && budget > 0 && FrbWaits(d, at, live)) continue;   // farrebuildunseen
-                    if (k < 0 || (k == T4.KNear && budget-- <= 0)) continue;
+                    if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
+                    if (k < 0 || (k == T4.KNear && !near)) continue;
+                    if (k == T4.KNear) { near = false; sFt4NearUs = us; }
                     if (k == T4.KNear && cld) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
                     Ft4Wake(d, k);
                     if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go
@@ -247,6 +259,7 @@ namespace Ts3Fixes
                     if (!sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || !FpAsleep(s)) continue;
                     FM.Rec r = sFs.Find(id);
                     int why = T4.Eligible(Ft4Facts(s, r, now), sFt4.Has(id));
+                    if (why == T4.ROk && DhKeeps(s)) why = T4.RExcl;   // desimsitkeep (K2): a running situation names it; it stays parked (asked only on the frame it would go)
                     if (why == T4.ROk) { Ft4Demote(s, id, now); break; }  // one a frame
                     long ep = r != null ? r.EnteredAt : -1, seen;
                     if (why == T4.RSeen || why == T4.RDwell || (sFt4Tried.TryGetValue(id, out seen) && seen == ep)) continue;  // waits are normal; a refusal counts once a park episode
@@ -306,7 +319,14 @@ namespace Ts3Fixes
                 }
                 List<FbRec> buffs = FbTake(s);
                 if (buffs != null) sFbHeld[id] = buffs;
-                s.Destroy();  // the parked task's finally (FpAbandon) finds nothing parked; FsGonePoll drops the record (T24)
+                // T24 at the demote, not at the next FsGonePoll (docs/handoff/far-standdown-1213.md, 2026-12-13): EA disposes the Sim in
+                // its next script tick (autonomy and household gone) while HasBeenDestroyed is still false, so a due entry, an audit
+                // or the parked task's finally (FpAbandon -> Forced) asked a half-disposed Sim for its scope, got "unknown scope" and
+                // stood the whole machine down. With no record nothing asks. The hold itself lives in sFt4 (LgIdle, EcIdle and the
+                // rebuild read that); a record the pass makes again in this frame is Live and goes at the pass end or the next poll.
+                DhScrub(s);   // desimrefs: as the stub's fade (refuses a household, selected or unknown-scope Sim itself)
+                UdKeepState(s);   // items and bed, as the far take (FarTake.cs): PosHook gives them back to the rebuilt Sim
+                s.Destroy(); sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id);
                 if (sFt4Force > 0) sFt4Force--;
                 if (sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + d.FullName + " is a placeholder on the home lot (T4)");
                 if (p.LotCurrent != d.LotHome) { sFt4OffHome++; Ft4Wake(d, T4.KScope); }  // P3 broken: rebuilt at once (must be 0)
@@ -330,6 +350,125 @@ namespace Ts3Fixes
             int refused = 0;
             for (int i = 1; i < T4.kR; i++) refused += t.Refused[i];
             k[kFt4 + 14] = refused; k[kFt4 + 15] = t.Refused[T4.RPlayer]; k[kFt4 + 16] = sFt4Fallback; k[kFt4 + 17] = sFt4Flushes;
+            k[kFt4 + 18] = sFt4PhTakes; k[kFt4 + 19] = sFt4Orphans;
+        }
+
+        // ---- G1 (docs/handoff/far-gap-fix-1213.md): our placeholder and a lot that pages out ---------------------------
+        // Counters 5558 placeholders turned into takes before an unload / 5559 orphan EA placeholders destroyed.
+        static int sFt4PhTakes, sFt4Orphans, sFt4PhLines;
+
+        // ClearArea's last question. Every record whose live placeholder stands on the lot becomes a clouding take (the stored
+        // spot stays; TakeOwnFirst refuses a spot on a lot that is out). false = a record of household, selected or unknown
+        // scope stands there: the lot stays loaded and the T4 frame rebuilds it (scope wake).
+        static bool Ft4UnloadLot(Lot lot, ref string refs)
+        {
+            if (sFt4Ph.Count == 0) return true;
+            int keep = 0;
+            foreach (KeyValuePair<ulong, Sim.Placeholder> e in new List<KeyValuePair<ulong, Sim.Placeholder>>(sFt4Ph))
+            {
+                Sim.Placeholder p = e.Value;
+                SimDescription d;
+                sFt4Desc.TryGetValue(e.Key, out d);
+                int a;
+                try { bool live = p != null && !p.HasBeenDestroyed; a = UnloadDesimCore.PlaceholderOnUnload(live, live && p.LotCurrent == lot, IsPlayerDesc(d)); }
+                catch (Exception) { a = UnloadDesimCore.kPhKeep; }   // unreadable = unknown scope: the lot stays
+                if (a == UnloadDesimCore.kPhNone) continue;
+                if (a == UnloadDesimCore.kPhTake) { try { p.Destroy(); } catch (Exception) { sFt4.Errors++; a = UnloadDesimCore.kPhKeep; } }
+                if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }
+                sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;
+                if (sFt4PhLines++ < 60) { string l = "farsimt4: placeholder to take sim=" + (d != null ? d.FullName : "?") + " lot=0x" + lot.LotId.ToString("X16"); ShortcutLog(l); DiagLine(l); }
+            }
+            if (keep > 0) refs += "far placeholder of household or unknown scope " + keep;
+            Ft4Counters();
+            return keep == 0;
+        }
+
+        // G3: before every flush (Ft4Flush, DsBeforeSave). A placeholder record whose description has no home any more (the player
+        // evicted or moved out the household) is dropped with no rebuild; Forget destroys the placeholder. Unreadable: kept, as before.
+        // K3: a description with no household at all is unknown scope: kept (T4.HomeLost), the flush rebuilds it.
+        const int kFt4HomeLost = 9364;
+        static long sFt4LostUs = -1;   // real time of the last evicted check of Ft4Frame
+        static bool Ft4Evicted(SimDescription d)
+        {
+            if (IsPlayerDesc(d)) return false;   // household, selected or unknown scope (no household, no active household): kept
+            bool home = DsHome(d) != null;
+            return EventCrowdCore.Evicted(d.Household != null, home, !home && EcInBin(d.Household));
+        }
+        static void Ft4DropHomeLost()
+        {
+            if (sFt4.Count == 0) return;
+            List<string> names = new List<string>();
+            int n = sFt4.DropHomeLost(sFt4Ops, delegate (ulong id)
+            {
+                try
+                {
+                    SimDescription d;
+                    if (!sFt4Desc.TryGetValue(id, out d) || d == null || !T4.HomeLost(!sUhNoPh.ContainsKey(id), d.Household != null, DsHome(d) != null)) return false;
+                    names.Add(d.FullName);
+                    return true;
+                }
+                catch (Exception) { return false; }
+            });
+            // K4 rest: a take (no placeholder) of a household in the game bin. G3 left takes alone because a take with no home is
+            // normally a homeless townie; the bin tells an evicted household apart (EventCrowdCore.Evicted, as EcMay). Unreadable: kept.
+            n += sFt4.DropHomeLost(sFt4Ops, delegate (ulong id)
+            {
+                try
+                {
+                    SimDescription d;
+                    if (!sFt4Desc.TryGetValue(id, out d) || d == null || !Ft4Evicted(d)) return false;
+                    names.Add(d.FullName);
+                    return true;
+                }
+                catch (Exception) { return false; }
+            });
+            if (n == 0) return;
+            PatchCounters()[kFt4HomeLost] += n;
+            if (sFt4PhLines++ < 60) { string l = "farsimt4: " + n + " placeholder record(s) dropped, the household has no home: " + string.Join(", ", names.ToArray()); ShortcutLog(l); DiagLine(l); }
+        }
+
+        // EA's only maker of an exact-type Sim.Placeholder names its description here; Household.PrepareToBecomeActiveHousehold
+        // finds the situation the same way [verified, EA 1.69 IL]
+        static bool Ft4AgeUpNamed(SimDescription d)
+        {
+            foreach (Sims3.Gameplay.Autonomy.Situation s in Sims3.Gameplay.Autonomy.Situation.sAllSituations)
+            {
+                Sims3.Gameplay.ActorSystems.AgeUpNpcSituation a = s as Sims3.Gameplay.ActorSystems.AgeUpNpcSituation;
+                if (a != null && a.SimDescription == d) return true;
+            }
+            return false;
+        }
+
+        // Belt, after a page-in's checks (CbFinish) and once after a load (UdReinstate; lot null = every loaded lot): an EA
+        // placeholder nobody owns is destroyed (UnloadDesimCore.PlaceholderOrphan), so UdAway reads "away" only for EA's own.
+        // A record whose placeholder came back this way is a take from then on.
+        static void Ft4Orphans(Lot lot, string why)
+        {
+            try
+            {
+                Sim.Placeholder[] all = lot == null ? Sims3.Gameplay.Queries.GetObjects<Sim.Placeholder>() : lot.GetObjects<Sim.Placeholder>();
+                foreach (Sim.Placeholder p in all)
+                {
+                    try
+                    {
+                        if (p == null || p.HasBeenDestroyed) continue;
+                        SimDescription d = p.SimDescription;
+                        ulong id = d == null ? 0 : d.SimDescriptionId;
+                        Sim.Placeholder own;
+                        bool rec = d != null && sFt4.Has(id);
+                        if (!UnloadDesimCore.PlaceholderOrphan(p.GetType() == typeof(Sim.Placeholder), d != null, d != null && sFt4Ph.TryGetValue(id, out own) && own == p,
+                            d != null && Ft4AgeUpNamed(d), d != null && d.CreatedSim != null, rec, IsPlayerDesc(d))) continue;
+                        ulong at = p.LotCurrent != null ? p.LotCurrent.LotId : 0;
+                        CbDestroyGated(p);
+                        if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; }
+                        sFt4Orphans++;
+                        if (sFt4PhLines++ < 60) { string l = "farsimt4: orphan placeholder destroyed sim=" + d.FullName + " lot=0x" + at.ToString("X16") + " why=" + why + " record=" + rec; ShortcutLog(l); DiagLine(l); }
+                    }
+                    catch (Exception) { sFt4.Errors++; }
+                }
+                if (all.Length > 0) Ft4Counters();
+            }
+            catch (Exception) { sFt4.Errors++; }
         }
 
         // ---- harness check -------------------------------------------------------------------------------------------

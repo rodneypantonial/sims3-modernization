@@ -65,7 +65,8 @@ namespace Ts3Fixes
             return worst;
         }
 
-        static bool FbRefuse(Sim s) { return FB.Refuse(FbClass(s), ShortcutOn("farsimbuffs")); }
+        static int sFbAs = -1;   // farcensus only (read-only): the rule asked as off (0) or on (1) for one call; -1 = the switch
+        static bool FbRefuse(Sim s) { return FB.Refuse(FbClass(s), sFbAs >= 0 ? sFbAs == 1 : ShortcutOn("farsimbuffs")); }
 
         static void FbCount(Sim s)
         {

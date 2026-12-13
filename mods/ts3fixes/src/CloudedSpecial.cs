@@ -69,6 +69,83 @@ namespace Ts3Fixes
             bool warp = CloudedSpecialCore.Warp(sSpCaveLinks, g is UnderwaterCave || g is IUnderwaterCaveDestination, sSpWellLinks, g is DiveWell);
             return CloudedCore.WarpHolds(CbWarpNarrowOn(), warp, warp && CbWarpNamed(g), CbWarpExempt(g.LotCurrent));
         }
+        // ---- docs/370 §234: the same hold outside the mark --------------------------------------------------------------------------
+        // sSpCaveLinks / sSpWellLinks are the mark's and are unset after a save load, so re-cloud and the save-load list read the links
+        // live. A lot that is out is judged by what its objects linked when it was last loaded (sSpLinkSeen, noted by every check, so by
+        // every re-cloud); a lot never loaded since this load is unknown, and unknown holds. It resolves when those lots are in:
+        // a visit, or the next game save (CbWarpPageIn takes them out of the carry).
+        const int kCbWarp = 9370;   // 9370 re-cloud refused, 9371 save-load list refused, 9372 of both with the links unknown, 9373 lots paged in at a save to read their links
+        static readonly Dictionary<ulong, int> sSpLinkSeen = new Dictionary<ulong, int>();
+        static readonly Dictionary<string, bool> sSpLinkLogged = new Dictionary<string, bool>();   // one line per lot, path and reason
+        static int sSpLinkAsked;   // kinds whose links were unknown when a lot was held (CbWarpPageIn reads them again)
+        static void CbWarpWorldReset() { sSpLinkSeen.Clear(); sSpLinkLogged.Clear(); sSpLinkAsked = 0; }
+
+        static int CbLinkOf(GameObject g)
+        {
+            if (g is DiveWell) return CloudedSpecialCore.LinkNamed(sSpWellLink == null, sSpWellLink == null ? null : sSpWellLink.GetValue(g) as string) ? CloudedSpecialCore.kLinkWell : 0;
+            if (g is UnderwaterCave) return CloudedSpecialCore.LinkNamed(sSpCaveLink == null, sSpCaveLink == null ? null : sSpCaveLink.GetValue(g) as string) ? CloudedSpecialCore.kLinkCave : 0;
+            return 0;
+        }
+        static int CbLinks(int kind)
+        {
+            bool linked = false;
+            if (kind == CloudedSpecialCore.kLinkCave) { foreach (UnderwaterCave g in Sims3.Gameplay.Queries.GetObjects<UnderwaterCave>()) if (g != null && CbLinkOf(g) != 0) linked = true; }
+            else foreach (DiveWell g in Sims3.Gameplay.Queries.GetObjects<DiveWell>()) if (g != null && CbLinkOf(g) != 0) linked = true;
+            List<int> outs = new List<int>();
+            if (!linked) foreach (Lot l in LotManager.AllLots)
+            {
+                if (l == null || l.IsWorldLot) continue;
+                ulong id = l.LotId; int b;
+                if (sCbChecks.Exists(ck => ck.Id == id)) outs.Add(-1);   // its objects are still coming in
+                else if (CbIndex(id) >= 0 || RcIsOut(id)) outs.Add(sSpLinkSeen.TryGetValue(id, out b) ? b : -1);
+            }
+            int r = CloudedSpecialCore.Links(linked, kind, outs);
+            if (r == CloudedCore.kUnknown) sSpLinkAsked |= kind;
+            return r;
+        }
+        // a loaded lot about to leave (save = the save-load list, else a re-cloud): null = no named target on it. Unreadable = hold.
+        static string CbWarpRefusal(Lot lot, bool save)
+        {
+            string why = null;
+            try
+            {
+                List<GameObject> objs = new List<GameObject>();
+                foreach (DiveWell w in lot.GetObjects<DiveWell>()) if (w != null) objs.Add(w);
+                foreach (UnderwaterCave c in lot.GetObjects<UnderwaterCave>()) if (c != null) objs.Add(c);
+                foreach (IUnderwaterCaveDestination d in lot.GetObjects<IUnderwaterCaveDestination>()) if (d is GameObject && !(d is UnderwaterCave)) objs.Add((GameObject)d);
+                int own = 0;
+                foreach (GameObject g in objs) own |= CbLinkOf(g);
+                sSpLinkSeen[lot.LotId] = own;
+                bool narrow = CbWarpNarrowOn(), exempt = CbWarpExempt(lot);
+                foreach (GameObject g in objs)
+                {
+                    bool named = CbWarpNamed(g);
+                    if (!CloudedCore.WarpHolds(narrow, true, named, exempt)) continue;   // never a target, whatever the links say
+                    why = CloudedSpecialCore.LiveHold(narrow, named, exempt, CbLinks(g is DiveWell ? CloudedSpecialCore.kLinkWell : CloudedSpecialCore.kLinkCave));
+                    if (why != null) break;
+                }
+            }
+            catch (Exception x) { why = "named warp (links not read yet: " + x.GetType().Name + ")"; }
+            if (why == null) return null;
+            int[] n = PatchCounters();
+            n[save ? kCbWarp + 1 : kCbWarp]++;
+            if (why != "named warp") n[kCbWarp + 2]++;
+            string ln = "clouded: " + (save ? "save-load list" : "re-cloud") + " keeps lot=0x" + lot.LotId.ToString("X16") + " reason=" + why;
+            if (!sSpLinkLogged.ContainsKey(ln)) { sSpLinkLogged[ln] = true; DiagLine(ln); }
+            return why;
+        }
+        // game save: a deferred lot whose links were never read pages in instead of being carried while an unknown link holds a lot;
+        // asked lot by lot, so the first link found lets the rest be carried
+        static bool CbWarpPageIn(ulong id)
+        {
+            if (sSpLinkAsked == 0 || sSpLinkSeen.ContainsKey(id)) return false;
+            bool need = false;
+            foreach (int kind in new int[] { CloudedSpecialCore.kLinkCave, CloudedSpecialCore.kLinkWell })
+                if ((sSpLinkAsked & kind) != 0 && CbLinks(kind) == CloudedCore.kUnknown) need = true;
+            if (need) PatchCounters()[kCbWarp + 3]++;
+            return need;
+        }
+
         // mark: one keepkind line per lot holding warp objects (kept = possible named targets that still hold, clouded = warp objects
         // that no longer hold); none while the switch is off or the world has no named link
         static void CbWarpLines()

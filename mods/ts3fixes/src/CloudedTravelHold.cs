@@ -5,14 +5,22 @@
 // mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
 // mutant: ["a hold that threw lets the trip go", "return false; }   // the trip stays", "return true; }"]
 // mutant: ["a caller that cannot wait goes unheld", "bool ok = !SbBusy() && ThAttempt();", "bool ok = true;"]
-// mutant: ["a throw strands the player abroad", "catch (Exception x) { go = true;", "catch (Exception x) {"]
-// mutant: ["a throw stops edit town", "ThTry(\"edit other town\");", "ThHold(\"edit other town\");"]
+// mutant: ["a throw lets the trip home go", "ThLog(\"STUCK travel home threw \"", "HomeOrig(); ThLog(\"STUCK travel home threw \""]
+// mutant: ["edit town leaves with a lot out", "{ ThEditStays(); return; }", "{ ThEditStays(); }"]
+// mutant: ["edit town stays without its exit button", "m.Invoke(puck, new object[] { false });", ""]
+// mutant: ["edit town stays without its height map", "if (h != null) h.SetValue(null, true);", ""]
+// mutant: ["a stuck trip home leaves re-clouding frozen", "SaveThaw();   // the town plays on", ""]
+// mutant: ["the last round does not load beside", "sThLast = !CloudedTravelHoldCore.HomeAgain(round);", ""]
 // mutant: ["a cancelled trip leaves re-clouding frozen", "if (!go) SaveThaw();", ""]
 // mutant: ["a refused town move goes on", "if (!cancel || saved)", "if (true)"]
 // mutant: ["the town move stays requested", "GameStates.WorldMoveRequested = false;", ""]
 // mutant: ["attempts of one hold count as separate saves", "sCarryRedo = true;", ""]
 // mutant: ["the dry run can commit", "return kThDry;", "return 0;"]
-// mutant: ["the trip home is dropped", "ThTry(\"travel home\");", "if (!ThTry(\"travel home\")) return;"]
+// mutant: ["the trip home goes with a lot out", "            if (!go) return;", ""]
+// mutant: ["a refused trip home can never be asked for again", "TravelUtil.PlayerMadeTravelRequest = false;", ""]
+// mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
+// mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
+// mutant: ["giving up is silent", "round == 1 || wait < 0", "round == 1"]
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
@@ -30,7 +38,9 @@ namespace Ts3Fixes
     // in the live game (no loading screen, travel state not set). The hold runs the normal save barrier without EA's write.
     // - trip out (vacation, university, future): TravelUtil.FinalBoardingCall; a stuck lot = false = EA's own cancel (message, refund)
     // - town move: its save becomes refusable (SbRun), MovingWorldUtil.TriggerTravelToOtherWorld then cancels the move
-    // - trip home, edit another town: no way back for EA; held while lots come in, then the travel save's own rules as before
+    // - trip home: GameStates.ReturnFromVacationWorld, before EA changes anything; a stuck lot = the household stays, a notice, two more
+    //   rounds a minute apart (a death or the end of a term asks only once), then nothing until the next request
+    // - edit another town and back: GameStates.EditWorld, before its state is set; a stuck lot = Edit Town stays open
     public static partial class Fixes
     {
         const uint kThDry = 0xFFFFFFFE;   // the dry run's result: not 0, so nothing is committed
@@ -45,13 +55,13 @@ namespace Ts3Fixes
             ok = ok && Patch(typeof(TravelUtil), "FinalBoardingCall", new Type[] { typeof(Household), typeof(List<Sim>), typeof(WorldName), typeof(bool) }, typeof(ThHooks), "BoardHook", "BoardOrig");
             ok = ok && Patch(typeof(MovingWorldUtil), "TriggerTravelToOtherWorld", new Type[] { typeof(Sim), typeof(IMovingWorldsModel), typeof(bool) }, typeof(ThHooks), "MoveHook", "MoveOrig");
             ok = ok && Patch(typeof(GameStates), "ReturnFromVacationWorld", Type.EmptyTypes, typeof(ThHooks), "HomeHook", "HomeOrig");
-            ok = ok && Patch(typeof(GameStates), "EditOtherTownSwitchWorlds", Type.EmptyTypes, typeof(ThHooks), "EditHook", "EditOrig");
+            ok = ok && Patch(typeof(GameStates), "EditWorld", new Type[] { typeof(WorldName), typeof(bool) }, typeof(ThHooks), "EditHook", "EditOrig");
             sThIn = ok;   // all or nothing: a hook without the others passes through
             ThLog(ok ? "hooks in" : "SKIP, a hook did not go in: travel saves keep the 30 s retry");
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThMoveCancel = false; sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static void ThReset() { sThBusy = sThOk = sThMoveCancel = sThLast = false; sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
@@ -94,7 +104,7 @@ namespace Ts3Fixes
             return step == CloudedTravelHoldCore.kGo;
         }
 
-        // a hold that throws is stuck: cancelled where EA can cancel, the trip home and edit town go on
+        // a hold that throws is stuck
         static bool ThTry(string why)
         {
             try { return ThHold(why); }
@@ -133,12 +143,68 @@ namespace Ts3Fixes
             catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return false; }
         }
 
+        // the town plays on between the rounds
+        static bool ThHomeHold()
+        {
+            for (int round = 1; ; round++)
+            {
+                bool ok;
+                sThLast = !CloudedTravelHoldCore.HomeAgain(round);
+                try { ok = ThTry("travel home"); } finally { sThLast = false; }
+                if (GameStates.IsGameShuttingDown) return false;
+                if (ok) return true;
+                SaveThaw();   // the town plays on
+                int wait = CloudedTravelHoldCore.HomeWaitMs(round, Household.ActiveHousehold != null);
+                if (round == 1 || wait < 0) ThNotice();
+                if (wait < 0) { ThLog("travel home given up after " + round + " rounds, the household stays until it is asked again"); return false; }
+                if (round == CloudedTravelHoldCore.kHomeRounds) ThLog("travel home: no household left, tried again every 10 minutes");
+                for (int t = System.Environment.TickCount; unchecked(System.Environment.TickCount - t) < wait; )
+                {
+                    Simulator.Sleep(0);
+                    if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return false;
+                    if (wait == CloudedTravelHoldCore.kNoHouseholdMs && Household.ActiveHousehold != null) { ThLog("travel home: a household is active again, it can ask"); return false; }
+                }
+            }
+        }
+
         static void ThHomeTask()
         {
-            ThTry("travel home");
-            if (GameStates.IsGameShuttingDown) return;
+            bool go = false;
+            try { go = ThHomeHold(); }
+            finally { if (!go) ThHomeOff(); }
+            if (!go) return;
             SaveFreeze("travel home");
             ThHooks.HomeOrig();
+        }
+
+        // EA's callers set this before they ask and only EA's trip home clears it: left on, every new request is greyed out and every save is refused
+        static void ThHomeOff() { TravelUtil.PlayerMadeTravelRequest = false; }
+
+        static void ThNotice()   // EA's own "the trip is off" text, a closed world has no Sim to ask
+        {
+            try { StyledNotification.Show(new StyledNotification.Format(Sims3.Gameplay.Utilities.Localization.LocalizeString("Gameplay/Visa/TravelUtil:ForceMoveCancel"), StyledNotification.NotificationStyle.kSystemMessage)); }
+            catch (Exception x) { ThLog("notice threw " + x.GetType().Name); }
+        }
+
+        // Edit Town goes on as after a declined prompt. EA's callers hid the exit button and (on the way back) drop the height map after EditWorld.
+        static void ThEditStays()
+        {
+            SaveThaw();
+            ThNotice();
+            try
+            {
+                const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                Type e = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.EditTownModel");
+                System.Reflection.FieldInfo h = e == null ? null : e.GetField("sLoadHeightMapData", any);
+                if (h != null) h.SetValue(null, true);
+                Type t = typeof(Sims3.UI.Hud.HudController).Assembly.GetType("Sims3.UI.GameEntry.EditTownPuck");
+                System.Reflection.PropertyInfo p = t == null ? null : t.GetProperty("Instance", any);
+                object puck = p == null ? null : p.GetValue(null, null);
+                System.Reflection.MethodInfo m = t == null ? null : t.GetMethod("UpdateBackButton", any);
+                if (puck != null && m != null) m.Invoke(puck, new object[] { false });
+                ThLog("edit other town cancelled, Edit Town stays button=" + (puck != null && m != null ? 1 : 0) + " map=" + (h != null ? 1 : 0));
+            }
+            catch (Exception x) { ThLog("edit other town cancelled, Edit Town not restored: " + x.GetType().Name); }
         }
 
         static class ThHooks
@@ -168,23 +234,31 @@ namespace Ts3Fixes
 
             public static void HomeHook()
             {
-                bool go = true;   // no way back for EA: a throw never keeps the player abroad
+                if (!ThOn()) { HomeOrig(); return; }
                 try
                 {
-                    if (ThOn() && ThWork())
+                    if (ThWork())
                     {
-                        go = false;
                         if (Simulator.GetProxy(sThHome) == null)   // else already on the way
                             sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
+                        return;
                     }
                 }
-                catch (Exception x) { go = true; ThLog("travel home threw " + x.GetType().Name + ", not held"); }
-                if (go) HomeOrig();
+                catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); return; }   // unknown = a lot may be out
+                HomeOrig();
             }
             public static void HomeOrig() { }   // GameStates.ReturnFromVacationWorld
 
-            public static void EditHook() { ThTry("edit other town"); EditOrig(); }
-            public static void EditOrig() { }   // GameStates.EditOtherTownSwitchWorlds
+            public static void EditHook(WorldName world, bool back)
+            {
+                if (ThOn())
+                {
+                    if (!ThWaitTry("edit other town")) { ThEditStays(); return; }
+                    SaveFreeze("edit other town");
+                }
+                EditOrig(world, back);
+            }
+            public static void EditOrig(WorldName world, bool back) { }   // GameStates.EditWorld
         }
     }
 }

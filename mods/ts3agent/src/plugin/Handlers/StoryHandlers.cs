@@ -78,11 +78,25 @@ namespace Ts3Agent
                 throw new McpException("not available: Edit Town refused (" + (why ?? "busy") + ")");
             string want = a.Str("household");
             Household h = null;
-            if (want == "@previous") h = sPreviousHousehold; // the one active before the last switch_household (rotation repros)
+            if (want == "@previous") h = sPreviousHousehold == null ? null : Household.Find(sPreviousHousehold.HouseholdId); // the one active before the last switch_household (rotation repros); by id, a load makes new objects
             else if (want == "@other") // the playable household with the most humans other than the active one (rotation repros)
             {
                 foreach (Household x in Household.sHouseholdList)
                     if (x != null && x != cur && x.LotHome != null && !x.IsSpecialHousehold && !x.IsPreviousTravelerHousehold && x.NumMembers > 0 && (h == null || x.NumMembers > h.NumMembers)) h = x;
+            }
+            else if (want != null && want.StartsWith("@far:")) // as @other, its home that many m or more from the active household's: the old home can cloud after the switch
+            {
+                double m = double.Parse(want.Substring(5), System.Globalization.CultureInfo.InvariantCulture);
+                foreach (Household x in Household.sHouseholdList)
+                    if (x != null && x != cur && cur != null && cur.LotHome != null && x.LotHome != null && !x.IsSpecialHousehold && !x.IsPreviousTravelerHousehold && x.NumMembers > 0
+                        && (x.LotHome.Position - cur.LotHome.Position).Length() >= m && (h == null || x.NumMembers > h.NumMembers)) h = x;
+            }
+            else if (want != null && want.StartsWith("@fixes:")) // a household id a ts3fixes harness check chose (static ulong field of Ts3Fixes.Fixes, e.g. FarReproHousehold)
+            {
+                Type ft = FindType("Ts3Fixes.Fixes");
+                FieldInfo ff = ft == null ? null : ft.GetField(want.Substring(7), BindingFlags.Public | BindingFlags.Static);
+                if (ff == null || ff.FieldType != typeof(ulong)) throw new McpException("no public static ulong Ts3Fixes.Fixes." + want.Substring(7));
+                h = Household.Find((ulong)ff.GetValue(null));
             }
             else
                 foreach (Household x in Household.sHouseholdList)

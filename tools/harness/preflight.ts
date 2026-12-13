@@ -101,7 +101,12 @@ type Verdict = 'strict' | 'loose' | 'none' | 'unsupported';
 const texts = new WeakMap<Cand[], string>(), textOf = (c: Cand[]) => { let t = texts.get(c); if (t === undefined) texts.set(c, t = c.map(x => x.text).join('\n')); return t; };
 // relaxed: concatenation without the one-string anchor gate (a line joined at run time from pieces, "p1: RESULT " + "PASS drop " + n);
 // used only to lower a FAIL to WARN, never to pass a rule
-export function matchRule(re: string, cands: Cand[], relaxed = false): { v: Verdict; why?: string } {
+// Mutants (node tools/harness/run-mutants.ts tools/harness/preflight.ts):
+// mutant: ["over-budget joined search passes without the pieces","if (r.v !== 'none' && pieceCover(re, bin) >= PIECE_COVER) return","if (r.v !== 'none') return"]
+// mutant: ["over-budget joined search is a no-match","if (r.v !== 'none' && pieceCover","if ((r.v === 'strict' || r.v === 'loose') && pieceCover"]
+// mutant: ["a word in no build string passes","if (gone.some(w => /^[a-z]+$/.test(w))) return { v: 'none'","if (false) return { v: 'none'"]
+// mutant: ["a match through values only is strict","return best <= COVER * total ? { v: 'strict' }","return best <= total ? { v: 'strict' }"]
+export function matchRule(re: string, cands: Cand[], relaxed = false, budget?: number): { v: Verdict; why?: string } {
   let r; try { r = ruleNfa(re); } catch (e) { return { v: 'unsupported', why: (e as Error).message }; }
   const words = ruleWords(re), pool = cands.filter(c => hasWord(c.text, words));
   // a lower-case rule word that no string of the build holds was removed or reworded ("Rd registry census"); CamelCase and
@@ -116,7 +121,7 @@ export function matchRule(re: string, cands: Cand[], relaxed = false): { v: Verd
   let best = Infinity;
   try {
     for (const c of pool.filter(c => !c.managed || isCsFormat(c.text))) {
-      const k = minWildLetters(r, lineNfa(c.lineRe)); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));
+      const k = minWildLetters(r, lineNfa(c.lineRe), null, budget); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));
       if (best === 0) break;
     }
     // managed concatenation: (fragment | value)*, fragments = pool strings plus short glue (", ", ")", " "). Fragments in any
@@ -124,7 +129,7 @@ export function matchRule(re: string, cands: Cand[], relaxed = false): { v: Verd
     const anchor = ruleAnchor(re), mtext = cands.filter(c => c.managed);
     const frags = [...new Set([...pool, ...cands.filter(c => c.managed && c.text.length <= 3)].filter(c => c.managed).map(c => c.lineRe))];
     if (best > 0 && frags.length && (relaxed || !anchor || mtext.some(c => c.text.includes(anchor)))) {
-      const k = minWildLetters(r, lineNfa(`(?:${[...frags.map(f => `(?:${f})`), VALUE].join('|')})*`)); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));   // the module tag comes from the logger here too
+      const k = minWildLetters(r, lineNfa(`(?:${[...frags.map(f => `(?:${f})`), VALUE].join('|')})*`), null, budget); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));   // the module tag comes from the logger here too
     }
   } catch (e) { if (e instanceof Unsupported) return { v: 'unsupported', why: e.message }; throw e; }
   if (process.env.PREFLIGHT_DEBUG) console.error(`cover ${best}/${total} /${re}/`);
@@ -137,17 +142,19 @@ export function matchRule(re: string, cands: Cand[], relaxed = false): { v: Verd
 // managed pieces joined in code: "p1: RESULT " + r, "Fog tile " + name + ": stage " + StageName(s)) cannot be checked = WARN,
 // but only when every lower-case rule word is in the build's own strings; a word no string holds ("Rd registry census") = FAIL.
 export type Partial = { where: string; segs: unknown[] };
-export function requireLevel(re: string, cands: Cand[], bin: Cand[], partials: Partial[] = [], lf: LF | null = null): { level: Level; why: string } {
+export function requireLevel(re: string, cands: Cand[], bin: Cand[], partials: Partial[] = [], lf: LF | null = null, relaxedBudget?: number): { level: Level; why: string } {
   const m = matchRule(re, cands);
   if (m.v === 'strict') return { level: 'OK', why: '' };
   if (m.v === 'loose') return { level: 'WARN', why: 'matches only through a %s/{n} value (moved or reworded string?)' };
   if (m.v === 'unsupported') return { level: 'WARN', why: `not checked (${m.why})` };
   const fail = { level: 'FAIL' as Level, why: `matches no format in the pinned build${m.why ? ` (${m.why})` : ''}` };
-  const r = matchRule(re, bin, true);
+  const r = matchRule(re, bin, true, relaxedBudget);
+  if (process.env.PREFLIGHT_DEBUG) console.error(`relaxed ${r.v} (${r.why ?? ''}) /${re}/`);
   if (r.v === 'none' && r.why?.startsWith('no build string')) return { ...fail, why: `matches no format in the pinned build (${r.why})` };
   const p = lf ? partials.find(x => { try { return lf.ruleMatches(re, x.segs); } catch { return false; } }) : undefined;
   if (p) return { level: 'WARN', why: `matches only a run-time-built (partial) format ${p.where}: not checkable` };
-  if ((r.v === 'strict' || r.v === 'loose') && pieceCover(re, bin) >= PIECE_COVER) return { level: 'WARN', why: 'matches no whole format, only string pieces the build joins at run time: not checkable' };
+  // relaxed search over budget (a long line of many joined pieces, "far repro check: " + r) is not a "no match": the pieces decide alone
+  if (r.v !== 'none' && pieceCover(re, bin) >= PIECE_COVER) return { level: 'WARN', why: r.v === 'unsupported' ? `matches no whole format; pieces the build joins at run time hold it, the joined search was not run (${r.why}): not checkable` : 'matches no whole format, only string pieces the build joins at run time: not checkable' };
   return fail;
 }
 // share of the rule's adjacent word pairs a joined line explains: one build string holds the pair as written ("PASS drop"), or the
@@ -229,7 +236,7 @@ export type Opts = { cwd?: string; atlasRepo?: string; rewindExe?: boolean | 'st
 // a queue that rewinds (top.rewind not off, or a rewindGames job) with a missing or stale rewind-spike.exe: its snapshots refuse (chain c12 12-06)
 export function rewindExeRow(q: any, jobs: any[], exe: boolean | 'stale'): Row | null {
   const used = (q.rewind && q.rewind !== 'off') || jobs.some(j => j.run?.rewindGames);
-  return used && exe !== true ? { job: '(queue)', level: 'FAIL', what: `rewind-spike.exe ${exe === 'stale' ? 'older than its sources or built from other sources' : 'missing'}: run tools/harness/rewind/build.cmd` } : null;
+  return used && exe !== true ? { job: '(queue)', level: 'FAIL', what: `rewind-spike.exe ${exe === 'stale' ? 'older than its sources or built from other sources' : 'missing'}: run tools\harness\rewind\build.cmd` } : null;
 }
 // docs/370 §145 (Rodney 12-08): diagnostics that cost per page-in run in correctness queues only; a queue that measures ms (profile timing
 // jobs, M0 / pagein-cost / timing queues, the -pc ts3fixes arm) refuses with one on
@@ -429,6 +436,11 @@ function selfCheck() {
     assert.equal(requireLevel(String.raw`Fog tile -?\d+,-?\d+: stage general`, pieces, pieces).level, 'WARN', 'joined Fog tile line');
     assert.equal(requireLevel(String.raw`^atlas:rebase Rd registry census: \d+ root types with positions`, pieces, pieces).level, 'FAIL', 'dead census rule');
     assert.equal(requireLevel(String.raw`^p1: RESULT PASS drop [1-9]\d* refused$`, pieces, pieces).level, 'FAIL', 'word in no string');
+    // relaxed search over its budget (2026-12-13 far-newrepros: 11 false FAILs): the pieces decide, a dead line stays FAIL
+    assert.equal(matchRule(String.raw`^p1: RESULT PASS drop [1-9]\d*$`, pieces, true, 1).v, 'unsupported');
+    { const v = requireLevel(String.raw`^p1: RESULT PASS drop [1-9]\d*$`, pieces, pieces, [], null, 1);
+      assert.ok(v.level === 'WARN' && /^matches no whole format; pieces .*search budget exceeded/.test(v.why), 'over budget, pieces hold the line: WARN'); }
+    assert.equal(requireLevel(String.raw`^atlas:rebase Rd registry census: \d+ root types with positions`, pieces, pieces, [], null, 1).level, 'FAIL', 'over budget, dead line: FAIL');
     // values between pieces ("ok") and generic one-word fragments: joins explain the first, not the second
     const frag = candidates([{ file: 'p', kind: 'managed', strings: ['atlas:save bracket SaveGame ', ', SaveTravel ', ', travel start ', 'ok',
       'Rd registry: type index ', 'registry ', 'census', 'root', ' types', 'with', 'positions', ', depth ', 'seen', ': ', ', ', 'atlas:rebase hub: '] }], null);

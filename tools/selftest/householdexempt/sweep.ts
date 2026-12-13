@@ -1,5 +1,5 @@
 // Sweep of every household / selected-Sim / unknown-scope check in the clouding, far-Sim, unload-desim and trip shells
-// (mods/ts3fixes/src: Clouded*, FarSim*, UnloadDesim*, EventCrowd, Liveness, *Trip*; *Core.cs and FarSimModel.cs are pure and tested by their own
+// (mods/ts3fixes/src: Clouded*, FarSim*, UnloadDesim*, DesimRefs, EventCrowd, Liveness, *Trip*; *Core.cs and FarSimModel.cs are pure and tested by their own
 // selftests). A site = a code line (string literals and // comments stripped) that names a scope predicate or tests a
 // household / selected / exempt / player fact in a condition. Used by run.ts (every site must be in sites.json) and by hand:
 //   node tools/selftest/householdexempt/sweep.ts            prints file:line: text of every site
@@ -7,9 +7,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export const SRC = join(resolve(import.meta.dirname, '..', '..', '..'), 'mods', 'ts3fixes', 'src');
-export const FILES = /^(Clouded|FarSim|UnloadDesim|DesimReturn|EventCrowd|Liveness)\w*\.cs$|^\w*Trip\w*\.cs$/;
+export const FILES = /^(Clouded|FarSim|UnloadDesim|DesimReturn|DesimRefs|EventCrowd|Liveness)\w*\.cs$|^\w*Trip\w*\.cs$/;
 const PURE = /Core\.cs$|^FarSimModel\.cs$|Checks\.cs$/;
-const PRED = /IsPlayerSim\(|IsNpcSim\(|IsPlayerDesc\(|HouseholdExempt\(|HouseholdLift\(|UdPlayer\(|CiPlayer\(|CiRelPlayer\(|RhAwayPlayer\(|DeadDescPlayer\(|RhScope\(|ActiveHousehold\b|IsSelectable|SelectedActor|ActiveActor|IsInActiveHousehold|HouseholdTooOn\(|ScopeExcl\(|UnknownScope|\bIsActive\b/;
+const PRED = /IsPlayerSim\(|IsNpcSim\(|IsPlayerDesc\(|HouseholdExempt\(|HouseholdLift\(|UdPlayer\(|CiPlayer\(|CiRelPlayer\(|RhAwayPlayer\(|DeadDescPlayer\(|RhScope\(|ActiveHousehold\b|CbScopeHousehold\(|IsSelectable|SelectedActor|ActiveActor|IsInActiveHousehold|HouseholdTooOn\(|ScopeExcl\(|UnknownScope|\bIsActive\b/;
 const COND = /(\bif\s*\(|\bwhile\s*\(|\?|&&|\|\||\breturn\b).*(household|selected|exempt|player)/i;
 
 export const norm = (l: string) => l.trim().replace(/\s+/g, ' ');

@@ -18,9 +18,9 @@ namespace Ts3Fixes
             "vPush", "vPushNo", "host", "hostNo", "clubIds", "clubRefused", "errors", "player" };
         public readonly long[] K = new long[kK];
 
-        // Candidate kinds in pick order (docs/1002 §3 G1): a far Sim whose model state is FarVenue, then a T4 record, then
-        // any other parked (T3) Sim.
-        public const int CVenue = 0, CT4 = 1, CT3 = 2;
+        // Candidate kinds in pick order (docs/1002 §3 G1): a far Sim whose model state is FarVenue, then a T4 record, then a
+        // Sim removed with its home (farsimaway), then any other parked (T3) Sim.
+        public const int CVenue = 0, CT4 = 1, CAway = 2, CT3 = 3;
         public const int kFrameGap = 3;          // docs/325: one instantiation per 3 sim frames
         public const int kVisitMinFirst = 300;   // 05:00: the model's VisitOk floor (FarSimShadow.cs FsInputs.VisitOk)
         public const int kVisitMinSpan = 1020;   // 05:00 .. 22:00
@@ -43,6 +43,20 @@ namespace Ts3Fixes
 
         // How many more Sims the floor wants now: target minus live minus woken ones still on their way.
         public int Need(int live, int target) { int n = target - live - mPending.Count; return n > 0 ? n : 0; }
+
+        // far-park-crowd-1213: the floor is short when the radius count is under the target (Need), or when a venue the player
+        // sees misses Sims (seenVenueGap = EA's wanted number minus EA's count for that lot, 0 = no such venue): then the 8 live
+        // Sims within 250 m do not stop it. Woken Sims on their way count against both. Floor off (target 0): never short.
+        // mutant: ["short: venue gap ignored", "g > n ? g : n", "n"]
+        // mutant: ["short: pending not counted on the venue", "seenVenueGap - mPending.Count", "seenVenueGap"]
+        // mutant: ["short: floor off still wakes", "if (target <= 0) return 0;", ""]
+        // mutant: ["short: radius need ignored", "g > n ? g : n", "g > 0 ? g : 0"]
+        public int Short(int live, int target, int seenVenueGap)
+        {
+            if (target <= 0) return 0;
+            int n = Need(live, target), g = seenVenueGap - mPending.Count;
+            return g > n ? g : n;
+        }
 
         // docs/325 budget: one wake per kFrameGap sim frames.
         long mLastWake = long.MinValue / 2;
@@ -67,6 +81,12 @@ namespace Ts3Fixes
         public bool IsPending(ulong id) { return mPending.ContainsKey(id); }
         public void Woke(ulong id, long now) { mPending[id] = now; }
         public delegate bool Arrived(ulong id);
+        // When a woken Sim stops counting as "on its way": gone; woken for the radius count: near the viewers (it counts as live
+        // from then on); woken for a venue: on that lot or in its use list (EA's count has it from then on), never by being near.
+        // mutant: ["arrived: venue wake dropped when near", "forVenue ? atOrGoingToVenue : nearViewers", "nearViewers"]
+        // mutant: ["arrived: radius wake waits for a venue", "forVenue ? atOrGoingToVenue : nearViewers", "atOrGoingToVenue"]
+        // mutant: ["arrived: gone Sim stays pending", "gone || (", "("]
+        public static bool IsArrived(bool gone, bool nearViewers, bool forVenue, bool atOrGoingToVenue) { return gone || (forVenue ? atOrGoingToVenue : nearViewers); }
         public int Prune(long now, long maxTicks, Arrived arrived)
         {
             List<ulong> drop = new List<ulong>();
@@ -134,6 +154,53 @@ namespace Ts3Fixes
             return has && start >= 0f && dayLength > 0f && inWindow;
         }
 
+        // Return-table F2 (switch farsimaway, docs/handoff/far-liveness-f2-1213.md): the residents of a home that stays out have
+        // no placeholder, so G1-G3 never picked them. With the switch on they come from the festival crowd's own list
+        // (EventCrowd.cs EcCands, the removed source: unload takes and open claims of the unload stub) and are made at a hidden
+        // footpath spot near the lot they go to (EcSpot), never on their home lot.
+        // A slots (Liveness.cs mirrors them at 9355-9362, fixes-9355): candidate lists built, venue brings, visit brings, party
+        // hosts made, no hidden spot, make failed, homes paged in by a make (must be 0), spare (walkers, not built).
+        // mutant: ["away: switch off still picks", "return on && !held && !player", "return !held && !player"]
+        // mutant: ["away: made in pause or save", "return on && !held && !player", "return on && !player"]
+        // mutant: ["away: household picked", "on && !held && !player && !hasSim", "on && !held && !hasSim"]
+        // mutant: ["away: second body", "!player && !hasSim && removed", "!player && removed"]
+        // mutant: ["away: placeholder record taken here", "!hasSim && removed && crowdMay", "!hasSim && crowdMay"]
+        // mutant: ["away: crowd rules skipped", "removed && crowdMay && !pending", "removed && !pending"]
+        // mutant: ["away: picked twice", "crowdMay && !pending;", "crowdMay;"]
+        // mutant: ["away: made without a spot", "return may && spot && spotUnseen", "return may && spotUnseen"]
+        // mutant: ["away: made in view", "may && spot && spotUnseen && budget", "may && spot && budget"]
+        // mutant: ["away: budget ignored", "spotUnseen && budget;", "spotUnseen;"]
+        // mutant: ["away: not paced", "return nowUs - mAwayUs >= kAwayGapUs;", "return true;"]
+        // mutant: ["away: pace off by a second", "nowUs - mAwayUs >= kAwayGapUs;", "nowUs - mAwayUs >= 0;"]
+        // mutant: ["away: list not stamped", "mAwayUs = nowUs; return true;", "return true;"]
+        // mutant: ["away: hosts not capped", "return offered < kAwayHosts;", "return true;"]
+        public const int AChecks = 0, AVenue = 1, AVisit = 2, AHost = 3, ANoSpot = 4, AFailed = 5, APaged = 6, kA = 8;
+        public static readonly string[] kAName = { "lists", "venue", "visit", "host", "nospot", "failed", "paged", "spare" };
+        public readonly long[] A = new long[kA];
+        public const long kAwayGapUs = 1000000L;   // one candidate list, so one Sim at most, per real second (G1, G2 and G3 together)
+        public const int kAwayHosts = 2;            // party hosts offered back per EA call: each one costs a footpath search
+        long mAwayUs = -kAwayGapUs;
+        public bool AwayFree(long nowUs) { return nowUs - mAwayUs >= kAwayGapUs; }
+        public bool AwayDue(long nowUs) { if (!AwayFree(nowUs)) return false; mAwayUs = nowUs; return true; }
+        public static bool AwayHostMore(int offered) { return offered < kAwayHosts; }
+
+        // May this Sim be brought now. held = pause, save, travel, CAS, build / buy, Edit Town, play flow; player = household,
+        // selected or unknown scope; removed = no placeholder record (a take or a claim); crowdMay = the festival crowd's own
+        // test (teen and up, no role or service, not at work or school, not away, its home would not page in); pending = already
+        // on its way for the floor or a festival.
+        public static bool AwayMay(bool on, bool held, bool player, bool hasSim, bool removed, bool crowdMay, bool pending)
+        {
+            return on && !held && !player && !hasSim && removed && crowdMay && !pending;
+        }
+        // Made only at a hidden spot. None: not now; there is no fallback at its own place, which is on the lot that is out.
+        public static bool AwayMake(bool may, bool spot, bool spotUnseen, bool budget) { return may && spot && spotUnseen && budget; }
+
+        public string AwayLine(bool on)
+        {
+            return "liveaway: state on=" + (on ? 1 : 0) + " lists=" + A[AChecks] + " venue=" + A[AVenue] + " visit=" + A[AVisit] + " host=" + A[AHost]
+                + " nospot=" + A[ANoSpot] + " failed=" + A[AFailed] + " paged=" + A[APaged] + " player=" + K[Player];
+        }
+
         // G5: Sims named in the PJSims Social Clubs data never go fully far (T4 / far take); T3 parking keeps the Sim object.
         readonly Dictionary<ulong, bool> mClub = new Dictionary<ulong, bool>();
         public int ClubCount { get { return mClub.Count; } }
@@ -145,7 +212,7 @@ namespace Ts3Fixes
         }
         public bool ClubKeep(ulong id) { return id != 0 && mClub.ContainsKey(id); }
 
-        public void Clear() { mPending.Clear(); mDrawn.Clear(); mVisited.Clear(); mPlan.Clear(); mClub.Clear(); mLastWake = long.MinValue / 2; }
+        public void Clear() { mPending.Clear(); mDrawn.Clear(); mVisited.Clear(); mPlan.Clear(); mClub.Clear(); mLastWake = long.MinValue / 2; mAwayUs = -kAwayGapUs; }
 
         // Literal pieces (same names and order as kName, LiveCensusCore.Line's shape) so queue preflight finds the line in the
         // build's strings.

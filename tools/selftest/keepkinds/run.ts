@@ -44,12 +44,37 @@ const mutants: [string, string, string][] = [
   ['keep re-cloud: household Sim on the lot ignored', 'return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);', 'return switchOn && nativeOk && hhKnown && !hhLot && RecloudKeepKinds(kinds);'],
   ['keep re-cloud: kept object destroyed', 'foreach (ulong id in vector) if (kept == null || !kept.ContainsKey(id)) r.Add(id);', 'foreach (ulong id in vector) r.Add(id);'],
   ['keep re-cloud: persisted row written', 'public static int SecondKeepAction(bool gateOk, int pass) { return gateOk && pass == 2 ? kKeepFeed : kKeepNone; }', 'public static int SecondKeepAction(bool gateOk, int pass) { return gateOk ? kKeepRow : kKeepNone; }'],
-  ['keep re-cloud: other kinds kept', 'foreach (string k in kinds.Split(\'+\')) if (k != "vehicle" && k != "urnstone" && k != "gangway") return false;', ''],
+  ['keep re-cloud: other kinds kept', 'foreach (string k in kinds.Split(\'+\')) if (k != "vehicle" && k != "urnstone" && k != "gangway" && k != "weather stone") return false;', ''],
+  ['stone recloud: stone destroyed by the re-cloud', 'foreach (ulong id in vector) if (kept == null || !kept.ContainsKey(id)) r.Add(id);', 'foreach (ulong id in vector) if (kept == null || !kept.ContainsKey(id) || id == 201) r.Add(id);'],
+  ['stone recloud: busy stone re-clouded', 'return switchOn && isStone && calm && !hhExempt;', 'return switchOn && isStone && !hhExempt;'],
+  ['stone retry: never retries', 'return !t ? -1 : tries <= 1 ? kStRcFirstUs : kStRcNextUs;', 'return -1;'],
+  ['stone retry: no cap', 'if (answer == null || tries >= kStRcTries || answer.IndexOf("recloud refused") < 0) return -1;', 'if (answer == null || answer.IndexOf("recloud refused") < 0) return -1;'],
+  ['stone retry: every refusal retried (household home too)', 'return !t ? -1 : tries <= 1 ? kStRcFirstUs : kStRcNextUs;', 'return tries <= 1 ? kStRcFirstUs : kStRcNextUs;'],
+  ['stone retry: in-flight answers final', 'bool t = answer.Contains("(retry)") || answer.Contains(" in flight");', 'bool t = false;'],
+  ['stone retry: household Sim near final', '{ kActive, kSimsOn, kHouseholdNear, kCameraNear,', '{ kActive, kSimsOn, kCameraNear,'],
+  ['stone retry: no backoff (60 s first)', 'return !t ? -1 : tries <= 1 ? kStRcFirstUs : kStRcNextUs;', 'return !t ? -1 : kStRcNextUs;'],
+  ['stone recloud: step feeds a paged lot', 'return on && lotLoaded && StoneKeptLift(kYes, kinds) == kNo && RecloudKeepKinds(kinds);', 'return on && StoneKeptLift(kYes, kinds) == kNo && RecloudKeepKinds(kinds);'],
+  ['stone recloud: household lot re-clouded', 'return stoneKept ? StoneKeptLift(stoneLot, kinds) : stoneLot;', 'return kNo;'],
+  ['stone recloud: stone lot re-clouded without the keep', 'return stoneKept ? StoneKeptLift(stoneLot, kinds) : stoneLot;', 'return StoneKeptLift(stoneLot, kinds);'],
+  ['stone recloud: stone kind not a re-cloud kind (row never real)', 'k != "gangway" && k != "weather stone") return false;', 'k != "gangway") return false;'],
+  ['stone recloud: RecloudDecide ignores the stone lot', 'if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused unless', 'if (false) return kWeatherStoneLot;   // re-cloud: refused unless'],
+  ['stone row: kept stone pages its lot back in (r4)', 'return keepsRow && calm ? kNo : stoneLot;', 'return stoneLot;'],
+  ['stone row: busy stone stays out', 'return keepsRow && calm ? kNo : stoneLot;', 'return keepsRow ? kNo : stoneLot;'],
+  ['stone row: plain row stays out', 'return keepsRow && calm ? kNo : stoneLot;', 'return calm ? kNo : stoneLot;'],
+  ['stone row: always lifted', 'return keepsRow && calm ? kNo : stoneLot;', 'return kNo;'],
   ['keep re-cloud: OutWrite keep bit lost', 'public static int RecloudOutSame(bool same, bool keeps) { return (same ? 1 : 0) | (keeps ? 2 : 0); }', 'public static int RecloudOutSame(bool same, bool keeps) { return same ? 1 : 0; }'],
   ['stone kind never applies (stone clouded, second stone)', 'return switchOn && isStone && calm && !hhExempt;', 'return false;'],
   ['stone row never lifts the stone lot (rest not clouded)', 'foreach (string k in kinds.Split(\'+\')) if (k == "weather stone") return kNo;', ''],
   ['stone kind ignores the household rule', 'return switchOn && isStone && calm && !hhExempt;', 'return switchOn && isStone && calm;'],
   ['stone kind ignores busy', 'return switchOn && isStone && calm && !hhExempt;', 'return switchOn && isStone && !hhExempt;'],
+  ['stone spawn: failed page-in lot used', 'public static bool StoneSpawnLotOk(bool born, bool pagedIn) { return !born || pagedIn; }', 'public static bool StoneSpawnLotOk(bool born, bool pagedIn) { return true; }'],
+  ['stone spawn: never held (second stone)', 'return pinLot != 0 && !stoneBound && pinLotOut; }', 'return false; }'],
+  ['stone spawn: held with a bound stone', 'return pinLot != 0 && !stoneBound && pinLotOut; }', 'return pinLot != 0 && pinLotOut; }'],
+  ['stone spawn: held with the pin lot loaded', 'return pinLot != 0 && !stoneBound && pinLotOut; }', 'return pinLot != 0 && !stoneBound; }'],
+  ['house ref: any reached object counts as kept', 'foreach (ulong id in via) if (id == 0 || !kept.ContainsKey(id)) return false;', 'foreach (ulong id in via) if (id == 0) return false;'],
+  ['house ref: wish lot lifted', 'foreach (ulong id in via) if (id == 0 || !kept.ContainsKey(id)) return false;', 'foreach (ulong id in via) if (id != 0 && !kept.ContainsKey(id)) return false;'],
+  ['house ref: empty via lifts', 'if (via == null || via.Count == 0 || kept == null) return false;', 'if (via == null || kept == null) return false;'],
+  ['house ref: never lifts (stone lot held forever)', 'if (via == null || via.Count == 0 || kept == null) return false;', 'return false;'],
   ['named warp ignores the household rule', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && (!narrowOn || named);'],
 ];
 for (const [name, from, to] of mutants) {
@@ -117,6 +142,27 @@ must(born.includes('CloudedCore.KeepStone(CbKeepStoneOn(), true, StoneCalmNow(ws
 must(born.includes('f.StoneLot = CloudedCore.StoneKeptLift(f.StoneLot, sCbKeepKinds);'), 'stone lot lifted only by a row that keeps the stone');
 must(stone.includes('CloudedCore.StoneCalm(s == WeatherStone.WeatherStoneState.ReadyForSummoning || s == WeatherStone.WeatherStoneState.Resting, n)') && stone.includes('catch (Exception) { return false; }'), 'busy read fails closed');
 must(stone.includes('(bnd == null || bnd.HasBeenDestroyed) && CbIndex(pin) >= 0'), 'live-mode settle pages the stone lot in only when no stone is bound');
+// docs/370 §215.3 stone keep re-cloud: once-per-load step after the §187 pass, only through the keep op, StoneLot lift by kept stone
+const strc = readFileSync(join(SRC, 'CloudedStoneRecloud.cs'), 'utf8');
+must(strc.includes('static bool StRcOn() { return CbKeepStoneOn() && RkOn() && StonePinOn(); }'), 'stone recloud needs the stone switch, the keep re-cloud and clouding');
+must(strc.includes('if (!CloudedCore.StoneRecloudWant(StRcOn(), loaded, k))') && strc.includes('sRcKeepWant[id] = k;'), 'stone step feeds only a loaded lot whose plan keeps the stone, through the keep op');
+must(strc.includes('sStRcEpoch = sCbEpoch;') && strc.includes('!sCb2Pending && sCb2Feed.Count == 0'), 'stone step once per load, after the §187 pass and feed');
+must(born.includes('StRcStep();'), 'stone step runs in the born tick');
+must(strc.includes('if (sStRcLot == 0) StRcRetry(r);') && strc.includes('                StRcRetry(ans);') && strc.includes('long w = CloudedCore.StoneRecloudRetryUs(answer, sStRcTries);'), 'stone step retries transient refusals, answered at once or by the op (§215.6)');
+must(strc.includes('if (sStRcClockUs != 0 && !RcPaused()) sStRcWaitUs -= now - sStRcClockUs;') && strc.includes('if (!due) { sStRcDueAt = 0; sStRcClockUs = 0; return; }'), 'retry wait counts unpaused due time only, every retry passes the due check again');
+must(strc.includes('sStRcTries = 0; sStRcWaitUs = 0; sStRcRuns++;') && strc.includes('&& sStRcWaitUs == 0) + " on=" + StRcOn() + " runs=" + sStRcRuns'), 'tries + wait reset per load; status done only with no retry waiting, runs counts loads');
+must(rc.includes('CloudedCore.LotFacts rf = RcFacts(lot, vector, RkStoneOnly(rkKept));') && strc.includes('if (!RkStoneKept(kept)) return null;') && strc.includes('r[WeatherStone.Instance.ObjectId.Value] = true;') && rc.includes('bool house = !w.HouseComplete || (w.House.ContainsKey(lot) && !CloudedCore.HouseRefKeptOnly(via, kept));'), 'keep op: household reach only through kept objects lifts (docs/370 §215.7), walk incomplete still holds');
+must(rc.includes('complete = RcReach(roots, 6, 60000, false, lots, via);') && rc.includes('if (l != null) { lots[l] = true; RcVia(via, l, gid); }') && rc.includes('cur = new RcReacher(roots, 6, 60000, false, W.House, W.HouseVia);'), 'house walk records the object per lot (plain and sliced walk); an unread id is 0 and never kept');
+must(stone.includes('sStoneSideAsked = false; sStRcLot = 0; }'), 'a stone op cut off by a world change is dropped at the reset');
+must(rc.includes('if (r == CloudedCore.kSimRefers || (r == CloudedCore.kCloudable && RkStoneKept(rkKept))) DiagLine(RcRefersLine(id));'), 'refers refusal and the stone keep success log npc / walk / via');
+// docs/370 §215.8 CbScan lift: before Decide, only for a keep row with a calm, idle, unclaimed stone; the back line counts exempt Sims
+must(/if \(f\.StoneLot == CloudedCore\.kYes\) f\.StoneLot = CloudedCore\.StoneRowFact\(f\.StoneLot, keeps, StoneRowCalm\(lot\)\);[^\n]*\r?\n\s+r = CloudedCore\.Decide\(f, vac, VnOn\(\)\);/.test(born), 'must-load scan lifts the stone fact of a calm keep row before Decide');
+must(stone.includes('if (!CbKeepStoneOn() || StoneLotScope(lot) != CloudedCore.kNo) return false;') && stone.includes('if (!StoneCalmNow(w) || !StoneIdle(w)) return false;'), 'stone row calm: household / selected / unknown scope, busy or used stone never');
+must(strc.includes('if (HouseholdExempt(s) || IsPlayerSim(s)) exempt++; else npc++;') && strc.includes('catch (Exception) { exempt = -1; }') && rc.includes('StRcBack(k.Id, k.Why);'), 'stone back line: household Sims and unread counted apart');
+must(strc.includes('if (stones > 1) ShortcutLog("stonercl: ERROR " + stones + " weather stones after the page-in of lot 0x"'), 'a second stone after the page-in of the stone lot is reported');
+must(rc.includes('if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStoneKept(rkKept), rkKinds);'), 'StoneLot lifted only by a keep op holding the live stone');
+must(/if \(!CloudedCore\.StoneSpawnLotOk\(born, inNow\)\)\s*\{[^}]*list\.Remove\(lot\);\s*continue;/.test(stone) && stone.includes('bool born = CbIndex(lot.LotId) >= 0, inNow = born && CbPageIn(lot.LotId, "weather stone");'), 'stone spawn skips a drawn lot whose page-in failed (before FindGoodLocation)');
+must(/CloudedCore\.StoneSpawnHold\(sStonePin, bound, sStonePin != 0 && CbCount\(\) > 0 && CbIndex\(sStonePin\) >= 0\)\)\s*\{[^}]*return;/.test(stone) && stone.indexOf('CloudedCore.StoneSpawnHold(') < stone.indexOf('if (!done) SpawnOrig();') && stone.indexOf('StoneSettle(); }') < stone.indexOf('CloudedCore.StoneSpawnHold('), 'no spawn (ours or EA\'s) while the pinned stone lot is out, decided after the settle');
 // docs/990 §3.6 named-warp step 1: own switch, named check, household gate, one keepkind line per warp lot
 const special = readFileSync(join(SRC, 'CloudedSpecial.cs'), 'utf8');
 must(/kCloudedNamedWarpTargets = true;/.test(inst) && tuning.includes('<kCloudedNamedWarpTargets value="True" />'), 'kCloudedNamedWarpTargets on with clouding (switch + tuning XML)');

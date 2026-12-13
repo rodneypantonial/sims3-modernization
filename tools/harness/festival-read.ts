@@ -24,9 +24,12 @@ export async function festivalRead(args: any, ag: Ag, io: Io, openInRepro?: unkn
       if (!t.ok) return { ok: false, error: t.error };
     } else if (openInRepro !== open) throw new Error(`FAIL: hollow: the repro opens at ${openInRepro}, the game at ${open}`);
     // the tuning as an argument: its place in EA's table, found by name and by the same content (a type can have one tuning per world)
-    const at = Object.keys(await ask('reflect_get', { path: `${MAM}.sTunings` })).indexOf(type), same = JSON.stringify(tuning);
+    // the index from the game, not from Object.keys: JavaScript moves keys that are numbers (types without a name) to the front
+    const same = JSON.stringify(tuning), n = Object.keys(await ask('reflect_get', { path: `${MAM}.sTunings` })).length;
+    let at = 0;
+    while (at < n && (await ask('reflect_get', { path: `${MAM}.sTunings[${at}].Key` })) !== type) at++;
     const k = (await ask('reflect_get', { path: `${MAM}.sTunings[${at}].Value`, depth: 2 })).findIndex((x: any) => JSON.stringify(x) === same);
-    if (k < 0) throw new Error(`${type} tuning not found in sTunings`);
+    if (k < 0) throw new Error(`${type} tuning not found in sTunings[${at}] of ${n}`);
     const crowd = async (h: number) => Number(await ask('reflect_call', { path: 'Sims3.Gameplay.Autonomy.Autonomy.GetDesiredNumSimsForMetaObject', args: [`${MARKER}.LotCurrent`, `${MAM}.sTunings[${at}].Value[${k}]`, h] })).toFixed(1);
     const census = await ask('live_census', { lot: lotArg(lot) }), hour = Math.floor(census.hour), targets: string[] = [];
     for (let h = 0; h < 24; h++) targets.push(await crowd(h));
@@ -48,7 +51,7 @@ export async function selfCheck(): Promise<void> {
     const fall = { HourOpen: 10, HourClose: 22 }, asked: string[] = [], lines: string[] = [];
     let min = 4 * 60, t = 0, speed = 'Normal', sel = '0xH';
     const get: Record<string, any> = {
-      [`${MAM}.sTunings`]: { BigPark: '<List>', FallFestival: '<List>' }, [`${MAM}.sTunings[1].Value`]: [{ HourOpen: 1, HourClose: 2 }, fall],
+      [`${MAM}.sTunings`]: { BigPark: '<List>', FallFestival: '<List>', 77: '<List>' }, [`${MAM}.sTunings[0].Key`]: 'BigPark', [`${MAM}.sTunings[1].Key`]: 'FallFestival', [`${MAM}.sTunings[1].Value`]: [{ HourOpen: 1, HourClose: 2 }, fall],
       'Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason': 'Fall', 'Sims3.Gameplay.Seasons.SeasonsManager.DaysElapsed': o.days ?? 1.9, [`${MARKER}.mLotSeason`]: o.set ?? 'Fall' };
     const ag: Ag = async (cmd, a) => {
       if (cmd === 'reflect_get') return a.path in get ? { ok: true, result: get[a.path] } : { ok: false, error: 'no path' };
@@ -57,7 +60,7 @@ export async function selfCheck(): Promise<void> {
       if (cmd === 'time') return { ok: true, result: { hour: min / 60, minutes_total: min } };
       if (cmd === 'camera') return { ok: true, result: { lot_centre: { x: 5, z: 5 } } };
       if (cmd === 'set_speed') speed = a.speed === 'ultra' ? 'Triple' : 'Normal';
-      if (cmd === 'sim_visit_lot') sel = '0xV';
+      if (cmd === 'place_sim') sel = '0xV';
       if (cmd !== 'live_census') return { ok: true, result: {} };
       return { ok: true, result: { day: 'Tuesday', hour: min / 60, minutes_total: min, speed, venue: 7, near: 3, guest_ids: [], total: 50, errors: 0, place_lot: '0xV', place_type: 'kEP8_Festival', sel_lot: sel, cam_x: 5, cam_z: 5 } };
     };

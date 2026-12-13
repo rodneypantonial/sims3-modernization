@@ -393,6 +393,21 @@ namespace Ts3Fixes
             return held == kNo ? kCloudable : held == kYes ? kHouseholdHeld : kUnknownFact;
         }
 
+        // the lot a household property stands on. EA's PropertyData.RabbitHole.LotId is the constant 0 [verified IL, Steam 1.67 and EA
+        // 1.69]: a rabbit-hole partnership names only the object. liveLot = the object's lot, recordLot = the lot the mark recorded for it
+        // while its lot is clouded (0 = none). Nothing names it: known = false. 0 with known = it stands in another world.
+        public static ulong DeedLot(ulong lotId, bool otherWorld, ulong liveLot, ulong recordLot, out bool known)
+        {
+            known = true;
+            if (lotId != 0) return lotId;
+            if (otherWorld) return 0;
+            if (liveLot != 0) return liveLot;
+            known = recordLot != 0;
+            return recordLot;
+        }
+        // a property that cannot be placed may be on this lot: the lot counts as the household's
+        public static bool DeedHolds(ulong lot, ulong at, bool known) { return !known || at == lot; }
+
         // docs/370 §187 second mark pass, once the household is known (Play / arrival done, same load). Home gate, in place of
         // MarkHomeGate + HeldGate for the lots the first mark deferred: unknown household or a travel-home kind stays deferred, the
         // household's home or property refuses (kHome), held or unknown-held refuses. Unknown scope counts as household.
@@ -491,6 +506,16 @@ namespace Ts3Fixes
                 && f.HouseholdProperty == kNo && f.ActiveLot == kNo;
         }
 
+        // mutant: ["no household: scope known while travelling","hasHousehold || playFlow || (inWorld && !travelling && !simPending)","hasHousehold || playFlow || (inWorld && !simPending)"]
+        // mutant: ["no household: scope known with a Sim about to be selected","hasHousehold || playFlow || (inWorld && !travelling && !simPending)","hasHousehold || playFlow || (inWorld && !travelling)"]
+        // mutant: ["no household: scope known before the world is up","hasHousehold || playFlow || (inWorld && !travelling && !simPending)","hasHousehold || playFlow || (!travelling && !simPending)"]
+        // Is it settled whose lots are the household's, for a page-in? hasHousehold = the active one, or the last one on a trip. Without
+        // one it is as soon as the world is up (inWorld: EA has a state such as Edit Town or live) and no Sim is about to be selected.
+        public static bool PageInScopeKnown(bool hasHousehold, bool playFlow, bool inWorld, bool travelling, bool simPending)
+        {
+            return hasHousehold || playFlow || (inWorld && !travelling && !simPending);
+        }
+
         // May a page-in of a born lot that has a Household go on (CbClearEnsure)? Only an NPC home (VacantRow, unloaddesim) is born
         // with a Household; it must page in (play flow pages every home before the picker sets the active household, so the picked
         // family never lands on an empty lot: clouded-integ-1205b sv-smoke, Villa Alto household-born). The active household's lot,
@@ -546,7 +571,7 @@ namespace Ts3Fixes
             if (f == null) return kUnknownFact;
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
-            if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused until the native re-cloud keep set exists (gap K3, docs/414 sec. 3.5)
+            if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused unless a K3 keep op keeps the stone (RecloudStoneFact, docs/370 sec. 215.3)
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
                 kObjectsInUse, kOpenInteractions, kPendingRoutes };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.Occupied, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
@@ -925,19 +950,64 @@ namespace Ts3Fixes
             foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone") return false;
             return true;
         }
-        // docs/370 §217.5 (a) / §217.6: the kinds a live keep re-cloud may keep (1 vehicle, 2 urnstone, 4 gangway); any other kind on the
-        // row (role giver, role set, stone) keeps the lot loaded as before
+        // docs/370 §217.5 (a) / §217.6: the kinds a live keep re-cloud may keep (1 vehicle, 2 urnstone, 4 gangway; §215.3 weather stone);
+        // any other kind on the row (role giver, role set) keeps the lot loaded as before
         public static bool RecloudKeepKinds(string kinds)
         {
             if (string.IsNullOrEmpty(kinds)) return false;
-            foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone" && k != "gangway") return false;
+            foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone" && k != "gangway" && k != "weather stone") return false;
             return true;
+        }
+        // docs/370 §215.3: the StoneLot fact of a live re-cloud. Lifted only by a keep op (RkPlan passed RecloudKeepGate, native K3 on)
+        // whose kept set holds the live stone (stoneKept) and whose kinds name it; any other re-cloud of the stone lot is refused (kWeatherStoneLot)
+        public static int RecloudStoneFact(int stoneLot, bool stoneKept, string kinds)
+        {
+            return stoneKept ? StoneKeptLift(stoneLot, kinds) : stoneLot;
+        }
+        // EA's stone spawn (CbStoneSpawn): a drawn lot that is born (out) is used only when its page-in brought it in
+        public static bool StoneSpawnLotOk(bool born, bool pagedIn) { return !born || pagedIn; }
+        // no spawn at this live-mode entry: a stone lot is pinned, no stone is bound and the pin lot is still out (its page-in failed)
+        public static bool StoneSpawnHold(ulong pinLot, bool stoneBound, bool pinLotOut) { return pinLot != 0 && !stoneBound && pinLotOut; }
+        // docs/370 §215.8: the StoneLot fact of a born page row in the live must-load scan (CbScan): a keep row whose live stone is calm
+        // (idle, no household / selected / unknown-scope claim) stays out; a plain row or a busy / unread stone pages in as before
+        public static int StoneRowFact(int stoneLot, bool keepsRow, bool calm)
+        {
+            return keepsRow && calm ? kNo : stoneLot;
+        }
+        // docs/370 §215.3: the once-per-load stone step feeds the stone lot to the keep re-cloud only when it is loaded (no page row)
+        // and its keep plan keeps the stone with re-cloud kinds only (a busy / exempt stone gives no "weather stone" kind: lot whole)
+        public static bool StoneRecloudWant(bool on, bool lotLoaded, string kinds)
+        {
+            return on && lotLoaded && StoneKeptLift(kYes, kinds) == kNo && RecloudKeepKinds(kinds);
+        }
+        // docs/370 §215.6: the stone step retries a refusal whose live fact clears by itself (a Sim near or on the lot, the camera,
+        // an op or check in flight: "(retry)") after kStRcFirstUs, then every kStRcNextUs of unpaused game time, at most kStRcTries
+        // tries per load. Everything else stays final (rabbit hole / busy stone give no feed at all; household home, property,
+        // held, unknown scope, native refusals). Every retry runs the full gates again, so a retry never weakens the exemption.
+        public const int kStRcTries = 8;
+        public const long kStRcFirstUs = 30000000, kStRcNextUs = 60000000;
+        static readonly int[] sStRcTransient = { kActive, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kSelectedNear, kObjectsInUse, kOpenInteractions, kPendingRoutes };
+        public static long StoneRecloudRetryUs(string answer, int tries)
+        {
+            if (answer == null || tries >= kStRcTries || answer.IndexOf("recloud refused") < 0) return -1;
+            bool t = answer.Contains("(retry)") || answer.Contains(" in flight");
+            foreach (int r in sStRcTransient) if (answer.Contains(": " + Name(r))) t = true;
+            return !t ? -1 : tries <= 1 ? kStRcFirstUs : kStRcNextUs;
         }
         // may this lot re-cloud with its keep set now: switch + native gate, household known, not the household's lot (home,
         // property, held), no household / selected / unknown-scope Sim on it or living there, only kinds 1, 2, 4. Unknown counts as household.
         public static bool RecloudKeepGate(bool switchOn, bool nativeOk, bool hhKnown, bool hhLot, bool exemptSimOn, string kinds)
         {
             return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);
+        }
+        // docs/370 §215.7: the household reference walk reached the lot only through objects the keep op keeps live (EA's household
+        // map tag on the WeatherStone, docs/924 §1.3): the referenced objects never leave, so the reference does not hold the lot.
+        // via = ids that put the lot on the walk (0 = not an object, e.g. a wish lot); kept = the op's keep set (null = not a keep op).
+        public static bool HouseRefKeptOnly(List<ulong> via, Dictionary<ulong, bool> kept)
+        {
+            if (via == null || via.Count == 0 || kept == null) return false;
+            foreach (ulong id in via) if (id == 0 || !kept.ContainsKey(id)) return false;
+            return true;
         }
         // the drop list of a keep re-cloud: every vector id not kept (the kept objects stay live, never destroyed)
         public static List<ulong> RecloudKeepDrop(List<ulong> vector, Dictionary<ulong, bool> kept)
@@ -2138,6 +2208,31 @@ namespace Ts3Fixes
             }
             return n;
         }
+        // docs/370 §232: what the spawn-set ids take out of the state, by where each one is. World.GetLotWorth and the native count
+        // read only the lot's own list, so only a spawn in it (listValue: id -> value) leaves count and worth. One the lot query
+        // lists from the global manager (outIds: a wild bird, bp Butterfly Esplanade 98/99 worth -527) was never in either: it
+        // leaves Outside and the stray ids. Any other (held in an inventory outside the list) leaves the id lists only.
+        // Call before SpawnOut (it reads ids). A spawn left in Outside would stand in for a lost list object in PageInCountSame.
+        // mutant: ["outside spawn leaves count and worth", "if (outIds != null && outIds.Remove(id))", "if (false)"]
+        // mutant: ["outside spawn leaves the count (the old rule)", "{ outside++; if (strayIds", "{ count++; outside++; if (strayIds"]
+        // mutant: ["outside spawn stays in Outside", "{ outside++; if (strayIds", "{ if (strayIds"]
+        // mutant: ["outside spawn stays a stray", "if (strayIds != null) strayIds.Remove(id);", ""]
+        // mutant: ["list spawn keeps its count", "{ count++; worth += v; }", "{ worth += v; }"]
+        // mutant: ["list spawn keeps its worth", "{ count++; worth += v; }", "{ count++; }"]
+        // mutant: ["spawn outside every list leaves the count", "else if (listValue != null && listValue.TryGetValue(id, out v))", "else"]
+        // mutant: ["every listed id leaves", "if (!spawned.ContainsKey(id)) continue;", ""]
+        public static void SpawnOutParts(List<ulong> ids, Dictionary<ulong, bool> spawned, Dictionary<ulong, int> listValue, List<ulong> outIds, List<ulong> strayIds, out int count, out int worth, out int outside)
+        {
+            count = 0; worth = 0; outside = 0;
+            if (spawned == null || ids == null) return;
+            foreach (ulong id in ids)
+            {
+                int v = 0;
+                if (!spawned.ContainsKey(id)) continue;
+                if (outIds != null && outIds.Remove(id)) { outside++; if (strayIds != null) strayIds.Remove(id); }
+                else if (listValue != null && listValue.TryGetValue(id, out v)) { count++; worth += v; }
+            }
+        }
         public static string LeftOutLine(ulong lot, string via, int fx, int spawn) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=" + via + " fx=" + fx + " spawn=" + spawn; }
         public static string TreeLeftOutLine(ulong lot, ulong id, ulong twin) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=treededupe id=0x" + id.ToString("X16") + " twin=0x" + twin.ToString("X16"); }
 
@@ -2419,6 +2514,21 @@ namespace Ts3Fixes
         {
             return passes >= kCheckMaxPasses || (passes >= 2 && visible >= native);
         }
+
+        // docs/370 sec. 233: may EA's Lot.EnsureLotObjects run on a paged-in lot? It counts with the lot query, which lists only objects
+        // whose script has started: one it cannot see is not missing, and it would make a second mailbox / trash can beside it.
+        // Ready = every object of the lot's own list that has or gets a script is listed, and the list holds no more script-less
+        // objects (effects and recorded transients left out by the caller) than the mark did (markNoScript < 0: no mark in this
+        // session, none allowed). Pending = start-ups still queued. Unbound = objects whose script never came (a save-load bind
+        // that found no reader, sec. 189). Neither is "missing": the lot stays loaded and is asked again.
+        public const int kEnsureReady = 0, kEnsurePending = 1, kEnsureUnbound = 2;
+        public static int EnsureState(int visible, int scripted, int noScript, int markNoScript)
+        {
+            if (visible < scripted) return kEnsurePending;
+            return noScript > (markNoScript < 0 ? 0 : markNoScript) ? kEnsureUnbound : kEnsureReady;
+        }
+        public static string EnsureName(int st) { return st == kEnsureReady ? "ready" : st == kEnsurePending ? "pending" : "unbound"; }
+        public const int kEnsureLateEvery = 60;   // steps between two looks at the held lots (a save looks at once)
 
         // docs/370 §30: after the world-start replay destroyed the lot's world-builder data objects, the check waits until none is
         // left on the lot (a destroy leaves the lot list a few passes later; rerun3 read `diff extra WorldBuilderDataObject` at

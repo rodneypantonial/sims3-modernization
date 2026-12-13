@@ -50,8 +50,8 @@ const NEEDLES: [string, string][] = [
   [live, 'foreach (ulong o in k.Kept.Keys) CloudedIc.RcKeep(5, lo, hi, Lo(o), Hi(o));'],
   [live, 'if (p != null && !HbSailCore.MayUnpair(p.ObjectId.Value, me.ObjectId.Value)) me.UnsetHouseboat();'],
   [hook, 'Patch(typeof(Gangway), "Dispose", typeof(HsGangwayHook), "DisposeHook", "DisposeOrig");'],
-  [inst, 'public static bool kCloudedHbSailLive = false;'],  // new behaviour switch defaults OFF
-  [bfx, '<kCloudedHbSailLive value="False" />'],
+  [inst, 'public static bool kCloudedHbSailLive = true;'],  // clouding switch: ON since 2026-12-13
+  [bfx, '<kCloudedHbSailLive value="True" />'],
   [nat, 'if (listed && (!keeps || !g_clOmitOn)) {'],
   [nat, 'return ClOutAbortImpl(), -27;'],
   [nat, 'g_clOmitted = 0, g_clOmitLot = listed ? id : 0;'],

@@ -166,18 +166,6 @@ export const progressSignal = (p: Progress, io: { ag: (c: string, a?: object) =>
   }
   return async () => { const x = await io.ag(p.cmd, p.args ?? {}); return { ok: !!x?.ok, value: p.path ? p.path.split('.').reduce((o: any, k) => o?.[k], x?.result) : x?.result }; };
 };
-// The menu step of the repros waits for the game's "Mod Scripts Found" dialog (until auto_dialog, all [{path: title}]) and clicks it. Some
-// installs never show it (tester report 2026-12-13): where that wait would fail, it passes when the game answers "no dialog" from outside a
-// world. Asked only at that point, so a dialog that comes in time is clicked as before; a silent game, an open dialog without a title and a
-// game inside a world still fail. A menu that is really stuck fails at the load step that follows.
-// mutant: ["menu rule on any until", "u.cmd === 'auto_dialog' && u.all.length === 1 && JSON.stringify(u.all[0]) === '{\"path\":\"title\"}'", "true"]
-// mutant: ["silent game or open dialog passes", "last?.ok && last.result?.open === false", "true"]
-// mutant: ["no dialog inside a world passes", "?.result?.in_world === false", "?.ok"]
-export async function noMenuDialog(u: Until1, last: any, ag: (c: string) => Promise<any>): Promise<boolean> {
-  if (!(u.cmd === 'auto_dialog' && u.all.length === 1 && JSON.stringify(u.all[0]) === '{"path":"title"}')) return false;
-  if (!(last?.ok && last.result?.open === false)) return false;
-  return (await ag('game_state').catch(() => null))?.result?.in_world === false;
-}
 export const HOLLOW = /^hollow repro: /;
 // "soft": true on a repro step (docs/370 §37): its failure is recorded and the repro goes on, so one run reaches save, reload and the
 // round trip and reports every difference. softGate returns true (recorded) for a soft step, false for a hard one (the caller stops).
@@ -204,12 +192,9 @@ export async function untilMet(u: Until1, io: Pick<StepIO, 'ag' | 'sleep' | 'now
     // mutant: ["untilMet ignores sameMaxS", "if (same) throw", "if (false) throw"]
     if (!(last as any)?.ok) seen.since = undefined;
     const same = u.sameMaxS && (last as any)?.ok ? sameStuck(seen, get((last as any).result, u.all[0]?.path ?? ''), io.now(), u.sameMaxS) : '';
-    // mutant: ["untilMet fails without the menu dialog", "if ((same || late) && await noMenuDialog(", "if (false && await noMenuDialog("]
-    const late = io.now() - t0 > (u.maxS ?? 300) * 1000;
-    if ((same || late) && await noMenuDialog(u, last, io.ag)) return last;
     if (same) throw new Error(`${u.cmd} until ${JSON.stringify(u.all)}: ${same}`);
     if (u.failOn && get((last as any)?.result, u.failOn)) throw new Error(`${u.cmd} ${u.failOn}: ${JSON.stringify((last as any).result).slice(0, 400)}`);
-    if (late) throw new Error(`${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${u.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify((u.show && last?.result ? Object.fromEntries(Object.entries(last.result).filter(([k]) => k.startsWith(u.show))) : null) ?? last?.result ?? last?.error).slice(0, u.show ? 1200 : 200)}`); // show: key prefix, as repro.ts
+    if (io.now() - t0 > (u.maxS ?? 300) * 1000) throw new Error(`${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${u.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify((u.show && last?.result ? Object.fromEntries(Object.entries(last.result).filter(([k]) => k.startsWith(u.show))) : null) ?? last?.result ?? last?.error).slice(0, u.show ? 1200 : 200)}`); // show: key prefix, as repro.ts
     await io.sleep((u.everyS ?? 5) * 1000);
   }
 }
@@ -272,10 +257,10 @@ export async function runStep(s: LoopStep, io: StepIO, read: string[] = []): Pro
   const simMin = async () => Number((await io.ag('time'))?.result?.minutes_total);
   const before = names.length ? await patches() : {}, min0 = conds.some(c => 'simMinutes' in c) ? await simMin() : NaN;
   const r = await io.step(s);
-  const t0 = io.now();
+  const spentMs = Number(r?.saveCheckMs ?? 0), t0 = io.now() - spentMs; // the disk check of a save (save-written.ts) is part of the step's wait
   if (s.between) await io.ag('set_speed', { speed: 'ultra' });
   let why: StepDone['why'] = 'fixed';
-  if (!conds.length) { if (s.waitS) await io.sleep(s.waitS * 1000); }
+  if (!conds.length) { if (s.waitS) await io.sleep(Math.max(0, s.waitS * 1000 - spentMs)); }
   else {
     const quiet = conds.filter((c): c is { quiet: number; iterMs?: number } => 'quiet' in c);
     const iterMs = Math.min(...quiet.map(c => c.iterMs ?? QUIET_ITER_MS)), quietMs = Math.max(0, ...quiet.map(c => c.quiet));
@@ -734,17 +719,6 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
       const lines: string[] = []; clk = 0; let polls = 0; await runStep({ cmd: 'time', until: d }, { ...uio(20), step: async () => {}, halted: () => ++polls > 3, log: (l: string) => lines.push(l) } as any);
       assert.ok(lines.some(l => /until NOT met: the window ended/.test(l)) && !lines.some(l => /until met/.test(l)), lines.join('|'));
       await assert.rejects(untilMet({ ...u, progress: { cmd: 'time', maxS: 9 } }, uio(5)), /repro\.ts only/);
-      // the menu dialog: absent = passes at maxS, late = clicked, silent game / untitled dialog / in a world / another condition = fails
-      const MD: Until1 = { cmd: 'auto_dialog', args: { accept: true }, all: [{ path: 'title' }], everyS: 2, maxS: 330 };
-      const menu = (dlg: (t: number) => any, inWorld = false) => { clk = 0; return { ...uio(0), ag: async (c: string) => c === 'game_state' ? { ok: true, result: { in_world: inWorld } } : dlg(clk) } as any; };
-      const none = () => ({ ok: true, result: { open: false } }), mods = { ok: true, result: { open: true, title: 'Mod Scripts Found' } };
-      assert.equal((await untilMet(MD, menu(none))).result.open, false); assert.ok(clk >= 330_000, 'no dialog: passes, not before maxS');
-      await untilMet({ ...MD, sameMaxS: 240 }, menu(none)); assert.ok(clk > 240_000 && clk < 250_000, 'no dialog: passes where sameMaxS ended the wait');
-      assert.equal((await untilMet(MD, menu(t => t < 300_000 ? none() : mods))).result.title, 'Mod Scripts Found', 'a late dialog is taken'); assert.equal(clk, 300_000);
-      await assert.rejects(untilMet(MD, menu(() => ({ ok: false, error: 'no reply' }))), /not met in 330 s/);
-      await assert.rejects(untilMet(MD, menu(() => ({ ok: true, result: { open: true, title: null } }))), /not met in 330 s/);
-      await assert.rejects(untilMet(MD, menu(none, true)), /not met in 330 s/);
-      await assert.rejects(untilMet({ ...MD, all: [{ path: 'title', matches: 'Travel' }] }, menu(none)), /not met in 330 s/);
     }
     // progressStuck: a re-cloud job answers "recloud: running ..." while it works; its log lines are the signal
     {
@@ -775,6 +749,12 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   }
   g = game({}); d = await runStep({ cmd: 'strand_many', waitS: 3, between: 'normal' }, g.io);
   assert.deepEqual([d.why, d.secs, g.calls], ['fixed', 3, ['set_speed ultra', 'set_speed normal']]);
+  // saveCheckMs (save-written.ts): the save check's time is part of waitS, never added to it
+  for (const [spent, left] of [[7000, 23000], [40000, 0]]) {
+    const slept: number[] = []; let clk = 0;
+    const x = await runStep({ cmd: 'save_game', waitS: 30 }, { ag: async () => ({}), step: async () => { clk += spent; return { ok: true, saveCheckMs: spent }; }, sleep: async (ms: number) => { slept.push(ms); clk += ms; }, now: () => clk, halted: () => false } as any);
+    assert.deepEqual(slept, [left]); assert.equal(x.secs, Math.max(30, spent / 1000));
+  }
   // runSteps: after the window end, stop at a step with an until (or right after one the end cut); fixed-wait steps run on
   {
     const ran: string[] = [], logs: string[] = [];

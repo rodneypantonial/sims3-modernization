@@ -21,6 +21,28 @@ namespace Ts3Fixes
             return FM.XNone;
         }
 
+        // The stand-down lines (docs/handoff/far-standdown-1213.md). Texts a queue's logForbid / logRequire and liveness-ratio.ts read.
+        public static readonly string[] kFactName = { "gone", "noScopeData", "activeHousehold", "selected", "playerSim", "notHuman", "noHome",
+            "service", "noAutonomy", "situation", "pregnant", "ageUp", "dying", "timedBuff", "tie" };
+        public static string DownHead(string reason, long tick, long[] n, int sims, long cut)
+        {
+            return "farsim: stood down reason=" + reason + " tick=" + tick + " householdInFar=" + n[FM.CHouseholdInFar] + " hhCaught=" + n[FM.CHhCaughtInFar]
+                + " drift=" + n[FM.CDriftHousehold] + " ownerConflict=" + n[FM.COwnerConflict] + " sims=" + sims + " more=" + cut;
+        }
+        static readonly string[] kHitName = { "householdInFar", "hhCaught", "drift", "ownerConflict" };
+        public static string DownSim(FM.Hit h)
+        {
+            int c = h.Counter == FM.CHouseholdInFar ? 0 : h.Counter == FM.CHhCaughtInFar ? 1 : h.Counter == FM.CDriftHousehold ? 2 : 3;
+            return "farsim: stood down sim: counted=" + kHitName[c] + " id=" + h.Id + " state=" + (h.State >= 0 && h.State < FM.kStates ? FM.kStateName[h.State] : "noRecord")
+                + " scope=" + (h.Excl >= 0 && h.Excl < FM.kExcl ? FM.kExclName[h.Excl] : "excl" + h.Excl) + " via=" + h.Via + " tick=" + h.Tick + " " + (h.Note ?? "name=?");
+        }
+        // once a sim hour while the far machine runs: a queue requires a far Sim (taken or held) from it
+        public static bool HourDue(bool hour, long taken, bool said) { return hour || (taken > 0 && !said); }
+        public static string HourLine(long far, int held, long goFar, int demotes, int takes, bool stood)
+        {
+            return "farsim: hour far=" + far + " held=" + held + " goFar=" + goFar + " demotes=" + demotes + " takes=" + takes + " stood=" + (stood ? 1 : 0);
+        }
+
         // drift compare (EP7 at the apply point): a pair with a player side, or a side the pass no longer holds, is skipped
         public static bool DriftSkip(bool selfPlayer, bool otherKnown, bool otherPlayer) { return selfPlayer || !otherKnown || otherPlayer; }
         public static int DriftDay0(int day0, int day1, int maxDays) { return day1 - day0 >= maxDays ? day1 - maxDays + 1 : day0; }
@@ -65,3 +87,25 @@ namespace Ts3Fixes
         }
     }
 }
+// mutants for gate-check --run-mutants (check: node tools/selftest/farsimshells/run.ts)
+// mutant: ["shadow: household asked as no scope data","FM.XUnknownScope, FM.XUnknownScope, FM.XHousehold","FM.XUnknownScope, FM.XUnknownScope, FM.XNone"]
+// mutant: ["shadow: last fact not asked","f < kFacts; f++","f < kFacts - 1; f++"]
+// mutant: ["shadow: stand-down names the wrong counter","h.Counter == FM.CDriftHousehold ? 2 : 3","h.Counter == FM.CDriftHousehold ? 3 : 2"]
+// mutant: ["shadow: no record state unguarded","h.State >= 0 && h.State < FM.kStates","h.State < FM.kStates"]
+// mutant: ["shadow: first far take not said","hour || (taken > 0 && !said)","hour"]
+// mutant: ["shadow: drift judged for a player Sim","return selfPlayer || !otherKnown || otherPlayer;","return !otherKnown || otherPlayer;"]
+// mutant: ["shadow: drift judged with an unknown side","return selfPlayer || !otherKnown || otherPlayer;","return selfPlayer || otherPlayer;"]
+// mutant: ["shadow: drift window not cut","day1 - maxDays + 1 : day0","day0 : day0"]
+// mutant: ["shadow: live Sim is far","return state >= FM.FarHome && state","return state"]
+// mutant: ["shadow: household Sim not promoted","&& FM.ScopeExcl(excl); }","&& false; }"]
+// mutant: ["shadow: parked on a household lot","inRabbitHole || (lotReal && !hhLot)","inRabbitHole || lotReal"]
+// mutant: ["shadow: safe point with a near trigger","&& !trigger && hasLot","&& hasLot"]
+// mutant: ["shadow: safe point in our own drive","return !ownLive && before","return before"]
+// mutant: ["shadow: safe point while carried","&& !carried && !routing","&& !routing"]
+// mutant: ["shadow: safe point while routing","&& !carried && !routing","&& !carried"]
+// mutant: ["shadow: camera lot triggers","lotReal && !camLot && hhLot","lotReal && hhLot"]
+// mutant: ["shadow: household home does not trigger","&& hhLot) || hhHome;","&& hhLot);"]
+// mutant: ["shadow: household arrival counted","if (scope) return marked ? -1 : 0;",""]
+// mutant: ["shadow: arrival counted twice","if (onHome) return marked ? 0 : 1;","if (onHome) return 1;"]
+// mutant: ["shadow: bad wake time kept","m < 0 || m > 1439 ? 360 : m","m"]
+// mutant: ["shadow: distance overflows","cm > 2000000000.0 ? 2000000000 : (int)cm","(int)cm"]

@@ -97,6 +97,33 @@ static class ShellsTest
         Eq(360, FarSimShadowCore.WakeMin(true, -1f), "wake: negative out of range");
         Eq(300, FarSimShadowCore.DistCm(9.0), "dist: 3 m");
         Eq(2000000000, FarSimShadowCore.DistCm(double.MaxValue), "dist: clamp");
+        // ---- the stand-down lines (docs/handoff/far-standdown-1213.md): exact texts, read by queue rules and liveness-ratio.ts ----
+        {
+            long[] n = new long[FM.kCounters];
+            n[FM.CHouseholdInFar] = 1; n[FM.CHhCaughtInFar] = 2; n[FM.CDriftHousehold] = 3; n[FM.COwnerConflict] = 4;
+            Eq("farsim: stood down reason=clamp tick=108388 householdInFar=1 hhCaught=2 drift=3 ownerConflict=4 sims=2 more=5", FarSimShadowCore.DownHead("clamp", 108388, n, 2, 5), "stand-down head");
+            int[] cs = { FM.CHouseholdInFar, FM.CHhCaughtInFar, FM.CDriftHousehold, FM.COwnerConflict };
+            string[] names = { "householdInFar", "hhCaught", "drift", "ownerConflict" };
+            for (int i = 0; i < 4; i++)
+            {
+                FM.Hit h = new FM.Hit(); h.Counter = cs[i]; h.Id = 77; h.State = FM.FarHome; h.Excl = FM.XUnknownScope; h.Via = "forced eaPush"; h.Tick = 9; h.Note = "name=A B fact=noAutonomy";
+                Eq("farsim: stood down sim: counted=" + names[i] + " id=77 state=FarHome scope=unknownScope via=forced eaPush tick=9 name=A B fact=noAutonomy", FarSimShadowCore.DownSim(h), "stand-down sim line " + names[i]);
+            }
+            FM.Hit g = new FM.Hit(); g.Counter = FM.COwnerConflict; g.Id = 5; g.State = -1; g.Excl = FM.XNone; g.Via = "secondClaim"; g.Tick = 1;
+            Eq("farsim: stood down sim: counted=ownerConflict id=5 state=noRecord scope=none via=secondClaim tick=1 name=?", FarSimShadowCore.DownSim(g), "stand-down sim line: no record, no note");
+            g.Excl = FM.XHousehold; g.State = FM.PendingLive;
+            Eq(true, FarSimShadowCore.DownSim(g).Contains(" state=PendingLive scope=household "), "stand-down sim line: household");
+            Eq(FarSimShadowCore.kFacts, FarSimShadowCore.kFactName.Length, "one name per fact");
+            Eq("noAutonomy", FarSimShadowCore.kFactName[FarSimShadowCore.FNoAutonomy], "fact name: no autonomy");
+            Eq("activeHousehold", FarSimShadowCore.kFactName[FarSimShadowCore.FInActive], "fact name: household");
+            Eq("selected", FarSimShadowCore.kFactName[FarSimShadowCore.FSelected], "fact name: selected");
+            Eq("farsim: hour far=3 held=2 goFar=7 demotes=4 takes=1 stood=0", FarSimShadowCore.HourLine(3, 2, 7, 4, 1, false), "hour line");
+            Eq(true, FarSimShadowCore.HourDue(true, 0, true), "hour line: every sim hour");
+            Eq(true, FarSimShadowCore.HourDue(false, 1, false), "hour line: at the first far Sim");
+            Eq(false, FarSimShadowCore.HourDue(false, 1, true), "hour line: the first far Sim once");
+            Eq(false, FarSimShadowCore.HourDue(false, 0, false), "hour line: not without a far Sim");
+            Eq("farsim: hour far=0 held=0 goFar=7 demotes=4 takes=1 stood=1", FarSimShadowCore.HourLine(0, 0, 7, 4, 1, true), "hour line, stood down");
+        }
 #endif
 #if CORRECT
         Eq(true, FarSimCorrectCore.Candidate(true, true, true, false, false, false), "candidate: far NPC");

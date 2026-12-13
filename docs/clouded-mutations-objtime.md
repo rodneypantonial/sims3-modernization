@@ -21,7 +21,7 @@ Open: 0.
 | `CbCleanupReplay` (§43.6 G6) | the 3:00 `Lot.MagicallyCleanUp` | born clock |
 
 Gaps in `CxRun` / `CxRecloud` [verified in code]: it never reads `AlarmManager.Global`; it never fires yielding or Sim-owned
-alarms; on a re-clouded lot it only sees alarms the startup re-armed (see F1).
+alarms (yielding ones are carried since 2026-12-13, §4.4, but still never fired by the catch-up); on a re-clouded lot it only sees alarms the startup re-armed (see F1).
 
 ## 2. Static census (tools/clouded-mutation-census.ts, decompile Steam 1.67, method names only)
 
@@ -77,7 +77,7 @@ are carried like the rest, since a save keeps them (I-OBJT-2 closed by carrying 
 | F3 | Global-manager alarms of lot objects | `AlarmManager.Global.AddAlarm(..., this)` (37 sites with an object or no owner: fades, `ChangingPainting`, fireworks, `TimePortal`, `MagicGnome`, `GypsyCaravan`) | the Global manager | not cleared by Dispose; dropped at its fire time (`CallBack.Target` with a null proxy, AlarmManager.Simulate); never caught up | stuck fades / VFX, missed spawns and opportunities | verified (Dispose and Simulate) [impact inferred] | **built, not run**: `kCloudedAlarmCarryAll` (§4.2) |
 | F4 | object state machines with persisted alarms started by a Sim (washer cycle, oven, `Annex` graduation, `FishTank` food VFX) | interaction | lot manager | re-cloud: lost (F1) | object stuck mid-cycle after a re-cloud | verified sites [state stuck inferred] | carried by F1 when the target is the owner or an object; DeleteOnReset ones, component and helper targets by `kCloudedAlarmCarryAll` (§4.2) |
 | F5 | fish tanks, coops, pet feeders, shop registers, fishing spots | startup or OnCreation alarms | lot manager | born: once (AlarmPark) at best; re-cloud: OnCreation ones lost (F1) | a full or dirty tank, no eggs, unchanged stock | verified alarms (docs/370 §54.1) | F1, then add the deterministic ones to `kCxAllow` after reading the callbacks |
-| F6 | yielding alarms (`YieldRequired`) | interaction tasks | lot manager | never replayed or carried | none without a Sim on the lot [inferred] | verified (code skips) | none |
+| F6 | yielding alarms (`YieldRequired`) | interaction tasks | lot manager | carried since 2026-12-13 (§4.4), never replayed by `CxRun` | a ChildPlaceholder (baby or toddler of a family that is out) lost its 5-minute check, so the child never got a body back [verified in code]; EA saves yielding alarms | verified (code) | §4.4 |
 | F7 | spawners (fish, gems, metals, insects, seeds, shells) | `ObjectSpawner.OnStartup` | lot manager (re-armed by startup) | born and re-cloud: replayed under `kCloudedSpawnerCatchUp`; gate clears insects and gems | random-equal | verified (§54, §106) | covered |
 | F8 | mail, bills, newspaper, NPC deliveries | global alarms and service situations | household | household lots never cloud | none | verified (§54.1) | none |
 | F9 | Supernatural graves and urnstones (`Urnstone` 3 lost sites, `TombTrap` 4), time portal (`TimePortal` 3) | OnCreation or interaction alarms | lot manager | re-cloud: lost (F1); born: `CloudedTomb` / `CloudedUrn` / `CloudedTimePortal` replays | ghosts or traps idle after a re-cloud | sites verified [effect inferred] | F1, then check overlap with those replays (double fire is guarded by the startup check only) |
@@ -91,7 +91,7 @@ meaning is lane A's), `MeteorShower` (5 lost sites; the draw is S6).
 - Files: `mods/ts3fixes/src/CloudedAlarmCarry.cs`, `CloudedAlarmCarryCore.cs`. Hooks in `CloudedRecloud.cs`: `AcCapture` in RcOut just
   before the drop, `AcApply` in RcFinish just before `CxRecloud`, `AcWorldReset` at world load and quit. Tunable in `Instantiator.cs`
   and the TUNING_XML of `build-fixes.ts`.
-- Rule: carry exactly what a save + load keeps (AlwaysPersisted, not yielding, not cleared, non-Sim owner in the page vector). At
+- Rule: carry exactly what a save + load keeps (AlwaysPersisted, not cleared, non-Sim owner in the page vector; yielding ones too since 2026-12-13, §4.4: a save + load keeps them, `AlarmManager.Write` tests only Persisted). At
   page-in it re-inserts the timer under its own handle (`InternalAddAlarm`, so the object's saved handle field stays valid), with
   owner and target remapped by object id. A startup that armed the same callback on the same owner wins, so nothing fires twice.
   Replayed alarms get `ticks + (now - OutT)`, so `CxRun` replays them from the page-out moment. The rest keep their own time:
@@ -122,7 +122,7 @@ same owner remapped by id), never fires twice, and nothing goes into the save (m
 
 - Capture (`AcScan`, at RcOut before the drop): the lot manager, then `AlarmManager.Global`. A timer is the page set's when its
   owner is a paged non-Sim object, or it has no owner and its callback's anchor (target object, a component's owner, a helper's
-  first object field) is a paged non-Sim object. Types AlwaysPersisted and DeleteOnReset, not cleared, not yielding.
+  first object field) is a paged non-Sim object. Types AlwaysPersisted and DeleteOnReset, not cleared; a yielding one is carried but never replayed (§4.4).
 - Double fire: Dispose clears only the owner's lot manager, so a captured Global or owner-less timer is removed at capture
   (EA's `RemoveAlarm(handle)`, called compiled: `InternalRemoveAlarm` is swapped by AlarmKillLog) and cannot fire beside the restored one. A Global / owner-less timer whose target is not
   restorable (a Sim, an interaction) is left to EA untouched (`left=` on the out line), so the switch never takes a fire EA would
@@ -147,6 +147,45 @@ same owner remapped by id), never fires twice, and nothing goes into the save (m
   the reflected `mObjComponents` name are read on Steam 1.67, the EA 1.69 names [inferred, I-OBJT-5]; a
   closure's startup duplicate is not detected owner-less (a new closure never equals the old), a double arm would need a startup
   that arms an owner-less closure on a paged object [inferred rare].
+
+## 4.4 Yielding alarms carried, ChildPlaceholder repaired (2026-12-13, branch bugfix/child-placeholder-1213, built, not run)
+
+Fault [verified in code, not seen in a run]: EA puts a `ChildPlaceholder` in place of a baby or toddler whose family is out. The child is made
+again only by the placeholder's own 5-minute alarm (`CheckForCaregiver`), started by `StartAlarm` as a yielding alarm (timer data bit 0x40).
+The old carry left yielding alarms out (reason of 80947b4b2, 2026-12-09: "needs its Sim's task"; wrong, EA runs one in a task of its own and saves it).
+A re-clouded home paged in with the placeholder but without its alarm: the child had no body until the household became active, moved, or the social worker took it.
+- Carry: `Capture` / `CaptureAll` take yielding alarms; `Replays` keeps their own due time (never replayed by `CxRun`, EA fires one once when late); the 0x40 bit goes back with the timer.
+- Running callback: `AcRunning` refuses the page-out (retry) while a yielding callback of a paged object is pending or running; a long sleeper holds its lot in, the log line names it.
+- Repair of saves already damaged: `ChildPlaceholderAlarm.cs` at world start, re-cloud page-in and deferred page-in calls EA's `StartAlarm` for each NPC placeholder without a live timer. Household is included on purpose: it only restores what EA's own start does, no Sim is made, moved or deleted here. Needs clouding on (cloudedborn).
+- Log: `clouded-alarmcarry: alarms unequal` and `childplaceholder: resident child without body and without placeholder`, both in NEVER_LOG (queue.ts). `npc_records` gives `child_placeholder`; `npc-ledger.ts` notes it instead of FAIL; no body and no placeholder stays a FAIL.
+- Switches: `kCloudedAlarmCarry` and `kCloudedAlarmCarryAll` (clouding switches, ON when folded); no new switch.
+- Other persisted yielding alarms (washing machine, Bonehilda's coffin, scarecrow, sprinkler, spirit, imaginary doll, magic mirror, jukebox, tattoo chair, shark, gypsy caravan, mausoleum; store: baby dragon, crystal ball, ice cream maker, sauna) come back with the carry; their startups (double arm) and player effect are not read. Repair of already damaged saves only for ChildPlaceholder. See PLAN row.
+
+Static review (2026-12-13): scope `AcScopeOk` unchanged (active household and unknown scope capture nothing); the placeholder repair calls EA's own start only; the carry cannot fire twice (`AcArmed` same-callback check, `CxRun` skips yielding); refusal in `AcRunning` only delays a page-out (retry), never drops data.
+
+Pre-mortem: (1) a startup that arms a yielding alarm itself: double arm; `AcArmed` covers the same callback on the same owner, others unread. (2) A callback that sleeps for long holds its lot in. (3) `StartAlarm` called on a placeholder whose lot manager is out: guarded by the live-timer check. (4) 1212d may carry the same filter [inferred, not checked]. (5) Mutants: CloudedAlarmCarryCore.cs 37 of 42 killed (5 survivors are constant off-by-one and period arithmetic), CloudedAlarmCarry.cs (shell, needs game DLLs) 1 of 12 killed: only text asserts cover it, the game run is its test; ChildPlaceholderAlarm.cs has no selftest that compiles it, no mutant run.
+
+## 4.5 Four findings fixed (2026-12-13, branch bugfix/alarmcarry-findings-1213, not run in game)
+
+All in `CloudedAlarmCarry.cs`; no new switch, counter or save data. Ledger: docs/51 "Alarm carry findings (2026-12-13)".
+
+- Global timer on a live outside object (wide mode): EA fires a timer by its callback target alone, a dead owner does not stop it.
+  The carry took such a timer off Global, so it fired late, when the lot came back, also on a household object or one kept on the
+  lot. Now a Global timer whose target is an object, or a component of an object, outside the page set stays in Global
+  (`left=`). A lot manager's timer still goes with its owner at the drop and is carried.
+- Base-class private fields: `Type.GetFields` leaves them out, so a helper's inherited private field was neither checked (a Sim
+  or an interaction passed) nor remapped (the copy named the dropped object). `AcFields` walks the base classes, for
+  `AcClosure` and `AcAnchor`.
+- No Global manager at the page-in: a static Global callback threw out of `AcApply` and the lot's remaining alarms were lost. It
+  is now counted target-skip and named on the "alarms unequal" line; the others come back.
+- Owner of a left timer: a timer left in Global (target a Sim, a live outside object, a helper that cannot be copied) kept the
+  dropped object as owner, so EA's owner index missed it for the new object (`OnDispose` of an object off a lot,
+  `MoveAlarms`). `AcReown` at the page-in sets the owner and moves the index entry; time, handle and callback are not touched
+  and nothing is removed. Line `clouded-alarmcarry: in lot=0x.. left-reowned=N` (only when N > 0). A timer that fired or was
+  removed meanwhile, or whose owner did not come back, stays as it is.
+- Two timers after a page-in: not found. A startup that arms a persisted alarm without a guard would double it at every vanilla
+  load too; one that guards by its saved handle sees the left timer as after a load.
+- Selftest `tools/selftest/alarmcarryshell`: 69 cases, 241 mutants; the three cases marked KNOWN are strict.
 
 ## 5. Next
 

@@ -73,6 +73,9 @@ namespace Ts3Fixes
             if (w.Faded) return !alive || waited > 2 * kCiGhostCeilingS;   // EA's fade alarm destroys it one sim-minute later
             bool player = alive && UdPlayer(w.G);
             bool onScreen = !alive || player || UcOnScreen(w.G);
+            // desimsitkeep (K2): a running situation names the ghost: refused like a household Sim, the lot stays. Asked only on
+            // the frame the ghost would go (cand-review-1213 F-B: every frame was a field walk of up to 64 situations)
+            if (alive && !player && CloudedIdentityCore.GhostStep(true, false, onScreen, waited, kCiGhostCeilingS) == CloudedIdentityCore.kGhostDesim && DhKeeps(w.G)) player = true;
             int r = CloudedIdentityCore.GhostStep(alive, player, onScreen, waited, kCiGhostCeilingS);
             string at = " urn=0x" + w.Urn.ToString("X16") + " sim=" + (alive ? w.G.FullName : "?") + " waited-ms=" + (long)(waited * 1000);
             if (r == CloudedIdentityCore.kGhostWait) return false;
@@ -155,7 +158,7 @@ namespace Ts3Fixes
             {
                 AlarmManager m = u.LotCurrent != null && u.LotCurrent.AlarmManager != null ? u.LotCurrent.AlarmManager : AlarmManager.Global;
                 System.Collections.IDictionary t = sCiTimers.GetValue(m) as System.Collections.IDictionary;
-                System.Collections.IList l = t == null ? null : t[h] as System.Collections.IList;
+                System.Collections.IList l = t == null || !t.Contains(h) ? null : t[h] as System.Collections.IList;
                 if (l == null || l.Count == 0) return -1;
                 FieldInfo cb = l[0].GetType().GetField("CallBack");
                 Delegate d = cb == null ? null : cb.GetValue(l[0]) as Delegate;
@@ -172,6 +175,9 @@ namespace Ts3Fixes
         static int sCiUrnOut, sCiUrnIn, sCiUrnDangling;
 
         static bool CiUrnsHeld(ulong lot) { return sCiUrns.ContainsKey(lot); }
+        static List<ulong> CiUrnLots() { return new List<ulong>(sCiUrns.Keys); }
+        // right before EA's write (SgGraves): urns only, a career finds its building again by itself (EA's Career.OnLoadFixup)
+        static void CiUrnsBack(ulong lot, bool isIn) { if (isIn) CiResPageIn(lot); CiUrnsReattach(lot); }   // collision pairs first, as CiLotIn
 
         // world quit: a held description belongs to the world that ends, the next world's urn must never get it
         static void CiUrnsWorldQuit()

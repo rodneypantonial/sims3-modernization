@@ -137,7 +137,7 @@ namespace Ts3Fixes
         // harness read-back (LivenessOp "eventcrowd")
         static string EcStatus()
         {
-            string s = "eventcrowd: state on=" + (EcOn() ? 1 : 0) + " events=" + sEcEv.Count + " ours=" + sEc.Count + " nospot=" + sEc.K[EventCrowdCore.ENoSpot]
+            string s = "eventcrowd: state on=" + (EcOn() ? 1 : 0) + " events=" + sEcEv.Count + " ours=" + sEc.Count + " nospot=" + sEc.K[EventCrowdCore.ENoSpot] + " proxy-home-skips=" + sEc.K[EventCrowdCore.EProxyHome]
                 + " errors=" + sEc.K[EventCrowdCore.Errors] + " player=" + sEc.K[EventCrowdCore.Player];
             foreach (EcEvent e in sEcEv.Values) s += " | " + EcLine(e) + " need=" + e.Need + " open=" + (e.Open ? 1 : 0);
             return s;
@@ -177,11 +177,23 @@ namespace Ts3Fixes
                 bool odd = !d.IsValidDescription || !d.IsHuman || !d.TeenOrAbove || d.IsDead || d.IsGhost || d.IsPregnant || d.IsGenie || d.IsImaginaryFriend
                     || d.AssignedRole != null || d.HasActiveRole || d.CreatedByService != null;
                 bool away = d.IsEnrolledInBoardingSchool() || ParentsLeavingTownSituation.IsSimOnFreeVacation(d.SimDescriptionId) || d.IsAwayForPassport || d.IsTravelingForPassport;
-                return EventCrowdCore.MayTake(false, odd, away, EcIdle(d));
+                if (!EventCrowdCore.MayTake(false, odd, away, EcIdle(d))) return false;
+                // far-review M3: its home is out as a vehicle proxy, so SimDescription.Instantiate would page the home in inside the bring
+                // (UdDescHook -> CbProxyHome); the test of FarSimSearch.cs FqFar.Place. A crowd never pages a lot in.
+                Lot home = d.LotHome;
+                if (EventCrowdCore.Evicted(d.Household != null, home != null, home == null && EcInBin(d.Household))) { EcEvicted(d); return false; }   // K4: the player evicted this household
+                if (!EventCrowdCore.HomePagesIn(home != null, home != null && CbOut(home), home != null && CbIsProxy(home.LotId, CloudedReaderProxyCore.kPxVehicle))) return true;
+                sEc.K[EventCrowdCore.EProxyHome]++;
+                return false;
             }
             catch (ResetException) { throw; }
             catch (Exception) { sEc.K[EventCrowdCore.Errors]++; return false; }
         }
+
+        // K4: the household is one of the game bin's (EA's own list; an eviction puts it there). Unreadable: throws into EcMay's catch.
+        static bool EcInBin(Household h) { foreach (HouseholdContents c in Bin.Singleton.Households) if (c != null && c.Household == h) return true; return false; }
+        static int sEcEvictedLines;
+        static void EcEvicted(SimDescription d) { if (sEcEvictedLines++ < 5) DiagLine("eventcrowd: not brought, its household is in the bin (evicted): " + d.FullName); }
 
         // The far row's state; without a far row EA's own shifts (LgIdleEa needs a placeholder, a removed Sim has none).
         static bool EcIdle(SimDescription d)
@@ -200,16 +212,17 @@ namespace Ts3Fixes
             return FarSimShadowCore.DistCm(dx * dx + dz * dz);
         }
 
-        static List<EventCrowdCore.Cand> EcCands(Vector3 at)
+        // only: one source (Liveness.cs LaCands asks for the removed ones, return-table F2); -1 = all, the festival's list
+        static List<EventCrowdCore.Cand> EcCands(Vector3 at, int only = -1)
         {
             List<EventCrowdCore.Cand> c = new List<EventCrowdCore.Cand>();
             foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)
             {
-                if (!sFt4.Has(e.Key) || sEc.Has(e.Key) || !EcMay(e.Value)) continue;
+                if (!sFt4.Has(e.Key) || sEc.Has(e.Key) || (only >= 0 && only != (sUhNoPh.ContainsKey(e.Key) ? EventCrowdCore.SRemoved : EventCrowdCore.SFar)) || !EcMay(e.Value)) continue;
                 Vector3 p;
                 c.Add(new EventCrowdCore.Cand(e.Key, sUhNoPh.ContainsKey(e.Key) ? EventCrowdCore.SRemoved : EventCrowdCore.SFar, sFt4Pos.TryGetValue(e.Key, out p) ? EcDistCm(p, at) : int.MaxValue));
             }
-            if (DrOn())
+            if (DrOn() && (only < 0 || only == EventCrowdCore.SRemoved))
                 foreach (KeyValuePair<ulong, DsRec> e in sDs)
                 {
                     SimDescription d = e.Value.D;
@@ -218,12 +231,13 @@ namespace Ts3Fixes
                 }
             foreach (Household hh in Household.sHouseholdList)
             {
+                if (only >= 0) break;
                 if (hh == null || hh.IsSpecialHousehold || hh.IsTravelHousehold || hh == Household.ActiveHousehold || hh.LotHome != null) continue;
                 foreach (SimDescription d in hh.SimDescriptions)
                     if (d != null && d.LotHome == null && !sEc.Has(d.SimDescriptionId) && !sFt4Desc.ContainsKey(d.SimDescriptionId) && !sDs.ContainsKey(d.SimDescriptionId) && EcMay(d))
                         c.Add(new EventCrowdCore.Cand(d.SimDescriptionId, EventCrowdCore.SHomeless, 0));
             }
-            if (FrOn())
+            if (FrOn() && only < 0)
                 foreach (ulong id in Fp.Ids())
                 {
                     Sim s;
@@ -238,7 +252,7 @@ namespace Ts3Fixes
         // A hidden footpath spot near the lot: the entry, then 8 directions at 100, 150 and 200 m, a few asks per check.
         static bool EcSpot(EcEvent e, out Vector3 spot)
         {
-            Vector3 entry = e.L.EntryPoint();
+            Vector3 entry = CbOut(e.L) ? e.L.GetCenterPosition() : e.L.EntryPoint();   // a home that is out (Liveness.cs LaBring): no object of it is asked
             for (int i = 0; i < kEcTriesPerCheck; i++, e.Probe = (e.Probe + 1) % kEcProbes)
             {
                 Vector3 p = entry;

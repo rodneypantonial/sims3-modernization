@@ -171,7 +171,7 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
 const census = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCensus.cs'), 'utf8');
 if (!census.includes('f.UntaggedVenue = CloudedCensusCore.Untagged(lot.LotType == LotType.Residential, lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);')) { console.log('FAIL CloudedCensus: UntaggedVenue must use the EA condition'); process.exit(1); }
 const fin = body('static void CbFinish(');
-if (!(fin.indexOf('CbVenueReplay(lot, id); }') > fin.indexOf('lot.EnsureLotObjects();') && fin.indexOf('lot.EnsureLotObjects();') > 0)) { console.log('FAIL CbFinish: replay the venue step (G5) inside the post-load try'); process.exit(1); }
+if (!(fin.indexOf('CbVenueReplay(lot, id); }') > fin.indexOf('CbEnsure(lot, id, "check");') && fin.indexOf('CbEnsure(lot, id, "check");') > 0)) { console.log('FAIL CbFinish: replay the venue step (G5) inside the post-load try'); process.exit(1); }
 const day = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedDayReplay.cs'), 'utf8');
 const ven = day.slice(day.indexOf('static void CbVenueReplay('), day.indexOf('static string CbCleanupReplay('));
 if (!ven.includes('lot.CalculateMetaAutonomyTypeAndConsiderAddingToPublicMetaObjects();') || !ven.includes('if (untagged && lot.IsCommunityLot)') || !ven.includes('Lot.GetCommercialLotSubTypeFromMetaAutonomyType(')) { console.log('FAIL CbVenueReplay: EA venue step (type, pet bowls, untagged sub type)'); process.exit(1); }
@@ -897,8 +897,12 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     [born, 'hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);'], [born, 'foreach (ulong h in hidIds.Keys) l.Set(h, CloudedCore.kRoleN);'],
     [born, 'if (CloudedCore.NativeOnlyOut(kt) || (Simulator.GetProxy(o) != null && GameObject.GetObject<Sim>(o) != null)) ruled[hv[i]] = true;'],
     [born, 'CloudedCore.AddNoScript(l, s.NoScript);'], [cwt, 'foreach (ObjectSpawner s in Queries.GetObjects<ObjectSpawner>())'], [cwt, 'spawned.ContainsKey(g.ObjectId.Value)) continue;'],
+    // §232: count and worth only for a spawn in the lot's own list; an outside one leaves Outside; a foreign-owned object's worth as its count
+    [born, 's.Outside++; s.OutIds.Add(g.ObjectId.Value);'], [cwt, 'if (vec) inList[i] = v;'], [cwt, 'CloudedCore.SpawnOutParts(st.Ids, spawned, inList, st.OutIds, st.StrayIds, out cut, out value, out outside);\n            int n = CloudedCore.SpawnOut('],
+    [cwt, 'st.Spawn += n; st.Count -= cut; st.Outside -= outside;'], [cwt, 'st.Worth = (uint)((int)st.Worth - value);'],
+    [born, 's.Foreign++;\n                            if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) { kept++; keptValue += g.Value; }'],
   ];
-  for (const [s, n] of need) if (!s.includes(n)) { console.log(`FAIL §104: missing ${n}`); process.exit(1); }
+  for (const [s, n] of need) if (!s.replace(/\r\n/g, '\n').includes(n)) { console.log(`FAIL §104: missing ${n}`); process.exit(1); }
   // never loosened: no class-level skip beyond the effect type, no CbStateMk at the save / reload snaps
   if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.N);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
   console.log('§104 R1/R2/R3 wiring ok');

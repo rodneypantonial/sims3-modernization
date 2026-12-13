@@ -240,16 +240,20 @@ namespace Ts3Fixes
 
         // ---- sec. 10.3 O3-b: the game destroyed a census object during the drop (not a cascade). The page-in brings it back (census, page or
         // born row), so it is destroyed again right after the page-in checks: the game's own destroy, kept. Memory only (no mod data in saves):
-        // a save before the page-in pages the lot in first (RcSavePageInOne), so the kill runs before EA writes. Never a Sim. ----
+        // a save before the page-in pages the lot in first (RcSaveLoad), so the kill runs before EA writes. Never a Sim. ----
         static readonly Dictionary<ulong, List<ulong>> sFpoKill = new Dictionary<ulong, List<ulong>>();
-        static bool FpoKillPending(ulong lot) { return sFpoKill.ContainsKey(lot); }
+        static bool FpoKillPending(ulong lot) { return sFpoKill.ContainsKey(lot) || sMgTomb.ContainsKey(lot); }
 
         // RcFinish, after the census and the identity diff, before AcApply
+        static readonly List<ulong> sFpoKilled = new List<ulong>();   // the last page-in's: AcApply runs right after and expects no alarm back for them
         static void FpoKillAfterPageIn(ulong lot)
         {
             List<ulong> ids;
+            sFpoKilled.Clear();
+            MgTombPageIn(lot);   // docs/402 G2: FpoForgive keeps a tombstoned id out of sFpoKill, so it goes here
             if (!sFpoKill.TryGetValue(lot, out ids)) return;
             sFpoKill.Remove(lot);
+            sFpoKilled.AddRange(ids);
             int done = 0, absent = 0;
             foreach (ulong id in ids)
             {
@@ -727,6 +731,7 @@ namespace Ts3Fixes
                 foreach (Sim u in FpoUsers(g))
                 {
                     if (UdTied(u)) return "a tied Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";   // clouddesimtied
+                    if (DhKeeps(u)) return "a Sim a running situation names uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";   // desimsitkeep (K2): no cancel, no fade
                     long t; bool cancelled = sRcRouteCancel.TryGetValue(u, out t);
                     int st = FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0);
                     if (st == FrozenPageOutCore.kUsReset) { c[kFpo + 23]++; continue; }

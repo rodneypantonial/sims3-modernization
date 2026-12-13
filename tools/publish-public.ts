@@ -7,7 +7,6 @@
 //        share a tree for review: same checks, then push the one branch; no PR, no merge, no sync marker, never the default branch or an
 //        existing branch. --strip-extra: a second strip list for this publish only (same format as tools/public-strip.json);
 //        --readme-notice: text put as a quote at the top of README.md in the published tree only
-//        --update: the branch exists already: one normal commit on top of its remote head (fast-forward, never a force push); preview/* only
 //   node tools/publish-public.ts release v0.1.6 --native-version 0.36.40 --prev-ini <prev ts3native.ini> --prev-package <prev ts3fixes.package> --message-file <f> [--yes]
 //        sync, then (with --yes) tag the merge commit, watch the tag's build.yml run, download the draft's ts3native zip and
 //        verify it (asi version string, ini sha256 = the tested ini, enabled sections), check and attach the ts3fixes
@@ -48,12 +47,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 // mutant: ["kept name matches as a prefix", "Public|Default|someone)(?:[^\\w~.-]|$))", "Public|Default|someone))"]
 // mutant: ["branch-only opens a PR", "if (o.branchOnly) { log(", "if (false) { log("]
 // mutant: ["branch-only takes the default branch", "if (o.branchOnly) refuseBranch(", "if (false) refuseBranch("]
-// mutant: ["branch-only takes an existing branch", "if (taken && !o.update) throw", "if (false) throw"]
-// mutant: ["UPDATE takes any branch", "if (o.update && !/^preview\\//.test(o.branch)) throw", "if (false) throw"]
-// mutant: ["UPDATE creates a branch", "if (o.update && !taken) throw", "if (false) throw"]
-// mutant: ["UPDATE starts from the default branch", "git(clone, 'update-ref', `refs/heads/${o.branch}`, base)", "void base"]
-// mutant: ["UPDATE forgets the files of the branch", "publicPaths.push(...tree(base))", "void base"]
-// mutant: ["commit message not checked", "{ path: '(commit message)', data: Buffer.from(o.message) }", ""]
+// mutant: ["branch-only takes an existing branch", "if (taken) throw", "if (false) throw"]
 // mutant: ["removeNew deletes public files too", "rx.test(f) && !pub.has(f)", "rx.test(f)"]
 // mutant: ["extra strip list ignored", "for (const l of [base, ...(extra ? [extra] : [])])", "for (const l of [base])"]
 // mutant: ["stale match rule accepted", "if (!changed.length) throw", "if (false) throw"]
@@ -175,7 +169,7 @@ export function publicStrip(clone: string, extra?: Strip, publicPaths: string[] 
   return [...edited];
 }
 
-// --- last check on the exact pushed tree (2026-12-13) ---
+// --- last check on the exact pushed tree (2026-12-13: a --branch-only push without --strip-extra made 181 private files public) ---
 // guard patterns live only in the private strip list (tools/public-strip.json, removed from the public tree): { guard: { paths: [[kind, regex on
 // paths]], text: [[kind, regex on file text (i)]] } }, both lists merged. Report = "file: kind", never the matched text.
 type GuardRx = { paths: [string, RegExp][]; text: [string, RegExp][] };
@@ -285,7 +279,7 @@ export function pickTagRun(runs: TagRun[], sha: string, pushedAtMs: number): num
 
 type Opts = { yes: boolean; repo: string; remote: string; src: string; ref: string; branch: string; message: string;
   authorName: string; authorEmail: string; tag?: string; nativeVersion?: string; ini: string; pkg: string; prevIni?: string; prevPkg?: string; quiet?: boolean; noMerge?: boolean; tmpRoot?: string;
-  branchOnly?: boolean; update?: boolean; stripExtra?: Strip; stripMarker?: string; acceptLowStrip?: boolean; readmeNotice?: string; gh?: (args: string[]) => string };  // gh: self-check stub
+  branchOnly?: boolean; stripExtra?: Strip; stripMarker?: string; acceptLowStrip?: boolean; readmeNotice?: string; gh?: (args: string[]) => string };  // gh: self-check stub
 
 // Every child gets a timeout and no prompts (a credential helper waiting for input hung the queue-end sync 3x on 2026-11-09).
 // Network git/gh: 120 s, local git/tar: 30 s, node check scripts: 600 s. Auth for git over https comes from the env token as an
@@ -344,8 +338,6 @@ function publishIn(o: Opts, tmp: string): { clone: string; commit: string } {
   const log = (s: string) => { if (!o.quiet) console.log(s); };
   const gh = o.gh ?? ((args: string[]) => run('gh', args));
   if (o.branchOnly && o.tag) throw new Error('--branch-only is for sync only');
-  if (o.update && !o.branchOnly) throw new Error('--update needs --branch-only');
-  if (o.update && !/^preview\//.test(o.branch)) throw new Error(`--update: only a preview/* branch, not "${o.branch}"`);
   let n = 0, stopped = false;
   const step = (s: string) => log(`${++n}. ${s}`);
   // a network write (or anything after one): runs only with --yes; a dry run prints it and every later step
@@ -378,17 +370,10 @@ function publishIn(o: Opts, tmp: string): { clone: string; commit: string } {
   step(`clone ${o.remote} -> ${clone}`);
   run('git', ['clone', '-q', '--depth', '1', '--filter=blob:none', '--no-checkout', '-c', 'core.autocrlf=false', ...(token() ? [] : ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']), o.remote, clone]);
   if (o.branchOnly) refuseBranch(o.branch, git(clone, 'rev-parse', '--abbrev-ref', 'origin/HEAD').replace(/^origin\//, ''));
-  if (o.branchOnly) { const taken = git(clone, 'ls-remote', '--heads', 'origin', `refs/heads/${o.branch}`); if (taken && !o.update) throw new Error(`--branch-only: ${o.branch} already exists on the remote`); if (o.update && !taken) throw new Error(`--update: ${o.branch} is not on the remote`); }
+  if (o.branchOnly) { const taken = git(clone, 'ls-remote', '--heads', 'origin', `refs/heads/${o.branch}`); if (taken) throw new Error(`--branch-only: ${o.branch} already exists on the remote`); }
   step(`branch ${o.branch}`);
-  const tree = (ref: string) => git(clone, '-c', 'core.quotePath=false', 'ls-tree', '-r', '--name-only', ref).split('\n');
-  const publicPaths = tree('HEAD');
-  if (o.update) {
-    git(clone, 'fetch', '-q', '--depth', '1', 'origin', `refs/heads/${o.branch}`);
-    const base = git(clone, 'rev-parse', 'FETCH_HEAD');
-    publicPaths.push(...tree(base));
-    git(clone, 'update-ref', `refs/heads/${o.branch}`, base); git(clone, 'symbolic-ref', 'HEAD', `refs/heads/${o.branch}`);
-    log(`   on top of ${git(clone, 'rev-parse', 'HEAD')}`);
-  } else git(clone, 'switch', '-q', '-c', o.branch);
+  const publicPaths = git(clone, '-c', 'core.quotePath=false', 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
+  git(clone, 'switch', '-q', '-c', o.branch);
   step('empty the tree (git rm -rq . + clean)');
   if (git(clone, 'ls-files')) git(clone, 'rm', '-rq', '.');
   git(clone, 'clean', '-fdxq');
@@ -467,7 +452,7 @@ function publishIn(o: Opts, tmp: string): { clone: string; commit: string } {
   }
   step('final check of the committed tree (private patterns from the strip list)');
   const pub = new Set(publicPaths);
-  const hits = guardHits([...readTree(clone, commit), { path: '(commit message)', data: Buffer.from(o.message) }], guard, pub);
+  const hits = guardHits(readTree(clone, commit), guard, pub);
   if (hits.length) throw new Error(`final check: ${hits.length} private hits in the tree to push (nothing pushed):\n${hits.slice(0, 50).join('\n')}${hits.length > 50 ? `\n... and ${hits.length - 50} more` : ''}`);
   log('   ok');
   const R = ['--repo', o.repo];
@@ -718,16 +703,6 @@ function selfCheck(): void {
     assert.equal(head(), before, '--branch-only leaves main alone'); assert.deepEqual(ghCalls, ['api'], '--branch-only opens no PR');
     assert.throws(() => publish(bo), /already exists on the remote/, '--branch-only never updates a branch');
     assert.throws(() => publish({ ...bo, branch: 'main' }), /not the default branch/, '--branch-only refuses main');
-    // --update: one commit on top of the remote head of a preview/* branch; everything else is refused
-    const up = publish({ ...bo, update: true, readmeNotice: 'PREVIEW 2', message: 'next\n\nbody' });
-    assert.deepEqual([run('git', ['--git-dir', bare, 'rev-parse', 'preview/t']), run('git', ['--git-dir', bare, 'rev-parse', 'preview/t~1'])], [up.commit, br.commit], '--update adds one commit on the remote head');
-    assert.match(run('git', ['--git-dir', bare, 'show', 'preview/t:README.md']), /^> PREVIEW 2/); assert.equal(head(), before, '--update leaves main alone');
-    assert.throws(() => publish({ ...bo, update: true, branch: 'feature/t' }), /only a preview/, '--update refuses other branches');
-    assert.throws(() => publish({ ...bo, update: true, branch: 'preview/none' }), /is not on the remote/, '--update creates nothing');
-    assert.throws(() => publish({ ...bo, update: true, branchOnly: false }), /needs --branch-only/);
-    assert.throws(() => publish({ ...bo, update: true, stripExtra: { remove: ['docs/extra'], removeNew: ['^bin[.]dat$'] } }), /removeNew .* matched nothing/, 'a file of the branch counts as public');
-    assert.throws(() => publish({ ...bo, update: true, message: `t\n\nmail ${mail}` }), (e: any) => /\(commit message\): private mail/.test(e.message) && !e.message.includes(mail), 'the commit message is checked too');
-    ghCalls.length = 1; // the login calls of the cases above
     assert.throws(() => refuseBranch('release/main', 'release/main'), /not the default branch/); refuseBranch('preview/x-1', 'main');
     // strip guards (2026-12-13)
     const noExtra: Opts = { ...bo, branch: 'preview/noextra', stripExtra: undefined }, heads = () => run('git', ['--git-dir', bare, 'branch', '--list']);
@@ -793,7 +768,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
     yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, 'self-check': { type: 'boolean' },
     repo: { type: 'string', default: 'rodneypantonial/sims3-modernization' }, remote: { type: 'string' }, ref: { type: 'string', default: 'master' },
     branch: { type: 'string' }, message: { type: 'string' }, 'message-file': { type: 'string' },
-    'if-behind': { type: 'boolean' }, 'no-merge': { type: 'boolean' }, 'branch-only': { type: 'boolean' }, update: { type: 'boolean' }, 'strip-extra': { type: 'string' }, 'accept-low-strip': { type: 'boolean' }, 'readme-notice': { type: 'string' }, 'min-gap-min': { type: 'string', default: '60' },
+    'if-behind': { type: 'boolean' }, 'no-merge': { type: 'boolean' }, 'branch-only': { type: 'boolean' }, 'strip-extra': { type: 'string' }, 'accept-low-strip': { type: 'boolean' }, 'readme-notice': { type: 'string' }, 'min-gap-min': { type: 'string', default: '60' },
     'author-name': { type: 'string' }, 'author-email': { type: 'string' }, 'native-version': { type: 'string' },
     'prev-ini': { type: 'string' }, 'prev-package': { type: 'string' },
     ini: { type: 'string', default: join(ROOT, 'native/ts3native/out/ts3native.ini') }, package: { type: 'string', default: join(ROOT, 'build/ts3fixes.package') },
@@ -824,7 +799,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
       const r = publish({ yes: !!a.yes, repo: a.repo!, remote: a.remote ?? `https://github.com/${a.repo}.git`, src: ROOT, ref: (a.ref ?? defaultBranch(ROOT)),
         branch: a.branch ?? (tag ? `release/${tag}` : `sync/${new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')}`), message, authorName, authorEmail,
         tag, nativeVersion: a['native-version'], ini: a.ini!, pkg: a.package!, prevIni: a['prev-ini'], prevPkg: a['prev-package'], noMerge: !!a['no-merge'],
-        branchOnly: !!a['branch-only'], update: !!a.update, stripExtra, acceptLowStrip: !!a['accept-low-strip'], readmeNotice: a['readme-notice'] ? readFileSync(a['readme-notice'], 'utf8') : undefined });
+        branchOnly: !!a['branch-only'], stripExtra, acceptLowStrip: !!a['accept-low-strip'], readmeNotice: a['readme-notice'] ? readFileSync(a['readme-notice'], 'utf8') : undefined });
       console.log(a.yes ? 'done' : `dry run done; the clone stays for review: ${r.clone}`);
       if (a.yes) {
         rmSync(resolve(r.clone, '..'), { recursive: true, force: true });

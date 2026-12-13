@@ -57,6 +57,8 @@ namespace Ts3Fixes
             if (!FarSimNraasCore.CompatStandDown(FsnSp(), ShortcutOn("farsimnraas"))) return;
             sFs.StoodDown = true;  // nothing is far yet; no go-far until the next world load (docs/345 §14)
             PatchCounters()[kFsn + 10]++;
+            sFs.M.DownReason = "nraas";
+            FsStoodLine("nraas", Sims3.Gameplay.Utilities.SimClock.CurrentTicks);
             DiagLine("farsimnraas: NRaas StoryProgression is loaded and farsimnraas is off: the far machine stands down (docs/345 §14)");
         }
 
@@ -78,7 +80,7 @@ namespace Ts3Fixes
                 if (a == FarSimNraasCore.ANone) return;
                 int[] c = PatchCounters();
                 if (a == FarSimNraasCore.AOff) c[kFsn + 7]++;
-                else if (a == FarSimNraasCore.AConflict) { c[kFsn + 8]++; sFsnConflict++; }
+                else if (a == FarSimNraasCore.AConflict) { c[kFsn + 8]++; sFsnConflict++; if (sFs != null && d != null) FsHit(FarSimModel.COwnerConflict, d.SimDescriptionId, FarSimModel.XNone, "nraasTouch", "stillParkedAfterWake"); }
                 if (sFsnLines++ < kFsnLogCap || a == FarSimNraasCore.AConflict)
                     ShortcutLog("farsimnraas: " + FarSimNraasCore.kKindName[kind] + " on " + s.FullName + (a == FarSimNraasCore.AWake ? ": leaves the park first"
                         : a == FarSimNraasCore.AOff ? ": still parked (farsimnraas off, no wake)" : ": still parked after the wake (ownerConflict)"));

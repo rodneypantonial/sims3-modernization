@@ -438,10 +438,12 @@ namespace Ts3Fixes
                     if (s.School != null && s.School.CareerLoc != null && s.School.CareerLoc.Owner != null) FoMark(s.School.CareerLoc.Owner.LotCurrent, FarObjModel.X4);
                 }
                 if (hh.RealEstateManager != null)
-                    foreach (object o in hh.RealEstateManager.AllProperties)
+                    foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties)
                     {
-                        PropertyData pd = o as PropertyData;
-                        if (pd != null) FoMark(LotManager.GetLot(pd.LotId), FarObjModel.X6);
+                        bool known;
+                        ulong at = HhDeedLot(p, out known);
+                        if (!known) sFoX8 = true;   // scope unknown
+                        else FoMark(LotManager.GetLot(at), FarObjModel.X6);
                     }
                 foreach (Situation sit in Situation.sAllSituations) if (sit != null) FoMark(sit.Lot, FarObjModel.X7);
             }

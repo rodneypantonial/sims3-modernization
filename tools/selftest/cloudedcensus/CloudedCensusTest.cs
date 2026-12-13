@@ -1744,6 +1744,45 @@ static class CloudedCensusTest
             List<ulong> r2Ids = new List<ulong> { 5, 10, 30, 7 }; List<string> r2Cls = new List<string> { "a", "b", "c", "d" }, r2Lv = new List<string> { "a@L0", "b@L0", "c@L0", "d@L0" };
             Check(CloudedCore.SpawnOut(r2Ids, r2Cls, r2Lv, r2Sp) == 2 && r2Ids.Count == 2 && r2Ids[0] == 5 && r2Ids[1] == 7 && r2Cls[1] == "d" && r2Lv[1] == "d@L0", "R2: spawn-set r2Ids leave the parallel lists");
             Check(CloudedCore.SpawnOut(r2Ids, r2Cls, r2Lv, null) == 0 && r2Ids.Count == 2, "R2: no r2Sets: nothing leaves");
+            {   // docs/370 §232 (bp Butterfly Esplanade 0x6C1100342B1C14A0, 98/99 outside=1/0 worth 73416/73943): CbSpawnOut's arithmetic
+                const ulong bird = 0xB1UL, seed = 0x5EUL, held = 0x1AUL, stray = 0x57UL;
+                Dictionary<ulong, bool> sp = new Dictionary<ulong, bool>(); sp[bird] = true; sp[seed] = true; sp[held] = true;
+                int c, w, o;
+                // the wild bird: listed from the global manager, never in the lot's list (native 100, one Sim-held in it: 99)
+                List<ulong> ids = new List<ulong> { 1, 2, bird }, outIds = new List<ulong> { bird }, strays = new List<ulong> { bird };
+                CloudedCore.SpawnOutParts(ids, sp, new Dictionary<ulong, int>(), outIds, strays, out c, out w, out o);
+                Check(99 - c == 99 && 73943 - w == 73943 && 1 - o == 0 && CloudedCore.PageInCountSame(99 - c, 1 - o, 99, 0), "spawn parts: a spawned bird outside the lot's list leaves Outside only (99 / 0 / 73943, was 98 / 1 / 73416)");
+                Check(outIds.Count == 0 && strays.Count == 0, "spawn parts: the bird leaves the outside and stray ids");
+                List<string> cls = new List<string> { "a", "b", "bird" }, lv = new List<string> { "a", "b", "bird" };
+                CloudedCore.SpawnOut(ids, cls, lv, sp);
+                Check(CloudedCore.StraysGone(strays, ids).Count == 0, "spawn parts: a spawned stray is not taken out a second time at the reload compare");
+                // the same lot with the bird gone by the check, and marked with the bird there: the same numbers at both ends
+                CloudedCore.SpawnOutParts(new List<ulong> { 1, 2 }, sp, new Dictionary<ulong, int>(), new List<ulong>(), new List<ulong>(), out c, out w, out o);
+                Check(c == 0 && w == 0 && o == 0, "spawn parts: no spawn on the lot, nothing leaves");
+                // §167 China Abandoned Barn: a seed in the lot's list leaves count and worth (14812 -> 14174)
+                Dictionary<ulong, int> lst = new Dictionary<ulong, int>(); lst[seed] = 638;
+                outIds = new List<ulong>(); strays = new List<ulong>();
+                CloudedCore.SpawnOutParts(new List<ulong> { 1, seed, 2 }, sp, lst, outIds, strays, out c, out w, out o);
+                Check(c == 1 && w == 638 && o == 0 && 14812 - w == 14174, "spawn parts: a spawn in the lot's list leaves count and worth (§167)");
+                // a real loss beside the bird: mark 99 / 0 without the bird, now 98 in the list and the bird over the lot
+                outIds = new List<ulong> { bird }; strays = new List<ulong> { bird };
+                CloudedCore.SpawnOutParts(new List<ulong> { 1, bird }, sp, new Dictionary<ulong, int>(), outIds, strays, out c, out w, out o);
+                Check(98 - c == 98 && 1 - o == 0 && !CloudedCore.PageInCountSame(98 - c, 1 - o, 99, 0), "spawn parts: a lost list object beside a spawned bird still differs (the bird does not stand in for it)");
+                Check(!CloudedCore.PageInCountSame(98 - c, 1 - o, 99, -1), "spawn parts: the same loss against a mark without outside info still differs");
+                // the bird, a seed in the list and an object that is not spawned outside: each by its own rule
+                outIds = new List<ulong> { stray, bird }; strays = new List<ulong> { stray, bird };
+                CloudedCore.SpawnOutParts(new List<ulong> { stray, bird, seed, 1 }, sp, lst, outIds, strays, out c, out w, out o);
+                Check(c == 1 && w == 638 && o == 1 && outIds.Count == 1 && outIds[0] == stray && strays.Count == 1 && strays[0] == stray, "spawn parts: an outside object that is no spawn stays in Outside and in the strays");
+                // a spawn held in an inventory outside every list (global manager, not counted in Outside): in neither count nor worth
+                CloudedCore.SpawnOutParts(new List<ulong> { 1, held }, sp, lst, new List<ulong>(), new List<ulong>(), out c, out w, out o);
+                Check(c == 0 && w == 0 && o == 0, "spawn parts: a spawn outside the lot's list and not in Outside leaves no count");
+                // an id that is both (never built so by CbState): outside wins, the worth is not touched
+                lst[bird] = 527; outIds = new List<ulong> { bird };
+                CloudedCore.SpawnOutParts(new List<ulong> { bird }, sp, lst, outIds, null, out c, out w, out o);
+                Check(c == 0 && w == 0 && o == 1, "spawn parts: an outside id never leaves count or worth, no stray list given");
+                CloudedCore.SpawnOutParts(new List<ulong> { bird }, null, lst, outIds, null, out c, out w, out o);
+                Check(c == 0 && w == 0 && o == 0, "spawn parts: no spawn set");
+            }
             Check(CloudedCore.LeftOutLine(0x5DE50057603B9C90UL, "pagein", 3, 1) == "cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=3 spawn=1", "left-out line shape");
             {   // docs/370 §120: a tree EA's save-time merge destroyed is left out only with its record and its kept twin alive
                 const ulong tL = 0xF59000345CBEA780UL, tL2 = 0xF5900033449658C0UL, tR = 0x2859003729D21E80UL, tK = 0x2859003729D21E70UL, tX = 0x99UL;
@@ -1940,6 +1979,11 @@ static class CloudedCensusTest
             CloudedCore.LotFacts v = Clear(); v.Residential = 1; v.DesimClear = 1;
             Check(CloudedCore.Decide(v, false) == CloudedCore.kCloudable && CloudedCore.VacantRow(v, true), "vacant home with the stub: row flagged vacant");
             Check(!CloudedCore.VacantRow(v, false), "vacant flag only with kCloudedVacant");
+            for (int i = 0; i < 32; i++)
+            {
+                bool hh = (i & 1) != 0, pf = (i & 2) != 0, up = (i & 4) != 0, trav = (i & 8) != 0, sim = (i & 16) != 0;
+                Check(CloudedCore.PageInScopeKnown(hh, pf, up, trav, sim) == (i % 4 != 0 || i == 4), "page-in scope, input " + i);   // without household and play flow: only a world that is up, not travelling, no Sim pending
+            }
             Check(CloudedCore.BornHouseholdPageIn(false, false, false, false), "born page-in: no household, always");
             Check(CloudedCore.BornHouseholdPageIn(true, true, false, false), "born page-in: NPC home pages in once the active household is known");
             Check(!CloudedCore.BornHouseholdPageIn(true, false, false, false), "born page-in: active household unknown counts as household");

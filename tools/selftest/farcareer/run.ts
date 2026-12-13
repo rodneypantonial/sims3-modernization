@@ -117,7 +117,7 @@ function shape(fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8')): [string, b
       && !/PayOwnerSim|FcPayOut|PromoteSim|DemoteSim|sFcSetupM/.test(body(fc, 'static void FcHandGone('))],
     ['counters 6242-6244 in registry', /kFcH = 6242/.test(fc) && /kFcHN = 3/.test(fc) && /\| 6242-6244 \| far-Sim career creation hand-back/.test(reg)],
     ['ticked from UdTick, reset with UdReset', /FcTick\(\);/.test(ud) && /UdReset\(\) \{ UhReset\(\);[^}\n]*FcReset\(\);/.test(ud)],
-    ['go-live post-hook after EA Instantiate', /Sim s = PosOrig\([^]{0,400}if \(s != null && sFc\.Count > 0\) FcGoLive\(/.test(ud)],
+    ['go-live post-hook after EA Instantiate', /Sim s = PosOrig\([^]{0,600}if \(s != null && sFc\.Count > 0\) FcGoLive\(/.test(ud)],
     ['no save path of ours (runtime records only)', !/SaveGame|Persistable|ISaveable/.test(fc)],
     ['adapter is the only read of FS-16', (fc.match(/sFt4Desc/g) ?? []).length === 2],
     ['counters 6207-6218 in registry', /kFc = 6207/.test(fc) && /kFcN = 12/.test(fc) && /\| 6207-6218 \|/.test(reg)],

@@ -5,7 +5,11 @@ namespace Ts3Fixes
 {
     // Game-independent rules of the festival crowd (docs/handoff/event-crowds-1212.md section 5; game side: EventCrowd.cs).
     // No game types: offline selftest tools/selftest/eventcrowd. Counts live in K (EventCrowd.cs mirrors them into counter
-    // slots 9308-9323, fixes-9308). Slots 8 and 9 belong to the NPC party and fiance work and stay 0 here.
+    // slots 9308-9323, fixes-9308). Slot 8 counts candidates left out because their home is out as a vehicle proxy (once per
+    // candidate list, so it grows while such a Sim stays a candidate); slot 9 is kept for the fiance work and stays 0 here.
+    // mutant: ["proxy home taken", "return hasHome && homeOut && vehicleProxy;", "return false;"]
+    // mutant: ["any out home skipped", "return hasHome && homeOut && vehicleProxy;", "return hasHome && homeOut;"]
+    // mutant: ["loaded proxy home skipped", "return hasHome && homeOut && vehicleProxy;", "return hasHome && vehicleProxy;"]
     // mutant: ["open hour ignored", "if (openNow && want > 0f) w = want;", "if (want > 0f) w = want;"]
     // mutant: ["next hour not used before opening", "else if (openNext) w = wantNext;", ""]
     // mutant: ["small town not scaled", "w *= residents / eaTotal;", ""]
@@ -32,7 +36,7 @@ namespace Ts3Fixes
     // mutant: ["refusals never stop the fill", "return refusedInRow < kMaxRefused;", "return true;"]
     public sealed class EventCrowdCore
     {
-        public const int EChecks = 0, EShort = 1, EFar = 2, ERemoved = 3, ENoSpot = 4, EPush = 5, EPushNo = 6, EKept = 7,
+        public const int EChecks = 0, EShort = 1, EFar = 2, ERemoved = 3, ENoSpot = 4, EPush = 5, EPushNo = 6, EKept = 7, EProxyHome = 8,
             EEvents = 10, EAtOpen = 11, EParked = 12, ELive = 13, Errors = 14, Player = 15, kK = 16;
         public readonly long[] K = new long[kK];
 
@@ -66,6 +70,17 @@ namespace Ts3Fixes
 
         // player = household, selected or unknown scope; odd = role, service, dead, not human, under teen
         public static bool MayTake(bool player, bool odd, bool away, bool idle) { return !player && !odd && !away && idle; }
+
+        // K4 (docs/51 sec. 852): a household the player evicted stays a household with no home, its members keep it and it stays on
+        // EA's household list [verified, EA 1.69 and Steam 1.67 IL: EditTownModel.EvictHousehold, Bin.StoreHousehold,
+        // Bin.RemoveHouseholdFromWorld]. It is in the game bin; a homeless townie household is not. A member is never brought.
+        // mutant: ["evicted member brought", "return hasHousehold && !hasHome && inBin;", "return false;"]
+        // mutant: ["every homeless townie refused", "return hasHousehold && !hasHome && inBin;", "return hasHousehold && !hasHome;"]
+        // mutant: ["a housed Sim refused over a bin row", "return hasHousehold && !hasHome && inBin;", "return hasHousehold && inBin;"]
+        public static bool Evicted(bool hasHousehold, bool hasHome, bool inBin) { return hasHousehold && !hasHome && inBin; }
+
+        // Making this Sim would page its home in (CloudedProxy.cs CbProxyHome): the home is out and stands as a vehicle proxy.
+        public static bool HomePagesIn(bool hasHome, bool homeOut, bool vehicleProxy) { return hasHome && homeOut && vehicleProxy; }
 
         public struct Cand
         {

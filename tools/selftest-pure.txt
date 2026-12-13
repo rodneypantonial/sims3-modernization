@@ -49,6 +49,7 @@ tools/harness/audit/hollow.ts
 tools/harness/audit/judge.ts
 tools/harness/reach-check.ts
 tools/harness/realism.ts
+tools/harness/repro-order-check.ts
 tools/harness/scratch-files.ts
 tools/harness/session-reuse.ts
 tools/harness/snap-report.ts
@@ -180,6 +181,7 @@ tools/selftest/reactoverlay/run.ts
 tools/selftest/readwalk/run.ts
 tools/selftest/replandefer/run.ts
 tools/selftest/rhexitshare/run.ts
+tools/selftest/desimrefs/run.ts SLOW
 tools/selftest/rhhousehold/run.ts SLOW
 tools/selftest/rhlive/run.ts SLOW
 tools/selftest/rhquery/run.ts SLOW
@@ -468,6 +470,7 @@ tools/harness/rng-compare.ts PURE
 tools/harness/routing-failfast.ts PURE-TRAP
 tools/harness/save-matrix.ts PURE-TRAP
 tools/harness/save-reload.ts PURE-TRAP
+tools/harness/save-written.ts PURE-TRAP
 tools/harness/select-guard.ts PURE
 tools/harness/skip-fixed.ts PURE-TRAP
 tools/harness/spool.ts PURE-TRAP
@@ -586,11 +589,13 @@ tools/selftest/cloudedcarry/run.ts TIMING
 tools/selftest/cloudedcensusflags/run.ts TIMING
 tools/selftest/cloudedhousehold/run.ts PURE
 tools/selftest/cloudedindex/run.ts PURE
-tools/selftest/cloudedlotjournal/run.ts PURE
+tools/selftest/cloudedlotjournal/run.ts SLOW
 tools/selftest/cloudedmasterpush/run.ts PURE
 tools/selftest/cloudedmodplaced/run.ts PURE
 tools/selftest/cloudednativeguard/run.ts PURE
 tools/selftest/cloudedpreload/run.ts PURE
+tools/selftest/cloudeddeeds/run.ts PURE
+tools/selftest/cloudedini/run.ts PURE
 tools/selftest/cloudeds2/run.ts PURE
 tools/selftest/cloudedsaveloadgroups/run.ts PURE
 tools/selftest/cloudedsliced/run.ts PURE
@@ -631,6 +636,10 @@ tools/selftest/modguard/run.ts PURE
 tools/selftest/nraascompat/run.ts PURE
 tools/selftest/rhcloud/run.ts SLOW
 tools/selftest/savebarrier/run.ts SLOW
+tools/selftest/savekept/run.ts SLOW
+tools/selftest/buffstate/run.ts PURE
+tools/selftest/alarmcarryshell/run.ts SLOW
+tools/selftest/childplaceholder/run.ts SLOW
 tools/selftest/tpgate/run.ts PURE
 tools/selftest/worldview/run.ts PURE
 tools/setup/tuning-defaults.ts PURE
@@ -642,8 +651,20 @@ tools/harness/audit/split.ts
 tools/harness/audit/input-exists.ts SLOW
 tools/selftest/farsimsearch/run.ts PURE
 tools/selftest/recloudtrigger/run.ts PURE
+tools/selftest/farsimbuffs/run.ts PURE
+tools/selftest/faron/run.ts PURE
+tools/selftest/farrepro/run.ts PURE
+tools/harness/festival-read.ts PURE
+tools/harness/live-tour.ts TIMING
+tools/selftest/burnttilefloor/run.ts PURE
 tools/selftest/farsimbuffs/run.ts SLOW
 tools/harness/gen/recloud-auto-visits-1212.mjs PURE
 tools/harness/festival-read.ts PURE
 tools/harness/live-tour.ts PURE-TRAP
 tools/selftest/cloudedtwinslot/run.ts SLOW
+tools/selftest/belongings/run.ts SLOW
+tools/selftest/bornensure/run.ts TIMING
+tools/selftest/cslreader/run.ts SLOW
+tools/selftest/namedwarphold/run.ts TIMING
+tools/selftest/playwait/run.ts
+tools/selftest/savewiring/run.ts

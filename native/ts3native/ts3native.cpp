@@ -18,7 +18,15 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.355-int1212e"  // integration-1212e = 1212d + twin slot, errortrap, school and work, grave fixes (docs/handoff/integration-1212e-fold2.md)
+#define TS3NATIVE_VERSION "0.36.365-mbx1214"  // merge/fold-mbx-1214 = fold-next-1213 (0.36.364) + born-gaps-1213 (defer list of another save, double mailbox; CL_IC_VERSION 19) + save-step-1213 (harness)
+// was "0.36.364-int1212e"  // fold of 2026-12-13 into merge/integration-1212e: far-Sim candidate (363) + lane no-active-household-pagein-1213 (356-nohh1213: flush list bound, lots load without an active household); docs/handoff/integration-1212e-fold3.md
+// was "0.36.363-int1212e"  // fold of 2026-12-13, first merge: 0.36.355 + the far-Sim candidate (0.36.362)
+// was "0.36.356-nohh1213"  // lane no-active-household-pagein-1213 on integration-1212e: flush list bound (clouding-off-alienware-1213), lots load without an active household (docs/handoff/no-active-household-pagein-1213.md)
+// was "0.36.362-int1212e"  // merge/cand-1212e-ea-1213: 0.36.361 + the beside link and the EA beside-skip switch (native), dead references, gap fix, F2, graves; docs/handoff/cand-1212e-ea-1213.md
+// was "0.36.361-int1212e"  // feature/far-sim-1212e: the far-Sim lanes (0.36.360) merged with integration-1212e 5a5fc5d64 (0.36.354, object-loss fixes); docs/handoff/far-sim-1212e.md
+// was "0.36.360-int1212d"  // integration-1212d c17c7fbcd + the far-Sim lanes (feature/far-sim-1212d, docs/handoff/far-sim-1212d-merge-1213.md); 354-359 left free for merge/integration-1212d
+// was "0.36.355-int1212e"  // integration-1212e = 1212d + twin slot, errortrap, school and work, grave fixes (docs/handoff/integration-1212e-fold2.md)
+// was "0.36.354-offl1213"  // lane clouding-off-alienware-1213 on 0.36.354-int1212d: flush list bound
 // was "0.36.354-int1212d"  // integration-1212d + the three object-loss fixes of clouding (docs/handoff/dataloss-fold-1212d.md)
 // was "0.36.353-int1212d"  // integration-1212d with [EaCrashFixes] DeviceListLock; never run
 // was "0.36.352-devlist1213"  // test build: int1212d + DeviceListLock

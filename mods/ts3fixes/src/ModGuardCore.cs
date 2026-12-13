@@ -44,6 +44,10 @@ namespace Ts3Fixes
             return phase == kPhF ? kCancel : kFlush;
         }
 
+        // a guarded call about the object a tombstoned destroy is destroying right now is part of that destroy: GameObject.Destroy takes it
+        // out of its inventory and off its slot itself, and a flush there would page the lot in again (sv-clouded-alarmcarry-1209)
+        public static bool Dying(ulong dying, ulong a, ulong b) { return dying != 0 && (a == dying || b == dying); }
+
         public static string ActName(int act) { return act == kCancel ? "cancel" : act == kFlush ? "flush" : act == kTombstone ? "tombstone" : "vanilla"; }
         public static string PhaseName(int ph) { return ph == kPhF ? "F" : ph == kPhD ? "D" : ph == kPhW ? "W" : "-"; }
         public static string WhoName(int w) { return w == kWhoMod ? "mod" : w == kWhoEa ? "ea" : "unknown"; }
@@ -108,6 +112,14 @@ namespace Ts3Fixes
         public static string GuardLine(int act, int entry, string by, int phase, ulong lot)
         {
             return "recloud: guard act=" + ActName(act) + " entry=E" + entry + " by=" + by + " phase=" + PhaseName(phase) + " lot=0x" + lot.ToString("X16");
+        }
+
+        // a tombstoned destroy: what went and the first frame that is neither ours nor the destroy itself
+        public static string TargetLine(ulong lot, ulong id, string cls, string caller) { return "recloud: guard target lot=0x" + lot.ToString("X16") + " id=" + id.ToString("X16") + " class=" + cls + " caller=" + caller; }
+        public static string Caller(List<string> frames)
+        {
+            foreach (string f in frames) if (!f.StartsWith("Ts3Fixes.", StringComparison.Ordinal) && !f.EndsWith(".Destroy", StringComparison.Ordinal) && !f.EndsWith(".Dispose", StringComparison.Ordinal)) return f;
+            return "?";
         }
 
         public static string TombLine(ulong lot, int n, int destroyed) { return "recloud: guard tombstone lot=0x" + lot.ToString("X16") + " ids=" + n + " destroyed=" + destroyed; }

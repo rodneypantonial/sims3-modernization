@@ -41,8 +41,7 @@ namespace Ts3Fixes
         static bool RkHouseholdLot(Lot lot, Household hh)
         {
             if (hh == null) return true;
-            if (lot.Household == hh || hh.LotHome == lot) return true;
-            foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) return true;
+            if (lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId)) return true;
             return CldHeld(lot, hh) != CloudedCore.kNo;   // unknown counts as held
         }
 

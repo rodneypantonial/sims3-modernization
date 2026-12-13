@@ -21,6 +21,18 @@
 //   {action:"returns", min, all, minGone, minKept}   the unload stub's own count ("cloudedborn desimreturn"): removed = back + other + gone,
 //                                     nobody given up, no resident with two bodies; min removed (default 1, fewer = hollow), all: gone must be 0,
 //                                     minGone: at least that many still gone (the control), minKept: homes the keep switch held loaded
+//   {action:"belong-seed", name, key}   agent belong_seed in the active household (or household: "opp" = the named NPC's): all six kinds made or FAIL
+//   {action:"belong-base", name, key}   items per Sim and in the family inventory (agent belong_items) of that household, kept under key
+//   {action:"belong-home", name, key, waitS}   the Sims of that household (or household: "opp") stand outside on their home lot, autonomy off (agent
+//                                     belong_home until all are ready, waitS default 60): a Sim in a bed refuses the re-cloud; not ready = FAIL (hollow)
+//   {action:"belong-out", name, key, waitS}   re-cloud that household's home and wait (waitS, default 180) for the answer: it must go out; a refusal = FAIL (hollow) with its reason
+//   {action:"belong-away", name, key, min, retakeS}   the same household with at least min (default 1; 0 = only the sum, after a load) Sims without a body: the seeded kinds add up to
+//                                     the same numbers, nothing gone. retakeS: wait this long for them to be gone
+//   {action:"belong-check", name, key, waitS, homeIn}   every Sim has a body again (waits waitS) and each Sim and the family inventory hold what they held.
+//                                     homeIn: page the home in first
+//   {action:"opp-start", name}        a household Sim accepts an opportunity that names an NPC (agent belong_opp); none = FAIL (hollow)
+//   {action:"opp-cloud", name}        ask the re-cloud for the NPC's home: it must refuse and name the NPC as the Sim it keeps; out or another reason = FAIL
+//   {action:"opp-check", name}        the NPC still has one body and the opportunity still names it
 //   save, args.minHomeM               hollow unless a held NPC's home is that far from every household Sim (logged)
 // Needs are only reported (a held Sim's needs move as it lives on).
 // mutant: ["household Sim counted as held","r => !r.active && !r.sim && l.marked[key(r)]","r => !r.sim && l.marked[key(r)]"]
@@ -34,15 +46,30 @@
 // mutant: ["gained item passes","if (n > n0) { fails.push","if (false) { fails.push"]
 // mutant: ["hollow item check passes","if (!base.length || compared * 2 < base.length)","if (!base.length)"]
 // mutant: ["second body passes","r => (r.bodies ?? 0) > 1","r => false"]
+// mutant: ["agent without a bodies count passes","rows.some(r => r.bodies !== undefined) ? []","true ? []"]
 // mutant: ["uncounted loss passes","n('removed') !== n('back') + n('other') + n('gone')","false"]
 // mutant: ["run without a removal passes","n('removed') < (a.min ?? 1)","false"]
 // mutant: ["homeskeep with a waiting Sim passes","a.all && n('gone') > 0","false"]
+// mutant: ["placeholder not noted, passes as a body","a.child_placeholder) notes.push","true) notes.push"]
 // mutant: ["near home passes","(r.home_m ?? -1) >= minHomeM","true"]
+// mutant: ["item that moved to another Sim passes","const fails = [...sameItems(b.name, b.items, a.items)]","const fails: string[] = []"]
+// mutant: ["item left in the family inventory passes","out.push(...sameItems('family inventory', base.family, now.family));",""]
+// mutant: ["away with every Sim present passes","if (gone.length < min)","if (false)"]
+// mutant: ["seeded item lost while away passes","if (n0 !== n) out.push","if (false) out.push"]
+// mutant: ["household Sim without a body passes","if (!a.body) { out.push(`${b.name}: no Sim`); continue; }",""]
+// mutant: ["kind not seeded passes","KINDS.filter(k => !(r.made?.[k] > 0))","KINDS.filter(k => false)"]
+// mutant: ["household not at home passes","r.sims > 0 && r.ready === r.sims ?","r.sims > 0 ?"]
+// mutant: ["household without a Sim at home passes","r.sims > 0 && r.ready === r.sims ?","r.ready === r.sims ?"]
+// mutant: ["refused re-cloud passes","recloud out lot=0x${home}`)","recloud")"]
+// mutant: ["refusal for another reason passes","answer.includes(`keep ${name};`)","true"]
+// mutant: ["failed re-cloud passes","&& !answer.includes('FAIL')",""]
+// mutant: ["named NPC without a body passes","r.bodies !== 1","false"]
+// mutant: ["dropped opportunity passes","!(r.named > 0)","false"]
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; bodies?: number; home_m?: number; needs?: Record<string, number> };
+export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; child_placeholder?: boolean; bodies?: number; home_m?: number; needs?: Record<string, number> };
 export type Ledger = { marked: Record<string, Row>; saved?: Row[]; held?: string[] };
 const key = (r: Row) => String(r.id);
 
@@ -55,6 +82,8 @@ export function hold(l: Ledger, rows: Row[], minHeld: number): string {
   return l.held.length < Math.max(1, minHeld) ? `FAIL: hollow: ${l.held.length} NPC(s) held at the save, want ${Math.max(1, minHeld)}` : '';
 }
 export const twins = (rows: Row[]): string[] => rows.filter(r => (r.bodies ?? 0) > 1).map(r => `${r.name}: ${r.bodies} bodies`);
+// an agent package from before npc_records sent bodies (ec7dd712c): "nobody twice" would pass without looking
+export const noBodies = (rows: Row[]): string[] => rows.some(r => r.bodies !== undefined) ? [] : ['hollow: the agent sends no bodies count (build ts3agent from this tree)'];
 export const liveLine = (rows: Row[]): string => `live ${rows.filter(r => r.sim).length} of ${rows.length}`;
 // '' or why no held NPC counts: every home is too near a household Sim, where the NPC would not be gone in normal play
 export function homeFar(l: Ledger, rows: Row[], minHomeM: number): string {
@@ -74,13 +103,15 @@ export function returnsFails(line: string, a: { min?: number; all?: boolean; min
 export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string[] = []): string[] {
   if (!l.saved?.length || !l.held?.length) return ['hollow: no held NPC in the ledger'];
   if (!rows.length) return ['hollow: no resident read back'];
+  if (noBodies(rows).length) return noBodies(rows);
   const out: string[] = twins(rows), now = new Map(rows.map(r => [key(r), r])), held = new Set(l.held);
   if (rows.length !== l.saved.length) out.push(`residents ${l.saved.length} before, ${rows.length} after`);
   for (const b of l.saved) {
     const a = now.get(key(b)), who = `${b.name} (${b.active ? 'household' : held.has(key(b)) ? 'held' : 'npc'})`;
     if (!a) { out.push(`${who}: record lost`); continue; }
     const mustBeIn = held.has(key(b)) || b.sim;
-    if (mustBeIn && !a.sim && !skip.includes('sim')) out.push(`${who}: record but no Sim, home ${a.home}`);
+    if (mustBeIn && !a.sim && a.child_placeholder) notes.push(`${who}: no body, EA's ChildPlaceholder stands in (a baby or toddler whose family is out)`);
+    else if (mustBeIn && !a.sim && !skip.includes('sim')) out.push(`${who}: record but no Sim, home ${a.home}`);
     for (const f of ['active', 'household', 'home', 'job', 'age', 'age_days'] as const) if (!skip.includes(f) && a[f] !== b[f]) out.push(`${who}: ${f} ${b[f]} -> ${a[f]}`);
     if ((!held.has(key(b)) && !b.active) || skip.includes('rel')) continue;
     for (const [o, v] of Object.entries(b.rel)) {
@@ -147,6 +178,96 @@ export function itemsCheck(base: Items[], rows: Items[]): { fails: string[]; com
 }
 
 type Ag = (cmd: string, args?: any) => Promise<any>;
+type Counts = Record<string, number>;
+export type Belong = { household: string | number; name: string; home: string; sims: { id: string | number; name: string; body: boolean; items: Counts }[]; family: Counts };
+export const KINDS = ['harvest', 'fish', 'gem', 'potion', 'book', 'phone'];
+export function sameItems(who: string, b: Counts, a: Counts): string[] {
+  return [...new Set([...Object.keys(b), ...Object.keys(a)])].filter(t => (b[t] ?? 0) !== (a[t] ?? 0)).map(t => `${who}: ${t.split('.').pop()} ${b[t] ?? 0} -> ${a[t] ?? 0}`);
+}
+export const seedFails = (r: any): string[] => KINDS.filter(k => !(r.made?.[k] > 0)).map(k => `hollow: no ${k} seeded`);
+export function belongCheck(base: Belong, now: Belong): string[] {
+  const out: string[] = [];
+  if (!base.sims.length) return ['hollow: no Sim in the base count'];
+  for (const b of base.sims) {
+    const a = now.sims.find(x => String(x.id) === String(b.id));
+    if (!a) { out.push(`${b.name}: not in the household`); continue; }
+    if (!b.body) continue;   // nothing was counted on it
+    if (!a.body) { out.push(`${b.name}: no Sim`); continue; }
+    const fails = [...sameItems(b.name, b.items, a.items)];
+    out.push(...fails);
+  }
+  out.push(...sameItems('family inventory', base.family, now.family));
+  return out;
+}
+// the seeded types only: EA's own starter items are dropped and granted again while a Sim is away
+export function belongAway(base: Belong, now: Belong, types: string[], min: number): string[] {
+  const gone = now.sims.filter(s => !s.body && base.sims.some(b => b.body && String(b.id) === String(s.id))), out: string[] = [];
+  if (gone.length < min) return [`hollow: ${gone.length} Sim(s) of ${base.name} without a body, want ${min}`];
+  if (!types.length) return ['hollow: no seeded types'];
+  const all = (h: Belong, t: string) => [h.family, ...h.sims.map(s => s.items)].reduce((n, i) => n + (i[t] ?? 0), 0);
+  for (const t of types) { const n0 = all(base, t), n = all(now, t); if (n0 !== n) out.push(`${base.name}: ${t.split('.').pop()} ${n0} -> ${n} in all`); }
+  return out;
+}
+export const oppFails = (r: any): string[] => [...(r.bodies !== 1 ? [`the named NPC has ${r.bodies ?? 0} bodies, want 1`] : []), ...(!(r.named > 0) ? ['no opportunity names the NPC any more'] : [])];
+export const homeFails = (r: any): string[] => r.sims > 0 && r.ready === r.sims ? [] : [`hollow: ${r.ready} of ${r.sims} Sim(s) of ${r.name} stand on the home lot`];
+// the re-cloud's answer (CloudedRecloud.cs, as CloudedSaveAll.cs reads it): out, or why not
+export const outFails = (answer: string, home: string): string[] => answer.includes(`recloud out lot=0x${home}`) && !answer.includes('FAIL') ? [] : [`hollow: lot 0x${home} did not cloud: ${answer}`];
+// the lot stays because ClearArea keeps the named NPC; another reason (250 m, a route) proves nothing
+export const keptFails = (answer: string, name: string): string[] => answer.includes('recloud refused') && answer.includes(`keep ${name};`) ? [] : [`hollow: the re-cloud was not refused for ${name}: ${answer}`];
+async function belong(args: any, ag: Ag, file: string, everyMs = 5000): Promise<string> {
+  const kept: { base: Record<string, Belong>; types: string[]; opp?: any } = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { base: {}, types: [] };
+  const keep = () => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(kept)); };
+  const call = async (cmd: string, a: any = {}) => { const r = await ag(cmd, a); if (!r?.ok) throw new Error(`${cmd}: ${r?.error}`); return r.result; };
+  const bad = (f: string[]) => { if (f.length) throw new Error(`FAIL: ${f.join('; ')}`.slice(0, 3000)); };
+  const of = (h: Belong) => `${h.name}: ${h.sims.filter(s => s.body).length} of ${h.sims.length} in the world, on them ${h.sims.reduce((n, s) => n + Object.values(s.items).reduce((x, y) => x + y, 0), 0)}, family ${Object.values(h.family).reduce((x, y) => x + y, 0)}`;
+  if (args.action === 'opp-start') {
+    let r = await call('belong_opp');
+    for (const t0 = Date.now(); r.phase === 'running'; r = await call('belong_opp_state')) { if (Date.now() - t0 > 120_000) throw new Error('belong_opp still runs after 120 s'); await new Promise(x => setTimeout(x, everyMs)); }
+    if (r.phase !== 'accepted') throw new Error(`hollow: no opportunity that names an NPC: ${r.phase} ${r.error}`);
+    bad(oppFails(r)); kept.opp = r; keep();
+    return `opp-start: ${r.opportunity} names ${r.name} (${r.npc})`;
+  }
+  const opp = args.action.startsWith('opp-') || args.household === 'opp' ? kept.opp ?? (() => { throw new Error('hollow: no opp-start'); })() : null;
+  const household = args.household === 'opp' ? { household: String(opp.household) } : {};
+  // asks the re-cloud for one home and waits for its answer (one op at a time; the op waits while the game is paused)
+  const recloud = async (home: string): Promise<string> => {
+    const op = async (x: string) => String(await call('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [x] }));
+    let answer = await op(`recloud:0x${home}`);
+    if (answer !== `recloud: begun recloud:0x${home}`) throw new Error(`hollow: the re-cloud did not start: ${answer}`);
+    answer = await op('recloud-poll');
+    for (const t0 = Date.now(); /^recloud: running/.test(answer); answer = await op('recloud-poll')) {
+      if (Date.now() - t0 > (args.waitS ?? 180) * 1000) throw new Error(`hollow: no re-cloud answer for lot 0x${home}: ${answer}`);
+      await new Promise(x => setTimeout(x, everyMs));
+    }
+    return answer;
+  };
+  if (args.action === 'opp-cloud') {
+    const answer = await recloud((await call('belong_items', { household: String(opp.household) })).home);
+    const now = await call('belong_opp_state', { npc: String(opp.npc) });
+    bad([...oppFails(now), ...keptFails(answer, opp.name)]);
+    return `opp-cloud: ${answer}`;
+  }
+  if (args.action === 'opp-check') { const r = await call('belong_opp_state', { npc: String(opp.npc) }); bad(oppFails(r)); return `opp-check: ${r.name} has one body, named by ${r.named}`; }
+  if (args.action === 'belong-seed') { const r = await call('belong_seed', household); bad(seedFails(r)); kept.types = [...new Set([...kept.types, ...Object.values(r.types as Record<string, string>)])]; keep(); return `belong-seed: ${JSON.stringify(r.made)} on ${r.sims} Sim(s)`; }
+  if (args.action === 'belong-base') { const r = await call('belong_items', household); if (!r.sims.some((s: any) => s.body)) throw new Error('hollow: no Sim of the household in the world'); kept.base[args.key] = r; keep(); return `belong-base ${args.key}: ${of(r)}`; }
+  const base = args.household === 'opp' && args.action === 'belong-home' ? { household: opp.household } as Belong : kept.base[args.key];
+  if (!base) throw new Error(`hollow: no belong-base ${args.key}`);
+  if (args.action === 'belong-home') {
+    const step = () => call('belong_home', { household: String(base.household) });
+    let r = await step();
+    for (const t0 = Date.now(); r.ready < r.sims && Date.now() - t0 < (args.waitS ?? 60) * 1000; r = await step()) await new Promise(x => setTimeout(x, everyMs));
+    bad(homeFails(r));
+    return `belong-home: ${r.name}, ${r.ready} of ${r.sims} Sim(s) stand on the home lot`;
+  }
+  if (args.action === 'belong-out') { const answer = await recloud(base.home); bad(outFails(answer, base.home)); return `belong-out ${args.key}: ${answer}`; }
+  if (args.homeIn) await pageIn(ag, [base.home]);
+  const read = (): Promise<Belong> => call('belong_items', { household: String(base.household) });
+  const judge = (r: Belong) => args.action === 'belong-away' ? belongAway(base, r, kept.types, args.min ?? 1) : belongCheck(base, r);
+  let r = await read();
+  for (const t0 = Date.now(); judge(r).some(x => /: no Sim$|without a body/.test(x)) && Date.now() - t0 < (args.waitS ?? 0) * 1000; r = await read()) await new Promise(x => setTimeout(x, everyMs));
+  bad(judge(r));
+  return `${args.action} ${args.key}: same, ${of(r)}`;
+}
 async function desimSave(ag: Ag, a: any, everyMs = 2000): Promise<any> {
   let r = await ag('desim_save', { fade: a.fade ?? 0, doom: a.doom ?? 0, ...(a.save ? { name: a.save } : {}) });
   if (!r?.ok) throw new Error(`desim_save: ${r?.error}`);
@@ -187,7 +308,8 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
     if (!/^[\w-]+$/.test(args?.name ?? '')) throw new Error('npc_ledger needs a name');
     const f = join(dir, `${args.name}.json`);
     const fi = join(dir, `${args.name}-items.json`);
-    if (args.action === 'clear') { rmSync(f, { force: true }); rmSync(fi, { force: true }); return { ok: true, result: 'cleared' }; }
+    if (args.action === 'clear') { for (const x of [f, fi, join(dir, `${args.name}-belong.json`)]) rmSync(x, { force: true }); return { ok: true, result: 'cleared' }; }
+    if (/^(belong|opp)-/.test(args.action)) return { ok: true, result: await belong(args, ag, join(dir, `${args.name}-belong.json`)) };
     if (['items-base', 'items-check', 'items-live'].includes(args.action)) {
       const rows = await readRows<Items>(ag, 'npc_items'), live = rows.reduce((a, r) => a + r.live, 0), of = (x: Items[]) => `${x.length} household(s), ${x.reduce((a, r) => a + total(r), 0)} item(s)`;
       if (args.action === 'items-live') {
@@ -235,7 +357,7 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
     const rows = await readRows(ag);
     if (args.action === 'returns') {
       const r = await ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['desimreturn'] }), line = `${String(r.result)} ${liveLine(rows)}`;
-      const e = [...returnsFails(line, args), ...twins(rows)];
+      const e = [...returnsFails(line, args), ...twins(rows), ...noBodies(rows)];
       console.log(`npc_ledger returns: ${line}`);
       return e.length ? { ok: false, error: `${e.join('; ')}: ${line}` } : { ok: true, result: line };
     }
@@ -250,7 +372,7 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
 }
 
 if (import.meta.main && process.argv[2] === '--self-check') {
-  const R = (id: string, x: Partial<Row> = {}): Row => ({ id, name: id, active: false, household: 'h', home: 'L', job: 'Cook L2', age: 'Adult', age_days: 3, rel: { z: 'Friend 40' }, sim: true, needs: { Hunger: 50 }, ...x });
+  const R = (id: string, x: Partial<Row> = {}): Row => ({ id, name: id, active: false, household: 'h', home: 'L', job: 'Cook L2', age: 'Adult', age_days: 3, rel: { z: 'Friend 40' }, sim: true, bodies: 1, needs: { Hunger: 50 }, ...x });
   const led = (): Ledger => { const l: Ledger = { marked: {} }; mark(l, [R('a'), R('b'), R('hh', { active: true })]); assert.equal(hold(l, [R('a', { sim: false, needs: undefined }), R('b'), R('hh', { active: true })], 1), ''); return l; };
   const ok = [R('a'), R('b'), R('hh', { active: true })], sw = (x: Partial<Row>) => [R('a', x), ...ok.slice(1)];
   assert.deepEqual(led().held, ['a']);
@@ -266,6 +388,9 @@ if (import.meta.main && process.argv[2] === '--self-check') {
   assert.match(check({ ...led(), held: [] }, ok)[0], /hollow/, 'nobody held');
   assert.deepEqual(homesToPageIn(led(), [R('a', { sim: false }), R('b', { sim: false, home: 'M' }), R('new', { sim: false, home: 'N' }), R('hh', { active: true, sim: false, home: 'H' })]), ['L', 'M']);
   assert.match(check(led(), [R('a'), R('b', { sim: false }), R('hh', { active: true })])[0], /b \(npc\): record but no Sim/, 'an NPC who had a Sim at the save');
+  { const nt: string[] = [], rows = [R('a'), R('b', { sim: false, child_placeholder: true }), R('hh', { active: true })];
+    assert.deepEqual(check(led(), rows, nt), [], 'a placeholder stands in for the body'); assert.match(nt.join(), /b \(npc\): no body, EA's ChildPlaceholder/);
+    assert.match(check(led(), [R('a'), R('b', { sim: false, child_placeholder: false }), R('hh', { active: true })])[0], /b \(npc\): record but no Sim/, 'no body and no placeholder stays a FAIL'); }
   { // the step itself: a fake agent, one clouded home that pages in at the second ask
     const { mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), dir = mkdtempSync(join(tmpdir(), 'npcl-'));
     let rows = [R('a', { home: 'F' }), R('b', { home: 'A' })], clouded = 1;
@@ -285,6 +410,9 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     assert.deepEqual(check(led(), sw({ rel: {} }), [], ['rel']), []);
     assert.deepEqual(check(led(), sw({ bodies: 2 })), ['a: 2 bodies']);
     assert.deepEqual(check(led(), sw({ bodies: 1 })), []);
+    { const old = ok.map(r => ({ ...r, bodies: undefined }));   // an old agent: no bodies in any row
+      assert.match(check(led(), old).join(), /^hollow: the agent sends no bodies count/); assert.match(noBodies([]).join(), /hollow/); assert.deepEqual(noBodies(sw({ bodies: 0 })), []);
+      assert.deepEqual(noBodies([...old.slice(1), R('a', { bodies: 0 })]), [], 'one row with a count is enough: the agent is new'); }
     { const l: Ledger = { marked: {}, held: ['a'] };
       assert.equal(homeFar(l, [R('a', { home_m: 250 })], 250), '');
       assert.match(homeFar(l, [R('a', { home_m: 249 }), R('b', { home_m: 900 })], 250), /hollow/, 'a far home of an NPC that is not held does not count'); }
@@ -342,6 +470,40 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     rows = [base[0], I('b', { 'S.Phone': 2 })];
     assert.match((await st('items-check')).error!, /^FAIL: 2 item difference\(s\): gained: Phone \+1; b: 1 more Phone/);
     await st('clear'); assert.match((await st('items-check')).error!, /no item count/);
+    rmSync(dir, { recursive: true, force: true });
+  }
+  { // belongings per Sim and family inventory
+    const H = (o: Partial<Belong> = {}): Belong => ({ household: 7, name: 'Bee', home: 'F', sims: [{ id: 1, name: 'a', body: true, items: { 'S.Fish': 1, 'S.Phone': 1 } }, { id: 2, name: 'b', body: true, items: { 'S.Fish': 2 } }], family: { 'S.Gem': 1 }, ...o });
+    const S = (a: Counts, b: Counts, body = true) => [{ id: 1, name: 'a', body, items: a }, { id: 2, name: 'b', body, items: b }];
+    assert.deepEqual(belongCheck(H(), H()), []);
+    assert.deepEqual(belongCheck(H(), H({ sims: S({ 'S.Fish': 2, 'S.Phone': 1 }, { 'S.Fish': 1 }) })), ['a: Fish 1 -> 2', 'b: Fish 2 -> 1'], 'same total, other Sims');
+    assert.deepEqual(belongCheck(H(), H({ sims: S({ 'S.Phone': 1 }, { 'S.Fish': 2 }), family: { 'S.Gem': 1, 'S.Fish': 1 } })), ['a: Fish 1 -> 0', 'family inventory: Fish 0 -> 1'], 'F2: left with the family');
+    assert.deepEqual(belongCheck(H(), H({ sims: H().sims.slice(0, 1) })), ['b: not in the household']);
+    assert.deepEqual(belongCheck(H(), H({ sims: S({}, {}, false) })), ['a: no Sim', 'b: no Sim']);
+    assert.match(belongCheck(H({ sims: [] }), H()).join(), /hollow/);
+    const away = H({ sims: S({}, {}, false), family: { 'S.Gem': 1, 'S.Fish': 3 } });
+    assert.deepEqual(belongAway(H(), away, ['S.Fish', 'S.Gem'], 2), [], 'the starter phone is not judged while away');
+    assert.deepEqual(belongAway(H(), { ...away, family: { 'S.Gem': 1, 'S.Fish': 2 } }, ['S.Fish', 'S.Gem'], 2), ['Bee: Fish 3 -> 2 in all']);
+    assert.match(belongAway(H(), H(), ['S.Fish'], 1).join(), /hollow: 0 Sim/); assert.match(belongAway(H(), away, [], 1).join(), /hollow: no seeded/);
+    assert.deepEqual(oppFails({ bodies: 1, named: 1 }), []); assert.equal(oppFails({ bodies: 0, named: 1 }).length, 1); assert.equal(oppFails({ bodies: 1, named: 0 }).length, 1);
+    const { mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), dir = mkdtempSync(join(tmpdir(), 'npcb-'));
+    let now = H(), begun = 'recloud: begun recloud:0xF', rc = 'recloud: recloud refused lot=0xF: occupied (desim kept: keep n; )'; const athome = { name: 'Bee', sims: 2, ready: 2 }, made: any = { harvest: 2, fish: 3, gem: 2, potion: 2, book: 2, phone: 2 };
+    const st = (action: string, x = {}) => npcLedger({ action, name: 't', key: 'A', ...x }, async (c, a) => ({ ok: true, result: c === 'belong_seed' ? { sims: 2, made, types: { fish: 'S.Fish' } } : c === 'belong_items' ? now : c === 'belong_home' ? athome
+      : c === 'belong_opp' || c === 'belong_opp_state' ? { phase: 'accepted', npc: 5, household: 7, name: 'n', bodies: 1, named: 1 } : c === 'reflect_call' && a.args[0] === 'recloud-poll' ? rc : c === 'reflect_call' && String(a.args[0]).startsWith('recloud:') ? begun : -1 }), dir);
+    assert.match((await st('belong-check')).error!, /hollow: no belong-base A/); assert.match((await st('opp-check')).error!, /hollow: no opp-start/);
+    assert.match((await st('belong-seed')).result, /on 2 Sim/); assert.match((await st('belong-base')).result, /2 of 2 in the world, on them 4, family 1/); assert.match((await st('belong-check')).result, /same/);
+    now = away; assert.match((await st('belong-away', { min: 2 })).result, /same, Bee: 0 of 2/); assert.match((await st('belong-check')).error!, /FAIL: a: no Sim/);
+    assert.match((await st('opp-start')).result, /names n/); assert.match((await st('opp-check')).result, /one body/); assert.match((await st('opp-cloud')).result, /keep n;/);
+    assert.match((await st('belong-home', { household: 'opp' })).result, /2 of 2/); athome.ready = 1; assert.match((await st('belong-home', { waitS: 0 })).error!, /hollow: 1 of 2/);
+    assert.equal(homeFails({ sims: 0, ready: 0 }).length, 1);
+    assert.match((await st('belong-out')).error!, /hollow: lot 0xF did not cloud: .*desim kept: keep n/, 'a refusal fails with its reason');
+    rc = 'recloud: recloud refused lot=0xF: near a household Sim'; assert.match((await st('opp-cloud')).error!, /hollow: .*not refused for n: .*near a household/);
+    rc = 'recloud: recloud out lot=0xF objects=3 same=1'; assert.match((await st('belong-out')).result, /^belong-out A: /); assert.match((await st('opp-cloud')).error!, /hollow/);
+    rc += ' FAIL outside destroyed'; assert.match((await st('belong-out')).error!, /FAIL outside/);
+    rc = 'recloud: running recloud:0xF'; assert.match((await st('belong-out', { waitS: -1 })).error!, /hollow: no re-cloud answer/);
+    begun = 'recloud: REFUSED busy with recloud-npc'; assert.match((await st('belong-out')).error!, /did not start: .*busy/);
+    delete made.potion; assert.match((await st('belong-seed')).error!, /no potion/);
+    await st('clear'); assert.match((await st('belong-check')).error!, /hollow/);
     rmSync(dir, { recursive: true, force: true });
   }
   assert.deepEqual(check(led(), ok.slice(1)).length, 2, 'lost record: count and name');

@@ -51,7 +51,7 @@ const abortOp = (cwd: string) => { if (existsSync(join(gitDir(cwd), 'CHERRY_PICK
 const conflicted = (cwd: string) => git(cwd, 'diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 const short = (c: string) => c.slice(0, 9);
-const trailers = (session?: string) => ['Assisted with AI', ...(session ? [/^Claude-Session:/.test(session) ? session : `Claude-Session: ${session}`] : [])].join('\n');
+const trailers = (session?: string) => ['Assisted with AI', ...(session ? [/^Claude-Session\x3a/.test(session) ? session : `Claude-Session\x3a ${session}`] : [])].join('\n');
 
 export const readLedger = (f = LEDGER): Fix[] => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l)) : [];
 export const inScope = (fix: Fix, l: { name: string }, branch = '') => fix.scope.split(',').map(s => s.trim()).filter(Boolean).some(s => s === 'all' || l.name.includes(s) || branch.includes(s));
@@ -455,7 +455,7 @@ function selfTest() {
     assert.match(r, /merged \w{9}; set line-p1 \(asi\); pushed/, r); assert.equal(builds[0].native, true);
     assert.ok(isAncestor(wt, f1.commit) && !isAncestor(wt, fOut.commit), 'out-of-scope fix not merged');
     assert.match(readFileSync(join(wt, 'q/line.json'), 'utf8'), /line-p1/); assert.equal(st.lastGood, g(wt, 'rev-parse', 'HEAD'));
-    assert.match(g(wt, 'log', '-1', '--format=%B'), /Assisted with AI\nClaude-Session: https:\/\/example\.invalid\/s\s*$/, 'trailers last');
+    assert.match(g(wt, 'log', '-1', '--format=%B'), /Assisted with AI\nClaude-Session\x3a https:\/\/example\.invalid\/s\s*$/, 'trailers last');
     // ancestor skip: nothing merged, no build
     r = propagateLine(l, [f1], st, o); assert.match(r, /up to date/); assert.equal(builds.length, 1);
     // known conflicts: builds.json union by name, index.md keep both

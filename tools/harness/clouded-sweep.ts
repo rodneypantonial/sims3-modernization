@@ -627,3 +627,11 @@ async function selfTest() {
 }
 
 if (process.argv.includes('--self-test') && import.meta.main) await selfTest();   // also imported by repro.ts / verdict.ts
+// mutants for gate-check --run-mutants (check: its --self-test)
+// mutant: ["lot id rounded","BigInt(id).toString(16)","Number(id).toString(16)"]
+// mutant: ["late page-in read as a result","l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l)","l.includes(`cloudedborn: pagein lot=0x${hex} `)"]
+// mutant: ["pose differs passes","/census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l)","/census=equal/.test(l)"]
+// mutant: ["page-in error code passes","/ rc=0 /.test(l) && /census=equal\\b/.test(l)","/census=equal\\b/.test(l)"]
+// mutant: ["page-in census passes","/ rc=0 /.test(l) && /census=equal\\b/.test(l)","/ rc=0 /.test(l)"]
+// mutant: ["permanent refusal retried","!refusedSkip(t) && /^recloud: recloud refused","/^recloud: recloud refused"]
+// mutant: ["ended sweep resumes","s.begun && !s.ended","s.begun"]

@@ -148,7 +148,9 @@ namespace Ts3Fixes
                 if (sFpoId != 0 && Instantiator.kCloudedModGuardG2 && MgDestroy(this, id)) return;   // docs/402 G2 (ModGuard.cs)
                 CiMarkDestroy(this, id);  // docs/370 §102 diag (CloudedIdentity.cs)
                 if (sFpoOwn.Count > 0 && id != 0) FpoCascadeSeen(id);   // docs/399 sec. 14.4
-                DestroyOrig();
+                ulong was = sMgDying;
+                if (sFpoId != 0 && sMgTombIds.ContainsKey(id)) sMgDying = id;   // docs/402: its own UnParent / inventory removal must not flush the lot
+                try { DestroyOrig(); } finally { sMgDying = was; }
                 SdiUrnDestroy(this, id);  // docs/359 (SimDescIndex.cs)
                 FpoDestroyNote(this, id);  // docs/399 sec. 14.5 diag (CloudedFrozenPageOut.cs)
                 if (id == 0 || !sPl.Seeded || !sPl.Has(id)) return;

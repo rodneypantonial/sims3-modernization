@@ -34,6 +34,10 @@ namespace Ts3Fixes
         // by the armed keep set (no longer in that list); other = any other Sim on the lot. None of the three: EA's count stands.
         public static bool SimsOn(int listed, int kept, bool other) { return other || listed + kept == 0; }
 
+        // The in-play trigger (docs/416): may a Sim on the lot be passed over because it stays inside? hidden = Hidden, read now. Once the
+        // page-out holds its keep set (armed), only the NPCs that set counted: one that went in later waits for the next round.
+        public static bool StaysInside(bool hidden, bool armed, bool counted) { return hidden && (!armed || counted); }
+
         // A Sim about to walk out of a kept rabbit hole on a paged-out lot: the lot pages in before the walk-out when it is seen. Unseen,
         // the Sim counts as outside from the walk-out on (Hidden false) and the scan's rules answer. Player scope never waits for the scan.
         public static bool ExitPagesIn(bool rowOut, bool player, bool seen) { return rowOut && (player || seen); }

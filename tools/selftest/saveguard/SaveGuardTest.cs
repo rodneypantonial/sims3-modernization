@@ -8,7 +8,7 @@ using Sims3.SimIFace;
 namespace Sims3.SimIFace
 {
     public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
-    public static class Simulator { public static void Sleep(uint n) { } }
+    public static class Simulator { public static void Sleep(uint n) { } public static void DestroyObject(ObjectGuid g) { Ts3Fixes.Fixes.Gone(g.Value); } }
     public static class Objects { public static bool IsValid(ObjectGuid g) { if (Ts3Fixes.Fixes.IdsThrow) throw new InvalidOperationException(); return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
 }
 namespace Sims3.Gameplay.Abstracts
@@ -48,6 +48,7 @@ namespace Ts3Fixes
         static List<string> Live = new List<string>(), Log = new List<string>(), How = new List<string>();
         static List<ulong> Def = new List<ulong>(), Merged = new List<ulong>(), Drop = new List<ulong>(), Exempt = new List<ulong>();
         public static int OnLot; public static bool IdsThrow, LineThrows;
+        public static void Gone(ulong id) { Alive.Remove(id); Live.RemoveAll(s => s.StartsWith(id.ToString("X16"))); }
         static Dictionary<ulong, bool> sCbHhBorn = new Dictionary<ulong, bool>();
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
@@ -83,11 +84,18 @@ namespace Ts3Fixes
         static bool CslDeferred(ulong id) { return Def.Contains(id); }
         static readonly List<ulong> Back = new List<ulong>();   // lots whose released dead Sims were asked back
         static void CiLotIn(ulong id, int rc) { Back.Add(id); }
+        static readonly List<ulong> Graves = new List<ulong>(), Stuck = new List<ulong>(); static bool GraveThrows;   // lots with held dead Sims; Stuck: no live urn takes the Sim
+        static List<ulong> CiUrnLots() { return new List<ulong>(Graves); }
+        static bool CiUrnsHeld(ulong id) { return Graves.Contains(id); }
+        static void CiUrnsBack(ulong id, bool isIn) { if (GraveThrows) { GraveThrows = false; throw new InvalidOperationException(); } Back.Add(isIn ? id : id + 1000); if (!Stuck.Contains(id)) Graves.Remove(id); }
+        static string GravesAt(bool travel, string kind) { Back.Clear(); Log.Clear(); SgRefuse(travel, kind); Back.Sort(); return string.Join(",", Back.ConvertAll(v => v.ToString()).ToArray()); }
         static long CbNowUs() { return DateTime.UtcNow.Ticks / 10; }
         static int CbIndex(ulong id) { return Rows.IndexOf(id); }
         static void In(string how, ulong id) { How.Add(how); if (--PageInAfter <= 0) Rows.Remove(id); }
         static void RcSavePageInLot(ulong id) { In("rc", id); }
-        static bool CbPageIn(ulong id, string why) { if (sSgLastTry != 0) { How.Add("last" + (sSgLastTry == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
+        static bool Homes, SimPending; // Homes: the lots out are NPC homes and no household is active (CbClearEnsure's rule)
+        static bool HomeLoads() { return CloudedCore.BornHouseholdPageIn(true, CloudedCore.PageInScopeKnown(false, false, true, false, SimPending), false, false); }
+        static bool CbPageIn(ulong id, string why) { if (Homes && !HomeLoads()) { How.Add("wait"); return false; } if (sSgLastTry != 0) { How.Add("last" + (sSgLastTry == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             if (Throws) throw new InvalidOperationException();
@@ -167,8 +175,25 @@ namespace Ts3Fixes
 
         static CbCheck K(ulong id, long n) { return new CbCheck { Id = id, N = n, C = 1 }; }
 
+        // dead Sims the page-out took off live graves: back before EA's write. Lot 10 is out (fully or half loaded), lot 20 is in and its
+        // check still waits (a travel save never waits for it). "1010" = given back as a lot that is out
+        static void GraveCases()
+        {
+            Reset(); Rows.Add(10); Graves.AddRange(Us(10, 20));
+            Ok(GravesAt(true, "travel save") == "20,1010" && Graves.Count == 0, "graves: a travel save gives back both");
+            Ok(Logged("graves given back before the write lot=0x000000000000000A out=1") && Logged("lot=0x0000000000000014 out=0") && !Logged("in no save"), "graves: one line per lot");
+            Ok(GravesAt(true, "travel save") == "", "graves: once");
+            Graves.AddRange(Us(10, 20)); Ok(GravesAt(false, CloudedSaveGuardCore.kMove) == "20,1010", "graves: the town move too");
+            Graves.AddRange(Us(10, 20)); Ok(GravesAt(false, "save") == "20" && Graves.Count == 1, "graves: a normal save is refused for the lot that is out, its Sims stay held");
+            CloudedSaveGuardCore.MoveCancels = true; Ok(GravesAt(false, CloudedSaveGuardCore.kMove) == "", "graves: a move save that is refused"); CloudedSaveGuardCore.MoveCancels = false;
+            Stuck.Add(10); Ok(GravesAt(true, "travel save") == "1010" && Logged("ERROR graves lot=0x000000000000000A") && Logged("in no save"), "graves: a Sim without a live grave is named"); Stuck.Clear();
+            Graves.Clear(); Graves.AddRange(Us(10, 20)); GraveThrows = true; Ok(GravesAt(true, "travel save") == "20" && Logged("graves threw"), "graves: a throw does not stop the next lot");
+            Graves.Clear(); Back.Clear(); Reset();
+        }
+
         static void Game()
         {
+            GraveCases();
             List<string> src = Ls(L(1, "A"), L(2, "B"), L(3, "C"));
             // SgOut
             Reset(); Rows.AddRange(Us(10, 11, 12)); Def.Add(10); sCarry[11] = true;
@@ -177,9 +202,14 @@ namespace Ts3Fixes
             // SgRetry: both ways in, until the lot is in
             Reset(); Rows.Add(10); sRcLots[10] = new RcLot { Census = src }; PageInAfter = 2;
             List<ulong> paged = new List<ulong>();
-            Ok(SgRetry(false, paged) == 1 && Rows.Count == 0 && string.Join(",", How.ToArray()) == "rc,cb" && paged.Contains(10), "SgRetry: " + string.Join(",", How.ToArray()));
+            Ok(SgRetry(false, paged) == 1 && Rows.Count == 0 && string.Join(",", How.ToArray()) == "rc,cb" && paged.Contains(10) && Logged("save retry tries=2 left=0 "), "SgRetry: " + string.Join(",", How.ToArray()));
             Reset(); Rows.Add(10); PageInAfter = 1000; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
             Ok(SgRetry(false, paged) == 0 && How.Count >= 1 && SgOut().Count == 1, "SgRetry: ceiling, at least one attempt");
+            // a save with no household left: the NPC homes load in its retry, nothing is out, the write goes ahead; a Sim about to be selected waits
+            Reset(); Rows.AddRange(Us(10, 11)); Def.AddRange(Us(10, 11)); Homes = true;
+            Ok(SgRetry(false, paged) == 2 && SgOut().Count == 0 && !SgRefuse(false, "save"), "no household: the homes load and the save goes ahead, not refused");
+            Reset(); Rows.Add(10); Def.Add(10); SimPending = true; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
+            Ok(SgRetry(false, paged) == 0 && SgOut().Count == 1, "a Sim about to be selected: the home waits"); Homes = SimPending = false;
             Ok(AliveN >= How.Count && AliveN > 0, "SgRetry: every attempt refreshes the save gate");
             // re-cloud: same count, other object = refused, at every save
             Reset(); CbCheck k = K(10, 3); Live = Ls(L(1, "A"), L(2, "B"), L(9, "X"));
@@ -226,6 +256,30 @@ namespace Ts3Fixes
                 Ok(i == 2 ? got == 0 && !How.Exists(h => h.StartsWith("last")) : got == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && Rows.Count == 4 && sSgLastTry == 0, "last try " + i + ": " + string.Join(",", How.ToArray()));
                 sCbHhBorn.Clear(); LotManager.None = 0; sSgMove = false;
             }
+            // sec. 233: a deferred lot that can never be read: every save tries it and is refused; written empty never
+            Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; PageInAfter = 1000; Rows.Add(10); Def.Add(10); paged.Clear();
+            SgBegin(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && sSgOutAsked.Count == 0, "out: a background save asks nobody");
+            SgBegin(); sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
+            Ok(SgRetry(false, paged) == 0 && How.Count == 0 && SgOutRefuse(SgOut(), false, "save"), "out: first save refused, no last try");
+            sCarryRedo = true; SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save"), "out: the retry of the same save is refused"); sCarryRedo = false;
+            SgBegin(); LotManager.None = 10; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
+            Ok(SgRetry(false, paged) == 0 && SgOut().Count == 1 && SgOutRefuse(SgOut(), false, "save"), "out: still not readable, the second save is refused: never written empty");
+            SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save"), "out: and every later one"); LotManager.None = 0;
+            Rows.Add(11); SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 2, "out: another lot is refused too"); Rows.Remove(11);
+            SgBegin(); sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
+            Ok(SgRetry(false, paged) == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && !SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 0, "out: the last try brings it in");
+            Rows.Add(10); SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && !SgOutAsked(SgOut()), "out: out again starts anew");
+            SgShortReset(); Ok(sSgOutAsked.Count == 0, "out: world quit clears");
+            SgBegin(); Ok(SgOutRefuse(null, false, "save"), "out: unknown count refused"); SgBegin(); Ok(SgOutRefuse(null, false, "save") && !SgOutRefuse(null, true, "travel"), "out: unknown count, next save refused too");
+            // sec. 233: a lot that is in without its saved scripts (its row has ended): out at every save, named once, never loaded again
+            SgShortReset(); Rows.Clear(); Def.Clear(); How.Clear(); Log.Clear(); SgBegin(); Ok(!SgOutRefuse(SgOut(), false, "save"), "no scripts: nothing yet");
+            SgNoScript(12, "t"); Ok(Logged("ERROR lot=0x000000000000000C has objects without their saved scripts (t)"), "no scripts: named"); Log.Clear(); SgNoScript(12, "u"); Ok(Log.Count == 0, "no scripts: named once");
+            Ok(SgHold(12) && SgRetryLeft() == 0 && SgOutReason(12) == "no saved scripts, t", "no scripts: no second load: " + SgOutReason(12));
+            for (int i = 0; i < 3; i++) { SgBegin(); List<ulong> o = SgOut(); Ok(SgOutRefuse(o, false, "save") && o.Count == 1 && o[0] == 12, "no scripts: save " + i + " refused, the lot is named"); }
+            Ok(!SgOutRefuse(SgOut(), true, "travel"), "no scripts: a travel save goes on");
+            Rows.Add(12); Def.Add(12); { List<ulong> o = SgOut(); Ok(SgOutRefuse(o, false, "save") && o.Count == 1, "no scripts: a lot that is out is counted once"); } Rows.Clear(); Def.Clear();
+            SgShortReset(); Ok(sSgNoScript.Count == 0 && !SgOutRefuse(SgOut(), false, "save"), "no scripts: world quit clears");
+            SgShortReset(); Def.Clear(); Instantiator.kCloudedSaveRefuseShort = false;
             // town move: long retry, never refused; background save: refused, the question stays open
             Reset(); Rows.Add(10); PageInAfter = 1; sSgMove = true; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
             Ok(SgRetry(false, new List<ulong>()) == 1, "town move: the retry of a travel save"); sSgMove = false;
@@ -270,6 +324,18 @@ namespace Ts3Fixes
             SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("lost=1"), "born row by its mark");
             SgShortReset(); k.C++; SgJudge(k, null, null, 0); Ok(!SgRefuse(false, "save"), "another source's mark is not used");
             Count = 2; SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("objects=2 source=3"), "deferred lot by count");
+            {   // docs/370 §232: a save-load deferred lot (no source list) is judged by the plain count. A spawned bird over the lot
+                // (global manager, never in the lot's list) took one off that count: "objects=98 source=99", a loss that was none.
+                Dictionary<ulong, bool> sp = new Dictionary<ulong, bool>(); sp[0xB1UL] = true;
+                int c, w, o;
+                CloudedCore.SpawnOutParts(Us(1, 2, 0xB1UL), sp, new Dictionary<ulong, int>(), Us(0xB1UL), Us(0xB1UL), out c, out w, out o);
+                Reset(); k = K(10, 99); k.Defer = true; Count = 99 - c; SgJudge(k, null, null, 0);
+                Ok(!SgRefuse(false, "save") && !Logged("objects=98 source=99"), "deferred lot, a spawned bird outside the lot's list: whole, the save is not refused");
+                // the same bird and one list object really gone: still a loss
+                CloudedCore.SpawnOutParts(Us(1, 0xB1UL), sp, new Dictionary<ulong, int>(), Us(0xB1UL), Us(0xB1UL), out c, out w, out o);
+                Reset(); k = K(10, 99); k.Defer = true; Count = 98 - c; SgJudge(k, null, null, 0);
+                Ok(SgRefuse(false, "save") && Logged("objects=98 source=99"), "deferred lot, a lost object beside a spawned bird: refused");
+            }
             // a check still waiting gets CbFinish's corrections; CbFinish's own state already has them
             for (int i = 0; i < 3; i++)
             {
@@ -279,6 +345,8 @@ namespace Ts3Fixes
             Reset(); Delta = 1; SgJudge(K(10, 3), null, new CbLotState { Count = 2 }, 0); Ok(sSgShort.Count == 1, "CbFinish's state is not corrected again");
             // a reloaded re-cloud row
             SgShortReset(); Count = 5; sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src; SgJudge(k, null, null, 0); Ok(sSgShort.Count == 1, "saved census of a re-cloud row");
+            Reset(); k = K(10, 3); Count = 3; Live = Ls(L(1, "A"), L(2, "B"), L(9, "X")); sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src; SgJudge(k, null, null, 0);
+            Ok(SgRefuse(false, "save") && Logged("lot=0x000000000000000A lost=1 source=3 first " + L(3, "C")), "saved census of a re-cloud row: the count is right, the lost object is found by id");
             // kept set pieces: counted once
             Reset(); sCbKept[10] = new List<ObjectGuid> { new ObjectGuid(5), new ObjectGuid(6), new ObjectGuid(7), new ObjectGuid(8) };
             Kept[5] = new Sims3.Gameplay.Objects.Decorations.Mimics.MovieSetPiece(); Kept[6] = new Sims3.Gameplay.Objects.Decorations.Mimics.Other();
@@ -349,6 +417,12 @@ namespace Ts3Fixes
             sCbBackoff.Clear(); Ok(PageIn(page, all) == 0 && Live.Count == 22 && Rows.Count == 0 && sSgPartial.Count == 0 && sSgShort.Count == 0, "short: the retry brings the rest, nothing twice");
             Ok(Lines("recloud: short page-in repaired lot=0x000000000000000A found=22 stored=22 load=2") == 1 && Lines("FAIL page-in short") == 1 && sC[9337] == c7 + 1, "short: the repair has its own line");
             sSaveBarrier = true; SgBegin(); Ok(!SgRefuse(false, "save"), "short: repaired, the save is written");
+            // the harness op: one load of the named lot loses every third object, the retry brings them back
+            open(); Ok(SgOp("saveguard-half:0x000000000000000B") == "save-guard: half load armed lot=0x000000000000000B" && PageIn(page, all) == 0 && Live.Count == 22, "half: another lot loads whole");
+            open(); SgOp("saveguard-half:0x000000000000000A"); Ok(PageIn(page, all) == S && Live.Count == 14 && Rows.Contains(10) && Logged("half load lot=0x000000000000000A destroyed=8 of 22"), "half: a third is gone, the row stays");
+            sCbBackoff.Clear(); Ok(PageIn(page, all) == 0 && Live.Count == 22 && Rows.Count == 0, "half: the retry is whole");
+            open(); SgOp("saveguard-half:0x000000000000000A"); SgOp("saveguard-on"); Ok(PageIn(page, all) == 0 && Live.Count == 22, "half: disarmed");
+            Ok(SgOp("saveguard-half:x").Contains("unknown") && SgOp("saveguard-half:0x0").Contains("unknown"), "half: a bad lot id is refused"); sC[9336] = c6 + 1; sC[9337] = c7 + 1;
             // never complete: bounded loads, one last line, the save tries again and is refused
             open(); for (int i = 0; i < 8; i++) { if (i < 6 && sSgPartial.ContainsKey(10) && sCbBackoff[10] != long.MaxValue) sCbBackoff.Clear(); PageIn(page, 0); }
             Ok(sC[9336] == c6 + 1 + CloudedSaveGuardCore.kShortLoads && Lines("FAIL page-in short") == CloudedSaveGuardCore.kShortLoads && Lines("ERROR short page-in not repaired lot=0x000000000000000A found=1 stored=22 loads=4") == 1 && sC[9338] == c8 + 1, "short for good: " + (sC[9336] - c6 - 1) + " loads, one last line");

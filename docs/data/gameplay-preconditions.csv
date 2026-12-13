@@ -341,3 +341,9 @@ npc_records,NpcRecordsHandlers,Any,none (read: one row per resident of a househo
 npc_items,NpcRecordsHandlers,Any,none (read: NPC items per household by type; docs/1004),harness,,handler,none
 stackguard_repro,StackGuardReproHandlers,Any,none (TEST-ONLY: native->managed MethodInfo.Invoke recursion on the sim thread until [Interp] StackGuardKB refuses; docs/873 §9),stress,forced C stack exhaustion for the [Interp] StackGuardKB repro only; guard off = native crash,handler,none
 tomb_door_lock,DoorHandlers,Live,none: test-only force of EA's tomb-door lock effect (each tomb-room door to Nobody and back to its own lock; docs/370 §217.7),harness,a community lot id (refuses household / selected-Sim / unknown-scope lots),handler,none
+belong_items,BelongingsHandlers,Any,none (read),harness,,handler,none
+belong_seed,BelongingsHandlers,Live,none: items put into the inventories of a household's Sims (a harvestable / fish / gem / potion / book / phone each),cheat,in a world; live mode,handler,live
+belong_home,BelongingsHandlers,Live,none: the household's Sims are placed on the home lot and reset (testing the belongings of NPCs that go home),cheat,in a world; live mode,handler,live
+belong_opp,BelongingsHandlers,Live,none: an opportunity of the active household is started for an NPC the test picks,cheat,in a world; live mode,handler,live
+belong_opp_state,BelongingsHandlers,Any,none (read),harness,,handler,none
+save_result,ControlHandlers,Any,none (read: state of the last save request),harness,,handler,none

@@ -69,21 +69,26 @@ namespace Ts3Fixes
 
         // after = SaveAllCore.After of the job's answer (1 stays in, 2 "(retry)"): how long the lot waits before it is asked again
         // docs/416 sec. 8. The planned route holds the lot: the Sim stands in the box grown by 5 m, or a segment (or the gap between two) meets it,
-        // or the straight segments are shorter than the route says it is (a curve they do not describe). seg = ax, az, bx, bz per segment.
+        // or the segments are shorter than the route says it is and the lot is within reach: len + 5 m of the Sim. A segment is a run of path
+        // nodes and only its two ends are read, so most long routes are "short"; without the reach test one such Sim held every lot (run
+        // sv-rcauto-visits, 2026-12-13). A household, selected or unknown-scope Sim holds there at any distance. seg = ax, az, bx, bz per segment.
         public const float kPathPadM = 5f;
-        public static bool PathHolds(float[] seg, float px, float pz, float len, float[] box)
+        // answer: null = free, else the branch that holds (for the log)
+        public static string PathHolds(float[] seg, float px, float pz, float len, float[] box, bool household)
         {
-            if (seg.Length == 0 || !(len >= 0f)) return true;
-            if (CloudedHouseholdCore.SegHitsBox(px, pz, px, pz, box[0], box[1], box[2], box[3], kPathPadM)) return true;
+            if (seg.Length == 0) return "no-segments";
+            if (!(len >= 0f)) return "length-unreadable";
+            if (CloudedHouseholdCore.SegHitsBox(px, pz, px, pz, box[0], box[1], box[2], box[3], kPathPadM)) return "at-lot";
             double sum = 0;
             for (int i = 0; i < seg.Length; i += 4)
             {
-                if (CloudedHouseholdCore.SegHitsBox(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], box[0], box[1], box[2], box[3], kPathPadM)) return true;
-                if (i > 0 && CloudedHouseholdCore.SegHitsBox(seg[i - 2], seg[i - 1], seg[i], seg[i + 1], box[0], box[1], box[2], box[3], kPathPadM)) return true;
+                if (CloudedHouseholdCore.SegHitsBox(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], box[0], box[1], box[2], box[3], kPathPadM)) return "segment";
+                if (i > 0 && CloudedHouseholdCore.SegHitsBox(seg[i - 2], seg[i - 1], seg[i], seg[i + 1], box[0], box[1], box[2], box[3], kPathPadM)) return "gap";
                 double dx = seg[i + 2] - seg[i], dz = seg[i + 3] - seg[i + 1];
                 sum += Math.Sqrt(dx * dx + dz * dz);
             }
-            return sum < len * 0.95 - 1;
+            if (!(sum < len * 0.95 - 1)) return null;
+            return household || CloudedHouseholdCore.BoxDist(px, pz, box[0], box[1], box[2], box[3]) <= len + kPathPadM ? "longer-than-segments" : null;
         }
 
         // the passive summary: an answer without Sim names and ids (null = the lot went out), and the line itself (asks/different lots)

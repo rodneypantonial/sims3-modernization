@@ -16,6 +16,7 @@ namespace Ts3Fixes
 
         readonly Dictionary<ulong, int> mOwned = new Dictionary<ulong, int>();
         public int Claims, Releases, TwoOwners, PlayerRefused, ForeignRefused, HalfBuilt, High;
+        public ulong TwoOwnersId;   // the last second claim's Sim, for the stand-down line
 
         public int Count { get { return mOwned.Count; } }
         public bool Owned(ulong id) { return mOwned.ContainsKey(id); }
@@ -25,7 +26,7 @@ namespace Ts3Fixes
         public int Claim(ulong id, bool player)
         {
             if (player) { PlayerRefused++; return kPlayer; }
-            if (mOwned.ContainsKey(id)) { TwoOwners++; return kTwoOwners; }
+            if (mOwned.ContainsKey(id)) { TwoOwners++; TwoOwnersId = id; return kTwoOwners; }
             mOwned[id] = 0;
             Claims++;
             if (mOwned.Count > High) High = mOwned.Count;
@@ -115,3 +116,25 @@ namespace Ts3Fixes
         }
     }
 }
+// mutants for gate-check --run-mutants (check: node tools/selftest/farsimown/run.ts)
+// mutant: ["own: player Sim claimed","if (player) { PlayerRefused++; return kPlayer; }",""]
+// mutant: ["own: second owner takes the row","if (mOwned.ContainsKey(id)) { TwoOwners++; TwoOwnersId = id; return kTwoOwners; }",""]
+// mutant: ["own: conflict Sim not named","TwoOwnersId = id; return","return"]
+// mutant: ["own: high water not kept","if (mOwned.Count > High) High = mOwned.Count;",""]
+// mutant: ["own: mark off does nothing","on ? m | bit : m & ~bit","on ? m | bit : m"]
+// mutant: ["own: half built not counted","{ if (on) HalfBuilt++; return false; }","{ return false; }"]
+// mutant: ["own: other lane releases","if (owner != FarHoldCore.OwnerFS) { ForeignRefused++; return kForeign; }",""]
+// mutant: ["own: released with marks","if (m != 0) { HalfBuilt++; return kMarksLeft; }",""]
+// mutant: ["own: clear counts all rows","if (m != 0) n++;","n++;"]
+// mutant: ["own: ids not sorted","l.Sort(); return l;","l.Sort(); l.Reverse(); return l;"]
+// mutant: ["own: dwell keeps the old start","r.FarSince = r.EnteredAt; moved = true;","moved = true;"]
+// mutant: ["own: parked dwell keeps the old start","r.ParkedSince = r.EnteredAt; moved = true;","moved = true;"]
+// mutant: ["own: dwell moved in other states","r.State != FM.Live || ",""]
+// mutant: ["own: free will off ignored","return freeWillOffForAll || situations > 0;","return situations > 0;"]
+// mutant: ["own: far dwell not raised","{ c.FarDwellMin = min; bits |= 1; }","{ bits |= 1; }"]
+// mutant: ["own: parked dwell not raised","{ c.ParkedDwellMin = min; bits |= 2; }","{ bits |= 2; }"]
+// mutant: ["own: no stand-down on a tight ring","if (fit < 0) return bits | 8;",""]
+// mutant: ["own: ring raised","if (c.RingCm > fit)","if (c.RingCm != fit)"]
+// mutant: ["own: household tier","if (FM.ScopeExcl(excl)) return 0;",""]
+// mutant: ["own: excluded Sim handed off","trigger || excl != FM.XNone || dCm","trigger || dCm"]
+// mutant: ["own: pending live is not far","state <= FM.PendingLive","state < FM.PendingLive"]

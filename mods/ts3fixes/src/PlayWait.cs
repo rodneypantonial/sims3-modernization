@@ -1,0 +1,187 @@
+using System;
+using System.Text;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.SimIFace;
+using Sims3.UI.GameEntry;
+namespace Ts3Fixes
+{
+    // docs/1016: the "Loading..." screen after Play that never closes. EA's MiniLoad.WaitForLotsTask waits in
+    // ScriptCore.World.WaitForLot until no object or Sim on the chosen lot is still loading; that wait has no time limit.
+    //   "play: wait" lines (always on, logging only): what the flow waits for at 10, 30, 60 s and then each minute, 8 at most.
+    //   playwaitguard (tuning kPlayWaitGuard, default off until its forced repro passed): inside a MiniLoad the native wait runs
+    //     on a helper task. EA's flow goes on without the answer only after 120 s in the wait, 60 s without any movement and
+    //     with none of our page-ins in flight (PlayWaitCore). The helper is then destroyed, so no task stays in the native wait.
+    // Household rule: the chosen lot is the household's own. Before that point the result is EA's; at that point EA would wait
+    // on. HouseholdToo does not apply: no exemption is lifted.
+    // Counters: [9374] lines, [9375] longest Play wait in ms, [9376] waits the guard ended.
+    public static partial class Fixes
+    {
+        static ulong sPwLot;                   // the lot of the running WaitForLot
+        static bool sPwIn, sPwDone, sPwHooked;
+        static bool sPwOff;                    // a helper task outlived its removal: no more guarding this session
+        static int sPwWatch;
+
+        static void PwApply()
+        {
+            sPwHooked = Patch(typeof(ScriptCore.World), "WaitForLot", new Type[] { typeof(ulong), typeof(bool), typeof(bool) }, typeof(PlayWaitHooks), "WaitForLotHook", "WaitForLotOrig");
+            if (!sPwHooked) DiagLine("play: wait hook refused: " + AppliedLog()[AppliedLog().Count - 1]);
+        }
+
+        static void PwReset() { sPwIn = false; sPwDone = false; }
+
+        // before EA places or activates the family: a chosen lot that is still clouded is whole before the flow waits for it
+        static void PwLotWhole(ulong lotId)
+        {
+            PwReset();
+            try { CbFirst(LotManager.GetLot(lotId), "play"); }
+            catch (Exception e) { DiagLine("play: page-in of the chosen lot threw " + e.GetType().Name + ": " + e.Message); }
+        }
+
+        public class PlayWaitHooks
+        {
+            public bool WaitForLotHook(ulong lotID, bool waitForSims, bool waitForObjects)
+            {
+                bool load = false;
+                try { load = MiniLoad.Loading; } catch (Exception) { }
+                if (!load) return WaitForLotOrig(lotID, waitForSims, waitForObjects);
+                sPwLot = lotID; sPwIn = true; sPwDone = false;
+                try
+                {
+                    if (sPwOff || !ShortcutOn("playwaitguard")) return WaitForLotOrig(lotID, waitForSims, waitForObjects);
+                    return PwGuarded(this, lotID, waitForSims, waitForObjects);
+                }
+                finally { sPwIn = false; sPwDone = true; }
+            }
+            public bool WaitForLotOrig(ulong lotID, bool waitForSims, bool waitForObjects) { return false; } // receives ScriptCore.World.WaitForLot
+        }
+
+        sealed class PwAnswer { public bool Done, Failed, Result; }
+
+        static bool PwGuarded(PlayWaitHooks world, ulong lot, bool sims, bool objects)
+        {
+            PwAnswer a = new PwAnswer();
+            ObjectGuid helper = Simulator.AddObject(new LoopTask(delegate
+            {
+                try { a.Result = world.WaitForLotOrig(lot, sims, objects); }
+                catch (Exception) { a.Failed = true; }
+                if (Instantiator.kPlayWaitTestStall && !a.Failed) Simulator.Sleep(uint.MaxValue);   // forced repro: the answer never arrives
+                a.Done = true;
+            }));
+            int min = PlayWaitCore.Limit(Instantiator.kPlayWaitGuardMinMs, PlayWaitCore.kMinMs, Instantiator.kPlayWaitTestStall);
+            int still = PlayWaitCore.Limit(Instantiator.kPlayWaitGuardStillMs, PlayWaitCore.kStillMs, Instantiator.kPlayWaitTestStall);
+            int next = unchecked(System.Environment.TickCount + 1000);
+            PlayWaitClock clock = new PlayWaitClock(System.Environment.TickCount, PwFacts(null, lot));
+            while (!a.Done)
+            {
+                Simulator.Sleep(0);
+                if (a.Done) break;
+                int now = System.Environment.TickCount;
+                if (unchecked(now - next) < 0) continue;
+                next = unchecked(now + 1000);
+                if (Simulator.GetProxy(helper) == null) { a.Failed = true; break; }   // the helper is gone without an answer
+                if (!clock.Feed(now, PwFacts(null, lot), ShortcutOn("playwaitguard"), min, still)) continue;
+                PatchCounters()[9376]++;
+                DiagLine("play: wait ENDED by guard after " + clock.WaitMs / 1000 + " s: lot 0x" + lot.ToString("X16") + ", still for " + clock.StillMs / 1000
+                    + " s, pending ?, first pending ?" + (Instantiator.kPlayWaitTestStall ? " (forced repro)" : ""));
+                PwDrop(helper);
+                return true;
+            }
+            if (!a.Failed) return a.Result;
+            DiagLine("play: wait helper ended without an answer, EA's own wait runs");
+            return world.WaitForLotOrig(lot, sims, objects);
+        }
+
+        // no task of ours stays in the native wait: an answer that comes later finds no task id and is dropped by the game
+        static void PwDrop(ObjectGuid helper)
+        {
+            Simulator.DestroyObject(helper);
+            for (int i = 0; i < 10 && Simulator.GetProxy(helper) != null; i++) Simulator.Sleep(0);   // ids leave the host maps at the next tick
+            sPwOff = Simulator.GetProxy(helper) != null;
+            DiagLine(sPwOff ? "play: wait helper task STILL THERE after its removal, playwaitguard is off for this session" : "play: wait helper task removed, saving is free");
+        }
+
+        static PlayWaitFacts PwFlags(Household hh)
+        {
+            PlayWaitFacts f = new PlayWaitFacts();
+            try { f.MiniLoad = MiniLoad.Loading; } catch (Exception) { }
+            try { f.HouseholdActive = Household.ActiveHousehold != null && (hh == null || Household.ActiveHousehold == hh); } catch (Exception) { }
+            try { f.MapView = CameraController.IsMapViewModeEnabled(); } catch (Exception) { }
+            f.InLotWait = sPwIn; f.LotWaitDone = sPwDone;
+            return f;
+        }
+
+        static PlayWaitFacts PwFacts(Household hh, ulong lotId)
+        {
+            PlayWaitFacts f = PwFlags(hh);
+            f.Pending = f.LotObjects = f.LotSims = f.OursLeft = -1;
+            f.OursBusy = true;   // not readable = busy
+            try
+            {
+                Lot lot = LotManager.GetLot(lotId);
+                if (lot != null) { f.LotObjects = lot.GetObjects<GameObject>().Length; f.LotSims = lot.GetAllActors().Count; }
+            }
+            catch (Exception) { }
+            try { f.OursLeft = Math.Max(CbCount(), 0) + sSpiQueue.Count + sCbChecks.Count; } catch (Exception) { }
+            // not SpiAny(): that is true whenever the sliced page-in is switched on
+            try { f.OursBusy = sSpiFlight != 0 || sRcSlice != null || SpiLoading(lotId); } catch (Exception) { }
+            return f;
+        }
+
+        // from the active family (or the 60 s limit of PlayWatch) to the end of the loading screen
+        static void PwWatch(Household hh, ulong lotId, int t0)
+        {
+            int gen = sActionGen, my = ++sPwWatch, last = 0, ms = 0;
+            if (!MiniLoad.Loading) return;
+            while (MiniLoad.Loading)
+            {
+                ms = unchecked(System.Environment.TickCount - t0);
+                if (PlayWaitCore.LogDue(ms, last)) { last = ms; PatchCounters()[9374]++; DiagLine(PwLine(hh, sPwIn ? sPwLot : lotId, ms)); }
+                Simulator.Sleep(0);
+                if (gen != sActionGen || my != sPwWatch) return;   // a new world or a newer Play
+            }
+            PlayWaitFacts f = PwFlags(hh);
+            f.MiniLoad = true;   // the step it stood in when the loading screen closed
+            if (ms > PatchCounters()[9375]) PatchCounters()[9375] = ms;
+            DiagLine("play: wait ended after " + ms + " ms, step " + PlayWaitCore.StepText(f, sPwHooked));
+            PwReset();
+        }
+
+        static string PwLine(Household hh, ulong lotId, int ms)
+        {
+            PlayWaitFacts f = PwFacts(hh, lotId);
+            StringBuilder b = new StringBuilder("play: wait ");
+            b.Append(PlayWaitCore.StepText(f, sPwHooked)).Append(' ').Append(ms / 1000).Append(" s, lot 0x").Append(lotId.ToString("X16"));
+            try { Lot lot = LotManager.GetLot(lotId); b.Append(lot == null ? " not loaded" : " \"" + lot.Name + "\" loaded"); } catch (Exception) { b.Append(" ?"); }
+            try { b.Append(", row ").Append(RcSlicing(lotId) ? "slicing" : SpiLoading(lotId) ? "loading" : RcIsOut(lotId) ? "out" : CbIndex(lotId) >= 0 ? "born" : "none"); } catch (Exception) { b.Append(", row ?"); }
+            b.Append(", objects ").Append(PwNum(f.LotObjects)).Append(", sims ").Append(PwNum(f.LotSims));
+            try
+            {
+                int n = 0;
+                if (hh != null)
+                    foreach (Sim s in hh.AllActors)
+                        if (s != null && (s.LotCurrent == null || s.LotCurrent.LotId != lotId)) b.Append(n++ == 0 ? " (not on the lot: " : ", ").Append(s.FullName);
+                if (n > 0) b.Append(')');
+            }
+            catch (Exception) { }
+            b.Append(", pending ").Append(PwNum(f.Pending));
+            // EA has no way to ask for the camera's tether: the distance from its target to the lot stands in for it
+            try
+            {
+                Lot lot = LotManager.GetLot(lotId);
+                b.Append(", camera ").Append(f.MapView ? "map" : "lot").Append(" view");
+                if (lot != null) b.Append(' ').Append((int)(CameraController.GetTarget() - lot.Position).Length()).Append(" m from the lot");
+            }
+            catch (Exception) { b.Append(", camera ?"); }
+            try { b.Append(", lot locked ").Append(LotManager.ActiveLotLocked).Append(", substate ").Append(GameStates.GetCurrentSubState()); } catch (Exception) { }
+            try { b.Append(", speed ").Append(Sims3.Gameplay.Gameflow.CurrentGameSpeed).Append(", ui tasks ").Append(Sims3.UI.UIManager.TaskCount); } catch (Exception) { }
+            b.Append(", ours busy ").Append(f.OursBusy).Append(", ours left ").Append(PwNum(f.OursLeft));
+            return b.ToString();
+        }
+
+        static string PwNum(int n) { return n < 0 ? "?" : n.ToString(); }
+    }
+}

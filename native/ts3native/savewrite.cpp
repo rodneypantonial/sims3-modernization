@@ -390,8 +390,13 @@ static DWORD __fastcall LoadCopyHook(void* lsm, void*, const wchar_t* name, int 
 }
 
 // --- call-site hooks (sim thread) ---
+static void ClSavePost(DWORD result, const wchar_t* nhd);  // clouded.cpp: born manifest sidecar after a save that worked (result 0); nhd = the saved world file or NULL
 static void ClSavePre();          // clouded.cpp: born lots hold their imposter-dirty byte for the save
-static void ClSavePost(DWORD r);  // clouded.cpp: born manifest sidecar after a save that worked (r 0)
+// The file whose mark the defer list gets (docs/370 sec. 233). A travel save only writes the working copy (docs/15 "Where a save goes",
+// step 7) and leaves the old save file: no mark, so its list never matches a load.
+// mutant: ["a travel save marks the old file", "return travel ? NULL : nhd;", "return nhd;"]
+// mutant: ["no save marks its file", "return travel ? NULL : nhd;", "return NULL;"]
+static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return travel ? NULL : nhd; }
 static DWORD __fastcall SaveGameHook(void* lsm, void*, void* info, int travelSave, int traveling) {
     g_swTravel = ((travelSave & 0xFF) ? 1 : 0) | ((traveling & 0xFF) ? 2 : 0);
     UdSaveStart(travelSave, traveling);  // [UserDiag] "save: start" + watchdog, before anything here can wait
@@ -407,7 +412,8 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* info, int travelSav
     const LONG ch0 = k.cacheHits, cmi0 = k.cacheMisses, chm0 = k.cacheHitMB, cx0 = k.cacheMismatches, chs0 = k.cacheHashMs;
     ClSavePre();
     const DWORD r = g_saveGameOrig(lsm, NULL, info, travelSave, traveling);
-    ClSavePost(r);
+    const wchar_t* nhd = (const wchar_t*)((const u8*)info + kInfoNhdPath);  // step 3 fills it; the file is there after step 9
+    ClSavePost(r, SwMarkFile(g_swTravel, Readable(nhd, 520 * sizeof(wchar_t)) && wcsnlen(nhd, 520) < MAX_PATH && EndsWithI(nhd, L".nhd") ? nhd : NULL));
     UdPhase("after the game's save (our flush and log)");
     InterlockedExchange(&g_saveTid, outerTid);
     SaveWriteResolve(g_st);

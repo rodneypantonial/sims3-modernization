@@ -261,5 +261,114 @@ static class KeepKindsTest
         Check(d == CloudedCore.kWeatherStoneLot && off.Count == 4 && StonesAfterEntries(off, 3) == 1, "kCloudedKeepWeatherStone off: lot whole (docs/924 pin), n == 1");
         // in-test mutant: the stone clouded with the lot is the docs/924 bug: a second stone at the next live-mode entry
         Check(StonesAfterEntries(new List<int>(), 1) == 2, "mutant: stone clouded with its lot is caught (two stones)");
+        StoneRecloudScenarios();
+    }
+
+    // docs/370 §215.3: the stone lot is loaded whole after Play (new game: spawned after the mark; save load: no mark); the once-per-load
+    // step feeds it to the K3 keep re-cloud. Model of StRcTry (StoneRecloudWant) + RcOutIter (RkPlan gate, RecloudStoneFact,
+    // RecloudDecide, RecloudKeepDrop). Returns the objects live after the op; refused = the lot stayed whole.
+    static List<int> StoneRecloud(bool switchOn, bool calm, bool hhExempt, bool keepOp, out bool refused)
+    {
+        int[] ids = { 201, 202, 203, 204 };
+        int[] parent = { -1, 0, -1, -1 };
+        bool[] kind = new bool[4], pins = new bool[4];
+        kind[0] = CloudedCore.KeepStone(switchOn, true, calm, hhExempt);
+        bool[] keep = CloudedCore.KeepPlan(parent, kind, pins);
+        string kinds = keep == null ? null : "weather stone";
+        refused = true;
+        List<int> all = new List<int>(ids);
+        if (!CloudedCore.StoneRecloudWant(switchOn, true, kinds)) return all;
+        // RkPlan: switch + native, household known, not a household lot, no exempt Sim (household lot exempt = hhExempt)
+        bool gate = CloudedCore.RecloudKeepGate(keepOp, keepOp, true, hhExempt, false, kinds);
+        Dictionary<ulong, bool> kept = null;
+        if (gate) { kept = new Dictionary<ulong, bool>(); for (int i = 0; i < 4; i++) if (keep[i]) kept[(ulong)ids[i]] = true; }
+        CloudedCore.LotFacts f = StoneFacts();
+        f.StoneLot = CloudedCore.StoneLotFact(true, 20, 20);
+        f.StoneLot = CloudedCore.RecloudStoneFact(f.StoneLot, kept != null && kept.ContainsKey(201), kinds);
+        if (CloudedCore.RecloudDecide(f) != CloudedCore.kCloudable) return all;
+        List<ulong> vector = new List<ulong>(); foreach (int i in ids) vector.Add((ulong)i);
+        List<ulong> drop = CloudedCore.RecloudKeepDrop(vector, kept);
+        refused = false;
+        List<int> live = new List<int>();
+        foreach (int i in ids) if (!drop.Contains((ulong)i)) live.Add(i);
+        return live;
+    }
+    static CloudedCore.LotFacts StoneFacts()
+    {
+        CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+        int n = CloudedCore.kNo;
+        f.WorldLot = n; f.HouseholdKnown = CloudedCore.kYes; f.ActiveLot = n; f.HouseholdHome = n; f.Residential = n; f.Occupied = n;
+        f.HouseholdProperty = n; f.Houseboat = n; f.SimsOn = n; f.HouseholdNear = n; f.CameraNear = n; f.SimRefers = n;
+        f.PurchasableVenue = n; f.FutureWorld = n; f.TombOrShell = n; f.UntaggedVenue = n; f.Resort = n; f.ScriptRefers = n;
+        f.DesimClear = n; f.ApartmentUnit = n; f.SelectedNear = n; f.ObjectsInUse = n; f.OpenInteractions = n; f.PendingRoutes = n;
+        f.Objects = 4; f.ObjectsScanned = CloudedCore.kYes;
+        return f;
+    }
+    static void StoneRecloudScenarios()
+    {
+        bool refused;
+        List<int> vanilla = new List<int> { 201, 202, 203, 204 };
+        List<int> rc = StoneRecloud(true, true, false, true, out refused);
+        Check(!refused && rc.Contains(201) && rc.Contains(202), "stone recloud: stone + slotted effect stay live in place");
+        Check(!rc.Contains(203) && !rc.Contains(204), "stone recloud: the rest of the stone lot pages out (gain)");
+        Check(StonesAfterEntries(rc, 3) == StonesAfterEntries(vanilla, 3) && StonesAfterEntries(rc, 3) == 1, "stone recloud: 3 live-mode entries after, n == 1 (as vanilla)");
+        List<int> busy = StoneRecloud(true, false, false, true, out refused);
+        Check(refused && busy.Count == 4, "stone recloud: busy stone keeps the lot whole");
+        List<int> hh = StoneRecloud(true, true, true, true, out refused);
+        Check(refused && hh.Count == 4, "stone recloud: household / unknown-scope lot stays whole");
+        List<int> noK3 = StoneRecloud(true, true, false, false, out refused);
+        Check(refused && noK3.Count == 4, "stone recloud: no keep op (K3 off) refuses the stone lot (kWeatherStoneLot)");
+        List<int> off = StoneRecloud(false, true, false, true, out refused);
+        Check(refused && off.Count == 4, "stone recloud: kCloudedKeepWeatherStone off: lot whole");
+        CloudedCore.LotFacts f = StoneFacts(); f.StoneLot = CloudedCore.kYes;
+        Check(CloudedCore.RecloudDecide(f) == CloudedCore.kWeatherStoneLot, "re-cloud of the stone lot without the keep refused");
+        Check(CloudedCore.RecloudStoneFact(CloudedCore.kYes, false, "weather stone") == CloudedCore.kYes, "keep op that lost the stone: still refused");
+        Check(CloudedCore.RecloudStoneFact(CloudedCore.kYes, true, "vehicle") == CloudedCore.kYes, "keep op without the stone kind: still refused");
+        Check(CloudedCore.RecloudKeepKinds("weather stone") && CloudedCore.RecloudKeepKinds("vehicle+weather stone") && !CloudedCore.RecloudKeepKinds("weather stone+role set"), "re-cloud kinds: stone allowed, role set still not");
+        Check(!CloudedCore.StoneRecloudWant(true, false, "weather stone"), "stone step: a paged lot is not fed again");
+        // docs/370 §215.8: the live must-load scan (CbScan) of the keep row; args: the row keeps objects, its live stone is calm
+        f = StoneFacts(); f.StoneLot = CloudedCore.StoneRowFact(CloudedCore.kYes, true, true);
+        Check(CloudedCore.Decide(f) == CloudedCore.kCloudable, "stone row: a calm kept stone stays paged out");
+        f.SimRefers = CloudedCore.kYes;
+        Check(CloudedCore.Decide(f) == CloudedCore.kSimRefers, "stone row: a Sim heading to the lot still pages it in");
+        f.SimRefers = CloudedCore.kNo; f.HouseholdKnown = CloudedCore.kUnknown;
+        Check(CloudedCore.Decide(f) == CloudedCore.kUnknownFact, "stone row: unknown household still pages it in");
+        f = StoneFacts(); f.StoneLot = CloudedCore.StoneRowFact(CloudedCore.kYes, true, false);
+        Check(CloudedCore.Decide(f) == CloudedCore.kWeatherStoneLot, "stone row: a busy, unread or household-scope stone pages in");
+        f = StoneFacts(); f.StoneLot = CloudedCore.StoneRowFact(CloudedCore.kYes, false, true);
+        Check(CloudedCore.Decide(f) == CloudedCore.kWeatherStoneLot, "stone row: a plain row (stone not kept) pages in");
+        Check(CloudedCore.StoneRowFact(CloudedCore.kUnknown, true, false) == CloudedCore.kUnknown, "stone row: an unknown fact is not lifted");
+        // docs/370 §215.7: the household walk reaches the stone lot through EA's map tag on the stone (ea-stone-recloud-r3 Maywood Glen)
+        Dictionary<ulong, bool> keptSet = new Dictionary<ulong, bool>(); keptSet[201] = true; keptSet[202] = true;
+        Check(CloudedCore.HouseRefKeptOnly(new List<ulong> { 201 }, keptSet), "house ref: only through the kept stone does not hold the lot");
+        Check(CloudedCore.HouseRefKeptOnly(new List<ulong> { 201, 202 }, keptSet), "house ref: stone + kept effect only does not hold the lot");
+        Check(!CloudedCore.HouseRefKeptOnly(new List<ulong> { 201, 300 }, keptSet), "house ref: one dropped object (bench) still holds the lot");
+        Check(!CloudedCore.HouseRefKeptOnly(new List<ulong> { 201, 0 }, keptSet), "house ref: a wish lot (id 0) still holds the lot");
+        Check(!CloudedCore.HouseRefKeptOnly(new List<ulong>(), keptSet) && !CloudedCore.HouseRefKeptOnly(null, keptSet), "house ref: unknown via holds the lot");
+        Check(!CloudedCore.HouseRefKeptOnly(new List<ulong> { 201 }, null), "house ref: not a keep op (no kept set): holds the lot");
+        // RkStoneOnly: RcFacts gets the stone alone, so a family urnstone (205) the same keep op keeps still holds the lot
+        Dictionary<ulong, bool> stoneOnly = new Dictionary<ulong, bool>(); stoneOnly[201] = true;
+        Check(!CloudedCore.HouseRefKeptOnly(new List<ulong> { 201, 205 }, stoneOnly) && CloudedCore.HouseRefKeptOnly(new List<ulong> { 201 }, stoneOnly), "house ref: a kept urn on the stone lot still holds it, the stone alone does not");
+        // docs/370 §215.6 retry: answers from the ea-stone-recloud-r2 07:53 run and RcOutIter's refusal lines
+        string near = "lot=0xF57B0023FE0B9190 stone=0xFFD200F6348963A0 fed kind=weather stone answer recloud: recloud refused lot=0xF57B0023FE0B9190: near a household Sim (before the freeze acts)";
+        Check(CloudedCore.StoneRecloudRetryUs(near, 1) == CloudedCore.kStRcFirstUs, "stone retry: household Sim near is transient, first wait 30 s");
+        Check(CloudedCore.StoneRecloudRetryUs(near, 2) == CloudedCore.kStRcNextUs, "stone retry: later waits 60 s");
+        Check(CloudedCore.StoneRecloudRetryUs(near, CloudedCore.kStRcTries) < 0, "stone retry: capped at kStRcTries");
+        Check(CloudedCore.StoneRecloudRetryUs("recloud: recloud refused lot=0x09: page-in check in flight (retry)", 1) > 0, "stone retry: page-in check in flight");
+        Check(CloudedCore.StoneRecloudRetryUs("recloud: recloud refused lot=0x09: route cancel in flight 3 (retry)", 1) > 0, "stone retry: route cancel in flight");
+        Check(CloudedCore.StoneRecloudRetryUs("recloud: recloud refused lot=0x09: a Sim is on the lot", 1) > 0, "stone retry: a Sim on the lot");
+        Check(CloudedCore.StoneRecloudRetryUs("recloud: recloud refused lot=0x09 : near the selected Sim", 1) > 0, "stone retry: selected Sim near");
+        Check(CloudedCore.StoneRecloudRetryUs("recloud: recloud refused lot=0x09: household home (before the freeze acts)", 1) < 0, "stone retry: household home is final");
+        Check(CloudedCore.StoneRecloudRetryUs("recloud: recloud refused lot=0x09: household Sims or household-owned objects on the lot", 1) < 0, "stone retry: household-held lot is final");
+        Check(CloudedCore.StoneRecloudRetryUs("recloud: recloud refused lot=0x09: check threw NullReferenceException (unknown scope) (before the freeze acts)", 1) < 0, "stone retry: unknown scope is final");
+        Check(CloudedCore.StoneRecloudRetryUs("recloud: recloud refused lot=0x09: native begin -7 (lot untouched)", 1) < 0, "stone retry: native refusal is final");
+        Check(CloudedCore.StoneRecloudRetryUs("lot=0x09 stone=0x01 stays whole (loaded=True kinds=-)", 1) < 0, "stone retry: busy / rabbit-hole stone (no feed) is final");
+        Check(CloudedCore.StoneRecloudRetryUs("lot=0x09 stone=0x01 fed kind=weather stone answer recloud: recloud out lot=0x09 objects=2", 1) < 0, "stone retry: a done re-cloud is not retried");
+        Check(CloudedCore.StoneRecloudRetryUs(null, 1) < 0, "stone retry: no answer, no retry");
+        // PR #3 comment 7666799662 item 3: no stone by a lot whose page-in failed; no second stone while the pinned lot is out
+        Check(CloudedCore.StoneSpawnLotOk(false, false) && CloudedCore.StoneSpawnLotOk(true, true), "stone spawn: a loaded lot and a lot that paged in are used");
+        Check(!CloudedCore.StoneSpawnLotOk(true, false), "stone spawn: a drawn lot whose page-in failed is skipped");
+        Check(CloudedCore.StoneSpawnHold(20, false, true), "stone spawn: held while the pinned stone lot is out");
+        Check(!CloudedCore.StoneSpawnHold(0, false, true) && !CloudedCore.StoneSpawnHold(20, true, true) && !CloudedCore.StoneSpawnHold(20, false, false), "stone spawn: no pin, a bound stone or a loaded pin lot: EA's spawn runs");
     }
 }

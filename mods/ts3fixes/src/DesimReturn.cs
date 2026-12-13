@@ -39,11 +39,12 @@ namespace Ts3Fixes
         static bool DrOn() { return ShortcutOn("clouddesimreturn") && UdOn(); }
         static bool KoOn() { return ShortcutOn("clouddesimkeep") && UdOn(); }
 
+        static readonly Dictionary<ulong, bool> sKoKept = new Dictionary<ulong, bool>();   // homes counted as kept loaded this world (far-review desim-return 2)
         static void DrAdd(int i) { sDrN[i]++; PatchCounters()[kDr + i]++; }
 
         static void DrReset()
         {
-            sDrTries.Clear(); sDrDue.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0;
+            sDrTries.Clear(); sDrDue.Clear(); sKoKept.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0;
             Array.Clear(sDrN, 0, sDrN.Length); PatchCounters()[kDr + kDrWaiting] = 0;
         }
 
@@ -219,7 +220,7 @@ namespace Ts3Fixes
                     if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && s.SimDescription != null && KoLivesAt(s.SimDescription, lot)) { who = "a resident is at home: " + s.FullName; break; }
                 if (who == null && DrOn())
                     foreach (DsRec r in sDs.Values) if (!DrGaveUp(r.D.SimDescriptionId) && KoLivesAt(r.D, lot) && DrReturnable(r.D) && !DrFar(r) && !UdAway(r.D, lot)) { who = "a removed resident waits to return: " + r.D.FullName; break; }
-                if (who != null) DrAdd(kDrKept);
+                if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }   // homes, not calls: the re-cloud scan asks again each pass
                 return who;
             }
             catch (Exception x) { return "resident check threw " + x.GetType().Name + " (unknown scope)"; }

@@ -3,7 +3,7 @@
   "note": "Save-loss fix (save guard), correctness only, started by 27a-save-empty-lot-1212.sh. Job 1 (healthy saves) stops the queue on a FAIL, the others are separate answers. A dead Sim in the ErrorTrap report (docs/handoff/desim-dead-refs-1212.md) is listed per job as its own REPORT line, not a FAIL.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.save-paged-empty-1212",
+  "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -519,9 +519,9 @@
         "clouded: identity collisions=0 fails=0 ("
       ]
     },
-    "^ts3native 0\\.36\\.350-savepaged1212 ": {
+    "^ts3native 0\\.36\\.365-mbx1214 ": {
       "match": [
-        "ts3native 0.36.350-savepaged1212 loaded"
+        "ts3native 0.36.365-mbx1214 loaded"
       ],
       "noMatch": [
         "ts3native 0.36.348-int1212c loaded",
@@ -611,9 +611,9 @@
         "deferrableHomes"
       ],
       "note": "about 20 min. Healthy saves: new game, save, reload with deferred lots, save, reload, play, save. Nothing refused, no short lot, no lot empty in the files",
-      "asi": "game-copy/ts3native.asi.save-paged-empty-1212",
-      "iniBase": "game-copy/ts3native.ini.save-paged-empty-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.save-paged-empty-1212",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -652,7 +652,7 @@
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
         "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ": 1,
-        "^ts3native 0\\.36\\.350-savepaged1212 ": 1,
+        "^ts3native 0\\.36\\.365-mbx1214 ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
@@ -712,9 +712,9 @@
     {
       "id": "sv-save-in-pageout",
       "note": "about 20 min. (a) save in the middle of a re-cloud drop: the lot is whole in the file and after a reload without our page files",
-      "asi": "game-copy/ts3native.asi.save-paged-empty-1212",
-      "iniBase": "game-copy/ts3native.ini.save-paged-empty-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.save-paged-empty-1212",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -739,7 +739,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.350-savepaged1212 ": 1,
+        "^ts3native 0\\.36\\.365-mbx1214 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=save": 1
@@ -794,9 +794,9 @@
     {
       "id": "sv-save-in-pageout-off",
       "note": "about 16 min. (b) CONTROL, guard off: PASS = the lot is lost in the file",
-      "asi": "game-copy/ts3native.asi.save-paged-empty-1212",
-      "iniBase": "game-copy/ts3native.ini.save-paged-empty-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.save-paged-empty-1212",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -821,7 +821,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.350-savepaged1212 ": 1,
+        "^ts3native 0\\.36\\.365-mbx1214 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=save": 1,
@@ -874,15 +874,14 @@
       ],
       "neverLogControl": {
         "clouded: save kept paged": "control: the guard is off, the lot must be lost"
-      },
-      "pinReason": "control on the same build, the repro switches the guard off"
+      }
     },
     {
       "id": "sv-save-refused",
       "note": "about 18 min. (c) page-ins fail in the test: the save is refused, the old file stays, the next save works",
-      "asi": "game-copy/ts3native.asi.save-paged-empty-1212",
-      "iniBase": "game-copy/ts3native.ini.save-paged-empty-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.save-paged-empty-1212",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -907,7 +906,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.350-savepaged1212 ": 1,
+        "^ts3native 0\\.36\\.365-mbx1214 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=save": 1,
@@ -962,9 +961,9 @@
     {
       "id": "sv-travel-in-pageout",
       "note": "about 22 min. (d) travel in the middle of a drop: the home world file holds the whole lot",
-      "asi": "game-copy/ts3native.asi.save-paged-empty-1212",
-      "iniBase": "game-copy/ts3native.ini.save-paged-empty-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.save-paged-empty-1212",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -989,7 +988,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.350-savepaged1212 ": 1,
+        "^ts3native 0\\.36\\.365-mbx1214 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=travel": 1

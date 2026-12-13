@@ -20,7 +20,8 @@ namespace Ts3Fixes
     //   - farsimfloor (G1): on the far frame (FarSimShadow.cs, after FS-12), every 10 sim frames, count live non-household
     //     teen+ human NPCs within the clouding radius (kCldFarM, 250 m) of a viewer point (camera target and household Sims,
     //     sFsViewers). Under the target (kFarSimFloorCount, capped by EA's MetaAutonomyManager.GetTotalSimsRequired for the
-    //     hour) and with a community lot in that radius that EA's own tuning wants more Sims on (DesiredNumSims minus
+    //     hour), or with 8 or more there while a community lot in that radius misses Sims (far-park-crowd-1213: the venue is
+    //     asked first, LivenessCore.Short), and with a community lot in that radius that EA's own tuning wants more Sims on (DesiredNumSims minus
     //     NumSimsGoingToOrAtThisLot >= 1), one far Sim is brought back: FarVenue first, then a T4 record (nearest first), then
     //     any other parked T3 Sim. T4: EA's Placeholder.Rematerialize at its own spot (unseen: on its far home lot past
     //     R_far, off screen, re-checked here), then EA's VisitCommunityLot to that venue (FsvPush). T3: FS-11's forced
@@ -41,9 +42,14 @@ namespace Ts3Fixes
     //     schedulerData.clubOwnerId / clubParticipantId, formalInteractions speakerID .. guitaristID) are kept from T4
     //     demotes and far takes (exclusion XReaderNeedsSim); the mod reads SimDescription.Find(id).CreatedSim with no null
     //     check. T3 parking keeps the Sim object, so it stays allowed. No mod: nothing.
+    //   - farsimaway (return-table F2, docs/handoff/far-liveness-f2-1213.md): G1, G2 and G3 also take the residents of a home that
+    //     stays out. They have no placeholder (an unload take, or a claim of the unload stub), so LgT4 refuses them. They come
+    //     from the festival crowd's list (EcCands, removed source) and are made at a hidden footpath spot near the venue, the
+    //     household's home or their own home (EcSpot, EcMake), never on the lot that is out; one list and so one Sim a real
+    //     second at most. Rules LivenessCore.AwayMay / AwayMake, counters 9355-9362. Section "F2" below.
     // Household, selected, unknown scope: never woken, sent or counted (IsPlayerDesc / IsPlayerSim; T4 and T3 hold none);
     // every push re-checks IsPlayerSim (K[Player] must be 0). HouseholdToo is not read.
-    // Leaks: pending, draw, plan and visitor tables keyed by description id, cleared at FsReset and world quit (LgReset).
+    // Leaks: pending, for-venue, draw, plan and visitor tables keyed by description id, cleared at FsReset and world quit (LgReset).
     public static partial class Fixes
     {
         static readonly LivenessCore sLg = new LivenessCore();
@@ -53,9 +59,14 @@ namespace Ts3Fixes
         const ulong kLgSlotVisit = 0x1002;   // own draw slots (G2), far from FarSimModel's
 
         static bool LgFloorOn() { return ShortcutOn("farsimfloor") && sFs != null && FsoLive(); }
-        static void LgReset() { sLg.Clear(); sLgHour = -1; EcReset(); }
+        static void LgReset() { sLg.Clear(); sLgForVenue.Clear(); sLgHour = -1; sLaHostSpot.Clear(); sLaLast = null; EcReset(); }
+        // far-park-crowd-1213: Sims the floor woke for a venue while the radius count was met. Such a Sim is often inside the radius at
+        // once, so "near" would drop it from the pending count before EA's count for the venue has it, and a venue whose visits are
+        // refused would drain every far Sim. It stays pending until it is on that lot or in its use list (or 2 sim hours).
+        // Leak: one entry per pending Sim, dropped with it and at LgReset.
+        static readonly Dictionary<ulong, Lot> sLgForVenue = new Dictionary<ulong, Lot>();
         // [9200-9215] liveness (fixes-9200, docs/registry.md): LivenessCore.K slot i at 9200 + i (FChecks .. Player), copied
-        // each far frame while a G switch is on so the harness reads them; 9228-9231 spare.
+        // each far frame while a G switch is on so the harness reads them; 9228 party hosts put back (LgPutBack), 9229-9231 spare.
         const int kLgSlots = 9200;
         // Copies a core's long counters into the shared counter array (clamped to int).
         static void KMirror(long[] k, int at, int n)
@@ -80,6 +91,7 @@ namespace Ts3Fixes
             if (ev) KMirror(sEc.K, kEcSlots, EventCrowdCore.kK);
             else if (sEcEv.Count > 0 || sEc.Count > 0) EcReset();   // eventcrowd switched off
             if (floor || visit || club || ShortcutOn("npcpartyhost")) KMirror(sLg.K, kLgSlots, LivenessCore.kK);
+            if (LaOn()) KMirror(sLg.A, kLaSlots, LivenessCore.kA);
             if (!floor && !visit && !club && !ev) return;
             try
             {
@@ -110,34 +122,59 @@ namespace Ts3Fixes
         public static string LivenessOp(string op)
         {
             if (op == "eventcrowd") return EcStatus();
-            if (op == null || !op.StartsWith("npcparty-t4")) return "liveness: REFUSED unknown op " + op;
+            if (op == "away") return LaStatus();
+            if (op == "away-venue" || op == "away-visit") { try { return LaForce(op == "away-visit"); } catch (ResetException) { throw; } catch (Exception x) { return "liveaway: op ERROR " + x.GetType().Name + ": " + x.Message; } }
+            //   npcparty-away[:<hours>]  the same with the hosts limited to residents of a home that is out (farsimaway, return-table F2)
+            bool awayOp = op != null && op.StartsWith("npcparty-away");
+            if (op == null || (!awayOp && !op.StartsWith("npcparty-t4"))) return "liveness: REFUSED unknown op " + op;
+            string tag = awayOp ? "npcparty-away" : "npcparty-t4";
             try
             {
                 Type t = typeof(NpcParty);
                 FieldInfo cur = t.GetField("sNpcParty", BindingFlags.Static | BindingFlags.NonPublic);
-                if (cur == null || cur.GetValue(null) != null) return "npcparty-t4: REFUSED " + (cur == null ? "no sNpcParty field" : "EA party already scheduled");
+                if (cur == null || cur.GetValue(null) != null) return tag + ": REFUSED " + (cur == null ? "no sNpcParty field" : "EA party already scheduled");
                 List<SimDescription> hosts = new List<SimDescription>();
                 int dist;
-                foreach (ulong id in sFt4.Ids()) { SimDescription d = LgT4(id, out dist); if (d != null && d.LotHome != null) hosts.Add(d); }
-                if (hosts.Count == 0) return "npcparty-t4: REFUSED no T4 host (t4 " + sFt4.Ids().Count + ")";
+                if (awayOp)
+                {
+                    List<EventCrowdCore.Cand> l = LaCands(Vector3.Zero, false);
+                    if (l != null) foreach (EventCrowdCore.Cand ac in l) { SimDescription d = SimDescription.Find(ac.Id); if (d != null && CbOut(d.LotHome)) hosts.Add(d); }
+                }
+                else foreach (ulong id in sFt4.Ids()) { SimDescription d = LgT4(id, out dist); if (d != null && d.LotHome != null) hosts.Add(d); }
+                if (hosts.Count == 0) return tag + ": REFUSED no " + (awayOp ? "resident of a home that is out (farsimaway " + (LaOn() ? 1 : 0) + ")" : "T4 host (t4 " + sFt4.Ids().Count + ")");
                 long host0 = sLg.K[LivenessCore.PHost], hostNo0 = sLg.K[LivenessCore.PHostNo];
                 object[] a = { Party.PartyType.NpcParty, hosts, null, null };
                 MethodInfo ready = t.GetMethod("ReadyNpcPartyHostAndGuests", BindingFlags.Static | BindingFlags.NonPublic);
-                if (ready == null || !(bool)ready.Invoke(null, a)) return "npcparty-t4: REFUSED EA found no host and guests (candidates " + hosts.Count + ", host " + (sLg.K[LivenessCore.PHost] - host0) + " hostNo " + (sLg.K[LivenessCore.PHostNo] - hostNo0) + ")";
+                if (ready == null || !(bool)ready.Invoke(null, a)) return tag + ": REFUSED EA found no host and guests (candidates " + hosts.Count + ", host " + (sLg.K[LivenessCore.PHost] - host0) + " hostNo " + (sLg.K[LivenessCore.PHostNo] - hostNo0) + ")";
                 Sim host = (Sim)a[2];
                 List<SimDescription> guests = (List<SimDescription>)a[3];
                 float h = 2f;
-                if (op.Length > 12) float.TryParse(op.Substring(12), out h);
+                if (op.IndexOf(':') > 0) float.TryParse(op.Substring(op.IndexOf(':') + 1), out h);
                 DateAndTime at = new DateAndTime(SimClock.CurrentTicks + SimClock.ConvertToTicks(h, TimeUnit.Hours));
                 ConstructorInfo ctor = t.GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, null,
                     new Type[] { typeof(Lot), typeof(Sim), typeof(List<SimDescription>), typeof(OutfitCategories), typeof(DateAndTime), typeof(Party.PartyType) }, null);
-                if (ctor == null) return "npcparty-t4: REFUSED no NpcParty ctor";
+                if (ctor == null) return tag + ": REFUSED no NpcParty ctor";
                 cur.SetValue(null, ctor.Invoke(new object[] { host.LotHome, host, guests, OutfitCategories.Everyday, at, Party.PartyType.NpcParty }));
-                return "npcparty-t4: ok host=0x" + host.SimDescription.SimDescriptionId.ToString("X16") + " lot=0x" + host.LotHome.LotId.ToString("X16")
+                return tag + ": ok host=0x" + host.SimDescription.SimDescriptionId.ToString("X16") + " lot=0x" + host.LotHome.LotId.ToString("X16")
                     + " guests " + (guests != null ? guests.Count : 0) + " candidates " + hosts.Count + " woke " + (sLg.K[LivenessCore.PHost] - host0) + " player " + sLg.K[LivenessCore.Player];
             }
             catch (ResetException) { throw; }
-            catch (Exception x) { Exception e = x.InnerException ?? x; return "npcparty-t4: ERROR " + e.GetType().Name + ": " + e.Message; }
+            catch (Exception x) { Exception e = x.InnerException ?? x; return (op.StartsWith("npcparty-away") ? "npcparty-away" : "npcparty-t4") + ": ERROR " + e.GetType().Name + ": " + e.Message; }
+        }
+
+        // far-review M4: proof that the party put-back ran. Slot 9228 (spare liveness slot, written here and nowhere else; not
+        // 9316: KMirror(sEc.K) overwrites 9308-9323 each far frame while eventcrowd is on). Cumulative, hosts put back.
+        const int kLgHostsBack = 9228, kLgBackLogCap = 20;
+        static int sLgBackLines;
+        static void LgPutBack(int n, Party.PartyType type)
+        {
+            try
+            {
+                int[] c = PatchCounters();
+                if (kLgHostsBack < c.Length) c[kLgHostsBack] += n;
+                if (sLgBackLines++ < kLgBackLogCap) DiagLine("npcparty: far hosts put back " + n + " type=" + type + " total=" + (kLgHostsBack < c.Length ? c[kLgHostsBack] : -1));
+            }
+            catch (Exception) { }   // a count must not break EA's host choice
         }
 
         static FieldInfo sLgCelebMaxF;
@@ -154,15 +191,33 @@ namespace Ts3Fixes
             uint celebMax = (uint)sLgCelebMaxF.GetValue(null);
             bool pool = type == Party.PartyType.NpcPoolParty;
             List<SimDescription> back = null;
+            List<EventCrowdCore.Cand> away = null;
+            bool awayAsked = false;
+            int awayTried = 0;
+            sLaHostSpot.Clear();
             foreach (SimDescription d in hosts)
             {
                 int dist;
-                if (d == null || !sFt4.Has(d.SimDescriptionId) || LgT4(d.SimDescriptionId, out dist) != d) continue;
+                if (d == null) continue;
+                bool t4 = sFt4.Has(d.SimDescriptionId) && LgT4(d.SimDescriptionId, out dist) == d;
+                if (!t4)
+                {   // farsimaway: a resident of a home that is out, on the festival crowd's removed list
+                    if (d.CreatedSim != null || !LivenessCore.AwayHostMore(awayTried)) continue;
+                    if (!awayAsked) { awayAsked = true; away = LaCands(Vector3.Zero, false); }
+                    if (away == null || !away.Exists(delegate(EventCrowdCore.Cand c) { return c.Id == d.SimDescriptionId; })) continue;
+                }
                 Household h = d.Household;
                 Lot home = d.LotHome;
                 bool basic = !d.IsDead && d.IsHuman && d.YoungAdultOrAbove && h != null && !h.IsSpecialHousehold && home != null && d.VirtualLotHome == null;
                 if (!LivenessCore.HostBack(true, IsPlayerDesc(d), d.AssignedRole != null || d.CreatedByService != null, basic,
                     pool, pool && basic && CbIndex(home.LotId) < 0 ? (int)home.GetSwimmingPoolCount() : -1, d.CelebrityLevel, celebMax)) continue;
+                Vector3 spot;
+                if (!t4)
+                {   // only a host that has a hidden spot beside its home now: a chosen host that cannot be made cancels the party
+                    awayTried++;   // counted before the search: with no hidden spot every candidate would search in this one EA call
+                    if (!LaSpot(home, out spot)) continue;
+                    sLaHostSpot[d.SimDescriptionId] = spot;
+                }
                 if (back == null) back = new List<SimDescription>();
                 back.Add(d);
             }
@@ -242,8 +297,12 @@ namespace Ts3Fixes
             {
                 SimDescription d = SimDescription.Find(id);
                 Sim s = d != null ? d.CreatedSim : null;
-                return s == null || s.HasBeenDestroyed || FsDistCm(s.Position) <= rCm;
+                Lot v;
+                bool gone = s == null || s.HasBeenDestroyed, fv = sLgForVenue.TryGetValue(id, out v);
+                return LivenessCore.IsArrived(gone, !gone && FsDistCm(s.Position) <= rCm, fv,
+                    !gone && fv && (s.LotCurrent == v || (v.ReferenceList != null && v.ReferenceList.Contains(s))));   // EA's count has it now
             });
+            if (sLgForVenue.Count > 0) foreach (ulong id in new List<ulong>(sLgForVenue.Keys)) if (!sLg.IsPending(id)) sLgForVenue.Remove(id);
             int live = 0;
             foreach (Sim s in LotManager.Actors)
             {
@@ -256,9 +315,14 @@ namespace Ts3Fixes
             }
             float hour = SimClock.HoursPassedOfDay;
             int target = LivenessCore.Target(Instantiator.kFarSimFloorCount, MetaAutonomyManager.GetTotalSimsRequired(hour));
-            if (sLg.Need(live, target) == 0) return false;
+            // far-park-crowd-1213: the venue near the viewers is asked first. 8 live Sims within 250 m (hidden ones too) met the
+            // target all day while the festival on screen had 2 of the 10 EA wanted, so the floor never looked at it.
+            bool forVenue = sLg.Need(live, target) == 0;   // a wake from here on is for the venue, not for the radius count
+            if (forVenue && sFt4.Count == 0 && (!FrOn() || Fp.Count == 0) && !LaOn()) return false;   // nobody is far: no lot scan (farsimaway: residents of a home that is out have no far record)
+            float gap;
+            Lot venue = LgVenue(rCm, hour, out gap);
+            if (sLg.Short(live, target, venue != null ? (int)gap : 0) == 0) return false;
             sLg.K[LivenessCore.FShort]++;
-            Lot venue = LgVenue(rCm, hour);
             if (venue == null) return false;   // EA's own venue demand near the viewers is met: nothing to fill
             List<LivenessCore.Cand> c = new List<LivenessCore.Cand>();
             if (FrOn())
@@ -267,7 +331,8 @@ namespace Ts3Fixes
                     FM.Rec r = sFs.Find(id);
                     Sim s;
                     if (r == null || Fp.Woken(id) || !LgIdle(id) || sLg.IsPending(id) || sFsvVenue.ContainsKey(id)
-                        || !sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s.SimDescription == null || !s.SimDescription.IsHuman || !s.SimDescription.TeenOrAbove) continue;
+                        || !sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || World.IsObjectOnScreen(s.ObjectId) || s.SimDescription == null || !s.SimDescription.IsHuman || !s.SimDescription.TeenOrAbove) continue;
+                    // on screen (far-park-crowd-1213): a parked Sim the camera now covers is left to FS-11's near restore, the floor never makes one appear in view
                     c.Add(new LivenessCore.Cand(id, r.State == FM.FarVenue ? LivenessCore.CVenue : LivenessCore.CT3, FsDistCm(s.Position)));
                 }
             foreach (ulong id in sFt4.Ids())
@@ -275,8 +340,21 @@ namespace Ts3Fixes
                 int dist;
                 if (!sLg.IsPending(id) && LgIdle(id) && LgT4(id, out dist) != null) c.Add(new LivenessCore.Cand(id, LivenessCore.CT4, dist));
             }
+            List<EventCrowdCore.Cand> away = LaCands(venue.GetCenterPosition(), true);
+            if (away != null) foreach (EventCrowdCore.Cand a in away) if (!sLg.IsPending(a.Id)) c.Add(new LivenessCore.Cand(a.Id, LivenessCore.CAway, a.DistCm));
+            bool noAway = false;
             foreach (LivenessCore.Cand x in LivenessCore.Order(c))
             {
+                if (x.Kind == LivenessCore.CAway)
+                {
+                    SimDescription d = noAway ? null : SimDescription.Find(x.Id);
+                    Sim s = d != null ? LaBring(d, venue, LivenessCore.AVenue, false, Vector3.Invalid) : null;
+                    if (s == null) { noAway = true; continue; }   // no hidden spot near this venue or no budget: the parked Sims next
+                    LaPush(s, venue, LivenessCore.FPush, LivenessCore.FPushNo);
+                    sLg.Woke(x.Id, now);
+                    if (forVenue) sLgForVenue[x.Id] = venue;
+                    return true;
+                }
                 if (x.Kind == LivenessCore.CT4)
                 {
                     int dist;
@@ -284,12 +362,14 @@ namespace Ts3Fixes
                     if (d == null) continue;
                     if (!LgWakeT4(d, venue, LivenessCore.FWakeT4, LivenessCore.FPush, LivenessCore.FPushNo)) return true;
                     sLg.Woke(x.Id, now);
+                    if (forVenue) sLgForVenue[x.Id] = venue;
                     return true;
                 }
                 sFsvVenue[x.Id] = venue.LotId;
                 sFs.Forced(x.Id, now, FM.WVisit);   // FS-11's budgeted restore, then FsvGoneLive pushes the venue
                 sLg.Spent(sLgFrame);
                 sLg.Woke(x.Id, now);
+                if (forVenue) sLgForVenue[x.Id] = venue;
                 sLg.K[LivenessCore.FWakeT3]++;
                 return true;
             }
@@ -297,10 +377,10 @@ namespace Ts3Fixes
         }
 
         // The community lot within the radius whose EA desired count is furthest above the Sims going to or at it (>= 1).
-        static Lot LgVenue(int rCm, float hour)
+        static Lot LgVenue(int rCm, float hour, out float gap)
         {
             Lot best = null;
-            float gap = 0.999f;
+            gap = 0.999f;
             bool clouded = CbCount() > 0;
             foreach (object o in LotManager.AllLots)
             {
@@ -312,6 +392,7 @@ namespace Ts3Fixes
                 float g = t.DesiredNumSims(l, hour, false) - LgOnLot(l);
                 if (g > gap) { gap = g; best = l; }
             }
+            if (best == null) gap = 0f;
             return best;
         }
 
@@ -349,13 +430,129 @@ namespace Ts3Fixes
                     if (LivenessCore.VisitHit(FM.Range(FM.Draw(seed, 0, (uint)day, 0, kLgSlotVisit), 1000), FsVisitPm(d)))
                         sLg.Plan(id, LivenessCore.VisitMinute(FM.Range(FM.Draw(seed, 0, (uint)day, 0, kLgSlotVisit + 1), (uint)LivenessCore.kVisitMinSpan)));
                 }
-                int vm;
-                if (!sLg.Planned(id, out vm) || !LivenessCore.WakeNow(minute, vm, sFs.C.PrebuildMin)) continue;
-                sLg.Unplan(id);
-                if (!sLg.VisitorOk(id, now, sFs.C.TicksPerDay) || FsvHhGate(d, home) != null) continue;   // EA's limits (docs/347 §2.5)
+                if (!LgVisitDue(id, d, day, minute, now, home)) continue;
                 if (LgWakeT4(d, home, LivenessCore.VWakes, LivenessCore.VPush, LivenessCore.VPushNo)) sLg.Visited(id, now);
                 return;
             }
+            // farsimaway: the same draw, plan and gates for the residents of a home that is out
+            List<EventCrowdCore.Cand> away = LaCands(home.GetCenterPosition(), true);
+            if (away == null) return;
+            foreach (EventCrowdCore.Cand a in away)
+            {
+                SimDescription d = SimDescription.Find(a.Id);
+                if (d == null || d.Household == act || !LgVisitDue(a.Id, d, day, minute, now, home)) continue;
+                Sim s = LaBring(d, home, LivenessCore.AVisit, false, Vector3.Invalid);
+                if (s == null) return;   // no hidden spot or no budget: this plan is lost, as a G2 plan is when the go-live unit is spent
+                sLg.K[LivenessCore.VWakes]++;
+                LaPush(s, home, LivenessCore.VPush, LivenessCore.VPushNo);
+                sLg.Visited(a.Id, now);
+                return;
+            }
+        }
+
+        // G2: the day's draw of this Sim; true when its planned visit is due now and EA's limits allow it (the plan is used up).
+        static bool LgVisitDue(ulong id, SimDescription d, int day, int minute, long now, Lot home)
+        {
+            if (sLg.DrawDue(id, day))
+            {
+                sLg.Unplan(id);
+                ulong seed = FM.Seed(sFs.C.WorldSeed, id, FM.kModelVersion);
+                sLg.K[LivenessCore.VDraws]++;
+                if (LivenessCore.VisitHit(FM.Range(FM.Draw(seed, 0, (uint)day, 0, kLgSlotVisit), 1000), FsVisitPm(d)))
+                    sLg.Plan(id, LivenessCore.VisitMinute(FM.Range(FM.Draw(seed, 0, (uint)day, 0, kLgSlotVisit + 1), (uint)LivenessCore.kVisitMinSpan)));
+            }
+            int vm;
+            if (!sLg.Planned(id, out vm) || !LivenessCore.WakeNow(minute, vm, sFs.C.PrebuildMin)) return false;
+            sLg.Unplan(id);
+            return sLg.VisitorOk(id, now, sFs.C.TicksPerDay) && FsvHhGate(d, home) == null;   // EA's limits (docs/347 §2.5)
+        }
+
+        // ---- F2: residents of a home that stays out (switch farsimaway; rules LivenessCore.AwayMay / AwayMake)
+        const int kLaSlots = 9355, kLaLogCap = 200;   // [9355-9362] fixes-9355, docs/registry.md: LivenessCore.A slot i at 9355 + i
+        static readonly EcEvent sLaAt = new EcEvent();   // EcSpot's probe state for the lot asked last
+        static readonly Dictionary<ulong, Vector3> sLaHostSpot = new Dictionary<ulong, Vector3>();   // hosts put back in this EA call -> their spot
+        static int sLaLines;
+        static string sLaLast;   // the last bring, for the harness
+
+        static bool LaOn() { return ShortcutOn("farsimaway") && sFs != null && FsoLive(); }
+        static string LaStatus() { return sLg.AwayLine(LaOn()) + (sLaLast != null ? " | " + sLaLast : ""); }
+
+        // The festival crowd's own candidate list, removed source only (takes without a placeholder and open claims; EcMay: scope,
+        // age, role, job hours, away, a home that would page in). null = not now. stamp: this list uses the second's one list.
+        static List<EventCrowdCore.Cand> LaCands(Vector3 at, bool stamp)
+        {
+            long us = CbNowUs();
+            if (!LaOn() || DrHeld() || !(stamp ? sLg.AwayDue(us) : sLg.AwayFree(us))) return null;
+            sLg.A[LivenessCore.AChecks]++;
+            return EcCands(at, EventCrowdCore.SRemoved);
+        }
+
+        // A hidden footpath spot near the lot (the festival's search: camera and 80 m household rule).
+        static bool LaSpot(Lot near, out Vector3 spot)
+        {
+            if (sLaAt.L != near) { sLaAt.L = near; sLaAt.Probe = 0; }
+            if (EcSpot(sLaAt, out spot)) return true;
+            sLg.A[LivenessCore.ANoSpot]++;
+            return false;
+        }
+
+        // One Sim made at a hidden footpath spot near the lot (hasSpot: the spot LgHostsBack found); null = not now.
+        // Scope, body and the crowd's test are asked again here, at the make. why: LivenessCore.AVenue / AVisit / AHost.
+        static Sim LaBring(SimDescription d, Lot near, int why, bool hasSpot, Vector3 spot)
+        {
+            ulong id = d.SimDescriptionId;
+            bool may = LivenessCore.AwayMay(LaOn(), DrHeld(), IsPlayerDesc(d), d.CreatedSim != null, sUhNoPh.ContainsKey(id) || (!sFt4.Has(id) && sDs.ContainsKey(id)),
+                EcMay(d), sLg.IsPending(id) || sEc.Has(id));
+            if (may && !hasSpot) hasSpot = LaSpot(near, out spot);
+            bool unseen = may && hasSpot && UfPosUnseen(spot, kUfSimRadiusM);
+            bool budget = unseen && sLg.BudgetOk(sLgFrame) && (!FrOn() || sFr.TakeGoLive());   // docs/325 gap and FS-11's go-live unit, last: none spent on a refusal
+            if (!LivenessCore.AwayMake(may, hasSpot, unseen, budget)) return null;
+            sLg.Spent(sLgFrame);
+            sLg.AwayDue(CbNowUs());   // a host made by EA's call also uses the second
+            Lot home = DsHome(d);
+            bool take = sFt4.Has(id), was = CbOut(home);
+            Sim s = EcMake(d, true, spot);
+            if (s == null || s.HasBeenDestroyed) { sLg.A[LivenessCore.AFailed]++; return null; }
+            sLg.A[why]++;
+            if (was && !CbOut(home)) sLg.A[LivenessCore.APaged]++;   // must be 0: a make never pages the home in
+            if (IsPlayerSim(s)) sLg.K[LivenessCore.Player]++;        // must be 0: household scope since the pick
+            sLaLast = "liveaway: brought sim=0x" + id.ToString("X16") + " for=" + LivenessCore.kAName[why] + " src=" + (take ? "take" : "claim")
+                + " to=0x" + (near != null ? near.LotId : 0UL).ToString("X16") + " home=0x" + (home != null ? home.LotId : 0UL).ToString("X16")
+                + " home-out=" + (was ? 1 : 0) + ">" + (CbOut(home) ? 1 : 0) + " onscreen=" + (World.IsObjectOnScreen(s.ObjectId) ? 1 : 0);
+            if (sLaLines++ < kLaLogCap) DiagLine(sLaLast);
+            return s;
+        }
+
+        static void LaPush(Sim s, Lot lot, int pushK, int noK)
+        {
+            if (IsPlayerSim(s)) return;   // counted in LaBring
+            sLg.K[FsvPush(s, lot) ? pushK : noK]++;
+        }
+
+        // harness (test-only, labelled in the queue): one bring now, without the floor count (venue) or the day's draw and visit
+        // minute (visit). The rest is the play path: the crowd's list, LaBring, EA's lot gates and EA's own visit interaction.
+        // Only a Sim whose home is out is taken, so the repro proves the case of return-table F2.
+        static string LaForce(bool visit)
+        {
+            if (!LaOn()) return "liveaway: op REFUSED switch off (farsimaway)";
+            Household act = Household.ActiveHousehold;
+            float hour = SimClock.HoursPassedOfDay;
+            float gap;   // not used here: the harness op asks only for the lot
+            Lot to = visit ? (act != null ? act.LotHome : null) : LgVenue(LgRadiusCm(), hour, out gap);
+            if (to == null) return "liveaway: op REFUSED no " + (visit ? "household home" : "community lot near the viewers that EA wants more Sims on");
+            List<EventCrowdCore.Cand> l = LaCands(to.GetCenterPosition(), true);
+            if (l == null) return "liveaway: op REFUSED held or paced";
+            foreach (EventCrowdCore.Cand a in l)
+            {
+                SimDescription d = SimDescription.Find(a.Id);
+                if (d == null || !CbOut(DsHome(d)) || (visit && (d.Household == act || FsvHhGate(d, to) != null))) continue;
+                Sim s = LaBring(d, to, visit ? LivenessCore.AVisit : LivenessCore.AVenue, false, Vector3.Invalid);
+                if (s == null) return "liveaway: op REFUSED no hidden spot or no budget (candidates " + l.Count + ")";
+                if (visit) { sLg.K[LivenessCore.VWakes]++; sLg.Visited(a.Id, SimClock.CurrentTicks); } else sLg.Woke(a.Id, SimClock.CurrentTicks);
+                LaPush(s, to, visit ? LivenessCore.VPush : LivenessCore.FPush, visit ? LivenessCore.VPushNo : LivenessCore.FPushNo);
+                return "liveaway: op ok candidates " + l.Count + " | " + sLaLast;
+            }
+            return "liveaway: op REFUSED no candidate whose home is out (candidates " + l.Count + ")";
         }
 
         // G5: the Social Clubs ids, by reflection (no compile dependency). Shape [verified in the mod's decompiled source,
@@ -405,6 +602,7 @@ namespace Ts3Fixes
         static void ApplyLiveness()
         {
             if (!Instantiator.kNpcPartyHostWake) return;   // ApplyTuned: no hook at all while off
+            // live-swaps: LgPartyHook 3   (tools/static/check-live-map.ts: the three swaps below are chained, docs/1002 sec. 6.1)
             bool ok = Patch(typeof(NpcParty), "ChooseHostAndGuests", new Type[] { typeof(List<SimDescription>), typeof(Party.PartyType), typeof(SimDescription).MakeByRefType(), typeof(List<SimDescription>).MakeByRefType() },
                 typeof(LgPartyHook), "ChHook", "ChOrig")
                 && Patch(typeof(NpcParty), "ScheduleUniversityWelcomeParty", Type.EmptyTypes, typeof(LgPartyHook), "WelcomeHook", "WelcomeOrig");
@@ -418,6 +616,12 @@ namespace Ts3Fixes
             ulong id = host.SimDescriptionId;
             int dist;
             // unseen re-check at go-live (LgT4: NPC, off screen, past R_far of every viewer) and the go-live budget (docs/325, FS-11)
+            Vector3 spot;
+            if (LgT4(id, out dist) != host && sLaHostSpot.TryGetValue(id, out spot))
+            {   // farsimaway: its home is out, so it is made on the footpath beside it; EA then places the host (EnsureHostAtHome)
+                sLg.K[LaBring(host, DsHome(host), LivenessCore.AHost, true, spot) != null ? LivenessCore.PHost : LivenessCore.PHostNo]++;
+                return;
+            }
             bool unseen = LgT4(id, out dist) == host, budget = unseen && sLg.BudgetOk(sLgFrame) && (!FrOn() || sFr.TakeGoLive());  // unseen first: no budget unit spent on a refusal
             if (!LivenessCore.HostWake(sFt4.Has(id), host.CreatedSim != null, IsPlayerDesc(host), unseen, budget)) { if (host.CreatedSim == null) sLg.K[LivenessCore.PHostNo]++; return; }
             sLg.Spent(sLgFrame);
@@ -439,7 +643,7 @@ namespace Ts3Fixes
                 List<SimDescription> back = null;
                 try { back = LgHostsBack(candidateHosts, npcPartyType); } catch (ResetException) { throw; } catch (Exception) { sLg.K[LivenessCore.Errors]++; }
                 RiOrig(candidateHosts, npcPartyType);
-                if (back != null) candidateHosts.AddRange(back);
+                if (back != null) { candidateHosts.AddRange(back); LgPutBack(back.Count, npcPartyType); }
             }
             public static void RiOrig(List<SimDescription> candidateHosts, Party.PartyType npcPartyType) { } // receives NpcParty.RemoveInvalidHosts
             public static void WelcomeHook()

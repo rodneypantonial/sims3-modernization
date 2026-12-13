@@ -178,7 +178,7 @@ namespace Ts3Fixes
                     if (step == 0) continue;
                     l.SetLiking(cur + step);
                     k[kFsl + 4]++;
-                    if (IsPlayerDesc(d) || IsPlayerDesc(od)) { bad++; k[kFsl + 7]++; sFs.N[FM.CDriftHousehold]++; }  // must stay 0: the stand-down of docs/345 §14 follows
+                    if (IsPlayerDesc(d) || IsPlayerDesc(od)) { bad++; k[kFsl + 7]++; sFs.N[FM.CDriftHousehold]++; FsHit(FM.CDriftHousehold, IsPlayerDesc(d) ? id : other, FM.XUnknownScope, "driftPairWith" + (IsPlayerDesc(d) ? other : id), "playerDesc"); }  // must stay 0: the stand-down of docs/345 §14 follows
                 }
             }
             catch (Exception) { k[kFsl + 8]++; }

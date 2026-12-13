@@ -147,6 +147,114 @@
       "noMatch": [
         "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2 wakeT3 1 push 2 pushNo 0 vDraws 9 vWakes 1 vPush 1 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
       ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFarFirst(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kFarFirst, kUnloadDesim",
+        "ts3fixes: settings on: kFarFirst",
+        "ts3fixes: settings on: kCastFill, kFarFirst"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kFarFirstX, kUnloadDesim",
+        "ts3fixes: settings on: kFarFirstCount=8, kUnloadDesim",
+        "ts3fixes: settings off: kFarFirst"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFarSimFloor(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kFarSimFloor, kUnloadDesim",
+        "ts3fixes: settings on: kFarSimFloor",
+        "ts3fixes: settings on: kCastFill, kFarSimFloor"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kFarSimFloorX, kUnloadDesim",
+        "ts3fixes: settings on: kFarSimFloorCount=8, kUnloadDesim",
+        "ts3fixes: settings off: kFarSimFloor"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFarSimVisitT4(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kFarSimVisitT4, kUnloadDesim",
+        "ts3fixes: settings on: kFarSimVisitT4",
+        "ts3fixes: settings on: kCastFill, kFarSimVisitT4"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kFarSimVisitT4X, kUnloadDesim",
+        "ts3fixes: settings on: kFarSimVisitT4Count=8, kUnloadDesim",
+        "ts3fixes: settings off: kFarSimVisitT4"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedDesimReturn, kUnloadDesim",
+        "ts3fixes: settings on: kCloudedDesimReturn",
+        "ts3fixes: settings on: kCastFill, kCloudedDesimReturn"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedDesimReturnX, kUnloadDesim",
+        "ts3fixes: settings on: kCloudedDesimReturnCount=8, kUnloadDesim",
+        "ts3fixes: settings off: kCloudedDesimReturn"
+      ]
+    },
+    "far surface v2 on": {
+      "match": [
+        "ts3fixes: far surface v2 on, models fs=2 fo=0"
+      ],
+      "noMatch": [
+        "ts3fixes: far surface v1 on, models fs=2 fo=0",
+        "ts3fixes: far surface: error"
+      ]
+    },
+    "^ts3fixes: farsim: stood down ": {
+      "match": [
+        "ts3fixes: farsim: stood down reason=audit tick=108388 householdInFar=0 hhCaught=1 drift=0 ownerConflict=0 sims=1 more=0",
+        "ts3fixes: farsim: stood down sim: counted=hhCaught id=7215113988226514 state=FarHome scope=unknownScope via=forced eaPush tick=108388 name=Agnes Crumplebottom fact=noAutonomy inPass=1 destroyed=0 desc=1 body=0 autonomy=0 household=1 active=0 parked=0 held=1",
+        "ts3fixes: farsim: stood down reason=clamp tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0",
+        "ts3fixes: farsim: stood down reason=nraas tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0"
+      ],
+      "noMatch": [
+        "ts3fixes: farsim: hour far=0 held=0 goFar=3 demotes=1 takes=0 stood=1",
+        "ts3fixes: farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 hhBlockedAtGoFar 0 scopePromoted 0",
+        "ts3fixes: clouded-desim: far gate open"
+      ]
+    },
+    "far gate closed \\(first missing stood down\\)": {
+      "match": [
+        "ts3fixes: clouded-desim: far gate closed (first missing stood down)",
+        "clouded-desim: far gate closed (first missing stood down)"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: far gate open",
+        "ts3fixes: clouded-desim: far gate closed (first missing farsimoneinst)",
+        "ts3fixes: clouded-desim: far gate closed (first missing far driver)"
+      ]
+    },
+    "^ts3fixes: farsim: hour .* stood=1$": {
+      "match": [
+        "ts3fixes: farsim: hour far=0 held=0 goFar=3 demotes=1 takes=0 stood=1"
+      ],
+      "noMatch": [
+        "ts3fixes: farsim: hour far=3 held=1 goFar=3 demotes=1 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=1 held=0 goFar=1 demotes=0 takes=0 stood=10",
+        "ts3fixes: farsim: stood down reason=audit tick=1 householdInFar=0 hhCaught=1 drift=0 ownerConflict=0 sims=1 more=0"
+      ]
+    },
+    "^ts3fixes: farsim: hour .*\\b(far|held|goFar|demotes|takes)=[1-9]": {
+      "match": [
+        "ts3fixes: farsim: hour far=3 held=0 goFar=3 demotes=0 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=2 goFar=0 demotes=2 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=0 goFar=1 demotes=0 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=0 goFar=0 demotes=1 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=0 goFar=0 demotes=0 takes=1 stood=0",
+        "ts3fixes: farsim: hour far=12 held=10 goFar=40 demotes=11 takes=2 stood=0"
+      ],
+      "noMatch": [
+        "ts3fixes: farsim: hour far=0 held=0 goFar=0 demotes=0 takes=0 stood=0",
+        "ts3fixes: farsim: hour far=0 held=0 goFar=0 demotes=0 takes=0 stood=1",
+        "ts3fixes: farsim: shadow on (docs/345), model v2",
+        "farsim: hour far=3 held=0 goFar=3 demotes=0 takes=0 stood=0",
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2"
+      ]
     }
   },
   "jobs": [
@@ -168,10 +276,10 @@
     },
     {
       "id": "lvv-bp-main-2",
-      "note": "main: clouding on with clouded homes, far-Sim on with G1-G3",
-      "asi": "game-copy/ts3native.asi.integration-1212d",
-      "iniBase": "game-copy/ts3native.ini.integration-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d-main",
+      "note": "main: clouding on with clouded homes, far-Sim on with G1-G3; the far switch set is read back (settings on: kFarFirst, kFarSimFloor, kFarSimVisitT4, kCloudedDesimReturn; far surface v2 on): a package without one of them fails here instead of being read as far-Sim",
+      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
+      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-main",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -196,7 +304,13 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "^ts3fixes: liveness hour: ": 1
+        "^ts3fixes: liveness hour: ": 1,
+        "^ts3fixes: settings on: (.*, )?kFarFirst(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFarSimFloor(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFarSimVisitT4(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "far surface v2 on": 1,
+        "^ts3fixes: farsim: hour .*\\b(far|held|goFar|demotes|takes)=[1-9]": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -210,7 +324,10 @@
         "cloudedborn: household-held-born lot=": 0,
         "^ts3fixes: liveness .* player [1-9]": 0,
         "^ts3fixes: liveness .* errors [1-9]": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHomesKeepOccupied(, |$)": 0
+        "^ts3fixes: settings on: (.*, )?kCloudedHomesKeepOccupied(, |$)": 0,
+        "^ts3fixes: farsim: stood down ": 0,
+        "far gate closed \\(first missing stood down\\)": 0,
+        "^ts3fixes: farsim: hour .* stood=1$": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -234,10 +351,10 @@
     },
     {
       "id": "lvv-sv-main-2",
-      "note": "main: clouding on with clouded homes, far-Sim on with G1-G3",
-      "asi": "game-copy/ts3native.asi.integration-1212d",
-      "iniBase": "game-copy/ts3native.ini.integration-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d-main",
+      "note": "main: clouding on with clouded homes, far-Sim on with G1-G3; the far switch set is read back (settings on: kFarFirst, kFarSimFloor, kFarSimVisitT4, kCloudedDesimReturn; far surface v2 on): a package without one of them fails here instead of being read as far-Sim",
+      "asi": "game-copy/ts3native.asi.PLACEHOLDER-1212d",
+      "iniBase": "game-copy/ts3native.ini.PLACEHOLDER-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.PLACEHOLDER-1212d-main",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -262,7 +379,13 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "^ts3fixes: liveness hour: ": 1
+        "^ts3fixes: liveness hour: ": 1,
+        "^ts3fixes: settings on: (.*, )?kFarFirst(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFarSimFloor(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFarSimVisitT4(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "far surface v2 on": 1,
+        "^ts3fixes: farsim: hour .*\\b(far|held|goFar|demotes|takes)=[1-9]": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -276,7 +399,10 @@
         "cloudedborn: household-held-born lot=": 0,
         "^ts3fixes: liveness .* player [1-9]": 0,
         "^ts3fixes: liveness .* errors [1-9]": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHomesKeepOccupied(, |$)": 0
+        "^ts3fixes: settings on: (.*, )?kCloudedHomesKeepOccupied(, |$)": 0,
+        "^ts3fixes: farsim: stood down ": 0,
+        "far gate closed \\(first missing stood down\\)": 0,
+        "^ts3fixes: farsim: hour .* stood=1$": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -326,7 +452,10 @@
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
         "cloudedborn: household-held-born lot=": 0,
         "^ts3fixes: liveness .* player [1-9]": 0,
-        "^ts3fixes: liveness .* errors [1-9]": 0
+        "^ts3fixes: liveness .* errors [1-9]": 0,
+        "^ts3fixes: farsim: stood down ": 0,
+        "far gate closed \\(first missing stood down\\)": 0,
+        "^ts3fixes: farsim: hour .* stood=1$": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -376,7 +505,10 @@
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
         "cloudedborn: household-held-born lot=": 0,
         "^ts3fixes: liveness .* player [1-9]": 0,
-        "^ts3fixes: liveness .* errors [1-9]": 0
+        "^ts3fixes: liveness .* errors [1-9]": 0,
+        "^ts3fixes: farsim: stood down ": 0,
+        "far gate closed \\(first missing stood down\\)": 0,
+        "^ts3fixes: farsim: hour .* stood=1$": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

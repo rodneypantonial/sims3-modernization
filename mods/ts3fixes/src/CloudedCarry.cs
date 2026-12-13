@@ -31,7 +31,7 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold;
                 if (lot == null || hh == null || lot.Household == hh || hh.LotHome == lot) return true;
                 foreach (Sim s in lot.GetObjects<Sim>()) if (IsPlayerSim(s)) return true;
-                foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) return true;
+                if (HhDeedHolds(hh, lot.LotId)) return true;
                 return CldHeld(lot, hh) != CloudedCore.kNo;
             }
             catch (Exception) { return true; }
@@ -183,6 +183,7 @@ namespace Ts3Fixes
             Lot lot = on ? LotManager.GetLot(id) : null;
             bool exempt = on && CarryExempt(lot);
             bool go = on && !exempt && !travel;
+            if (go && CbWarpPageIn(id)) return CloudedCarryCore.kWhyWarpLinks;   // docs/370 §234
             bool cache = go && CarryBind() && CloudedIc.Carry(0, Lo(id), Hi(id)) > 0;   // native: record + patch table ready
             int record = cache ? CarryRecord() : 0;
             if (cache && record == 0 && CarryFindAwake() == 0) record = CloudedCarryCore.kWhyNoAwake;

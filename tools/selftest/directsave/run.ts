@@ -37,19 +37,16 @@ function shape(g: string, u: string, d: string, s: string): string[] {
     ['Sims built during the save are counted', /DsHasSim\(d\)\) built\+\+/.test(g)],
     ['what is armed needs no Sim', /far\.RemoveAll\([^]{0,80}sDv\.Ids\.Contains/.test(d) && /gone\.RemoveAll\([^]{0,80}sDv\.Ids\.Contains/.test(d)],
     ['items: switch off by default', /kDirectSimItems = false;/.test(rd('Instantiator.cs')) && /ShortcutOn\("directsimitems"\)/.test(g)],
-    ['items: the sort asks', /DV\.ItemsBlock\(sUdStash\.ContainsKey\(id\), DvItemsOn\(\), DvFamily\(d\) != null\)/.test(g)],
+    ['items: the sort asks', /DV\.ItemsBlock\(sUdStash\.Has\(id\), DvItemsOn\(\), DvFamily\(d\) != null\)/.test(g)],
     ['items: granted noted before the own items come back, only for a Sim just made', /bool had = [^;]*CreatedSim != null;\s+Sim s = PosOrig/.test(u) && /!had\) DvGrant\([^]{0,140}UdRestore\(s\)/.test(u)],
     ['items: household, selected, unknown scope never noted', /DvItemsOn\(\) && !IsPlayerDesc\(d\) && [^;]*sDvGranted\[/.test(g)],
     ['items: an old note goes first', /sDvGranted\.Remove\(d\.SimDescriptionId\);\s+if/.test(g)],
     ['items: starter copies are not stashed', /!DirectSaveCore\.ItemStash\(DvItemsOn\(\), DvGranted\([^;]*continue;/.test(u)],
-    ['items: only a starter copy goes', /DirectSaveCore\.ItemDropCopy\(DvItemsOn\(\), DvGranted\([^;]*items\.Contains\(x\)\)/.test(u)],
-    ['items: only from the family inventory', /\|\| !fam\.Contains\(o\)\) continue;/.test(u) && /if \(fam\.TryToRemove\(o\)\)/.test(u)],
+    ['items: only a starter copy goes', /DirectSaveCore\.ItemDropCopy\(DvItemsOn\(\), DvGranted\([^;]*!fresh\.Contains\(x\)\)/.test(u)],
     ['items: a used starter copy is the Sim\'s own (same inventory entry, not in use)', /FindItemListNotInUse\(o\.GetType\(\), null, null\)\) if \(it\.Object == o\) return l\.Contains\(it\);\s+return false;/.test(g) && /sDvGranted\[[^;]*FindItemListNotInUse\(typeof\(Sims3\.Gameplay\.Abstracts\.GameObject\), null, null\);/.test(g)],
     ['items: the restore only touches a Sim just made', /if \(s != null && !had && sUdStash\.Count > 0\) UdRestore\(s\);/.test(u)],
-    ['items: past the NPC purge', /DvItemsOn\(\) \? s\.Inventory\.TryToAddTemporary\(o\)/.test(u)],
-    ['items: switch off leaves a purgeable item in the family inventory', /if \(!DvItemsOn\(\) && !UnloadDesimCore\.ItemBack\(/.test(u)],
     ['items: no item data in the file', !/mInventoryItemsWhileInPassport/.test(g + u + d)],
-    ['items: notes go with the world', /sUdStash\.Clear\(\); sDvGranted\.Clear\(\);/.test(u)],
+    ['items: notes go with the world', /sUdStash\.Clear\(\);[^}]*sDvGranted\.Clear\(\);/.test(u)],
   ];
   return c.filter(x => !x[1]).map(x => x[0]);
 }
@@ -60,7 +57,6 @@ if (sh.length) { console.log('FAIL shape: ' + sh.join('; ')); process.exit(1); }
 console.log('directsave source shape ok');
 
 // mutant: ["recheck before the write not asked","/DvRecheck\\(\\) \\? write\\(\\)/.test(s)","true"]
-// mutant: ["family inventory not asked","/\\|\\| !fam\\.Contains\\(o\\)\\) continue;/.test(u)","true"]
 // mutant: ["household exemption of the granted note not asked","/DvItemsOn\\(\\) && !IsPlayerDesc\\(d\\) && [^;]*sDvGranted\\[/.test(g)","true"]
 const mutants: [string, 'core' | 'game' | 'ud' | 'ds' | 'sb', string, string][] = [
   ['alarm left behind: clear keeps it', 'core', 'try { remove(id); if (!armed(id)) Ids.Remove(id); }', 'try { Ids.Remove(id); }'],
@@ -90,7 +86,6 @@ const mutants: [string, 'core' | 'game' | 'ud' | 'ds' | 'sb', string, string][] 
 ];
 mutants.push(['a Sim built during the save is not counted', 'game', 'if (d != null && DsHasSim(d)) built++;', '']);
 mutants.push(
-  ['item lost: the NPC purge', 'ud', 's.Inventory.TryToAddTemporary(o)', 's.Inventory.TryToAdd(o)'],
   ['item lost: no family inventory', 'core', '!(on && family)', '!on'],
   ['item lost: a copy not just granted', 'core', '!mine && (!on || granted)', '!mine'],
   ['item lost: the own item', 'core', '!mine && (!on || granted)', '(!on || granted)'],
@@ -99,11 +94,8 @@ mutants.push(
   ['item lost: a used starter copy counts as fresh', 'game', 'return l.Contains(it);', 'return true;'],
   ['item lost: one in use counts as fresh', 'game', 'return l.Contains(it);\n            return false;', 'return l.Contains(it);\n            return true;'],
   ['item lost: restore into a Sim already there', 'ud', 's != null && !had && sUdStash', 's != null && sUdStash'],
-  ['item lost: the purge rule with the switch off', 'ud', 'if (!DvItemsOn() && !UnloadDesimCore.ItemBack(s.IsNPC, o is INonPurgeableFromNPCInventory)) continue;', ''],
   ['item duplicated: starter copies pile up', 'core', 'return !(on && granted);', 'return true;'],
   ['item duplicated: the copy stays', 'ud', 'DirectSaveCore.ItemDropCopy(DvItemsOn(),', 'DirectSaveCore.ItemDropCopy(false,'],
-  ['item duplicated: still in the family inventory', 'ud', 'if (fam.TryToRemove(o))', 'if (true)'],
-  ['item used or sold meanwhile', 'ud', '|| !fam.Contains(o)) continue;', ') continue;'],
   ['household Sim\'s item touched', 'game', 'DvItemsOn() && !IsPlayerDesc(d) &&', 'DvItemsOn() &&'],
   ['items with the switch off', 'core', '!(on && family)', '!family'],
 );

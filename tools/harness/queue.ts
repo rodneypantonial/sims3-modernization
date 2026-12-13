@@ -358,6 +358,8 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["a written loss is allowed", "(lost=|objects=|unreadable)': 0", "(lost=|unreadable)': 0"]
 // mutant: ["a travel save without its lots is allowed", "'cloudedsaveload: ERROR .*written as their page': 0,", ""]
 // mutant: ["the barrier's net is allowed", "'save-barrier: native net fired': 0,", ""]
+// mutant: ["a far-Sim audit stand-down is allowed", "  'farsim: stood down reason=audit': 0,", ""]
+// mutant: ["every far-Sim stand-down is never-allowed", "'farsim: stood down reason=audit': 0", "'farsim: stood down reason=': 0"]
 // mutant: ["never-allowed lines not checked", "const never = logForbidFails(everyLog, Object", "const never = logForbidFails('', Object"]
 // mutant: ["collisions not forbidden", "  'clouded: identity collisions=[1-9]': 0,", ""]
 // mutant: ["no collision is forbidden too", "'clouded: identity collisions=[1-9]': 0", "'clouded: identity collisions=': 0"]
@@ -365,6 +367,7 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["lost beside objects not forbidden", "  'save-guard: lot=0x\\\\w+ .*beside-lost=[1-9]': 0,", ""]
 // mutant: ["a lost slot is allowed","  'clouded: ERROR slot-lost lot=0x\\\\w+ ': 0,",""]
 // mutant: ["a set piece left out of its slot is allowed","  'cloudedborn: movieset-reslot lot=0x\\\\w+ .*ok=False': 0,",""]
+// mutant: ["a second weather stone is allowed","  'stonercl: ERROR \\\\d+ weather stones after the page-in': 0,",""]
 // mutant: ["a set piece put back fails the job",".*ok=False': 0",".*ok=': 0"]
 // mutant: ["slot checks that threw are not reported","return reslot || threw ?","return reslot ?"]
 // mutant: ["the slot report is dropped","if (slots) row.verdict.push(","if (false) row.verdict.push("]
@@ -394,7 +397,7 @@ import { inventory as modInventory, modClash, MOD_SET_RE, scriptAsmLine } from '
 
 // An entry script: importing it starts nothing and fails by name (its run code is top-level and reads the importer's arguments). Node before 24.2 has no import.meta.main: no guard there, a real queue still starts.
 // mutant: ["import starts the queue", "if (import.meta.main === false) throw", "if (false) throw"]
-// mutant: ["gate answer ignored", "if (!r.ok && !values['dry-run']) { console.error(`refusing to start: ${no}`);", "if (false) { console.error(`refusing to start: ${no}`);"]
+// mutant: ["gate answer ignored", "if (!r.ok) { console.error(`refusing to start: no gate pass", "if (false) { console.error(`refusing to start: no gate pass"]
 // mutant: ["other queues ignored", "if (others.length) { console.error(`another queue", "if (false) { console.error(`another queue"]
 if (import.meta.main === false) throw new Error('queue.ts is an entry script, not a module: run it with node');
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
@@ -1608,6 +1611,13 @@ export const NEVER_LOG: Record<string, number> = {
   'recloud: ERROR lot=0x\\w+ is not loaded: the game still holds': 0,   // a drop the game never finished (RcDropPending)
   // objects missing in play or at the write, household, travel and town move included (SgJudge, SgRefuse): fewer than stored, never caused by script-made extras
   'save-guard: lot=0x\\w+ (lost=|objects=|unreadable)': 0,
+  // the clouding file worker (docs/395): a job that faulted, a drain that gave up, a result unlike the sim thread's, a flush the disk refused
+  'cloudoff: (worker fault|drain timeout) ': 0,
+  'cloudoff verify diff ': 0,
+  'cloudoff io flush-fail ': 0,
+  'jit: fault 0x\\w+ while compiling .*CloudWarm drain': 0,   // docs/396: ends every compile of the session
+  'cloudedborn: no-household refused lot=0x\\w+': 0,   // a lot that stays empty because no household is active (CbClearEnsure)
+  'travel-hold: STUCK ': 0,   // a trip, town move or edit town refused because a lot did not come in
   'save-guard: ERROR lot=0x\\w+ ': 0,   // loaded only in part, or a check that threw
   'recloud: ERROR short page-in not repaired lot=0x\\w+': 0,
   'cloudedsaveload: ERROR .*written as their page': 0,   // still out in a travel save; a refused save writes nothing (sv-save-refused has its own rule)
@@ -1619,6 +1629,13 @@ export const NEVER_LOG: Record<string, number> = {
   'cloudedborn: movieset-reslot lot=0x\\w+ .*ok=False': 0,
   // a household Sim missed the start of work or school because the lot was out (CloudedRabbitHoleHousehold.cs HwMiss)
   'household-miss: \\w+ lost to a lot that is out': 0,
+  // the far-Sim machine's own audit switched it off for the rest of the world: a household, selected or unknown-scope Sim was found far, or an
+  // NPC was misread as one (docs/handoff/far-standdown-1213.md). Deliberate stand-downs (reason=clamp, reason=nraas) are not this line
+  'farsim: stood down reason=audit': 0,
+  // a yielding alarm carried over a re-cloud did not come back equal; a resident child with neither body nor placeholder (CloudedAlarmCarry.cs, ChildPlaceholderAlarm.cs)
+  'clouded-alarmcarry: alarms unequal lot=0x\\w+': 0,
+  'childplaceholder: resident child without body and without placeholder': 0,
+  'stonercl: ERROR \\d+ weather stones after the page-in': 0,   // the kept stone was created a second time (CloudedStoneRecloud.cs StRcBack)
 };
 // first loads the save guard cannot judge by id: refill rows, and born or deferred rows with only counts, where an extra object may hide a lost one.
 // Healthy lots log them too (script-made objects), so this is a REPORT, never a FAIL. '' = none
@@ -1684,9 +1701,6 @@ export const missingWorlds = (steps: unknown, has: (f: string) => boolean): stri
   walk(steps);
   return [...out].filter(f => !has(f));
 };
-// a clone of a tester with the game in another Steam library gets this first; without TS3_BIN the folder looked in is only the default one
-export const noWorldText = (id: string, worlds: string[], user: string, bin: string, binSet: boolean): string =>
-  `${id}: world not installed: ${worlds.join(', ')} not in ${join(user, 'InstalledWorlds')} nor the GameData worlds of ${dirname(dirname(bin))}${binSet ? '' : '; TS3_BIN is not set: set it to the Game\\Bin folder of your game when it is installed elsewhere'} (made-up test worlds: node tools/world-gen.ts install game-copy/worlds/...)`;
 // EA's own worlds (Sunset Valley.world, the EP worlds) ship in <game root>[/<pack>]/GameData/Shared/NonPackaged/Worlds, not in
 // InstalledWorlds (atlas-born-paged-1126 was refused for Sunset Valley); game root = Bin/../..
 export function worldInstalled(f: string, user: string, gameRoot: string): boolean {
@@ -1879,8 +1893,7 @@ if (values['self-check']) {
     assert.ok(r.status === 1 && /entry script, not a module/.test(r.stderr) && !/queue/.test(r.stdout), `importing queue.ts starts nothing: exit ${r.status} ${r.stdout.slice(0, 200)}`);
     // wiring of the two start checks (their rules: gate-stamp.ts, proc-role.ts self-checks)
     const src = readFileSync(import.meta.filename, 'utf8').split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join('\n');
-    assert.match(src, /\n    const r = queueGate\(ROOT, gb, pinsOf\(jobs as any\[\], [^\n]*\n    const no = [^\n]*\n    if \(!r\.ok && !values\['dry-run'\]\) \{ [^\n]*process\.exit\(2\); \}\n    console\.log\(r\.ok \? [^\n]* : `\*\* a real run would /);
-    assert.match(src, /\nif \(typeof queueJson\?\.gateBranch === 'string'\) \{/);
+    assert.match(src, /\n    const r = queueGate\(ROOT, gb, pinsOf\(jobs as any\[\], [^\n]*\n    if \(!r\.ok\) \{ [^\n]*process\.exit\(2\); \}/);
     assert.match(src, /\n  const others = otherQueues\(realProcs\(\), [^\n]*\n  if \(others\.length\) \{ [^\n]*process\.exit\(3\); \}/);
   }
   const assert = (await import('node:assert')).strict;
@@ -2263,10 +2276,21 @@ if (values['self-check']) {
       'save-guard: ERROR lot=0x6C11001CBF267060 loaded only in part rc=-20: its page is kept, the rest is tried again, saves are refused until it is in', 'save-guard: ERROR lot=0x6C11001CBF267060 check threw NullReferenceException: x',
       'recloud: ERROR short page-in not repaired lot=0x08F3005353628460 found=1 stored=22 loads=4: its page is kept, the lot stays short until a save loads the rest',
       'ts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the travel save (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest) lots 0x6C11001CBF267060 (page-in not started)',
+      'ts3fixes: travel-hold: STUCK travel home tries=3 ms=31250',
+      'ts3fixes: cloudedborn: no-household refused lot=0x6C11001CBF267060 why=edit town',
+      'cloudoff: worker fault in job kind 4 (0000.package): the sim-thread path runs for it', 'cloudoff: drain timeout at native save after 120000000 us (worker still busy)',
+      'cloudoff verify diff kind=snap size=50 crc 00000001 00000002', 'cloudoff io flush-fail 0000.package (the bytes stay in the OS cache)',
+      'jit: fault 0xC0000005 while compiling Sims3.Gameplay.Core.Lot.OnStartup (CloudWarm drain): no more compiles this session',
       'save-barrier: native net fired (sliced page-in flushed at native save)', 'ts3fixes: save-barrier: native net fired n=1 (a barrier bug: the settle left a slice or page-out open)'])
       assert.match(neverLogVerdict(bad).join(), /^FAIL: never-allowed log lines: log \/[^;]*\/ 1 lines \(want <= 0\)$/, bad);   // one rule each
+    // far-Sim: the audit stand-down fails any job; the clamp repro (farsim-own-clamp) and the NRaas rule stand down on purpose, and the
+    // per-Sim lines and the hour line are no second hit
+    assert.deepEqual(neverLogVerdict('ts3fixes: farsim: stood down reason=audit tick=108388 householdInFar=0 hhCaught=1 drift=0 ownerConflict=0 sims=1 more=0\nts3fixes: farsim: stood down sim: counted=hhCaught id=7 state=FarHome scope=unknownScope via=drain tick=108388 name=Agnes Crumplebottom fact=noAutonomy'),
+      ['FAIL: never-allowed log lines: log /farsim: stood down reason=audit/ 1 lines (want <= 0)']);
+    assert.deepEqual(neverLogVerdict('ts3fixes: farsim: stood down reason=clamp tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0\nts3fixes: farsim: stood down reason=nraas tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0\nts3fixes: farsim: hour far=0 held=0 goFar=3 demotes=1 takes=0 stood=1'), []);
     // the refused-save jobs (sv-save-refused, sv-save-refused-repeat) need no neverLogControl: their lines hit no rule here
     assert.deepEqual(neverLogVerdict('save-guard: TEST MODE page-ins refused\nsave-guard: page-in refused by the harness lot=0x6C11001CBF267060 why=save\nsave-guard: kCloudedSaveRefuseShort=1 (short lot: every save refused)\nts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the save (save refused: EA keeps the old file) lots 0x6C11001CBF267060 (page-in not started)\nsave-guard: off=0 fail=1'), []);
+    assert.deepEqual(neverLogVerdict('cloudoff: drain at native save waited 61000 us\ncloudoff verify ok kind=write x bytes=5\njitwarm: queue drained: compiled 9\nts3fixes: travel-hold: hooks in\ntravel-hold: hold travel left=3\ntravel-hold: travel try=1 ok=0 left=2 ms=900\ntravel-hold: go travel tries=2 ms=2100'), []);
     const unjudged = [['refill', 1], ['born', 25], ['deferred', 22]].map(([c, n]) => `ts3fixes: save-guard: not judged by id lot=0x6C11001CBF267060 found=${n} stored=22 row=${c}`).join('\r\n');
     assert.deepEqual(neverLogVerdict(unjudged), []);
     assert.equal(notJudgedLine(unjudged), 'first loads not judged by id: 3 (refill 1, born 1, deferred 1), fewer than stored 1: 0x6C11001CBF267060 1/22');
@@ -2291,6 +2315,13 @@ if (values['self-check']) {
     assert.equal(neverLogVerdict('ts3fixes: household-miss: school lost to a lot that is out sim=Judy Bunch start').length, 1);
     assert.deepEqual(neverLogVerdict('ts3fixes: cloudedborn: rhhh late page-in sim=Judy Bunch wait=0.4 min'), []);
     assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedRabbitHoleHousehold.cs'), 'utf8').includes('"household-miss: " + what + " lost to a lot that is out sim="'), 'the household-miss text NEVER_LOG matches');
+    assert.equal(neverLogVerdict('ts3fixes: clouded-alarmcarry: alarms unequal lot=0xF590003350CDCE20 carried=3 back=2 [x]').length, 1);
+    assert.equal(neverLogVerdict('ts3fixes: childplaceholder: resident child without body and without placeholder sim=Judy Bunch home=0xF590003350CDCE20').length, 1);
+    assert.deepEqual(neverLogVerdict('ts3fixes: clouded-alarmcarry: lot=0xF590003350CDCE20 carried=3 back=3'), []);
+    for (const [f, t] of [['CloudedAlarmCarry.cs', '"clouded-alarmcarry: alarms unequal lot=0x"'], ['ChildPlaceholderAlarm.cs', '"childplaceholder: resident child without body and without placeholder sim="']]) assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src', f), 'utf8').includes(t), 'the ' + f + ' text NEVER_LOG matches');
+    assert.equal(neverLogVerdict('ts3fixes: stonercl: ERROR 2 weather stones after the page-in of lot 0xF590003350CDCE20 (the kept stone was created a second time)').length, 1);
+    assert.deepEqual(neverLogVerdict('ts3fixes: stonercl: back lot=0xF590003350CDCE20 why=live npc=1 exempt=0 stones=1'), []);
+    assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedStoneRecloud.cs'), 'utf8').includes('"stonercl: ERROR " + stones + " weather stones after the page-in of lot 0x"'), 'the second-stone text NEVER_LOG matches');
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);
@@ -3032,8 +3063,6 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
   assert.deepEqual(missingWorlds(lw, () => false), ['AtlasP0thin_2048.world']);
   assert.deepEqual(missingWorlds(lw, f => f === 'AtlasP0thin_2048.world'), []);
   assert.deepEqual(missingWorlds(undefined, () => false), []);
-  assert.match(noWorldText('j', ['A.world'], 'u', 'g/Game/Bin', false), /^j: world not installed: A\.world not in .* of g; TS3_BIN is not set: set it to the Game\\Bin folder/);
-  assert.doesNotMatch(noWorldText('j', ['A.world'], 'u', 'g/Game/Bin', true), /TS3_BIN/);
   { const d = mkdtempSync(join(tmpdir(), 'q-worlds-')), w = (...p: string[]) => { mkdirSync(join(d, ...p.slice(0, -1)), { recursive: true }); writeFileSync(join(d, ...p), ''); };
     try {
       w('user', 'InstalledWorlds', 'AtlasP0thin_2048.world'); w('game', 'GameData', 'Shared', 'NonPackaged', 'Worlds', 'Sunset Valley.world'); w('game', 'EP2', 'GameData', 'Shared', 'NonPackaged', 'Worlds', 'Twinbrook.world');
@@ -3504,7 +3533,7 @@ for (const j of jobs) {
   }
   if (!saveOf(j)) { console.error(`${j.id}: no save`); process.exit(2); }
   const noWorld = [j.run.repro, j.run.profile?.repro, ...(itemsOf(j) ?? []).map(it => it.id)].flatMap(id => id ? missingWorlds(REPROS.find(r => r.id === id)?.steps, f => worldInstalled(f, USER, dirname(dirname(BIN))) || existsSync(join(WORLD_STORE, f)) /* staged at the start */ || (!!j.atlasSet && f === setWorld(j.atlasSet) && existsSync(stagedWorldPath(j.atlasSet)))) : []);
-  if (noWorld.length) { console.error(noWorldText(j.id, [...new Set(noWorld)], USER, BIN, !!process.env.TS3_BIN)); if (!pinsOptional) process.exit(2); }
+  if (noWorld.length) { console.error(`${j.id}: world not installed: ${[...new Set(noWorld)].join(', ')} not in ${join(USER, 'InstalledWorlds')} nor the game's GameData worlds (node tools/world-gen.ts install game-copy/worlds/...)`); if (!pinsOptional) process.exit(2); }
   const pinMiss = versionPinMiss(j, BUILDS as { name: string; version?: string }[]);
   if (pinMiss) { console.error(`${j.id}: ${pinMiss}`); process.exit(2); }
   const tuneMiss = tuningPinMiss(j, BUILDS as { name: string; tuning?: Record<string, unknown> }[]);
@@ -3553,15 +3582,13 @@ if (iniRefuse.length && !values['dry-run']) { console.error(iniRefuse.map(r => `
 // quality gate (AGENTS.md "Build lane quality gate"): a queue naming "gateBranch" (the lane branch its build comes from) starts only when
 // tools/harness/gate-check.ts passed on the sha the pinned package set was built and gated from (gate-stamp.ts; the branch tip may move on); "gateWaived": "<reason>" skips it.
 // Queues without gateBranch (master-set builds, harness-only) are not checked: the merger gates every input branch before the fold.
-// --dry-run prints the refusal of a real run and goes on (tester report 2026-12-13: the dry run showed nothing).
-if (typeof queueJson?.gateBranch === 'string') {
+if (typeof queueJson?.gateBranch === 'string' && !values['dry-run']) {
   const gb: string = queueJson.gateBranch;
   if (typeof queueJson.gateWaived === 'string' && queueJson.gateWaived.trim()) console.log(`gate: ${gb} waived: ${queueJson.gateWaived}`);
   else {
     const r = queueGate(ROOT, gb, pinsOf(jobs as any[], v => v === 'tested' ? TESTED_ASI : resolve(ROOT, v), queueJson.agentPackage));
-    const no = `no gate pass for the sha the pinned set of ${gb} was built from: ${r.line}; node tools/harness/gate-check.ts --branch ${gb}`;
-    if (!r.ok && !values['dry-run']) { console.error(`refusing to start: ${no}`); process.exit(2); }
-    console.log(r.ok ? `gate: ${r.line}` : `** a real run would refuse to start: ${no}`);
+    if (!r.ok) { console.error(`refusing to start: no gate pass for the sha the pinned set of ${gb} was built from: ${r.line}; node tools/harness/gate-check.ts --branch ${gb}`); process.exit(2); }
+    console.log(`gate: ${r.line}`);
   }
 }
 
