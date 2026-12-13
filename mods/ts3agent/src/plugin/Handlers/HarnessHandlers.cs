@@ -766,7 +766,8 @@ namespace Ts3Agent
             r["households"] = Household.sHouseholdList != null ? Household.sHouseholdList.Count : 0;
             r["save_name"] = Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveName;
             r["load_file"] = GameStates.LoadFileName; // set by load_save too; save_name stays null until a save
-            r["save_in_progress"] = Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveGameInProgress;
+            // a save_game still waiting for a popup counts: every poller reads "false" as "the save is over"
+            r["save_in_progress"] = Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveGameInProgress || SaveWaiting();
             r["modal"] = UIManager.GetModalWindow() != null; // repro waits "until modal false" after a save (its own dialog) read a missing key before
             if ((bool)r["modal"]) r["modal_title"] = ModalTitle(UIManager.GetModalWindow());
             return r;
@@ -804,6 +805,8 @@ namespace Ts3Agent
             string file = a.Str("file");
             // GetSaveFileDetails accepts a bare name and the load then fails with "A serious error has occurred" (2026-11-02)
             if (!file.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase)) file += ".sims3";
+            // GetSaveFileDetails does not tell a missing file
+            if (!SaveFileListed(file)) throw new McpException("no save '" + file + "' in the Saves folder");
             SaveGameMetadata info = new SaveGameMetadata();
             info.mSaveFile = file;
             if (!Sims3.Gameplay.UI.Responder.Instance.MainMenuModel.GetSaveFileDetails(ref info))

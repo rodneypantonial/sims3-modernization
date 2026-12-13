@@ -18,3 +18,18 @@ Done here: the ts3fixes missing-key fixes (commit of this file). Not compiled in
 ## Open
 - Old results that only saw an unwritten save: not searched.
 - `SimResetAlarms.cs` line 178 reads `idx[sim]`: not checked whether the key can be missing.
+
+## State after the second session (2026-12-13, stopped at the context limit)
+Written, NOT compiled, not run in game:
+- Agent: `save_game` waits up to 45 s for a popup, then saves synchronously; new command `save_result` {name, state, error, popup, age_ms}; `game_state.save_in_progress` is also true while it waits; `load_save` refuses a name `WorldFileSearch(1u)` does not list.
+- `tools/harness/save-written.ts`: `startSave` / `saveAndCheck` / `missingSave`, self-check with a fake Saves folder, 12 mutants (not run yet). It is NOT called by any script yet, so no step is checked today.
+
+Next, in this order:
+1. The self-check is green. Run `node tools/harness/run-mutants.ts tools/harness/save-written.ts --check "node tools/harness/save-written.ts --self-check"`.
+2. repro.ts (step loop) and profile-world.ts (`reproStep`): `startSave` before a `save_game` step, `finish(res, { name: args?.name, expectRefused: s.expectRefused })` after the step's log line. An error is always `bad` / `reproFail` with "FAIL: save not written: ...", also with `until` or `optional` (both hide a failed answer today). Take `spentMs` off `waitS`; for profile-world return it on the answer and use it in `runStep` (repro-loop.ts: `waitS` and `t0`). The check's log line must not contain "save_game" or "saving": worst-hitches.ts would count it as a step.
+3. Before every `load_save`: `missingSave(args.file)`, a hard failure (repro.ts, profile-world.ts, cycle.ts; also `sweepDeps` reload steps in repro.ts).
+4. age-save.ts, new-save.ts, repro-save.ts, quit-cycle.ts: replace their wait loops with `saveAndCheck`; pass the stall guard as `guard`; keep the "saved <name>" line only on success (queue.ts reads it).
+5. repros.json `"expectRefused": true`: clouded-save-refused-sv step 18, atlas-rings-fog-sv step 25, clouded-carrysave-e2-bp step 15.
+6. Wiring cases in repro-wiring-selftest.ts (its fake `fetch` must answer save_result and game_state).
+7. Compile ts3agent for 1.69 (`TS3_REF_DIR` = game-copy/assemblies-ea169) and 1.67 through capped.ps1; born-double-mailbox-1213 goes first.
+Not covered: save-reload.ts, tests-be.ts, story-fuzzer.ts, travel-trip.ts, `wildflower_drain save_pending`.
