@@ -87,7 +87,9 @@ namespace Ts3Fixes
         static int CbIndex(ulong id) { return Rows.IndexOf(id); }
         static void In(string how, ulong id) { How.Add(how); if (--PageInAfter <= 0) Rows.Remove(id); }
         static void RcSavePageInLot(ulong id) { In("rc", id); }
-        static bool CbPageIn(ulong id, string why) { if (sSgLastTry != 0) { How.Add("last" + (sSgLastTry == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
+        static bool Homes, SimPending; // Homes: the lots out are NPC homes and no household is active (CbClearEnsure's rule)
+        static bool HomeLoads() { return CloudedCore.BornHouseholdPageIn(true, CloudedCore.PageInScopeKnown(false, false, true, false, SimPending), false, false); }
+        static bool CbPageIn(ulong id, string why) { if (Homes && !HomeLoads()) { How.Add("wait"); return false; } if (sSgLastTry != 0) { How.Add("last" + (sSgLastTry == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             if (Throws) throw new InvalidOperationException();
@@ -180,6 +182,11 @@ namespace Ts3Fixes
             Ok(SgRetry(false, paged) == 1 && Rows.Count == 0 && string.Join(",", How.ToArray()) == "rc,cb" && paged.Contains(10), "SgRetry: " + string.Join(",", How.ToArray()));
             Reset(); Rows.Add(10); PageInAfter = 1000; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
             Ok(SgRetry(false, paged) == 0 && How.Count >= 1 && SgOut().Count == 1, "SgRetry: ceiling, at least one attempt");
+            // a save with no household left: the NPC homes load in its retry, nothing is out, the write goes ahead; a Sim about to be selected waits
+            Reset(); Rows.AddRange(Us(10, 11)); Def.AddRange(Us(10, 11)); Homes = true;
+            Ok(SgRetry(false, paged) == 2 && SgOut().Count == 0 && !SgRefuse(false, "save"), "no household: the homes load and the save goes ahead, not refused");
+            Reset(); Rows.Add(10); Def.Add(10); SimPending = true; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
+            Ok(SgRetry(false, paged) == 0 && SgOut().Count == 1, "a Sim about to be selected: the home waits"); Homes = SimPending = false;
             Ok(AliveN >= How.Count && AliveN > 0, "SgRetry: every attempt refreshes the save gate");
             // re-cloud: same count, other object = refused, at every save
             Reset(); CbCheck k = K(10, 3); Live = Ls(L(1, "A"), L(2, "B"), L(9, "X"));

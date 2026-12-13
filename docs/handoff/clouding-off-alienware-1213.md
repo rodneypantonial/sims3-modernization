@@ -72,3 +72,20 @@ This section replaces "Left" item 1 and the last paragraph above.
 3. Steam compile, queue.ts mutants again (its record is stale: queue.ts changed), `selftest-all --changed` through `waitfor.ts` after the 1212e fold and the master merge, build registration, gate-check.
 4. The household that died abroad: the native question above is still open. Nothing new was read.
 5. Closing comment on PR #3 only when the gate is green. EA 1.69: the four travel-hold method names are unchecked; CloudWarm is Steam only.
+
+## Fourth agent (2026-12-13): flush fix and queue files, stopped at its context limit
+This section replaces "Next" of the third agent.
+
+**Done.**
+- `CoPostFlush` (`clouded-offload.inl`): when the lists are still full after the drain, the flush runs on the calling thread and nothing is written past the lists. One log line per session, `cloudoff: flush list full after the drain`. The same path already existed for "no memory for the job"; a failed flush there is now counted too. Selftest block "the drain times out with the lists full" in `clouded-offload-test.h`: 512 flushes with the worker held, then two more, then only the page list full.
+- Mutants of the fix: 11 of 11 killed (`.claude/co-mut.ts` in this worktree, not committed; record it with `gate-check --record-mutation`).
+- Native version 0.36.354-offl1213. Native build and selftest green (asi sha256 3bddb2201c27693d...), output in `native/ts3native/out-offl1213` (not registered). Steam compile green, 0 unresolved, package in `build/ts3fixes.package` (not registered, tag clouding-off-alienware-1213).
+- Two queue files, **NOT dry-run yet, not started**: `travel-hold-trip-1213.json` (about 30 min, repro `travel-hold-roundtrip-bp`) and `offload-cloudwarm-sweep-1213.json` (about 35 min, repro `clouded-sweep-offload-bp`). Each repro tries its commands once early; no lot is named. They pin `ts3native.asi`, `ts3native.ini` and `ts3fixes.package` `.clouding-off-alienware-1213`, and the 1212d agent package.
+- The worktree now has the `game-copy` junction (unlink it first when the worktree is removed).
+
+**Left, in this order.**
+1. Copy the three files to `game-copy` under the names above and register them with `builds.ts add`, without a lineage repin. Then dry-run both queues.
+2. docs/51 rows. `tools/registry.ts reserve` writes into the main checkout, which was not allowed during the game run: reserve when it is. Rows: queued method pointers of CloudWarm stay valid across a world change; `LeavingUpdate` and the routing rebuild are harmless when Edit Town stays; the four method names on EA 1.69.
+3. Fix-ledger rows (native fix, trip-home fault, switches ON), docs/index.md, status lines of docs/395 and 396, `travel-save-hold-1213.md` sections 3 and 4 (trip home and Edit Town now refuse too).
+4. Mutants of `queue.ts` with both self-checks (NOT started: the coordinator wants none alive until the master merge is through; the chain takes such a run for a live queue), `selftest-all --changed` through `waitfor.ts` after the two merge agents, `gate-check --record-mutation`, gate-check.
+5. Closing comment on PR #3 only when the gate is green.

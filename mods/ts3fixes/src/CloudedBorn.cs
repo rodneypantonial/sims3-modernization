@@ -1035,23 +1035,25 @@ namespace Ts3Fixes
         }
 
         // The household whose lots a page-in keeps its hands off: the active one, on a trip without one the last one (EA keeps it there when
-        // the last Sim died or was taken away). known = false: the world is still loading or a Sim is about to be selected, so wait.
+        // the last Sim died or was taken away). A first visit without a base camp opens Edit Town while still travelling: the travelling one.
+        // known = false: the world is still loading or a Sim is about to be selected, so wait.
         // Only for page-ins; every gate that lets a lot go reads Household.ActiveHousehold and refuses without one.
         static Household CbScopeHousehold(out bool known)
         {
             Household h = Household.ActiveHousehold;
             if (h == null && GameStates.IsOnVacation) h = GameStates.sOldActiveHousehold;
+            if (h == null && GameStates.IsTravelling && GameStates.IsEditTownState) h = GameStates.TravelHousehold;
             known = CloudedCore.PageInScopeKnown(h != null, GameStates.IsPlayFlowState, GameStates.GetInWorldSubState() != null, GameStates.IsTravelling, GameStates.sNextSimToSelect != null);
             return h;
         }
 
-        // an EnsureLotObjects placeholder somebody needs. No household to tell the player's Sims by: every Sim on the lot counts as one, and
-        // what he is on his way to is in use too
-        static bool CbInUse(GameObject g, Lot lot, bool anySimIsPlayers)
+        // an EnsureLotObjects placeholder somebody needs. No household to tell the player's Sims by: every Sim in the world counts as one,
+        // and what he is on his way to is in use too
+        static bool CbInUse(GameObject g, bool anySimIsPlayers)
         {
             if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return true;
             if (!anySimIsPlayers) return false;
-            foreach (Sim s in lot.GetSims())
+            foreach (Sim s in LotManager.Actors)
                 if (s != null && s.InteractionQueue != null)
                     foreach (InteractionInstance q in s.InteractionQueue.InteractionList) if (q != null && q.Target == g) return true;
             return false;
@@ -1306,7 +1308,7 @@ namespace Ts3Fixes
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = SgSpawns(id, CbSpawns(lot));
             if (half) e.RemoveAll(g => hhLot || SgOnPage(id, g.ObjectId.Value));   // the page's own (native skips them), and nothing of the household's lot is destroyed
             bool any = sSgLastTry == id;   // save guard's last try: a placeholder in use stays, and a destroyed one still listed is no reason to wait
-            if (any) e.RemoveAll(g => CbInUse(g, lot, anySim));
+            if (any) e.RemoveAll(g => CbInUse(g, anySim));
             int nk = CloudedCore.BesideKept(n, CloudedIc.KeptOn(id));   // §56.5: the lot's objects beside its kept ones (native count)
             if (!CloudedCore.KeepBeside(nk, e.Count, p.Count, sp.Count, tries > 0 || last))
             {
@@ -1317,7 +1319,7 @@ namespace Ts3Fixes
             }
             int hidden = nk - e.Count - p.Count - sp.Count;   // native objects script does not see (retry only, §22): not layer content
             uint rowFlags = CloudedIc.Expect(Lo(id), Hi(id), 3);   // §209: read while the row is still listed
-            foreach (GameObject g in e) if (CbInUse(g, lot, anySim)) return -7;
+            foreach (GameObject g in e) if (CbInUse(g, anySim)) return -7;
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { CbDestroyGated(g); PatchCounters()[6012]++; }
             int stay = CloudedIc.LotCount(Lo(id), Hi(id));
             if (stay != n - e.Count && !any) { lag = CloudedCore.kLagDestroy; return -7; }
@@ -2468,7 +2470,12 @@ namespace Ts3Fixes
             int n = CbCount();
             FpoDirtyPoll(); FpoSpawnReplay();   // docs/399 S5: Build/Buy / Edit Town marks the active lot dirty
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
-            if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            if (GameStates.IsTravelling)
+            {   // first visit without a base camp: Edit Town opens before the arrival ends. Page-ins only, their checks run after the arrival
+                if (n > 0 && !sSaveBarrier && GameStates.IsEditTownState) { CbClock(); CbPageAll("edit town", false, null); }
+                return;
+            }
             MrpLaterStep();   // docs/370 §166: unknown-scope page-ins re-pushed once there is an active household
             EvrStep();   // docs/405 §10: EP-venue targets kept for EA's placement re-cloud (before ScStep / RcStep: hands its lot when the job is free)
             ScStep();   // docs/370 §67: the save-complete re-cloud hands its next lot to the re-cloud job

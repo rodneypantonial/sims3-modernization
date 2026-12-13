@@ -42,7 +42,7 @@ static void TcoPage(const wchar_t* dir, ClU64 id, DWORD gen, u8 fill) {
     ClHdrSeal(&h);
     TcoPut(page, pkg, sizeof pkg), TcoPut(hdr, &h, sizeof h);
 }
-static LONG g_tcoSum, g_tcoOk, g_tcoDiff, g_tcoFail, g_tcoTimeout, g_tcoPool, g_tcoNet, g_tcoWaits, g_tcoSaved;
+static LONG g_tcoSum, g_tcoOk, g_tcoDiff, g_tcoFail, g_tcoTimeout, g_tcoPool, g_tcoNet, g_tcoWaits, g_tcoSaved, g_tcoFull;
 static char g_tcoNetLine[400];
 static void TcoTap(const char* l) {  // counts the offload's log lines (the cadence and caps are behaviour the queue's regexes rely on)
     if (!strncmp(l, "cloudoff summary pagein", 23)) g_tcoSum++;
@@ -50,6 +50,7 @@ static void TcoTap(const char* l) {  // counts the offload's log lines (the cade
     else if (!strncmp(l, "cloudoff verify diff", 20)) g_tcoDiff++;
     else if (!strncmp(l, "cloudoff io flush-fail", 22)) g_tcoFail++;
     else if (!strncmp(l, "cloudoff: drain timeout", 23)) g_tcoTimeout++;
+    else if (!strncmp(l, "cloudoff: flush list full", 25)) g_tcoFull++;
     else if (!strncmp(l, "cloudoff readpool ", 18)) g_tcoPool++;
     else if (!strncmp(l, "cloudoff net ", 13)) g_tcoNet++, strncpy_s(g_tcoNetLine, l, _TRUNCATE);
     else if (!strncmp(l, "cloudoff waits ", 15)) g_tcoWaits++;
@@ -472,6 +473,35 @@ static void TestClOffload() {
         const char* w2 = "x";
         assert(CoCheckTake(0x1000 + CL_MAX + 1, 0, f1, f1, 0, 0, 0, &w2) == 0);
         g_coVerN = 0;
+    }
+    // the drain times out with the lists full: the next flushes run here at once, nothing goes past the lists, one log line
+    {
+        wchar_t gone[MAX_PATH];
+        _snwprintf_s(gone, MAX_PATH, _TRUNCATE, L"%s\\gone4.txt", dir);
+        CoDrain("test");
+        const LONG fl = g_coSt.flushes, ff = g_coSt.flushFails, to = g_tcoTimeout, wt = g_coSt.waits;
+        const DWORD ms = g_coDrainMs;
+        assert(ms == 120000 && g_coFlushPathN == 0 && g_coFlushIdN == 0);
+        g_coDrainMs = 30, g_coSt.fullFlushes = 0, g_tcoFull = 0;
+        EnterCriticalSection(&g_coCs);  // holds the worker: it cannot take a job (this thread may enter again)
+        CoPostFlush(f2, NULL, 0);  // one flush that is not a page: the path list fills first
+        for (int i = 1; i < CL_MAX; i++) g_coPageFor = f2, g_coPageId = 0x9000 + i, CoPostFlush(f2, NULL, 0);
+        assert(g_coFlushPathN == CL_MAX && g_coFlushIdN == CL_MAX - 1 && g_coSt.waits == wt && g_coSt.flushes == fl);  // exactly full: no drain yet
+        g_coPageId = 0x9FFF, CoPostFlush(f2, NULL, 0), g_coPageFor = NULL;
+        assert(g_coFlushPathN == CL_MAX && g_coFlushIdN == CL_MAX - 1 && g_coFlushIds[CL_MAX - 2] == 0x9000 + CL_MAX - 1 && !CoPageHeld(0x9FFF));
+        assert(g_coSt.waits == wt + 1 && g_tcoTimeout == to + 1 && g_tcoFull == 1);
+        assert(g_coSt.flushes == fl + 1 && g_coSt.flushFails == ff);  // it ran, and on the file
+        CoPostFlush(gone, NULL, 0);
+        assert(g_coSt.flushes == fl + 2 && g_coSt.flushFails == ff + 1 && g_coFlushPathN == CL_MAX && g_tcoFull == 1 && g_coSt.fullFlushes == 2);
+        LeaveCriticalSection(&g_coCs);
+        g_coDrainMs = ms;
+        CoDrain("test");
+        assert(g_coFlushPathN == 0 && g_coFlushIdN == 0 && g_coSt.flushes == fl + 2 + CL_MAX && g_coSt.flushFails == ff + 1);
+        // only the page list full (entries of faulted jobs)
+        for (int i = 0; i < CL_MAX; i++) g_coFlushIds[i] = 0x9000 + i;
+        g_coFlushIdN = CL_MAX, g_coPageFor = f2, CoPostFlush(f2, NULL, 0), g_coPageFor = NULL;
+        assert(g_coFlushIdN == CL_MAX && g_coFlushPathN == 0 && g_coSt.flushes == fl + 3 + CL_MAX);
+        g_coFlushIdN = 0, g_coSt.fullFlushes = 0, g_coSt.flushFails = ff, g_tcoTimeout = to;
     }
     // a snapshot copy that cannot be written (folder gone): not ok, no copy left, the source untouched
     {

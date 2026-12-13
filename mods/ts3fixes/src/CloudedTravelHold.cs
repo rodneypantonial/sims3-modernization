@@ -20,7 +20,7 @@
 // mutant: ["a refused trip home can never be asked for again", "TravelUtil.PlayerMadeTravelRequest = false;", ""]
 // mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
 // mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
-// mutant: ["giving up is silent", "round == 1 || !CloudedTravelHoldCore.HomeAgain(round)", "round == 1"]
+// mutant: ["giving up is silent", "round == 1 || wait < 0", "round == 1"]
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
