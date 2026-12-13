@@ -8,7 +8,7 @@ using Sims3.SimIFace;
 namespace Sims3.SimIFace
 {
     public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
-    public static class Simulator { public static void Sleep(uint n) { } }
+    public static class Simulator { public static void Sleep(uint n) { } public static void DestroyObject(ObjectGuid g) { Ts3Fixes.Fixes.Gone(g.Value); } }
     public static class Objects { public static bool IsValid(ObjectGuid g) { if (Ts3Fixes.Fixes.IdsThrow) throw new InvalidOperationException(); return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
 }
 namespace Sims3.Gameplay.Abstracts
@@ -48,6 +48,7 @@ namespace Ts3Fixes
         static List<string> Live = new List<string>(), Log = new List<string>(), How = new List<string>();
         static List<ulong> Def = new List<ulong>(), Merged = new List<ulong>(), Drop = new List<ulong>(), Exempt = new List<ulong>();
         public static int OnLot; public static bool IdsThrow, LineThrows;
+        public static void Gone(ulong id) { Alive.Remove(id); Live.RemoveAll(s => s.StartsWith(id.ToString("X16"))); }
         static Dictionary<ulong, bool> sCbHhBorn = new Dictionary<ulong, bool>();
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
@@ -371,6 +372,12 @@ namespace Ts3Fixes
             sCbBackoff.Clear(); Ok(PageIn(page, all) == 0 && Live.Count == 22 && Rows.Count == 0 && sSgPartial.Count == 0 && sSgShort.Count == 0, "short: the retry brings the rest, nothing twice");
             Ok(Lines("recloud: short page-in repaired lot=0x000000000000000A found=22 stored=22 load=2") == 1 && Lines("FAIL page-in short") == 1 && sC[9337] == c7 + 1, "short: the repair has its own line");
             sSaveBarrier = true; SgBegin(); Ok(!SgRefuse(false, "save"), "short: repaired, the save is written");
+            // the harness op: one load of the named lot loses every third object, the retry brings them back
+            open(); Ok(SgOp("saveguard-half:0x000000000000000B") == "save-guard: half load armed lot=0x000000000000000B" && PageIn(page, all) == 0 && Live.Count == 22, "half: another lot loads whole");
+            open(); SgOp("saveguard-half:0x000000000000000A"); Ok(PageIn(page, all) == S && Live.Count == 14 && Rows.Contains(10) && Logged("half load lot=0x000000000000000A destroyed=8 of 22"), "half: a third is gone, the row stays");
+            sCbBackoff.Clear(); Ok(PageIn(page, all) == 0 && Live.Count == 22 && Rows.Count == 0, "half: the retry is whole");
+            open(); SgOp("saveguard-half:0x000000000000000A"); SgOp("saveguard-on"); Ok(PageIn(page, all) == 0 && Live.Count == 22, "half: disarmed");
+            Ok(SgOp("saveguard-half:x").Contains("unknown") && SgOp("saveguard-half:0x0").Contains("unknown"), "half: a bad lot id is refused"); sC[9336] = c6 + 1; sC[9337] = c7 + 1;
             // never complete: bounded loads, one last line, the save tries again and is refused
             open(); for (int i = 0; i < 8; i++) { if (i < 6 && sSgPartial.ContainsKey(10) && sCbBackoff[10] != long.MaxValue) sCbBackoff.Clear(); PageIn(page, 0); }
             Ok(sC[9336] == c6 + 1 + CloudedSaveGuardCore.kShortLoads && Lines("FAIL page-in short") == CloudedSaveGuardCore.kShortLoads && Lines("ERROR short page-in not repaired lot=0x000000000000000A found=1 stored=22 loads=4") == 1 && sC[9338] == c8 + 1, "short for good: " + (sC[9336] - c6 - 1) + " loads, one last line");
