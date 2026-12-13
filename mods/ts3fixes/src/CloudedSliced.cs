@@ -38,6 +38,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, long> sSpiLoadedAt = new Dictionary<ulong, long>();
         static readonly Dictionary<ulong, KeyValuePair<int, double>> sSpiDone = new Dictionary<ulong, KeyValuePair<int, double>>();
         static readonly Dictionary<ulong, int> sSpiWaiters = new Dictionary<ulong, int>();   // lot -> wait state (1 edge, 2 ceiling)
+        static ulong sCbNow;   // the lot whose CbPageIn is between its native load and Done (native g_clReq), 0 = none
         static ulong sSpiFlight; static SpiWant sSpiFlightWant; static SpiFrozen sSpiFlightRec; static Dictionary<ulong, bool> sSpiPre;
         static bool sSpiFallbackLogged;
         static long sSpiPausedNextUs;   // paused single-call page-ins: next start (duty cycle, §13.2)
@@ -96,7 +97,7 @@ namespace Ts3Fixes
         {
             sSpiQueue.Clear(); sSpiLoading.Clear(); sSpiLoadedAt.Clear(); sSpiDone.Clear(); sSpiWaiters.Clear();
             sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null; sSpiPausedNextUs = 0;
-            sSpiQuitHold = false;
+            sSpiQuitHold = false; sCbNow = 0;
             sSpiFloorLastUs = 0; sSpiFloorWholeLogUs = 0; sSpiFloorWholeN = 0;
             RsReset();   // docs/370 §155
             RcFillReset();
@@ -270,13 +271,15 @@ namespace Ts3Fixes
             if (why == null && SpiOn()) SpiFreeze(id, pre, f); else SpiLogUnfrozen(id, f, why ?? "floor");
         }
         // the rest of the native part at once (sync reader, save, mode, hard cap)
-        static void SpiSliceRest(string why)
+        // false = refused: we stand inside one of its slices (a script its object create runs). The flight stays as it is, on both sides.
+        static bool SpiSliceRest(string why)
         {
-            if (sSpiFlight == 0) return;
+            if (sSpiFlight == 0) return true;
             int rc; sCdOwn++;
             try { rc = CloudedIc.PageInSlice(Lo(sSpiFlight), Hi(sSpiFlight), -1); } finally { sCdOwn--; }
-            if (rc > 0) rc = -99;   // native broke the contract: the check reads it as a failed page-in (backoff), never a loop
+            if (rc > 0) return false;
             SpiFinishFlight(rc, why);
+            return true;
         }
         static void SpiLogUnfrozen(ulong id, SpiFrozen f, string why)
         {
@@ -293,12 +296,14 @@ namespace Ts3Fixes
         }
 
         // CbPageIn from any other path (a sync reader: move-in, venue, real estate, save-complete): the slice in flight finishes first
-        static void SpiBeforeSync(ulong id)
+        // false = a load runs around this call (a slice, or a one-call page-in up to its Done): the asked lot has to wait for the next step
+        static bool SpiBeforeSync(ulong id)
         {
-            if (sSpiFlight == 0 || sSpiDone.ContainsKey(id)) return;
-            if (sSpiFlight == id) { int rc; sCdOwn++; try { rc = CloudedIc.PageInSlice(Lo(id), Hi(id), -1); } finally { sCdOwn--; } if (rc > 0) rc = -99;
-                sSpiDone[id] = new KeyValuePair<int, double>(rc, sSpiFlightRec.NativeMs); sSpiFlight = 0; sSpiFlightRec = null; sSpiFlightWant = null; sSpiPre = null; return; }
-            SpiSliceRest("sync");
+            if (sCbNow != 0) return false;
+            if (sSpiFlight == 0 || sSpiDone.ContainsKey(id)) return true;
+            if (sSpiFlight == id) { int rc; sCdOwn++; try { rc = CloudedIc.PageInSlice(Lo(id), Hi(id), -1); } finally { sCdOwn--; } if (rc > 0) return false;
+                sSpiDone[id] = new KeyValuePair<int, double>(rc, sSpiFlightRec.NativeMs); sSpiFlight = 0; sSpiFlightRec = null; sSpiFlightWant = null; sSpiPre = null; return true; }
+            return SpiSliceRest("sync");
         }
 
         static double SpiWorkMs(ulong id) { return CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(id), Hi(id), 0)); }

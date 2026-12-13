@@ -1654,7 +1654,13 @@ namespace Ts3Fixes
             if (sSaveBarrier && sSgFailIn) { DiagLine("save-guard: page-in refused by the harness lot=0x" + id.ToString("X16") + " why=" + why); return false; }   // test only
             bool nev = NevDefers();
             if (nev && ((CbCount() > 0 && CbIndex(id) >= 0) || RcSlicing(id) || sSpiFlight == id) && NevDeferPageIn(id, why)) return false;
-            if (!nev) SpiBeforeSync(id);   // docs/384: a sliced page-in in flight finishes first (one stream at a time)
+            bool nested = !nev && !SpiBeforeSync(id);   // docs/384: a sliced page-in in flight finishes first (one stream at a time)
+            if (nested)   // asked for from inside another load: never a second one on the same buffers, CbStep runs it next
+            {
+                if (CbCount() <= 0 || CbIndex(id) < 0) return true;
+                if (sCbAfterFlush.Defer(id, why)) DiagLine("cloudedborn: pagein-nested lot=0x" + id.ToString("X16") + " why=" + why + " waits for lot=0x" + (sCbNow != 0 ? sCbNow : sSpiFlight).ToString("X16"));
+                return false;
+            }
             int spiRc; double spiMs;
             bool spi = SpiTakeDone(id, out spiRc, out spiMs);   // its native part ran in slices: the rc, no second call
             bool flushed = false;
@@ -1684,6 +1690,7 @@ namespace Ts3Fixes
             bool judged = false;   // SgLoaded gave its verdict: until then a throw never leaves the lot as loaded
             if (!spi && sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);   // sliced: noted at its start
             sCdOwn++;   // §49: objects the page-in and its script init make are ours
+            sCbNow = id;
             try
             {
                 bool csl = !spi && CslDeferred(id);   // docs/370 §10.2: a save-load deferred row binds against the held reader (never sliced: SpiWantLot)
@@ -1714,7 +1721,7 @@ namespace Ts3Fixes
             }
             catch (Exception x) { rc = CloudedSaveGuardCore.Thrown(rc, judged); SgThrew(id, "page-in judged=" + (judged ? 1 : 0) + " rc=" + rc, x); }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
-            finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
+            finally { sCdOwn--; sCbNow = 0; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
             try { CslAfterDone(); } catch (Exception x) { SgThrew(id, "saveload end", x); }   // the row may have ended: the check below must be queued
             // loaded 0 objects: native kept the row, so the lot is still out (this used to count as in and queue a check)
             if (rc == -21 && !sSgOff && CbIndex(id) >= 0) rc = -22;
@@ -2454,6 +2461,7 @@ namespace Ts3Fixes
         static void CbFirst(Lot lot, string why)
         {
             FpoFirst(lot, why);   // docs/399 sec. 10.2 O3-a: a lot in F is given back live before the reader changes it (F lots are not clouded: before the CbCount gate)
+            if (lot != null) SpiActivate(lot.LotId, "sync");   // also for the last clouded lot: its row is gone, its objects are still hidden
             if (lot == null || CbCount() <= 0) return;
             SpiActivate(lot.LotId, "sync");   // docs/384: a reader that needs the lot now (move-in, real estate) sees it whole
             try { if (CbIndex(lot.LotId) >= 0 && CbPageIn(lot.LotId, why)) PatchCounters()[6007]++; }

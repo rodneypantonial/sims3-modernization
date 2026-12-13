@@ -390,6 +390,8 @@ namespace Ts3Fixes
                 bool def = CslDeferred(id);
                 if (sSgOff ? def : CloudedSaveGuardCore.Out(sCarry.ContainsKey(id), def, CloudedIc.PagedState(Lo(id), Hi(id)), ScOn())) r.Add(id);
             }
+            // half in or half dropped at this moment: the save would hold a part of the lot
+            if (!sSgOff) foreach (ulong h in new ulong[] { sSpiFlight, sCbNow, sRcSlice == null ? 0 : sRcSlice.Id }) if (h != 0 && !r.Contains(h)) r.Add(h);
             return r;
         }
 

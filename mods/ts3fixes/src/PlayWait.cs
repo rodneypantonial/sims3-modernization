@@ -127,7 +127,7 @@ namespace Ts3Fixes
             catch (Exception) { }
             try { f.OursLeft = Math.Max(CbCount(), 0) + sSpiQueue.Count + sCbChecks.Count; } catch (Exception) { }
             // not SpiAny(): that is true whenever the sliced page-in is switched on
-            try { f.OursBusy = sSpiFlight != 0 || sRcSlice != null || SpiLoading(lotId); } catch (Exception) { }
+            try { f.OursBusy = sSpiFlight != 0 || sRcSlice != null && (sRcSlice.Id == lotId || !RcPaused()) || SpiLoading(lotId);   // a paused drop of another lot does not move } catch (Exception) { }
             return f;
         }
 
