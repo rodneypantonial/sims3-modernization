@@ -30,8 +30,8 @@ namespace Ts3Fixes
         static bool SpiOn() { return Instantiator.kCloudedSlicedPageIn && ShortcutOn("cloudedborn") && CbLive(); }
         static bool SpiEtaOn() { return Instantiator.kCloudedPageInEta && SpiOn(); }
 
-        class SpiWant { public ulong Id; public int Prio; public long DeadlineUs; public float Dist; public bool Preload; public string Why, Floor; }   // Floor: "fill" / "preload" = a floor start (docs/370 §154), null = not
-        class SpiFrozen { public ulong Id; public List<ObjectGuid> Ids = new List<ObjectGuid>(); public List<uint> Flags = new List<uint>(); public long StartUs; public int Ticks, Prio = CloudedSlicedCore.kPrioFill; public double MaxTickMs, NativeMs; public bool Preload, PausedLoad; public string Path; }
+        class SpiWant { public long AskedUs; public bool LateTold; public ulong Id; public int Prio; public long DeadlineUs; public float Dist; public bool Preload; public string Why, Floor; }   // Floor: "fill" / "preload" = a floor start (docs/370 §154), null = not
+        class SpiFrozen { public ulong Id; public List<ObjectGuid> Ids = new List<ObjectGuid>(); public List<uint> Flags = new List<uint>(); public long StartUs; public int Ticks, Prio = CloudedSlicedCore.kPrioFill; public double MaxTickMs, NativeMs, LiveMs; public bool Preload, PausedLoad; public string Path; }
 
         static readonly List<SpiWant> sSpiQueue = new List<SpiWant>();
         static readonly Dictionary<ulong, SpiFrozen> sSpiLoading = new Dictionary<ulong, SpiFrozen>();
@@ -318,6 +318,20 @@ namespace Ts3Fixes
             if (sSpiFlight != 0)
             {
                 SpiWant w = sSpiFlightWant;
+                if (!paused)
+                {
+                    sSpiFlightRec.LiveMs += Math.Min(tickMs, 2000);   // a pause or a standstill does not count
+                    long live = (long)sSpiFlightRec.LiveMs;
+                    if (CloudedLimits.Over(live, CloudedLimits.kLoadMs))
+                    {
+                        ulong lid = w.Id;
+                        if (!SpiSliceRest("limit")) return true;
+                        LimitHit("load", lid, live, CloudedLimits.kLoadMs, CbIndex(lid) < 0 ? "finished" : "refused");
+                        return true;
+                    }
+                    // a preload that takes long or stands before a late load is no background work any more
+                    if (w.Preload && (CloudedLimits.Hurry(live, CloudedLimits.kLoadMs) || sSpiQueue.Exists(SpiLate))) { w.Preload = false; w.DeadlineUs = CbNowUs(); }
+                }
                 double left = Math.Max(0, SpiWorkMs(w.Id) - sSpiFlightRec.NativeMs);
                 double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)
                     : CloudedSlicedCore.BudgetMs(left, (w.DeadlineUs - CbNowUs()) / 1000.0, tickMs, w.Preload, 33 - tickMs, SpiWaitState(w.Id), Instantiator.kCloudedSliceBudgetMs);
@@ -332,7 +346,14 @@ namespace Ts3Fixes
             SpiPurgeStale();
             if (sSpiQueue.Count == 0) return false;
             int[] pr = new int[sSpiQueue.Count]; long[] dl = new long[pr.Length]; float[] ds = new float[pr.Length];
-            for (int i = 0; i < pr.Length; i++) { SpiWant q = sSpiQueue[i]; pr[i] = CbBackedOff(q.Id) || (paused && HbUnitBorn(q.Id) > 0) ? int.MaxValue : q.Prio; dl[i] = q.DeadlineUs; ds[i] = q.Dist; }
+            for (int i = 0; i < pr.Length; i++)
+            {
+                SpiWant q = sSpiQueue[i];
+                if (q.AskedUs == 0) q.AskedUs = CbNowUs();
+                bool late = !paused && SpiLate(q);
+                if (late) SpiLateNote(q);
+                pr[i] = CbBackedOff(q.Id) || (paused && HbUnitBorn(q.Id) > 0) ? int.MaxValue : late ? -1 : q.Prio; dl[i] = q.DeadlineUs; ds[i] = q.Dist;
+            }
             int k = CloudedSlicedCore.Pick(pr, dl, ds);
             if (k < 0 || pr[k] == int.MaxValue) return false;
             SpiWant n = sSpiQueue[k];
@@ -346,6 +367,16 @@ namespace Ts3Fixes
             if (n.Preload) sSpiFloorLastUs = snow;   // any preload start restarts the floor clock (as CloudedCore.SlackGo)
             sSpiQueue.RemoveAt(k);
             return SpiStart(n, tickMs, paused);
+        }
+
+        static bool SpiLate(SpiWant q) { return q.AskedUs != 0 && CloudedLimits.Late(q.Preload, q.AskedUs, q.DeadlineUs, CbNowUs()); }
+        // once per request: the line, and its backoff ends now (never that of a lot the save guard gave up on)
+        static void SpiLateNote(SpiWant q)
+        {
+            if (q.LateTold) return;
+            q.LateTold = true;
+            if (!sSgPartial.ContainsKey(q.Id)) sCbBackoff.Remove(q.Id);
+            LimitHit("needed-load", q.Id, (CbNowUs() - Math.Max(q.AskedUs, q.DeadlineUs)) / 1000, CloudedLimits.kNeededMs, "goes first, not dropped");
         }
 
         static bool SpiStart(SpiWant w, double tickMs, bool paused)

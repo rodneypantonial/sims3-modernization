@@ -1,33 +1,48 @@
 # lot-race-1214 handoff
 
-Nothing here was compiled or run (game tests ran beside it).
+Nothing here was compiled or run (game tests ran beside it). Open: the route check (5) with the household gap, then 6.
 
 Done
-- G1 is real in the code: `ClPageInImpl` had no check of its own. Native refuses a nested load (-2), managed keeps the flight and
-  queues the asked lot in `sCbAfterFlush` (line `pagein-nested`). `sCbNow` = the lot between its native load and Done.
-- G3, G5 native. G6 `CbFirst`. G4 `PwFacts`. A full `sNevFlush` list is logged.
-- Save: "as is" meant EA writes whatever stands on the lot. `SgOut` now also names the lot in flight, the lot in its page-in and the
-  half dropped lot, so a normal save is refused. Travel and town move cannot be refused (EA ignores the result).
+- Earlier: G1, G3, G4, G5, G6, and a save with a half loaded lot is refused.
+- 1 (G2): `PwAsk` / `PwLotIn` (PlayWait.cs). `WaitForLotHook` ends a running drop, pages the lot in and checks it, limit 15 s. It waits
+  there and not in the Play click, because that is not sure to run in a task. `PwInFailed` is the one marked place for the retry and
+  message of bugfix/playwait-1214 (`PwFlow.Retry`, `PwFlow.Tell`). A lot wait outside a loading screen is EA's own, as before.
+- 2: `RecloudCore.AfterFlush.Next` moves an entry to the end; only `Done` (lot in) takes it out. Line `pagein-queued FAILED`.
+- 3: slice budgets, table below.
+- 4: `CloudedLimits` (RecloudCore.cs), line `lot-limit:`, counter 9379. Travel and save limits unchanged (CloudedCore).
 
-Open, with places
-- G2: `PwLotWhole` (PlayWait.cs) and the start of `WaitForLotHook` (runs in a task): while the lot is still clouded, wait 50 ms with
-  Sleep(0) and call `CbFirst` again, limit 10 s, stop when `CbBackedOff` or `SgHold`; then playwait-1214's `PwFlow.Retry` takes over.
-- `CbAfterFlushStep` (CloudedBorn.cs): `Next` takes the entry out, so a page-in that then fails leaves the list. Put it back unless
-  `SgHold` / `SgWait`.
-- Needed load waiting over 5 s: goes first (`SpiStep` pick), backoff cleared once, error line. Count from max(asked, deadline).
-  A flight over 5 s: `SpiSliceRest("limit")` in `SpiStep`, not while paused. Preloads never block a late needed load.
-- Drop over 5 s of unpaused time: `RcSliceFlush` in `RcSliceStep` (`RcSlice.T0` includes pauses).
-- Take-out retry over 60 s (`RcStep`, " in flight"): the drop exists, line and counter are missing. A reader of a lot whose take-out
-  only waits for its retry should cancel the job (`CbFirst`, `sRcJob` / `sRcRetryAt`).
-- 8 ms step limit: `CloudedSlicedCore.kMaxMs` 10, `kEdgeMs` 35, `kCeilingMs` 50 and `RecloudCore.kSliceBudgetUs` 10 ms are above it;
-  35 and 50 are an earlier decision for a waiting household Sim.
-- Save limit: `CloudedCore.kSaveRetryMs` is 10 s, travel is 30 s (no refusal after it), left as it is. The limit counts retries only,
-  not the loading work. Line and counter for the limit are missing.
-- One place for all limits, counters (slots 9377-9382 reserved, array size not raised), forced test steps for G1 and G2, managed
-  mutants, the per-lot record.
+| Slice | When | Old | New |
+|---|---|---|---|
+| page-in with a deadline (`kMaxMs`) | play | 2-10 ms | 2-8 ms |
+| preload, fill | play, light frames | up to 10 ms | 2 ms, up to 8 if the work needs over 7.5 s |
+| waiting household Sim (`kEdgeMs`, `kCeilingMs`) | play | 35 / 50 ms | 8 ms |
+| take-out and id scan (`kSliceBudgetUs`) | play | 10 ms | 5 ms plus one object |
+| frozen take-out steps (`kFBudgetUs`) | play | 10 ms | 5 ms plus one step |
+| take-outs of the trigger (`kSliceUs`) | play | 1 ms | 1 ms, 5 ms after half of the limit |
+| page-in in a player pause (`kPausedMs`) | pause | 25 ms | 25 ms, not decided |
+| loading screen, save | - | whole | whole |
 
-Measured in 199 recent logs: drops p50 64 ms, p90 266 ms, max 2.7 s; page-ins up to the end of their check p50 2.1 s, p90 7.6 s,
-max 14.2 s. So 5 s is safe for drops, but would be hit often by loads if the check is counted.
+Not splittable below 8 ms, from 31 logs: the longest single step of a sliced page-in (p50 5.3, p90 48.9, max 154.3 ms; which native step is not
+known) and one step of a take-out outside its slices, probably the end check (max 136 ms).
 
-Must run: native build and selftest, ts3fixes build, selftests cloudinggates, cloudedsliced, frozenpageout, saveguard, savebarrier,
-playwait, recloud, then selftest-all, and the five new mutants in clouded.cpp; the save matrix (save path changed).
+Longer totals [inferred, 60 fps]: at 8 ms a frame 1 s of native work takes about 3 s (35 ms: 1.5 s). A household Sim's 5 s therefore covers
+about 1.7 s of work, before about 3.5 s; after it the Sim waits on, at most 30 s as before. A 726-object take-out (1.95 s of work) needs
+about 6 to 8 s at 5 ms, so it can reach the 5 s limit; the rest then runs in one step. That step is a visible hitch.
+
+Open
+- 5, CloudedRecloudTrigger.cs `RtNpcHold`, `RtRouteTo`, `RtCrosses`, `RtPathHolds`; nothing is changed there yet. Order per Sim and lot:
+  (0) group: whoever carries, holds, drives or is ridden by a household, selected or unknown-scope Sim counts as household, over all levels;
+  an unreadable group counts as household. The gap: `s.Parent != null && v == null` leaves as "carried" and the carrier is then judged as a
+  plain NPC. Proposal: docs/handoff/fold-next-1214.md on merge/fold-next-1214 (6db449e35); do not merge that branch.
+  (a) plain NPC groups: squared distance to the lot's box over the limit = does not hold, its route is not read. `RtRouteTo` runs before
+  `RtCrosses` and must obey it too: its `RcReach` walk (5000 nodes) is the likely cause of the 44-65 ms steps.
+  (b) box of the route points against the lot's box. (c) segments, only within the limit. Household groups: (b) and (c) over the whole
+  route; an unreadable route holds every lot. Positions and boxes once per scan and Sim. Same order again before the take-out.
+  The limit must cover the fastest car at the highest game speed for 5 s plus the last check; 250 m (`kCldFarM`) is not checked yet.
+  Name the page-in on arrival (start at `CaStep`, CloudedArrive.cs). Counters 9380-9382 are reserved for distance / box / segments.
+- 6: forced steps for G1 and G2, the per-lot record.
+- A reader of a lot whose take-out only waits for its retry does not cancel that job yet.
+- `CloudedCensusTest.cs` line 1463 models the old 10 ms preload budget.
+
+Must run: native build and selftest, ts3fixes build, selftests playwait, recloud, recloudtrigger, cloudedsliced, cloudedcensus, frozenpageout,
+cloudinggates, householdexempt, saveguard, savebarrier, then selftest-all with the mutants; the save matrix (save path changed).

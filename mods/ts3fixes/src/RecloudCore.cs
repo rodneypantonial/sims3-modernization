@@ -24,6 +24,17 @@ namespace Ts3Fixes
     public static class CloudedLimits
     {
         public const int kLoadMs = 15000;          // a load in progress (199 logs: p90 7.6 s, longest 14.2 s up to the end of its check)
+        public const int kDropMs = 5000;           // a take-out in progress (same logs: longest 2.7 s)
+        public const int kRetryMs = 60000;         // a queued take-out that waits for its Sims to leave
+        public const int kNeededMs = 5000;         // a queued load somebody needs: from then on it goes first
+        // The save's own limits stay in CloudedCore: kSaveRetryMs, kSaveRetryTravelMs (30 s).
+
+        // half of the limit is over: the work gets the full play budget, so that the limit is rarely reached with much left
+        public static bool Hurry(long usedMs, int limitMs) { return usedMs * 2 >= limitMs; }
+        public static bool Over(long usedMs, int limitMs) { return usedMs >= limitMs; }
+        // a queued load is late: not a preload, and waiting since it was asked for and since its deadline
+        public static bool Late(bool preload, long askedUs, long deadlineUs, long nowUs) { return !preload && nowUs - Math.Max(askedUs, deadlineUs) >= kNeededMs * 1000L; }
+
         // [9377] Play waits for a lot that was not in, [9378] failed queued page-ins that stayed queued, [9379] limits hit,
         // [9380-9382] route check of the recloud trigger: Sims decided by distance / box / segments
         public const int kCtrPlayWait = 9377, kCtrRequeued = 9378, kCtrLimit = 9379, kCtrRtDist = 9380, kCtrRtBox = 9381, kCtrRtSeg = 9382;

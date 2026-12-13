@@ -323,6 +323,11 @@ static class RecloudTest
         Chk(RecloudCore.DiffRow(1UL, "extra", RecloudCore.CensusLine(0xABUL, "Sims3.Gameplay.Objects.FoodObjects.Pumpkin"), null) == "cloudedborn: objdiff lot=0x0000000000000001 kind=extra class=Sims3.Gameplay.Objects.FoodObjects.Pumpkin key=- id=00000000000000AB pos=- owner=-", "diff row: script object by id");
         Chk(RecloudCore.DiffRow(1UL, "missing", RecloudCore.CensusLine(0xABUL, null), null).Contains(" class=<no_script> key=- id=00000000000000AB "), "diff row: native-only by id");
         // docs/370 §114 sliced drop: budget check before each object; the summary line the queue requires
+        Chk(!CloudedLimits.Over(14999, CloudedLimits.kLoadMs) && CloudedLimits.Over(15000, CloudedLimits.kLoadMs) && CloudedLimits.kDropMs == 5000 && CloudedLimits.kRetryMs == 60000, "limits: load 15 s, take-out 5 s, queued take-out 60 s");
+        Chk(!CloudedLimits.Hurry(2499, 5000) && CloudedLimits.Hurry(2500, 5000), "limits: full budget from half of the limit on");
+        Chk(!CloudedLimits.Late(false, 1000000, 2000000, 6999999) && CloudedLimits.Late(false, 1000000, 2000000, 7000000) && CloudedLimits.Late(false, 2000000, 1000000, 7000000), "limits: a needed load is late 5 s after its deadline or its request, the later one");
+        Chk(!CloudedLimits.Late(true, 1, 1, 99000000) && !CloudedLimits.Late(false, 1, long.MaxValue, 99000000), "limits: a preload or a load without deadline is never late");
+        Chk(CloudedLimits.Line("load", 0x10UL, 15010, 15000, "finished") == "lot-limit: load lot=0x0000000000000010 ms=15010 limit-ms=15000 end=finished", "limits: line");
         Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs, 1) && !RecloudCore.SliceMore(RecloudCore.kSliceBudgetUs, RecloudCore.kSliceBudgetUs, 1) && RecloudCore.SliceMore(9999, 10000, 1) && !RecloudCore.SliceMore(10000, 10000, 1), "slice: work until the budget is used");
         Chk(RecloudCore.SliceMore(16000, 10000, 0) && !RecloudCore.SliceMore(16000, 10000, 1), "slice: one object per step even when the absorb used the budget (c1207r2f stall)");
         Chk(RecloudCore.kSliceBudgetUs >= 2000 && RecloudCore.kSliceBudgetUs + 2700 <= 8000, "slice: budget plus one average Destroy within 8 ms");

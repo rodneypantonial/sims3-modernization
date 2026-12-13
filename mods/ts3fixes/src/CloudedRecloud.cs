@@ -1700,7 +1700,7 @@ namespace Ts3Fixes
             // docs/384 §4.1 r2k destroy ring: Seq = next record to read (-1 = full walk), Seq0 = the ring head at the index (an ours record
             // counts only from there), Ours / Game = outside object ids with a record of that kind, RingLost = reads that found records gone
             public int Seq = -1, Seq0, RingLost, RingN, RingMaxStep; public bool RingOn; public Dictionary<ulong, bool> Ours, Game;
-            public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, T0 = CbNowUs(); public string Cancel;
+            public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, LiveUs, LastUs, T0 = CbNowUs(); public string Cancel;
             public int OwnNext, OwnObjs, OwnKids, OwnSlices; public long OwnUs, OwnMaxUs;
             public Dictionary<ulong, bool> RkKept;   // docs/370 §217.6: a keep re-cloud's kept ids (live, never dropped); null = a plain re-cloud   // docs/399 sec. 10.3: the frozen cascade pre-pass cursor and cost
         }
@@ -2706,7 +2706,8 @@ namespace Ts3Fixes
             // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             long waited = CbNowUs() - sRcNpcT0;
-            if (r != null && r.Contains(" in flight") && waited < 60000000L) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }   // desim / route cancel (§11.9)
+            if (r != null && r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }   // desim / route cancel (§11.9)
+            if (r != null && r.Contains(" in flight")) LimitHit("queued-take-out", sRtPending, waited / 1000, CloudedLimits.kRetryMs, "refused");   // lot=0: not a job of the trigger, its answer names the lot
             sRcRetryAt = 0;
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }
@@ -2726,6 +2727,10 @@ namespace Ts3Fixes
                 if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);   // docs/399 S4 harness: F ended in one step, the arrival goes before the first slice
                 string fw = FpoDropGate(s);   // docs/399: the freeze cap ran out, or the lot became household scope: the rest drops now
                 if (fw != null) { RcSliceFlush(s.Id, fw); return; }
+                long now = CbNowUs();
+                s.LiveUs += Math.Min(250000, now - (s.LastUs == 0 ? s.T0 : s.LastUs)); s.LastUs = now;   // shortcut: steps apart more than 250 ms (a pause) count as 250 ms
+                if (CloudedLimits.Over(s.LiveUs / 1000, CloudedLimits.kDropMs)) { RcSliceFlush(s.Id, "limit"); LimitHit("take-out", s.Id, s.LiveUs / 1000, CloudedLimits.kDropMs, "finished"); return; }
+                if (s.Next < s.Vector.Count + s.NativeOnly.Count && CloudedLimits.Hurry(s.LiveUs / 1000, CloudedLimits.kDropMs)) { RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }
                 if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RtBudget(s.Id, RecloudCore.kSliceBudgetUs)); return; }
                 sRcSlice = null;
                 RcSliceAbsorb(s);   // the sim step since the last slice is not the drop's

@@ -24,6 +24,12 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['lot-race: limits never hit', 'return usedMs >= limitMs; }', 'return false; }'],
+  ['lot-race: no hurry before a limit', 'return usedMs * 2 >= limitMs; }', 'return usedMs >= limitMs; }'],
+  ['lot-race: a preload counts as late', 'return !preload && nowUs -', 'return nowUs -'],
+  ['lot-race: late counts from the request only', 'nowUs - Math.Max(askedUs, deadlineUs)', 'nowUs - askedUs'],
+  ['lot-race: late counts from the deadline only', 'nowUs - Math.Max(askedUs, deadlineUs)', 'nowUs - deadlineUs'],
+  ['lot-race: load limit 5 s', 'kLoadMs = 15000;', 'kLoadMs = 5000;'],
   ['lot-race: drop slices over 8 ms during play', 'public const long kSliceBudgetUs = 5000;', 'public const long kSliceBudgetUs = 10000;'],
   ['lot-race: a tried page-in leaves the queue', 'id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);', 'id = k; why = mWhy[k]; Done(k);'],
   ['lot-race: a tried page-in keeps its place in front', 'id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);', 'id = k; why = mWhy[k];'],
