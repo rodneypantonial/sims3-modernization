@@ -57,7 +57,7 @@ export async function selfCheck(): Promise<void> {
       if (cmd === 'time') return { ok: true, result: { hour: min / 60, minutes_total: min } };
       if (cmd === 'camera') return { ok: true, result: { lot_centre: { x: 5, z: 5 } } };
       if (cmd === 'set_speed') speed = a.speed === 'ultra' ? 'Triple' : 'Normal';
-      if (cmd === 'sim_visit_lot') sel = '0xV';
+      if (cmd === 'place_sim') sel = '0xV';
       if (cmd !== 'live_census') return { ok: true, result: {} };
       return { ok: true, result: { day: 'Tuesday', hour: min / 60, minutes_total: min, speed, venue: 7, near: 3, guest_ids: [], total: 50, errors: 0, place_lot: '0xV', place_type: 'kEP8_Festival', sel_lot: sel, cam_x: 5, cam_z: 5 } };
     };
