@@ -334625,6 +334625,421 @@
     ]
   },
   {
+    "id": "clouded-workday-sv",
+    "save": "menu",
+    "bug": "household Sims must reach work and school when lots are out (docs/handoff/household-wish-load-1213.md)",
+    "fix": "ts3fixes integration-1212e (kHouseholdTargets, kGoToWorkStale, kCloudedErrorTrap)",
+    "note": "NOT RUN (2026-12-13). Sunset Valley, Alto family: save, reload with deferred lots, Monday with work and school, home, save, reload, Tuesday. No push by the harness.",
+    "expect": "Holly in school and a parent at work on both days, all home in the evening, no household-miss line, every lot equal after the reload",
+    "regexCases": {
+      "\"job\":\\{.*\"school\":\\{": {
+        "match": [
+          "[{\"job\":{\"name\":\"Business\",\"school\":false},\"retired\":false},{\"school\":{\"name\":\"High School\",\"school\":true}}]"
+        ],
+        "noMatch": [
+          "[{\"school\":{\"name\":\"High School\",\"school\":true}}]"
+        ]
+      },
+      "\"school\":true[^{}]*\"at_work\":true,\"in_rabbit_hole\":true": {
+        "match": [
+          "{\"school\":true,\"start\":8,\"at_work\":true,\"in_rabbit_hole\":true}"
+        ],
+        "noMatch": [
+          "{\"school\":true,\"at_work\":true,\"in_rabbit_hole\":false}",
+          "{\"school\":true,\"at_work\":false},{\"school\":false,\"at_work\":true,\"in_rabbit_hole\":true}"
+        ]
+      },
+      "\"school\":false[^{}]*\"at_work\":true,\"in_rabbit_hole\":true": {
+        "match": [
+          "{\"school\":false,\"start\":9,\"at_work\":true,\"in_rabbit_hole\":true}"
+        ],
+        "noMatch": [
+          "{\"school\":true,\"at_work\":true,\"in_rabbit_hole\":true}"
+        ]
+      },
+      "^(?!.*\"at_work\":true).*\"at_work\":false": {
+        "match": [
+          "[{\"at_work\":false},{\"at_work\":false}]"
+        ],
+        "noMatch": [
+          "[{\"at_work\":false},{\"at_work\":true}]",
+          "[]"
+        ]
+      },
+      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
+        "match": [
+          "recloud: status out 3 reload equal 5 differs 0 pending 0 damaged 0"
+        ],
+        "noMatch": [
+          "recloud: status out 3 reload equal 5 differs 1 pending 0 damaged 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330, "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "story_day_state",
+        "args": {
+          "sims": "Nick Alto|Vita Alto|Holly Alto"
+        },
+        "mustMatch": "\"job\":\\{.*\"school\":\\{",
+        "note": "the Altos have a job and a school, read before anything long"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Workday-a"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Workday-a.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "reload with deferred lots"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 5
+        },
+        "waitS": 2,
+        "note": "Monday 05:00, before any shift"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "the game sends them by its own alarms, carpool and bus; nothing is pushed"
+      },
+      {
+        "cmd": "story_day_state",
+        "args": {
+          "sims": "Nick Alto|Vita Alto|Holly Alto"
+        },
+        "until": {
+          "cmd": "story_day_state",
+          "args": {
+            "sims": "Nick Alto|Vita Alto|Holly Alto"
+          },
+          "all": [
+            {
+              "path": "sims",
+              "matches": "\"school\":true[^{}]*\"at_work\":true,\"in_rabbit_hole\":true"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 180
+        },
+        "note": "Monday: Holly is in school"
+      },
+      {
+        "cmd": "story_day_state",
+        "args": {
+          "sims": "Nick Alto|Vita Alto|Holly Alto"
+        },
+        "until": {
+          "cmd": "story_day_state",
+          "args": {
+            "sims": "Nick Alto|Vita Alto|Holly Alto"
+          },
+          "all": [
+            {
+              "path": "sims",
+              "matches": "\"school\":false[^{}]*\"at_work\":true,\"in_rabbit_hole\":true"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 180
+        },
+        "note": "Monday: Nick or Vita is at work"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "through the shift"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "until": {
+          "cmd": "time",
+          "all": [
+            {
+              "path": "minutes_total",
+              "atLeast": 540,
+              "delta": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "sameMaxS": 180
+        },
+        "note": "9 hours: past both shifts"
+      },
+      {
+        "cmd": "story_day_state",
+        "args": {
+          "sims": "Nick Alto|Vita Alto|Holly Alto"
+        },
+        "until": {
+          "cmd": "story_day_state",
+          "args": {
+            "sims": "Nick Alto|Vita Alto|Holly Alto"
+          },
+          "all": [
+            {
+              "path": "sims",
+              "matches": "^(?!.*\"at_work\":true).*\"at_work\":false"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 180
+        },
+        "note": "nobody is at work or in school any more"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Workday-b"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Workday-b.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "reload with deferred lots"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 5
+        },
+        "waitS": 2,
+        "note": "Tuesday 05:00, before any shift"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "the game sends them by its own alarms, carpool and bus; nothing is pushed"
+      },
+      {
+        "cmd": "story_day_state",
+        "args": {
+          "sims": "Nick Alto|Vita Alto|Holly Alto"
+        },
+        "until": {
+          "cmd": "story_day_state",
+          "args": {
+            "sims": "Nick Alto|Vita Alto|Holly Alto"
+          },
+          "all": [
+            {
+              "path": "sims",
+              "matches": "\"school\":true[^{}]*\"at_work\":true,\"in_rabbit_hole\":true"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 180
+        },
+        "note": "Tuesday: Holly is in school"
+      },
+      {
+        "cmd": "story_day_state",
+        "args": {
+          "sims": "Nick Alto|Vita Alto|Holly Alto"
+        },
+        "until": {
+          "cmd": "story_day_state",
+          "args": {
+            "sims": "Nick Alto|Vita Alto|Holly Alto"
+          },
+          "all": [
+            {
+              "path": "sims",
+              "matches": "\"school\":false[^{}]*\"at_work\":true,\"in_rabbit_hole\":true"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 180
+        },
+        "note": "Tuesday: Nick or Vita is at work"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0",
+        "note": "every lot reloads equal to the save"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
