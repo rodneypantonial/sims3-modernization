@@ -20,7 +20,10 @@
   "allowPaths": [
     "(^|/)probe-out/log-requests/",
     "(^|/)probe-out/[^/]*/?selftest[^/]*$",
-    "(^|/)NOTE-[^/]*\\.txt$"
+    "(^|/)NOTE-[^/]*\\.txt$",
+    "(^|/)probe-out/(gate|fm|selftest)/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*$",
+    "(^|/)\\.claude/[^/]*selftest[^/]*/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*$",
+    "(^|/)\\.claude/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*(selftest|gate|mutants?)[^/]*$"
   ],
   "guardedDirs": ["(^|/)probe-out(/|$)", "(^|/)ts3-runs(/|$)", "(^|/)userlogs(/|$)"],
   "allowScripts": [

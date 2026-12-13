@@ -56,7 +56,7 @@ export function decide(input: Input, ctx: Ctx): Verdict {
   const { cfg, mut } = ctx, logR = rx(cfg.logPatterns), allowR = rx(cfg.allowPaths), dirR = rx(cfg.guardedDirs), scrR = rx(cfg.allowScripts), dropR = rx(cfg.dropPatterns ?? []);
   const isDrop = (t: string) => dropR.some(r => r.test(norm(t)));
   const ti = input.tool_input ?? {}, tool = input.tool_name ?? '', me = input.agent_id ?? 'main';
-  const isLog = (t: string) => { const n = norm(t).replace(/\*/g, 'x'); return !allowR.some(r => r.test(n)) && logR.some(r => r.test(n)); };
+  const isLog = (t: string) => { const n = norm(t).replace(/\*/g, 'x'); return (!mut?.has('dropfirst') && isDrop(t)) || !allowR.some(r => r.test(n)) && logR.some(r => r.test(n)); };
   const isDir = (t: string) => !allowR.some(r => r.test(norm(t))) && dirR.some(r => r.test(norm(t)));
   const abs = (t: string) => norm(resolve(input.cwd ?? process.cwd(), t)).toLowerCase();
   const grant = (t: string) => mut?.has('grant') ? undefined : ctx.grants.find(g => abs(g.file) === abs(t) && (g.agent === me || g.agent === 'any') && new Date(g.expires) > ctx.now);
@@ -199,6 +199,8 @@ function selfCheck() {
     ['write into drop', 'Write', { file_path: 'C:/ts3-exchange/to-lenovo/x/a.md' }, false, 'a1'], ['edit in drop backslash', 'Edit', { file_path: 'C:\\ts3-exchange\\to-lenovo\\x\\a.md' }, false, 'a1'],
     ['write from-lenovo ok', 'Write', { file_path: 'C:/ts3-exchange/from-lenovo/a.md' }, true, 'a1'],
     ['ctx_execute_file drop', 'mcp__plugin_context-mode_context-mode__ctx_execute_file', { path: 'C:/ts3-exchange/to-lenovo/x/a.md', code: 'x', language: 'javascript' }, false, 'a1'],
+    ['gate summary ok', 'Read', { file_path: 'C:/r/probe-out/gate/gate-check.log' }, true, 'a1'], ['fm output in worktree ok', 'Read', { file_path: 'C:/r/.claude/worktrees/fold-mbx-1214-steam/probe-out/fm/summary.txt' }, true, 'a1'], ['selftest dir json ok', 'Read', { file_path: 'C:/r/probe-out/selftest/abc.json' }, true, 'a1'], ['.claude selftest log ok', 'Read', { file_path: 'C:/r/.claude/selftest-qc.log' }, true, 'a1'], ['.claude gate log ok', 'Read', { file_path: 'C:/r/.claude/gate-rh-1212b.log' }, true, 'a1'], ['.claude mutants log ok', 'Read', { file_path: 'C:/r/.claude/nahp-mutants.log' }, true, 'a1'], ['.claude selftest dir gate log ok', 'Read', { file_path: 'C:/r/.claude/x-selftest-1/gate-1.log' }, true, 'a1'], ['ts3native renamed into gate dir', 'Read', { file_path: 'C:/r/probe-out/gate/job-ts3native.log' }, false, 'a1'], ['ts3native renamed into fm dir', 'Read', { file_path: 'C:/r/probe-out/fm/job-1015-ts3native.log' }, false, 'a1'],
+    ['ScriptError in gate dir', 'Read', { file_path: 'C:/r/probe-out/gate/ScriptError_1.xml' }, false, 'a1'], ['crash in selftest dir', 'Read', { file_path: 'C:/r/probe-out/selftest/crash-1.txt' }, false, 'a1'], ['probe log in fm dir', 'Read', { file_path: 'C:/r/probe-out/fm/job-probe.log' }, false, 'a1'], ['repro jsonl in fm dir', 'Read', { file_path: 'C:/r/probe-out/fm/repro-1.jsonl' }, false, 'a1'], ['ts3native named gate in .claude', 'Read', { file_path: 'C:/r/.claude/gate-ts3native.log' }, false, 'a1'], ['ts3native in .claude selftest dir', 'Read', { file_path: 'C:/r/.claude/x-selftest-1/ts3native.log' }, false, 'a1'], ['queue job log with gate in name stays refused', 'Read', { file_path: 'C:/r/probe-out/queue/q-gate-job.log' }, false, 'a1'], ['share folder gate name', 'Read', { file_path: 'C:/ts3-exchange/to-lenovo/x/gate-check.log' }, false, 'a1'], ['share folder probe-out gate', 'Read', { file_path: 'C:/ts3-exchange/to-lenovo/probe-out/gate/a.log' }, false, 'a1'], ['cat gate log ok', 'Bash', { command: 'cat probe-out/gate/gate-check.log' }, true, 'a1'],
     ['unknown tool ok', 'Glob', { pattern: '**/*.log' }, true, 'a1'],
   ];
   const run = (mut?: string) => table.filter(([name, tool, ti, allow, agent]) => {
@@ -206,14 +208,14 @@ function selfCheck() {
     return v.allow !== allow;
   }).map(r => r[0]);
   const bad = run(); assert.deepEqual(bad, [], 'table failures: ' + bad.join(', '));
-  for (const m of ['approve', 'reader', 'grant', 'script', 'cp', 'grepmode', 'quote', 'drop']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
+  for (const m of ['approve', 'reader', 'grant', 'script', 'cp', 'grepmode', 'quote', 'drop', 'dropfirst']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
   // ask gets the agent id appended; main gets none
   const ask = decide({ tool_name: 'Bash', agent_id: 'a9', tool_input: { command: 'node tools/harness/log-request.ts ask --file x --lines 5 --why "w" --tried "t"' } }, { cfg, grants, now });
   assert.ok(ask.allow && ask.updatedInput?.command.endsWith('--agent a9'));
   const askMain = decide({ tool_name: 'Bash', tool_input: { command: 'node tools/harness/log-request.ts ask --file x' } }, { cfg, grants, now }); assert.ok(askMain.allow && !('updatedInput' in askMain));
   // every refusal explains itself
   const r = decide({ tool_name: 'Read', tool_input: { file_path: L } }, { cfg, grants: [], now }); assert.ok(!r.allow && r.reason.includes('log-request.ts ask'));
-  console.log(`log-read-guard self-check ok (${table.length} cases, 8 mutants killed)`);
+  console.log(`log-read-guard self-check ok (${table.length} cases, 9 mutants killed)`);
 }
 
 if (process.argv.includes('--self-check')) selfCheck();
