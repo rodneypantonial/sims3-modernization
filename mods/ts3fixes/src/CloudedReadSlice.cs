@@ -96,6 +96,7 @@ namespace Ts3Fixes
             if (sRsReader == null || sRsBusy) return sRsReader != null;
             sRsBusy = true; sCdOwn++;
             long t0 = CbNowUs(); int n = 0, i, pass;
+            bool etc = EtcReadBegin();   // docs/370 sec. 229
             try
             {
                 while ((budgetUs < 0 || CloudedSlicedCore.ReadSliceMore(n, CbNowUs() - t0, budgetUs)) && CloudedSlicedCore.ReadNext(sRsCur, out i, out pass))
@@ -105,7 +106,7 @@ namespace Ts3Fixes
                     catch (Exception) { }
                 }
             }
-            finally { sCdOwn--; sRsBusy = false; }
+            finally { EtcReadEnd(etc); sCdOwn--; sRsBusy = false; }
             long us = CbNowUs() - t0;
             sRsSlices++; if (us > sRsMaxUs) sRsMaxUs = us;
             if (!CloudedSlicedCore.ReadDone(sRsCur)) return true;
@@ -138,7 +139,12 @@ namespace Ts3Fixes
 
         public class RsReaderHook : PersistReader
         {
-            public void ReadObjectsHook() { if (!RsTake(this)) ReadObjectsOrig(); }
+            public void ReadObjectsHook()
+            {
+                if (RsTake(this)) return;
+                bool etc = EtcReadBegin();
+                try { ReadObjectsOrig(); } finally { EtcReadEnd(etc); }
+            }
             public void ReadObjectsOrig() { }   // receives PersistReader.ReadObjects's body
         }
 

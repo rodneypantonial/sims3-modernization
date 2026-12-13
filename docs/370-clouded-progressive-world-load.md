@@ -9881,3 +9881,32 @@ Full history and open points: `docs/handoff/save-empty-lot-1212.md`. First game 
 - **Open, older than this branch:** a holder on a lot that is still out during the scan is unknown to ErrorTrap in the same way [inferred]. The delete step should wait, or skip an object, while a lot is out. Check: `Out of World Object Found` and `SimDescription Removed` in the ErrorTrap logs of clouded runs against a run without clouding.
 - **Static review:** what stays is report only: no page-in decision reads the new counters or lines. `RcDropPending` returns what it returned before.
 - **Pre-mortem:** the released line runs from the first ask that found a handle to the first that found none, so a lot nobody asks for again shows a wait that is too long; a lot dropped twice counts its first handles only until the wait ends.
+
+## 229. ErrorTrap deletes nothing while lots are out (2026-12-13, `bugfix/errortrap-cloud-compat-1213`, NOT RUN in game)
+
+Section 228 is on `research/errortrap-cloud-delete-1213`. Player decision: no comparison runs, make it compatible from the source.
+
+- **How it decides** [verified, NRaas source]: its scan takes the objects the save reader reported; one that is out of the world, without a parent and with no reported holder that objects is queued, and `ErrorTrap.ProcessToBeDeleted` destroys the queue at the end. An object flagged as in an inventory that has none is queued without asking a holder.
+- **Chosen: A, plus late references that do not break the scan.** B would need the references of every page without reading it. C would make a lot wait for a scan that sleeps per object and has no bound.
+- **Setting or hook of its own** [verified, source]: only `kPerformDereferencing`, which stops collecting for the whole session, so all its repairs too. No public hook for the delete step.
+- **Switch:** `kCloudedErrorTrap` (on), acts only while clouding is live (`CbLive`). Code: `ErrorTrapCloud.cs`, rules in `ErrorTrapCloudCore.cs`.
+- **When nothing is deleted:** a lot is out, loading or being dropped now; or lots were out at the world load; or one of our reads ran since the load. All lots in all the time: ErrorTrap as always.
+- **Guarded:**
+  - Both delete queues (`ProcessToBeDeleted` swapped): every object kept, queue emptied.
+  - `DereferenceManager.Perform` (the existing `etderefdiag` swap) answers "a holder keeps it" for live objects, Sim descriptions and event listeners, so a Sim description is not stripped from its family and no listener is removed.
+  - An object our page-out destroyed keeps its references while its lot is out. Other destroyed objects are cleaned up as before.
+  - Deletes queued by a page-in after the scan are dropped at world quit. ErrorTrap keeps that queue over a world change and would destroy by object in the next world [verified, source; not seen].
+- **Script error:** one read of ours now collects into empty lists, which are then added to ErrorTrap's lists. A list that grows is replaced by a longer copy, so a scan asleep in the old one goes on. Nothing is hidden (the rejected fix of sec. 227 hid it). Only from the load to the end of the scan. It needs the `PersistReader.ReadObjects` swap of the sliced read; without that swap the error can still happen, the delete guard still works.
+- **Not guarded:** repairs ErrorTrap makes directly in its checks and in `Inventories.CheckInventories`; deletes by other mods.
+- **Household, selected, unknown scope:** every object is kept, whoever owns it, so no exemption is needed.
+- **Missing, other version (known: 100) or other members:** no guard, one line, no throw. ErrorTrap then deletes as before, also while lots are out.
+- **Log:** `errortrapcloud: ErrorTrap found version=100 guard=on ... lots-out=N` or `errortrapcloud: ErrorTrap <reason>, nothing guarded` per load; `errortrapcloud: kept <class> id= lot= reason=lot-out|lot-paged-in-since-load|lot-out-at-load` per object (first 200 of a load).
+- **Other NRaas modules** [source, partly read]:
+  - Overwatch `CleanupInventory`, `CleanupCellPhones`, `CleanupHomework`: judge inventories that are loaded, not who refers to an object.
+  - Overwatch `CleanupJigs`: destroys social jigs without a valid Sim, at load; a Sim that is not there because of us could count as invalid [inferred].
+  - Overwatch `CleanupVehicles` (nightly): walks vehicles and parking spaces that are loaded, so a vehicle whose space is on a lot that is out may look stray [inferred].
+  - Register: no object deletes found. MasterController: only on a player's command. `CleanseTheDead` and `CleanupRelationships` were not read through.
+  - ErrorTrap at world quit only clears its lists [verified].
+- **Tests:** `tools/selftest/errortrapcloud` (rules, a merge in the middle of a walk, call sites), 13 of 13 mutants killed. Steam compile ok. EA compile not done: those assemblies are not on this machine.
+- **Pre-mortem:** real leftovers stay in a clouded save until a load with all lots in; a swap refused because ErrorTrap's method was already compiled shows as "nothing guarded"; a big list is copied once per read during the scan.
+

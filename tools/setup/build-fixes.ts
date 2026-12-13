@@ -358,6 +358,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedGenericProducers value="False" />
     <kCloudedGenericDecay value="False" />
     <kCloudedGenericProcesses value="False" />
+    <kCloudedErrorTrap value="True" />
     <kCloudedStoneCleanup value="True" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
