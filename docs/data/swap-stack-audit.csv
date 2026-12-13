@@ -285,6 +285,7 @@ BlLaneHook.RouteHook,BowlingLane,RouteToBowl,BowlingLane.cs,RouteOrig,yes,Bowlin
 BlLaneHook.EndTurnHook,BowlingLane,EndBowlerTurn,BowlingLane.cs,EndTurnOrig,yes,BowlingLane::EndBowlerTurn > GameObject::DoRoute > .. 2 .. > StateMachineClient::RequestState,---------- bowlinglane,"keep, stub remap (SavedStacks.cs)"
 BlBowlHook.DoneHook,BowlingLane+BowlInBowlingLane,EveryoneIsDone,BowlingLane.cs,DoneOrig,no,no path to a yield in 1 overload(s),GameplayLogic559,keep
 BbHook.RunHook,BubbleBar+BlowBubbles,Run,BubblePipeGuard.cs,RunOrig,yes,BubbleBar+BlowBubbles::Run > InteractionInstance::AnimateSim > StateMachineClient::RequestState,BubblePipeGuard,"keep, stub remap (SavedStacks.cs)"
+BuffGridTickHook.ChangedHook,SimDisplay,OnBuffsChanged,BuffGridTick.cs,ChangedOrig,yes,SimDisplay::OnBuffsChanged > SimDisplay::PopulateBuffGrid > .. 10 .. > Simulator::Sleep,BuffGridTick,"keep, stub remap (SavedStacks.cs)"
 BsDownHook.AddHook,BuffDowntrodden,OnAddition,BuffSharedState.cs,AddOrig,no,no path to a yield in 1 overload(s),per-Sim state on a shared Buff (docs/557),keep
 BsDownHook.RemoveHook,BuffDowntrodden,OnRemoval,BuffSharedState.cs,RemoveOrig,yes,BuffDowntrodden::OnRemoval > GameObject::RemoveAlarm > .. 5 .. > StateMachineClient::RequestState,per-Sim state on a shared Buff (docs/557),"keep, stub remap (SavedStacks.cs)"
 BsVoodooHook.AddHook,VoodooDoll+VoodooCurseBuffStore,OnAddition,BuffSharedState.cs,AddOrig,no,no path to a yield in 1 overload(s),per-Sim state on a shared Buff (docs/557),keep
