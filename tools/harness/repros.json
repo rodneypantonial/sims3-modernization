@@ -243265,6 +243265,148 @@
     }
   },
   {
+    "id": "school-morning-census",
+    "bug": "docs/574 §9: gotoworkstale dropped every go-to-school push (v0.3.0 to v0.3.4)",
+    "fix": "ts3fixes gotoworkstale GwOwners (CareerLogic.cs), v0.3.5",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (built 2026-12-13, not run). Normal play, no forced step: the clock is only moved to 05:00 (clock_hour), then play at normal speed through the school start. school_census (ts3agent, test only, reads only) counts NPC and household children and teens with a school that were at school or on the way at least once.",
+    "expect": "went npc children + teens >= 1 (vanilla: nearly all NPC school-age Sims with a school go). went 0 with school-age Sims present and a school day = FAIL (the bug). Not a school day or nobody of school age = HOLLOW. Household: reported apart, no verdict.",
+    "stepsRequire": "end>=1",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 5
+        },
+        "waitS": 2,
+        "note": "time skip only: to 05:00 of a day, before the school morning; the game's own alarm sends the children"
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "begin"
+        },
+        "mustMatch": "^school_census begin: day \\w+ hour [0-4]\\.\\d+ school start \\d+(\\.\\d+)?, school day yes, should be at school no; npc children \\d+ teens \\d+ hh children \\d+ teens \\d+; .*$",
+        "hollow": "no school day at 05:00 or no child or teen with a school in the world",
+        "waitS": 2
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 1, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 2, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 3, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 4, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 5, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 6, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 7, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 8, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 9, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "waitS": 90,
+        "note": "sample 10, normal speed",
+        "optional": true
+      },
+      {
+        "cmd": "school_census",
+        "args": {
+          "phase": "sample"
+        },
+        "max": 1500,
+        "mustMatch": "^school_census sample: .*; went npc children [0-9]+ teens [0-9]+ hh children [0-9]+ teens [0-9]+$",
+        "note": "final line: the count that went"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
