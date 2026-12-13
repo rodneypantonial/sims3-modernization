@@ -17,14 +17,16 @@ execFileSync(exe, [], { stdio: 'inherit' });
 const WIRING: [string, string][] = [
   ['ErrorTrapDerefDiag.cs', 'if (perform && EtcKeep(obj, false)) return false;'],
   ['ErrorTrapDerefDiag.cs', 'return free && (perform || !EtcKeep(obj, true));'],
-  ['ErrorTrapCloud.cs', 'if (why == null) { ProcessOrig(list, log); return; }'],
+  ['ErrorTrapCloud.cs', 'if (why == null) ProcessOrig(list, log);'],
+  ['ErrorTrapCloud.cs', 'if (sEtcSeen.ContainsKey(obj)) return;'],
+  ['ErrorTrapCloud.cs', 'if (!log) EtcSummary(why);'],
   ['CloudedReadSlice.cs', 'finally { EtcReadEnd(etc, CloudedSlicedCore.ReadDone(sRsCur)); sCdOwn--; sRsBusy = false; }'],
   ['CloudedReadSlice.cs', 'try { ReadObjectsOrig(); } finally { EtcReadEnd(etc, true); }'],
   ['ErrorTrapCloud.cs', 'if (!scan && !sEtcScanDone) return false;'],
   ['ErrorTrapCloud.cs', 'if (scan && !complete) return;'],
   ['ErrorTrapCloud.cs', '(id == 0 || r.Dropped.Contains(id))'],
   ['ErrorTrapCloud.cs', 'sEtcRead = sEtcScanDone; sEtcScanDone = false;'],
-  ['ErrorTrapCloud.cs', 'sEtcScanDone = false; sEtcFresh = null;'],
+  ['ErrorTrapCloud.cs', 'sEtcScanDone = false; sEtcFresh = null; sEtcSeen.Clear();'],
   ['CloudedBorn.cs', 'EtcWorldLoaded(n);'],
   ['CloudedBorn.cs', 'EtcWorldQuit();'],
 ];

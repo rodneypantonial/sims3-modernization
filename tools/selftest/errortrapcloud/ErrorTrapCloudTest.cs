@@ -28,6 +28,9 @@ static class ErrorTrapCloudTest
         Chk(!C.Keep("lot-out", true, false), "destroyed object: ErrorTrap's clean-up goes on");
         Chk(C.Keep("lot-out", true, true), "object our page-out destroyed: references stay");
 
+        Chk(C.Summary(9, 2, 3, "lot-out") == "errortrapcloud: load scan done, kept=9 objects=4 sims=2 listeners=3 reason=lot-out", "summary splits what was kept");
+        Chk(C.Summary(0, 0, 0, null).EndsWith(" kept=0 objects=0 sims=0 listeners=0 reason=none"), "summary with nothing kept");
+
         // a page-in read in the middle of a walk over the same list
         Dictionary<Type, List<string>> lists = new Dictionary<Type, List<string>>(), fresh = new Dictionary<Type, List<string>>();
         lists[typeof(int)] = new List<string>(new string[] { "a", "b" });

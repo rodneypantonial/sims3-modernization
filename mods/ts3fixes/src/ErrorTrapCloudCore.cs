@@ -41,6 +41,12 @@ namespace Ts3Fixes
             return veto != null && (!destroyedObject || droppedByUs);
         }
 
+        // The line of one load; why null = every lot was in all the time, so ErrorTrap deleted as always
+        public static string Summary(int kept, int sims, int listeners, string why)
+        {
+            return "errortrapcloud: load scan done, kept=" + kept + " objects=" + (kept - sims - listeners) + " sims=" + sims + " listeners=" + listeners + " reason=" + (why ?? "none");
+        }
+
         // Adds what one read reported to ErrorTrap's lists (type to list). A list that grows is replaced by a longer copy, never
         // changed, so a scan that sleeps inside it goes on, and the next question sees the new holders.
         public static int Merge(IDictionary lists, IDictionary fresh)
@@ -75,3 +81,4 @@ namespace Ts3Fixes
 // mutant: ["grows a list the scan walks","IList all = (IList)Activator.CreateInstance(was.GetType());","IList all = was; was = new object[0];"]
 // mutant: ["loses the known holders","foreach (object o in was) all.Add(o);",""]
 // mutant: ["loses the new holders","foreach (object o in add) all.Add(o);",""]
+// mutant: ["counts Sims and listeners as objects","(kept - sims - listeners)","kept"]

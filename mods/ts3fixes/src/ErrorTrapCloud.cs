@@ -26,6 +26,7 @@ namespace Ts3Fixes
         static object sEtcHeld;   // ErrorTrap's lists while one of our reads runs
         static object sEtcFresh;  // what a sliced read reported so far, merged when the read is complete
         static int sEtcLines, sEtcVersion = -1;
+        static readonly Dictionary<object, bool> sEtcSeen = new Dictionary<object, bool>();   // kept in this load's scan, each once
 
         static bool EtcOn() { return sEtcOff == null && Instantiator.kCloudedErrorTrap && CbLive(); }
 
@@ -64,7 +65,7 @@ namespace Ts3Fixes
         static void EtcWorldLoaded(int lots)
         {
             EtcInstall();
-            sEtcOutAtLoad = lots != 0; sEtcLines = 0; sEtcFresh = null;
+            sEtcOutAtLoad = lots != 0; sEtcLines = 0; sEtcFresh = null; sEtcSeen.Clear();
             sEtcRead = sEtcScanDone; sEtcScanDone = false;   // still set = the quit was missed, so this load's own references may be gone: keep everything
             DiagLine("errortrapcloud: " + (sEtcOff != null ? "ErrorTrap " + sEtcOff + ", nothing guarded"
                 : "ErrorTrap found version=" + sEtcVersion + (sEtcVersion == ErrorTrapCloudCore.kKnownVersion ? "" : " (not the version read, same members)") + " guard=" + (EtcOn() ? "on" : "off") + " (delete lists, reference clearing, load scan lists) lots-out=" + lots));
@@ -74,7 +75,7 @@ namespace Ts3Fixes
         // destroy by that object's id in the next world
         static void EtcWorldQuit()
         {
-            sEtcScanDone = false; sEtcFresh = null;
+            sEtcScanDone = false; sEtcFresh = null; sEtcSeen.Clear();
             try
             {
                 if (!EtcOn()) return;
@@ -98,6 +99,8 @@ namespace Ts3Fixes
 
         static void EtcKept(object obj, string why)
         {
+            if (sEtcSeen.ContainsKey(obj)) return;
+            sEtcSeen.Add(obj, true);
             if (++sEtcLines > kEtcLines) return;
             string id = "", lot = "none";
             try
@@ -108,6 +111,16 @@ namespace Ts3Fixes
             }
             catch (Exception) { lot = "unreadable"; }
             DiagLine("errortrapcloud: kept " + obj.GetType().FullName + id + " lot=" + lot + " reason=" + why + (sEtcLines == kEtcLines ? " (last line of this load)" : ""));
+        }
+
+        // One line per load: shows whether what stays grows from save to save
+        static void EtcSummary(string why)
+        {
+            if (!EtcOn()) return;
+            int sims = 0, listeners = 0;
+            foreach (object o in sEtcSeen.Keys) { if (o is SimDescription) sims++; else if (o is EventListener) listeners++; }
+            DiagLine(ErrorTrapCloudCore.Summary(sEtcSeen.Count, sims, listeners, why));
+            sEtcSeen.Clear();
         }
 
         // EtdHook, before ErrorTrap's own Perform changes anything (perform) or after it found no holder that objects
@@ -131,9 +144,13 @@ namespace Ts3Fixes
             {
                 if (sEtcWindow.GetValue(null) != null) sEtcScanDone = true;   // null = the world was quit during the scan
                 string why = EtcVeto();
-                if (why == null) { ProcessOrig(list, log); return; }
-                foreach (GameObject o in list) if (o != null) EtcKept(o, why);
-                list.Clear();
+                if (why == null) ProcessOrig(list, log);
+                else
+                {
+                    foreach (GameObject o in list) if (o != null) EtcKept(o, why);
+                    list.Clear();
+                }
+                if (!log) EtcSummary(why);   // ErrorTrap empties its silent list last
             }
             public static void ProcessOrig(List<GameObject> list, bool log) { }   // receives ErrorTrap.ProcessToBeDeleted's body
         }
