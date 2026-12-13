@@ -48,9 +48,9 @@ using Sims3.SimIFace;
 // mutant: ["every retry is a new loss", "SgLoadedAgain(k, n); return;", "SgLoadedAgain(k, n);"]
 // mutant: ["the lot's own half counts as spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return sp;"]
 // mutant: ["no lot has spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return new List<GameObject>();"]
-// mutant: ["a deferred lot is not loaded beside content", "if (left > 0 && (travel || sSgMove)) left = SgLastTry(paged);", ""]
-// mutant: ["a normal save loads beside everything", "if (left > 0 && (travel || sSgMove))", "if (left > 0)"]
-// mutant: ["a town move has no last try", "if (left > 0 && (travel || sSgMove))", "if (left > 0 && travel)"]
+// mutant: ["a deferred lot is not loaded beside content", "if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);", ""]
+// mutant: ["a normal save loads beside everything", "if (left > 0 && (travel || sSgMove || sThLast))", "if (left > 0)"]
+// mutant: ["a town move has no last try", "if (left > 0 && (travel || sSgMove || sThLast))", "if (left > 0 && travel)"]
 // mutant: ["a lot with a page gets the last try", "if (!CslDeferred(id) || sCbHhBorn", "if (sCbHhBorn"]
 // mutant: ["a household-born lot gets the last try", " || sCbHhBorn.ContainsKey(id) || ", " || "]
 // mutant: ["a lot without a Lot object gets the last try", " || LotManager.GetLot(id) == null || SgHold(id)", " || SgHold(id)"]
@@ -336,11 +336,12 @@ namespace Ts3Fixes
                 }
                 left = SgRetryLeft(); tries++;
             }
-            if (left > 0 && (travel || sSgMove)) left = SgLastTry(paged);
+            if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);
             if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - sSgT0));
             return Math.Max(0, n0 - left);
         }
 
+        static bool sThLast;   // last round of the trip home (CloudedTravelHold.cs): ends with SgLastTry, as a travel save
         static ulong sSgLastTry;   // the lot in its last try (CbClearEnsure: loads beside whatever stands there)
 
         // A travel or town-move save is never refused, and a deferred lot's content is only in the save file it replaces: loaded beside what

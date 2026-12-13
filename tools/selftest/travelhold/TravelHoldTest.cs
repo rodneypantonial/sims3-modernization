@@ -20,6 +20,9 @@ static class TravelHoldTest
         Ok(Run(t => 1, out n) == CloudedTravelHoldCore.kStuck && n == 4, "a lot that never loads: stuck after 3 dry attempts");
         Ok(Run(t => -1, out n) == CloudedTravelHoldCore.kStuck && n == 3, "unknown count: stuck, never go");
         Ok(Run(t => t % 2 == 0 ? 2 : 3, out n) == CloudedTravelHoldCore.kStuck, "a lot that goes in and out again is no progress");
+        int rounds = 1;
+        while (CloudedTravelHoldCore.HomeAgain(rounds) && rounds < 100) rounds++;
+        Ok(rounds == 3, "a stuck trip home: three rounds, then given up");
         Console.WriteLine("travelhold " + (sN - sBad) + "/" + sN + (sBad == 0 ? " ok" : ""));
         return sBad == 0 ? 0 : 1;
     }

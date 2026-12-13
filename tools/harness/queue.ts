@@ -1611,6 +1611,7 @@ export const NEVER_LOG: Record<string, number> = {
   'recloud: ERROR lot=0x\\w+ is not loaded: the game still holds': 0,   // a drop the game never finished (RcDropPending)
   // objects missing in play or at the write, household, travel and town move included (SgJudge, SgRefuse): fewer than stored, never caused by script-made extras
   'save-guard: lot=0x\\w+ (lost=|objects=|unreadable)': 0,
+  'travel-hold: STUCK ': 0,   // a trip, town move or edit town refused because a lot did not come in
   'save-guard: ERROR lot=0x\\w+ ': 0,   // loaded only in part, or a check that threw
   'recloud: ERROR short page-in not repaired lot=0x\\w+': 0,
   'cloudedsaveload: ERROR .*written as their page': 0,   // still out in a travel save; a refused save writes nothing (sv-save-refused has its own rule)
@@ -2262,10 +2263,12 @@ if (values['self-check']) {
       'save-guard: ERROR lot=0x6C11001CBF267060 loaded only in part rc=-20: its page is kept, the rest is tried again, saves are refused until it is in', 'save-guard: ERROR lot=0x6C11001CBF267060 check threw NullReferenceException: x',
       'recloud: ERROR short page-in not repaired lot=0x08F3005353628460 found=1 stored=22 loads=4: its page is kept, the lot stays short until a save loads the rest',
       'ts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the travel save (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest) lots 0x6C11001CBF267060 (page-in not started)',
+      'ts3fixes: travel-hold: STUCK travel home tries=3 ms=31250',
       'save-barrier: native net fired (sliced page-in flushed at native save)', 'ts3fixes: save-barrier: native net fired n=1 (a barrier bug: the settle left a slice or page-out open)'])
       assert.match(neverLogVerdict(bad).join(), /^FAIL: never-allowed log lines: log \/[^;]*\/ 1 lines \(want <= 0\)$/, bad);   // one rule each
     // the refused-save jobs (sv-save-refused, sv-save-refused-repeat) need no neverLogControl: their lines hit no rule here
     assert.deepEqual(neverLogVerdict('save-guard: TEST MODE page-ins refused\nsave-guard: page-in refused by the harness lot=0x6C11001CBF267060 why=save\nsave-guard: kCloudedSaveRefuseShort=1 (short lot: every save refused)\nts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the save (save refused: EA keeps the old file) lots 0x6C11001CBF267060 (page-in not started)\nsave-guard: off=0 fail=1'), []);
+    assert.deepEqual(neverLogVerdict('ts3fixes: travel-hold: hooks in\ntravel-hold: hold travel left=3\ntravel-hold: travel try=1 ok=0 left=2 ms=900\ntravel-hold: go travel tries=2 ms=2100'), []);
     const unjudged = [['refill', 1], ['born', 25], ['deferred', 22]].map(([c, n]) => `ts3fixes: save-guard: not judged by id lot=0x6C11001CBF267060 found=${n} stored=22 row=${c}`).join('\r\n');
     assert.deepEqual(neverLogVerdict(unjudged), []);
     assert.equal(notJudgedLine(unjudged), 'first loads not judged by id: 3 (refill 1, born 1, deferred 1), fewer than stored 1: 0x6C11001CBF267060 1/22');

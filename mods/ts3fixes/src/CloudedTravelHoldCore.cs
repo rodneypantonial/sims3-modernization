@@ -2,6 +2,8 @@
 // mutant: ["progress does not reset the tries", "{ mBest = left; mDry = 0; return kAgain; }", "{ mBest = left; return ++mDry >= kDryTries ? kStuck : kAgain; }"]
 // mutant: ["a stuck lot is waited for without end", "return ++mDry >= kDryTries ? kStuck : kAgain;", "return kAgain;"]
 // mutant: ["an unknown count is progress", "left >= 0 && left < mBest", "left < mBest"]
+// mutant: ["a stuck trip home is tried for ever", "round < kHomeRounds", "true"]
+// mutant: ["a stuck trip home is given up at once", "round < kHomeRounds", "false"]
 // mutant: ["a settled attempt waits on", "if (ok) return kGo;", ""]
 namespace Ts3Fixes
 {
@@ -9,8 +11,11 @@ namespace Ts3Fixes
     // of missing lots can only fall a finite number of times, and kDryTries attempts in a row without a fall end the hold.
     public sealed class CloudedTravelHoldCore
     {
-        public const int kDryTries = 3, kGo = 0, kAgain = 1, kStuck = 2;
+        public const int kDryTries = 3, kGo = 0, kAgain = 1, kStuck = 2, kHomeRounds = 3;
         int mBest = int.MaxValue, mDry;
+
+        // after a stuck hold of the trip home: false = given up until the next request. The last round may load a lot beside what stands on it.
+        public static bool HomeAgain(int round) { return round < kHomeRounds; }
 
         // after one attempt: ok = nothing is missing; left = lots still out or short, -1 = unknown
         public int Step(bool ok, int left)

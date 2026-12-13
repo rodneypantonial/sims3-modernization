@@ -378,7 +378,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSaveLoadNpc value="True" />
     <kCloudedHouseboats value="True" />
     <kCloudedHbSail value="True" />
-    <kCloudedHbSailLive value="False" />
+    <kCloudedHbSailLive value="True" />
     <kHbDockDoubleBookFix value="True" />
     <kCloudedOwnables value="True" />
     <kCloudedKeepObjects value="True" />
@@ -409,7 +409,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedPreload value="True" />
     <kCloudedSaveComplete value="True" />
     <kCloudedSaveRefuseShort value="False" />
-    <kCloudedTravelHold value="False" />
+    <kCloudedTravelHold value="True" />
     <kCloudedRabbitHoleLive value="True" />
     <kCloudedRabbitHoleDeferredQuery value="True" />
     <kCloudedRhAway value="True" />
@@ -438,7 +438,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudDistance value="370" />
     <kCloudedRecloudCamDistance value="390" />
     <kCloudedRecloudHomes value="False" />
-    <kCloudedRecloudRouteCross value="False" />
+    <kCloudedRecloudRouteCross value="True" />
     <kCloudedModGuardLog value="True" />
     <kCloudedModGuardG1 value="True" />
     <kCloudedModGuardG2 value="True" />
