@@ -16,7 +16,11 @@
 // mutant: ["the town move stays requested", "GameStates.WorldMoveRequested = false;", ""]
 // mutant: ["attempts of one hold count as separate saves", "sCarryRedo = true;", ""]
 // mutant: ["the dry run can commit", "return kThDry;", "return 0;"]
-// mutant: ["the trip home goes with a lot out", "if (!ThHomeHold()) return;", "ThHomeHold();"]
+// mutant: ["the trip home goes with a lot out", "            if (!go) return;", ""]
+// mutant: ["a refused trip home can never be asked for again", "TravelUtil.PlayerMadeTravelRequest = false;", ""]
+// mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
+// mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
+// mutant: ["giving up is silent", "round == 1 || !CloudedTravelHoldCore.HomeAgain(round)", "round == 1"]
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
@@ -150,7 +154,7 @@ namespace Ts3Fixes
                 if (GameStates.IsGameShuttingDown) return false;
                 if (ok) return true;
                 SaveThaw();   // the town plays on
-                if (round == 1) ThNotice();
+                if (round == 1 || !CloudedTravelHoldCore.HomeAgain(round)) ThNotice();
                 if (!CloudedTravelHoldCore.HomeAgain(round)) { ThLog("travel home given up after " + round + " rounds, the household stays until it is asked again"); return false; }
                 for (int t = System.Environment.TickCount; unchecked(System.Environment.TickCount - t) < 60000; ) Simulator.Sleep(0);
             }
@@ -158,10 +162,16 @@ namespace Ts3Fixes
 
         static void ThHomeTask()
         {
-            if (!ThHomeHold()) return;
+            bool go = false;
+            try { go = ThHomeHold(); }
+            finally { if (!go) ThHomeOff(); }
+            if (!go) return;
             SaveFreeze("travel home");
             ThHooks.HomeOrig();
         }
+
+        // EA's callers set this before they ask and only EA's trip home clears it: left on, every new request is greyed out and every save is refused
+        static void ThHomeOff() { TravelUtil.PlayerMadeTravelRequest = false; }
 
         static void ThNotice()   // EA's own "the trip is off" text, a closed world has no Sim to ask
         {
@@ -227,7 +237,7 @@ namespace Ts3Fixes
                         return;
                     }
                 }
-                catch (Exception x) { ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); return; }   // unknown = a lot may be out
+                catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); return; }   // unknown = a lot may be out
                 HomeOrig();
             }
             public static void HomeOrig() { }   // GameStates.ReturnFromVacationWorld

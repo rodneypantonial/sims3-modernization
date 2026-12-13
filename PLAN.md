@@ -2601,6 +2601,7 @@ content health: 1 warning(s) (details: node tools/setup/content-health.ts)
 ## Next tasks (backlog, by area)
 
 **Clouding switched off, to fix** (Alienware rows; docs/handoff/clouding-off-alienware-1213.md):
+- Travel hold, second review (12-13): a refused trip home left EA's travel request on, so no new request and no save was possible; fixed, 22 of 22 mutants. Open: a way out when the whole household died abroad (handoff, native question on the travel bin).
 
 | Switch | Fault | Fix | Owner | Date |
 |---|---|---|---|---|
