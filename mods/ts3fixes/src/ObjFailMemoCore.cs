@@ -127,3 +127,19 @@ namespace Ts3Fixes
         public static bool HhCounts(int result, bool blockerNone) { return result == kNoPath && blockerNone; }
     }
 }
+// mutants for gate-check --run-mutants (check: node tools/selftest/objfailmemo/run.ts)
+// mutant: ["objfail: exempt Sim recorded","if (exempt) return kExempt;",""]
+// mutant: ["objfail: exempt Sim refused","return exempt ? kPassExempt : kRefuse;","return kRefuse;"]
+// mutant: ["objfail: user pick refused","if (!autonomous || mBlocked == 0) return kPass;","if (mBlocked == 0) return kPass;"]
+// mutant: ["objfail: replans counted","attempt != 0 && attempt == e.LastAttempt","false"]
+// mutant: ["objfail: unknown attempt is the same","attempt != 0 && attempt == e.LastAttempt","attempt == e.LastAttempt"]
+// mutant: ["objfail: block extended","{ fails = e.Fails; return kNotRecorded; }","{ e.Until = now + blockTicks; fails = e.Fails; return kNotRecorded; }"]
+// mutant: ["objfail: window never ends","now < e.First || now - e.First >= windowTicks) { e.Fails = 0;","now < e.First) { e.Fails = 0;"]
+// mutant: ["objfail: block one failure late","if (e.Fails < k) return kCounted;","if (e.Fails <= k) return kCounted;"]
+// mutant: ["objfail: block never ends","if (now < e.BlockFrom || now >= e.Until) { Unblock(e);","if (now < e.BlockFrom) { Unblock(e);"]
+// mutant: ["objfail: locked portal ignored"," || result == kPortalLocked; }","; }"]
+// mutant: ["objfail: full table keeps growing","if (mMemo.Count >= kMax) Clear();",""]
+// mutant: ["objfail: page-in forgets nothing","if (objs.ContainsKey(kv.Key.Obj)) gone.Add(kv.Key);",""]
+// mutant: ["objfail: page-in forgets all","if (objs.ContainsKey(kv.Key.Obj)) gone.Add(kv.Key);","gone.Add(kv.Key);"]
+// mutant: ["objfail: forgotten block still counted","{ Unblock(mMemo[gone[i]]); mMemo.Remove(gone[i]); }","{ mMemo.Remove(gone[i]); }"]
+// mutant: ["objfail: household failure with a blocker counts","return result == kNoPath && blockerNone;","return result == kNoPath;"]

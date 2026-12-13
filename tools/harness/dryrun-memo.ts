@@ -99,3 +99,11 @@ console.log(JSON.stringify(['^load \\\\w+ done', 'never there', '(', 'load x'].m
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { if (process.argv.includes('--self-check')) selfCheck(); }
 else if (process.env.TS3_DRYRUN_MEMO) install(process.env.TS3_DRYRUN_MEMO);
+// mutants for gate-check --run-mutants (check: its --self-check)
+// mutant: ["imports not in the key","return t + [...t.matchAll(","return t + [...''.matchAll("]
+// mutant: ["build strings not in the key","\\0${JSON.stringify(cands)}`","`"]
+// mutant: ["preflight code not in the key","\\0${sha(code)}\\0","\\0"]
+// mutant: ["relaxed not in the key","k = `${!!relaxed}\\0","k = `\\0"]
+// mutant: ["budget not in the key","k = `${!!relaxed}\\0${budget ?? ''}\\0","k = `${!!relaxed}\\0\\0"]
+// mutant: ["never a hit","if (hit) return hit;",""]
+// mutant: ["unknown preflight.ts rewritten","if (src.split(SIG).length !== 2) return undefined;",""]

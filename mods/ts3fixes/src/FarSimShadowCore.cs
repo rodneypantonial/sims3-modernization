@@ -87,3 +87,25 @@ namespace Ts3Fixes
         }
     }
 }
+// mutants for gate-check --run-mutants (check: node tools/selftest/farsimshells/run.ts)
+// mutant: ["shadow: household asked as no scope data","FM.XUnknownScope, FM.XUnknownScope, FM.XHousehold","FM.XUnknownScope, FM.XUnknownScope, FM.XNone"]
+// mutant: ["shadow: last fact not asked","f < kFacts; f++","f < kFacts - 1; f++"]
+// mutant: ["shadow: stand-down names the wrong counter","h.Counter == FM.CDriftHousehold ? 2 : 3","h.Counter == FM.CDriftHousehold ? 3 : 2"]
+// mutant: ["shadow: no record state unguarded","h.State >= 0 && h.State < FM.kStates","h.State < FM.kStates"]
+// mutant: ["shadow: first far take not said","hour || (taken > 0 && !said)","hour"]
+// mutant: ["shadow: drift judged for a player Sim","return selfPlayer || !otherKnown || otherPlayer;","return !otherKnown || otherPlayer;"]
+// mutant: ["shadow: drift judged with an unknown side","return selfPlayer || !otherKnown || otherPlayer;","return selfPlayer || otherPlayer;"]
+// mutant: ["shadow: drift window not cut","day1 - maxDays + 1 : day0","day0 : day0"]
+// mutant: ["shadow: live Sim is far","return state >= FM.FarHome && state","return state"]
+// mutant: ["shadow: household Sim not promoted","&& FM.ScopeExcl(excl); }","&& false; }"]
+// mutant: ["shadow: parked on a household lot","inRabbitHole || (lotReal && !hhLot)","inRabbitHole || lotReal"]
+// mutant: ["shadow: safe point with a near trigger","&& !trigger && hasLot","&& hasLot"]
+// mutant: ["shadow: safe point in our own drive","return !ownLive && before","return before"]
+// mutant: ["shadow: safe point while carried","&& !carried && !routing","&& !routing"]
+// mutant: ["shadow: safe point while routing","&& !carried && !routing","&& !carried"]
+// mutant: ["shadow: camera lot triggers","lotReal && !camLot && hhLot","lotReal && hhLot"]
+// mutant: ["shadow: household home does not trigger","&& hhLot) || hhHome;","&& hhLot);"]
+// mutant: ["shadow: household arrival counted","if (scope) return marked ? -1 : 0;",""]
+// mutant: ["shadow: arrival counted twice","if (onHome) return marked ? 0 : 1;","if (onHome) return 1;"]
+// mutant: ["shadow: bad wake time kept","m < 0 || m > 1439 ? 360 : m","m"]
+// mutant: ["shadow: distance overflows","cm > 2000000000.0 ? 2000000000 : (int)cm","(int)cm"]

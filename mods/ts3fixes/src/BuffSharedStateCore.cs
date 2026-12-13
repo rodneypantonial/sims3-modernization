@@ -25,3 +25,10 @@ namespace Ts3Fixes
         }
     }
 }
+// mutants for gate-check --run-mutants (check: node tools/selftest/buffstate/run.ts)
+// mutant: ["buffstate: gone entry kept","if (g) { if (dead == null)","if (false) { if (dead == null)"]
+// mutant: ["buffstate: live entry dropped","g = gone(k);","g = !gone(k);"]
+// mutant: ["buffstate: unreadable key dropped","catch (Exception) { g = false; }","catch (Exception) { g = true; }"]
+// mutant: ["buffstate: null table not guarded","if (table == null || gone == null || table.Count == 0) return 0;","if (gone == null) return 0;"]
+// mutant: ["buffstate: wrong count","return dead.Count;","return table.Count;"]
+// mutant: ["buffstate: found but not removed","foreach (K k in dead) table.Remove(k);",""]
