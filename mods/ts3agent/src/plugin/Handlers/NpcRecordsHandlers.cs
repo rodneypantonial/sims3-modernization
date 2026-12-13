@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.ActorSystems.Children;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Socializing;
@@ -26,6 +27,8 @@ namespace Ts3Agent
             List<object> rows = new List<object>();
             Dictionary<ulong, int> bodies = new Dictionary<ulong, int>();
             List<Vector3> hh = new List<Vector3>();
+            Dictionary<ulong, bool> placeholders = new Dictionary<ulong, bool>();   // babies and toddlers EA stands in for with a ChildPlaceholder (their family is out)
+            foreach (CaregiverRoutingMonitor.ChildPlaceholder p in Sims3.Gameplay.Queries.GetObjects<CaregiverRoutingMonitor.ChildPlaceholder>()) if (p != null && p.SimDescription != null) placeholders[p.SimDescription.SimDescriptionId] = true;
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 if (s == null || s.HasBeenDestroyed || s.SimDescription == null) continue;
@@ -43,6 +46,7 @@ namespace Ts3Agent
                     if (n++ < from || rows.Count >= count) continue;
                     Dictionary<string, object> row = NrRow(h, sd);
                     int b; bodies.TryGetValue(sd.SimDescriptionId, out b);
+                    row["child_placeholder"] = placeholders.ContainsKey(sd.SimDescriptionId);
                     row["bodies"] = b;   // Sim objects with this description: 2 = a duplicate
                     row["home_m"] = Math.Round(near);
                     rows.Add(row);
