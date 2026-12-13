@@ -98,7 +98,7 @@ if (import.meta.main) {
     assert.equal(variantKey('ac_idle_stand_lookLeft_x', 0x0d), 0xc12ee95ff4551796n);
     assert.equal(variantKey('ac_idle_stand_listen_loop2_x', 0x0d), 0xa2d156b9ba0f0574n);
     assert.equal(baseName('cd_idle_x'), 'a_idle_x'); assert.equal(baseName('a_idle_x'), 'a_idle_x'); assert.equal(baseName('acx_idle'), 'acx_idle');
-    assert.equal(groupOf(512), 0x48000000); assert.equal(groupOf(1), 0); assert.equal(groupOf(0), null); assert.equal(groupOf(2532820111), null);
+    assert.equal(groupOf(512), 0x48000000); assert.equal(groupOf(1), 0); assert.equal(groupOf(0), null); assert.equal(groupOf(2532820111), null); assert.equal(groupOf(513), null, 'two products (EP5 and the base game)');
     assert.equal(mask('Cat', 'Elder'), 0x0d); assert.equal(mask('Human', 'Adult'), null);
     // the line petidletrace writes (PetIdleTrace.cs format)
     const real = 'petidle pick: t=20:21:01.798Z sim=Monday 7.000 Kr?tki Ogon Malec Cat/Adult ac_idle_stand_lookLeft_x pv=512 hash=10CE6D15 lod=high jazz=- posture=PetStandingPosture int=-';
