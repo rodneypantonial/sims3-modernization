@@ -19,6 +19,8 @@ static class BuffStateTest
         Check(t.ContainsKey(odd), "a Sim that cannot be read stays (never dropped on a guess)");
         Check(!t.ContainsKey(dead) && !t.ContainsKey(dead2), "the removed Sims' bodies are no longer held");
         Check(BuffSharedStateCore.DropGone(t, Gone) == 0 && t.Count == 2, "a second pass drops nothing");
+        t[dead] = "b";
+        Check(BuffSharedStateCore.DropGone(t, Gone) == 1 && t.Count == 2, "the count is what was dropped, not what is left");
         Check(BuffSharedStateCore.DropGone<FakeSim, string>(null, Gone) == 0 && BuffSharedStateCore.DropGone(t, null) == 0, "no table or no test: nothing");
         Console.WriteLine(sFails == 0 ? "buffstate selftest: ok" : "buffstate selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
