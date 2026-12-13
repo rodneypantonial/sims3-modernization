@@ -137,10 +137,15 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
                     else push(c, 0);                                                           // a null slot comes or goes
                 }
                 (void)dupNow;
+                // the walk once per step, then searched as ClFindIn does (first match): a walk is ~60 VirtualQuery, and a build this machine
+                // never ran before answers those 5x slower or worse on its first run (Defender, inferred): 14 s became minutes, read as a hang
+                static DWORD walk[NLOT * NC * 2];
+                const int nw = ClCollect(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), walk, NLOT * NC * 2, 0);
+                assert(nw <= NLOT * NC * 2);
                 for (int p = 0; p < 6; p++) {
                     const int j = (int)(ClTrRand(s) % (NLOT + 2));
                     const ClU64 id = j < NLOT ? (CL_RD(lotp(j) + 0x48) | (ClU64)CL_RD(lotp(j) + 0x4C) << 32) : j == NLOT ? 0x77 : 0;
-                    const DWORD got = ClFindLotIn(wm, id), want = ClFindIn(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), id);
+                    const DWORD got = ClFindLotIn(wm, id), want = [&]() -> DWORD { for (int w = 0; w < nw; w++) if (CL_RD(walk[w] + 0x48) == (DWORD)id && CL_RD(walk[w] + 0x4C) == (DWORD)(id >> 32)) return walk[w]; return 0; }();
                     checks++;
                     if (got != want) (mode == 0 ? strict : mode == 1 ? dup : lay)++;
                     if (got != want) printf("lot memo != walk: mode %d round %u step %d op %d id %I64X\n", mode, round, step, op, id);

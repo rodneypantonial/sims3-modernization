@@ -77,6 +77,7 @@ typedef void* ClP;
 // 14 = Mark ops 15 / 16 (RabbitHoleCloud read-back / re-cloud keep arm, docs/1003, feature/clouded-rabbithole-1211; arm was op 14 on the lane, moved at merge 1212: op 14 is the H0 probe)
 // 15 = carry-save lot format (docs/1001, bugfix/carry-layout-1212): ClCarry parser reads the real lot record
 // 16 = LodDist (docs/1007, clouding under Apex lot streaming) + TakeRequest (docs/1008, clouded lot query export), merge 1212: both lanes added the icalls at 15
+// 17 = DeferRow what 4 (saved objects on the lot now, docs/370 sec. 233), bugfix/born-double-mailbox-1213; 18 is feature/dive-lots-cloud-1213
 static const int CL_VERSION = 1, CL_IC_VERSION = 17, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by

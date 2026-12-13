@@ -1,6 +1,33 @@
 # Handoff: born-double-mailbox-1213
 
-## State after the third builder (2026-12-13, about 22:40): READ THIS FIRST
+## State after the fourth builder (2026-12-13, about 23:00): READ THIS FIRST
+**There was no hang.** The silent runs sat in `TestClCacheRandom` (older than this branch, docs/389), which asks VirtualQuery millions of
+times; the sec. 233 cases had not started. Only the first run of an exe this machine never ran is slow: with a changed hash over 70 s, its
+second run 14.7 s, old and new build alike [measured]. Defender is the likely reason [inferred]. The sec. 233 cases: 60 of 60 runs pass
+without the random test, full `--clouded` passes. Full native selftest of 9681b656d: `selftest ok`, 132 s capped. The test now walks the
+lots once per step (`clouded-test.h`): **edit not compiled or timed when this was written**.
+
+**A save can always end (new).** Before: a deferred lot that never loads made every normal save fail (retry 10 s, then refused, for ever).
+Now `SgOutRefuse` (`CloudedSaveGuard.cs`): the first save is refused once per lot, the next one tries the lot a last time (`SgLastTry`)
+and is written, also when the lot is still out. `kCloudedSaveRefuseShort=1` still refuses always. **Decision for Rodney:** this changes
+his 12-11 rule "retry, then refuse"; a lot that still cannot be read is then written empty into the new save file.
+
+Tested: `saveguard` 173 of 173 with the new cases (its 9 new mutant lines were NOT run: `tools/harness/gate-check.ts --run-mutants`);
+`cslreader` (new, in selftest-all): see the commit. `householdexempt` got a changed text check and was NOT run again.
+Existing self-tests savekept, saveguard, cloudedsaveloadgroups, savebarrier, savecomplete, csldeferredcatchup, cloudedmodplaced,
+cloudinggates, cloudedcensus were run at 22:06-22:08, before the edits of 9edcd2da6: run them again, with keepidentity and rhcloud.
+
+Left, in this order:
+1. Compile `native/ts3native` (Steam and EA, `CL=-DTS3A_TABLE`) and `ts3fixes` (Steam 1.67, EA 1.69). **Nothing of this was compiled as a
+   product yet**; only selftest.cpp was. Start a new selftest.exe twice if the first run is slow.
+2. Native mutants (list in "Open" 4 below), the 9 saveguard mutants, the self-tests above.
+3. Is EA's working `.nhd` byte-equal to the saved one: not looked into. First game run: save, load the same save, read
+   `clouded: saveload defer-list-written ... nhd=<mark>` and then no line `clouded: saveload defer list dropped`.
+4. docs/370 sec. 233, docs/51, the review guide, PLAN.md.
+`CL_IC_VERSION`: 17 is ours, the dive lots branch already uses 18 and says this branch merges first; keep both comment lines at the merge.
+tools/registry.ts has no slot kind for it, so nothing was reserved.
+
+## State after the third builder (2026-12-13, about 22:40)
 Code for steps 1, 2, 3 and the failed-save fix is written. **Not proven yet:** no managed compile (`ts3fixes`), no EA 1.69 build,
 no native mutants, no game run. No review.
 

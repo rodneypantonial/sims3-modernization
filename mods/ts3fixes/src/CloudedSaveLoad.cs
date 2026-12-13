@@ -813,7 +813,7 @@ namespace Ts3Fixes
             List<ulong> ids = null;
             try { ids = SgOut(); left = ids.Count; } catch (Exception) { left = -1; }
             bool ignored = CloudedSaveGuardCore.Written(travel, why);   // a refusal would lose everything since the last save, not one lot
-            bool refuse = CloudedCore.SaveRefuse(left, ignored);
+            bool refuse = SgOutRefuse(ids, ignored, why);
             if (left != 0)
             {
                 if (!counted) PatchCounters()[6077]++;
@@ -821,7 +821,7 @@ namespace Ts3Fixes
                 string lots = "";
                 if (ids != null) foreach (ulong id in ids) { if (lots.Length > 900) { lots += " ..."; break; } lots += " 0x" + id.ToString("X16") + " (" + SgOutReason(id) + ")"; }
                 string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why
-                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest)") + " lots" + (lots.Length > 0 ? lots : " ?");
+                    + (refuse ? " (save refused: EA keeps the old file)" : !ignored ? " (refused before, last try failed: written without them)" : " (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest)") + " lots" + (lots.Length > 0 ? lots : " ?");
                 ShortcutLog(l); DiagLine(l);
             }
             return refuse;

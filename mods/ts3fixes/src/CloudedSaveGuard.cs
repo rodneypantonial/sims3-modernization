@@ -116,6 +116,15 @@ using Sims3.SimIFace;
 // mutant: ["old entry beside the new one", "sSgShort.RemoveAll(o => o.Id == k.Id);", ""]
 // mutant: ["short lots kept over a world quit", "sSgShort.Clear(); ", ""]
 // mutant: ["asked lots kept over a world quit", "sSgAsked.Clear(); ", ""]
+// mutant: ["a lot that never loads ends saving for good", "Instantiator.kCloudedSaveRefuseShort || !SgOutAsked(ids)", "true"]
+// mutant: ["a lot that is out is never refused", "Instantiator.kCloudedSaveRefuseShort || !SgOutAsked(ids)", "false"]
+// mutant: ["out: the setting is not read", "Instantiator.kCloudedSaveRefuseShort || !SgOutAsked(ids)", "!SgOutAsked(ids)"]
+// mutant: ["out: the retry of the same save counts as the next one", "a >= sSgSave", "a > sSgSave"]
+// mutant: ["out: a background save asks the player", "if (r && CloudedSaveGuardCore.kBackground != kind) foreach", "if (r) foreach"]
+// mutant: ["out: a lot that came in stays asked", "if (!ids.Contains(id)) sSgOutAsked.Remove(id);", ""]
+// mutant: ["out: asked lots kept over a world quit", " sSgOutAsked.Clear(); }", " }"]
+// mutant: ["out: written without the last try", "else if (left > 0 && SgOutAsked(SgOut())) left = SgLastTry(paged);", ""]
+// mutant: ["out: last try before the refusal", "else if (left > 0 && SgOutAsked(SgOut()))", "else if (left > 0)"]
 // mutant: ["no setting line", "ShortcutLog(s); DiagLine(s);", ""]
 // mutant: ["graves stay empty in the write", "            SgGraves(ignored);\n", ""]
 // mutant: ["a refused save empties the hold of a lot that is out", "if (!isIn && !written) continue;", ""]
@@ -154,7 +163,27 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, List<string>> sSgBeside = new Dictionary<ulong, List<string>>();
         static bool sSgMove;   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
 
-        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); }
+        static readonly Dictionary<ulong, int> sSgOutAsked = new Dictionary<ulong, int>();   // lot that is out -> the save that was first refused for it
+        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgOutAsked.Clear(); }
+
+        // docs/370 sec. 233: a lot that can never be read (its file is gone) must not end saving for good. The first save with it out is
+        // refused (EA shows its save error, the old file stays); the next one gives it the last try (SgLastTry) and is written.
+        static bool SgOutAsked(List<ulong> ids)
+        {
+            int a;
+            foreach (ulong id in ids) if (!sSgOutAsked.TryGetValue(id, out a) || a >= sSgSave) return false;
+            return true;
+        }
+
+        // ids = the lots that are out, null = not known (asked under lot 0)
+        static bool SgOutRefuse(List<ulong> ids, bool ignored, string kind)
+        {
+            if (ids == null) { ids = new List<ulong>(); ids.Add(0); }
+            bool r = CloudedCore.SaveRefuse(ids.Count, ignored) && (Instantiator.kCloudedSaveRefuseShort || !SgOutAsked(ids));
+            foreach (ulong id in new List<ulong>(sSgOutAsked.Keys)) if (!ids.Contains(id)) sSgOutAsked.Remove(id);   // in again: asked anew next time
+            if (r && CloudedSaveGuardCore.kBackground != kind) foreach (ulong id in ids) if (!sSgOutAsked.ContainsKey(id)) sSgOutAsked[id] = sSgSave;
+            return r;
+        }
 
         static string SgSaveKind()
         {
@@ -366,6 +395,7 @@ namespace Ts3Fixes
                 left = SgRetryLeft(); tries++;
             }
             if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);
+            else if (left > 0 && SgOutAsked(SgOut())) left = SgLastTry(paged);   // sec. 233: this save is written with or without them
             if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - sSgT0));
             return Math.Max(0, n0 - left);
         }
