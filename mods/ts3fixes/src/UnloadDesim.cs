@@ -526,8 +526,11 @@ namespace Ts3Fixes
                 bool player = alive && UdPlayer(w.S);
                 if (w.Fade) { if (alive) continue; sUdWalks.RemoveAt(i); continue; }   // EA's fade alarm destroys it (one sim-minute)
                 if (alive && !player && UdTied(w.S)) player = true;   // clouddesimtied: tied on the way out (a call, an invitation): hands off
-                if (alive && !player && DhKeeps(w.S)) player = true;   // desimsitkeep (K2): a situation named it on the way out: hands off
-                int r = UnloadDesimCore.WalkStep((now - w.T0) / 1000.0, alive, player, alive && !player && TownieUnseen(w.S, null), w.Failed);
+                bool unseen = alive && !player && TownieUnseen(w.S, null);
+                // desimsitkeep (K2): a situation named it on the way out: hands off. Asked only on the frame the body would go
+                // (cand-review-1213 F-B: every frame for every walker was a field walk of up to 64 situations each)
+                if (alive && !player && UnloadDesimCore.WalkStep((now - w.T0) / 1000.0, true, false, unseen, w.Failed) != UnloadDesimCore.kWait && DhKeeps(w.S)) player = true;
+                int r = UnloadDesimCore.WalkStep((now - w.T0) / 1000.0, alive, player, unseen, w.Failed);
                 if (r == UnloadDesimCore.kWait) continue;
                 if (r == UnloadDesimCore.kDoneDestroy || r == UnloadDesimCore.kDoneFade) UdFade(w.S);
                 UdLog("clouded-desim: walkoff sim=" + (alive ? w.S.FullName : "?") + " lot=" + w.Area + " ms=" + (now - w.T0) / 1000 + " result=" + UnloadDesimCore.StepName(r));

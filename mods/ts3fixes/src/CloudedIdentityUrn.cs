@@ -72,8 +72,10 @@ namespace Ts3Fixes
             double waited = (CbNowUs() - w.T0) / 1000000.0;
             if (w.Faded) return !alive || waited > 2 * kCiGhostCeilingS;   // EA's fade alarm destroys it one sim-minute later
             bool player = alive && UdPlayer(w.G);
-            if (alive && !player && DhKeeps(w.G)) player = true;   // desimsitkeep (K2): a running situation names the ghost: refused like a household Sim, the lot stays
             bool onScreen = !alive || player || UcOnScreen(w.G);
+            // desimsitkeep (K2): a running situation names the ghost: refused like a household Sim, the lot stays. Asked only on
+            // the frame the ghost would go (cand-review-1213 F-B: every frame was a field walk of up to 64 situations)
+            if (alive && !player && CloudedIdentityCore.GhostStep(true, false, onScreen, waited, kCiGhostCeilingS) == CloudedIdentityCore.kGhostDesim && DhKeeps(w.G)) player = true;
             int r = CloudedIdentityCore.GhostStep(alive, player, onScreen, waited, kCiGhostCeilingS);
             string at = " urn=0x" + w.Urn.ToString("X16") + " sim=" + (alive ? w.G.FullName : "?") + " waited-ms=" + (long)(waited * 1000);
             if (r == CloudedIdentityCore.kGhostWait) return false;
