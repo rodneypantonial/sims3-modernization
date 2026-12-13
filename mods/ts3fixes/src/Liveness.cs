@@ -316,7 +316,7 @@ namespace Ts3Fixes
             // far-park-crowd-1213: the venue near the viewers is asked first. 8 live Sims within 250 m (hidden ones too) met the
             // target all day while the festival on screen had 2 of the 10 EA wanted, so the floor never looked at it.
             bool forVenue = sLg.Need(live, target) == 0;   // a wake from here on is for the venue, not for the radius count
-            if (forVenue && sFt4.Count == 0 && (!FrOn() || Fp.Count == 0)) return false;   // nobody is far: no lot scan
+            if (forVenue && sFt4.Count == 0 && (!FrOn() || Fp.Count == 0) && !LaOn()) return false;   // nobody is far: no lot scan (farsimaway: residents of a home that is out have no far record)
             float gap;
             Lot venue = LgVenue(rCm, hour, out gap);
             if (sLg.Short(live, target, venue != null ? (int)gap : 0) == 0) return false;
@@ -350,6 +350,7 @@ namespace Ts3Fixes
                     if (s == null) { noAway = true; continue; }   // no hidden spot near this venue or no budget: the parked Sims next
                     LaPush(s, venue, LivenessCore.FPush, LivenessCore.FPushNo);
                     sLg.Woke(x.Id, now);
+                    if (forVenue) sLgForVenue[x.Id] = venue;
                     return true;
                 }
                 if (x.Kind == LivenessCore.CT4)
