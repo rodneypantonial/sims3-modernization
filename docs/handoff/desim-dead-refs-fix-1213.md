@@ -31,7 +31,7 @@ carried `bugfix/far-household-1212`, this one does not (see "far-household"). Fi
 | Rules, the field walk, the detection line text (pure) | `mods/ts3fixes/src/DesimRefsCore.cs` |
 | Scrub at the fade, pass after EA's dispose, clean once per load, keep rule, detection, census op | `mods/ts3fixes/src/DesimRefs.cs` |
 | Call sites | `UnloadDesim.cs` (UdFade, UdOdd, UdTick, UdReset), `FarTake.cs`, `FarSimT4.cs`, `CloudedBorn.cs` (op `desimrefs`) |
-| Switches | `kDesimRefs` (`desimrefs`), `kDesimSitKeep` (`desimsitkeep`), both default off |
+| Switches | `kDesimRefs` (`desimrefs`), `kDesimSitKeep` (`desimsitkeep`), both on by default since 2026-12-13 |
 | Counters | 9345-9354 (registry `fixes-9345`, reserved): sims, fade, timer-ends, gone, load, household-left, kept-bodies, no-roster, errors, dead (gauge) |
 | Selftest | `tools/selftest/desimrefs/`: rule, walk and line cases, 24 source pins, 26 mutants (marker lines in the core file) |
 | Repros | `tools/harness/repros.json`, 4 entries `clouded-desim-refs-*` |

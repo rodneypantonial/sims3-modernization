@@ -334,7 +334,7 @@ namespace Ts3Fixes
                     if (CloudedRhCloudCore.StaysInside(RkHiddenOn(s, lot), RtOurs(lot.LotId) && RkOn(lot.LotId), RkStays(lot.LotId, s))) continue;
                     string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
                     if (r == null && RtRouteTo(s, lot)) r = "route";
-                    if (r == null && RtCrossOn() && RtCrosses(s, lot)) return "a planned route crosses the lot: " + RcSimName(s) + " (retry)";   // docs/416 sec. 8
+                    if (r == null && RtCrossOn() && RtCrosses(s, lot)) return "a planned route crosses the lot: " + RcSimName(s) + " held=" + sRtHeld + " (retry)";   // docs/416 sec. 8
                     if (r != null) return "a Sim is on the lot or heads there: " + RcSimName(s) + " " + r + " (retry)";
                 }
                 return null;
@@ -367,35 +367,39 @@ namespace Ts3Fixes
         }
 
         // the planned route (the Sim's own, or its vehicle's) touches the lot's box; anything unreadable or carried otherwise = yes
+        static string sRtHeld = "";   // the branch behind the last yes; it goes out with the refusal line, so it adds no line
+        static bool RtHeld(string why) { sRtHeld = why; return true; }
         static bool RtCrosses(Sim s, Lot lot)
         {
             SimRoutingComponent rc = s.SimRoutingComponent;
-            if (rc == null) return true;
+            if (rc == null) return RtHeld("no-routing-component");
             Vehicle v = s.Parent as Vehicle;
             if (!rc.IsRouting && v == null) return false;
-            if (s.Parent != null && v == null) return true;   // carried or riding: its carrier's route is not read here
+            if (s.Parent != null && v == null) return RtHeld("carried");   // carried or riding: its carrier's route is not read here
             float[] box = new float[4];
-            if (!HpBox(lot, out box[0], out box[1], out box[2], out box[3])) return true;
+            if (!HpBox(lot, out box[0], out box[1], out box[2], out box[3])) return RtHeld("no-lot-box");
             Route sr = rc.IsRouting ? rc.GetCurrentRoute() : null, vr = null;
             bool vehRouting = v != null && v.RoutingComponent != null && v.RoutingComponent.IsRouting;
             if (vehRouting) vr = v.RoutingComponent.GetCurrentRoute();
             int plan = CloudedHouseholdCore.RoutePlan(rc.IsRouting, HpSegCount(sr), v != null, vehRouting, HpSegCount(vr));
-            if ((plan & CloudedHouseholdCore.kBlind) != 0) return true;
-            return (plan & CloudedHouseholdCore.kReadSim) != 0 && RtPathHolds(sr, s.Position, box)
-                || (plan & CloudedHouseholdCore.kReadVehicle) != 0 && RtPathHolds(vr, v.Position, box);
+            if ((plan & CloudedHouseholdCore.kBlind) != 0) return RtHeld(v != null ? "blind-vehicle" : "blind");
+            return (plan & CloudedHouseholdCore.kReadSim) != 0 && RtPathHolds(sr, s.Position, box, UdPlayer(s))
+                || (plan & CloudedHouseholdCore.kReadVehicle) != 0 && RtPathHolds(vr, v.Position, box, UdPlayer(s));
         }
 
-        static bool RtPathHolds(Route r, Vector3 at, float[] box)
+        static bool RtPathHolds(Route r, Vector3 at, float[] box, bool household)
         {
             uint n = r.GetNumSegments();
             float[] seg = new float[n * 4];
             for (uint i = 0; i < n; i++)
             {
                 Vector3 a, b;
-                if (!r.GetSegmentStartPoint(i, out a) || !r.GetSegmentEndPoint(i, out b)) return true;
+                if (!r.GetSegmentStartPoint(i, out a) || !r.GetSegmentEndPoint(i, out b)) return RtHeld("segment-unreadable");
                 seg[i * 4] = a.x; seg[i * 4 + 1] = a.z; seg[i * 4 + 2] = b.x; seg[i * 4 + 3] = b.z;
             }
-            return RecloudTriggerCore.PathHolds(seg, at.x, at.z, r.GetRouteLength(), box);
+            float len = Math.Max(r.GetRouteLength(), r.GetDistanceRemaining());
+            string why = RecloudTriggerCore.PathHolds(seg, at.x, at.z, len, box, household);
+            return why != null && RtHeld(why + " segs=" + n + " len=" + (int)len);
         }
 
         // the planned route ends on the lot (5 m: mailbox, front path); no readable end = the page-out's own route walk, past its cap = yes
