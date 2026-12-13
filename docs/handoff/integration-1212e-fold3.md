@@ -173,3 +173,31 @@ Left:
    match. Either the EA set gets its own version line or the copies pinned to the set ask `^ts3native 0\.36\.364-int1212e `. Not changed here:
    the queues are repinned with the set.
 5. Waiting for the coordinator's word: gate-check, push to `merge/integration-1212e`, EA set `int1212e-ea169` (after the double mailbox fix).
+
+## Third agent (2026-12-13, about 23:55 PHT): replaces the second agent's "Left" list
+
+Done, pushed on `merge/fold-int1212e-1213`:
+- `selftest-all --defer-timing`, capped, at a144f0816: 570 PASS, 2 FAIL, 0 TIMEOUT, 5 SKIP. Both FAILs were shape pins that had not followed
+  the merged code (cloudedsliced: the guarded fail-memo call before `SpiCancel`; recloudtrigger: the new `W.HouseVia` argument). The rules
+  hold [code]; both pass alone at the tip. Its ts3fixes compile gate was skipped: this worktree has no `game-copy/assemblies`.
+- Before that run: buffstate had no class (PURE now), the cloudedalarmcarry pin follows `AcWorldReset`. After it: cloudedlotjournal has
+  120 s and is SLOW.
+- Mutant lines for the eight core files without any, at the end of each file. 16 of 21 records were clean on the first run;
+  the other five and the ad-hoc mutants: see the result line below. `unloaddesim/run.ts --mutate` exit 0.
+- The ad-hoc DesimSave.cs mutant (`if (!active) continue;` in the save step) survived at first: `UD.HouseholdClaim` answers nothing for a
+  Sim that is not active, so it changed no result. The line is pinned in both places now.
+- **Result at 5e4cab9fd: 21 of 21 records clean, written by a run, 0 survivors; ad-hoc mutants 4/4 killed; worktree clean after each run.**
+
+Records lie in `probe-out/mutation` of the main checkout, one per blob: a change to a core file, also by the two branches still to come
+(bugfix/born-double-mailbox-1213, bugfix/named-warp-hold-1213), needs a new one.
+
+Left, in this order (capped, one at a time, `TS3_LAUNCH` unset):
+1. On the coordinator's word: merge the two branches, then for each changed `*Core.cs` or core `.ts`:
+   `node tools/harness/gate-check.ts --run-mutants <file> --check "<the check named above its mutant lines>"`, then `git status --short` must be empty.
+   queue.ts needs `--check "node tools/harness/queue.ts --self-check && node tools/harness/queue-wiring-selftest.ts --self-check"`.
+2. Compile ts3fixes and ts3agent for both editions: `TS3_REF_DIR=<main>/game-copy/assemblies-ea169 node tools/setup/build-fixes.ts --tag fold-ea169`,
+   the same with `<main>/game-copy/incoming-steam167/x/assemblies-steam167`; `node tools/harness/build-agent.ts` with each. Last done at 89f2055f3;
+   the C# changes since then are comment lines only.
+3. Full `node tools/selftest-all.ts --timing` on the final tip, only with no game chain running: no full run was made after a144f0816.
+4. On the coordinator's word: `node tools/harness/gate-check.ts --branch merge/fold-int1212e-1213 --base dev/merge/integration-1212e --full-timing`,
+   the push to `merge/integration-1212e`, the EA set and its queues (steps 3 to 5 of the first list, version read-back note 4 of the second).
