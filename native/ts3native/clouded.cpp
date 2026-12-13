@@ -40,7 +40,8 @@
 #ifndef TS3A_RETAIL
 typedef unsigned __int64 ClU64;
 static const DWORD CL_SLOT = TS3A(0x0106528C), CL_EA_LOAD = TS3A(0x00C70320), CL_FIXUP = TS3A(0x00AB5130);
-static const DWORD CL_WM_PP = TS3A(0x011ECBC4), CL_LOT_VT = TS3A(0x01065268), CL_LAYER_VT = TS3A(0x010641B0), CL_CTX_VT = TS3A(0x01043F8C), CL_PKG_VT = TS3A(0x00FB2600);
+static DWORD CL_WM_PP = TS3A(0x011ECBC4);  // not const: the selftest points it at a fake world
+static const DWORD CL_LOT_VT = TS3A(0x01065268), CL_LAYER_VT = TS3A(0x010641B0), CL_CTX_VT = TS3A(0x01043F8C), CL_PKG_VT = TS3A(0x00FB2600);
 // the world database classes 0xC63500 opens (docs/51 V-660-4): DBPF subclass (World/userKey) and PackedStream; slot +0x0C kind id,
 // slot +0x28 returns the path pointer (DBPF +0x24, PackedStream +0x1C) [verified, capstone 1.67]
 static const DWORD CL_PKG_VT2 = TS3A(0x01048DA0), CL_PSTREAM_VT = TS3A(0x00FFD790);  // kind ids 0x2A43BD44 (both DBPF), 0x03C4B9A4

@@ -713,9 +713,17 @@ static void TestClouded() {
             big[sizeof big - 1] = 0, assert(ClWriteAll(cp, big, sizeof big));  // a zero byte more: only the size tells
             const ClU64 bz = ClFileMark(cp);
             assert(ClWriteAll(cp, big, sizeof big - 1) && ClFileMark(cp) != bz);
-            // load-now refuses a lot (here: no world): its row stays, so it still counts as out and the save is refused
+            // load-now refuses a lot that is in the world (here: a save is being written): its row stays, so it still counts as out and the save is refused
+            static DWORD wpp, wl[1];
+            const DWORD pp0 = CL_WM_PP, v0 = CL_RD(W + 0x9C), v1 = CL_RD(W + 0xA0);
+            const u8 sv0 = wm[0x45];
+            wpp = W, CL_WM_PP = (DWORD)(uintptr_t)&wpp, wl[0] = L, CL_RD(W + 0x9C) = (DWORD)(uintptr_t)wl, CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1), wm[0x45] = 1;
             g_clSet[0] = g_clSet[1] = row, g_clSet[0].defer = CL_SLDEF, g_clSet[1].id = lotId + 1, g_clSet[1].defer = 0, g_clSetN = 2, g_clDefN = 1, g_clLive = true;
-            assert(ClLoadNowImpl() == 1 && !g_clInLoad && g_clSetN == 2 && g_clDefN == 1 && g_clSet[0].id == lotId), g_clSetN = g_clDefN = 0;
+            assert(ClLoadNowImpl() == 1 && !g_clInLoad && g_clSetN == 2 && g_clDefN == 1 && g_clSet[0].id == lotId);
+            // a lot that is not in the world (ClRowEnds): nothing of it can be written, its row ends, the other lot's row stays
+            CL_RD(W + 0xA0) = CL_RD(W + 0x9C);
+            assert(ClLoadNowImpl() == 1 && !g_clInLoad && g_clSetN == 1 && g_clDefN == 0 && g_clSet[0].id == lotId + 1), g_clSetN = g_clDefN = 0;
+            CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1);
             // load-now: a lot is in only when every script row of it was bound
             assert(ClLoadNowRc(0, 40, 5, 5) == 0 && ClLoadNowRc(-21, 40, 5, 5) == -21 && ClLoadNowRc(0, 0, 0, 0) == 0);
             assert(ClLoadNowRc(0, 40, 0, 0) == -24 && ClLoadNowRc(-21, 40, 4, 5) == -24 && ClLoadNowRc(0, 40, 0, 5) == -24 && ClLoadNowRc(-4, 40, 0, 0) == -4);
@@ -727,6 +735,7 @@ static void TestClouded() {
                 assert(ClLoadNowImpl() == 1 && g_clSetN == 1 && g_clDefN == 1);
             }
             g_clLoadNowOne = one0, g_clSetN = g_clDefN = 0, g_clBoundB = g_clBoundN = 0;
+            ClLmDrop(), CL_WM_PP = pp0, CL_RD(W + 0x9C) = v0, CL_RD(W + 0xA0) = v1, wm[0x45] = sv0;
             // the list's own count of a lot's objects
             assert(ClWriteAll(nsrc, body, sizeof body)), list(mark);
             assert(load() == 0 && ClIcDeferRow((DWORD)lotId, 0, 5) == 2 && ClIcDeferRow((DWORD)lotId + 1, 0, 5) == ~0u);
