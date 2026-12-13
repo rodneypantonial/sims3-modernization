@@ -1,11 +1,12 @@
 {
-  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Atlas docs, queues and results are public since 2026-12-03 (Rodney); Atlas binaries and kits stay off (publish-public.ts refuses .asi/.zip/... tree files). banned also stops OpenBarrio name rows copied from the local game-copy/names list (provenance tags), since OpenBarrio names stay local.",
+  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Rules with \"match\" cover every queue, so a new queue with a recordGif key or note needs no rule of its own. Atlas docs, queues and results are public since 2026-12-03 (Rodney); Atlas binaries and kits stay off (publish-public.ts refuses .asi/.zip/... tree files). banned also stops OpenBarrio name rows copied from the local game-copy/names list (provenance tags), since OpenBarrio names stay local. The anim_* rules: the same, names that reached two docs by hand.",
   "remove": [
     "tools/harness/repro-gif.ts",
     ".claude/skills/ts3-repro-gif",
-    "tools/public-strip.json"
+    "tools/public-strip.json",
+    "tools/public-strip-preview.json"
   ],
-  "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list",
+  "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|\\banim_[bm][0-9]{2}_",
   "edits": [
     {
       "file": "tools/harness/queues/modtime-master-smoke-1120.json",
@@ -160,42 +161,6 @@
       ]
     },
     {
-      "file": "tools/harness/queues/archive/clouded-integ-1205d2.json",
-      "replace": [
-        [
-          ",\r?\n *\"recordGif\": {[^}]*}",
-          ""
-        ]
-      ]
-    },
-    {
-      "file": "tools/harness/queues/clouded-gif-bp-rerun1-1206.json",
-      "replace": [
-        [
-          ",\r?\n *\"recordGif\": {[^}]*}",
-          ""
-        ]
-      ]
-    },
-    {
-      "file": "tools/harness/queues/archive/clouded-integ-1205d3.json",
-      "replace": [
-        [
-          ",\r?\n *\"recordGif\": {[^}]*}",
-          ""
-        ]
-      ]
-    },
-    {
-      "file": "tools/harness/queues/archive/pagein-extra-fx-rerun1-1206.json",
-      "replace": [
-        [
-          ",\r?\n *\"recordGif\": {[^}]*}",
-          ""
-        ]
-      ]
-    },
-    {
       "file": "tools/selftest-all.ts",
       "replace": [
         [
@@ -227,6 +192,58 @@
         [
           "^tools/mts-helper/.*\\r?\\n",
           ""
+        ]
+      ]
+    },
+    {
+      "match": "^tools/harness/queues/.*[.]json$",
+      "replace": [
+        [
+          ",\\r?\\n *\"recordGif\": \\{[^}]*\\}",
+          ""
+        ],
+        [
+          "Apex baseline, no recordGif[.]",
+          "Apex baseline."
+        ]
+      ]
+    },
+    {
+      "match": "^(PLAN[.]md|docs/data/fix-ledger[.]jsonl)$",
+      "replace": [
+        [
+          "public-strip-repro-gif-1212",
+          "public-strip-1212"
+        ]
+      ]
+    },
+    {
+      "match": "^docs/handoff/.*[.]md$",
+      "replace": [
+        [
+          "repro-gif|recordGif",
+          "(held-back tool)"
+        ]
+      ]
+    },
+    {
+      "match": "^docs/(370|51)-.*[.]md$",
+      "replace": [
+        [
+          "anim_b29_ForwardEnabled",
+          "0x582610"
+        ],
+        [
+          "anim_b29_Forward",
+          "0x5825E0"
+        ],
+        [
+          "anim_m97_ParentEvent",
+          "0x582930"
+        ],
+        [
+          "anim_m98_impl_HandleEffect",
+          "0x5835C0"
         ]
       ]
     }
