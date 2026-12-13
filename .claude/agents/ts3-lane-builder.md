@@ -54,7 +54,7 @@ Never start background `sleep N` / poll / `tail -f | grep` shells to wait (24 le
 6. Build registered in `docs/data/builds.json` as `<kind>.<lane>-<mmdd>`.
 7. Queue dry-run green, `regexCases` for every regex; a queue for your build sets `"gateBranch": "<your branch>"`.
 8. PLAN.md, fix ledger and doc status updated in the same commit.
-9. Hard 200k context cap: past it, commit WIP plus a handoff and stop; a fresh agent finishes the gate.
+9. Hard 200k context cap (Fable 400k): past it, commit WIP plus a handoff and stop; a fresh agent finishes the gate.
 Run gate-check before your report; the report says PASS or the failing rows.
 
 ## Test tooling autonomy (AGENTS.md; Rodney 2026-12-10)
