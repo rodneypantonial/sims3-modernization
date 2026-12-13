@@ -944,3 +944,5 @@ namespace Ts3Fixes
 // mutant: ["drop-stuck told at once","return !told && sinceUs >= kDropStuckUs;","return !told;"]
 // mutant: ["page-in in the flush call","return !flushedNow && sinceFlushUs >= kFlushSettleUs;","return sinceFlushUs >= kFlushSettleUs;"]
 // mutant: ["page-in without the settle wait","return !flushedNow && sinceFlushUs >= kFlushSettleUs;","return !flushedNow;"]
+// mutant: ["a lost dead Sim is not reported","return isNull && !repaired && ident != \"VisualEffect\"","return false && ident != \"VisualEffect\""]
+// mutant: ["a repaired field is lost","return isNull && !repaired && ident","return isNull && ident"]

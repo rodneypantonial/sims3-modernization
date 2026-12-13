@@ -362,6 +362,7 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["no collision is forbidden too", "'clouded: identity collisions=[1-9]': 0", "'clouded: identity collisions=': 0"]
 // mutant: ["doubled objects not forbidden", "  'save-guard: lot=0x\\\\w+ doubled=[1-9]': 0,", ""]
 // mutant: ["lost beside objects not forbidden", "  'save-guard: lot=0x\\\\w+ .*beside-lost=[1-9]': 0,", ""]
+// mutant: ["a grave without its dead Sim is allowed","'recloud: FAIL refs-lost lot=0x\\\\w+ lost=[1-9]': 0,",""]
 // mutant: ["a control exempts every never-allowed line", "filter(([k]) => !Object.hasOwn(control, k))", "filter(() => !Object.keys(control).length)"]
 // mutant: ["neverLogControl without the required line", "if (!((logRequire ?? {})[k] >= 1))", "if (false)"]
 // mutant: ["neverLogControl without a reason", "if (typeof why !== 'string' || why.trim().length < 10)", "if (false)"]

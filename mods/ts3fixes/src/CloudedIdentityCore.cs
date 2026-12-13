@@ -485,3 +485,5 @@ namespace Ts3Fixes
         public static int Step(bool on, bool player) { return !on ? kStepWalk : player ? kStepRefuse : kStepHit; }
     }
 }
+// mutant: ["a lot in with another count is out","return rc == 0 || rc == -21;","return rc == 0;"]
+// mutant: ["a failed page-in is in","return rc == 0 || rc == -21;","return true;"]
