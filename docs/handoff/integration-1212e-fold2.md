@@ -65,3 +65,20 @@ State: dev `merge/integration-1212e` is still 401ae1a9d, the Lenovo has not push
 - Queues: `node probe-out/i1212e/gen-1212e.mjs <worktree> tools/harness/queues` writes, from the 1212d queues, `integration-1212e-smoke` (sv-core-saveload, limit 75 min), `-sweep` (Sunset Valley, limit 90 min) and `-recloud-auto` (sv-rcauto-visits, limit 75 min). Not dry-run, because the set does not exist. `recloud-auto-visits-sv` has the steps save_game and load_save. The generator tools/harness/gen/recloud-auto-visits-1212.mjs also writes the 1212d queue, so its self-check must still pass.
 - Missing: the job for a normal day with school and work. `clouded-rhskip-sv` sends a household Sim to work or school while the lot is out and is the nearest repro. `household-miss` is in NEVER_LOG, so every job checks it. The ErrorTrap lines (`kCloudedErrorTrap`) need NRaas ErrorTrap in the job; no 1212e queue asks for them yet.
 - Order: version line, builds, builds.json, queues and dry-runs, one commit and push, then `selftest-all.ts --timing` (wait for the lock with `waitfor.ts`), gate, fast-forward, notes, comment on PR #3.
+
+## Fifth agent (2026-12-13, stopped at the context limit): not landed
+Newest section: read only this one. Done, pushed as `merge/integration-1212e-fold2` (ce6be834d plus this file); dev `merge/integration-1212e` is still 401ae1a9d.
+- The four red checks pass alone: fix-repro-check, proven-fixes, swap-stack-audit, householdexempt. The four GraveLookup swaps were compared with the game's and NRaas' code and are right (docs/data/swap-stack-audit.csv).
+- `swap-stack-audit.ts --recompute` also turns the row `EtcDeleteHook.ProcessHook` (ErrorTrapCloud.cs) from `mod` to `?`; that change was put back by hand. After another recompute put it back again.
+- Agent package built at 98e6cf75d, sha256 0bd3cf25af88, row in builds.json changed; nine `builds.ts check` OK.
+- Repro `clouded-workday-sv` and queue `integration-1212e-workday` are in. All five 1212e queues dry-run with 0 errors and the new agent hash. Not run in the game.
+
+Left, in this order:
+1. The 60 checks the aborted selftest had not reached: `probe-out/i1212e/st-left.log` (started 17:00 PHT, ends with its `self-checks:` line), then `probe-out/i1212e/st-queue.log` (`queue.ts --self-check`). 42 PASS, 0 FAIL when this was written. Wait for both to end, repair what is red.
+2. Only after that, because it changes the file while it runs: `node tools/harness/run-mutants.ts tools/harness/fix-repro-check.ts`. The gate asks for this record. `git status` must be clean after it.
+3. In this worktree `git switch merge/integration-1212e-fold2` (first `git branch -f merge/integration-1212e-fold2 merge/integration-1212e`). Gate that name: the row `pushed` compares with the dev branch of the same name, and `merge/integration-1212e` moves only after the gate. With the name not checked out, the rows build+queues and test-audit fail ("no worktree has ... checked out"); that was their only reason on ce6be834d.
+4. Fetch dev, then the full `node tools/selftest-all.ts --timing` at BelowNormal (`nice -n 10`), no `timeout` around it, no commits. The lock file still named the dead pid 31764 at 17:00; the tool must take it over itself, which was not seen yet.
+5. `gate-check.ts --branch merge/integration-1212e-fold2 --base 401ae1a9d --full-timing` in the background (over 2 minutes). On ce6be834d red: selftest (no stamp), mutation (step 2), the two rows of step 3.
+6. Push `refs/notes/gates`, fast-forward dev `merge/integration-1212e`, comment on PR #3 (probe-out/i1212e/pr3-comment.md: fill SHA_FULL and SELFTEST; its last paragraph must say that the workday queue is in the branch; add that `merge/cand-1212e-ea-1213` can fold now, that our next fold is `bugfix/no-active-household-pagein-1213`, and ask the Lenovo to say when it starts).
+
+First 1212e run, proposed order (lengths are the jobs' own estimates, not measured): smoke 20 min, save matrix 40, workday 40, recloud-auto 45, sweep (no estimate, limit 90). About 2 h 25 min plus the sweep, at most 6 h 20 min by the time limits.
