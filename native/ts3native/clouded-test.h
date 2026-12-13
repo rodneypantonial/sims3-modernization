@@ -867,6 +867,17 @@ static void TestClouded() {
             assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && rows[3] == sid && rows[4] == 0x777 && rows[0] == 7);  // loaded without its parent: linked now
             rows[3] = nu, rows[4] = 0, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == nu);  // no parent in the record
             rows[3] = 5, rows[4] = 6, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == 5);    // another object's row
+            // I-1213-bs5: the script context's row (id, class name) has the same shape and stays, also under the private vtable of a sliced or timed load
+            ClU64 srow[3] = {nu, 0x888, 0};
+            DWORD sctx[17] = {}, two[2] = {(DWORD)(uintptr_t)sctx, (DWORD)(uintptr_t)xctx};
+            const DWORD svt[2] = {CL_CTX_VT, (DWORD)(uintptr_t)g_clCtxVt};
+            sctx[10] = (DWORD)(uintptr_t)srow, sctx[11] = (DWORD)(uintptr_t)(srow + 3);
+            ((DWORD*)g_clIo.set)[1] = 2, ((DWORD*)g_clIo.set)[2] = (DWORD)(uintptr_t)two;
+            for (int i = 0; i < 2; i++) {
+                sctx[0] = svt[i], rows[3] = nu, rows[4] = 0x777;
+                assert(ClScriptCtx(g_clIo.set) == two[0] && ClBesideLink(g_clIo.set, nu, sid) == 1 && rows[3] == sid && srow[0] == nu);
+            }
+            ((DWORD*)g_clIo.set)[1] = 1, ((DWORD*)g_clIo.set)[2] = (DWORD)(uintptr_t)ctxs;
             B::Dead() = 0;
             auto kept = [&] {  // remapped as before: the pair stays, the object stays, the collision counts
                 const LONG c = g_clCollisions;

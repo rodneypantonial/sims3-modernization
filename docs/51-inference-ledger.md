@@ -10240,3 +10240,12 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 | I-1213-8 | Script ticks run while the game is paused and during a save (`0xD81840` calls `0xD80BC0` in every loop; `SaveGameSynchronous` itself sleeps), so the gate always opens | decompile | counter 9339 and the line `is not loaded: the game still holds the script` | 9339 > 0 in a normal run | verified static, effect not proven in the game |
 | I-1213-9 | A healthy re-cloud page-in is never called short | 92 page-ins in 40 older logs, 54 of them with a lower native count and an equal census | 9336 stays 0 in healthy jobs | a short line on a lot whose census is equal | inferred |
 | I-1213-10 | Born and save-load deferred lots can still load short; the loss is logged, not repaired, and a later save writes it | read in code (`CbFinish`, `SgJudge`) | `save-guard: lot=... lost=` lines in the normal queues | - | verified in code, how often is not known |
+
+## Script context in `ClBesideLink` (docs/handoff/beside-link-script-ctx-1213.md; 2026-12-13, fix written, not compiled)
+
+Answers I-1213-bs5 (row on `bugfix/beside-skip-ea-1213`).
+
+| ID | Claim | Evidence | Check | Refuted by | Verdict |
+|---|---|---|---|---|---|
+| V-1213-bsl1 | On a sliced or timed load `ClBesideLink` took the script context for a transform context; its class-name rows (+0x28 / +0x2C, 0x18 bytes, id first) pass the other tests, and the drain makes a new script for the object on the lot when it has no bound script | source `ClLayerPre`; EA 1.69 append `0x950890` and drain `0x950240` read with capstone, the drain equal to Steam `0x94FB60` (address map 1208) | static only | - | verified in code, not seen in a game run |
+| V-1213-bsl2 | With `ClIsScriptCtx` the row stays under both vtables | selftest case and 3 mutants in `native-mutate.ts` | `build.cmd`, `native-mutate.ts --grep "beside link"` | the case fails or a mutant survives | open: not run yet |

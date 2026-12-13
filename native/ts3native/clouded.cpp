@@ -843,12 +843,14 @@ static void ClCostLog(bool final) {
                            ClUs(g_clCxTicks), g_clCxLoCalls, g_clCxLoObjs, g_clLmHits, g_clLmWalks, final ? " (quit)" : "");
     g_clCxCalls = g_clCxCmp = g_clCxLoCalls = g_clCxLoObjs = g_clLmHits = g_clLmWalks = 0, g_clCxTicks = 0;
 }
+// EA's vtable, or the private copy of it that ClLayerPre puts there for a sliced or timed load
+static bool ClIsScriptCtx(DWORD c) { return CL_RD(c) == CL_CTX_VT || CL_RD(c) == (DWORD)(uintptr_t)g_clCtxVt; }
 static DWORD ClScriptCtx(const u8* set) {
     const DWORD n = *(const DWORD*)(set + 4), arr = *(const DWORD*)(set + 8);
     if (!arr || n > 64 || !Readable((const void*)(uintptr_t)arr, n * 4)) return 0;
     for (DWORD i = 0; i < n; i++) {
         const DWORD c = CL_RD(arr + i * 4);
-        if (c && Readable((const void*)(uintptr_t)c, 0x44) && CL_RD(c) == CL_CTX_VT) return c;
+        if (c && Readable((const void*)(uintptr_t)c, 0x44) && ClIsScriptCtx(c)) return c;
     }
     return 0;
 }
@@ -3076,13 +3078,15 @@ static bool ClBesideSame(DWORD live, DWORD obj, const DWORD* onLot, int n) {  //
 // The first try can have loaded a child and not its parent: the child stands unlinked. The parent row the skipped record just queued
 // (transform context +0x28 / +0x2C, 0x18 bytes: u64 child, u64 parent, slot, 2 flags; 0x95ADB0 adds, 0x95ABA0 resolves both by id)
 // is then handed to the object on the lot. Found by its child id, the last row of a context. Returns rows handed over.
+// The script context is left out: its rows at the same place have the same size (u64 id, class name begin / end; 0x9501B0 adds), and
+// its drain 0x94FB60 would make a new script for an object on the lot that has none.
 static int ClBesideLink(const u8* set, ClU64 fresh, ClU64 live) {
     const DWORD n = *(const DWORD*)(set + 4), arr = *(const DWORD*)(set + 8);
     if (!arr || n > 64 || !Readable((const void*)(uintptr_t)arr, n * 4)) return 0;
     int k = 0;
     for (DWORD i = 0; i < n; i++) {
         const DWORD c = CL_RD(arr + i * 4);
-        if (!c || !Readable((const void*)(uintptr_t)c, 0x30) || CL_RD(c) == CL_CTX_VT) continue;
+        if (!c || !Readable((const void*)(uintptr_t)c, 0x30) || ClIsScriptCtx(c)) continue;
         const DWORD b = CL_RD(c + 0x28), e = CL_RD(c + 0x2C);
         if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) continue;
         ClU64* row = (ClU64*)(uintptr_t)(e - 0x18);
