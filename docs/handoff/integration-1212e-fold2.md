@@ -82,3 +82,8 @@ Left, in this order:
 6. Push `refs/notes/gates`, fast-forward dev `merge/integration-1212e`, comment on PR #3 (probe-out/i1212e/pr3-comment.md: fill SHA_FULL and SELFTEST; its last paragraph must say that the workday queue is in the branch; add that `merge/cand-1212e-ea-1213` can fold now, that our next fold is `bugfix/no-active-household-pagein-1213`, and ask the Lenovo to say when it starts).
 
 First 1212e run, proposed order (lengths are the jobs' own estimates, not measured): smoke 20 min, save matrix 40, workday 40, recloud-auto 45, sweep (no estimate, limit 90). About 2 h 25 min plus the sweep, at most 6 h 20 min by the time limits.
+
+## Sixth agent (2026-12-13): last steps
+- Step 1 done: `st-left.log` 58 PASS, 0 FAIL; `queue.ts --self-check` ok.
+- Step 2 done: mutants of `fix-repro-check.ts` 6 killed, 0 survived; record written.
+- Left: full `selftest-all.ts --timing`, gate on `merge/integration-1212e-fold2`, fast-forward dev `merge/integration-1212e`, PR #3 comment. Nothing else goes in.
