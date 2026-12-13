@@ -207,14 +207,24 @@ namespace Ts3Fixes
             AlarmManager.Timer b = Of(AlarmManager.Global, "Grow");
             Ok(Live(AlarmManager.Global).Count == 3 && b.Handle.Id == h.Id && b.ObjectRef == (object)W[5] && b.CallBack.Target == (object)W[5], "back in Global, same handle, new object");
             Ok(Only(L.AlarmManager).CallBack.Method.Name == "Idle", "the lot one is back in the lot's manager");
-            Ok(Log[1] == kInLine + "captured=2 restored=2 startup=0 owner-gone=0 target-skip=0 replayed=0 global=1 wide=0 mechanisms=Plant.Grow:1,Plant.Idle:1", "line: " + Log[1]);
+            Ok(Log[1] == kInLine + "left-reowned=1" && Of(AlarmManager.Global, "Wave").ObjectRef == (object)W[5], "the timer left on a Sim is handed to the new object: " + Log[1]);
+            Ok(Log[2] == kInLine + "captured=2 restored=2 startup=0 owner-gone=0 target-skip=0 replayed=0 global=1 wide=0 mechanisms=Plant.Grow:1,Plant.Idle:1", "line: " + Log[2]);
 
             // a Global timer of a paged object whose callback is on a live object outside the page set (no Sim): EA fires by the target, so it
             // stays in Global and fires on time; a lot manager's one goes with its owner at the drop and is carried
             Reset(true); p = Put<Plant>(5); far = Put<Plant>(8); Add(AlarmManager.Global, p, far.Grow, kOut + 1); Capture(5);
             Ok(Live(AlarmManager.Global).Count == 1 && Logged(" captured=0 global=0 stale-removed=0 left=1"), "a Global timer on a live object is left to EA: " + Log[0]);
             Drop(5); Back(5); Apply();
-            Ok(Live(AlarmManager.Global).Count == 1 && Only(AlarmManager.Global).CallBack.Target == (object)far, "it is in Global once, never doubled");
+            AlarmManager.Timer kept = Only(AlarmManager.Global);
+            Ok(Live(AlarmManager.Global).Count == 1 && kept.CallBack.Target == (object)far && kept.AlarmDateAndTime.Ticks == kOut + 1, "it is in Global once, never doubled, at its own time");
+            Ok(kept.ObjectRef == (object)W[5] && W[5] != p && Logged(" left-reowned=1") && !AlarmManager.Global.mGameObjectIndex.ContainsKey(p) && AlarmManager.Global.mGameObjectIndex[W[5]].Count == 1 && AlarmManager.Global.mGameObjectIndex[W[5]][0].Id == kept.Handle.Id, "the new object owns it, in the index too");
+            // its owner did not come back, it fired meanwhile, the world changed: nothing is touched
+            Reset(true); p = Put<Plant>(5); far = Put<Plant>(8); kept = Add(AlarmManager.Global, p, far.Grow, kOut + 1); Capture(5); Drop(5); Apply();
+            Ok(kept.ObjectRef == (object)p && Live(AlarmManager.Global).Count == 1 && !Logged("left-reowned"), "owner gone: the timer stays as it is");
+            Reset(true); p = Put<Plant>(5); far = Put<Plant>(8); kept = Add(AlarmManager.Global, p, far.Grow, kOut + 1); Capture(5); Drop(5); Back(5); AlarmManager.Global.RemoveAlarm(kept.Handle); Apply();
+            Ok(kept.ObjectRef == (object)p && !AlarmManager.Global.mGameObjectIndex.ContainsKey(W[5]) && !Logged("left-reowned"), "a removed timer is not brought back into the index");
+            Reset(true); p = Put<Plant>(5); far = Put<Plant>(8); kept = Add(AlarmManager.Global, p, far.Grow, kOut + 1); Capture(5); Drop(5); Back(5); AcWorldReset(); Apply();
+            Ok(kept.ObjectRef == (object)p && !Logged("left-reowned"), "nothing is handed over after a world change");
             Reset(true); p = Put<Plant>(5); Coop live = Put<Coop>(8); Add(AlarmManager.Global, p, live.Egg.Hatch, kOut + 1); Capture(5);
             Ok(Live(AlarmManager.Global).Count == 1 && Logged(" left=1"), "the same for a component of a live object");
             Reset(true); p = Put<Plant>(5); Plant pq = Put<Plant>(6); Add(AlarmManager.Global, p, pq.Grow, kOut + 1); Capture(5, 6);
