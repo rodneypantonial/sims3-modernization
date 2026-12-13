@@ -39,7 +39,7 @@ Done: merges, `deadrefs` selftest (PASS, 9 of 9 mutants), Steam compile without 
 - Native 0.36.355-int1212e, selftest ok (commit 64b8fb854). Standard package, five variants and the agent built at 64b8fb854; `kCloudedDesimTied` and
   `kCloudedRecloudRouteCross` are True in all five variants and False in the standard package (tuning read back from builds.json).
 - Registered as `integration-1212e` with --no-repin, nine rows, `builds.ts check` OK each. The queues of 1212d were not changed.
-- Queues `integration-1212e-smoke`, `-sweep` (both standard package) and `-recloud-auto` (-on) dry-run with 0 errors. Not started.
+- Queues `integration-1212e-smoke`, `-sweep` (both standard package), `-recloud-auto` (-on) and `save-matrix-integration-1212e` dry-run with 0 errors. Not started.
 - Still missing: the job for a day with school and work, and the ErrorTrap lines.
 
 ## Third agent (2026-12-13, stopped at the context limit): not landed
