@@ -8,6 +8,7 @@
 //   context = last assistant usage (input + cache_read + cache_creation + output), read from the file tail only.
 //   Cap 200k, warning at 180k; model claude-fable* (message.model of the same entry) 400k / 360k (Rodney 2026-12-13); unknown model = 200k.
 //   >= warn: allow + warning; >= cap: deny all but git add/commit/push/status/diff/log, docs/handoff + scratchpad writes, handoff reads, TaskStop/SendMessage.
+// Delete guard (refuses unresolvable or night deletes, see DELETE_REASON below) runs first for main session and sub-agents.
 // Fail open: any hook error or unknown input allows, with a stderr note.
 // Turn budget: main's Bash/PowerShell/Read calls per turn (input `prompt_id`), above BUDGET those three tools deny. A background-task or agent
 //   notification and a scheduled wake-up start a new turn with a new prompt_id [verified by capture 2026-12-13, Claude Code 2.1.346].
@@ -27,7 +28,7 @@ const CAP_REASON = 'context cap reached (200k, Fable 400k): commit WIP + write d
 
 type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; tool_input?: Record<string, any> };
 export type Sub = { n: number; model: string };
-type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void };
+type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date };
 type Verdict = { allow: true; note?: string } | { allow: false; reason: string };
 const ALLOW: Verdict = { allow: true };
 const deny = (reason = REASON): Verdict => ({ allow: false, reason });
@@ -283,8 +284,66 @@ export function hygieneHits(cmd: string): Hygiene[] {
   return HYGIENE.filter((h) => h.re.test(h.raw ? cmd : stripped));
 }
 
+// Delete guard (Rodney 2026-12-13): a sub-agent ran `cd <worktree> && ... > ../../x; rm -f ../../x`; Claude Code could not resolve the path,
+// opened a permission question and at night nobody answered. Refused here before the question appears, for main session and sub-agents:
+//   1. rm/rmdir/del/erase/rd/Remove-Item/ri/unlink (command position: after ; && || | newline ( { do then, inside sh/bash/pwsh/cmd -c) when the
+//      command also has cd/pushd/Set-Location, or a target has a `..` component, $ / backtick / %VAR%, or a wildcard in its first path component.
+//   2. 23:00-08:00 PHT: every delete except one whose targets are all literal absolute paths inside a scratchpad.
+//   3. Quoted text, heredoc bodies, `git rm`, `docker run --rm` are never deletes (only the first word of a command counts).
+//   Shortcut: xargs rm, find -delete/-exec rm and rm inside $(...) arguments of another command are not seen; the lines above `$(` do split commands.
+export const DELETE_REASON = 'This delete would open a permission question that nobody may answer. Do not delete: write temporary files to the scratchpad with absolute paths and leave them there. If the delete is needed, report it.';
+const DELETERS = new Set(['rm', 'rmdir', 'del', 'erase', 'rd', 'ri', 'remove-item', 'unlink']);
+const CDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl']);
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'pwsh', 'powershell', 'cmd']);
+const LEAD = new Set(['sudo', 'command', 'builtin', 'env', 'nohup', 'time', 'exec', 'call', 'do', 'then', 'else', 'elif', 'if', 'while', 'until', '!']);
+type Scan = { cd: boolean; dels: string[][] };
+export function scanShell(cmd: string, depth = 0, acc: Scan = { cd: false, dels: [] }): Scan {
+  const c = cmd.replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b/g, '').replace(/@(['"])\s*\n[\s\S]*?\n\1@/g, '');
+  const segs: string[][] = [[]]; let tok = '', has = false, q = '';
+  const end = () => { if (has) segs[segs.length - 1].push(tok); tok = ''; has = false; };
+  const brk = () => { end(); if (segs[segs.length - 1].length) segs.push([]); };
+  for (let i = 0; i < c.length; i++) {
+    const ch = c[i];
+    if (q) { if (q === '"' && ch === '\\' && c[i + 1] === '"') { tok += '"'; i++; } else if (ch === q) q = ''; else tok += ch; continue; }
+    if (ch === '"' || ch === "'") { q = ch; has = true; continue; }
+    if (ch === '\n' || ';&|(){}'.includes(ch)) { brk(); continue; }
+    if (/\s/.test(ch)) { end(); continue; }
+    tok += ch; has = true;
+  }
+  end();
+  for (const seg of segs) {
+    let k = 0;
+    while (k < seg.length && (/^\w+=/.test(seg[k]) || LEAD.has(seg[k].toLowerCase()))) k++;
+    if (k >= seg.length) continue;
+    const name = seg[k].replace(/^.*[\\/]/, '').toLowerCase().replace(/\.exe$/, '');
+    const args = seg.slice(k + 1);
+    if (CDS.has(name)) acc.cd = true;
+    else if (SHELLS.has(name)) { const j = args.findIndex((a) => /^(-c|-lc|-command|\/c|\/k)$/i.test(a)); if (j >= 0 && depth < 3) scanShell(args.slice(j + 1).join(' '), depth + 1, acc); }
+    else if (DELETERS.has(name)) acc.dels.push(args);
+  }
+  return acc;
+}
+const deleteTargets = (args: string[]) => { const t: string[] = []; let skip = false; for (const a of args) { if (skip) { skip = false; continue; } if (/^\d*>>?$/.test(a)) { skip = true; continue; } if (/^\d*[<>]/.test(a) || a.startsWith('-')) continue; t.push(...a.split(',').filter(Boolean)); } return t; };
+const unresolvable = (t: string) => /(^|[\\/])\.\.($|[\\/])/.test(t) || /[$`]|%[^%]+%/.test(t) || /^[^\\/]*[*?[]/.test(t);
+const scratchLiteral = (t: string, ctx: Pick<Ctx, 'home' | 'tmp'>) => {
+  if (/[*?[$`%]/.test(t) || /(^|[\\/])\.\.($|[\\/])/.test(t) || !/^([A-Za-z]:[\\/]|\/)/.test(t)) return false;
+  const p = t.replace(/^\/([a-zA-Z])\//, '$1:/');
+  return writePathOk(p, ctx) && /\/scratchpad\/./i.test(norm(p));
+};
+export function deleteVerdict(cmd: string, now: Date, ctx: Pick<Ctx, 'home' | 'tmp'>): string | null {
+  const s = scanShell(cmd);
+  const h = (now.getUTCHours() + 8) % 24, night = h >= 23 || h < 8; // PHT = UTC+8, no DST (same as night-ask-guard phtHour)
+  for (const a of s.dels) {
+    const t = deleteTargets(a);
+    if (s.cd || t.some(unresolvable)) return DELETE_REASON;
+    if (night && (!t.length || !t.every((x) => scratchLiteral(x, ctx)))) return DELETE_REASON;
+  }
+  return null;
+}
+
 export function decide(input: Input, ctx: Ctx): Verdict {
   if (ctx.off) return ALLOW;
+  if (input.tool_name === 'Bash' || input.tool_name === 'PowerShell') { try { const r = deleteVerdict(String(input.tool_input?.command ?? ''), ctx.now?.() ?? new Date(), ctx); if (r) return deny(r); } catch (e) { process.stderr.write(`orchestrator-guard: delete check failed, allowing: ${(e as Error).message}\n`); } }
   if (input.agent_id || input.agent_type) {
     const sub = ctx.subCtx(input), n = sub?.n ?? 0, cap = capOf(sub?.model ?? '');
     if (n >= cap) return capVerdict(input, ctx);
@@ -599,7 +658,47 @@ function selfCheck(): number {
   t('hygiene: Read tool not checked', decide({ agent_id: 'a', tool_name: 'Read', tool_input: { command: 'tail -f x', file_path: 'x' } }, mk()).allow);
   t('hygiene: main session unaffected by table', decide({ session_id: 's', tool_name: 'Bash', tool_input: { command: 'git status' } }, mk()).allow);
   t('hygiene: off allows', subB('tail -f x').allow === false && decide({ agent_id: 'a', tool_name: 'Bash', tool_input: { command: 'tail -f x' } }, mk({ off: true })).allow);
-  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + capSh.length + hy.length + 72} cases)`);
+  // delete guard: [command, refused by day (12:00 PHT), refused by night (00:00 PHT)]
+  const DAY = new Date('2026-12-13T04:00:00Z'), NIGHT = new Date('2026-12-13T16:00:00Z');
+  const SP = 'C:/Users/Default/AppData/Local/Temp/claude/s/1/scratchpad';
+  const dl: [string, boolean, boolean][] = [
+    // the exact incident command, and the verification command
+    ['cd C:/r/.claude/worktrees/w && node tools/x.ts > ../../../../scratch_dry.txt; echo done; rm -f ../../../../scratch_dry.txt', true, true],
+    ['cd . && rm -f ../does-not-exist-hooktest.txt', true, true],
+    // 1: unresolvable
+    ['cd w && rm -f x.txt', true, true], ['pushd w; rm x', true, true], ['Set-Location w; Remove-Item x', true, true], ['rm -f ../x', true, true], ['rm -f a/../x', true, true],
+    ['rm -f $TMP/x', true, true], ['rm "$(pwd)/x"', true, true], ['rm `pwd`/x', true, true], ['rm -f *.tmp', true, true], ['rm -f */x', true, true], ['Remove-Item -LiteralPath $env:TEMP\\x', true, true],
+    ['del %TEMP%\\x', true, true], ['rm -f foo.txt', false, true], ['rm -f sub/*.tmp', false, true], ['Remove-Item -Recurse -Force build-x', false, true],
+    // every spelling and position
+    ['rmdir d', false, true], ['del x.txt', false, true], ['del /q /f x.txt', false, true], ['erase x', false, true], ['unlink x', false, true], ['rd /s /q d', false, true], ['ri x', false, true],
+    ['git status && rm x', false, true], ['git status || rm x', false, true], ['ls | rm x', false, true], ['ls; rm x', false, true], ['/bin/rm x', false, true], ['rm.exe x', false, true], ['FOO=1 rm x', false, true],
+    ['sh -c "rm x"', false, true], ['bash -c \'cd w && rm x\'', true, true], ['pwsh -Command "Remove-Item ../x"', true, true], ['cmd /c del x', false, true], ['for f in a b; do rm $f; done', true, true], ['if (1) { Remove-Item x }', false, true],
+    ['echo $(rm x)', false, true], ['sudo rm -rf x', false, true],
+    // 2: night, scratchpad literal absolute paths only
+    [`rm -f ${SP}/a.txt`, false, false], [`rm -f ${SP}/a.txt ${SP}/sub/b.txt`, false, false], [`Remove-Item -Force ${SP.replace(/\//g, '\\')}\\a.txt`, false, false],
+    ['rm /c/Users/Default/AppData/Local/Temp/claude/s/1/scratchpad/a.txt', false, false], [`rm -f ${SP}/a.txt x.txt`, false, true], [`rm -f ${SP}/../a.txt`, true, true], [`rm -f ${SP}/*.txt`, false, true],
+    [`rm -rf ${SP}`, false, true], ['rm -f C:/Users/Default/AppData/Local/Temp/other/a.txt', false, true], ['rm -f C:/Users/Default/repo/a.txt', false, true], ['rm', false, true],
+    [`cd ${SP} && rm -f ${SP}/a.txt`, true, true], ['rm -f C:/Users/Default/.claude/projects/p/memory/a.md', false, true],
+    // 3: text, git rm, docker --rm are not deletes
+    ['git commit -m "rm -rf ../x; cd y; del *"', false, false], ["git commit -F - <<'EOF'\nrm -f ../x\ncd w && rm y\nEOF", false, false], ['grep "rm -rf ../x" notes.md', false, false], ["grep -n 'Remove-Item' a.ts", false, false],
+    ['git rm ../x', false, false], ['git rm -r --cached x', false, false], ['docker run --rm -v x:/y img', false, false], ['docker run --rm img rm ../x', false, false], ['echo "rm x"', false, false], ['git stash && git rm x', false, false],
+    ['cd w && git status', false, false], ['ls ..', false, false], ['npm run rm-cache', false, false], ['git log --format=rm', false, false], ['', false, false],
+  ];
+  for (const [c, d, n] of dl) { t(`delete day(${JSON.stringify(c)}) = ${d}`, (deleteVerdict(c, DAY, mk()) !== null) === d); t(`delete night(${JSON.stringify(c)}) = ${n}`, (deleteVerdict(c, NIGHT, mk()) !== null) === n); }
+  // PHT edges: 22:59:59 day, 23:00 night, 07:59:59 night, 08:00 day
+  for (const [utc, night] of [['14:59:59', false], ['15:00:00', true], ['23:59:59', true], ['00:00:00', false]] as [string, boolean][])
+    t(`delete edge ${utc}Z night=${night}`, (deleteVerdict('rm x', new Date(`2026-12-13T${utc}Z`), mk()) !== null) === night);
+  const delIn = (tool: string, command: string, agent: boolean, over: Partial<Ctx> = {}) => decide({ session_id: 's', tool_name: tool, tool_input: { command }, ...(agent ? { agent_id: 'a', agent_type: 'x' } : {}) }, mk({ now: () => DAY, ...over }));
+  for (const tool of ['Bash', 'PowerShell']) for (const agent of [true, false])
+    t(`delete decide ${tool} agent=${agent}: exact message`, (() => { const v = delIn(tool, 'cd w && rm -f ../../x.txt', agent) as any; return !v.allow && v.reason === DELETE_REASON; })());
+  t('delete decide: night literal scratchpad allowed for sub-agent', delIn('Bash', `rm -f ${SP}/a.txt`, true, { now: () => NIGHT }).allow);
+  t('delete decide: night relative refused for sub-agent', !delIn('Bash', 'rm -f a.txt', true, { now: () => NIGHT }).allow);
+  t('delete decide: day plain delete allowed for sub-agent', delIn('Bash', 'rm -f a.txt', true).allow);
+  t('delete decide: fail open when the clock throws', delIn('Bash', 'rm -f ../a.txt', true, { now: () => { throw new Error('boom'); } }).allow);
+  t('delete decide: non-shell tool untouched', decide({ agent_id: 'a', tool_name: 'Read', tool_input: { command: 'rm ../x', file_path: 'x' } }, mk()).allow);
+  t('delete decide: off allows', decide({ agent_id: 'a', tool_name: 'Bash', tool_input: { command: 'cd w && rm ../x' } }, mk({ off: true })).allow);
+  t('delete decide: hygiene still works after', !delIn('Bash', 'tail -f x.log', true).allow);
+  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + capSh.length + hy.length + dl.length * 2 + 72} cases)`);
   return fail ? 1 : 0;
 }
 
