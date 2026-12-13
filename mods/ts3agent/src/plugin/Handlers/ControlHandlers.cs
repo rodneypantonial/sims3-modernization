@@ -40,6 +40,7 @@ namespace Ts3Agent
             Dispatcher.Register("go_here", GoHere);
             Dispatcher.Register("cheat", Cheat);
             Dispatcher.Register("save_game", SaveGame);
+            Dispatcher.Register("save_result", SaveResult);
             Dispatcher.Register("pending_dialogs", PendingDialogs);
             Dispatcher.Register("respond_dialog", RespondDialog);
             Dispatcher.Register("catalog_search", CatalogSearch);
@@ -72,14 +73,19 @@ namespace Ts3Agent
 
         public delegate void Work();
 
+        static void LogAsync(string line)
+        {
+            lock (sAsyncLog)
+            {
+                sAsyncLog.Add(SimClock.CurrentTime().ToString() + " " + line);
+                if (sAsyncLog.Count > 30) sAsyncLog.RemoveAt(0);
+            }
+        }
+
         static void RunAsync(string label, Work work)
         {
             // the start too: a task that never returns (abip 2026-11-18: one leads ~700 hitches a run, label unknown) shows here
-            lock (sAsyncLog)
-            {
-                sAsyncLog.Add(SimClock.CurrentTime().ToString() + " " + label + " started");
-                if (sAsyncLog.Count > 30) sAsyncLog.RemoveAt(0);
-            }
+            LogAsync(label + " started");
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
             {
                 string result;
@@ -87,11 +93,7 @@ namespace Ts3Agent
                 try { work(); result = "ok"; }
                 catch (Exception e) { result = "error: " + DescribeError(e); }
                 finally { HwAgent.End(span); }
-                lock (sAsyncLog)
-                {
-                    sAsyncLog.Add(SimClock.CurrentTime().ToString() + " " + label + " -> " + result);
-                    if (sAsyncLog.Count > 30) sAsyncLog.RemoveAt(0);
-                }
+                LogAsync(label + " -> " + result);
             }));
         }
 
@@ -794,24 +796,97 @@ namespace Ts3Agent
             return r;
         }
 
+        // The last save_game request, read by save_result. EA refuses a save while a popup is open and SaveGame(false, ...) returns
+        // true all the same, so the save runs synchronously on its own task and its answer is kept here. Whether the file was written
+        // is checked by the harness on disk (tools/harness/save-written.ts): this mscorlib has no directory access.
+        const int kSavePopupWaitMs = 45000; // below the callers' 2 x 30 s "not in progress" guards
+        static string sSaveName, sSaveState = "none", sSaveError;
+        static bool sSavePopup;
+        static int sSaveReqAt;
+
+        // the request still waits for a popup to close; bounded, so a lost task never reads as a save in progress for good
+        static bool SaveWaiting()
+        {
+            return sSaveState == "waiting" && System.Environment.TickCount - sSaveReqAt < kSavePopupWaitMs + 5000;
+        }
+
+        static string BareSaveName(string name)
+        {
+            return name.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - 6) : name;
+        }
+
+        // the list behind EA's own SaveFileNameExists
+        static bool SaveFileListed(string name)
+        {
+            foreach (string f in new WorldFileSearch(1u))
+                if (string.Equals(BareSaveName(f), BareSaveName(name), StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         static object SaveGame(Args a)
         {
             IOptionsModel om = Sims3.Gameplay.UI.Responder.Instance.OptionsModel;
-            if (om.SaveGameInProgress) throw new McpException("a save is already in progress");
-            WindowBase modal = UIManager.GetModalWindow();
-            if (modal != null)
-                throw new McpException("close the open dialog before saving: " + string.Join(" | ", ((List<string>)DescribeDialog(modal)["text"]).ToArray()));
-            if (!om.CanSaveGame()) throw new McpException("the game cannot save right now");
-            if (a.Has("name")) om.SaveName = a.Str("name");
-            if (string.IsNullOrEmpty(om.SaveName))
-                throw new McpException("this game has no save name yet; pass name=\"...\"");
+            if (om.SaveGameInProgress || SaveWaiting()) throw new McpException("a save is already in progress");
             // forceUseSaveName: without it the game ignores SaveName and overwrites the currently loaded file.
             bool asNew = a.Has("name");
+            string name = asNew ? a.Str("name") : om.SaveName;
+            if (string.IsNullOrEmpty(name))
+                throw new McpException("this game has no save name yet; pass name=\"...\"");
+            if (UIManager.GetModalWindow() == null && !om.CanSaveGame()) throw new McpException("the game cannot save right now");
+            sSaveName = name;
+            sSaveError = null;
+            sSavePopup = false;
+            sSaveReqAt = System.Environment.TickCount;
+            sSaveState = "waiting";
+            LogAsync("save " + name + " started");
+            // not RunAsync: its HwAgent span would count the save's hitches as harness time
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
+            {
+                string error = "the save task was reset";
+                try { RunSave(om, name, asNew); error = null; }
+                catch (ResetException) { throw; }
+                catch (Exception e) { error = DescribeError(e); }
+                finally
+                {
+                    sSaveError = error;
+                    sSaveState = error == null ? "ok" : "error";
+                    LogAsync("save " + name + " -> " + (error == null ? "ok" : "error: " + error));
+                }
+            }));
+            Dictionary<string, object> r = Util.Obj();
+            r["saving"] = name;
+            return r;
+        }
+
+        static void RunSave(IOptionsModel om, string name, bool asNew)
+        {
+            for (WindowBase modal; (modal = UIManager.GetModalWindow()) != null; Simulator.Sleep(0))
+            {
+                if (System.Environment.TickCount - sSaveReqAt < kSavePopupWaitMs) continue;
+                sSavePopup = true;
+                throw new McpException("a popup stayed open for " + kSavePopupWaitMs / 1000 + " s, the save was not started: "
+                    + string.Join(" | ", ((List<string>)DescribeDialog(modal)["text"]).ToArray()));
+            }
+            if (om.SaveGameInProgress) throw new McpException("another save started first");
+            if (!om.CanSaveGame()) throw new McpException("the game cannot save right now");
+            if (asNew) om.SaveName = name;
             sAgentSavePending = true; // save_watch labels this save "agent" (SaverHandlers.cs), never a Saver save
             sAgentSaveAt = System.Environment.TickCount;
-            RunAsync("save " + om.SaveName, delegate { om.SaveGame(false, asNew, false); });
+            sSaveState = "saving";
+            // synchronous: a popup or the error dialog of a refused save keeps this call (and SaveGameInProgress) open until it is closed
+            if (!om.SaveGame(true, asNew, false)) throw new McpException("the game refused the save (popup open or saving disabled)");
+            if (!SaveFileListed(name)) throw new McpException("the game lists no save '" + name + "' after saving");
+        }
+
+        // state: none, waiting (for a popup to close), saving, ok, error. age_ms since the request tells an older save's answer apart.
+        static object SaveResult(Args a)
+        {
             Dictionary<string, object> r = Util.Obj();
-            r["saving"] = om.SaveName;
+            r["name"] = sSaveName;
+            r["state"] = sSaveState;
+            r["error"] = sSaveError;
+            r["popup"] = sSavePopup;
+            r["age_ms"] = System.Environment.TickCount - sSaveReqAt;
             return r;
         }
 

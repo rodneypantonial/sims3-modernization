@@ -475,6 +475,7 @@ tools/harness/rng-compare.ts PURE
 tools/harness/routing-failfast.ts PURE-TRAP
 tools/harness/save-matrix.ts PURE-TRAP
 tools/harness/save-reload.ts PURE-TRAP
+tools/harness/save-written.ts PURE-TRAP
 tools/harness/select-guard.ts PURE
 tools/harness/skip-fixed.ts PURE-TRAP
 tools/harness/spool.ts PURE-TRAP
