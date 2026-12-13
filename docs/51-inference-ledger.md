@@ -10255,6 +10255,16 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 - [inferred] A grave on such a lot, or on a half loaded or still clouded lot, is written without its dead Sim. Read in the code; no logged travel save had a grave lot in that state. Fixed by `SgGraves`, not run.
 - [inferred] Kept slotted items of such a lot are saved loose (`RcReattach` did not run). Check: reload after a travel save, compare the slots.
 
+## Skip of objects already on the lot, EA 1.69 (docs/handoff/save-beside-skip-1213.md; 2026-12-13, static only, native part NOT COMPILED, NOT RUN)
+
+| ID | Claim | Evidence | Check | Refuted by | Verdict |
+|---|---|---|---|---|---|
+| V-1213-bs1 | The 14 code addresses, the transform key `0x12431F8` and the script context vtable `0x108EF9C` that `ClBesideSkip` uses are the right ones on EA 1.69 | `ea169-clouded-addr-map-1208.csv` (functions equal instruction by instruction) and a second read in the decrypted 1.69.47 image; the key is stored from the descriptor named `Transform` | static only | - | verified static |
+| V-1213-bs2 | EA 1.69: object constructor `0x936670`, parent row queue `0x95B4C0`, resolver `0x95B2B0` (Steam `0x9361D0`, `0x95ADB0`, `0x95ABA0`) | found by callers, the transform context's vtable `0x108F87C` and the same distances as on Steam | static only | - | verified static |
+| V-1213-bs3 | Object, transform, parent row, lot and world manager offsets used by the skip are equal on both editions | one instruction per offset, listed in the handoff | static only | - | verified static |
+| I-1213-bs4 | The skip works on EA 1.69 as designed | V-1213-bs1 to bs3 | one half loaded lot with `[Clouded] BesideSkip=1`: `already-there=N`, `collisions=0`, equal census after a save and a load | a collision line or a changed census | inferred; default 0 on EA until then |
+| I-1213-bs5 | On a sliced load or with the cost timers `ClBesideLink` does not leave the script context out (private vtable `g_clCtxVt`), so a script row can go to an object on the lot that has no parent and no bound script; both editions | source: `ClLayerPre`, `ClBesideLink`; the drain skips bound scripts | a selftest case with the private vtable | the case leaves the row alone | swap verified in source, effect inferred |
+
 ## Script context in `ClBesideLink` (docs/handoff/beside-link-script-ctx-1213.md; 2026-12-13, fix written, not compiled)
 
 Answers I-1213-bs5 (row on `bugfix/beside-skip-ea-1213`).
