@@ -125,6 +125,11 @@ static class T
         Eq(p.Guests.Contains(b) && p.Guests.Contains(c) && !p.Guests.Contains(a), true, "clean: live and household entries stay");
         Eq(p.Left.Count, 1, "clean: household entry stays in the left list");
 
+        // the detection line: fixed text, the queue rule matches its start
+        Eq(DH.DeadRefLine(true, false, "stored", "HostedSituation.Host", 1, "A B"), "desimrefs: DEADREF fix=1 scope=npc state=stored type=HostedSituation field=Host n=1 sim=A B", "line: fix on, NPC");
+        Eq(DH.DeadRefLine(false, true, "timer", "ActiveTimerNode.mOwner", 3, "C"), "desimrefs: DEADREF fix=0 scope=household state=timer type=ActiveTimerNode field=mOwner n=3 sim=C", "line: fix off, household");
+        Eq(DH.DeadRefLine(true, false, "running", "odd", 1, "C").StartsWith(DH.kDeadRef + "fix=1 scope=npc state=running type=? field=odd "), true, "line: a key without a type");
+
         DH.Scrub(null, hitA, true, ref found, ref kept, null);
         Eq(DH.Where(null, 3), "-", "where: empty");
 

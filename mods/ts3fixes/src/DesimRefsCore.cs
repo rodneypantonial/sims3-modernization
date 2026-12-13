@@ -139,6 +139,18 @@ namespace Ts3Fixes
             if (write && drop != null) foreach (object key in drop) d.Remove(key);
         }
 
+        // The detection line (queue.ts NEVER_LOG rule "desimrefs: DEADREF "): a body our code removed is destroyed and disposed, and a
+        // holder still names it. One line per holder field. fix: desimrefs was on; scope: npc, or household (household, selected or
+        // unknown scope: never cleared); state: running (on EA's list, never written by us), stored (exited or off EA's list) or
+        // timer (a wish timer alarm); key: "Type.field" of the walk (the type that declares the field).
+        public const string kDeadRef = "desimrefs: DEADREF ";
+        public static string DeadRefLine(bool fix, bool player, string state, string key, int n, string sim)
+        {
+            int dot = key == null ? -1 : key.LastIndexOf('.');
+            return kDeadRef + "fix=" + (fix ? 1 : 0) + " scope=" + (player ? "household" : "npc") + " state=" + state
+                + " type=" + (dot < 0 ? "?" : key.Substring(0, dot)) + " field=" + (dot < 0 ? (key ?? "?") : key.Substring(dot + 1)) + " n=" + n + " sim=" + sim;
+        }
+
         // "Type.field:n,..." for the census line, largest first, at most max entries
         public static string Where(Dictionary<string, int> where, int max)
         {

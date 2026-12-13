@@ -28,8 +28,8 @@ namespace Ts3Fixes
     // kDesimRefs (desimrefs):
     //   at the fade (before the body goes): the Sim is taken out of every stored situation and its ownerless wish timers are ended
     //     (AlarmManager.RemoveAlarm, what EA's own TimerCallback does for a node with no owner);
-    //   after EA's Dispose: the same once more, and for the running situations that named the Sim at the fade (EA ends a party whose
-    //     host goes and leaves Host set; it never clears the left-party lists);
+    //   after EA's Dispose: the same once more, and for the situations that named the Sim at the fade and have exited since (EA ends
+    //     a party whose host goes and leaves Host set). A situation that still runs is never written: desimsitkeep keeps the body;
     //   once per load, in live mode with an active household: destroyed Sim objects are taken out of stored situations and ownerless
     //     wish timers (saves written before this fix).
     // kDesimSitKeep (desimsitkeep): an NPC that a running situation other than a conversation group names keeps its body (UdOdd), so
@@ -37,6 +37,8 @@ namespace Ts3Fixes
     // Household, selected and unknown-scope Sims: never cleared. The fade is asked through UdPlayer (IsPlayerSim); a destroyed Sim
     // object through IsPlayerDesc of its description (no description, no household or no active household = unknown = left alone,
     // counted). Nothing is written to a save and nothing new is stored in one.
+    // Detection, with desimrefs on or off: after EA's Dispose of a body our code removed, every holder field that still names it
+    // writes one "desimrefs: DEADREF fix= scope= state= type= field= n= sim=" line (DesimRefsCore.DeadRefLine; read only).
     // Counters 9345-9354 (cumulative): Sims scrubbed, stored-situation entries cleared at the fade, timer alarms ended, entries
     // cleared after the dispose, entries cleaned at load, household / unknown entries left, bodies kept (desimsitkeep), roster
     // unreadable, errors, census dead (gauge). Harness: CloudedBornCheck("desimrefs") = the census, works with both switches off.
@@ -56,9 +58,10 @@ namespace Ts3Fixes
         static bool sDhCleanDue = true;   // once per world load
         static int sDhLines;
         static bool sDhRosterOk;
+        static int sDhDeadLines;
 
         static void DhLog(string s) { if (sDhLines++ < 120) { ShortcutLog(s); CbDiag(s); } }
-        static void DhReset() { sDhPending.Clear(); sDhKeptIds.Clear(); sDhCleanDue = true; sDhLines = 0; sDhOrphans = null; Array.Clear(sDhN, 0, sDhN.Length); PatchCounters()[kDh + kDhDead] = 0; }
+        static void DhReset() { sDhPending.Clear(); sDhKeptIds.Clear(); sDhCleanDue = true; sDhLines = 0; sDhDeadLines = 0; sDhOrphans = null; Array.Clear(sDhN, 0, sDhN.Length); PatchCounters()[kDh + kDhDead] = 0; }
 
         // scope of a Sim object that may be destroyed: true = household, selected or unknown (never cleared)
         static bool DhPlayer(Sim x)
@@ -216,9 +219,10 @@ namespace Ts3Fixes
         // ---- the fade: called by every path of ours that removes an NPC body, before the body goes ----
         static void DhScrub(Sim s)
         {
-            if (!DhOn() || s == null) return;
+            if (s == null) return;
             try
             {
+                if (!DhOn()) { DhPendAdd(s, null); return; }   // off: nothing is read or cleared here; the pass after the dispose only reports (DEADREF)
                 bool player = UdPlayer(s);
                 if (DH.AtFade(true, player) != DH.kClear) { DhAdd(kDhHh, 1); return; }   // never: the callers refuse these first
                 DH.Decide hit = delegate (object o) { return DH.AtFade(DhNames(o, s), false); };
@@ -233,25 +237,50 @@ namespace Ts3Fixes
                 }
                 int timers = DhTimersEnd(hit, ref kept);
                 DhAdd(kDhSims, 1); DhAdd(kDhFade, stored); DhAdd(kDhTimers, timers);
-                DhPend p = new DhPend(); p.S = s; p.D = s.SimDescription; p.Running = running; p.T0 = CbNowUs();
-                sDhPending.Add(p);
+                DhPendAdd(s, running);
                 if (stored + timers + running.Count > 0)
                     DhLog("desimrefs: scrub sim=" + s.FullName + " at=fade stored=" + stored + " timers=" + timers + " running=" + running.Count + " roster=" + (sDhRosterOk ? "ok" : "no"));
             }
             catch (Exception x) { DhAdd(kDhErrors, 1); DhLog("desimrefs: scrub threw " + x.GetType().Name); }
         }
 
+        static void DhPendAdd(Sim s, List<Situation> running)
+        {
+            if (sDhPending.Count >= 256) return;   // a bound, never reached by a fade burst
+            DhPend p = new DhPend(); p.S = s; p.D = s.SimDescription; p.Running = running; p.T0 = CbNowUs();
+            sDhPending.Add(p);
+        }
+
+        // read only: what still names the destroyed s, one DEADREF line per holder field (at most 60 lines per load)
+        static void DhReport(Sim s, string name, bool fix, bool player, List<Situation> all)
+        {
+            DH.Decide hit = delegate (object o) { return DhNames(o, s) ? DH.kClear : DH.kLeave; };
+            Dictionary<string, int> run = new Dictionary<string, int>(), stored = new Dictionary<string, int>(), timer = new Dictionary<string, int>();
+            int n = 0, none = 0;
+            foreach (Situation x in all) DH.Scrub(x, hit, false, ref n, ref none, DhStored(x) ? stored : run);
+            foreach (DhTimer t in DhNodeTimers(true))
+                try { if (ReferenceEquals(t.Node.Owner, s)) { string key = t.Node.GetType().Name + ".mOwner"; int had; timer.TryGetValue(key, out had); timer[key] = had + 1; } }
+                catch (Exception) { }
+            DhReportLines(fix, player, "running", run, name); DhReportLines(fix, player, "stored", stored, name); DhReportLines(fix, player, "timer", timer, name);
+        }
+        static void DhReportLines(bool fix, bool player, string state, Dictionary<string, int> where, string name)
+        {
+            foreach (KeyValuePair<string, int> e in where)
+                if (sDhDeadLines++ < 60) { string l = DH.DeadRefLine(fix, player, state, e.Key, e.Value, name); ShortcutLog(l); CbDiag(l); }
+        }
+
         // once a frame (UdTick): the pass after EA's Dispose, and the clean once per load
         static void DhTick()
         {
-            if (!DhOn()) { sDhPending.Clear(); return; }
-            if (sDhCleanDue && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState && !GameStates.IsTravelling && !SaveInProgress())
+            bool on = DhOn();
+            if (on && sDhCleanDue && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState && !GameStates.IsTravelling && !SaveInProgress())
             {
                 sDhCleanDue = false;
                 try { DhClean(); } catch (Exception x) { DhAdd(kDhErrors, 1); DhLog("desimrefs: load clean threw " + x.GetType().Name); }
             }
             if (sDhPending.Count == 0) return;
             long now = CbNowUs();
+            List<Situation> all = null;   // one walk serves every Sim that went this frame
             for (int i = sDhPending.Count - 1; i >= 0; i--)
             {
                 DhPend p = sDhPending[i];
@@ -265,13 +294,19 @@ namespace Ts3Fixes
                 {
                     Sim s = p.S;
                     bool player = DhPlayer(s);   // the description may be the player's by now (a switch to that family)
-                    DH.Decide hit = delegate (object o) { return DH.AtFade(DhNames(o, s), player); };
-                    int n = 0, kept = 0;
-                    foreach (Situation x in p.Running) DH.Scrub(x, hit, true, ref n, ref kept, null);
-                    foreach (Situation x in DhSituations()) if (DhStored(x)) DH.Scrub(x, hit, true, ref n, ref kept, null);
-                    int timers = DhTimersEnd(hit, ref kept);
-                    DhAdd(kDhGone, n); DhAdd(kDhTimers, timers); DhAdd(kDhHh, kept);
-                    if (n + timers + kept > 0) DhLog("desimrefs: scrub sim=" + (p.D == null ? "?" : p.D.FullName) + " at=gone refs=" + n + " timers=" + timers + " household-left=" + kept);
+                    string name = p.D == null ? "?" : p.D.FullName;
+                    if (all == null) all = DhSituations();
+                    if (on)
+                    {
+                        DH.Decide hit = delegate (object o) { return DH.AtFade(DhNames(o, s), player); };
+                        int n = 0, kept = 0;
+                        if (p.Running != null) foreach (Situation x in p.Running) if (DhStored(x)) DH.Scrub(x, hit, true, ref n, ref kept, null);   // exited since the fade; one that still runs is never written
+                        foreach (Situation x in all) if (DhStored(x)) DH.Scrub(x, hit, true, ref n, ref kept, null);
+                        int timers = DhTimersEnd(hit, ref kept);
+                        DhAdd(kDhGone, n); DhAdd(kDhTimers, timers); DhAdd(kDhHh, kept);
+                        if (n + timers + kept > 0) DhLog("desimrefs: scrub sim=" + name + " at=gone refs=" + n + " timers=" + timers + " household-left=" + kept);
+                    }
+                    DhReport(s, name, on, player, all);
                 }
                 catch (Exception x) { DhAdd(kDhErrors, 1); DhLog("desimrefs: gone pass threw " + x.GetType().Name); }
             }
@@ -323,7 +358,7 @@ namespace Ts3Fixes
                     for (int i = 0; i < 16 && c != null && n == 0; i++) { DH.Scrub(c, hit, false, ref n, ref none, null); c = c.Child; }
                     if (!DH.KeepsBody(true, false, !root.SituationExited, root is GroupInteractionSituation, n > 0)) continue;
                     ulong id = s.SimDescription.SimDescriptionId;
-                    if (!sDhKeptIds.ContainsKey(id)) { sDhKeptIds[id] = true; DhAdd(kDhKept, 1); DhLog("desimrefs: kept sim=" + s.FullName + " situation=" + root.GetType().Name); }
+                    if (!sDhKeptIds.ContainsKey(id)) { sDhKeptIds[id] = true; DhAdd(kDhKept, 1); DhLog("desimrefs: kept sim=" + s.FullName + " situation=" + root.GetType().Name + " lot=0x" + (s.LotCurrent == null ? 0UL : s.LotCurrent.LotId).ToString("X") + " home=" + (s.LotCurrent != null && s.LotCurrent == s.LotHome ? 1 : 0)); }
                     return true;
                 }
                 return false;

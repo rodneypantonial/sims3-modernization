@@ -25,12 +25,15 @@ const dh = readFileSync(join(SRC, 'DesimRefs.cs'), 'utf8'), ud = readFileSync(jo
 const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1'), fx = readFileSync(join(SRC, 'Fixes.cs'), 'latin1'), born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const body = (src: string, from: string, to: string) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from) + 1));
-const fade = body(ud, 'static void UdFade(Sim s)', 'static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar');
+const fade = body(ud, 'static void UdFade(Sim s)', '\n        }\n');   // to the method's end (the next member differs per branch)
 const scrub = body(dh, 'static void DhScrub(Sim s)', 'static void DhTick()'), tick = body(dh, 'static void DhTick()', 'static bool DhNames(');
+const report = body(dh, 'static void DhReport(', 'static void DhTick()');
 const clean = body(dh, 'static void DhClean()', 'static bool DhKeeps('), census = dh.slice(dh.indexOf('static string DhCensus()'));
 const shape: [string, boolean][] = [
   ['switches: both default off, both mapped', ['kDesimRefs', 'kDesimSitKeep'].every(k => inst.includes(`public static bool ${k} = false;`)) && fx.includes('case "desimrefs": return Instantiator.kDesimRefs;') && fx.includes('case "desimsitkeep": return Instantiator.kDesimSitKeep;')],
-  ['switch: the scrub does nothing when off', scrub.includes('if (!DhOn() || s == null) return;') && tick.includes('if (!DhOn()) { sDhPending.Clear(); return; }')],
+  ['switch: off = nothing read or cleared at the fade, nothing cleared after the dispose', scrub.indexOf('if (!DhOn()) { DhPendAdd(s, null); return; }') > 0 && scrub.indexOf('if (!DhOn()) { DhPendAdd(s, null); return; }') < scrub.indexOf('UdPlayer(s)') && tick.includes('bool on = DhOn();') && tick.indexOf('if (on)\n') > 0 && tick.indexOf('if (on)\n') < tick.indexOf('DH.Scrub(') && tick.indexOf('DhTimersEnd(hit, ref kept);') < tick.indexOf('DhReport(') && tick.split('DH.Scrub(').length === 3 && tick.split('DhTimersEnd(').length === 2],
+  ['gone: a situation that still runs is never written (desimsitkeep keeps the body)', tick.includes('foreach (Situation x in p.Running) if (DhStored(x)) DH.Scrub(x, hit, true, ref n, ref kept, null);') && tick.includes('foreach (Situation x in all) if (DhStored(x)) DH.Scrub(x, hit, true, ref n, ref kept, null);')],
+  ['detection: one DEADREF line per holder field after the dispose, fix on or off, read only', tick.includes('DhReport(s, name, on, player, all);') && tick.indexOf('DhReport(s, name, on, player, all);') > tick.indexOf('DhTimersEnd(') && report.includes('DH.DeadRefLine(fix, player, state, e.Key, e.Value, name)') && report.includes('DH.Scrub(x, hit, false, ref n, ref none, DhStored(x) ? stored : run);') && !report.includes(', true, ref') && !report.includes('RemoveAlarm') && report.includes('DhNodeTimers(true)') && core.includes('public const string kDeadRef = "desimrefs: DEADREF ";')],
   ['switch: the keep rule needs its switch and the stub', dh.includes('static bool DhKeepOn() { return ShortcutOn("desimsitkeep") && UdOn(); }') && dh.includes('if (!DhKeepOn()) return false;')],
   ['fade: the stub scrubs after its scope refusal and before the reset and fade', fade.indexOf('if (UdPlayer(s))') >= 0 && fade.indexOf('if (UdPlayer(s))') < fade.indexOf('DhScrub(s);') && fade.indexOf('DhScrub(s);') < fade.indexOf('s.SetObjectToReset();')],
   ['fade: the far take scrubs before its fade', ft.indexOf('DhScrub(s);') > 0 && ft.indexOf('DhScrub(s);') < ft.indexOf('s.FadeOut(false, true);', ft.indexOf('DhScrub(s);')) && ft.indexOf('if (UdPlayer(s)) { UhCount(UhMust0);') < ft.indexOf('DhScrub(s);')],
@@ -41,9 +44,9 @@ const shape: [string, boolean][] = [
   ['fade: running situations are only read, stored ones written', /if \(DhStored\(x\)\) \{ DH\.Scrub\(x, hit, true, ref stored, ref kept, null\); continue; \}\s*int n = 0;\s*DH\.Scrub\(x, hit, false,/.test(scrub)],
   ['stored: off EA\'s list or exited; unreadable = EA\'s', dh.includes('return DH.Stored(!r.SituationExited && Situation.sAllSituations.Contains(r));') && /catch \(Exception\) \{ return false; \}   \/\/ unreadable: EA's/.test(dh)],
   ['timers: ended through EA\'s RemoveAlarm, only by the orphan rule', dh.includes('if (!DH.OrphanTimer(true, t.HasOwner, a == DH.kClear)) continue;') && dh.includes('AlarmManager.Global.RemoveAlarm(t.Handle);') && dh.indexOf('if (a == DH.kHousehold) { kept++; continue; }') < dh.indexOf('AlarmManager.Global.RemoveAlarm(t.Handle);')],
-  ['clean: once per load, live mode, an active household, no save or travel', tick.includes('if (sDhCleanDue && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState && !GameStates.IsTravelling && !SaveInProgress())') && dh.includes('sDhCleanDue = true;') && ud.includes('DsReset(); DhReset();')],
+  ['clean: once per load, live mode, an active household, no save or travel', tick.includes('if (on && sDhCleanDue && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState && !GameStates.IsTravelling && !SaveInProgress())') && dh.includes('sDhCleanDue = true;') && ud.includes('DsReset(); DhReset();')],
   ['clean: destroyed objects only, stored situations only', clean.includes('if (DhStored(x)) { stored++; DH.Scrub(x, DhDead, true, ref n, ref kept, null); }') && dh.includes('return x == null || !x.HasBeenDestroyed ? DH.kLeave : DH.AtClean(true, DhPlayer(x));')],
-  ['tick: polled each frame with the stub\'s tick', /try \{ DhTick\(\); \}[^\n]*\n\s*try \{ DsHouseholdTick\(\); \}/.test(ud)],
+  ['tick: polled each frame with the stub\'s tick', /try \{ DhTick\(\); \}[^\n]*\n\s*(try \{ DsHouseholdTick\(\); \}[^\n]*\n\s*)?UhTick\(\);/.test(ud)],
   ['keep: asked where the stub decides who is odd', ud.includes('|| UdTied(s) || DhKeeps(s);') && dh.includes('if (!DH.KeepsBody(true, false, !root.SituationExited, root is GroupInteractionSituation, n > 0)) continue;')],
   ['keep: unreadable = keeps its body', /catch \(Exception\) \{ DhAdd\(kDhErrors, 1\); return true; \}/.test(body(dh, 'static bool DhKeeps(Sim s)', 'static string DhCensus()'))],
   ['census: read only, both switches may be off, wired as a harness op', !census.includes(', true, ref') && !census.includes('RemoveAlarm') && !census.includes('if (!DhOn()') && born.includes('if (op == "desimrefs") return DhCensus();')],
@@ -73,6 +76,9 @@ const mutants: [string, string, string][] = [
   ['pair items skipped', 'if (!t.IsGenericType || !t.Name.StartsWith("Pair`")) return kLeave;', 'return kLeave;'],
   ['map values skipped', 'if (a == kLeave) a = Item(e.Value, decide);', ''],
   ['map entries never removed', 'if (write && drop != null) foreach (object key in drop) d.Remove(key);', ''],
+  ['detection line loses the fix flag', '"fix=" + (fix ? 1 : 0)', '"fix=1"'],
+  ['detection line calls a household Sim an NPC', '(player ? "household" : "npc")', '"npc"'],
+  ['detection line loses the field', 'key.Substring(dot + 1)) + " n="', 'key.Substring(0, dot)) + " n="'],
   ['base fields skipped', 'x != typeof(object); x = x.BaseType)', 'x != typeof(object); x = null)'],
 ];
 const lf = core.replace(/\r\n/g, '\n');
