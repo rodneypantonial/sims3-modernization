@@ -36,10 +36,11 @@ Written 2026-12-12 on the EA laptop. Offline only: no game run. No tag, no GitHu
   - idle-watchdog: two causes. The resume scenario mixed the real clock with a fixed one (fails from 2026-12-12 12:04Z on). Behind
     it the fixtures used TS3W.exe; the deadlock sweep did too, a real harness fault on the EA app (a chain that runs the game
     without queue.ts could count as a waiter). Both use GAME_EXE now. No player file is touched.
-- Release gate (`gate-check.ts --branch release/v035 --base dev/master --no-stamp`), state 2026-12-13 11:20 PHT:
+- Release gate (`gate-check.ts --branch release/v035 --base dev/master --no-stamp`), run 2026-12-13 11:55 PHT at 44ba337de: only the selftest row fails
+  for this branch. A second FAIL (mutant-left) was another lane's mutant run in recloud-grave-desc-1213.
   - selftest: no full stamp for the final tree (above). Open.
-  - mutation: the 15 `*Core.cs` files and the four tools have `// mutant:` markers since 6d517e6f5. The run writes one record per
-    file into the main checkout's probe-out/mutation/; any later edit of such a file needs a new run. No record of another branch
+  - mutation: PASS. The 15 `*Core.cs` files and the four tools have `// mutant:` markers since 6d517e6f5, all killed (one survivor in
+    pet-idle-clips.ts got a test case in 44ba337de). The run writes one record per file into the main checkout's probe-out/mutation/; any later edit of such a file needs a new run. No record of another branch
     could be reused: the file contents differ.
   - queues: the eight older queues are replaced and moved to tools/harness/queues/archive/ (docs/data/queue-archive-1213-v035.md).
 - Release queues for EA, both pin set `earc-v035-1212`, dry run ok with `TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe`, not started:
