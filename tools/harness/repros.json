@@ -328494,7 +328494,7 @@
         "cmd": "delete_scratch",
         "args": {
           "saves": [
-            "FarSmokeCloud-bp"
+            "Repro-FarSmokeCloud-bp"
           ]
         }
       },
@@ -328878,7 +328878,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "FarSmokeCloud-bp"
+          "name": "Repro-FarSmokeCloud-bp"
         },
         "waitS": 30,
         "until": {
@@ -328916,7 +328916,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "FarSmokeCloud-bp.sims3"
+          "file": "Repro-FarSmokeCloud-bp.sims3"
         },
         "waitS": 10,
         "until": {
@@ -329030,7 +329030,7 @@
         "cmd": "delete_scratch",
         "args": {
           "saves": [
-            "FarSmokeOnly-bp"
+            "Repro-FarSmokeOnly-bp"
           ]
         }
       },
@@ -329185,7 +329185,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "FarSmokeOnly-bp"
+          "name": "Repro-FarSmokeOnly-bp"
         },
         "waitS": 30,
         "until": {
@@ -329223,7 +329223,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "FarSmokeOnly-bp.sims3"
+          "file": "Repro-FarSmokeOnly-bp.sims3"
         },
         "waitS": 10,
         "until": {
