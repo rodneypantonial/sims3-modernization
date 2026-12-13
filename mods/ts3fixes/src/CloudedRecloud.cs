@@ -504,6 +504,20 @@ namespace Ts3Fixes
             return s == 1;
         }
 
+        // householdtargets: wish subjects (NodeSubject) and opportunity sources / targets (SourceOrTargetInfo) hold an ObjectGuid, not the
+        // object, so the reference walk cannot see their lot. The object's lot is added to the household's lots.
+        static void HwIdLot(object node, Dictionary<object, bool> lots)
+        {
+            Sims3.Gameplay.DreamsAndPromises.ActiveNodeBase.NodeSubject n = node as Sims3.Gameplay.DreamsAndPromises.ActiveNodeBase.NodeSubject;
+            Sims3.Gameplay.Opportunities.Opportunity.SourceOrTargetInfo t = n == null ? node as Sims3.Gameplay.Opportunities.Opportunity.SourceOrTargetInfo : null;
+            if (n == null && t == null || !ShortcutOn("householdtargets")) return;
+            if (t != null && t.WorldId != GameUtils.GetCurrentWorld()) return;   // an id of another world names nothing here
+            ObjectGuid id = n != null ? n.mObjectId : t.ObjectId;
+            if (id == ObjectGuid.InvalidObjectGuid) return;
+            GameObject g = GameObject.GetObject(id);
+            if (g != null && !g.HasBeenDestroyed && g.LotCurrent != null) lots[g.LotCurrent] = true;
+        }
+
         // RcReach as a resumable walk (docs/416 §5: the in-play trigger's pre-check walks it in slices). Step(untilUs) walks until the
         // deadline (read every 64 nodes; long.MaxValue = to the end): 1 = done, 0 = past the cap (incomplete), -1 = more to walk.
         sealed class RcReacher
@@ -539,6 +553,7 @@ namespace Ts3Fixes
                             continue;
                         }
                         if (e.Key is SimDescription || e.Key is Household) continue;
+                        if (!lotObjects) HwIdLot(e.Key, lots);   // household walks: a wish or opportunity target held only by id
                     }
                     if (e.Value >= maxDepth) continue;
                     if (!RecloudCore.Children(e.Key, kids, cap - nodes - q.Count)) return 0;

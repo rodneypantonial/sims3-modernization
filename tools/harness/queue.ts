@@ -1620,6 +1620,8 @@ export const NEVER_LOG: Record<string, number> = {
   // an object that stood there lost its parent's slot to a page-in (docs/370 §220.5d), and a set piece that could not be put back (§220.5b)
   'clouded: ERROR slot-lost lot=0x\\w+ ': 0,
   'cloudedborn: movieset-reslot lot=0x\\w+ .*ok=False': 0,
+  // a household Sim missed the start of work or school because the lot was out (CloudedRabbitHoleHousehold.cs HwMiss)
+  'household-miss: \\w+ lost to a lot that is out': 0,
 };
 // first loads the save guard cannot judge by id: refill rows, and born or deferred rows with only counts, where an extra object may hide a lost one.
 // Healthy lots log them too (script-made objects), so this is a REPORT, never a FAIL. '' = none
@@ -2285,6 +2287,9 @@ if (values['self-check']) {
     const twinSlot = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedTwinSlot.cs'), 'utf8'), bornSrc = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedBorn.cs'), 'utf8');
     for (const [src, text] of [[twinSlot, '"clouded: ERROR slot-lost lot=0x" + '], [twinSlot, '"clouded: slot-check lot=0x" + '], [bornSrc, '"cloudedborn: movieset-reslot lot=0x" + '], [bornSrc, '" ok=" + ok);'], [bornSrc, '"cloudedborn: movieset lot=0x" + ']]) assert.ok(src.includes(text), `no longer logged: ${text}`);
     assert.match(readFileSync(import.meta.filename, 'utf8'), /\n  const slots = slotReportLine\(ruleLog\);\r?\n  if \(slots\) row\.verdict\.push\(/);
+    assert.equal(neverLogVerdict('ts3fixes: household-miss: school lost to a lot that is out sim=Judy Bunch start').length, 1);
+    assert.deepEqual(neverLogVerdict('ts3fixes: cloudedborn: rhhh late page-in sim=Judy Bunch wait=0.4 min'), []);
+    assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedRabbitHoleHousehold.cs'), 'utf8').includes('"household-miss: " + what + " lost to a lot that is out sim="'), 'the household-miss text NEVER_LOG matches');
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);

@@ -374,6 +374,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnloadDesimFarSave value="True" />
     <kUnloadDesimFarWake value="True" />
     <kUnloadDesimFarBlock value="False" />
+    <kHouseholdTargets value="True" />
     <kCloudedSaveLoadNpc value="True" />
     <kCloudedHouseboats value="True" />
     <kCloudedHbSail value="True" />

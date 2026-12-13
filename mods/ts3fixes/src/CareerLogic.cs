@@ -1,4 +1,5 @@
 using System;
+using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
@@ -88,9 +89,19 @@ namespace Ts3Fixes
         }
 
         // ---- gotoworkstale ----
-        internal static bool GwSkip(bool on, bool stillOwnersJob, bool hasLocation, bool hasLevel)
+        // a school is CareerManager.School, never .Occupation: both are the owner's (a child without a school bus has only this push)
+        static int GwPush(Career c)
         {
-            return on && (!stillOwnersJob || !hasLocation || !hasLevel);
+            SimDescription d = c.OwnerDescription;
+            CareerManager cm = d == null ? null : d.CareerManager;
+            bool targets = ShortcutOn("householdtargets");
+            RhHeld h;
+            // a household career still held outside the manager goes back in, bound or parked, before it is judged
+            if (targets && cm != null && sRhHeld.TryGetValue(d, out h) && (h.Job == c || h.School == c) && !sRhHhParked.ContainsKey(d) && IsPlayerDesc(d))
+                RhHhUnlend(RhGate(d, CloudedRhGateCore.kEnLevel, false));
+            bool parked = targets && RhHhParkedOcc(c);
+            return CloudedRhHouseholdCore.WorkPush(ShortcutOn("gotoworkstale"), targets, cm != null && (cm.Occupation == c || cm.School == c),
+                parked ? false : c.CareerLoc != null, c.CurLevel != null, parked, parked && RhHhWaitQueued(c));
         }
 
         public class GoToWorkStaleHook
@@ -100,11 +111,9 @@ namespace Ts3Fixes
                 try
                 {
                     Career c = (Career)(object)this;
-                    if (ShortcutOn("gotoworkstale") && GwSkip(true, c.OwnerDescription != null && c.OwnerDescription.Occupation == c, c.CareerLoc != null, c.CurLevel != null))
-                    {
-                        PatchCounters()[2672]++;
-                        return;
-                    }
+                    int p = GwPush(c);
+                    if (p == CloudedRhHouseholdCore.kPushStale) PatchCounters()[2672]++;
+                    if (p != CloudedRhHouseholdCore.kPush) return;
                 }
                 catch (Exception) { PatchCounters()[2673]++; }
                 PushOrig();
