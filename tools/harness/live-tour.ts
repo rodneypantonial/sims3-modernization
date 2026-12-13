@@ -30,7 +30,7 @@ export function sampleBad(p: Place, c: any, cam: { x: number; z: number }): stri
 
 // signs that mean nothing at this place, and every sign of a sample that does not count, print "-", never 0
 export function sampleLine(p: Place, c: any, bad: string, arrivals: number): string {
-  const r = c?.result ?? {}, v = (x: any) => x ?? '-', n = (x: any, on = true) => bad || !on ? 0 : v(x);
+  const r = c?.result ?? {}, v = (x: any) => x ?? '-', n = (x: any, on = true) => bad || !on ? '-' : v(x);
   return `livesample: place=${p.name} kind=${p.kind} ok=${bad ? 0 : 1} why=${bad || '-'} day=${v(r.day)} hour=${v(r.hour)} min=${v(r.minutes_total)} speed=${v(r.speed)}`
     + ` venue=${n(r.venue, p.kind === 'venue')} street=${n(r.street, p.kind === 'street')} near=${n(r.near)} guests=${n(r.guests, p.kind === 'home')} arrivals=${n(arrivals, p.kind === 'home')}`
     + ` live=${n(r.total)} hidden=${n(r.hidden)} animals=${n(r.animals)} errors=${v(r.errors)} type=${v(r.place_type)} lot=${v(r.place_lot)} sel=${v(r.sel_lot)} cam=${v(r.cam_x)},${v(r.cam_z)}`;
