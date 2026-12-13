@@ -77,7 +77,8 @@ if (pkg !== undefined) {
 // 1. defaults
 const sw0 = switches(offT);
 for (const k of set.on) want(offT[k] === false, `default: tuning ${k} is not False`);
-for (const n of ['farfirst', 'farsim', 'farsimt3', 'farsimt4', 'farsimoneinst', 'farhold', 'farsimring', 'farsimnraas', 'farsimfloor', 'eventcrowd']) want(sw0.get(n) === false, `default: switch ${n} is not off`);
+for (const n of ['farfirst', 'farsim', 'farsimt3', 'farsimt4', 'farsimoneinst', 'farhold', 'farsimring', 'farsimnraas', 'farsimfloor']) want(sw0.get(n) === false, `default: switch ${n} is not off`);
+want(sw0.get('eventcrowd') === true && sw0.get('clouddesimreturn') === true, 'default: eventcrowd and clouddesimreturn are on (2026-12-13)');
 want(problems(offT).length > 0, 'default package passes the -on check');
 // 2. the -on package
 for (const b of problems(onT)) fail.push(`-on package: ${b}`);

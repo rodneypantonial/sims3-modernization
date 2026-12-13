@@ -363,7 +363,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedStoneCleanup value="True" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
-    <kCloudedDesimReturn value="False" />
+    <kCloudedDesimReturn value="True" />
     <kFarRebuildUnseen value="False" />
     <kCloudedDesimWake value="False" />
     <kCloudedDesimTied value="False" />
@@ -1435,7 +1435,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarSimAway value="False" />
     <kNpcPartyHostWake value="False" />
     <kClubKeep value="False" />
-    <kEventCrowd value="False" />
+    <kEventCrowd value="True" />
     <kLiveCensus value="False" />
     <kCompatStoryProgressionShim value="False" />
   </Current_Tuning>
