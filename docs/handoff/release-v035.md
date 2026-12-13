@@ -60,3 +60,9 @@ Written 2026-12-12 on the EA laptop. Offline only: no game run. No tag, no GitHu
 
 ## Commands
 `git -C .claude/worktrees/release-v035 log --oneline 58bc891e3..HEAD`; push with the PERSONAL_GITHUB_TOKEN credential helper.
+
+## Fold 2026-12-13: gotoworkstale-school (bugfix/gotoworkstale-school-1213, 462e63243)
+- Merged into release/v035 on top of 1047adfe2 (no conflicts). Our bug since v0.3.0: `kGoToWorkStale` dropped every go-to-school push (docs/574 §9).
+- **The final Steam AND EA packages must be rebuilt with this commit** (done after tonight's imports, 20:00 PHT). The Lenovo compiles EA.
+  The set `earc-v035-1212` and any Steam set built before this fold do not contain it.
+- CHANGELOG line written in plain words, no hiding. Proof job: see queue `v035-school-1213` (not started).
