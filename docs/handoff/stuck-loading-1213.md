@@ -159,7 +159,32 @@ Dry run: `node tools/harness/queue.ts --dry-run tools/harness/queues/play-wait-i
 
 New doc number through `tools/agent-merge.cjs` / `tools/registry.ts`; index line in `docs/index.md`; docs/51 entries: "flag bits 0x42 mean not loaded" [inferred], "a wait on the helper task answers on the helper task" [inferred until read]; PLAN.md "Where things stand" line. Addresses above are Steam 1.67.
 
+## 8a. Build risks checked (second agent, 2026-12-13) and two corrections to sections 2 and 5.4
+
+Addresses are Steam 1.67. The managed classes `ScriptCore.World`, `ScriptCore.CallbackObject` and `MiniLoad` decompile to identical text on Steam 1.67 and EA 1.69 [verified].
+
+**Risk 1, can `ScriptCore.World.WaitForLot` be patched: yes by precedent [inferred, static].** The shipped mod already patches three methods of the same class through the same `Patch` helper (`FindGoodLocation`, `FindGoodLocationOnWorld`, `FindPlaceOnRoadOffScreen`), and `Patch` keeps the vtable slot of virtual methods. The body has locals, so the inline-shape guard does not refuse it. Not seen: a log line `World.WaitForLot: ok`, because nothing was built. Only `MiniLoad` and `PlayFlowModel` (near line 1146 of the decompile) were found as callers in the types read, so it should not be compiled before the first Play. The hook must be an instance class with an instance stub.
+
+**Risk 2, does a wait started on a helper task answer on that task: yes [verified, disassembly].**
+- `World_WaitForDetailedLots 0x78F1A0` reads the current task id (host slot `+0x118` = `0xD70E90`, field `+0xBC8`), stores it in a waiter object allocated per call, registers the wait under that id (`+0x120` = `0xD77F30`, map at host `+0x1720`) and yields only that task (`+0x11C`).
+- The answer (`0x78E8F0` -> `+0x124` = `0xD77FB0`) uses the id in the waiter. An id that is no longer in the map is ignored. Managed results are keyed by the same id.
+- So two tasks can wait at once.
+- Open: what a save does with a helper task still blocked in the native wait after the guard fired. Other `LoopTask`s are live at every save (docs/247), but none of them is blocked in a native wait. Check it before the switch goes on, or destroy the helper when the guard fires (then no late answer exists).
+
+**Correction 1: there is a second endless condition before the 0x42 test [verified, disassembly].** The waiter's own loop (`0x792FB0`, message `0x55AF20C7`) asks `0x789370` for the lot. While lot `+0xC1` is set and lot `+0xC2` is clear it keeps waiting and never starts the object poller. Only after that are the flag bits 0x42 tested. `+0xC1` is the active/detailed byte (docs/1007, lotstream.cpp); `+0xC2` is likely "the lot's objects are in the scene", so the stuck part could be the lot's scene add `0xAC1130` [inferred]. `0xC6A020` applies the same two tests to every lot, which supports "still loading" as the meaning [inferred].
+The probe must report both bytes; with only the 0x42 count a lot stuck here reads "pending 0". `PlayWaitFacts` needs the two bytes and `Moving` must count a change in them.
+
+**Correction 2: the object poller does not run on the sim thread.** It is posted to `MessageServer 0x44C470`, which docs/94 calls the main server; our internal calls run on the sim thread. Section 5.4 ("on the sim thread") would walk the tree while another thread changes it. Either run the walk as a message on that server, or make it a guarded bounded read that answers "?" on any doubt. Decide this first.
+
+Layout for the walk [verified, disassembly]: manager `[0x11D1CF8]`; hash table at `+0x1074` (buckets `+4`, count `+8`; entry: lot id `+0/+4`, value `+8`, next `+0x10`); value vtable `+8` (level, 0, 0) gives the level node, levels from 0 until null; node `+0x10` -> `+0x1C` = layer (null ends the loop); layer `+8` = tree; tree `+4` = object array; node `+0x20..+0x24` = index list, children from `+0x18` (entry minus 8, next at `+8`). Object: flags `+0x40`, type mask `+0x44`. EA's `0x6EDBB0` also flushes the tree (`0x6E4130`) and writes a static list, so do not call it from another thread.
+Not found yet: the class behind the value's vtable `+8` (whether the call is free of side effects), and the object id offset needed to name an object. EA 1.69: nothing mapped.
+
 ## 9. Done / left
+
+Second agent: section 8a only, no product code. It ran out of context on the native reading. Next, in this order: decide the probe's thread, 5.1 core plus self-test, 5.2 lines, 5.3 guard, 5.5, then 5.4. The managed steps do not depend on 5.4 (`pending` stays `?`).
+Disassembly needs a 32/64-bit matching capstone: a venv in the session scratchpad works, the system Python does not.
+
+First agent:
 
 Done: flow read end to end, the stopping point, the native wait condition, hypotheses A and C ruled out, the review of our unload and page-in paths in the play flow, this design.
 Left: all code (5.1 to 5.5), self-test, mutants, both compiles, the queue file and its dry run, the docs, and the open question of who sets the flag (5.4 or a tester capture).
