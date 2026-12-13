@@ -42,3 +42,17 @@ Verified: `sBsVoodoo`, `sBsDragon`, and also `sBsHyp`, `sBsQueasy`, are keyed by
 patch is missing; line `buffstate: dropped N table entries of removed Sims`. Live Sims keep their entry. New selftest
 `tools/selftest/buffstate/run.ts` (scenarios, 3 mutants, glue pins), listed in `tools/selftest-all.ts` (one line).
 Not done: the dead Sim's EA listener itself is not removed from EventTracker (EA leaves it too).
+
+## Task 5 (comment item 7), read only, no code
+Depth: ini descriptions, `CasTrimKeep.cs` in full, greps in `castrim.cpp` and `lptrim.cpp`. `thumbstall.cpp` was not opened.
+| Cache | Verdict | Evidence |
+|---|---|---|
+| `[CasTrim]` Mode 3 (on) | Household and selected Sim: safe [verified]. Held NPC descriptions: open [inferred] | It erases cached part compositors (2 references, not in the live set EA's own save writer names, old, never found by the async loader). `CtKeepList` keeps every outfit of the active household's descriptions (with or without a body), the selected Sim and instantiated Sims of unknown scope. A description that clouding or far-Sim holds outside EA's save graph (urn ghosts, `CiUrnsHeld`; far holds) is in neither list. A compositor is a cache entry and is built again from the outfit when a database holds it (`cas trim: ... trimmed then loaded again`); the detector line `MISSED after a trim` must stay 0. Not proven: that a held description's outfit is always in a database. |
+| `[OutfitFirst]` Mode 2 (on) | Evicts nothing [inferred from its description, code not read] | "Same builds, another order; nothing is skipped." |
+| `[ThumbStall]` Action 1 (on) | Evicts nothing [inferred from its description, code not read] | Aborts one waiting portrait request; the portrait is asked for again later. |
+| `[LotPool]` Trim (on) | Evicts nothing [verified, `lptrim.cpp:17`] | Only cores whose every slot is free leave the pool, under the pool's lock; a later page-in allocates again. |
+Follow-up (not built, crosses the far-Sim lane's files): put the outfits of held descriptions on the CasTrim keep list, and add `MISSED after a trim` as a forbidden line to the clouding and far queues.
+
+## State at the end
+Commits on dev `bugfix/cache-audit-fixes-1213`: task 1 00eb61ca0, task 2 695228b79, task 3 4fcb7383d, task 4 2e03bc16a, then this note.
+ts3fixes compiles for EA 1.69 and Steam 1.67 at the tip. No native change. No game run, no selftest-all, no builds.json entry.
