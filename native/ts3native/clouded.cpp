@@ -1303,6 +1303,7 @@ static DWORD RkEaLoad(ClP lot, DWORD ctx, DWORD table, DWORD set, u8* flag);
 static int g_clSaveLoad;                              // [Clouded] SaveLoad (needs Born live)
 static bool g_clArmed;  // ts3fixes armed its EndLoadObjects hold (DeferStage op 3): without it a save load never defers (its post-loads would run unbound)
 static ClLot g_clDefList[CL_MAX];                     // the defer list of this world key (rows staged by ts3fixes at a save)
+static bool g_clInLoad;  // EndLoadObjects pre-hook (list mismatch): page in while the load's reader is live, world not loaded yet
 static int g_clDefListN, g_clDefN;                    // list rows; CL_SLDEF rows in g_clSet
 static wchar_t g_clDefFor[MAX_PATH], g_clDefSrc[MAX_PATH];
 static wchar_t g_clDefFrom[MAX_PATH];  // docs/370 §10.3: the file a deferred page-in reads (g_clDefSrc, or its snapshot after the defer match)
@@ -1491,7 +1492,9 @@ static bool ClStaysIn(DWORD flags, bool keepOn, int cloudCount) {
 }
 
 static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* defer) {
-    if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || CL_RB(wm + 0x41)) return 1;
+    // docs/370 sec. 233: our own page-in calls this slot too. During load-now the world is not up yet, so without this the thunk
+    // deferred the same lot again: 0 objects, a second row of the lot (sv-int1212e-matrix: 10 of 10 lots, left 11..20)
+    if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || CL_RB(wm + 0x41) || g_clInLoad) return 1;
     if (!Readable((const void*)(uintptr_t)lot, 0x410) || CL_RD(lot) != CL_LOT_VT) return 2;
     if (CL_RB(lot + 0xC1)) return 3;
     const DWORD type = CL_RD(lot + 0x408);  // World_GetLotType 0x787FF0: 0 residential, 1 community, 2 tutorial
@@ -1761,7 +1764,6 @@ static const ClBindOps kClBind = {ClBFind, ClBComp, ClBBind, ClBStack, ClBFlag};
 static DWORD g_clBound[8192];  // save indexes bound by the last deferred page-in (ts3fixes runs their PersistPostLoad)
 static int g_clBoundN;
 static int g_clBoundB;  // bound by the last deferred page-in (its "bound N of M" line; set in ClLayerPost, sync or sliced)
-static bool g_clInLoad;  // EndLoadObjects pre-hook (list mismatch): page in while the load's reader is live, world not loaded yet
 
 // objects already on a born lot that the page-in may load next to: none, or exactly the count ts3fixes announced for this lot
 // (Mark op 5: its terrain ponds, LotPond, which EA makes outside the object layer the skip leaves out; docs/370 §16)
@@ -3516,15 +3518,18 @@ static DWORD __cdecl ClIcDeferRow(DWORD lo, DWORD hi, int what) {
 static int ClLoadNowImpl() {
     int fail = 0;
     g_clInLoad = true;
-    for (int i = g_clSetN - 1; i >= 0; i--) {
-        if (!(g_clSet[i].defer & CL_SLDEF)) continue;
-        const ClU64 id = g_clSet[i].id;
-        const int rc = ClPageInImpl(id);
-        ClDoneImpl(id, rc, 1);
-        fail += rc != 0;
-        if (i > g_clSetN) i = g_clSetN;
+    __try {
+        for (int i = g_clSetN - 1; i >= 0; i--) {
+            if (!(g_clSet[i].defer & CL_SLDEF)) continue;
+            const ClU64 id = g_clSet[i].id;
+            const int rc = ClPageInImpl(id);
+            ClDoneImpl(id, rc, 1);
+            fail += rc != 0;
+            if (i > g_clSetN) i = g_clSetN;
+        }
+    } __finally {
+        g_clInLoad = false;  // a fault must not leave it set: every later lot load would skip the thunk's checks
     }
-    g_clInLoad = false;
     return fail;
 }
 static int __cdecl ClIcDeferLoadNow() { CL_GUARDED(ClLoadNowImpl()) }

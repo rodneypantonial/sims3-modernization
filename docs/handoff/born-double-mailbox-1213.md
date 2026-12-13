@@ -1,4 +1,66 @@
-# Handoff: born-double-mailbox-1213 (branch `bugfix/born-double-mailbox-1213`, base 2807baf09)
+# Handoff: born-double-mailbox-1213
+
+## State after the second builder (2026-12-13, about 22:45): READ THIS FIRST
+Context cap reached. One native edit made, **NOT compiled, NOT tested, not reviewed**. Steps 1, 3, 4, 7, 8 have no new code.
+
+**Root cause of the 0 objects (step 2) [verified: source + log].** `ClLayerRun` calls the lot's vtable slot +0x24, which is our own
+`ClThunk`. `ClWhy` passes a call to EA only when the world is up (`wm+0x41`). During load-now it is not up yet, the fresh script context
+has +0x42 set, the list row exists: the thunk defers the same lot AGAIN and returns 1 with nothing loaded. Proof: `left=11, 12 .. 20` in
+the ten load-now lines (the set grew by one row per lot), `load 0x1 ctx 1 objects 0`. Load-now can never have worked.
+**This also explains finding 5 [verified]:** every lot then had TWO rows; M has exactly 10 + 3 + 7 = 20 later page-ins. The second row
+is what loaded the second copy (`identity collision` on every id), not a retry.
+Edit made: `ClWhy` returns 1 (EA load) while `g_clInLoad`; `ClLoadNowImpl` clears `g_clInLoad` in `__finally`.
+Unproven: that `0x950280` queues rows during load-now (with the reader alive it does after load: smoke `bound 2 of 2`; after the reader
+is gone it does not: `bound 0 of 0`), and that EA's `EndLoadObjects` body then post-loads the bound objects. Check `RkWorldLot` /
+`RkEaLoad` (RecordSkip) on this path: they run in the thunk before and after `ClWhy` and were not read.
+
+**Step 1, why deferred before the match [verified].** `defer\<world>.txt` is keyed by world name only. The smoke job wrote it (guid f875..,
+ticks 5298); the matrix job loaded another game of the same world (f1b5..). The thunk defers while lots load; guid and clock are compared
+only in `EndLoadHook`, after all lots. Smallest fix (design, no code): at `ClDeferWrite` store the identity of the saved `.nhd` (size +
+hash of its DBPF header and index) in the list head; `ClReadDefer(src)` compares it with the file being loaded before the first lot and
+drops the list when it differs or is missing (old lists too). Open: which `.nhd` path is final when `ClDeferWrite` runs, and whether EA's
+copy into the working folder is byte-equal; if not, carry the check another way. Keep `ClIcDeferMatch` as the second guard.
+With the list proven first, load-now is left for switch-off and hold-refused only.
+
+**Step 2, fallback still open:** a row that load-now refuses (-4 .. -13, -20, -99) still stays deferred while EA disposes the reader. The
+original load arguments are gone by then, so EA's path cannot be run for it. Proposal: hold the reader (`CslHold`) when rows are left.
+Also: one `CL_GUARDED` covers all lots, a fault in one leaves the rest out; guard each lot. Also refuse a defer of a lot already in the set.
+
+**Step 3 (no code):** in `CbPageIn`, where `csl && sCslReader == null` is logged: if the lot's native count already holds objects of its row,
+end the row without loading, mark it (`sCbEnsureHeld` already refuses re-cloud), log it.
+
+**Step 4 (open).** S 1341-1392: 8 records loaded, 2 bound, at the check 4 listed (2 of them `late`/random) plus 2 fresh unlisted = 6
+native, so 4 of the loaded records were gone by then. Who removed them, and why EA's step saw no mailbox, is not known. The count line
+in `CbEnsure` is not written. EA's `Lot.EnsureLotObjects` was not read (no ilspycmd on this machine).
+
+**Step 5.** Four lots, not three: 0x6C11001BCDB06340, 0x6C11001C10891B60, 0x6C11001C10891B70 and 0xF32A0015C37424A0 (M 1484). The page-in is
+right, the count is wrong [verified]: the count 2 comes from the other game's list. The third record is in the save file itself, ids
+0xF1B500F43F3FFAB0, 0xF1B500F43F400BE0, 0xF1B500F43F3FDED0, 0xF1B500F43F3FF3B0 (M 1608, 1619, 1630, 1761): the id prefix is that of the
+loaded game, so it was made during play there. Worth 0. Its class is NOT in the logs: read it from the save's `.nhd` or log the product key.
+
+**Step 6.** In this run all 10 lots are vacant homes; the list says 2 objects for each (Mailbox, TrashcanOutside), four hold a third. No
+furnished home or community lot was hit. The mechanism does not look at the size of a lot: it hits every lot on the list. Community
+lots and vacant furnished homes are allowed on the list [verified, `ClWhy` takes type 0 vacant and type 1; S deferred 0x0908001F82494770,
+worth 14700, 2 objects], so a larger lot can get into the same state [inferred, not seen]. Its objects come back without a script
+(dead), doubled by the second row, and that is what the next save writes [verified for the small lots: S reads `objects 8`, `bound 2 of
+2`]. Saved script state (inventory, skill progress, ownership) of such a lot would be lost for good after that save [inferred].
+Occupied household homes are not on the list. Warn testers strongly: loading an older or other save of a world whose last save was
+made in another game, then saving over it, is the dangerous order.
+
+**The dive lots agent's three faults (446a57b8f, section B).** None explains the `NO`.
+1. Staged list left after a failed save: real, different cause. Smallest fix: in `ClSavePost`, `if (result) g_clStageN = -1;`.
+2. `ClOpenImpl` may use an earlier manifest (`exact` false): separate path (born set, not the defer list). Not fixed; for the manifest owner.
+3. Old skip-list records on re-clouded and deferred lots: not checked here. Not the cause: the bad rows come from the defer list itself.
+
+**Riskiest for the review:** `g_clInLoad` now lets every lot load through untouched while it is set; `ClPageInPrep` also relaxes its world
+check on it. Nothing here has run. Self-test still to write: the real `ClWhy` / `ClThunk` with `g_clInLoad` must not add a row (mutant:
+drop the condition), and the set count must fall by one per load-now.
+
+Next commands: native selftest and `native/ts3native/build.cmd` for both editions through `capped.ps1`, then `bornensure`, then the
+compiles below. docs/370, docs/51, PLAN.md, the queue and the class-count agent op are all still to do.
+
+---
+# Earlier handoff (branch `bugfix/born-double-mailbox-1213`, base 2807baf09)
 
 Task: lots that come back with a second Mailbox / TrashcanOutside pair and then count as failed page-ins
 (job sv-int1212e-matrix, build 1212e eed9f922e, dev PR #3 comments 7673545563, 7673182061, 7673551952).
