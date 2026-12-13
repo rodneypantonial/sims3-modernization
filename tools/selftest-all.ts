@@ -51,6 +51,9 @@ const SKIP_DIRS = new Set(['node_modules', 'bin', 'obj', 'build', 'out']);
 const ARGS: Record<string, string[]> = {
   '.claude/hooks/orchestrator-guard.ts': ['--self-check'],
   '.claude/hooks/night-ask-guard.ts': ['--self-check'],
+  '.claude/hooks/log-read-guard.ts': ['--self-check'],
+  'tools/harness/log-request.ts': ['--self-check'],
+  'tools/harness/log-lines.ts': ['--self-check'],
   'tools/local-re/run.ts': ['--selftest'],
   'tools/local-re/coverage.ts': ['--selftest'],
   'tools/local-re/score.ts': ['--selftest'],

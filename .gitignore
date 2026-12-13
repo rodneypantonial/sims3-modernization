@@ -79,3 +79,4 @@ native/exitdiag/out/
 
 # orchestrator guard override (only the user creates it)
 .claude/orchestrator-off
+.claude/log-guard-off

@@ -1,0 +1,31 @@
+{
+  "_doc": "Patterns for .claude/hooks/log-read-guard.ts (AGENTS.md Token discipline (7)). Paths are normalized to forward slashes; a '*' in a token is replaced by 'x' before testing. Off switch per machine: create .claude/log-guard-off (gitignored; the Lenovo does).",
+  "logPatterns": [
+    "(^|/)[^/]*ts3native[^/]*\\.(log|txt)$",
+    "(^|/)[^/]*ts3fixes[^/]*\\.(log|txt)$",
+    "(^|/)ScriptError[^/]*\\.xml$",
+    "(^|/)(crash|hang)[^/]*\\.(txt|log|json|xml)$",
+    "(^|/)crash-?reports?/",
+    "\\.(dmp|mdmp)$",
+    "(^|/)(ApexRadiance_LOG|bridge32|bridge64|earlyfix)[^/]*\\.(txt|log)$",
+    "(^|/)probe-out/.+\\.(log|jsonl|dmp|xml|txt)$",
+    "(^|/)ts3-runs/.+\\.(log|jsonl|txt|xml)$",
+    "(^|/)userlogs/",
+    "(^|/)(queue|chain)[^/]*\\.(log|jsonl)$",
+    "(^|/)repro[^/]*\\.jsonl$"
+  ],
+  "allowPaths": [
+    "(^|/)probe-out/log-requests/",
+    "(^|/)probe-out/[^/]*/?selftest[^/]*$",
+    "(^|/)NOTE-[^/]*\\.txt$"
+  ],
+  "guardedDirs": ["(^|/)probe-out(/|$)", "(^|/)ts3-runs(/|$)", "(^|/)userlogs(/|$)"],
+  "allowScripts": [
+    "(^|/)tools/harness/(status|verdict|triage-diff|waitfor|run-verdict|verify-verdicts|log-issues|log-sinks|log-lines|log-request|chain|propagate|reap-watchers|idle-watchdog)\\.ts$",
+    "(^|/)tools/(selftest-all|ai-usage)\\.ts$"
+  ],
+  "grantMinutes": 10,
+  "logLinesPerHour": 30,
+  "nightStartPht": 23,
+  "nightEndPht": 8
+}
