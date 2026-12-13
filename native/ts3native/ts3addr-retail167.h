@@ -901,6 +901,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00950240, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x009503F3, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00951420, 0x0094FE70},
+    {0x00951890, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x009519C0, 0x00950410},
     {0x00951AE0, 0x00950530},
     {0x00951B5E, 0x009505AE},
@@ -917,6 +918,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00959000, 0x00957A30},
     {0x00959060, 0x00957A90},
     {0x00959670, 0x009580A0},
+    {0x0095AD70, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0095BA60, 0x0095A490},
     {0x0095EFB6, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0095EFF2, 0x0095D9B2},
@@ -1901,7 +1903,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1863;
+constexpr int ts3addr_count = 1865;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)
