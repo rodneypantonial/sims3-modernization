@@ -548,8 +548,8 @@ namespace Ts3Fixes
                 if (s != null) DsBuilt((SimDescription)(object)this);
                 if (s != null && !had) DvGrant((SimDescription)(object)this, s);
                 if (s != null && !had && sUdStash.Count > 0) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
-                if (s != null) HeldBackTick();   // HeldRefs.cs: the new body takes over the references kept for it
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
+                if (s != null) HeldBackTick();   // HeldRefs.cs: the new body takes over the references kept for it
                 return s;
             }
             public Sim PosOrig(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate) { return null; } // receives SimDescription.Instantiate(Vector3,ResourceKey,bool,bool)
