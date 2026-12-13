@@ -29,12 +29,30 @@ static class LivenessTest
         Eq("need", 5, c.Need(3, 8));
         Eq("need met", 0, c.Need(8, 8));
         Eq("need over", 0, c.Need(9, 8));
+
+        // Short (far-park-crowd-1213): a venue in view that misses Sims makes the floor short, whatever the radius count says
+        Eq("short venue in view", 8, c.Short(9, 8, 8));       // 9 live in the radius, target 8, the venue wants 10 and has 2
+        Eq("short venue not in view", 0, c.Short(9, 8, 0));
+        Eq("short radius only", 5, c.Short(3, 8, 0));
+        Eq("short larger of both", 5, c.Short(3, 8, 2));
+        Eq("short venue full", 0, c.Short(9, 8, -3));
+        Eq("short floor off", 0, c.Short(0, 0, 8));           // kFarSimFloorCount 0 or no EA demand: the floor stays off
+
         c.Woke(1, 100); c.Woke(2, 100);
         Eq("need pending", 3, c.Need(3, 8));
         Eq("need pending exact", 0, c.Need(6, 8));
+        Eq("short venue pending", 6, c.Short(9, 8, 8));      // the two woken Sims on their way count against the venue gap
+        Eq("short venue pending met", 0, c.Short(9, 8, 2));
         Eq("pending count", 2, c.Pending);
         Eq("is pending", true, c.IsPending(1));
         Eq("not pending", false, c.IsPending(3));
+
+        // IsArrived (far-park-crowd-1213): a Sim woken for a venue stays pending while it is only near the viewers
+        Eq("arrived gone", true, LivenessCore.IsArrived(true, false, true, false));
+        Eq("arrived radius near", true, LivenessCore.IsArrived(false, true, false, false));
+        Eq("arrived radius far", false, LivenessCore.IsArrived(false, false, false, true));
+        Eq("arrived venue near only", false, LivenessCore.IsArrived(false, true, true, false));
+        Eq("arrived venue settled", true, LivenessCore.IsArrived(false, false, true, true));
 
         // Prune: timed out (>= max) or arrived
         c.Woke(3, 150);

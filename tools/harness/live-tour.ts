@@ -28,12 +28,18 @@ export function sampleBad(p: Place, c: any, cam: { x: number; z: number }): stri
   return '';
 }
 
+// {low_autonomy: 5, rabbit_hole: 2} -> "low_autonomy:5,rabbit_hole:2" (one token, sorted); no reasons: "none"; not sent: undefined
+export const whyText = (w: any) => w && typeof w === 'object' ? Object.keys(w).sort().map(k => `${k}:${w[k]}`).join(',') || 'none' : undefined;
+
 // signs that mean nothing at this place, and every sign of a sample that does not count, print "-", never 0
 export function sampleLine(p: Place, c: any, bad: string, arrivals: number): string {
-  const r = c?.result ?? {}, v = (x: any) => x ?? '-', n = (x: any, on = true) => bad || !on ? '-' : v(x);
+  const r = c?.result ?? {}, v = (x: any) => x ?? '-', n = (x: any, on = true) => bad || !on ? '-' : v(x), ven = p.kind === 'venue';
   return `livesample: place=${p.name} kind=${p.kind} ok=${bad ? 0 : 1} why=${bad || '-'} day=${v(r.day)} hour=${v(r.hour)} min=${v(r.minutes_total)} speed=${v(r.speed)}`
     + ` venue=${n(r.venue, p.kind === 'venue')} street=${n(r.street, p.kind === 'street')} near=${n(r.near)} guests=${n(r.guests, p.kind === 'home')} arrivals=${n(arrivals, p.kind === 'home')}`
-    + ` live=${n(r.total)} hidden=${n(r.hidden)} animals=${n(r.animals)} errors=${v(r.errors)} type=${v(r.place_type)} lot=${v(r.place_lot)} sel=${v(r.sel_lot)} cam=${v(r.cam_x)},${v(r.cam_z)}`;
+    + ` live=${n(r.total)} hidden=${n(r.hidden)} animals=${n(r.animals)} errors=${v(r.errors)} type=${v(r.place_type)} lot=${v(r.place_lot)} sel=${v(r.sel_lot)} cam=${v(r.cam_x)},${v(r.cam_z)}`
+    // far-park-crowd-1213, diagnostics (live_census detail; "-" from an agent package without it): the venue as EA counts it against what a player sees
+    + ` onlot=${n(r.lot_sims, ven)} lotplayer=${n(r.lot_player, ven)} lothidden=${n(r.lot_hidden, ven)} lotwhy=${n(whyText(r.lot_hidden_why), ven)} ea=${n(r.ea_count, ven)} going=${n(r.going, ven)}`
+    + ` want=${n(r.want, ven)} wantnow=${n(r.want_scaled, ven)} vtype=${n(r.venue_type, ven)} hiddenwhy=${n(whyText(r.hidden_why))}`;
 }
 
 export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean; result?: any; error?: string }> {
@@ -49,7 +55,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
     if (first.result.hour >= start(places[0])) return { ok: false, error: `FAIL: hollow: the tour starts at hour ${first.result.hour}, after ${places[0].name} opens (${start(places[0])})` };
     const still = await ag('autonomy', { enabled: false, sim: 'active' });
     if (!still?.ok) throw new Error(`autonomy: ${still?.error}`);
-    let samples = 0;
+    let samples = 0, detail = 0;
     for (const p of places) {
       const lot = lotArg(p.visit), at = p.at;
       const setCam = () => ag('camera', at ? { pos: { x: at[0], y: at[1] + 30, z: at[2] - 30 }, target: { x: at[0], y: at[1], z: at[2] } } : { lot });
@@ -61,7 +67,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
       const seen = new Set<string>();
       let ok = 0, n = 0, base = true, sentAt = -Infinity, min = -1, minAt = io.now();
       for (;;) {
-        const c = await ag('live_census', { lot, ...(at ? { x: at[0], z: at[2] } : {}) }), r = c?.ok ? c.result : null;
+        const c = await ag('live_census', { lot, detail: true, ...(at ? { x: at[0], z: at[2] } : {}) }), r = c?.ok ? c.result : null;
         if (r && r.minutes_total !== min) { min = r.minutes_total; minAt = io.now(); }
         if (io.now() - minAt > STALL_S * 1000) return { ok: false, error: `FAIL: the game clock stood still for ${STALL_S} s at ${p.name} (${c?.ok ? `speed ${r.speed}` : c?.error})` };
         const h = r ? (r.minutes_total - midnight) / 60 : -1;
@@ -83,7 +89,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
           n++;
           if (bad) bads[bad] = (bads[bad] ?? 0) + 1;
           else {
-            ok++; hours[Math.floor(h)] = (hours[Math.floor(h)] ?? 0) + 1;
+            ok++; if (r.ea_count !== undefined) detail++; hours[Math.floor(h)] = (hours[Math.floor(h)] ?? 0) + 1;
             for (const k of ['venue', 'street', 'near', 'guests', 'total']) sum[k] = (sum[k] ?? 0) + r[k];
             sum.arrivals = arrivals;
           }
@@ -99,7 +105,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
       if (!ok) return { ok: false, error: `FAIL: hollow: no sample counts at ${p.name}: ${n ? Object.entries(bads).map(([k, v]) => `${k} ${v}`).join(', ') : 'none taken'}` };
       samples += ok;
     }
-    return { ok: true, result: `live_tour: ${places.length} of ${places.length} places sampled, ${samples} samples` };
+    return { ok: true, result: `live_tour: ${places.length} of ${places.length} places sampled, ${samples} samples, venue detail ${detail}` }; // detail: samples with EA's count (a queue that needs them asks in mustMatch)
   } catch (e) { return { ok: false, error: String(e) }; }
 }
 
@@ -121,19 +127,26 @@ export async function selfCheck(): Promise<void> {
       if (o.work && !left && min > 1440 + 625) { left = true; sel = '0xW'; } // his job takes him away once
       const home = a.lot === 'home';
       return { ok: true, result: { day: 'Monday', hour: min / 60 - 24, minutes_total: min, speed, venue: 4, street: 1, near: 3, guests: 2, guest_ids: min > 1440 + 710 ? ['1', '2'] : ['1'], total: 50, hidden: 6, animals: 1,
+        hidden_why: { rabbit_hole: 4, low_autonomy: 2 }, ...(a.detail && !o.old ? { lot_sims: 12, lot_player: 1, lot_hidden: 9, lot_hidden_why: { low_autonomy: 9 }, ea_count: 14, going: 2, want: 15, want_scaled: 13.5, venue_type: 'SummerFestival' } : {}),
         errors: o.errors ?? 0, place_lot: home ? '0xH' : '0xV', place_type: home ? 'kNone' : o.type ?? 'kBigPark', sel_lot: sel, sel_trip: !!goal, cam_x: o.cam ?? 5, cam_z: 5 } };
     };
     const r = await liveTour({ places: o.places ?? places, everyS: 20 }, ag, { now: () => t, out: l => lines.push(l), sleep: async ms => { t += ms; if (!o.frozen) min += ms / 1000 * (speed === 'Triple' ? 5 : 1); } });
     return { r, lines, sent, of: (s: string) => lines.filter(l => l.startsWith(s)) };
   };
   const a = await run();
-  assert.equal(a.r.result?.startsWith('live_tour: 2 of 2 places sampled, '), true, JSON.stringify(a.r));
+  assert.match(a.r.result!, /^live_tour: 2 of 2 places sampled, \d+ samples, venue detail [1-9]\d*$/, JSON.stringify(a.r));
+  assert.match((await run({ old: true })).r.result!, / samples, venue detail 0$/, 'an agent package without the detail is seen in the result');
   assert.deepEqual(a.sent, ['lot:16', 'home'], 'a Sim who is there is not put there again');
   const w = await run({ work: true });
   assert.equal(w.r.ok, true, JSON.stringify(w.r)); assert.deepEqual(w.sent, ['lot:16', 'lot:16', 'home'], 'taken away by his job: put back in time');
   assert.match(a.of('livesample: place=v')[0], / ok=1 why=- day=Monday hour=10\S* min=\S+ speed=\S+ venue=4 street=- near=3 guests=- arrivals=- live=50 hidden=6 /);
   assert.match(a.of('livesample: place=h')[0], / ok=0 why=household .* venue=- street=- near=- guests=- arrivals=- live=- hidden=- /, 'still on the way: no count, not 0');
   assert.match(a.of('livetour: place=h kind=home')[0], / bad=household:\d+ hours=11:\d\S* .*guests=2\.00 arrivals=1 /, 'the guest found at the start is no arrival');
+  // far-park-crowd-1213: the venue as EA counts it; a home has no such signs; an old agent package prints "-", never 0
+  assert.match(a.of('livesample: place=v')[0], / onlot=12 lotplayer=1 lothidden=9 lotwhy=low_autonomy:9 ea=14 going=2 want=15 wantnow=13\.5 vtype=SummerFestival hiddenwhy=low_autonomy:2,rabbit_hole:4$/);
+  assert.match(a.of('livesample: place=h').find(l => / ok=1 /.test(l))!, / onlot=- lotplayer=- lothidden=- lotwhy=- ea=- going=- want=- wantnow=- vtype=- hiddenwhy=low_autonomy:2,rabbit_hole:4$/);
+  assert.match((await run({ old: true })).of('livesample: place=v')[0], / onlot=- lotplayer=- lothidden=- lotwhy=- ea=- going=- want=- wantnow=- vtype=- hiddenwhy=/);
+  assert.equal(whyText({}), 'none'); assert.equal(whyText(undefined), undefined);
   const hollow = async (o: any, re: RegExp) => { const x = await run(o); assert.equal(x.r.ok, false); assert.match(x.r.error!, re); };
   await hollow({ stay: true }, /^FAIL: hollow: no sample counts at v: household \d+/);
   { const s = (await run({ stay: true })).of('livesample: place=v'); // the first sample still shows the speed of the way there
@@ -160,3 +173,7 @@ if (process.argv[1]?.endsWith('live-tour.ts') && process.argv.includes('--self-c
 // mutant: ["event lead hour dropped","(p.event ? EVENT_LEAD : 0)","0"]
 // mutant: ["hours run off at ultra while the Sim is away","const goal = open ? ","const goal = open && there ? "]
 // mutant: ["put back too late","RESEND_S = 10","RESEND_S = 1200"]
+// mutant: ["venue detail printed at a home","lot_sims, ven)","lot_sims)"]
+// mutant: ["detail not asked for","{ lot, detail: true, ","{ lot, "]
+// mutant: ["missing detail prints none","|| 'none' : undefined","|| 'none' : 'none'"]
+// mutant: ["samples without EA's count counted as detail","if (r.ea_count !== undefined) detail++","detail++"]

@@ -44,6 +44,20 @@ namespace Ts3Fixes
         // How many more Sims the floor wants now: target minus live minus woken ones still on their way.
         public int Need(int live, int target) { int n = target - live - mPending.Count; return n > 0 ? n : 0; }
 
+        // far-park-crowd-1213: the floor is short when the radius count is under the target (Need), or when a venue the player
+        // sees misses Sims (seenVenueGap = EA's wanted number minus EA's count for that lot, 0 = no such venue): then the 8 live
+        // Sims within 250 m do not stop it. Woken Sims on their way count against both. Floor off (target 0): never short.
+        // mutant: ["short: venue gap ignored", "g > n ? g : n", "n"]
+        // mutant: ["short: pending not counted on the venue", "seenVenueGap - mPending.Count", "seenVenueGap"]
+        // mutant: ["short: floor off still wakes", "if (target <= 0) return 0;", ""]
+        // mutant: ["short: radius need ignored", "g > n ? g : n", "g > 0 ? g : 0"]
+        public int Short(int live, int target, int seenVenueGap)
+        {
+            if (target <= 0) return 0;
+            int n = Need(live, target), g = seenVenueGap - mPending.Count;
+            return g > n ? g : n;
+        }
+
         // docs/325 budget: one wake per kFrameGap sim frames.
         long mLastWake = long.MinValue / 2;
         public bool BudgetOk(long frame) { return frame - mLastWake >= kFrameGap; }
@@ -67,6 +81,12 @@ namespace Ts3Fixes
         public bool IsPending(ulong id) { return mPending.ContainsKey(id); }
         public void Woke(ulong id, long now) { mPending[id] = now; }
         public delegate bool Arrived(ulong id);
+        // When a woken Sim stops counting as "on its way": gone; woken for the radius count: near the viewers (it counts as live
+        // from then on); woken for a venue: on that lot or in its use list (EA's count has it from then on), never by being near.
+        // mutant: ["arrived: venue wake dropped when near", "forVenue ? atOrGoingToVenue : nearViewers", "nearViewers"]
+        // mutant: ["arrived: radius wake waits for a venue", "forVenue ? atOrGoingToVenue : nearViewers", "atOrGoingToVenue"]
+        // mutant: ["arrived: gone Sim stays pending", "gone || (", "("]
+        public static bool IsArrived(bool gone, bool nearViewers, bool forVenue, bool atOrGoingToVenue) { return gone || (forVenue ? atOrGoingToVenue : nearViewers); }
         public int Prune(long now, long maxTicks, Arrived arrived)
         {
             List<ulong> drop = new List<ulong>();

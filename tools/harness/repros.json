@@ -325726,6 +325726,203 @@
     }
   },
   {
+    "id": "world-far-park-crowd-sv",
+    "bug": "Sunset Valley Summer Festival (Central Park): 10.4 Sims in vanilla, 2.1 with clouding and far-Sim on (docs/handoff/far-park-crowd-1213.md)",
+    "fix": "none: test-only, observes only; the livesample: lines carry the venue as EA counts it (onlot, lothidden, lotwhy, ea, going, want, wantnow, vtype, hiddenwhy), tools/harness/liveness-ratio.ts compares the arms",
+    "save": "menu",
+    "note": "The Sunset Valley tour of world-liveness-visible-sv cut to its festival: the selected Sim and the camera stay on Central Park (0x7D6F001A00D62480) from 10:00 to 15:00 on Monday, the hours 10 to 14 are sampled every 20 s. Same two loads and the same clock step as that repro, so the arms stay comparable with the 2026-12-13 runs. Uses ts3agent and the harness only, so it runs the same without ts3native and ts3fixes. Spawns nobody, commands only the selected Sim. No save, no travel.",
+    "expect": "livetour: line for the festival with ok= above 0, and livesample: lines with ea= and want= filled in (venue detail above 0)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1: with our mod it only writes the cloud marks; the same two loads in every arm, also without our mod"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "again for the second load (ts3agent caps the window at 900 s); live_tour renews it per place"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the one that is measured"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 9
+        },
+        "note": "one start day and hour in every arm (a new game starts on a Sunday morning and runs at ultra until this step: past 9:59 a bare hour 9 would be Monday in one arm and Sunday in the other); a work day, so far careers and rabbit holes act; the hour 9-10 is not counted"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 300,
+        "note": "weekday in the log: fixed to Monday by the step before; the ratio tool still compares day= of the arms"
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 20,
+          "places": [
+            {
+              "name": "festival-summer",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 10,
+              "to": 15
+            }
+          ]
+        },
+        "max": 300,
+        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples, venue detail [1-9]",
+        "note": "livesample: and livetour: lines in this log; hollow when no sample has the selected Sim and the camera there, or when the agent package has no live_census detail (venue detail 0)"
+      }
+    ],
+    "regexCases": {
+      "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples, venue detail [1-9]": {
+        "match": [
+          "live_tour: 1 of 1 places sampled, 38 samples, venue detail 38",
+          "live_tour: 1 of 1 places sampled, 4 samples, venue detail 1"
+        ],
+        "noMatch": [
+          "live_tour: 1 of 1 places sampled, 38 samples, venue detail 0",
+          "live_tour: 1 of 1 places sampled, 0 samples, venue detail 0",
+          "live_tour: 1 of 1 places sampled, 38 samples",
+          "live_tour: 4 of 4 places sampled, 38 samples, venue detail 38"
+        ]
+      }
+    }
+  },
+  {
     "id": "world-liveness-visible-smoke-bp",
     "bug": "does our mod thin out the world the player sees (venue crowd, street in view, NPCs near the camera, guests at home)?",
     "fix": "none: test-only, observes only; tools/harness/liveness-ratio.ts compares the livesample: lines with a run without our mod",

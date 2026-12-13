@@ -33,4 +33,12 @@ assert.ok(lv.includes('if (was && !CbOut(home)) sLg.A[LivenessCore.APaged]++;'),
 assert.ok(lv.includes('static bool LaOn() { return ShortcutOn("farsimaway") && sFs != null && FsoLive(); }'), 'switch');
 const fx = readFileSync(src('Fixes.cs'), 'utf8'), ins = readFileSync(src('Instantiator.cs'), 'utf8');
 assert.ok(fx.includes('case "farsimaway": return Instantiator.kFarSimAway;') && /public static bool kFarSimAway = false;/.test(ins), 'farsimaway is off by default');
+// far-park-crowd-1213: the floor asks the venue near the viewers before the radius count can stop it
+assert.ok(!lv.includes('if (sLg.Need(live, target) == 0) return false;'), 'the radius count alone no longer ends the floor check');
+assert.ok(lv.includes('Lot venue = LgVenue(rCm, hour, out gap); if (sLg.Short(live, target, venue != null ? (int)gap : 0) == 0) return false;'), 'venue gap goes into LivenessCore.Short');
+assert.ok(lv.indexOf('LgVenue(rCm, hour, out gap)') < lv.indexOf('if (venue == null) return false;'), 'venue first');
+assert.ok(lv.includes('IsPlayerSim(s) || World.IsObjectOnScreen(s.ObjectId) || s.SimDescription == null'), 'a parked Sim on screen is no floor candidate (no pop-in), player Sims never');
+assert.ok(lv.includes('bool forVenue = sLg.Need(live, target) == 0;') && (lv.match(/if \(forVenue\) sLgForVenue\[x\.Id\] = venue;/g) ?? []).length === 2, 'both wake paths mark a venue wake');
+assert.ok(lv.includes('LivenessCore.IsArrived(gone, !gone && FsDistCm(s.Position) <= rCm, fv, !gone && fv && (s.LotCurrent == v || (v.ReferenceList != null && v.ReferenceList.Contains(s))))'), 'a venue wake stays pending until EA counts it');
+assert.ok(lv.includes('sLg.Clear(); sLgForVenue.Clear();'), 'the venue table is dropped at reset');
 console.log('liveness: source pins ok');
