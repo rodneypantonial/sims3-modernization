@@ -283,7 +283,7 @@ export const farTable = (far: FarCheck[]) => far.map(f => `far-Sim ${f.run}: ${f
 // mutant: ["far: HOLLOW exits as FAIL", "exit: bad.status === 'FAIL' ? 1 : 3", "exit: 1"]
 // mutant: ["far: place FAIL wins over a hollow far arm", "if (!bad) return { ...j, far };", "if (!bad || j.exit === 1) return { ...j, far };"]
 // mutant: ["far: only the first main run is checked", "arm['--main'].map((p, i) =>", "arm['--main'].slice(0, 1).map((p, i) =>"]
-// mutant: ["far: a native log that is not there passes as hollow-free", "nat[i] && existsSync(nat[i]) ? readFileSync(nat[i], 'utf8') : null", "nat[i] && existsSync(nat[i]) ? readFileSync(nat[i], 'utf8') : ''"]
+// mutant: ["far: a native log that is not there reads as an empty log", "nat[i] && existsSync(nat[i]) ? readFileSync(nat[i], 'utf8') : null", "nat[i] && existsSync(nat[i]) ? readFileSync(nat[i], 'utf8') : ''"]
 // mutant: ["far: not applied to --stats", "const j = withFar(stats ? judgeAll(tour, m, v) : noticeAll(tour, m, v), far);", "const j0 = stats ? judgeAll(tour, m, v) : noticeAll(tour, m, v), j = stats ? { ...j0, far } : withFar(j0, far);"]
 export function noticeTable(j: ReturnType<typeof noticeAll>): string {
   const f = (a: number[]) => a.map(x => x.toFixed(1)).join(' / ') || '-', e = (x: number) => Number.isNaN(x) ? '-' : (x / 60).toFixed(1);
@@ -524,7 +524,7 @@ function selfCheckFar() {
     assert.equal(far(['--native', ok, ok]), '3 PASS PASS');        // the places are hollow (no census lines), far-Sim is fine
     assert.equal(far(['--native', ok, bad]), '1 PASS FAIL'); assert.equal(far(['--native', bad, ok]), '1 FAIL PASS');
     assert.equal(far(['--native', ok]), '3 PASS HOLLOW'); assert.equal(far([]), '3 HOLLOW HOLLOW'); assert.equal(far(['--native', ok, none]), '3 PASS HOLLOW');
-    assert.equal(far(['--native', ok, join(d, 'gone.log')]), '3 PASS HOLLOW');
+    assert.equal(far(['--native', ok, join(d, 'gone.log')]), '3 PASS HOLLOW'); assert.match(JSON.parse(readFileSync(o, 'utf8')).far[1].why, /no ts3native\.log for this run/);   // a path that is not there is "no log", not "nobody far"
     assert.equal(far(['--stats', '--native', ok, bad]), '1 PASS FAIL');
     assert.equal(JSON.parse(readFileSync(o, 'utf8')).far[1].status, 'FAIL');
     assert.equal(main(['--main', job, '--vanilla', job, '--native', ok, ok]), 2);   // more native logs than main runs
