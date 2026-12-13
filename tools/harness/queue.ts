@@ -369,6 +369,7 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["lost beside objects not forbidden", "  'save-guard: lot=0x\\\\w+ .*beside-lost=[1-9]': 0,", ""]
 // mutant: ["a lost slot is allowed","  'clouded: ERROR slot-lost lot=0x\\\\w+ ': 0,",""]
 // mutant: ["a set piece left out of its slot is allowed","  'cloudedborn: movieset-reslot lot=0x\\\\w+ .*ok=False': 0,",""]
+// mutant: ["a second weather stone is allowed","  'stonercl: ERROR \\\\d+ weather stones after the page-in': 0,",""]
 // mutant: ["a set piece put back fails the job",".*ok=False': 0",".*ok=': 0"]
 // mutant: ["slot checks that threw are not reported","return reslot || threw ?","return reslot ?"]
 // mutant: ["the slot report is dropped","if (slots) row.verdict.push(","if (false) row.verdict.push("]
@@ -1637,6 +1638,7 @@ export const NEVER_LOG: Record<string, number> = {
   // a yielding alarm carried over a re-cloud did not come back equal; a resident child with neither body nor placeholder (CloudedAlarmCarry.cs, ChildPlaceholderAlarm.cs)
   'clouded-alarmcarry: alarms unequal lot=0x\\w+': 0,
   'childplaceholder: resident child without body and without placeholder': 0,
+  'stonercl: ERROR \\d+ weather stones after the page-in': 0,   // the kept stone was created a second time (CloudedStoneRecloud.cs StRcBack)
 };
 // first loads the save guard cannot judge by id: refill rows, and born or deferred rows with only counts, where an extra object may hide a lost one.
 // Healthy lots log them too (script-made objects), so this is a REPORT, never a FAIL. '' = none
@@ -2320,6 +2322,9 @@ if (values['self-check']) {
     assert.equal(neverLogVerdict('ts3fixes: childplaceholder: resident child without body and without placeholder sim=Judy Bunch home=0xF590003350CDCE20').length, 1);
     assert.deepEqual(neverLogVerdict('ts3fixes: clouded-alarmcarry: lot=0xF590003350CDCE20 carried=3 back=3'), []);
     for (const [f, t] of [['CloudedAlarmCarry.cs', '"clouded-alarmcarry: alarms unequal lot=0x"'], ['ChildPlaceholderAlarm.cs', '"childplaceholder: resident child without body and without placeholder sim="']]) assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src', f), 'utf8').includes(t), 'the ' + f + ' text NEVER_LOG matches');
+    assert.equal(neverLogVerdict('ts3fixes: stonercl: ERROR 2 weather stones after the page-in of lot 0xF590003350CDCE20 (the kept stone was created a second time)').length, 1);
+    assert.deepEqual(neverLogVerdict('ts3fixes: stonercl: back lot=0xF590003350CDCE20 why=live npc=1 exempt=0 stones=1'), []);
+    assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedStoneRecloud.cs'), 'utf8').includes('"stonercl: ERROR " + stones + " weather stones after the page-in of lot 0x"'), 'the second-stone text NEVER_LOG matches');
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);
