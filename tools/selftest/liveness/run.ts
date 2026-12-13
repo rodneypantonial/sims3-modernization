@@ -23,4 +23,9 @@ assert.ok(lv.includes('if (kLgHostsBack < c.Length) c[kLgHostsBack] += n; if (sL
 const slot = Number(/const int kLgHostsBack = (\d+)/.exec(lv)![1]), mirrorEnd = Number(/const int kLgSlots = (\d+)/.exec(lv)![1]) + 16;
 assert.ok(slot >= mirrorEnd + 12 && slot <= 9231, `put-back slot ${slot} is a spare liveness slot, outside the liveness (16) and livecensus (11 + errors) mirrors and 9308-9323`);
 assert.ok(lv.includes('// live-swaps: LgPartyHook 3'), 'the live check asks for the three party swaps (M1)');
+// far-park-crowd-1213: the floor asks the venue near the viewers before the radius count can stop it
+assert.ok(!lv.includes('if (sLg.Need(live, target) == 0) return false;'), 'the radius count alone no longer ends the floor check');
+assert.ok(lv.includes('Lot venue = LgVenue(rCm, hour, out gap); if (sLg.Short(live, target, venue != null ? (int)gap : 0) == 0) return false;'), 'venue gap goes into LivenessCore.Short');
+assert.ok(lv.indexOf('LgVenue(rCm, hour, out gap)') < lv.indexOf('if (venue == null) return false;'), 'venue first');
+assert.ok(lv.includes('IsPlayerSim(s) || World.IsObjectOnScreen(s.ObjectId) || s.SimDescription == null'), 'a parked Sim on screen is no floor candidate (no pop-in), player Sims never');
 console.log('liveness: source pins ok');

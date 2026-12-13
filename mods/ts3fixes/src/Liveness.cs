@@ -20,7 +20,8 @@ namespace Ts3Fixes
     //   - farsimfloor (G1): on the far frame (FarSimShadow.cs, after FS-12), every 10 sim frames, count live non-household
     //     teen+ human NPCs within the clouding radius (kCldFarM, 250 m) of a viewer point (camera target and household Sims,
     //     sFsViewers). Under the target (kFarSimFloorCount, capped by EA's MetaAutonomyManager.GetTotalSimsRequired for the
-    //     hour) and with a community lot in that radius that EA's own tuning wants more Sims on (DesiredNumSims minus
+    //     hour), or with 8 or more there while a community lot in that radius misses Sims (far-park-crowd-1213: the venue is
+    //     asked first, LivenessCore.Short), and with a community lot in that radius that EA's own tuning wants more Sims on (DesiredNumSims minus
     //     NumSimsGoingToOrAtThisLot >= 1), one far Sim is brought back: FarVenue first, then a T4 record (nearest first), then
     //     any other parked T3 Sim. T4: EA's Placeholder.Rematerialize at its own spot (unseen: on its far home lot past
     //     R_far, off screen, re-checked here), then EA's VisitCommunityLot to that venue (FsvPush). T3: FS-11's forced
@@ -271,9 +272,13 @@ namespace Ts3Fixes
             }
             float hour = SimClock.HoursPassedOfDay;
             int target = LivenessCore.Target(Instantiator.kFarSimFloorCount, MetaAutonomyManager.GetTotalSimsRequired(hour));
-            if (sLg.Need(live, target) == 0) return false;
+            // far-park-crowd-1213: the venue near the viewers is asked first. 8 live Sims within 250 m (hidden ones too) met the
+            // target all day while the festival on screen had 2 of the 10 EA wanted, so the floor never looked at it.
+            if (sLg.Need(live, target) == 0 && sFt4.Count == 0 && (!FrOn() || Fp.Count == 0)) return false;   // nobody is far: no lot scan
+            float gap;
+            Lot venue = LgVenue(rCm, hour, out gap);
+            if (sLg.Short(live, target, venue != null ? (int)gap : 0) == 0) return false;
             sLg.K[LivenessCore.FShort]++;
-            Lot venue = LgVenue(rCm, hour);
             if (venue == null) return false;   // EA's own venue demand near the viewers is met: nothing to fill
             List<LivenessCore.Cand> c = new List<LivenessCore.Cand>();
             if (FrOn())
@@ -282,7 +287,8 @@ namespace Ts3Fixes
                     FM.Rec r = sFs.Find(id);
                     Sim s;
                     if (r == null || Fp.Woken(id) || !LgIdle(id) || sLg.IsPending(id) || sFsvVenue.ContainsKey(id)
-                        || !sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s.SimDescription == null || !s.SimDescription.IsHuman || !s.SimDescription.TeenOrAbove) continue;
+                        || !sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || World.IsObjectOnScreen(s.ObjectId) || s.SimDescription == null || !s.SimDescription.IsHuman || !s.SimDescription.TeenOrAbove) continue;
+                    // on screen (far-park-crowd-1213): a parked Sim the camera now covers is left to FS-11's near restore, the floor never makes one appear in view
                     c.Add(new LivenessCore.Cand(id, r.State == FM.FarVenue ? LivenessCore.CVenue : LivenessCore.CT3, FsDistCm(s.Position)));
                 }
             foreach (ulong id in sFt4.Ids())
@@ -312,10 +318,10 @@ namespace Ts3Fixes
         }
 
         // The community lot within the radius whose EA desired count is furthest above the Sims going to or at it (>= 1).
-        static Lot LgVenue(int rCm, float hour)
+        static Lot LgVenue(int rCm, float hour, out float gap)
         {
             Lot best = null;
-            float gap = 0.999f;
+            gap = 0.999f;
             bool clouded = CbCount() > 0;
             foreach (object o in LotManager.AllLots)
             {
@@ -327,6 +333,7 @@ namespace Ts3Fixes
                 float g = t.DesiredNumSims(l, hour, false) - LgOnLot(l);
                 if (g > gap) { gap = g; best = l; }
             }
+            if (best == null) gap = 0f;
             return best;
         }
 

@@ -44,6 +44,20 @@ namespace Ts3Fixes
         // How many more Sims the floor wants now: target minus live minus woken ones still on their way.
         public int Need(int live, int target) { int n = target - live - mPending.Count; return n > 0 ? n : 0; }
 
+        // far-park-crowd-1213: the floor is short when the radius count is under the target (Need), or when a venue the player
+        // sees misses Sims (seenVenueGap = EA's wanted number minus EA's count for that lot, 0 = no such venue): then the 8 live
+        // Sims within 250 m do not stop it. Woken Sims on their way count against both. Floor off (target 0): never short.
+        // mutant: ["short: venue gap ignored", "g > n ? g : n", "n"]
+        // mutant: ["short: pending not counted on the venue", "seenVenueGap - mPending.Count", "seenVenueGap"]
+        // mutant: ["short: floor off still wakes", "if (target <= 0) return 0;", ""]
+        // mutant: ["short: radius need ignored", "g > n ? g : n", "g > 0 ? g : 0"]
+        public int Short(int live, int target, int seenVenueGap)
+        {
+            if (target <= 0) return 0;
+            int n = Need(live, target), g = seenVenueGap - mPending.Count;
+            return g > n ? g : n;
+        }
+
         // docs/325 budget: one wake per kFrameGap sim frames.
         long mLastWake = long.MinValue / 2;
         public bool BudgetOk(long frame) { return frame - mLastWake >= kFrameGap; }
