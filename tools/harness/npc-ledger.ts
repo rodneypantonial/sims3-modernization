@@ -23,12 +23,15 @@
 //                                     minGone: at least that many still gone (the control), minKept: homes the keep switch held loaded
 //   {action:"belong-seed", name, key}   agent belong_seed in the active household (or household: "opp" = the named NPC's): all six kinds made or FAIL
 //   {action:"belong-base", name, key}   items per Sim and in the family inventory (agent belong_items) of that household, kept under key
-//   {action:"belong-away", name, key, min, retakeS}   the same household with at least min (default 1) Sims without a body: the seeded kinds add up to
+//   {action:"belong-home", name, key, waitS}   the Sims of that household (or household: "opp") stand outside on their home lot, autonomy off (agent
+//                                     belong_home until all are ready, waitS default 60): a Sim in a bed refuses the re-cloud; not ready = FAIL (hollow)
+//   {action:"belong-out", name, key, waitS}   re-cloud that household's home and wait (waitS, default 180) for the answer: it must go out; a refusal = FAIL (hollow) with its reason
+//   {action:"belong-away", name, key, min, retakeS}   the same household with at least min (default 1; 0 = only the sum, after a load) Sims without a body: the seeded kinds add up to
 //                                     the same numbers, nothing gone. retakeS: wait this long for them to be gone
 //   {action:"belong-check", name, key, waitS, homeIn}   every Sim has a body again (waits waitS) and each Sim and the family inventory hold what they held.
 //                                     homeIn: page the home in first
 //   {action:"opp-start", name}        a household Sim accepts an opportunity that names an NPC (agent belong_opp); none = FAIL (hollow)
-//   {action:"opp-cloud", name}        ask the re-cloud for the NPC's home: it must refuse, the NPC keeps the lot loaded
+//   {action:"opp-cloud", name}        ask the re-cloud for the NPC's home: it must refuse and name the NPC as the Sim it keeps; out or another reason = FAIL
 //   {action:"opp-check", name}        the NPC still has one body and the opportunity still names it
 //   save, args.minHomeM               hollow unless a held NPC's home is that far from every household Sim (logged)
 // Needs are only reported (a held Sim's needs move as it lives on).
@@ -55,6 +58,11 @@
 // mutant: ["seeded item lost while away passes","if (n0 !== n) out.push","if (false) out.push"]
 // mutant: ["household Sim without a body passes","if (!a.body) { out.push(`${b.name}: no Sim`); continue; }",""]
 // mutant: ["kind not seeded passes","KINDS.filter(k => !(r.made?.[k] > 0))","KINDS.filter(k => false)"]
+// mutant: ["household not at home passes","r.sims > 0 && r.ready === r.sims ?","r.sims > 0 ?"]
+// mutant: ["household without a Sim at home passes","r.sims > 0 && r.ready === r.sims ?","r.ready === r.sims ?"]
+// mutant: ["refused re-cloud passes","recloud out lot=0x${home}`)","recloud")"]
+// mutant: ["refusal for another reason passes","answer.includes(`keep ${name};`)","true"]
+// mutant: ["failed re-cloud passes","&& !answer.includes('FAIL')",""]
 // mutant: ["named NPC without a body passes","r.bodies !== 1","false"]
 // mutant: ["dropped opportunity passes","!(r.named > 0)","false"]
 import assert from 'node:assert/strict';
@@ -201,6 +209,11 @@ export function belongAway(base: Belong, now: Belong, types: string[], min: numb
   return out;
 }
 export const oppFails = (r: any): string[] => [...(r.bodies !== 1 ? [`the named NPC has ${r.bodies ?? 0} bodies, want 1`] : []), ...(!(r.named > 0) ? ['no opportunity names the NPC any more'] : [])];
+export const homeFails = (r: any): string[] => r.sims > 0 && r.ready === r.sims ? [] : [`hollow: ${r.ready} of ${r.sims} Sim(s) of ${r.name} stand on the home lot`];
+// the re-cloud's answer (CloudedRecloud.cs, as CloudedSaveAll.cs reads it): out, or why not
+export const outFails = (answer: string, home: string): string[] => answer.includes(`recloud out lot=0x${home}`) && !answer.includes('FAIL') ? [] : [`hollow: lot 0x${home} did not cloud: ${answer}`];
+// the lot stays because ClearArea keeps the named NPC; another reason (250 m, a route) proves nothing
+export const keptFails = (answer: string, name: string): string[] => answer.includes('recloud refused') && answer.includes(`keep ${name};`) ? [] : [`hollow: the re-cloud was not refused for ${name}: ${answer}`];
 async function belong(args: any, ag: Ag, file: string, everyMs = 5000): Promise<string> {
   const kept: { base: Record<string, Belong>; types: string[]; opp?: any } = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { base: {}, types: [] };
   const keep = () => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(kept)); };
@@ -216,16 +229,37 @@ async function belong(args: any, ag: Ag, file: string, everyMs = 5000): Promise<
   }
   const opp = args.action.startsWith('opp-') || args.household === 'opp' ? kept.opp ?? (() => { throw new Error('hollow: no opp-start'); })() : null;
   const household = args.household === 'opp' ? { household: String(opp.household) } : {};
+  // asks the re-cloud for one home and waits for its answer (one op at a time; the op waits while the game is paused)
+  const recloud = async (home: string): Promise<string> => {
+    const op = async (x: string) => String(await call('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [x] }));
+    let answer = await op(`recloud:0x${home}`);
+    if (answer !== `recloud: begun recloud:0x${home}`) throw new Error(`hollow: the re-cloud did not start: ${answer}`);
+    answer = await op('recloud-poll');
+    for (const t0 = Date.now(); /^recloud: running/.test(answer); answer = await op('recloud-poll')) {
+      if (Date.now() - t0 > (args.waitS ?? 180) * 1000) throw new Error(`hollow: no re-cloud answer for lot 0x${home}: ${answer}`);
+      await new Promise(x => setTimeout(x, everyMs));
+    }
+    return answer;
+  };
   if (args.action === 'opp-cloud') {
-    const home = (await call('belong_items', { household: String(opp.household) })).home, answer = await call('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [`recloud:0x${home}`] });
-    const i = Number((await call('reflect_call', { path: 'Ts3Fixes.Fixes.CbIndex', args: [BigInt('0x' + home).toString()] })) ?? NaN);
-    return `opp-cloud: lot 0x${home} index ${i}, ${JSON.stringify(answer)}`;
+    const answer = await recloud((await call('belong_items', { household: String(opp.household) })).home);
+    const now = await call('belong_opp_state', { npc: String(opp.npc) });
+    bad([...oppFails(now), ...keptFails(answer, opp.name)]);
+    return `opp-cloud: ${answer}`;
   }
   if (args.action === 'opp-check') { const r = await call('belong_opp_state', { npc: String(opp.npc) }); bad(oppFails(r)); return `opp-check: ${r.name} has one body, named by ${r.named}`; }
   if (args.action === 'belong-seed') { const r = await call('belong_seed', household); bad(seedFails(r)); kept.types = [...new Set([...kept.types, ...Object.values(r.types as Record<string, string>)])]; keep(); return `belong-seed: ${JSON.stringify(r.made)} on ${r.sims} Sim(s)`; }
   if (args.action === 'belong-base') { const r = await call('belong_items', household); if (!r.sims.some((s: any) => s.body)) throw new Error('hollow: no Sim of the household in the world'); kept.base[args.key] = r; keep(); return `belong-base ${args.key}: ${of(r)}`; }
-  const base = kept.base[args.key];
+  const base = args.household === 'opp' && args.action === 'belong-home' ? { household: opp.household } as Belong : kept.base[args.key];
   if (!base) throw new Error(`hollow: no belong-base ${args.key}`);
+  if (args.action === 'belong-home') {
+    const step = () => call('belong_home', { household: String(base.household) });
+    let r = await step();
+    for (const t0 = Date.now(); r.ready < r.sims && Date.now() - t0 < (args.waitS ?? 60) * 1000; r = await step()) await new Promise(x => setTimeout(x, everyMs));
+    bad(homeFails(r));
+    return `belong-home: ${r.name}, ${r.ready} of ${r.sims} Sim(s) stand on the home lot`;
+  }
+  if (args.action === 'belong-out') { const answer = await recloud(base.home); bad(outFails(answer, base.home)); return `belong-out ${args.key}: ${answer}`; }
   if (args.homeIn) await pageIn(ag, [base.home]);
   const read = (): Promise<Belong> => call('belong_items', { household: String(base.household) });
   const judge = (r: Belong) => args.action === 'belong-away' ? belongAway(base, r, kept.types, args.min ?? 1) : belongCheck(base, r);
@@ -453,13 +487,21 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     assert.match(belongAway(H(), H(), ['S.Fish'], 1).join(), /hollow: 0 Sim/); assert.match(belongAway(H(), away, [], 1).join(), /hollow: no seeded/);
     assert.deepEqual(oppFails({ bodies: 1, named: 1 }), []); assert.equal(oppFails({ bodies: 0, named: 1 }).length, 1); assert.equal(oppFails({ bodies: 1, named: 0 }).length, 1);
     const { mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), dir = mkdtempSync(join(tmpdir(), 'npcb-'));
-    let now = H(); const made: any = { harvest: 2, fish: 3, gem: 2, potion: 2, book: 2, phone: 2 };
-    const st = (action: string, x = {}) => npcLedger({ action, name: 't', key: 'A', ...x }, async (c, a) => ({ ok: true, result: c === 'belong_seed' ? { sims: 2, made, types: { fish: 'S.Fish' } } : c === 'belong_items' ? now
-      : c === 'belong_opp' || c === 'belong_opp_state' ? { phase: 'accepted', npc: 5, household: 7, name: 'n', bodies: 1, named: 1 } : -1 }), dir);
+    let now = H(), begun = 'recloud: begun recloud:0xF', rc = 'recloud: recloud refused lot=0xF: occupied (desim kept: keep n; )'; const athome = { name: 'Bee', sims: 2, ready: 2 }, made: any = { harvest: 2, fish: 3, gem: 2, potion: 2, book: 2, phone: 2 };
+    const st = (action: string, x = {}) => npcLedger({ action, name: 't', key: 'A', ...x }, async (c, a) => ({ ok: true, result: c === 'belong_seed' ? { sims: 2, made, types: { fish: 'S.Fish' } } : c === 'belong_items' ? now : c === 'belong_home' ? athome
+      : c === 'belong_opp' || c === 'belong_opp_state' ? { phase: 'accepted', npc: 5, household: 7, name: 'n', bodies: 1, named: 1 } : c === 'reflect_call' && a.args[0] === 'recloud-poll' ? rc : c === 'reflect_call' && String(a.args[0]).startsWith('recloud:') ? begun : -1 }), dir);
     assert.match((await st('belong-check')).error!, /hollow: no belong-base A/); assert.match((await st('opp-check')).error!, /hollow: no opp-start/);
     assert.match((await st('belong-seed')).result, /on 2 Sim/); assert.match((await st('belong-base')).result, /2 of 2 in the world, on them 4, family 1/); assert.match((await st('belong-check')).result, /same/);
     now = away; assert.match((await st('belong-away', { min: 2 })).result, /same, Bee: 0 of 2/); assert.match((await st('belong-check')).error!, /FAIL: a: no Sim/);
-    assert.match((await st('opp-start')).result, /names n/); assert.match((await st('opp-check')).result, /one body/); assert.match((await st('opp-cloud')).result, /index -1/);
+    assert.match((await st('opp-start')).result, /names n/); assert.match((await st('opp-check')).result, /one body/); assert.match((await st('opp-cloud')).result, /keep n;/);
+    assert.match((await st('belong-home', { household: 'opp' })).result, /2 of 2/); athome.ready = 1; assert.match((await st('belong-home', { waitS: 0 })).error!, /hollow: 1 of 2/);
+    assert.equal(homeFails({ sims: 0, ready: 0 }).length, 1);
+    assert.match((await st('belong-out')).error!, /hollow: lot 0xF did not cloud: .*desim kept: keep n/, 'a refusal fails with its reason');
+    rc = 'recloud: recloud refused lot=0xF: near a household Sim'; assert.match((await st('opp-cloud')).error!, /hollow: .*not refused for n: .*near a household/);
+    rc = 'recloud: recloud out lot=0xF objects=3 same=1'; assert.match((await st('belong-out')).result, /^belong-out A: /); assert.match((await st('opp-cloud')).error!, /hollow/);
+    rc += ' FAIL outside destroyed'; assert.match((await st('belong-out')).error!, /FAIL outside/);
+    rc = 'recloud: running recloud:0xF'; assert.match((await st('belong-out', { waitS: -1 })).error!, /hollow: no re-cloud answer/);
+    begun = 'recloud: REFUSED busy with recloud-npc'; assert.match((await st('belong-out')).error!, /did not start: .*busy/);
     delete made.potion; assert.match((await st('belong-seed')).error!, /no potion/);
     await st('clear'); assert.match((await st('belong-check')).error!, /hollow/);
     rmSync(dir, { recursive: true, force: true });

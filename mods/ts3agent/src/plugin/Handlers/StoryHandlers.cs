@@ -84,6 +84,13 @@ namespace Ts3Agent
                 foreach (Household x in Household.sHouseholdList)
                     if (x != null && x != cur && x.LotHome != null && !x.IsSpecialHousehold && !x.IsPreviousTravelerHousehold && x.NumMembers > 0 && (h == null || x.NumMembers > h.NumMembers)) h = x;
             }
+            else if (want != null && want.StartsWith("@far:")) // as @other, its home that many m or more from the active household's: the old home can cloud after the switch
+            {
+                double m = double.Parse(want.Substring(5), System.Globalization.CultureInfo.InvariantCulture);
+                foreach (Household x in Household.sHouseholdList)
+                    if (x != null && x != cur && cur != null && cur.LotHome != null && x.LotHome != null && !x.IsSpecialHousehold && !x.IsPreviousTravelerHousehold && x.NumMembers > 0
+                        && (x.LotHome.Position - cur.LotHome.Position).Length() >= m && (h == null || x.NumMembers > h.NumMembers)) h = x;
+            }
             else if (want != null && want.StartsWith("@fixes:")) // a household id a ts3fixes harness check chose (static ulong field of Ts3Fixes.Fixes, e.g. FarReproHousehold)
             {
                 Type ft = FindType("Ts3Fixes.Fixes");

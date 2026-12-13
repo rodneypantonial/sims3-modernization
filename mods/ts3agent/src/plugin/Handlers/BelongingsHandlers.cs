@@ -11,6 +11,7 @@ using Sims3.Gameplay.Objects.Alchemy;
 using Sims3.Gameplay.Objects.Fishing;
 using Sims3.Gameplay.Objects.FoodObjects;
 using Sims3.Gameplay.Opportunities;
+using Sims3.SimIFace;
 
 namespace Ts3Agent
 {
@@ -24,6 +25,7 @@ namespace Ts3Agent
         {
             Dispatcher.Register("belong_items", BelongItems);
             Dispatcher.Register("belong_seed", BelongSeed);
+            Dispatcher.Register("belong_home", BelongHome);
             Dispatcher.Register("belong_opp", BelongOpp);
             Dispatcher.Register("belong_opp_state", BelongOppState);
         }
@@ -57,6 +59,39 @@ namespace Ts3Agent
             r["household"] = Util.Id(h.HouseholdId); r["name"] = h.Name; r["active"] = h == Household.ActiveHousehold;
             r["home"] = h.LotHome == null ? "" : h.LotHome.LotId.ToString("X16");
             r["in_use"] = inUse; r["sims"] = sims; r["family"] = fam;
+            return r;
+        }
+
+        // no Sim of the active household within m of the lot: the re-cloud refuses a home nearer than 250 m to one
+        static bool BoFar(Lot lot, double m)
+        {
+            foreach (Sim s in Household.ActiveHousehold.AllActors) if (s != null && !s.HasBeenDestroyed && (s.Position - lot.Position).Length() < m) return false;
+            return true;
+        }
+
+        // belong_home {household?: id}: one step to every Sim of the household standing on its home lot, out of doors, autonomy off (a Sim in a
+        // bed or on its way refuses the re-cloud for another reason). Call it until ready = sims.
+        static object BelongHome(Args a)
+        {
+            RequireLive();
+            Household h = BoHousehold(a);
+            Lot home = h.LotHome;
+            if (home == null) throw new McpException(h.Name + " has no home");
+            int n = 0, ready = 0;
+            foreach (SimDescription d in h.AllSimDescriptions)
+            {
+                Sim s = d == null ? null : d.CreatedSim;
+                if (s == null || s.HasBeenDestroyed || !d.IsHuman || d.ToddlerOrBelow) continue;
+                n++;
+                if (s.LotCurrent == home && s.Posture == s.Standing && s.IsOutside && s.InteractionQueue.Count == 0) { ready++; continue; }
+                AutonomyCmd(new Args(new Dictionary<string, object> { { "sim", Util.Id(d.SimDescriptionId).ToString() }, { "enabled", false } }));
+                s.InteractionQueue.CancelAllInteractions();
+                if (s.Posture != s.Standing) { s.SetObjectToReset(); continue; }   // placed by the next call, when the reset has run
+                Vector3 p = home.GetRandomPosition(true, true, TerrainType.LotTerrain);
+                if (p != Vector3.Invalid) s.SetPosition(p);
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["sims"] = n; r["ready"] = ready; r["name"] = h.Name;
             return r;
         }
 
@@ -102,7 +137,7 @@ namespace Ts3Agent
         }
 
         // belong_opp {}: a Sim of the active household accepts opportunities through EA's own path (AddOpportunityNow) until one names an NPC
-        // of a household with a home. Poll belong_opp_state {}: {phase: none|running|accepted|none-found|error}.
+        // in the world whose home is 350 m or more from every Sim of the active household. Poll belong_opp_state {}: {phase: none|running|accepted|none-found|error}.
         static object BelongOpp(Args a)
         {
             RequireLive();
@@ -123,7 +158,8 @@ namespace Ts3Agent
                         if (!ok || !s.OpportunityManager.AddOpportunityNow(n, false, false)) continue;
                         Opportunity o = s.OpportunityManager.GetOpportunity(n);
                         SimDescription t = o == null ? null : o.TargetSimDescription;
-                        if (t == null || t.Household == null || t.Household == Household.ActiveHousehold || t.Household.LotHome == null || t.AssignedRole != null) continue;
+                        if (t == null || t.Household == null || t.Household == Household.ActiveHousehold || t.Household.LotHome == null || t.AssignedRole != null
+                            || t.CreatedSim == null || !BoFar(t.Household.LotHome, 350)) continue;
                         sBoNpc = t; sBoName = n.ToString(); sBoPhase = "accepted";
                         return;
                     }
