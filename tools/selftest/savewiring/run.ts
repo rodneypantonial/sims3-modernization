@@ -21,7 +21,8 @@ const WIRED: Record<string, string[]> = {
   'cycle.ts': ['missingSave'],
 };
 
-export function check(name: string, text: string, helpers: string[]): string[] {
+export function check(name: string, raw: string, helpers: string[]): string[] {
+  const text = raw.replace(/^\s*\/\/.*$/gm, ''); // comment lines do not count
   const bad: string[] = [];
   const imp = /import\s*\{([^}]*)\}\s*from\s*'\.\/save-written\.ts'/.exec(text)?.[1] ?? '';
   for (const h of helpers) if (!new RegExp(`\\b${h}\\b`).test(imp)) bad.push(`${name}: does not import ${h} from save-written.ts`);
