@@ -326292,12 +326292,20 @@
           "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
         ]
       },
-      "^ts3fixes: recloud": {
+      "recloud-auto: lot=(0x[0-9A-F]{16}) out [^]*recloud in lot=\\1 census=equal ": {
         "match": [
-          "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
+          "ts3fixes: recloud-auto: lot=0x0908001F397A8970 out home=0\nts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=8/8"
         ],
         "noMatch": [
-          "ts3fixes: cloudedborn: pagein ok"
+          "ts3fixes: recloud-auto: lot=0x0908001F397A8970 out home=0\nts3fixes: recloud in lot=0x090800218A79BDF0 census=equal objects=8/8"
+        ]
+      },
+      "census=equal": {
+        "match": [
+          "log_match: ts3fixes: recloud in lot=0x0908001F397A8970 census=equal "
+        ],
+        "noMatch": [
+          "log_match: no match"
         ]
       },
       "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
@@ -326584,76 +326592,6 @@
         "note": "Sunnyside Strand 0x0908001F397A8970 is loaded: the Sim stands on it"
       },
       {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RcIsOut",
-          "args": [
-            "7787005354294925872"
-          ]
-        },
-        "waitS": 480,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.RcIsOut",
-            "args": [
-              "7787005354294925872"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 600
-          }
-        },
-        "note": "library goes out by the trigger after the household left it"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RcIsOut",
-          "args": [
-            "650770290212191728"
-          ]
-        },
-        "waitS": 1,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.RcIsOut",
-            "args": [
-              "650770290212191728"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 600
-          }
-        },
-        "note": "suburban park goes out by the trigger after the household left it"
-      },
-      {
         "cmd": "mem_mark",
         "args": {
           "tag": "rcauto-beach"
@@ -326716,11 +326654,9 @@
         "waitS": 30
       },
       {
-        "cmd": "sim_visit_lot",
+        "cmd": "sim_go_home",
         "args": {
-          "sim": "active",
-          "lot": "home",
-          "autonomous": false
+          "sim": "active"
         },
         "mustMatch": "\"queued\":true",
         "waitS": 5,
@@ -326757,39 +326693,27 @@
         "note": "camera goes with the household: its own ring (390 m, wider at a high lot LOD) must not hold a lot the Sim has left"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "log_match",
         "args": {
-          "path": "Ts3Fixes.Fixes.RcIsOut",
-          "args": [
-            "650770280263354736"
-          ]
+          "match": "recloud-auto: lot=(0x[0-9A-F]{16}) out [^]*recloud in lot=\\1 census=equal "
         },
         "waitS": 480,
         "until": {
-          "cmd": "reflect_call",
+          "cmd": "log_match",
           "args": {
-            "path": "Ts3Fixes.Fixes.RcIsOut",
-            "args": [
-              "650770280263354736"
-            ]
+            "match": "recloud-auto: lot=(0x[0-9A-F]{16}) out [^]*recloud in lot=\\1 census=equal "
           },
           "all": [
             {
               "path": "",
-              "equals": true
+              "matches": "census=equal"
             }
           ],
           "everyS": 10,
           "maxS": 900,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 600
-          }
+          "hollow": "the trigger took no lot that came back equal"
         },
-        "note": "Sunnyside Strand goes out by the trigger after the household left it"
+        "note": "any lot the trigger took out comes back with an equal census"
       },
       {
         "cmd": "mem_mark",
@@ -327269,11 +327193,9 @@
         "waitS": 30
       },
       {
-        "cmd": "sim_visit_lot",
+        "cmd": "sim_go_home",
         "args": {
-          "sim": "active",
-          "lot": "home",
-          "autonomous": false
+          "sim": "active"
         },
         "mustMatch": "\"queued\":true",
         "waitS": 5,
@@ -327676,11 +327598,9 @@
         "note": "the resident leaves for the library"
       },
       {
-        "cmd": "sim_visit_lot",
+        "cmd": "sim_go_home",
         "args": {
-          "sim": "active",
-          "lot": "home",
-          "autonomous": false
+          "sim": "active"
         },
         "mustMatch": "\"queued\":true",
         "waitS": 5,

@@ -10267,3 +10267,7 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 | I-1213-40 | A giver or father we hold without a body is linked to his new body, also after a save and load | code and source-text selftest | `heldrefs:` line and `HeldRefsState` in a normal clouded run | relinked stays 0 while waiting falls | inferred |
 | I-1213-41 | The object walk in a save costs under 0.2 s | same walk as the sweep's snapshot | ms in `heldrefs: save scan` | a higher number in a big save | inferred |
 | I-1213-42 | Givers without a thief are rare: `SetRewardGiver` throws before it adds the component (docs/519 section 4) | static read, one repro run | givers in the `heldrefs:` line | givers above 0 in normal play | inferred |
+
+## 850. Re-cloud: planned route against the lot (2026-12-13, docs/416 §8; not run)
+- [inferred] `Route.GetSegmentStartPoint` / `GetSegmentEndPoint` describe straight lines. Guard: segments shorter than 95% of `GetRouteLength` less 1 m hold the lot.
+- [inferred] Most of the 97 near refusals of sv-rcauto-visits (1212d) had a route that passes the lot by; the log holds no route geometry. Check: the `sum` line with the switch on.
