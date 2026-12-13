@@ -21,6 +21,27 @@ namespace Ts3Fixes
             return FM.XNone;
         }
 
+        // The stand-down lines (docs/handoff/far-standdown-1213.md). Texts a queue's logForbid / logRequire and liveness-ratio.ts read.
+        public static readonly string[] kFactName = { "gone", "noScopeData", "activeHousehold", "selected", "playerSim", "notHuman", "noHome",
+            "service", "noAutonomy", "situation", "pregnant", "ageUp", "dying", "timedBuff", "tie" };
+        public static string DownHead(string reason, long tick, long[] n, int sims, long cut)
+        {
+            return "farsim: stood down reason=" + reason + " tick=" + tick + " householdInFar=" + n[FM.CHouseholdInFar] + " hhCaught=" + n[FM.CHhCaughtInFar]
+                + " drift=" + n[FM.CDriftHousehold] + " ownerConflict=" + n[FM.COwnerConflict] + " sims=" + sims + " more=" + cut;
+        }
+        static readonly string[] kHitName = { "householdInFar", "hhCaught", "drift", "ownerConflict" };
+        public static string DownSim(FM.Hit h)
+        {
+            int c = h.Counter == FM.CHouseholdInFar ? 0 : h.Counter == FM.CHhCaughtInFar ? 1 : h.Counter == FM.CDriftHousehold ? 2 : 3;
+            return "farsim: stood down sim: counted=" + kHitName[c] + " id=" + h.Id + " state=" + (h.State >= 0 && h.State < FM.kStates ? FM.kStateName[h.State] : "noRecord")
+                + " scope=" + (h.Excl >= 0 && h.Excl < FM.kExcl ? FM.kExclName[h.Excl] : "excl" + h.Excl) + " via=" + h.Via + " tick=" + h.Tick + " " + (h.Note ?? "name=?");
+        }
+        // once a sim hour while the far machine runs: a queue requires a far Sim (taken or held) from it
+        public static string HourLine(long far, int held, long goFar, int demotes, int takes, bool stood)
+        {
+            return "farsim: hour far=" + far + " held=" + held + " goFar=" + goFar + " demotes=" + demotes + " takes=" + takes + " stood=" + (stood ? 1 : 0);
+        }
+
         // drift compare (EP7 at the apply point): a pair with a player side, or a side the pass no longer holds, is skipped
         public static bool DriftSkip(bool selfPlayer, bool otherKnown, bool otherPlayer) { return selfPlayer || !otherKnown || otherPlayer; }
         public static int DriftDay0(int day0, int day1, int maxDays) { return day1 - day0 >= maxDays ? day1 - maxDays + 1 : day0; }

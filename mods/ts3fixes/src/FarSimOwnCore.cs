@@ -16,6 +16,7 @@ namespace Ts3Fixes
 
         readonly Dictionary<ulong, int> mOwned = new Dictionary<ulong, int>();
         public int Claims, Releases, TwoOwners, PlayerRefused, ForeignRefused, HalfBuilt, High;
+        public ulong TwoOwnersId;   // the last second claim's Sim, for the stand-down line
 
         public int Count { get { return mOwned.Count; } }
         public bool Owned(ulong id) { return mOwned.ContainsKey(id); }
@@ -25,7 +26,7 @@ namespace Ts3Fixes
         public int Claim(ulong id, bool player)
         {
             if (player) { PlayerRefused++; return kPlayer; }
-            if (mOwned.ContainsKey(id)) { TwoOwners++; return kTwoOwners; }
+            if (mOwned.ContainsKey(id)) { TwoOwners++; TwoOwnersId = id; return kTwoOwners; }
             mOwned[id] = 0;
             Claims++;
             if (mOwned.Count > High) High = mOwned.Count;
