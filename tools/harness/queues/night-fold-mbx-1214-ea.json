@@ -4,7 +4,7 @@
   "rewind": "off",
   "stopQueueOnFail": false,
   "independentJobs": true,
-  "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169",
+  "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": {
       "match": [
@@ -2598,9 +2598,9 @@
     {
       "id": "smoke-festival",
       "note": "Short smoke on the new set: loads, the version, the four far-on switches on and kPlayWaitGuard off are read back, the festival smoke repro runs. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -2630,7 +2630,7 @@
         "cloudedborn: .* threw": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169",
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169",
       "logRequire": {
         "^ts3native 0[.]36[.]365-mbx1214 ": 1,
         "^ts3fixes: settings on: (.*, )?kDesimRefs(, |$)": 1,
@@ -2645,9 +2645,9 @@
         "cloudableLots"
       ],
       "note": "BigPark (Bridgeport) census and careers settle (docs/handoff/bigpark-census-1213.md, careers-settle-bp): the census check must not count a wild bird; careers equal, rhsettle ok. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2738,14 +2738,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     },
     {
       "id": "bp-guard-tombstone-ops",
       "note": "Guard tombstone (docs/handoff/triage-bigpark-alarm-1213.md): the harness destroys one object between two drop slices; the lot stays out and the object goes again after the page-in. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2891,14 +2891,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     },
     {
       "id": "sv-clouded-alarmcarry",
       "note": "Alarm carry on the guard fix: the lot must still be out after the clock jumps (sv-clouded-alarmcarry). No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2971,14 +2971,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     },
     {
       "id": "sv-rcauto-hh",
       "note": "Recloud-auto, no household-scope lot ever out (hh-out=0), at least 3 starts. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
@@ -3023,14 +3023,14 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     },
     {
       "id": "sv-rcauto-stale",
       "note": "Recloud-auto, walk-stale refusal when the camera moves onto the lot, never paged out under the camera. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
@@ -3075,14 +3075,14 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     },
     {
       "id": "sv-rcauto-rabbithole",
       "note": "Recloud-auto, a lot with rabbit-hole workers goes out, they stay inside, no household Sim in an out lot. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
@@ -3127,14 +3127,14 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     },
     {
       "id": "sv-far-away",
       "note": "farsimaway with the far stack: venue bring, visit bring, NPC party host. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -3218,7 +3218,7 @@
         "^ts3fixes: liveaway: brought .* onscreen=1$": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     },
     {
       "id": "sv-clouded-sweep",
@@ -3226,9 +3226,9 @@
         "cloudableLots"
       ],
       "note": "Full clouded sweep of Sunset Valley (every clouded lot: page in, re-cloud, page in), exactness only. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3336,14 +3336,14 @@
         "ts3native/lw/clouded/skip"
       ],
       "sweepRewind": true,
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     },
     {
       "id": "sv-far-claims-tied",
       "note": "clouddesimreturn + farrebuildunseen + clouddesimwake + clouddesimtied read back; claims woken. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -3429,14 +3429,14 @@
         "^ts3fixes: farsim: hour .* stood=1$": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     },
     {
       "id": "sv-far-eventcrowd",
       "note": "eventcrowd with the far stack: fall forced, camera on the festival lot. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -3520,7 +3520,7 @@
         "^ts3fixes: farsim: hour .* stood=1$": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169"
+      "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169"
     }
   ]
 }

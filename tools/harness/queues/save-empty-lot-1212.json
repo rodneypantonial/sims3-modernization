@@ -3,7 +3,7 @@
   "note": "Save-loss fix (save guard), correctness only, started by 27a-save-empty-lot-1212.sh. Job 1 (healthy saves) stops the queue on a FAIL, the others are separate answers. A dead Sim in the ErrorTrap report (docs/handoff/desim-dead-refs-1212.md) is listed per job as its own REPORT line, not a FAIL.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214-ea169",
+  "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -611,9 +611,9 @@
         "deferrableHomes"
       ],
       "note": "about 20 min. Healthy saves: new game, save, reload with deferred lots, save, reload, play, save. Nothing refused, no short lot, no lot empty in the files",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -712,9 +712,9 @@
     {
       "id": "sv-save-in-pageout",
       "note": "about 20 min. (a) save in the middle of a re-cloud drop: the lot is whole in the file and after a reload without our page files",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -794,9 +794,9 @@
     {
       "id": "sv-save-in-pageout-off",
       "note": "about 16 min. (b) CONTROL, guard off: PASS = the lot is lost in the file",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -879,9 +879,9 @@
     {
       "id": "sv-save-refused",
       "note": "about 18 min. (c) page-ins fail in the test: the save is refused, the old file stays, the next save works",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -961,9 +961,9 @@
     {
       "id": "sv-travel-in-pageout",
       "note": "about 22 min. (d) travel in the middle of a drop: the home world file holds the whole lot",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214-ea169",
+      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
