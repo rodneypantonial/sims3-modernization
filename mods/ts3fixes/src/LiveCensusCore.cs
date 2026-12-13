@@ -60,7 +60,8 @@ namespace Ts3Fixes
 
         public string Line(string why, double days)
         {
-            return "livecensus " + why + ": days " + days.ToString("0.00") + " samples " + K[Samples]
+            // "livecensus hour" as one literal: the queue preflight can only check a required line whose words sit in one build string
+            return (why == "hour" ? "livecensus hour" : "livecensus " + why) + ": days " + days.ToString("0.00") + " samples " + K[Samples]
                 + " near " + Mean(K[Near], K[Samples]).ToString("0.00") + " nearPeak " + K[NearPeak]
                 + " street " + Mean(K[Street], K[Samples]).ToString("0.00") + " streetPeak " + K[StreetPeak]
                 + " arrivals " + K[Arrivals] + " arrivalsPerDay " + PerDay(K[Arrivals], days).ToString("0.00")
