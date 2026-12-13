@@ -377,6 +377,7 @@ namespace Ts3Fixes
 
         // G3: before every flush (Ft4Flush, DsBeforeSave). A placeholder record whose description has no home any more (the player
         // evicted or moved out the household) is dropped with no rebuild; Forget destroys the placeholder. Unreadable: kept, as before.
+        // K3: a description with no household at all is unknown scope: kept (T4.HomeLost), the flush rebuilds it.
         const int kFt4HomeLost = 9364;
         static void Ft4DropHomeLost()
         {
@@ -387,7 +388,7 @@ namespace Ts3Fixes
                 try
                 {
                     SimDescription d;
-                    if (!sFt4Desc.TryGetValue(id, out d) || d == null || !T4.HomeLost(!sUhNoPh.ContainsKey(id), DsHome(d) != null)) return false;
+                    if (!sFt4Desc.TryGetValue(id, out d) || d == null || !T4.HomeLost(!sUhNoPh.ContainsKey(id), d.Household != null, DsHome(d) != null)) return false;
                     names.Add(d.FullName);
                     return true;
                 }

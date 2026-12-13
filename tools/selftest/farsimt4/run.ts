@@ -25,7 +25,7 @@ if (clear < 0 || destroy < 0 || clear > destroy || t4.indexOf('s.Destroy();', de
 // G3 (docs/handoff/far-gap-fix-1213.md): both flushes drop a placeholder record with no home first; a take or an unreadable one is kept.
 const dsv = readFileSync(join(SRC, 'DesimSave.cs'), 'utf8');
 for (const [src, part] of [[t4, 'else { Ft4DropHomeLost(); left = sFt4.Flush(sFt4Ops, save,'], [dsv, 'if (sFt4.Count > 0) { Ft4DropHomeLost(); placeholders = sFt4.Flush(sFt4Ops, true, sUhNoPh); }'],
-  [t4, '!T4.HomeLost(!sUhNoPh.ContainsKey(id), DsHome(d) != null)) return false;'], [t4, 'catch (Exception) { return false; }\n            });']] as [string, string][]) {
+  [t4, '!T4.HomeLost(!sUhNoPh.ContainsKey(id), d.Household != null, DsHome(d) != null)) return false;'], [t4, 'catch (Exception) { return false; }\n            });']] as [string, string][]) {
   if (!src.includes(part)) { console.error('FAIL farsimt4: G3 home-lost drop: ' + part); process.exit(1); }
 }
 // F4 (docs/handoff/far-household-1212.md): approach wakes go through the one-per-second rule; scope wakes do not.

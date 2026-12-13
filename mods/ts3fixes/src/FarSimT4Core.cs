@@ -119,10 +119,15 @@ namespace Ts3Fixes
         // it: a body in the world for a household in the bin. Such a record is dropped with no rebuild before every flush; EA makes
         // the Sim when the household is placed again. Only a record that had a placeholder: a take with no home is a homeless
         // townie and keeps its rules.
-        // mutant: ["home lost: a take of a homeless townie dropped","return placeholderKind && !hasHome;","return !hasHome;"]
-        // mutant: ["home lost: a record with a home dropped","return placeholderKind && !hasHome;","return placeholderKind;"]
-        // mutant: ["home lost: never","return placeholderKind && !hasHome;","return false;"]
-        public static bool HomeLost(bool placeholderKind, bool hasHome) { return placeholderKind && !hasHome; }
+        // K3 (docs/51 sec. 852): "evicted" is a description that still has its household while the household has no home [verified,
+        // EA 1.69 and Steam 1.67 IL: EditTownModel.EvictHousehold -> Bin.StoreHousehold -> RemoveHouseholdFromWorld destroys the Sim
+        // objects and Lot.MoveOut calls Household.SetLot(null); only SimDescription.Dispose and OnHouseholdChanged write mHousehold].
+        // A description with no household at all is unknown scope, which counts as household: never dropped, the flush rebuilds it.
+        // mutant: ["home lost: a take of a homeless townie dropped","return placeholderKind && hasHousehold && !hasHome;","return hasHousehold && !hasHome;"]
+        // mutant: ["home lost: a record with a home dropped","return placeholderKind && hasHousehold && !hasHome;","return placeholderKind && hasHousehold;"]
+        // mutant: ["home lost: never","return placeholderKind && hasHousehold && !hasHome;","return false;"]
+        // mutant: ["home lost: a record of unknown scope dropped","return placeholderKind && hasHousehold && !hasHome;","return placeholderKind && !hasHome;"]
+        public static bool HomeLost(bool placeholderKind, bool hasHousehold, bool hasHome) { return placeholderKind && hasHousehold && !hasHome; }
         public delegate bool IdRule(ulong id);
         // mutant: ["home lost: every record dropped","if (lost(id) && Drop(id, ops)) n++;","if (Drop(id, ops)) n++;"]
         // mutant: ["home lost: nothing dropped","if (lost(id) && Drop(id, ops)) n++;","if (lost(id)) n++;"]
