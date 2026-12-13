@@ -78,7 +78,7 @@ namespace Ts3Agent
                 throw new McpException("not available: Edit Town refused (" + (why ?? "busy") + ")");
             string want = a.Str("household");
             Household h = null;
-            if (want == "@previous") h = sPreviousHousehold; // the one active before the last switch_household (rotation repros)
+            if (want == "@previous") h = sPreviousHousehold == null ? null : Household.Find(sPreviousHousehold.HouseholdId); // the one active before the last switch_household (rotation repros); by id, a load makes new objects
             else if (want == "@other") // the playable household with the most humans other than the active one (rotation repros)
             {
                 foreach (Household x in Household.sHouseholdList)
