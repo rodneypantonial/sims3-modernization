@@ -491,6 +491,9 @@ namespace Ts3Fixes
                 && f.HouseholdProperty == kNo && f.ActiveLot == kNo;
         }
 
+        // mutant: ["no household: scope known while travelling","hasHousehold || playFlow || (inWorld && !travelling && !simPending)","hasHousehold || playFlow || (inWorld && !simPending)"]
+        // mutant: ["no household: scope known with a Sim about to be selected","hasHousehold || playFlow || (inWorld && !travelling && !simPending)","hasHousehold || playFlow || (inWorld && !travelling)"]
+        // mutant: ["no household: scope known before the world is up","hasHousehold || playFlow || (inWorld && !travelling && !simPending)","hasHousehold || playFlow || (!travelling && !simPending)"]
         // Is it settled whose lots are the household's, for a page-in? hasHousehold = the active one, or the last one on a trip. Without
         // one it is as soon as the world is up (inWorld: EA has a state such as Edit Town or live) and no Sim is about to be selected.
         public static bool PageInScopeKnown(bool hasHousehold, bool playFlow, bool inWorld, bool travelling, bool simPending)

@@ -1047,6 +1047,9 @@ namespace Ts3Fixes
             return h;
         }
 
+        // mutant: ["without a household no other Sim's queue counts","if (!anySimIsPlayers) return false;","return false;"]
+        // mutant: ["a placeholder in use by a Sim on the lot is destroyed","if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return true;","if (false) return true;"]
+        // mutant: ["a placeholder somebody walks to is destroyed","q.Target == g) return true;","q.Target == null) return true;"]
         // an EnsureLotObjects placeholder somebody needs. No household to tell the player's Sims by: every Sim in the world counts as one,
         // and what he is on his way to is in use too
         static bool CbInUse(GameObject g, bool anySimIsPlayers)
