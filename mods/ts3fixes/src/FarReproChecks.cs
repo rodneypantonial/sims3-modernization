@@ -314,6 +314,7 @@ namespace Ts3Fixes
                 // the Sim of the last bring (sLaLast: "... sim=0x<id> for=<venue|visit|host> ... to=0x<lot> home=0x<lot> ...")
                 ulong id = FnrHex(sLaLast, " sim=0x"), to = FnrHex(sLaLast, " to=0x"), homeId = FnrHex(sLaLast, " home=0x");
                 string want = w.Length > 1 ? w[1] : "";
+                bool poll = what.EndsWith(" wait");   // the queue polls the arrival: never WRONG (a WRONG answer throws), the verdict is "expect fixed"
                 if (sLaLast == null || !sLaLast.Contains(" for=" + want + " ")) return "WRONG: the last bring is not a " + want + ": " + st;
                 SimDescription d = SimDescription.Find(id);
                 Sim s = d != null ? d.CreatedSim : null;
@@ -327,7 +328,7 @@ namespace Ts3Fixes
                         + "host body " + (body ? 1 : 0) + ", hosts EA's party " + (body && p != null && p.Host == s ? 1 : 0) + ", home out now " + (CbOut(LotManager.GetLot(homeId)) ? 1 : 0) + "; " + st + hh;
                 }
                 bool onLot = body && s.LotCurrent != null && s.LotCurrent.LotId == to, homeOut = CbOut(LotManager.GetLot(homeId));
-                return (FRC.AwayOk(LaOn(), body, FnrBodies(id), onLot, homeOut, paged, failed, player, FnrHouseholdHeld()) ? "as expected: " : "WRONG: ")
+                return (poll ? "armed: " : FRC.AwayOk(LaOn(), body, FnrBodies(id), onLot, homeOut, paged, failed, player, FnrHouseholdHeld()) ? "as expected: " : "WRONG: ")
                     + want + " body " + (body ? 1 : 0) + ", on the lot " + (onLot ? 1 : 0) + ", home out " + (homeOut ? 1 : 0) + "; " + st + hh;
             }
 
