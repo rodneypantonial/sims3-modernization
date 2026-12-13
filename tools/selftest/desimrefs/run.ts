@@ -1,10 +1,12 @@
 // Offline self-check of the dead-reference scrub of removed NPC bodies (mods/ts3fixes/src/DesimRefsCore.cs + DesimRefs.cs,
 // docs/handoff/desim-dead-refs-fix-1213.md). Windows (.NET Framework csc), or TS3_CSC on Linux.
 //   node tools/selftest/desimrefs/run.ts            rules, the field walk, source shape
-//   node tools/selftest/desimrefs/run.ts --mutate   each mutation must FAIL (prints which survived)
+//   node tools/selftest/desimrefs/run.ts --mutate   each mutation must FAIL (prints which survived; works on a copy)
+//   node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/DesimRefsCore.cs --check "node tools/selftest/desimrefs/run.ts"   the gate's record (edits the live file)
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { parseMutants } from '../../harness/run-mutants.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -56,32 +58,9 @@ const shape: [string, boolean][] = [
 let bad = 0;
 for (const [name, ok] of shape) if (!ok) { bad++; console.log('FAIL shape: ' + name); }
 
-const mutants: [string, string, string][] = [
-  ['fade clears a household Sim', 'return !same ? kLeave : player ? kHousehold : kClear;', 'return !same ? kLeave : kClear;'],
-  ['fade clears any Sim', 'return !same ? kLeave : player ? kHousehold : kClear;', 'return player ? kHousehold : kClear;'],
-  ['clean clears live Sims', 'return !destroyed ? kLeave : player ? kHousehold : kClear;', 'return player ? kHousehold : kClear;'],
-  ['clean clears household objects', 'return !destroyed ? kLeave : player ? kHousehold : kClear;', 'return !destroyed ? kLeave : kClear;'],
-  ['running counts as stored', 'return !rootOnEaList;', 'return true;'],
-  ['keep ignores the switch', 'return on && !player && running && !conversation && named;', 'return !player && running && !conversation && named;'],
-  ['keep counts conversations', 'return on && !player && running && !conversation && named;', 'return on && !player && running && named;'],
-  ['keep counts exited situations', 'return on && !player && running && !conversation && named;', 'return on && !player && !conversation && named;'],
-  ['gone pass before the dispose', 'if (destroyed && !descStillHasIt) return kGoneRun;', 'if (destroyed) return kGoneRun;'],
-  ['gone pass never drops', 'return ageS > kGoneMaxS ? kGoneDrop : kGoneWait;', 'return kGoneWait;'],
-  ['timer with an owner ended', 'return nodeCallback && !alarmHasOwner && nodeOwnerHit;', 'return nodeCallback && nodeOwnerHit;'],
-  ['timer of another Sim ended', 'return nodeCallback && !alarmHasOwner && nodeOwnerHit;', 'return nodeCallback && !alarmHasOwner;'],
-  ['count-only writes a field', 'if (a == kClear) { n++; if (write) f.SetValue(holder, null); }', 'if (a == kClear) { n++; f.SetValue(holder, null); }'],
-  ['count-only writes a list', 'if (!write) continue;', ''],
-  ['household list item removed', 'if (a == kHousehold) { k++; continue; }\n                if (a != kClear) continue;\n                n++;\n                if (!write) continue;', 'if (a == kLeave) continue;\n                n++;\n                if (!write) continue;'],
-  ['array shrinks or throws', 'if (l.IsFixedSize) l[i] = null; else l.RemoveAt(i);', 'l.RemoveAt(i);'],
-  ['pair items skipped', 'if (!t.IsGenericType || !t.Name.StartsWith("Pair`")) return kLeave;', 'return kLeave;'],
-  ['map values skipped', 'if (a == kLeave) a = Item(e.Value, decide);', ''],
-  ['map entries never removed', 'if (write && drop != null) foreach (object key in drop) d.Remove(key);', ''],
-  ['detection line loses the fix flag', '"fix=" + (fix ? 1 : 0)', '"fix=1"'],
-  ['detection line calls a household Sim an NPC', '(player ? "household" : "npc")', '"npc"'],
-  ['detection line loses the field', 'key.Substring(dot + 1)) + " n="', 'key.Substring(0, dot)) + " n="'],
-  ['base fields skipped', 'x != typeof(object); x = x.BaseType)', 'x != typeof(object); x = null)'],
-];
-const lf = core.replace(/\r\n/g, '\n');
+// The mutants are the `// mutant:` marker lines of DesimRefsCore.cs (one list; gate-check.ts --run-mutants runs the same ones).
+const mutants: [string, string, string][] = parseMutants(core).mutants.map(m => [m.name, m.from, m.to]);
+const lf = core.replace(/\r\n/g, '\n').split('\n').filter(l => !/^\s*\/\/ mutant:/.test(l)).join('\n');   // marker lines never hold the code text
 if (process.argv.includes('--mutate')) {
   let survived = 0;
   for (const [name, from, to] of mutants) {
@@ -92,6 +71,7 @@ if (process.argv.includes('--mutate')) {
   process.exit(survived ? 1 : 0);
 }
 for (const [name, from] of mutants) if (lf.split(from).length !== 2) { bad++; console.log('FAIL mutant text not unique: ' + name); }
+if (mutants.length < 23 || parseMutants(core).errors.length) { bad++; console.log('FAIL mutant markers: ' + mutants.length + ' read, ' + parseMutants(core).errors.join('; ')); }
 const ok = run(core, '');
 console.log(`desimrefs shape: ${shape.length - bad}/${shape.length} ok, ${mutants.length} mutants listed`);
 process.exit(ok && !bad ? 0 : 1);

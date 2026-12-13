@@ -8,6 +8,30 @@ namespace Ts3Fixes
     // docs/handoff/desim-dead-refs-fix-1213.md: who still holds a Sim object our code removes. Pure rules and one reflection walk over
     // a holder's fields, no game types, so tools/selftest/desimrefs runs them offline. DesimRefs.cs applies them to EA's situations
     // and alarm timers.
+    // check for the mutants: --check "node tools/selftest/desimrefs/run.ts"
+    // mutant: ["fade clears a household Sim","return !same ? kLeave : player ? kHousehold : kClear;","return !same ? kLeave : kClear;"]
+    // mutant: ["fade clears any Sim","return !same ? kLeave : player ? kHousehold : kClear;","return player ? kHousehold : kClear;"]
+    // mutant: ["clean clears live Sims","return !destroyed ? kLeave : player ? kHousehold : kClear;","return player ? kHousehold : kClear;"]
+    // mutant: ["clean clears household objects","return !destroyed ? kLeave : player ? kHousehold : kClear;","return !destroyed ? kLeave : kClear;"]
+    // mutant: ["running counts as stored","return !rootOnEaList;","return true;"]
+    // mutant: ["keep ignores the switch","return on && !player && running && !conversation && named;","return !player && running && !conversation && named;"]
+    // mutant: ["keep counts conversations","return on && !player && running && !conversation && named;","return on && !player && running && named;"]
+    // mutant: ["keep counts exited situations","return on && !player && running && !conversation && named;","return on && !player && !conversation && named;"]
+    // mutant: ["gone pass before the dispose","if (destroyed && !descStillHasIt) return kGoneRun;","if (destroyed) return kGoneRun;"]
+    // mutant: ["gone pass never drops","return ageS > kGoneMaxS ? kGoneDrop : kGoneWait;","return kGoneWait;"]
+    // mutant: ["timer with an owner ended","return nodeCallback && !alarmHasOwner && nodeOwnerHit;","return nodeCallback && nodeOwnerHit;"]
+    // mutant: ["timer of another Sim ended","return nodeCallback && !alarmHasOwner && nodeOwnerHit;","return nodeCallback && !alarmHasOwner;"]
+    // mutant: ["count-only writes a field","if (a == kClear) { n++; if (write) f.SetValue(holder, null); }","if (a == kClear) { n++; f.SetValue(holder, null); }"]
+    // mutant: ["count-only writes a list","if (!write) continue;",""]
+    // mutant: ["household list item removed","if (a == kHousehold) { k++; continue; }\n                if (a != kClear) continue;\n                n++;\n                if (!write) continue;","if (a == kLeave) continue;\n                n++;\n                if (!write) continue;"]
+    // mutant: ["array shrinks or throws","if (l.IsFixedSize) l[i] = null; else l.RemoveAt(i);","l.RemoveAt(i);"]
+    // mutant: ["pair items skipped","if (!t.IsGenericType || !t.Name.StartsWith(\"Pair`\")) return kLeave;","return kLeave;"]
+    // mutant: ["map values skipped","if (a == kLeave) a = Item(e.Value, decide);",""]
+    // mutant: ["map entries never removed","if (write && drop != null) foreach (object key in drop) d.Remove(key);",""]
+    // mutant: ["detection line loses the fix flag","\"fix=\" + (fix ? 1 : 0)","\"fix=1\""]
+    // mutant: ["detection line calls a household Sim an NPC","(player ? \"household\" : \"npc\")","\"npc\""]
+    // mutant: ["detection line loses the field","key.Substring(dot + 1)) + \" n=\"","key.Substring(0, dot)) + \" n=\""]
+    // mutant: ["base fields skipped","x != typeof(object); x = x.BaseType)","x != typeof(object); x = null)"]
     public static class DesimRefsCore
     {
         // One entry of a holder. same: it is the Sim being removed; destroyed: a destroyed Sim object; player: household, selected or
