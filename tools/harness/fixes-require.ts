@@ -128,6 +128,39 @@ export async function nativeWindowStep(s: { cmd: string; args?: any }, native: (
   return { ok: true, result: Object.fromEntries(parseRequire(rule).map(r => [r.name, d[r.name] ?? d[r.name.replace(/\.(\d+)$/, '_$1')]])) };
 }
 
+// Repro steps value_mark / value_check {name, log?, beat?, agent?, path?, atLeast?, atMost?, untilS?} (docs/664 §8): one number over a
+// window of the repro, for values /native and `patches` do not export. log: group 1 of the LAST ts3native.log line that matches (0 = no
+// such line yet); beat: first wait up to untilS s for a NEW log line matching it, written right before the value's line, so a
+// once-a-minute counter line is read after the window and not before it. agent {cmd, args} + path: a number from an agent answer.
+// value_check: value - mark must meet atLeast / atMost; polled every 1 s up to untilS s. A never-fired case says "hollow": "<text>".
+// mutant: ["upper bound ignored", "&& v - m <= (a.atMost ?? Infinity)", ""]
+// mutant: ["lower bound ignored", "v - m >= (a.atLeast ?? -Infinity) &&", ""]
+// mutant: ["beat not waited for", "if (a.beat) {", "if (false) {"]
+// mutant: ["first log line read, not the last", "'gm'))].at(-1)", "'gm'))].at(0)"]
+// mutant: ["check without a mark passes", "s.cmd === 'value_check' && !marks.has(name)", "false"]
+export async function valueWindowStep(s: { cmd: string; args?: any; hollow?: string }, io: { log: () => string; ag: (cmd: string, args?: any) => Promise<any> },
+  marks: Map<string, number>, pollMs = 1000): Promise<{ ok: boolean; result?: unknown; error?: string }> {
+  const a = s.args ?? {}, name = String(a.name ?? ''), t0 = Date.now(), until = Number(a.untilS ?? 0) * 1000;
+  const wait = () => new Promise(r => setTimeout(r, pollMs)), left = () => Date.now() - t0 < until;
+  const read = async (): Promise<number> => {
+    if (a.log) { const m = [...io.log().matchAll(new RegExp(a.log, 'gm'))].at(-1); return m ? Number(m[1]) : 0; }
+    const r = await io.ag(a.agent.cmd, a.agent.args), v = a.path ? String(a.path).split('.').reduce((x: any, k) => x?.[k], r?.result) : r?.result;
+    return r?.ok && typeof v === 'number' ? v : NaN;
+  };
+  if (s.cmd === 'value_check' && !marks.has(name)) return { ok: false, error: `value_check: no value_mark "${name}" before it` };
+  if (a.beat) {
+    const count = () => [...io.log().matchAll(new RegExp(a.beat, 'gm'))].length, n0 = count();
+    while (count() <= n0) { if (!left()) return { ok: false, error: `${s.cmd} ${name}: no new log line /${a.beat}/ in ${a.untilS ?? 0} s` }; await wait(); }
+    await wait();
+  }
+  let v = await read();
+  if (s.cmd === 'value_mark') { if (Number.isNaN(v)) return { ok: false, error: `value_mark ${name}: no number` }; marks.set(name, v); return { ok: true, result: { mark: name, value: v } }; }
+  const m = marks.get(name)!, good = () => v - m >= (a.atLeast ?? -Infinity) && v - m <= (a.atMost ?? Infinity);
+  while (!good() && left()) { await wait(); v = await read(); }
+  return good() ? { ok: true, result: { name, value: v, change: v - m } }
+    : { ok: false, error: `${s.hollow ? `hollow repro: ${s.hollow}; ` : ''}value_check ${name}: change ${v - m} (${m} -> ${v}), want ${a.atLeast !== undefined ? `>= ${a.atLeast}` : ''}${a.atMost !== undefined ? ` <= ${a.atMost}` : ''}` };
+}
+
 // Repro step "mustMatch": "<regex>": the step's answer (result text, or JSON when not a string) must match, else the step FAILs
 // (2026-11-15 bp-unseen-tp-goal PASSed hollow: trap "N/A", mark "no trapped NPC", cleanup "moved 0" were only logged)
 // "hollow": "<text>" next to mustMatch names the case that never happened: "hollow repro: <text>; ..." (profile-world FAIL line)
@@ -181,6 +214,22 @@ export function reproRegexErrors(entries: any[]): string[] {
 }
 
 if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}`) await (async () => {
+  // value_mark / value_check: a minute line read only after a new beat, no line = 0, hollow text, agent number
+  let vlog = 'own: 4 x\nbeat\n', vn = 5;
+  const vio = { log: () => vlog, ag: async () => ({ ok: true, result: { m: { t: vn } } }) }, vm = new Map<string, number>();
+  const own = { name: 'own', log: '^own: (\\d+) x$' };
+  assert.match((await valueWindowStep({ cmd: 'value_check', args: own }, vio, vm, 1)).error ?? '', /no value_mark "own"/);
+  assert.deepEqual(await valueWindowStep({ cmd: 'value_mark', args: own }, vio, vm, 1), { ok: true, result: { mark: 'own', value: 4 } });
+  assert.match((await valueWindowStep({ cmd: 'value_check', args: { ...own, beat: '^beat$', atLeast: 1, untilS: 0.01 } }, vio, vm, 1)).error ?? '', /no new log line/);
+  setTimeout(() => { vlog += 'beat\nown: 6 x\n'; }, 5);
+  assert.deepEqual((await valueWindowStep({ cmd: 'value_check', args: { ...own, beat: '^beat$', atLeast: 1, untilS: 5 } }, vio, vm, 10)).result, { name: 'own', value: 6, change: 2 });
+  assert.match((await valueWindowStep({ cmd: 'value_check', hollow: 'never ran', args: { ...own, atLeast: 3 } }, vio, vm, 1)).error ?? '', /^hollow repro: never ran; value_check own: change 2 \(4 -> 6\)/);
+  assert.equal((await valueWindowStep({ cmd: 'value_check', args: { ...own, atMost: 0 } }, vio, vm, 1)).ok, false);
+  assert.deepEqual((await valueWindowStep({ cmd: 'value_mark', args: { name: 'none', log: '^nope (\\d+)' } }, vio, vm, 1)).result, { mark: 'none', value: 0 });
+  await valueWindowStep({ cmd: 'value_mark', args: { name: 't', agent: { cmd: 'time' }, path: 'm.t' } }, vio, vm, 1);
+  vn = 36;
+  assert.equal((await valueWindowStep({ cmd: 'value_check', args: { name: 't', agent: { cmd: 'time' }, path: 'm.t', atLeast: 31 } }, vio, vm, 1)).ok, true);
+  assert.equal((await valueWindowStep({ cmd: 'value_mark', args: { name: 'x', agent: { cmd: 'time' }, path: 'm.q' } }, vio, vm, 1)).ok, false);
   // every repros.json regex compiles and its regexCases hold; the 2026-11-24 unescaped key is caught
   assert.deepEqual(reproRegexErrors(JSON.parse(readFileSync(new URL('./repros.json', import.meta.url), 'utf8'))), []);
   assert.match(reproRegexErrors([{ id: 'x', steps: [{ cmd: 'pet_adopt', mustMatch: '"adopted":[{' }] }])[0] ?? '', /^x: pet_adopt mustMatch: Invalid regular expression/);

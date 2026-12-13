@@ -259,7 +259,6 @@ export const EXEMPT: Record<string, string> = {
   alarmkilllog: 'log only, changes nothing (docs/546 §7): names a repeating alarm EA removed after its callback threw; nothing to repro but a throwing alarm, and its line is the result',
   petstartleskip: 'no repro yet (docs/656 §4.4, §8.1): needs an NPC pet startled next to a door locked for NPC pets; the case is natural (Bridgeport / Isla Paradiso / Twinbrook sweeps) but no agent step builds it; its petstartleskip: lines and slots 4620-4621 are the measure',
   windowreachmemohh: 'household gate of windowreachmemo (docs/714): same WrmHook path, only the switch read differs (IsPlayerSim); rule in tools/selftest/reachmemo',
-  windowreachmemo: 'forced repro in a spool job (docs/714 §4, s2591): WindowReachMemoCheck pick / probe 3 / reset on a Bridgeport apartment lot (EA TestCanBeSetOnFire passes), not a repros.json entry; rule ReachMemoCore in tools/selftest/reachmemo (shared reach memo since #1021, docs/721), counters 8220-8225 are the measure',
   windowreachmemohh: 'household gate of windowreachmemo (docs/714): same WrmHook path, only the switch read differs (IsPlayerSim); rule in tools/selftest/reachmemo',
   portalask: 'no repro yet (docs/987 §2): needs a lot with spiral stairs and an NPC toddler upstairs, or a secret bookcase and a visitor; EA bug fix from the decompiled code, judged by slots 6660-6665',
   portalaskhh: 'no repro yet (docs/987 §2): household variant of portalask (a household toddler upstairs with spiral stairs only); judged by slots 6660-6665',
@@ -337,7 +336,6 @@ export const EXEMPT: Record<string, string> = {
   jobyieldspawn: 'Dalexlol #473: ON, jobyieldroad family (docs/800), judged by his natural games and soaks; no forced repro',
   jobyieldfp: 'Dalexlol #473: ON, jobyieldroad family (docs/800), judged by his natural games and soaks; no forced repro',
   jobyieldready: 'Dalexlol #473: ON, jobyieldroad family (docs/800), judged by his natural games and soaks; no forced repro',
-  readyowndone: 'timing only (docs/664): when the plan\'s own route job is collected, same result; judged by an A/B soak on a busy world (visible-Sim ufplan wall time p50/p95/max), no forced repro; native selftest TestJobYield case 7',
   // alexvixell35-stack autonomy quality PR (2026-11-18): soak counters, no forced trigger yet
   poolnolane: 'EA bug fix (PoolNoLane.cs): needs a pool whose Inside lane slots are all disabled; no forced trigger yet, judged by soak counters 1348-1350',
   autonomyfailcooldown: 'route-failure cooldown for NPC autonomy (AutonomyFailCooldown.cs): needs an NPC whose route to one object keeps failing; judged by soak counters 1360-1369 and its routefail lines, no forced repro',
@@ -428,6 +426,8 @@ export function check(switches: string[], repros: any[], fr: any, queues: unknow
   for (const m of [coveredByFeatures(fr), q.cov]) for (const [k, v] of m) cov.set(k, [...(cov.get(k) ?? []), ...v]);
   const errs: string[] = [];
   for (const n of switches) {
+    // mutant: ["covered but exempt passes", "if (cov.has(n) && exempt[n])", "if (false)"]
+    // mutant: ["uncovered switch passes", "if (!cov.has(n) && !exempt[n])", "if (false)"]
     if (!cov.has(n) && !exempt[n]) errs.push(`${n}: no repro turns it on and no exemption`);
     if (cov.has(n) && exempt[n]) errs.push(`${n}: exempt but covered by ${cov.get(n)!.join(', ')}: drop the exemption`);
   }
