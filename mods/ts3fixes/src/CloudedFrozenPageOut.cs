@@ -242,7 +242,7 @@ namespace Ts3Fixes
         // born row), so it is destroyed again right after the page-in checks: the game's own destroy, kept. Memory only (no mod data in saves):
         // a save before the page-in pages the lot in first (RcSaveLoad), so the kill runs before EA writes. Never a Sim. ----
         static readonly Dictionary<ulong, List<ulong>> sFpoKill = new Dictionary<ulong, List<ulong>>();
-        static bool FpoKillPending(ulong lot) { return sFpoKill.ContainsKey(lot); }
+        static bool FpoKillPending(ulong lot) { return sFpoKill.ContainsKey(lot) || sMgTomb.ContainsKey(lot); }
 
         // RcFinish, after the census and the identity diff, before AcApply
         static readonly List<ulong> sFpoKilled = new List<ulong>();   // the last page-in's: AcApply runs right after and expects no alarm back for them
@@ -250,6 +250,7 @@ namespace Ts3Fixes
         {
             List<ulong> ids;
             sFpoKilled.Clear();
+            MgTombPageIn(lot);   // docs/402 G2: FpoForgive keeps a tombstoned id out of sFpoKill, so it goes here
             if (!sFpoKill.TryGetValue(lot, out ids)) return;
             sFpoKill.Remove(lot);
             sFpoKilled.AddRange(ids);

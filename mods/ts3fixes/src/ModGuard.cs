@@ -31,6 +31,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, List<ulong>> sMgTomb = new Dictionary<ulong, List<ulong>>();   // lot -> ids to destroy after page-in
         static readonly Dictionary<ulong, bool> sMgTombIds = new Dictionary<ulong, bool>();   // this freeze's tombstones (end-check forgiveness)
         static int sMgOwn, sMgWalks, sMgLines;
+        static ulong sMgDying;   // the object a tombstoned destroy is destroying now (DrPlDestroyHook), 0 = none
         const int kMgMax = 32768;
 
         static bool MgLogOn() { return Instantiator.kCloudedModGuardLog && Instantiator.kCloudedFrozenPageOut; }
@@ -75,7 +76,7 @@ namespace Ts3Fixes
 
         // FpoBegin: a new freeze
         static void MgBegin() { sMgTombIds.Clear(); sMgWalks = 0; }
-        static void MgReset() { sMgTest = 0; sMgTestOuter = false; sMgCreator.Clear(); sMgMoved.Clear(); sMgMark.Clear(); sMgTomb.Clear(); sMgTombIds.Clear(); sMgOwn = 0; sMgWalks = 0; }
+        static void MgReset() { sMgTest = 0; sMgTestOuter = false; sMgCreator.Clear(); sMgMoved.Clear(); sMgMark.Clear(); sMgTomb.Clear(); sMgTombIds.Clear(); sMgOwn = 0; sMgDying = 0; sMgWalks = 0; }
 
         // ---- G1 / G2 ----
         static int MgPhase(ulong lot) { return ModGuardCore.Phase(FpoFrozen(lot), FpoInF(lot), RcSlicing(lot)); }
@@ -102,6 +103,19 @@ namespace Ts3Fixes
                 asms.Add(t != null ? t.Assembly.GetName().Name : null);
             }
             return ModGuardCore.WhoName(ModGuardCore.WhoWalk(asms));
+        }
+
+        // log only, at most one per guard line: who asked for a tombstoned destroy
+        static string MgCaller()
+        {
+            List<string> f = new List<string>();
+            for (int k = 2; k <= 14; k++)
+            {
+                MethodBase m = new System.Diagnostics.StackFrame(k, false).GetMethod();
+                if (m == null) break;
+                f.Add((m.DeclaringType != null ? m.DeclaringType.FullName : "?") + "." + m.Name);
+            }
+            return ModGuardCore.Caller(f);
         }
 
         static Lot MgLotOf(IGameObject o)
@@ -169,7 +183,7 @@ namespace Ts3Fixes
         static int MgObjects(int entry, IGameObject a, IGameObject b)
         {
             if (sFpoId == 0) return ModGuardCore.kVanilla;
-            try { ulong lot = MgTarget(a, b); return lot != 0 ? MgGuard(entry, lot) : ModGuardCore.kVanilla; }
+            try { if (ModGuardCore.Dying(sMgDying, a != null ? a.ObjectId.Value : 0, b != null ? b.ObjectId.Value : 0)) return ModGuardCore.kVanilla; ulong lot = MgTarget(a, b); return lot != 0 ? MgGuard(entry, lot) : ModGuardCore.kVanilla; }
             catch (Exception) { return ModGuardCore.kVanilla; }
         }
         static void MgLot(int entry, Lot lot)
@@ -200,6 +214,7 @@ namespace Ts3Fixes
                     if (t.Count < 4096) t.Add(id);
                     sMgTombIds[id] = true;
                     PatchCounters()[kMg + 8]++;
+                    if (sMgLines <= 64) DiagLine(ModGuardCore.TargetLine(lotId, id, g.GetType().Name, MgCaller()));
                     return false;   // vanilla destroy now; the stored copy goes after the page-in
                 }
                 if (act != ModGuardCore.kFlush || !g.HasBeenDestroyed) return false;
@@ -211,12 +226,13 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // CbPageIn, after the id check: the tombstoned ids of this lot are destroyed again
+        // CbFinish and, for a re-cloud, FpoKillAfterPageIn (CbFinish is not reached there): the tombstoned ids of this lot are destroyed again
         static void MgTombPageIn(ulong lotId)
         {
             List<ulong> t;
             if (sMgTomb.Count == 0 || !sMgTomb.TryGetValue(lotId, out t)) return;
             sMgTomb.Remove(lotId);
+            sFpoKilled.AddRange(t);   // AcApply expects no alarm back for them
             int n = 0;
             foreach (ulong id in t)
             {
