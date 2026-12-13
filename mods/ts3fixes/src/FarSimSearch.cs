@@ -317,15 +317,16 @@ namespace Ts3Fixes
             public List<Sim> FindOrig(OpportunityRelationshipTypes simType, int max, object[] data, LongTermRelationshipTypes targetLTR, Sim disallowedSim) { return null; }  // receives SocialComponent.FindSimsOfRelationshipType
         }
 
-        // FsExcl's tie rule (FarSimShadow.cs): an accepted opportunity of the household names this Sim.
+        // FsExcl's tie rule (FarSimShadow.cs) and the stub's (UdOdd, UnloadDesim.cs), whatever the switch says: an accepted
+        // opportunity of the household names this Sim. EA suspends one whose Sim is gone; TargetSimDescription still names it then.
         static bool FqOppTie(Household act, Sim s)
         {
-            if (!ShortcutOn("farsimsearch")) return false;
+            if (act == null) return true;   // unknown scope
             foreach (SimDescription h in act.SimDescriptions)
             {
                 Sim hs = h != null ? h.CreatedSim : null;
                 if (hs == null || hs.OpportunityManager == null) continue;
-                foreach (Opportunity o in hs.OpportunityManager.List) if (o != null && FS.Named(true, o.TargetObject, o.SourceObject, s)) return true;
+                foreach (Opportunity o in hs.OpportunityManager.List) if (o != null && (o.TargetSimDescription == s.SimDescription || FS.Named(true, o.TargetObject, o.SourceObject, s))) return true;
             }
             return false;
         }

@@ -227,6 +227,7 @@ namespace Ts3Fixes
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             UhTick();   // a far take whose Sim just went becomes a far record (its car with it)
             try { DsHouseholdSave(true); } catch (Exception) { }   // F-D: after the drain
+            if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception) { }   // no item outside an inventory in the file
             HeldSaveScan();   // before DvBeforeSave: a giver or father needs its body in the file
             Dictionary<ulong, SimDescription> desc = new Dictionary<ulong, SimDescription>();
             foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc) desc[e.Key] = e.Value;

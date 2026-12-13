@@ -19,13 +19,6 @@ namespace Ts3Fixes
             return reason == CloudedCore.kSimsOn || reason == CloudedCore.kSimRefers || reason == CloudedCore.kResidential || reason == CloudedCore.kOccupied;
         }
 
-        // an NPC's own item back into its inventory: EA destroys what it adds to an NPC and is not marked non-purgeable
-        // [verified, decompiled Inventory.AddInternal], so that one stays in the family inventory
-        public static bool ItemBack(bool npc, bool nonPurgeable) { return !npc || nonPurgeable; }
-        // how many NPCs' items are remembered; the items of any NPC past it still go to the family inventory, and stay there
-        public const int kStashMax = 512;
-        public static bool StashNoted(int noted) { return noted < kStashMax; }
-
         // per-Sim answer for one lot
         public const int kIgnore = 0, kKeep = 1, kDestroy = 2, kWalkOff = 3, kPageIn = 4;
         static readonly string[] sNames = { "ignore", "keep", "destroy", "walkoff", "pagein" };

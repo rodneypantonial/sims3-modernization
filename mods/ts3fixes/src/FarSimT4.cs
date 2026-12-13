@@ -325,6 +325,7 @@ namespace Ts3Fixes
                 // stood the whole machine down. With no record nothing asks. The hold itself lives in sFt4 (LgIdle, EcIdle and the
                 // rebuild read that); a record the pass makes again in this frame is Live and goes at the pass end or the next poll.
                 DhScrub(s);   // desimrefs: as the stub's fade (refuses a household, selected or unknown-scope Sim itself)
+                UdKeepState(s);   // items and bed, as the far take (FarTake.cs): PosHook gives them back to the rebuilt Sim
                 s.Destroy(); sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id);
                 if (sFt4Force > 0) sFt4Force--;
                 if (sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + d.FullName + " is a placeholder on the home lot (T4)");
