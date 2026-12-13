@@ -9531,6 +9531,9 @@ with `KeepObjects=1` and the 0xC71067 keep gate patched). ic version 12, new cal
   skips a Sim off the lot map: its queue is unread, again only the hook covers it. All three fall back on the §217.3 trigger.
 - **Open.** In-game proof: queue `ea-ip-gangway-r2-1211` (repro `clouded-recloudkeep-ip-land`).
 
+### 217.8a The shipped ini had no `RecloudKeep` row (2026-12-13, `bugfix/ini-recloudkeep-1213`)
+`kCloudedRecloudKeep` ships on, but the native half reads `[Clouded] RecloudKeep` with default 0 and the ini had no row, so the live keep re-cloud (sections 217.5 a and 217.6) never ran in a default install of a clouding build. Only queues that set the key themselves ran it. The row is `RecloudKeep=1` now. What changes: after Play, NPC lots held only by vehicles, urns or an empty gangway go out with those objects kept; a lot of the household, or with a household, selected or unknown-scope Sim, never does. The row needs the deeds fix of docs/1003 section 7 and is stacked on it. v0.3.4 and v0.3.5 ship without clouding and are not changed. Self-test `cloudedini` fails when a switch ships on and its `[Clouded]` key is missing or 0.
+
 ### 217.9 Not built yet
 
 Named-warp step 2 (keep row with the targets + page-in on dive start; docs/990 §3.6) and the WeatherStone keep row (docs/990 §3.7, other
