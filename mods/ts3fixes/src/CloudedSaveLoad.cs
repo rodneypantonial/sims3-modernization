@@ -647,7 +647,6 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> hhLots = new Dictionary<ulong, bool>();
             if (hh.LotHome != null) hhLots[hh.LotHome.LotId] = true;
             if (LotManager.ActiveLot != null) hhLots[LotManager.ActiveLot.LotId] = true;
-            foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) hhLots[p.LotId] = true;
             foreach (Sim s in hh.AllActors) if (s != null && s.LotCurrent != null) hhLots[s.LotCurrent.LotId] = true;
             int deferred = 0, bad = 0;
             string named = "";
@@ -656,7 +655,7 @@ namespace Ts3Fixes
                 ulong id = CloudedIc.Id(i);
                 if (!CslDeferred(id)) continue;
                 deferred++;
-                if (hhLots.ContainsKey(id)) { bad++; named += " 0x" + id.ToString("X16"); }
+                if (hhLots.ContainsKey(id) || HhDeedHolds(hh, id)) { bad++; named += " 0x" + id.ToString("X16"); }
             }
             string r = "cloudedsaveload: household deferred " + bad + " of " + deferred + " (household lots " + hhLots.Count + ")" + named;
             DiagLine(r);

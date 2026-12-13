@@ -126,7 +126,7 @@ const SHAPES: [string, string][] = [
   ['CloudedSecondMark.cs', 'if (!Cb2On() || CbTravelHome(lot)) return;'],
   ['CloudedSecondMark.cs', 'r = Cb2HomeGate(lot, r, hh);'],
   ['CloudedSecondMark.cs', 'return CloudedCore.SecondHomeGate(r, true, CbTravelHome(lot), hhLot, CldHeld(lot, hh));'],
-  ['CloudedSecondMark.cs', 'bool hhLot = lot.Household == hh || hh.LotHome == lot;'],
+  ['CloudedSecondMark.cs', 'bool hhLot = lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId);'],
   ['CloudedSecondMark.cs', 'uint[] row = Cb2Read(now, pass);'],
   ['CloudedSecondMark.cs', 'int g = CloudedCore.SecondRowGate((int)row[3], pass, loaded, same);'],
   ['CloudedSecondMark.cs', 'if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }'],

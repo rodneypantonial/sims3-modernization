@@ -10388,3 +10388,13 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 | I-1213-45 | The 7 to 11 extra hidden Sims of the 2026-12-13 run are not on the festival lot | follows from I-1213-44; the same excess at the gym hours with a level crowd | `hiddenwhy=` (town) against `lotwhy=` (lot) | `lothidden` near the excess | inferred |
 | V-1213-46 | The floor (`LgFloor`) could not help: it returned at `Need(live, target) == 0` before `LgVenue`; fixed: `LivenessCore.Short(live, target, gap)` takes the larger of the radius need and the gap of the venue near the viewers | offline test failed with the old rule (`short venue in view: want 8 got 0`), passes now; 4 mutants killed; source pins in `tools/selftest/liveness/run.ts` | `liveness hour:` line with `short` above 0 while 8 or more Sims are near | - | verified offline, NOT RUN |
 | I-1213-47 | With one far Sim in town the floor fix alone does not fill the festival; it matters once many Sims are far | the floor only wakes far Sims (candidates: parked T3, T4 records) | arm `fpc-sv-noec` against `fpc-sv-ec` | - | inferred |
+
+## 857. Household deeds and hidden workers in the re-cloud rules (docs/1003 §7, 2026-12-13; built, not run in the game)
+
+| ID | Claim | Evidence | Check | Refuted by | Verdict |
+|---|---|---|---|---|---|
+| I-1213-60 | `PropertyData.RabbitHole.LotId` is the constant 0 in both editions; a venue or vacation home returns its lot id | IL of Steam 1.67 and EA 1.69 | static only | - | verified static |
+| I-1213-61 | A partnered rabbit hole can always be placed: live object, or the record of a clouded one | code; `GetRabbitHole` finds it only in the current world, which `HhDeedLot` asks first | no `household deed: object` line in `sv-rh-auto`, better in a save with a partnership | that line in a world the property belongs to | inferred until a run; if wrong, nothing re-clouds (safe side) |
+| I-1213-62 | `RabbitHole.Dispose` sells the property (`OnRabbitHoleDispose`) | IL, both editions | static only | - | verified static |
+| I-1213-63 | With `RabbitHoleCloud=1` the in-play trigger takes out lots with workers inside and they stay there | code read along the whole job: ready rule, walks, facts, reset scan (the kept rabbit hole is not in its list), commit | `recloud-auto: rh lots=[1-9]` in `sv-rh-auto` | 400 s of a work shift without one; the `recloud-auto: pre-refused` lines name the rule | inferred until a run |
+| I-1213-64 | Other readers of `RealEstateManager.FindProperty(Lot)` (`UnseenFallbackLoop.cs`, `UnseenService88.cs`, `DishPileCap.cs`) miss a partnered rabbit hole for the same reason | IL: it compares `LotId` | - | - | verified static, not changed: no clouding code, they ship in v0.3.5 |

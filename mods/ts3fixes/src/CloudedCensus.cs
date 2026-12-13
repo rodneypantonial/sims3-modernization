@@ -394,9 +394,7 @@ namespace Ts3Fixes
             if (hh != null)
             {
                 f.HouseholdHome = CldB(lot.Household == hh || hh.LotHome == lot);
-                bool owned = false;
-                foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) owned = true;
-                f.HouseholdProperty = CldB(owned);
+                f.HouseholdProperty = CldB(HhDeedHolds(hh, lot.LotId));
                 bool near = false;
                 foreach (Sim s in hh.AllActors) if (s != null && CldNear(s.Position, lot)) near = true;
                 f.HouseholdNear = CldB(near);
