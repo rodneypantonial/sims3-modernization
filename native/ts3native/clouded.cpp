@@ -78,6 +78,22 @@ typedef void* ClP;
 // 15 = carry-save lot format (docs/1001, bugfix/carry-layout-1212): ClCarry parser reads the real lot record
 // 16 = LodDist (docs/1007, clouding under Apex lot streaming) + TakeRequest (docs/1008, clouded lot query export), merge 1212: both lanes added the icalls at 15
 // 17 = DeferRow what 4 (saved objects on the lot now, docs/370 sec. 233), bugfix/born-double-mailbox-1213; 18 is feature/dive-lots-cloud-1213
+// docs/370 sec. 233 (tools/harness/gate-check.ts --run-mutants native/ts3native/clouded.cpp --check "node tools/selftest/bornensure/native-check.ts"):
+// mutant: ["a list of another save defers", "listMark != fileMark ?", "false ?"]
+// mutant: ["the mark is not asked", "const char* bad = g_clDefListN ? ClDeferMarkBad(mark, mark ? ClFileMark(src) : 0) : NULL", "const char* bad = NULL"]
+// mutant: ["a dropped list keeps its rows", "g_clDefListN = 0, g_clDefGuid = g_clDefTicks = 0;  // dropped", "// dropped"]
+// mutant: ["the size is not in the mark", "h = (h ^ left) * 1099511628211ull;", ""]
+// mutant: ["the last odd bytes are not in the mark", "for (DWORD i = 0; i < got; i += 8) {", "for (DWORD i = 0; i + 8 <= got; i += 8) {"]
+// mutant: ["only the first MB is in the mark", "left -= got;", "left = 0;"]
+// mutant: ["the save writes no mark", "const ClU64 mark = nhd ? ClFileMark(nhd) : 0;", "const ClU64 mark = 0;"]
+// mutant: ["load-now defers the lot again", "CL_RB(wm + 0x41) || g_clInLoad) return 1;", "CL_RB(wm + 0x41)) return 1;"]
+// mutant: ["a second row of a lot", "if (ClFind(g_clSet, g_clSetN, *id) >= 0) return 8;", ""]
+// mutant: ["a lot load-now refused counts as loaded", "ClDoneImpl(id, rc, 1);", "ClDoneImpl(id, 0, 1);"]
+// mutant: ["load-now hides a refused lot", "fail += rc != 0;", ""]
+// mutant: ["load-now takes rows that are not deferred", "if (!(g_clSet[i].defer & CL_SLDEF)) continue;", ""]
+// mutant: ["load-now stays on", "g_clInLoad = false;  // a fault", "// a fault"]
+// mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
+// mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
 static const int CL_VERSION = 1, CL_IC_VERSION = 17, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
@@ -1454,7 +1470,7 @@ static void ClReadDefer(const wchar_t* src) {
     // afterwards a wrongly deferred lot can only be repaired. No match = no list
     if (const char* bad = g_clDefListN ? ClDeferMarkBad(mark, mark ? ClFileMark(src) : 0) : NULL) {
         Log("clouded: saveload defer list dropped lots=%d guid=%016I64x ticks=%016I64x: %s (nothing deferred, vanilla load)", g_clDefListN, g_clDefGuid, g_clDefTicks, bad);
-        g_clDefListN = 0, g_clDefGuid = g_clDefTicks = 0;
+        g_clDefListN = 0, g_clDefGuid = g_clDefTicks = 0;  // dropped
     }
     free(g_clDefIdV), g_clDefIdN = 0;
     const int idCap = (int)(n / 2 + 1);  // an id takes at least 2 bytes (" x")

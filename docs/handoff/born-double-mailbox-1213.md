@@ -1,6 +1,30 @@
 # Handoff: born-double-mailbox-1213
 
-## State after the fourth builder (2026-12-13, about 23:00): READ THIS FIRST
+## State after the fifth builder (2026-12-13, about 22:58): READ THIS FIRST
+Done: a save with a lot out is refused at every save (820c23905; `saveguard` 172 of 172). That once-then-written part came from 2262bd3bc,
+not 9edcd2da6. Written, **not compiled, not run**: 15 native mutants (marker lines in `clouded.cpp`: fingerprint, refused lot, failed save),
+two new native cases in `clouded-test.h` (file size in the mark, load-now refuses a lot), `tools/selftest/bornensure/native-check.ts`.
+docs/370 sec. 233 and docs/51 are written. The machine was taken by other heavy jobs the whole time, so **no product compile yet**.
+
+Next, one at a time through `capped.ps1`, when no other heavy job runs (scripts in the session scratchpad, logs beside them as `.log`):
+1. `bd-steam.sh`: ts3fixes Steam 1.67, asi Steam with the full native selftest, then `--clouded`. 2. `bd-ea.sh`: ts3fixes and asi EA 1.69.
+3. `bd-mgd.sh`: 14 self-tests, then all mutants of `CloudedSaveGuard.cs`. 4. `bd-nmut.sh`: the native mutants (each builds an exe, up to 2 min).
+5. `git status` (native `out*` folders must not be committed), PLAN.md, a line in docs/index.md.
+
+### Review guide (Fable)
+Order: `clouded.cpp` (`ClFileMark`, `ClReadDefer`, `ClWhy`, `ClLoadNowImpl`, `ClDeferWrite`, `ClSavePost`), `CloudedSaveLoad.cs` (`CslKeepLoaded`,
+`CslLoadNow`, `EndLoadHook`), `CloudedSaveGuard.cs` (`SgOutRefuse`, `SgRetry`), `CloudedBorn.cs` (the ensure gate). Questions:
+1. `CslKeepLoaded` ends a row when **any** saved object is on the lot (`on` > 0, also 1 of 40). The rest is then not loaded and the lot no longer
+   counts as out. Does the short-lot check (`SgPagedIn`) catch that? It refuses only once, then the lot is written short. Possible data loss,
+   found by reading, **not looked into**.
+2. A short lot that has lost every object is written empty at the second save (`SgRefuse`, older rule, `kCloudedSaveRefuseShort=0`).
+   Does Rodney's rule of 2026-12-13 cover it too? Not changed.
+3. `g_clInLoad` lets every lot load through while it is set: is it cleared on every path?
+4. `CslHold` after a partial load-now: may EA's `EndLoadObjects` body be skipped for the lots that did load?
+5. Is `SgLastTry` safe in a normal save from the second one on (doubled spawns)?
+6. Is the `.nhd` the load opens byte-equal to the saved one (docs/51)?
+
+## State after the fourth builder (2026-12-13, about 22:49)
 **There was no hang.** The silent runs sat in `TestClCacheRandom` (older than this branch, docs/389), which asks VirtualQuery millions of
 times; the sec. 233 cases had not started. Only the first run of an exe this machine never ran is slow: with a changed hash over 70 s, its
 second run 14.7 s, old and new build alike [measured]. Defender is the likely reason [inferred]. The sec. 233 cases: 60 of 60 runs pass

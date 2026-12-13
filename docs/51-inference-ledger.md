@@ -10448,3 +10448,10 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 - [verified, disassembly, both editions] `World.GetLotWorth` adds up only the lot's own object list (Steam `0xACBD10`, EA 1.69 `0xACB4B0`; list readers Steam `0xC6E2F0` / `0xC6E300`, EA `0xC6D660` / `0xC6D670`, byte-equal).
 - [inferred] The object of the bp run was a spawned wild bird worth 527 (Yellow-naped Amazon). Confirmed by `raw=100 spawn=1` on that run's `cloudedborn: parts` line; `raw=99 spawn=0` would mean a marked object moved out of the list. The log had not arrived when this was written.
 - [inferred, open] Kept spawns and random objects are never outside the lot's list when `CbState` counts them. Detection: `cut-outside=` on the `parts` line.
+
+### Defer list of another save, doubled mailbox (2026-12-13, docs/370 sec. 233)
+- [verified, source and log of sv-int1212e-matrix] Load-now went through our own thunk while the world was not up, which deferred the lot again: 0 objects, two rows per lot.
+- [inferred, open] The working `.nhd` a load opens is byte-equal to the one in the save folder (EA copies with CopyFileW, docs/15). If not, every list is dropped and nothing is ever deferred: safe, but `cloudedsaveload` then does nothing. Check: save, reload the same save, no line `saveload defer list dropped`.
+- [inferred, open] With the thunk passing to EA, load-now queues the script rows and EA's `EndLoadObjects` binds them. Check: `saveload in lot=... bound N of N` with N > 0 after a load-now.
+- [inferred, open] Who made the fresh pair on lot 0xF32A0015C37424A0 in the second load (its own pair was started and listed). Not explained.
+- [inferred] A doubled or script-less lot in a save made by build 1212e or older stays that way; nothing here repairs such a save.

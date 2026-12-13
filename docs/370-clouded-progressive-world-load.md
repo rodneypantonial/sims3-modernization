@@ -10014,3 +10014,27 @@ Section 228 is on `research/errortrap-cloud-delete-1213`. Player decision: no co
 - A deferred row staged by an older build may hold a count one too low. The new count is then higher, which the guard does not call a loss.
 - No switch: check accounting only, no object or Sim is touched, the household included.
 - Check: `node tools/selftest/cloudedcensus/run.ts --quick` (the four cases and the wiring), `node tools/selftest/saveguard/run.ts` (the deferred lot). Mutants: the 8 `SpawnOutParts` markers in `CloudedCore.cs`.
+
+## 233. A lot deferred by the wrong list: second mailbox, lots without script (2026-12-13, `bugfix/born-double-mailbox-1213`, NOT RUN in game)
+
+Log findings and open points: `docs/handoff/born-double-mailbox-1213.md`.
+
+- Seen: job sv-int1212e-matrix, build 1212e. Ten vacant homes came back with two mailboxes and two trash cans and were saved that way.
+- Cause [verified, source and log]: `defer\<world>.txt` is kept per world, so the list of another game of the same world deferred its lots. Load-now then ran through our own thunk, which deferred each lot again: 0 objects loaded, two rows per lot. The later page-in had no reader, so the saved objects came without script, and EA's `Lot.EnsureLotObjects` made a second mailbox and trash can.
+
+| Part | Now |
+|---|---|
+| List of another save | `ClFileMark` (size and all bytes of the `.nhd`) is written into the list head (`nhd=`) and compared before the first lot loads. Other save, no mark (an older build's list) or unreadable file: the list is dropped, everything loads as EA loads it (line `saveload defer list dropped`) |
+| Load-now | The thunk passes to EA while `g_clInLoad` is set. One row per lot. A fault in one lot leaves the others their load. A lot that is refused keeps its row and the reader is held (`CslHold`) |
+| Row without a reader | The saved objects are on the lot: the row ends without a second load, the lot stays loaded and is not clouded again. Line `ERROR lot kept as loaded` |
+| EA's ensure step | Runs on a paged-in lot only when its saved objects are known to be ready (`CbStarted`) |
+| Failed save | Rows staged for it are dropped, the next good save does not write them |
+| Save with a lot out | Every save tries the lot again and is refused as long as it is out |
+
+- **Save with a lot out** (Rodney 2026-12-13: retry, then refuse). Such a lot would be written empty, and the file this save replaces can be the only one that holds it. `SgRetry` runs at every save (10 s); from the second save on the lot also gets `SgLastTry` (loaded beside what stands on it: a doubled spawn is better than no save). `SgOutRefuse` refuses while a lot is out, whatever `kCloudedSaveRefuseShort` says. EA shows its save error and keeps the old file; the log names each lot and the reason ("these lots would be written empty, every save tries them again").
+- Known cost: a lot that can never be read (its file is gone) ends saving for that session. `SAVE-OUT-ANSWER` in `CloudedSaveGuard.cs` marks the one place for a better answer.
+- Not changed: travel saves and town moves (EA ignores a refusal), and a **short** lot (in the game, but objects of it are missing): still refused once, then written as it is, unless `kCloudedSaveRefuseShort=1`.
+- `CL_IC_VERSION` 17 (`DeferRow` what 4: saved objects on the lot now). No new switch: these are faults of `cloudedsaveload` / `cloudedborn`.
+- Household: occupied household homes are never on a defer list; load paths and refusals are the same for every lot, nothing is cut or skipped for a controlled Sim.
+- Checks without the game: `bornensure`, `cslreader`, `saveguard`, `selftest.exe --clouded`; mutants in `CloudedSaveGuard.cs` and `clouded.cpp` (check command `tools/selftest/bornensure/native-check.ts`).
+- First game run: save, load the same save, want `defer-list-written ... nhd=<mark>`, then no `saveload defer list dropped`; load another save of the same world, want `dropped` and every lot with its vanilla object count.

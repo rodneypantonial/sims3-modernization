@@ -710,6 +710,12 @@ static void TestClouded() {
             big[sizeof big - 1] ^= 1, assert(ClWriteAll(cp, big, sizeof big) && ClFileMark(cp) != bm), big[sizeof big - 1] ^= 1;  // the last odd bytes count
             big[5] ^= 1, assert(ClWriteAll(cp, big, sizeof big) && ClFileMark(cp) != bm), big[5] ^= 1;
             assert(ClWriteAll(cp, big, sizeof big - 1) && ClFileMark(cp) != bm);
+            big[sizeof big - 1] = 0, assert(ClWriteAll(cp, big, sizeof big));  // a zero byte more: only the size tells
+            const ClU64 bz = ClFileMark(cp);
+            assert(ClWriteAll(cp, big, sizeof big - 1) && ClFileMark(cp) != bz);
+            // load-now refuses a lot (here: no world): its row stays, so it still counts as out and the save is refused
+            g_clSet[0] = g_clSet[1] = row, g_clSet[0].defer = CL_SLDEF, g_clSet[1].id = lotId + 1, g_clSet[1].defer = 0, g_clSetN = 2, g_clDefN = 1, g_clLive = true;
+            assert(ClLoadNowImpl() == 1 && !g_clInLoad && g_clSetN == 2 && g_clDefN == 1 && g_clSet[0].id == lotId), g_clSetN = g_clDefN = 0;
             // a save that works writes the list with the mark of the file it left; the next load of that file takes it
             assert(ClWriteAll(nsrc, body, sizeof body)), DeleteFileW(lf);
             wcscpy_s(g_clStageSrc, nsrc), g_clStage[0] = row, g_clStageN = 1, g_clLive = true;
