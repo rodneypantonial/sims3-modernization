@@ -10242,3 +10242,11 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 | I-1213-10 | Born and save-load deferred lots can still load short; the loss is logged, not repaired, and a later save writes it | read in code (`CbFinish`, `SgJudge`) | `save-guard: lot=... lost=` lines in the normal queues | - | verified in code, how often is not known |
 | I-1213-20 | The "Collection was modified" of `ip-clouded-sweep-1208x3` (11:27:32) came from the page-in of 0x08F300531997D750, and careers-settle 12-12 00:22 has the same cause (docs/370 sec. 227) | log order, ErrorTrap source | a run that logs page-in and scan times | the error falls inside a page-in read | - | inferred |
 | I-1213-21 | A lot that is still out while ErrorTrap scans hides its references, so ErrorTrap can destroy an out-of-world object, or strip a Sim description, that only this lot holds (docs/370 sec. 227) | the delete rule is read in source; whether such an object exists in a real save is not known | compare `Out of World Object Found` / `SimDescription Removed` lines of clouded and unclouded loads of one save | more lines with clouding | same lines | inferred |
+
+## 849. Held Sims and the leak sweeps (2026-12-13, docs/519 sections 5 and 6)
+
+| Id | Claim | Basis | Test | Wrong if | Status |
+|---|---|---|---|---|---|
+| I-1213-30 | A giver or father we hold without a body is linked to his new body, also after a save and load | code and source-text selftest | `heldrefs:` line and `HeldRefsState` in a normal clouded run | relinked stays 0 while waiting falls | inferred |
+| I-1213-31 | The object walk in a save costs under 0.2 s | same walk as the sweep's snapshot | ms in `heldrefs: save scan` | a higher number in a big save | inferred |
+| I-1213-32 | Givers without a thief are rare: `SetRewardGiver` throws before it adds the component (docs/519 section 4) | static read, one repro run | givers in the `heldrefs:` line | givers above 0 in normal play | inferred |

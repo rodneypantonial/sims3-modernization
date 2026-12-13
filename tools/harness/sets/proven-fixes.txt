@@ -36,7 +36,7 @@
 #   ageupswap deadsimhollow vehfrankentaxi vehgetinleak vehparkreserve vehprotestcar vehseatdestroy
 # leak / save-data fixes, opt-in until measured (changes save data or not proven in game):
 #   casuihandlers deadrefguards firepitchair preferredservice
-#   savecleanupaggressive seasonsdeadsim showstagethrowables simrefsdeadsim
+#   savecleanupaggressive showstagethrowables simrefsdeadsim
 # gameplay fixes not proven yet: opt-in until verified, or built with no recorded in-game off/on verdict:
 #   simresetalarms
 #   wwagonexit burglarreact copbreakleave timetravelleave
