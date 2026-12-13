@@ -575,7 +575,9 @@ namespace Ts3Fixes
                 if (phase == 0)
                 {
                     W.Sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
-                    W.Refs = CldSimRefs(W.Sims, out W.RefsKnown); W.ScriptRefs = CldScriptRefs(out W.ScriptKnown);
+                    RkScanBegin();   // docs/1003: as RcFacts
+                    try { W.Refs = CldSimRefs(W.Sims, out W.RefsKnown); } finally { sRkScan = null; }
+                    W.ScriptRefs = CldScriptRefs(out W.ScriptKnown);
                     W.Route = new Dictionary<object, bool>(new RcByRef()); W.RouteBy = new Dictionary<object, List<Sim>>(new RcByRef()); W.RouteUnread = new List<Sim>(); W.RouteComplete = true;
                     routers = new List<Sim>();
                     foreach (Sim s in W.Sims)
