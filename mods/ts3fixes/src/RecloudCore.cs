@@ -693,7 +693,6 @@ namespace Ts3Fixes
             foreach (ulong o in ids) if (handle(o) && !world(o)) return o;
             return 0;
         }
-        // the normal wait is one script tick; a handle still there after this long is reported once, and the lot stays out
         public static int DropPendingCount(List<ulong> ids, Predicate<ulong> handle, Predicate<ulong> world)
         {
             int n = 0;
@@ -707,6 +706,7 @@ namespace Ts3Fixes
         {
             return "recloud: drop-wait released lot=0x" + id.ToString("X16") + " ms=" + waitUs / 1000 + " handles=" + handles + " settle-over=" + (sinceFlushUs >= kFlushSettleUs ? "yes" : "no");
         }
+        // the normal wait is one script tick; a handle still there after this long is reported once, and the lot stays out
         public const long kDropStuckUs = 5000000;
         public static bool DropStuck(long sinceUs, bool told) { return !told && sinceUs >= kDropStuckUs; }
         public static bool PageInAfterFlush(bool flushedNow, long sinceFlushUs) { return !flushedNow && sinceFlushUs >= kFlushSettleUs; }

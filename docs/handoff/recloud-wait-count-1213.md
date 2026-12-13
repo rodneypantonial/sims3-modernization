@@ -1,9 +1,8 @@
 # Handoff recloud-wait-count-1213
 
-Built: docs/370 sec. 227 (handle wait lines and counters 9340-9342, quiet page-in reads). Steam compile ok (`TS3_REF_DIR` = main checkout `game-copy/assemblies`); selftests recloud, cloudedsliced, saveguard ok.
+Built: handle wait lines and counters 9340-9341 (docs/370 sec. 227), report only.
+Taken out: the muted load-reference listeners of 09d4e656d. ErrorTrap could delete an object whose only holder is on a lot paged in during its scan. No switch, no counter 9342.
 
-Open before the fold:
-1. EA 1.69 compile not run.
-2. No test or mutant for `CloudedSlicedCore.ReadQuiet` (cases: not ours, load tick -1, just under one minute, one minute) and no source pin for the try / finally around both reads (`RsStep`, `ReadObjectsHook`).
-3. Full `selftest-all`, gate-check, PLAN.md, fix ledger and docs/51 entries not done.
-4. Not run in game. Proof in a normal run with ErrorTrap: 9342 > 0 and no new "Collection was modified" from `DereferenceController`.
+Open:
+1. "Collection was modified" in ErrorTrap's load scan. Fix to build: index loops in `DereferenceController.Perform` and `ObjectLookup.BuildReference`, and no delete step while a lot is out.
+2. Not run in game. A normal clouded run should show `recloud: drop-wait released` and `cause=` on the deferred line.
