@@ -832,6 +832,11 @@ static void TestClouded() {
         for (DWORD i = 0; i < 200; i++) assert(ClReserveImpl(1, 0x1000 + i * CL_RES_CAP, 7) == 1);  // many ids: probing works
         assert(ClReserveImpl(2, 0x1000 + 50 * CL_RES_CAP, 7) == 1 && ClReserveImpl(4, 0x1000 + 50 * CL_RES_CAP, 7) == 0);
         assert(ClReserveImpl(4, 0x1000 + 199 * CL_RES_CAP, 7) == 1);  // a deleted slot does not cut the chain
+        {  // every start slot is in use: 4096 ids in a row reach all four quarters of the table about evenly
+            int q[4] = {};
+            for (DWORD i = 0; i < 4096; i++) q[ClResSlot(0x700000000ULL + i) / (CL_RES_CAP / 4)]++;
+            for (int i = 0; i < 4; i++) assert(q[i] > 900 && q[i] < 1150);
+        }
         struct G { static ClU64 __cdecl Seq(int) { static ClU64 n = 0x700000000ULL; return ++n; } };
         ClDrawFn saveDraw = g_clDraw;
         g_clDraw = G::Seq;
@@ -858,17 +863,24 @@ static void TestClouded() {
                 static DWORD Parent(DWORD) { return Par(); }
                 static void Destroy(DWORD, ClU64 sid) { Dead() = sid; }
                 static DWORD LotOf(ClU64 sid) { return sid == 0x1234 ? (DWORD)(uintptr_t)Lot() : 0; }
+                static DWORD& In() { static DWORD i; return i; }  // the object in slot 3 of 0x777
+                static DWORD InSlot(DWORD svc, ClU64 p, DWORD slot) { return svc == 0x50 && p == 0x777 && slot == 3 ? In() : 0; }
+                static DWORD* End() { static DWORD e[3]; return e; }  // EA's end: the context's vtable then, calls
+                static DWORD __fastcall XEnd(void* c, void*, DWORD a, DWORD b) { return End()[0] = CL_RD((DWORD)(uintptr_t)c), End()[1]++, a * 16 + b; }
             };
             const ClU64 sid = 0x6600000055ULL, nu = 0x900000001ULL;
             const ClBesideOps saveOps = g_clBesideOps;
-            g_clBesideOps = {B::Find, B::Parent, B::Destroy, B::LotOf};
+            DWORD xvt[9] = {1, 2, 3, (DWORD)(uintptr_t)B::XEnd, 5, 6, 7, 8, 9};
+            g_clBesideOps = {B::Find, B::Parent, B::Destroy, B::LotOf, B::InSlot, (DWORD)(uintptr_t)xvt, xvt[3]};
+            const int saveRows = g_clBesideRows, saveDropped = g_clBesideDropped;
+            g_clBesideRows = 0;
             DWORD vec[2] = {(DWORD)(uintptr_t)B::Obj(2), (DWORD)(uintptr_t)B::Obj(0)};
             B::Lot()[5] = (DWORD)(uintptr_t)vec, B::Lot()[6] = (DWORD)(uintptr_t)(vec + 2);
             DWORD* live = B::Obj(0), *obj = B::Obj(1);
             live[2] = 0x55, live[3] = 0x66, obj[2] = 1, obj[3] = 9;
             for (int i = 6; i < 10; i++) live[i] = obj[i] = 0x100 + i;
             // the transform context of this load: the skipped record's parent row is the last one
-            DWORD xctx[16] = {}, ctxs[1] = {(DWORD)(uintptr_t)xctx};
+            DWORD xctx[16] = {CL_XCTX_VT}, ctxs[1] = {(DWORD)(uintptr_t)xctx};
             ClU64 rows[6] = {7, 8, 0, nu, 0x777, 3};
             xctx[10] = (DWORD)(uintptr_t)rows, xctx[11] = (DWORD)(uintptr_t)(rows + 6);
             u8 saveSet[sizeof g_clIo.set];
@@ -883,7 +895,29 @@ static void TestClouded() {
             assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && B::Dead() == nu && ClRemapCount() == p0 && g_clCollisions == c0 && ClReserveImpl(16, 0, 0) == 1);
             assert(rows[3] == nu);  // the one on the lot has its parent: the row goes with the fresh object
             B::Par() = 0, ClReserveRetry(NULL, 0, 0x55, 0x66);
-            assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && rows[3] == sid && rows[4] == 0x777 && rows[0] == 7);  // loaded without its parent: linked now
+            assert(ClBesideSkip(0x50, sid, (DWORD)(uintptr_t)obj, p0) && rows[3] == sid && rows[4] == 0x777 && rows[0] == 7);  // loaded without its parent: linked now
+            // I-1213-34: the context has the private vtable now, and its end tests the handed row before EA resolves it
+            auto end = [&] { return ((DWORD(__fastcall*)(void*, void*, DWORD, DWORD))(uintptr_t)CL_RD(xctx[0] + 12))(xctx, 0, 5, 6); };
+            auto hand = [&](ClU64 slot) {
+                ClXctxRestore(), g_clBesideRows = g_clBesideDropped = 0, B::Par() = B::In() = 0;
+                rows[3] = nu, rows[4] = 0x777, rows[5] = slot;
+                return ClBesideLink(g_clIo.set, nu, sid) == 1 && rows[3] == sid && g_clBesideRows == 1 && CL_RD(xctx[0] + 8) == 3 && CL_RD(xctx[0] + 32) == 9;
+            };
+            const ClU64 held = 3 | 1ULL << 32, bone = 3 | 0x101ULL << 32;  // +0x14 holds the slot, +0x15 a bone
+            assert(xctx[0] != CL_XCTX_VT && g_clXctx == ctxs[0] && end() == 86 && B::End()[0] == CL_XCTX_VT && B::End()[1] == 1 && !g_clXctx && xctx[0] == CL_XCTX_VT);
+            assert(rows[3] == sid && g_clBesideDropped == 0);
+            assert(hand(held) && end() == 86 && rows[3] == sid && !g_clBesideDropped);                                                // the slot is free
+            assert(hand(held)), B::In() = (DWORD)(uintptr_t)B::Obj(2), assert(end() == 86 && rows[3] == 0 && g_clBesideDropped == 1);  // another object took it
+            assert(rows[0] == 7 && rows[4] == 0x777 && B::End()[1] == 3);
+            assert(hand(held)), B::In() = (DWORD)(uintptr_t)live, end(), assert(rows[3] == sid && !g_clBesideDropped);                 // it holds the slot itself
+            assert(hand(3)), B::In() = (DWORD)(uintptr_t)B::Obj(2), end(), assert(rows[3] == sid && !g_clBesideDropped);               // attached without holding a slot
+            assert(hand(bone)), B::In() = (DWORD)(uintptr_t)B::Obj(2), end(), assert(rows[3] == sid && !g_clBesideDropped);
+            assert(hand(held)), B::Par() = 0x999, end(), assert(rows[3] == 0 && g_clBesideDropped == 1);                               // picked up meanwhile
+            assert(hand(held)), g_clBesideRow[0] = 0x31, B::In() = (DWORD)(uintptr_t)B::Obj(2), end(), assert(rows[3] == sid && !g_clBesideDropped);  // not a handed row
+            assert(hand(held)), g_clBesideRows = CL_BESIDE_ROWS, rows[3] = nu, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == nu);        // list full
+            assert(hand(held) && g_clXctx), ClXctxRestore(), assert(xctx[0] == CL_XCTX_VT && !g_clXctx), g_clBesideRows = 0;                             // the load stopped early
+            xvt[3]++, rows[3] = nu, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == nu && xctx[0] == CL_XCTX_VT && !g_clBesideRows), xvt[3]--;  // not EA's end: no test, no link
+            B::Par() = 0, rows[5] = 3;
             rows[3] = nu, rows[4] = 0, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == nu);  // no parent in the record
             rows[3] = 5, rows[4] = 6, assert(ClBesideLink(g_clIo.set, nu, sid) == 0 && rows[3] == 5);    // another object's row
             // I-1213-bs5: the script context's row (id, class name) has the same shape and stays, also under the private vtable of a sliced or timed load
@@ -893,7 +927,7 @@ static void TestClouded() {
             sctx[10] = (DWORD)(uintptr_t)srow, sctx[11] = (DWORD)(uintptr_t)(srow + 3);
             ((DWORD*)g_clIo.set)[1] = 2, ((DWORD*)g_clIo.set)[2] = (DWORD)(uintptr_t)two;
             for (int i = 0; i < 2; i++) {
-                sctx[0] = svt[i], rows[3] = nu, rows[4] = 0x777;
+                ClXctxRestore(), sctx[0] = svt[i], rows[3] = nu, rows[4] = 0x777;
                 assert(ClScriptCtx(g_clIo.set) == two[0] && ClBesideLink(g_clIo.set, nu, sid) == 1 && rows[3] == sid && srow[0] == nu);
             }
             ((DWORD*)g_clIo.set)[1] = 1, ((DWORD*)g_clIo.set)[2] = (DWORD)(uintptr_t)ctxs;
@@ -919,6 +953,7 @@ static void TestClouded() {
             g_clBesideOn = true, g_clReserveLive = saveLive, g_clKeepOn = saveKeep;
             // old layers: the fix-up runs on the new objects only
             assert(ClFixupNewOnly(1, 2, vec[1], vec, 2) && !ClFixupNewOnly(0, 2, vec[1], vec, 2) && !ClFixupNewOnly(1, 0, 0, vec, 2) && !ClFixupNewOnly(1, 2, vec[1], vec, 1) && !ClFixupNewOnly(1, 2, 0x5, vec, 2));
+            ClXctxRestore(), g_clBesideRows = saveRows, g_clBesideDropped = saveDropped;
             g_clBesideOps = saveOps, g_clBesideOn = saveOn, g_clBesideN = 0, g_clCollisions = c0, g_clRemapN = p0;
             memcpy(g_clIo.set, saveSet, sizeof saveSet);
         }
