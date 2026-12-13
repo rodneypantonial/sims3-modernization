@@ -196194,6 +196194,25 @@
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
+      },
+      "^recloud: (?!running)": {
+        "match": [
+          "recloud: idle",
+          "recloud: recloud refused lot=0x6C1100337D1DB570: active lot"
+        ],
+        "noMatch": [
+          "recloud: running recloud-unit:0x08F300536B484D00",
+          "recloud: running recloud (waits: paused)"
+        ]
+      },
+      "^clouded-preload: harness off ": {
+        "match": [
+          "clouded-preload: harness off members=3"
+        ],
+        "noMatch": [
+          "clouded-preload: harness on members=3",
+          "clouded-preload: unknown op off"
+        ]
       }
     },
     "steps": [
@@ -196384,6 +196403,17 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "the preload ring keeps the lots near the household in and refuses their re-cloud for as long as they stay near (tester run 2026-12-13: 120 s); the ring has its own repros"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
             "recloud-spawn"
@@ -196391,6 +196421,34 @@
         },
         "mustMatch": "recloud: spawn lot=0x[0-9A-F]{16} class ",
         "note": "change one re-cloudable born lot by a script spawn (as an NPC would): its census now differs from its born baseline"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "note": "the game's own re-cloud of a houseboat unit (CloudedHouseboatsLive) may run right after Play: one job at a time, a second ask answers REFUSED busy (tester run 2026-12-13)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (?!running)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "soft": true
       },
       {
         "cmd": "reflect_call",
@@ -196419,6 +196477,34 @@
           "maxS": 120
         },
         "note": "docs/370 §78.2: a houseboat unit lot (port lot, houseboat lot or unit at the mark) is still refused cleanly by RcUnitRefusal until the managed unit re-cloud lands (page rows carry ext only natively)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "note": "the game's own re-cloud of a houseboat unit (CloudedHouseboatsLive) may run right after Play: one job at a time, a second ask answers REFUSED busy (tester run 2026-12-13)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (?!running)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "soft": true
       },
       {
         "cmd": "reflect_call",
@@ -196479,6 +196565,34 @@
           "maxS": 300
         },
         "note": "page-in check done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "note": "the game's own re-cloud of a houseboat unit (CloudedHouseboatsLive) may run right after Play: one job at a time, a second ask answers REFUSED busy (tester run 2026-12-13)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (?!running)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "soft": true
       },
       {
         "cmd": "reflect_call",
@@ -229327,6 +229441,34 @@
         "note": "re-cloud runs on unpaused frames only"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "note": "the game's own re-cloud of a houseboat unit (CloudedHouseboatsLive) may run right after Play: one job at a time, a second ask answers REFUSED busy (tester run 2026-12-13)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (?!running)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "soft": true
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -229608,6 +229750,16 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud: (?!running)": {
+        "match": [
+          "recloud: idle",
+          "recloud: recloud refused lot=0x6C1100337D1DB570: active lot"
+        ],
+        "noMatch": [
+          "recloud: running recloud-unit:0x08F300536B484D00",
+          "recloud: running recloud (waits: paused)"
         ]
       }
     }
@@ -238455,6 +238607,28 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "note": "maxLots leaves clouded lots the sweep never asks for, and the hold stops the fill: without this step they stay out and left never reaches 0 (1208l EA: 8 at start, 3 swept, pending 5; tester run 2026-12-13: pending 1)",
+        "mustMatch": "cloudedborn: unhold left [0-9]+ was held"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "a re-clouded lot comes back on a must-load, never by the fill: ask for it",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "note": "settle before the ids check: the last lot the sweep paged in has its born check queued (pending 1 in sweep-quit-2, 12-10); left counts those checks too",
@@ -238583,6 +238757,23 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedborn: unhold left [0-9]+ was held": {
+        "match": [
+          "cloudedborn: unhold left 1 was held"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 1 was free",
+          "cloudedborn: hold left 1"
+        ]
+      },
+      "^recloud: in asked [0-9]+ started [0-9]+ ": {
+        "match": [
+          "recloud: in asked 4 started 1 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id"
         ]
       }
     }
