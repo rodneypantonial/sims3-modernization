@@ -1616,6 +1616,7 @@ export const NEVER_LOG: Record<string, number> = {
   'cloudoff verify diff ': 0,
   'cloudoff io flush-fail ': 0,
   'jit: fault 0x\\w+ while compiling .*CloudWarm drain': 0,   // docs/396: ends every compile of the session
+  'cloudedborn: no-household refused lot=0x\\w+': 0,   // a lot that stays empty because no household is active (CbClearEnsure)
   'travel-hold: STUCK ': 0,   // a trip, town move or edit town refused because a lot did not come in
   'save-guard: ERROR lot=0x\\w+ ': 0,   // loaded only in part, or a check that threw
   'recloud: ERROR short page-in not repaired lot=0x\\w+': 0,
@@ -2269,6 +2270,7 @@ if (values['self-check']) {
       'recloud: ERROR short page-in not repaired lot=0x08F3005353628460 found=1 stored=22 loads=4: its page is kept, the lot stays short until a save loads the rest',
       'ts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the travel save (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest) lots 0x6C11001CBF267060 (page-in not started)',
       'ts3fixes: travel-hold: STUCK travel home tries=3 ms=31250',
+      'ts3fixes: cloudedborn: no-household refused lot=0x6C11001CBF267060 why=edit town',
       'cloudoff: worker fault in job kind 4 (0000.package): the sim-thread path runs for it', 'cloudoff: drain timeout at native save after 120000000 us (worker still busy)',
       'cloudoff verify diff kind=snap size=50 crc 00000001 00000002', 'cloudoff io flush-fail 0000.package (the bytes stay in the OS cache)',
       'jit: fault 0xC0000005 while compiling Sims3.Gameplay.Core.Lot.OnStartup (CloudWarm drain): no more compiles this session',

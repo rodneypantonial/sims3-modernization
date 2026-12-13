@@ -154,9 +154,16 @@ namespace Ts3Fixes
                 if (GameStates.IsGameShuttingDown) return false;
                 if (ok) return true;
                 SaveThaw();   // the town plays on
-                if (round == 1 || !CloudedTravelHoldCore.HomeAgain(round)) ThNotice();
-                if (!CloudedTravelHoldCore.HomeAgain(round)) { ThLog("travel home given up after " + round + " rounds, the household stays until it is asked again"); return false; }
-                for (int t = System.Environment.TickCount; unchecked(System.Environment.TickCount - t) < 60000; ) Simulator.Sleep(0);
+                int wait = CloudedTravelHoldCore.HomeWaitMs(round, Household.ActiveHousehold != null);
+                if (round == 1 || wait < 0) ThNotice();
+                if (wait < 0) { ThLog("travel home given up after " + round + " rounds, the household stays until it is asked again"); return false; }
+                if (round == CloudedTravelHoldCore.kHomeRounds) ThLog("travel home: no household left, tried again every 10 minutes");
+                for (int t = System.Environment.TickCount; unchecked(System.Environment.TickCount - t) < wait; )
+                {
+                    Simulator.Sleep(0);
+                    if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return false;
+                    if (wait == CloudedTravelHoldCore.kNoHouseholdMs && Household.ActiveHousehold != null) { ThLog("travel home: a household is active again, it can ask"); return false; }
+                }
             }
         }
 

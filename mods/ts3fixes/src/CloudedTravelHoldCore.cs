@@ -4,6 +4,9 @@
 // mutant: ["an unknown count is progress", "left >= 0 && left < mBest", "left < mBest"]
 // mutant: ["a stuck trip home is tried for ever", "round < kHomeRounds", "true"]
 // mutant: ["a stuck trip home is given up at once", "round < kHomeRounds", "false"]
+// mutant: ["a trip home without a household is given up", "household ? -1 : kNoHouseholdMs", "-1"]
+// mutant: ["a trip home with a household is tried for ever", "household ? -1 : kNoHouseholdMs", "kNoHouseholdMs"]
+// mutant: ["the first rounds wait 10 minutes", "? kNextRoundMs :", "? kNoHouseholdMs :"]
 // mutant: ["a settled attempt waits on", "if (ok) return kGo;", ""]
 namespace Ts3Fixes
 {
@@ -12,10 +15,14 @@ namespace Ts3Fixes
     public sealed class CloudedTravelHoldCore
     {
         public const int kDryTries = 3, kGo = 0, kAgain = 1, kStuck = 2, kHomeRounds = 3;
+        public const int kNextRoundMs = 60000, kNoHouseholdMs = 600000;
         int mBest = int.MaxValue, mDry;
 
         // after a stuck hold of the trip home: false = given up until the next request. The last round may load a lot beside what stands on it.
         public static bool HomeAgain(int round) { return round < kHomeRounds; }
+
+        // how long until the next round after a stuck one, -1 = given up. With no household left nobody can ask again: it goes on
+        public static int HomeWaitMs(int round, bool household) { return HomeAgain(round) ? kNextRoundMs : household ? -1 : kNoHouseholdMs; }
 
         // after one attempt: ok = nothing is missing; left = lots still out or short, -1 = unknown
         public int Step(bool ok, int left)

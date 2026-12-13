@@ -491,6 +491,13 @@ namespace Ts3Fixes
                 && f.HouseholdProperty == kNo && f.ActiveLot == kNo;
         }
 
+        // Is it settled whose lots are the household's, for a page-in? hasHousehold = the active one, or the last one on a trip. Without
+        // one it is as soon as the world is up (inWorld: EA has a state such as Edit Town or live) and no Sim is about to be selected.
+        public static bool PageInScopeKnown(bool hasHousehold, bool playFlow, bool inWorld, bool travelling, bool simPending)
+        {
+            return hasHousehold || playFlow || (inWorld && !travelling && !simPending);
+        }
+
         // May a page-in of a born lot that has a Household go on (CbClearEnsure)? Only an NPC home (VacantRow, unloaddesim) is born
         // with a Household; it must page in (play flow pages every home before the picker sets the active household, so the picked
         // family never lands on an empty lot: clouded-integ-1205b sv-smoke, Villa Alto household-born). The active household's lot,

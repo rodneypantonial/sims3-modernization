@@ -32,7 +32,7 @@ const shape: [string, boolean][] = [
   ['a hold that throws is stuck', (th.match(/catch \(Exception x\) \{ ThLog\("STUCK "[^\n]*return false; \}/g) ?? []).length === 2 && /sThOk = ThTry\("travel"\);/.test(th)],
   ['a caller that cannot wait gets one attempt', /bool ok = !SbBusy\(\) && ThAttempt\(\);[^]{0,120}return ok;/.test(th)],
   ['a refused trip home can be asked for again', /static void ThHomeOff\(\) \{ TravelUtil\.PlayerMadeTravelRequest = false; \}/.test(th) && /finally \{ if \(!go\) ThHomeOff\(\); \}/.test(th)],
-  ['the player is told when it waits and when it is given up', /if \(round == 1 \|\| !CloudedTravelHoldCore\.HomeAgain\(round\)\) ThNotice\(\);/.test(th)],
+  ['the player is told when it waits and when it is given up', /if \(round == 1 \|\| wait < 0\) ThNotice\(\);/.test(th)],
   ['a throw never lets the trip home go with a lot out', /catch \(Exception x\) \{ ThHomeOff\(\); ThLog\("STUCK travel home threw "[^\n]*return; \}[^\n]*\n\s*HomeOrig\(\);/.test(th)],
   ['reset at world quit', /static void SbReset\(\) \{[^\n]*ThReset\(\);/.test(sb)],
   ['no wall clock limit in the hold', !/kSaveRetry|>= ?\d{4,}/.test(th)],
