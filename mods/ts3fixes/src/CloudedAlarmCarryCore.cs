@@ -88,7 +88,31 @@ namespace Ts3Fixes
             return kTargetOther;
         }
 
-        // page-in: a startup that already armed the same callback on the same owner wins (never two alarms for one mechanism)
+        // page-in: did the object's startup already make this carried alarm? Same callback method, same target (a closure is cloned at
+        // the page-in, so for it the method is enough), same kind (repeating 0x80, yielding 0x40, type 0x18), live, and not answering for
+        // another carried alarm yet (taken: also every timer the carry itself put back). Owner: the shell looks at that owner's only.
+        public static bool StartupMade(bool sameMethod, bool sameTarget, bool closure, int liveData, int carriedData, bool taken)
+        {
+            return sameMethod && (sameTarget || closure) && ((liveData ^ carriedData) & 0xD8) == 0 && (liveData & 0x20) == 0 && !taken;
+        }
+
+        // ... and is it the same alarm by its time (ticks; period 0 = one-time)? One-time: the same due time. Repeating: the same period,
+        // and for whole days also the same hour and day in it (Monday's and Wednesday's alarm are two). A shorter period counts
+        // from the moment it was armed: the period is enough. Within a minute: EA computes the time through a float.
+        public static bool SameTime(long liveDue, long livePeriod, long due, long period, long day, long minute)
+        {
+            if (livePeriod != period) return false;
+            long off = liveDue > due ? liveDue - due : due - liveDue;
+            if (period > 0)
+            {
+                if (period % day != 0) return true;
+                off %= period;
+                if (off > period - off) off = period - off;
+            }
+            return off <= minute;
+        }
+
+        // an alarm the startup already made wins (never two alarms for one mechanism)
         public const int kRestore = 0, kSkipStartup = 1, kSkipOwnerGone = 2, kSkipTarget = 3;
         public static int Decide(bool ownerBack, bool targetBack, bool sameCallbackArmed)
         {

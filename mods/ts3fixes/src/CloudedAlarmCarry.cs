@@ -39,7 +39,7 @@ namespace Ts3Fixes
         sealed class AcRec
         {
             public ulong Owner, Target; public int TargetKind; public MethodInfo Method; public Delegate Static;
-            public long Ticks; public float RepeatLength; public byte Data; public object Handle; public string Key;
+            public long Ticks, Period; public float RepeatLength; public byte Data; public object Handle; public string Key;
             public bool Global, NoOwner; public Type Component; public object Closure; public List<FieldInfo> RemapF; public List<ulong> RemapId;
         }
 
@@ -154,7 +154,7 @@ namespace Ts3Fixes
                     r.Target = tg != null ? tg.ObjectId.Value : kind == CloudedAlarmCarryCore.kTargetComponent ? oc.Owner.ObjectId.Value : 0;
                     if (kind == CloudedAlarmCarryCore.kTargetComponent) r.Component = oc.GetType();
                     r.Method = cb.Method as MethodInfo; r.Static = cb.Target == null ? cb : null;
-                    r.Ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks; r.RepeatLength = (float)sCxRepLen.GetValue(t);
+                    r.Ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks; r.RepeatLength = (float)sCxRepLen.GetValue(t); r.Period = AcPeriod(t);
                     r.Data = (byte)(data & ~0x20); r.Handle = sAcHandle.GetValue(t);
                     r.Key = (cb.Method.DeclaringType != null ? cb.Method.DeclaringType.Name : "?") + "." + cb.Method.Name;
                     l.Add(r);
@@ -193,39 +193,51 @@ namespace Ts3Fixes
             DiagLine("clouded-alarmcarry: out lot=0x" + id.ToString("X16") + " timers=" + seen + " captured=" + l.Count + (all ? " global=" + (l.Count - lotN) + " stale-removed=" + removed + " left=" + left : ""));
         }
 
-        static bool AcArmed(AlarmManager mgr, GameObject owner, MethodBase m)
+        // a timer's period in ticks, 0 = one-time
+        static long AcPeriod(object t)
         {
+            return (bool)sCxRepeating.GetValue(t, null) ? SimClock.ConvertToTicks((float)sCxRepLen.GetValue(t), (TimeUnit)sCxUnit.GetValue(t, null)) : 0;
+        }
+
+        // one manager's timers of this owner; owner null = its owner-less timers
+        static List<object> AcTimers(AlarmManager mgr, GameObject owner)
+        {
+            List<object> l = new List<object>();
             IDictionary idx = sAcIndex.GetValue(mgr) as IDictionary, timers = sCxTimers.GetValue(mgr) as IDictionary;
-            IList hs = idx != null && idx.Contains(owner) ? idx[owner] as IList : null;
-            if (hs == null || timers == null) return false;
+            if (timers == null) return l;
+            IEnumerable hs = owner == null ? timers.Keys : idx != null && idx.Contains(owner) ? idx[owner] as IList : null;
+            if (hs == null) return l;
             foreach (object h in hs)
             {
                 IList ts = timers.Contains(h) ? timers[h] as IList : null;
-                if (ts == null) continue;
-                foreach (object t in ts)
-                {
-                    Delegate cb = sCxCb.GetValue(t) as Delegate;
-                    if (cb != null && cb.Method == m && ((byte)sCxData.GetValue(t) & 0x20) == 0) return true;
-                }
+                if (ts != null) foreach (object t in ts) if (owner != null || sCxOwner.GetValue(t) == null) l.Add(t);
+            }
+            return l;
+        }
+
+        // any live alarm with this callback on this owner (ChildPlaceholderAlarm.cs)
+        static bool AcArmed(AlarmManager mgr, GameObject owner, MethodBase m)
+        {
+            foreach (object t in AcTimers(mgr, owner))
+            {
+                Delegate cb = sCxCb.GetValue(t) as Delegate;
+                if (cb != null && cb.Method == m && ((byte)sCxData.GetValue(t) & 0x20) == 0) return true;
             }
             return false;
         }
 
-        // owner-less: the same callback on the same target already armed (a startup re-arm)
-        static bool AcArmedTarget(AlarmManager mgr, object target, MethodBase m)
+        // the timer the startup made for this carried alarm, or null. taken = the timers that cannot be it (by the Timer object: one
+        // handle can hold a timer per weekday)
+        static object AcStartupMade(AlarmManager mgr, GameObject owner, object target, AcRec r, Dictionary<object, bool> taken)
         {
-            IDictionary timers = sCxTimers.GetValue(mgr) as IDictionary;
-            if (timers == null) return false;
-            foreach (DictionaryEntry e in timers)
+            long minute = SimClock.ConvertToTicks(1f, TimeUnit.Minutes), day = SimClock.ConvertToTicks(24f, TimeUnit.Hours);
+            foreach (object t in AcTimers(mgr, owner))
             {
-                IList ts = e.Value as IList;
-                if (ts != null) foreach (object t in ts)
-                {
-                    Delegate cb = sCxCb.GetValue(t) as Delegate;
-                    if (cb != null && cb.Method == m && cb.Target == target && ((byte)sCxData.GetValue(t) & 0x20) == 0) return true;
-                }
+                Delegate cb = sCxCb.GetValue(t) as Delegate;
+                if (cb == null || !CloudedAlarmCarryCore.StartupMade(cb.Method == r.Method, cb.Target == target, r.TargetKind == CloudedAlarmCarryCore.kTargetClosure, (byte)sCxData.GetValue(t), r.Data, taken.ContainsKey(t))) continue;
+                if (CloudedAlarmCarryCore.SameTime(((DateAndTime)sCxTicks.GetValue(t)).Ticks, AcPeriod(t), r.Ticks, r.Period, day, minute)) return t;
             }
-            return false;
+            return null;
         }
 
         // the callback target at page-in, or null when it did not come back
@@ -259,6 +271,7 @@ namespace Ts3Fixes
             List<string> lost = new List<string>();
             long now = SimClock.CurrentTicks;
             Dictionary<string, int> mech = new Dictionary<string, int>();
+            Dictionary<object, bool> taken = new Dictionary<object, bool>(new CslRefEq());
             foreach (AcRec r in l)
             {
                 GameObject owner = r.NoOwner ? null : RcObj(r.Owner);
@@ -267,8 +280,8 @@ namespace Ts3Fixes
                 object target = null;
                 if (ownerBack && r.Method != null && m != null) { try { target = AcTarget(r, owner); } catch (Exception) { target = null; } }
                 bool targetBack = r.Static != null || target != null;
-                bool armed = ownerBack && targetBack && (owner != null ? AcArmed(m, owner, r.Method) : AcArmedTarget(m, target, r.Method));
-                int d = CloudedAlarmCarryCore.Decide(ownerBack, targetBack, armed);
+                object made = ownerBack && targetBack ? AcStartupMade(m, owner, target, r, taken) : null;
+                int d = CloudedAlarmCarryCore.Decide(ownerBack, targetBack, made != null);
                 if (d == CloudedAlarmCarryCore.kSkipOwnerGone) { gone++; if (sFpoKilled.Contains(r.Owner)) killed++; else lost.Add(r.Key); continue; }
                 if (d == CloudedAlarmCarryCore.kSkipTarget)
                 {
@@ -276,7 +289,7 @@ namespace Ts3Fixes
                     if (r.TargetKind == CloudedAlarmCarryCore.kTargetOther) never++; else if (sFpoKilled.Contains(r.Target)) killed++; else lost.Add(r.Key);
                     continue;
                 }
-                if (d == CloudedAlarmCarryCore.kSkipStartup) { startup++; continue; }
+                if (d == CloudedAlarmCarryCore.kSkipStartup) { startup++; taken[made] = true; continue; }
                 try
                 {
                     Delegate cb = r.Static ?? Bind(typeof(AlarmTimerCallback), target, r.Method);
@@ -288,6 +301,7 @@ namespace Ts3Fixes
                     sCxCb.SetValue(t, cb); sCxRepLen.SetValue(t, r.RepeatLength); sCxOwner.SetValue(t, owner);
                     sCxData.SetValue(t, r.Data); sAcHandle.SetValue(t, r.Handle);
                     sAcAdd.Invoke(m, new object[] { t });
+                    taken[t] = true;
                     restored++;
                     if ((r.Data & CloudedAlarmCarryCore.kYieldBit) != 0) yielding++;
                     if (r.Global) glob++;

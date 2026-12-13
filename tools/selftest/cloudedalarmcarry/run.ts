@@ -35,7 +35,11 @@ const ap = fin.indexOf('AcApply(lot, k.Id, r.OutT);'), cx = fin.indexOf('CxReclo
 if (!(ap > 0 && ap < cx)) fail('RcFinish: AcApply must run before CxRecloud');
 if (!rc.includes('AcWorldReset();')) fail('world load / quit must drop captured alarms');
 // no double fire: the startup check runs before any restore
-if (!ac.includes('AcArmed(m, owner, r.Method)')) fail('apply must skip callbacks the startup already armed');
+if (!ac.includes('object made = ownerBack && targetBack ? AcStartupMade(m, owner, target, r, taken) : null;')) fail('apply must skip an alarm the startup already made');
+// one startup timer answers for one carried alarm, and a timer the carry put back answers for none
+if (!ac.includes('startup++; taken[made] = true;') || !/sAcAdd\.Invoke\(m, new object\[\] \{ t \}\);\s*taken\[t\] = true;/.test(ac)) fail('matched and restored timers must both be taken');
+if (!ac.includes('new Dictionary<object, bool>(new CslRefEq())')) fail('taken must be keyed by the Timer object');
+if (!ac.includes('r.Period = AcPeriod(t);') || !ac.includes('AcPeriod(t), r.Ticks, r.Period, day, minute)')) fail('the startup check must compare due time and period');
 // §4.2 wide carry: sibling switch default off, needs the base switch; Global scanned only under it; stale removed; restored on its own manager
 if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedAlarmCarryAll = true;')) fail('kCloudedAlarmCarryAll must exist, default on');
 if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedAlarmCarryAll value="True" />')) fail('kCloudedAlarmCarryAll missing from TUNING_XML');
@@ -43,7 +47,7 @@ if (!ac.includes('return AcOn() && Instantiator.kCloudedAlarmCarryAll;')) fail('
 if (!/if \(all && AlarmManager\.Global != null\) seen \+= AcScan\(AlarmManager\.Global/.test(ac)) fail('Global scanned only under the wide switch');
 if (!ac.includes('mgr.RemoveAlarm((AlarmHandle)sAcHandle.GetValue(t));')) fail('stale Global / owner-less timers must be removed at capture');
 if (!ac.includes('AlarmManager m = r.Global ? AlarmManager.Global : mgr;') || !ac.includes('sAcAdd.Invoke(m, new object[] { t });')) fail('restore must go back to its own manager');
-if (!ac.includes('AcArmedTarget(m, target, r.Method)')) fail('owner-less restore must check a startup re-arm');
+if (!ac.includes('owner != null || sCxOwner.GetValue(t) == null')) fail('an owner-less restore must look at owner-less timers only');
 if (!ac.includes('kind == CloudedAlarmCarryCore.kTargetOther && CloudedAlarmCarryCore.RemoveStale(global, ownerRaw == null)')) fail('a Global timer EA would still fire must be left to EA');
 if (!ac.includes('CloudedAlarmCarryCore.Replays(r.Global, owner != null, r.Data, ')) fail('Global and yielding alarms are never replayed by CxRun');
 // §4.4 yielding alarms: the yielding bit goes back with the timer, a running callback holds the page-out, unequal counts are logged
