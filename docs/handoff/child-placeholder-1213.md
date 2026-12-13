@@ -156,3 +156,8 @@ nothing compiled, no selftest run, no game run.** The trace is done, the fix is 
    `git show dev/merge/integration-1212d:mods/ts3fixes/src/CloudedAlarmCarryCore.cs`.
 
 No process of this agent is still running.
+
+## State after the third agent (2026-12-13 PHT 09:35): D done, ready to fold except the held-back runs
+Done: NEVER_LOG lines with cases (queue.ts --self-check ok); `npc_records` `child_placeholder` + `npc-ledger.ts` note (self-check PASS, mutant line added); agent package `ts3agent.package.child-placeholder-1213` (cad511a4, not repinned); mutants (Core 37/42, shell 1/12, ChildPlaceholderAlarm.cs not compilable offline); fix ledger, docs/51 §852, objtime §4.4, PLAN row, builds.json.
+`kCloudedDesimReturn`: stays False. 1212e `-main/-on/-noauto/-homes/-homeskeep` set it True, standard False, the release list has no entry; no game run of desim-return-1212 yet, so PLAN row, no flip.
+Ready to fold: YES for the code. Missing at the fold: full selftest-all + gate-check, `queue.ts` mutants (after the live run), one Steam ts3fixes package registration, the game run.
