@@ -743,7 +743,8 @@ namespace Ts3Fixes
             // true = new entry (logged once); a second ask for the same lot keeps the first reason
             public bool Defer(ulong id, string why) { if (mWhy.ContainsKey(id)) return false; mWhy[id] = why; mOrder.Add(id); return true; }
             public void Done(ulong id) { if (mWhy.Remove(id)) mOrder.Remove(id); }
-            // the oldest entry due now (window over, not backed off), taken out; false = none due
+            // the oldest entry due now (window over, not backed off); it goes to the end and leaves only with Done: a page-in that fails
+            // or throws is asked again. false = none due
             public bool Next(Predicate<ulong> clouded, Converter<ulong, long> sinceFlushUs, Predicate<ulong> backedOff, out ulong id, out string why)
             {
                 for (int i = 0; i < mOrder.Count; i++)
@@ -751,7 +752,7 @@ namespace Ts3Fixes
                     ulong k = mOrder[i];
                     if (!clouded(k)) { Done(k); i--; continue; }
                     if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;
-                    id = k; why = mWhy[k]; Done(k);
+                    id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);
                     return true;
                 }
                 id = 0; why = null;

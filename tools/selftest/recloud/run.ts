@@ -24,6 +24,8 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['lot-race: a tried page-in leaves the queue', 'id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);', 'id = k; why = mWhy[k]; Done(k);'],
+  ['lot-race: a tried page-in keeps its place in front', 'id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);', 'id = k; why = mWhy[k];'],
   ['refs-lost: unknown types pass', 'return isNull && !repaired && ident != "VisualEffect"', 'return isNull && !repaired && ident == "VisualEffect"'],
   ['refs-lost: repaired counts', 'return isNull && !repaired && ident', 'return isNull && ident'],
   ['refs-lost: effects count', 'ident != "VisualEffect" && !ident', '!ident'],
@@ -96,7 +98,6 @@ const MUTATIONS: [string, string, string][] = [
   ['drop-stuck told at once', 'return !told && sinceUs >= kDropStuckUs;', 'return !told;'],
   ['§114 r1f retried inside the settle window', 'if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;', 'if (backedOff(k)) continue;'],
   ['§114 r1f retried while backed off', 'if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;', 'if (sinceFlushUs(k) < kFlushSettleUs) continue;'],
-  ['§114 r1f the retried entry stays queued', 'id = k; why = mWhy[k]; Done(k);', 'id = k; why = mWhy[k];'],
   ['§114 r1f done keeps the order entry', 'if (mWhy.Remove(id)) mOrder.Remove(id);', 'mWhy.Remove(id);'],
   ['§114 r1f clear keeps the order', 'public void Clear() { mWhy.Clear(); mOrder.Clear(); }', 'public void Clear() { mWhy.Clear(); }'],
   ['§4.1 absorb index skips the swapped-in object', 'live[i] = live[live.Count - 1]; live.RemoveAt(live.Count - 1);', 'live.RemoveAt(i); i--;'],

@@ -1670,8 +1670,7 @@ namespace Ts3Fixes
                 if (sCbAfterFlush.Defer(id, why)) { DiagLine("cloudedborn: pagein-after-flush lot=0x" + id.ToString("X16") + " why=" + why + " deferred cause=" + RecloudCore.DeferCause(ph, flushed || RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()) < RecloudCore.kFlushSettleUs) + " handles=" + ph); }
                 return false;
             }
-            sCbAfterFlush.Done(id);
-            if (CbCount() <= 0 || CbIndex(id) < 0) { SpiCancel(id); return true; }   // already whole: a queued entry is stale
+            if (CbCount() <= 0 || CbIndex(id) < 0) { sCbAfterFlush.Done(id); SpiCancel(id); return true; }   // already whole: a queued entry is stale
             if (!spi && CslKeepLoaded(id, why)) return true;   // sec. 233: its saved objects are in and no reader is left: a load would be a second copy
             if (!spi && (SgHold(id) || SgWait(id))) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
@@ -1745,6 +1744,7 @@ namespace Ts3Fixes
                 if (k.Pc != null) k.Pc.Sg = (CbNowUs() - sg0) / 1000.0;
                 }
                 catch (Exception x) { SgThrew(id, "page-in end", x); }
+                sCbAfterFlush.Done(id);   // only now: a failed page-in stays queued
                 sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);
                 RtIn(id, why);   // docs/416 sec. 6: minimum live time
                 try { FailMemoPageIn(id); } catch (Exception x) { SgThrew(id, "fail memo", x); }   // objfailmemo / poolfailmemo: the lot's objects are new
@@ -2672,9 +2672,16 @@ namespace Ts3Fixes
         static bool CbAfterFlushStep()
         {
             ulong id; string why;   // RecloudCore.AfterFlush.Next: an entry paged in by another path meanwhile leaves
-            if (!sCbAfterFlush.Next(delegate (ulong k) { return CbIndex(k) >= 0; }, RcSinceFlushUs, CbBackedOff, out id, out why)) return false;
+            if (!sCbAfterFlush.Next(delegate (ulong k) { return CbIndex(k) >= 0; }, RcSinceFlushUs,
+                delegate (ulong k) { return CbBackedOff(k) || SgHold(k); }, out id, out why)) return false;   // a held lot (no second load allowed) stays queued and blocks nobody
             if (sNevPaged.Remove(id)) PatchCounters()[kNevRun]++;   // docs/405 §3: a page-in the native-event gate held back
-            CbPageIn(id, why + " (after flush)");
+            if (CbPageIn(id, why + " (after flush)")) { sCbAfterFlush.Done(id); return true; }
+            int f;
+            if (CbBackedOff(id) && sCbFails.TryGetValue(id, out f))
+            {
+                PatchCounters()[CloudedLimits.kCtrRequeued]++;
+                DiagLine("cloudedborn: pagein-queued FAILED lot=0x" + id.ToString("X16") + " why=" + why + " failed=" + f + ", stays queued (" + sCbAfterFlush.Count + ")");
+            }
             return true;
         }
 
