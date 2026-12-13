@@ -32,6 +32,7 @@ A contributor release on top of v0.3.4. It adds the contributor fixes that have 
 - **Social jigs (PR #1022).** An NPC whose route is blocked only by another pair's social jig walks through the jig after the grace. Your household is left to the game (`kSocialJigClip`).
 - **Children and teens go to school again (our bug, in v0.3.0 to v0.3.4).** Children and teens in town go to school again. A fix of ours kept them at home since v0.3.0. The cause: a fix of ours (`kGoToWorkStale`) wrongly dropped the game's "time to go to school" call. Neighbourhood children and teens, and any child of yours without a school bus, were not sent to school. Children picked up by the school bus were not affected. The fix still stops calls for a job the Sim has left.
 - **Door greetings (PR #1039).** The front-door greeting step also runs in the pre-planned route callback, so an NPC visitor is not left ungreeted at the door (`kPrePlanCallbackGreet`).
+- **Moodlet panel (PRs #1078, #1079).** Adding or removing a mood moodlet no longer rebuilds the whole moodlet panel at once: changes in one frame rebuild once (`kBuffGridTick`), and a rebuild keeps the cells of moodlets that stay (`kBuffGridReuse`). Selected Sim HUD only; nothing in the world or save changes. In his in-game A/B an add or remove cost about 4-6 ms before and under 0.5 ms after (tick), and a rebuild 4.6-7.3 ms before and 1.7-2.4 ms after (reuse).
 
 ### Still off
 
