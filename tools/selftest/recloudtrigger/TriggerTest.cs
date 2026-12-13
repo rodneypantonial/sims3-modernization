@@ -161,11 +161,10 @@ static class TriggerTest
         Eq(false, RecloudTriggerCore.BlindHolds(120, 1200, bx, false, 250), "blind NPC 1 km away (run sv-rcauto-hh): free");
         Eq(true, RecloudTriggerCore.BlindHolds(120, 1200, bx, true, 250), "blind household, selected or unknown-scope Sim 1 km away: holds");
         Eq(true, RecloudTriggerCore.BlindHolds(float.NaN, 0, bx, false, 250), "blind NPC, position unreadable: holds");
-        // the limit: the fastest car at the highest game speed over the take-out limit and the last check
-        float lim = RecloudTriggerCore.RouteLimitM(15000);
-        Eq(25200f, lim, "limit at 15 s: 105 x 15 x 16");
-        Eq(false, RecloudTriggerCore.BlindHolds(100 - lim, 120, bx, false, lim), "fast car exactly at the limit: free");
-        Eq(true, RecloudTriggerCore.BlindHolds(101 - lim, 120, bx, false, lim), "fast car 1 m inside the limit: holds");
+        // the far rule (RtFar passes kCldFarM = 250 m): a plain NPC with an unreadable route or in a parked vehicle, 250 m or more away, holds nothing
+        Eq(false, RecloudTriggerCore.BlindHolds(120, 4000, bx, false, 250), "NPC in a car 4 km away: free (no distance promises a car's arrival)");
+        Eq(true, RecloudTriggerCore.BlindHolds(120, -149, bx, false, 250), "the same car 249 m away at the last check: holds");
+        Eq(true, RecloudTriggerCore.BlindHolds(120, 25000, bx, true, 250), "household group at any distance: holds");
         // groups: 0 NPC, 1 toddler, 2 car or horse, 3 household Sim, 4 another NPC
         Eq(true, Scope(new bool[] { false, true }, 0, 1, 0), "household toddler in an NPC's arms on foot: the NPC counts as household");
         Eq(true, Scope(new bool[] { false, true, false, false }, 2, 1, 0, 0, 2, 3, 2), "household toddler in the arms of an NPC in a car: the car");

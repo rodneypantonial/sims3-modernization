@@ -109,12 +109,6 @@ namespace Ts3Fixes
             public bool Household(int i) { return hh[Root(i)]; }
         }
 
-        // how far an NPC can come while a lot goes out: the fastest car of EA's tuning (Speed 105 m per sim minute; most cars 18-60) at the
-        // highest game speed (measured 11-13.1 sim minutes per real second) over the take-out limit and the last check before it.
-        // At 15 s this is 25 km, more than any world: no shorter distance keeps the promise, so the arrival page-in has to (CaArrive).
-        public const float kCarMPerSimMin = 105f, kSimMinPerS = 15f, kLastCheckS = 1f;
-        public static float RouteLimitM(int dropMs) { return kCarMPerSimMin * kSimMinPerS * (dropMs / 1000f + kLastCheckS); }
-
         // one planned route, read once per scan: its points, the box around them and the Sim (or its vehicle) that drives it
         public sealed class RoutePath
         {
@@ -243,7 +237,6 @@ namespace Ts3Fixes
 // mutant: ["group: scope not merged","if (hh[b]) hh[a] = true;",""]
 // mutant: ["group: unreadable is an NPC","{ hh[Root(i)] = true; }","{ }"]
 // mutant: ["group: asks the node, not the group","return hh[Root(i)];","return hh[i];"]
-// mutant: ["limit: last check left out","(dropMs / 1000f + kLastCheckS)","(dropMs / 1000f)"]
 // mutant: ["box: pad dropped","x1 + kPathPadM < box[0]","x1 < box[0]"]
 // mutant: ["box: short route freed"," && !(PathLen() < Len * 0.95 - 1)",""]
 // mutant: ["box: route start left out","X = x0 = x1 = x;","X = x; x0 = x1 = seg.Length > 0 ? seg[0] : x;"]

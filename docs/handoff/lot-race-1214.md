@@ -36,15 +36,26 @@ about 6 to 8 s at 5 ms; the limit is 15 s since point 5 was built, full budget f
 - Order: on the lot or mid-use; distance (`RtFar`, NPC groups only, route not read); box (`RoutePath.BoxFrees`); segments (`PathHolds`).
   Counters 9380 / 9381 / 9382 = Sims decided per stage, per Sim and lot.
 - Positions, groups and routes once per scan. The pre-check goes on over several steps (2 ms goal, plus the rest of `RtPreRefusal`); the last
-  check scans again and stops at 8 ms with "(retry)". `RtScan` itself is one step and not sliced; its cost is not measured.
+  check scans again and stops at 8 ms with "(retry)". `RtScan` itself is one step and not sliced; its time is in the step-max line (`scan-us=`), not sliced yet.
 - The `RcReach` walk (5000 nodes) only runs with `cloudedrecloudroutecross` off, and stops at the same time limit.
-- The crossing rule, and with it the household gap, depends on `cloudedrecloudroutecross` (default off). Off: only a route end on the lot holds.
+- Switch `cloudedrecloudroutecross` (default on): off = a plain NPC holds only with a route end on the lot; household groups are checked either way.
 
-**Decision needed: the distance limit.** `RouteLimitM(kDropMs)` = 105 m per sim minute (highest `Speed` in EA's tuning; the tunable says
-metres per sim minute) x 15 sim minutes per real second (measured 11 to 13.1 at the highest speed) x (15 s + 1 s) = 25,200 m. A normal car
-(18) needs 4,300 m. Both are larger than a world, so the distance stage frees nobody, and one NPC with an unreadable route, or one seated in
-a parked vehicle, holds every lot again (as before rcauto-1214). 250 m covers about 1 s of a normal car at the highest speed. No useful
-distance gives the promise; the page-in on arrival does. Proposed: pass `kCldFarM` (250 m) in `RtFar` as a cost rule and rely on the arrival.
+**Distance limit, decided (1214, Rodney): `RtFar` = `kCldFarM` (250 m), a cost rule.** The old physical limit (`RouteLimitM`, 105 m per sim
+minute x 15 sim minutes per second x 16 s = 25,200 m; a normal car 4,300 m) was larger than a world, so it freed nobody and one NPC with an
+unreadable route, or one in a parked vehicle, held every lot. Now a plain NPC group 250 m or more from the lot holds nothing and its route is
+not read. Safety = the fresh last check (a car that came within 250 m is read there; unreadable = holds) and the page-in on arrival.
+Household groups are exempt from the distance rule (never far). `RouteLimitM` is deleted. Not compiled or run yet.
+
+`kCloudedRecloudRouteCross` is **on** by default [verified]: `Instantiator.cs` and `build-fixes.ts` say true here and in dev/merge/fold-next-1214
+(the "default off" in docs/416 sec. 8 and fix-repro-check.ts is stale). The household and group crossing check no longer hangs on it:
+the pre-check asks `RtCrosses` when `RtCrossOn() || x.Hh`. In the last check (`RcRouteClear`) the switch off already holds every router.
+
+Page-ins that do not pass `CbFirst` [verified by grep, not judged one by one]: they call `CbPageIn` directly, so `FpoFirst` (give a lot in F
+back live) does not run: CbPageAll, must-load, fill, after-flush, harness pageinsave (CloudedBorn.cs); CatchupTimed; CloudedCarry; CloudedCreate;
+CloudedHbSailLive; CloudedHolderCheck; CloudedHouseboats and Live; CloudedMapTag; CloudedPageInSeam (`PsStep`, preload); CloudedRabbitHoleLive;
+CloudedRecloud (save, recloud-in x2); CloudedRecloudUnit (x2); CloudedRhQuery; CloudedSaveAll; CloudedSaveGuard (x2); CloudedSaveLoad (x2);
+the sliced starts (`SpiFloorStart`, `SpiRequest`) end in `CbPageIn`. All end in `RtIn`. A lot in F is not clouded (`CbIndex` < 0), so most of
+these skip it; whether any can meet an F lot is not checked.
 
 Arrival of a far NPC: `VnSim.SetLotHook` (CloudedVenues.cs) calls `CaArrive` (CloudedArrive.cs), which pages the lot in with `CbFirst`; `CaStep`
 tries again. During the frozen steps `FpoArriveCancel` keeps the lot in; during the drop `RcSliceFlushLot` ends it first. An unseen NPC with the

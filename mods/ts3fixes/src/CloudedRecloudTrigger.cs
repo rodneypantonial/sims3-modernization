@@ -96,12 +96,13 @@ namespace Ts3Fixes
             {
                 c[slot] = v;
                 // names the step behind a new maximum over the 2 ms target
-                if (v >= 2 * RecloudTriggerCore.kSliceUs) DiagLine("recloud-auto: step max us=" + v + " at=" + (slot == kRt2 ? sRtPhase : sRcSlice != null ? "job-drop" : "job") + " route-walk-us=" + sRtWalkUs);
+                if (v >= 2 * RecloudTriggerCore.kSliceUs) DiagLine("recloud-auto: step max us=" + v + " at=" + (slot == kRt2 ? sRtPhase : sRcSlice != null ? "job-drop" : "job") + " route-walk-us=" + sRtWalkUs + " scan-us=" + sRtScanUs);
             }
-            sRtWalkUs = 0;
+            sRtWalkUs = 0; sRtScanUs = 0;
         }
         static string sRtPhase = "";   // the part of the round this step runs
         static long sRtWalkUs;         // of this step: the unsliced walks of routes without a readable end (RtRouteTo)
+        static long sRtScanUs;         // of this step: RtScan, one unsliced step (measured only, not sliced yet)
         static string RtPhase()
         {
             RtRound p = sRtRound;
@@ -383,7 +384,7 @@ namespace Ts3Fixes
                     string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
                     bool far = r == null && RtFar(x, m.Box);
                     if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";
-                    if (r == null && !far && RtCrossOn() && RtCrosses(x, m.Box)) return "a planned route crosses the lot: " + RcSimName(s) + " held=" + sRtHeld + " (retry)";   // docs/416 sec. 8
+                    if (r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box)) return "a planned route crosses the lot: " + RcSimName(s) + " held=" + sRtHeld + " (retry)";   // docs/416 sec. 8
                     if (r != null) return "a Sim is on the lot or heads there: " + RcSimName(s) + " " + r + " (retry)";
                 }
                 return null;
@@ -430,6 +431,7 @@ namespace Ts3Fixes
         // every Sim with its position and its group, once per scan; routes are read later and only where a lot needs them (RtRead)
         static RtMovers RtScan(Sim[] sims)
         {
+            long t0 = CbNowUs();
             RtMovers m = new RtMovers();
             RecloudTriggerCore.SimGroups g = new RecloudTriggerCore.SimGroups();
             Dictionary<object, int> nodes = new Dictionary<object, int>(new RcByRef());
@@ -453,6 +455,7 @@ namespace Ts3Fixes
                 m.L.Add(x);
             }
             foreach (RtMover x in m.L) x.Hh = g.Household(x.Node);
+            sRtScanUs += CbNowUs() - t0;
             return m;
         }
         static int RtNode(RecloudTriggerCore.SimGroups g, Dictionary<object, int> nodes, GameObject o)
@@ -479,10 +482,12 @@ namespace Ts3Fixes
             return v;
         }
 
-        // a plain NPC group past the limit: it holds no lot and its route is not read. Household groups are never far.
+        // a plain NPC group farther than kCldFarM (250 m) from the lot: it holds no lot and its route is not read (a cost rule: no distance
+        // keeps a promise, a car covers 4 km in the take-out limit). The safety is the last check (fresh positions, a car that came within
+        // 250 m is read there) and the page-in on arrival (CaArrive). Household groups are never far.
         static bool RtFar(RtMover x, float[] box)
         {
-            if (box == null || !x.Routing && x.V == null || RecloudTriggerCore.BlindHolds(x.At.x, x.At.z, box, x.Hh, RecloudTriggerCore.RouteLimitM(CloudedLimits.kDropMs))) return false;
+            if (box == null || !x.Routing && x.V == null || RecloudTriggerCore.BlindHolds(x.At.x, x.At.z, box, x.Hh, kCldFarM)) return false;
             PatchCounters()[CloudedLimits.kCtrRtDist]++;
             return true;
         }
