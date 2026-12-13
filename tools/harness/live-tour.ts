@@ -11,7 +11,7 @@ type Ag = (cmd: string, args?: any) => Promise<any>;
 export type Place = { name: string; kind: 'street' | 'venue' | 'home'; visit: string; at?: number[]; type?: string; from: number; to: number; event?: boolean; hours?: number };
 export const EVENT_LEAD = 1; // hours before the opening
 type Io = { sleep: (ms: number) => Promise<unknown>; now: () => number; out: (l: string) => void };
-const SPEED = { normal: 'Normal', ultra: 'Triple' }, CAM_M = 30, STALL_S = 180, RESEND_S = 120;
+const SPEED = { normal: 'Normal', ultra: 'Triple' }, CAM_M = 30, ARRIVE_MAX_H = 2, STALL_S = 180, RESEND_S = 120;
 
 export const lotArg = (v: string) => v === 'home' ? 'home' : `lot:${BigInt(v)}`; // ts3agent FindLot reads decimal ids only
 
@@ -63,7 +63,9 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
         const h = r ? (r.minutes_total - midnight) / 60 : -1;
         if (h >= p.to) break;
         const bad = sampleBad(p, c, want), there = !!r?.sel_lot && r.sel_lot === r.place_lot, open = h >= start(p);
-        if (r && !there && !r.sel_trip && io.now() - sentAt >= RESEND_S * 1000) {
+        // an event place is sent to only once it is open (nothing is there before), and the Sim must arrive within ARRIVE_MAX_H
+        if (p.event && open && !there && h - start(p) > ARRIVE_MAX_H) return { ok: false, error: `FAIL: hollow: the Sim did not arrive at ${p.name} within ${ARRIVE_MAX_H} h of its start (hour ${r?.hour})` };
+        if (r && !there && !r.sel_trip && (!p.event || open) && io.now() - sentAt >= RESEND_S * 1000) {
           const go = p.visit === 'home' ? await ag('sim_go_home', { sim: 'active' }) : await ag('sim_visit_lot', { sim: 'active', lot, autonomous: false });
           sentAt = io.now();
           io.out(`livetour: send place=${p.name} hour=${r.hour} ${go?.ok ? JSON.stringify(go.result).slice(0, 200) : 'ERROR ' + go?.error}`);
@@ -137,6 +139,9 @@ export async function selfCheck(): Promise<void> {
   const ev = (from: any) => run({ places: [{ name: 'f', kind: 'venue', visit: '0x10', event: true, from, hours: 2 }] });
   assert.match((await ev(12)).of('livetour: place=f')[0], / hours=11:\d+,12:\d+,13:\d+ /);
   assert.match((await ev('PLACEHOLDER')).r.error!, /not filled in/);
+  const early = await run({ start: 4, places: [{ name: 'f', kind: 'venue', visit: '0x10', event: true, from: 8, hours: 2 }] });
+  assert.ok(early.r.ok && early.of('livetour: send place=f').every(l => Number(/hour=(\d+)/.exec(l)![1]) >= 7), 'an event place is sent to when open, not at 4:19');
+  assert.match((await run({ stay: true, places: [{ name: 'f', kind: 'venue', visit: '0x10', event: true, from: 11, hours: 6 }] })).r.error!, /did not arrive at f within 2 h/);
   assert.match((await ev(10)).r.error!, /hollow: the tour starts at hour 9/);
   console.log('live-tour self-check ok');
 }
@@ -148,3 +153,5 @@ if (process.argv[1]?.endsWith('live-tour.ts') && process.argv.includes('--self-c
 // mutant: ["guests at the start are arrivals","if (base) r.guest_ids","if (false) r.guest_ids"]
 // mutant: ["place without a good sample passes","if (!ok) return { ok: false","if (false) return { ok: false"]
 // mutant: ["event lead hour dropped","(p.event ? EVENT_LEAD : 0)","0"]
+// mutant: ["event place sent before it is open","(!p.event || open) && io.now()","true && io.now()"]
+// mutant: ["no arrival bound for an event place","h - start(p) > ARRIVE_MAX_H","false"]
