@@ -157,12 +157,20 @@ namespace Ts3Fixes
         // CbState already does for random objects.
         static void CbSpawnOut(CbLotState st, Dictionary<ulong, bool> spawned)
         {
-            int value = 0;
+            // §232: count and worth only for a spawn in the lot's own list (CloudedCore.SpawnOutParts); unresolved reads as in the list, value 0, as before
+            Dictionary<ulong, int> inList = new Dictionary<ulong, int>();
             if (spawned != null) foreach (ulong i in st.Ids)
-                    if (spawned.ContainsKey(i)) { try { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(i)); if (g != null) value += g.Value; } catch (Exception) { } }
+                    if (spawned.ContainsKey(i))
+                    {
+                        bool vec = true; int v = 0;
+                        try { ObjectGuid o = new ObjectGuid(i); vec = CloudedCore.HeldInVector(World.GetManagerIdForObject(o), World.GlobalObjectManagerId.Value); GameObject g = GameObject.GetObject<GameObject>(o); if (g != null) v = g.Value; } catch (Exception) { }
+                        if (vec) inList[i] = v;
+                    }
+            int cut, value, outside;
+            CloudedCore.SpawnOutParts(st.Ids, spawned, inList, st.OutIds, st.StrayIds, out cut, out value, out outside);
             int n = CloudedCore.SpawnOut(st.Ids, st.Classes, st.Lv, spawned);
             if (n == 0) return;
-            st.Spawn += n; st.Count -= n; st.Census = CloudedCore.ClassCensus(st.Classes);
+            st.Spawn += n; st.Count -= cut; st.Outside -= outside; st.Census = CloudedCore.ClassCensus(st.Classes);
             st.Worth = (uint)((int)st.Worth - value);
         }
         // CbState for a compare against the mark row: R2 applied, R1 / R2 counts logged when any left out
@@ -176,12 +184,12 @@ namespace Ts3Fixes
             if (via != null && st.Fx + st.Spawn > 0) CbDiag(CloudedCore.LeftOutLine(id, via, st.Fx, st.Spawn));   // null = a repeated wait probe, not a check
             // §170 diag: what the count holds beyond the listed ids and no-script keys (mark N vs page-in with equal hash), same line at both ends
             int residual = st.Count - st.Ids.Count - st.NoScript.Count;
-            if (via != null && (residual != 0 || st.SimHeldVec > 0 || st.Unlisted.Count > 0 || st.Late > 0) && sCbPartsLines < 300)
+            if (via != null && (residual != 0 || st.SimHeldVec > 0 || st.Unlisted.Count > 0 || st.Late > 0 || st.CutOut > 0) && sCbPartsLines < 300)
             {
                 sCbPartsLines++;
                 CbDiag("cloudedborn: parts lot=0x" + id.ToString("X16") + " at=" + via + " objects=" + st.Count + " raw=" + st.Raw + " ids=" + st.Ids.Count + " noscript=" + st.NoScript.Count + " residual=" + residual
                     + " native=" + st.Native + " fx=" + st.Fx + " random=" + st.Rand + " late=" + st.Late + " spawn=" + st.Spawn + " outside=" + st.Outside + " held=" + st.Held + " simheld=" + st.SimHeld + "/" + st.SimHeldVec + " simheld-worth=" + st.SimHeldVal
-                    + (st.SimHeldKeys.Count > 0 ? "[" + string.Join(",", st.SimHeldKeys.ToArray()) + "]" : "") + " worth=" + st.Worth + " unlisted=" + st.Unlisted.Count + "[" + string.Join("; ", st.Unlisted.ToArray()) + "]");
+                    + (st.SimHeldKeys.Count > 0 ? "[" + string.Join(",", st.SimHeldKeys.ToArray()) + "]" : "") + " worth=" + st.Worth + " unlisted=" + st.Unlisted.Count + "[" + string.Join("; ", st.Unlisted.ToArray()) + "]" + (st.CutOut > 0 ? " cut-outside=" + st.CutOut : ""));
             }
             return st;
         }

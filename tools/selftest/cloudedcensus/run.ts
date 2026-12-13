@@ -897,8 +897,12 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     [born, 'hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);'], [born, 'foreach (ulong h in hidIds.Keys) l.Set(h, CloudedCore.kRoleN);'],
     [born, 'if (CloudedCore.NativeOnlyOut(kt) || (Simulator.GetProxy(o) != null && GameObject.GetObject<Sim>(o) != null)) ruled[hv[i]] = true;'],
     [born, 'CloudedCore.AddNoScript(l, s.NoScript);'], [cwt, 'foreach (ObjectSpawner s in Queries.GetObjects<ObjectSpawner>())'], [cwt, 'spawned.ContainsKey(g.ObjectId.Value)) continue;'],
+    // §232: count and worth only for a spawn in the lot's own list; an outside one leaves Outside; a foreign-owned object's worth as its count
+    [born, 's.Outside++; s.OutIds.Add(g.ObjectId.Value);'], [cwt, 'if (vec) inList[i] = v;'], [cwt, 'CloudedCore.SpawnOutParts(st.Ids, spawned, inList, st.OutIds, st.StrayIds, out cut, out value, out outside);\n            int n = CloudedCore.SpawnOut('],
+    [cwt, 'st.Spawn += n; st.Count -= cut; st.Outside -= outside;'], [cwt, 'st.Worth = (uint)((int)st.Worth - value);'],
+    [born, 's.Foreign++;\n                            if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) { kept++; keptValue += g.Value; }'],
   ];
-  for (const [s, n] of need) if (!s.includes(n)) { console.log(`FAIL §104: missing ${n}`); process.exit(1); }
+  for (const [s, n] of need) if (!s.replace(/\r\n/g, '\n').includes(n)) { console.log(`FAIL §104: missing ${n}`); process.exit(1); }
   // never loosened: no class-level skip beyond the effect type, no CbStateMk at the save / reload snaps
   if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.N);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
   console.log('§104 R1/R2/R3 wiring ok');

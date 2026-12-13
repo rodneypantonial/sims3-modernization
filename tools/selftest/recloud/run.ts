@@ -243,7 +243,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
   ['S3 RcRestoreFx on-lot by set', (_b, r) => r.includes('bool on = onSet.ContainsKey(h.Value);'), (b, r) => [b, r.replace('bool on = onSet.ContainsKey(h.Value);', 'bool on = true;')]],
   ['S3 R2 cost lines capped', (_b, r) => r.includes('if (sRcCostLines >= 200) return;') && r.includes('RcCost("rcwalk-house", 0, sRcReachNodes, 0, CbNowUs() - t0);'),
     (b, r) => [b, r.replace('if (sRcCostLines >= 200) return;', '')]],
-  ['S3 CbState kept test by set', (b) => b.includes('if (keepSet != null && keepSet.ContainsKey(g.ObjectId)) { kept++; keptValue += g.Value; }') && b.includes('foreach (ObjectGuid o in carried) if (!keepSet.ContainsKey(o)) { keep.Add(o); keepSet[o] = true; }'),
+  ['S3 CbState kept test by set', (b) => b.includes('if (keepSet != null && keepSet.ContainsKey(g.ObjectId)) { kept++; keptValue += g.Value; if (') && b.includes('foreach (ObjectGuid o in carried) if (!keepSet.ContainsKey(o)) { keep.Add(o); keepSet[o] = true; }'),
     (b, r) => [b.replace('{ keep.Add(o); keepSet[o] = true; }', '{ keep.Add(o); }'), r]],
   ['S3 CbState keptOff by one query', (b) => b.includes('if (!listed.ContainsKey(g)) { keptOff++; keptValue += g.Value; }') && b.includes('if (g == null || g.HasBeenDestroyed || g.LotCurrent != lot) continue;\n                    if (listed == null)'.replace(/\n/g, b.includes('\r\n') ? '\r\n' : '\n')),
     (b, r) => [b.replace('if (!listed.ContainsKey(g)) { keptOff++;', 'if (listed.ContainsKey(g)) { keptOff++;'), r]],

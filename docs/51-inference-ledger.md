@@ -10443,3 +10443,8 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 - [inferred] A yielding alarm of another class (washing machine, scarecrow, sprinkler, jukebox, store sauna, crystal ball and the others named in §4.4) comes back harmlessly: their startups (double arm) are not read; `AcArmed` covers the same callback on the same owner.
 - [inferred] 1212d has the same filter (the carry is older than both builds); not checked.
 - [inferred] A Global alarm of an object on a deferred lot may be dropped by EA at its fire; `CslAlarmPark` now parks it too (39ea91c39); not seen in a run.
+
+### Spawned object outside the lot's list (2026-12-13, docs/370 sec. 232)
+- [verified, disassembly, both editions] `World.GetLotWorth` adds up only the lot's own object list (Steam `0xACBD10`, EA 1.69 `0xACB4B0`; list readers Steam `0xC6E2F0` / `0xC6E300`, EA `0xC6D660` / `0xC6D670`, byte-equal).
+- [inferred] The object of the bp run was a spawned wild bird worth 527 (Yellow-naped Amazon). Confirmed by `raw=100 spawn=1` on that run's `cloudedborn: parts` line; `raw=99 spawn=0` would mean a marked object moved out of the list. The log had not arrived when this was written.
+- [inferred, open] Kept spawns and random objects are never outside the lot's list when `CbState` counts them. Detection: `cut-outside=` on the `parts` line.
