@@ -2803,7 +2803,19 @@ namespace Ts3Fixes
         }
         static long sRcNpcT0;
         static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
+        static ulong sRcNpcPrepared;   // harness farnpc (FarTake.cs UhPlaceNpc): the home it put an NPC on; 0 = none, or it went
         static ulong RcPickNpc()
+        {
+            ulong pre = sRcNpcPrepared;
+            bool still = false;
+            if (pre != 0)
+            {
+                try { Lot l = LotManager.GetLot(pre); still = l != null && !l.IsWorldLot && l.Household != null && l.Household != Household.ActiveHousehold && CbIndex(pre) < 0; } catch (Exception) { }
+                if (!still) sRcNpcPrepared = 0;   // out, gone or the player's by now: the next pick ranks again
+            }
+            return UnloadDesimCore.NpcPick(pre, still, still ? 0 : RcRankNpc());
+        }
+        static ulong RcRankNpc()
         {
             // only a home RecloudDecide + RcObjectsRefusal accept (not near a household Sim, not active, not planned): a refused pick
             // made the repro hollow (sv-recloud-laneb-c1205c). Accepted with a Sim on it first; else any home (RcOut answers its refusal).

@@ -101,6 +101,12 @@ namespace Ts3Fixes
         // mutant: ["farnpc: nobody without a career","return pass > 0 || career;","return career;"]
         public const int kPlacePasses = 2;
         public static bool PlaceTakes(int pass, bool career) { return pass > 0 || career; }
+        // harness: the home "farnpc" put an NPC on is the home "recloud-npc" and the checks that ask for its pick get, while it is
+        // still a loaded NPC home; else the ranked pick. Each step used to rank the homes itself: farsim-search-clouded 12-13 prepared
+        // one home and re-clouded another, whose resident was refused (docs/handoff/far-sim-1212e.md 7).
+        // mutant: ["farnpc: the prepared home is not the pick","return prepared != 0 && stillNpcHome ? prepared : ranked;","return ranked;"]
+        // mutant: ["farnpc: a prepared home that went is the pick","return prepared != 0 && stillNpcHome ? prepared : ranked;","return prepared != 0 ? prepared : ranked;"]
+        public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return prepared != 0 && stillNpcHome ? prepared : ranked; }
 
         // a far hold stays only past R_far + gap of every viewer (gap: the same hysteresis as the T4 demote rule, FarSimT4Core.Eligible)
         public static bool HoldStays(int distCm, int farCm, int gapCm) { return distCm > farCm + gapCm; }

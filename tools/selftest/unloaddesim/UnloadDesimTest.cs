@@ -210,6 +210,8 @@ static class UnloadDesimTest
         Eq("career", UnloadDesimCore.CensusWhy(0, "none", true, false, true, true, true), "census: career"); Eq("homeNear", UnloadDesimCore.CensusWhy(0, "none", true, true, false, true, true), "census: home near");
         Eq("seen", UnloadDesimCore.CensusWhy(0, "none", true, true, true, true, false), "census: seen"); Eq("near", UnloadDesimCore.CensusWhy(0, "none", true, true, false, true, false), "census: near");
         Eq("homeNear", UnloadDesimCore.CensusWhy(0, "none", true, true, false, false, true), "census: out, home near"); Eq("eligible", UnloadDesimCore.CensusWhy(0, "none", true, true, false, false, false), "census: eligible");
+        Eq(7UL, UnloadDesimCore.NpcPick(7, true, 9), "farnpc: the prepared home is the pick"); Eq(9UL, UnloadDesimCore.NpcPick(7, false, 9), "farnpc: a prepared home that went, the ranked pick");
+        Eq(9UL, UnloadDesimCore.NpcPick(0, true, 9), "farnpc: nothing prepared, the ranked pick"); Eq(0UL, UnloadDesimCore.NpcPick(0, false, 0), "farnpc: no home at all");
         Eq(2, UnloadDesimCore.kPlacePasses, "farnpc: two passes"); Eq(true, UnloadDesimCore.PlaceTakes(0, true), "farnpc: career first"); Eq(false, UnloadDesimCore.PlaceTakes(0, false), "farnpc: no career waits for pass 1"); Eq(true, UnloadDesimCore.PlaceTakes(1, false), "farnpc: then anyone");
         Eq(true, UnloadDesimCore.LaterReady(true, false, false), "later: ready"); Eq(false, UnloadDesimCore.LaterReady(false, false, false), "later: no native answer");
         Eq(false, UnloadDesimCore.LaterReady(true, true, false), "later: sliced page-in"); Eq(false, UnloadDesimCore.LaterReady(true, false, true), "later: checks pending");

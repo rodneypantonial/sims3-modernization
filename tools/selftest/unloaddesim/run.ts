@@ -143,6 +143,9 @@ const shape: [string, boolean][] = [
   ['gate: read-back on change, capped, reset per world', /if \(g != sUhGateLast\)/.test(ft) && /sUhGateLines\+\+ < 20/.test(ft) && /sUhGateLast = -1; sUhGateLines = 0;/.test(ft) && / CbLogBoth\("clouded-desim: far gate "/.test(ft)],   // ShortcutLog alone never reaches ts3native.log
   ['harness: trip picks a venue that is open now', /if \(l\.IsCommunityLot && VisitCommunityLot\.SharedVisitVenueTests\(sTgSim, l, ref why\)\) return l;/.test(readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedTeleportGate.cs'), 'utf8'))],
   ['farnpc: career holders first in all three picks, answers unchanged', (() => { const b = ft.match(/static string UhPlaceNpc\(\)\r?\n([\s\S]*?)\r?\n        \}\r?\n/)?.[1] ?? ''; return b.includes('for (int pass = 0; pass < UD.kPlacePasses; pass++)') && b.split('UhPlaceTakes(pass, ').length === 4 && b.indexOf('for (int pass') < b.indexOf('placed=on-lot') && ft.includes('static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }') && ['placed=on-lot";', 'placed=instantiated";', 'placed=moved on " + (s.LotCurrent == lot);'].every(x => b.includes(x)); })()],
+  ['farnpc: its home is the pick of recloud-npc while it is a loaded NPC home', rcl.includes('return UnloadDesimCore.NpcPick(pre, still, still ? 0 : RcRankNpc());')
+    && rcl.includes('still = l != null && !l.IsWorldLot && l.Household != null && l.Household != Household.ActiveHousehold && CbIndex(pre) < 0;') && rcl.includes('if (!still) sRcNpcPrepared = 0;')
+    && rcl.split('RcRankNpc()').length === 3 && ft.includes('sRcNpcPrepared = id;') && /sRcNpcPrepared = 0;\r?\n\s*return "clouded-desim: farnpc " \+ at \+ " none eligible";/.test(ft)],
   ['farcensus: wired, changes nothing', (() => { const b = ft.match(/static string UhCensus\(\)\r?\n([\s\S]*?)\r?\n        \}\r?\n/)?.[1] ?? ''; return b.includes('UD.CensusWhy(') && !/UhCount|Instantiate|Destroy\(|SetPosition|Ft4Wake|sFt4\.(Held|Wake|Refuse)/.test(b); })()],
   ['go-live log: at the rebuild, where the viewers are', /if \(r == 1\) Ft4GoLog\(d, kind\);/.test(t4)],
   ['gate: farstate names the gate and save keep', /" gate=" \+ sUhGateName\[g\] \+ " save-keep=" \+ ShortcutOn\("unloaddesimfarsave"\)/.test(ft)],
@@ -182,6 +185,8 @@ for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); 
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string, 'core' | 'cloud'][] = [
+    ['farnpc: the prepared home is not the pick', 'public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return prepared != 0 && stillNpcHome ? prepared : ranked; }', 'public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return ranked; }', 'core'],
+    ['farnpc: a prepared home that went is the pick', 'public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return prepared != 0 && stillNpcHome ? prepared : ranked; }', 'public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return prepared != 0 ? prepared : ranked; }', 'core'],
     ['return: far claim taken', 'return !far && !listed &&', 'return !listed &&', 'core'],
     ['return: listed twice', 'return !far && !listed &&', 'return !far &&', 'core'],
     ['return: no try limit', '&& tries < kRetMaxTries && returnable', '&& returnable', 'core'],

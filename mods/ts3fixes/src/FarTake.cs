@@ -263,6 +263,7 @@ namespace Ts3Fixes
             // a home inside R_far + gap never hands off (UhHoldStays): say so instead of a hollow run
             if (sFs == null || !UD.HoldStays(FsDistCm(lot.EntryPoint()), UhWakeCm(), kFt4GapCm))
                 return "clouded-desim: farnpc " + at + " near (no NPC home past R_far + gap, or no far driver)";
+            sRcNpcPrepared = id;   // recloud-npc and the checks take this home, not a new ranking (UD.NpcPick)
             // FarSimT4Check "level-arm" needs a held NPC with a career: career holders first, then anyone (UD.PlaceTakes)
             for (int pass = 0; pass < UD.kPlacePasses; pass++)
             {
@@ -282,6 +283,7 @@ namespace Ts3Fixes
                     return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=moved on " + (s.LotCurrent == lot);
                 }
             }
+            sRcNpcPrepared = 0;
             return "clouded-desim: farnpc " + at + " none eligible";
         }
         static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }
