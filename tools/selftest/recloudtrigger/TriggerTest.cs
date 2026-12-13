@@ -122,17 +122,27 @@ static class TriggerTest
         Eq(false, RecloudTriggerCore.SimWord(7, false, 0, false, true, false) == RecloudTriggerCore.SimWord(7, false, 0, false, false, true), "sim word: target vs posture distinct");
         // docs/416 sec. 8: box (100,100)-(140,140); a path is segments ax, az, bx, bz
         float[] bx = { 100f, 100f, 140f, 140f };
-        Eq(false, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 200, 0 }, 0, 0, 200, bx), "path passes 100 m away: free");
-        Eq(false, RecloudTriggerCore.PathHolds(new float[] { 0, 94, 200, 94 }, 0, 94, 200, bx), "path passes 6 m away: free");
-        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 96, 200, 96 }, 0, 96, 200, bx), "path passes 4 m away: holds");
-        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 120, 200, 120 }, 0, 120, 200, bx), "path over the lot, both ends outside: holds");
-        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 0, 120, 0, 120, 120, 120 }, 0, 0, 240, bx), "second segment ends on the lot: holds");
-        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 120, 90, 120, 160, 120, 200, 120 }, 0, 120, 130, bx), "the gap between two segments crosses: holds");
-        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 120, 120, 50, bx), "the Sim stands in the box: holds");
-        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 0, 0, 80, bx), "route longer than its segments: holds");
-        Eq(false, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 0, 0, 20, bx), "length left shorter than the whole path: free");
-        Eq(true, RecloudTriggerCore.PathHolds(new float[0], 0, 0, 0, bx), "no segments: holds");
-        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 0, 0, float.NaN, bx), "length unreadable: holds");
+        Eq(false, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 200, 0 }, 0, 0, 200, bx, false) != null, "path passes 100 m away: free");
+        Eq(false, RecloudTriggerCore.PathHolds(new float[] { 0, 94, 200, 94 }, 0, 94, 200, bx, false) != null, "path passes 6 m away: free");
+        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 96, 200, 96 }, 0, 96, 200, bx, false) != null, "path passes 4 m away: holds");
+        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 120, 200, 120 }, 0, 120, 200, bx, false) != null, "path over the lot, both ends outside: holds");
+        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 0, 120, 0, 120, 120, 120 }, 0, 0, 240, bx, false) != null, "second segment ends on the lot: holds");
+        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 120, 90, 120, 160, 120, 200, 120 }, 0, 120, 130, bx, false) != null, "the gap between two segments crosses: holds");
+        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 120, 120, 50, bx, false) != null, "the Sim stands in the box: holds");
+        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 0, 0, 80, bx, true) != null, "household route longer than its segments: holds");
+        Eq(false, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 0, 0, 20, bx, false) != null, "length left shorter than the whole path: free");
+        Eq(true, RecloudTriggerCore.PathHolds(new float[0], 0, 0, 0, bx, false) != null, "no segments: holds");
+        Eq(true, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 0, 0, float.NaN, bx, false) != null, "length unreadable: holds");
+        // the segments say less than the length: the lot holds only within len + 5 m of the Sim; a household Sim's route holds at any distance
+        float[] shortSeg = { 0, 120, 10, 120 };
+        Eq("longer-than-segments", RecloudTriggerCore.PathHolds(shortSeg, 0, 120, 95, bx, false), "short segments, lot at len + 5 m: holds");
+        Eq(null, RecloudTriggerCore.PathHolds(shortSeg, 0, 120, 94, bx, false), "short segments, lot past len + 5 m: free");
+        Eq("longer-than-segments", RecloudTriggerCore.PathHolds(shortSeg, 0, 120, 94, bx, true), "short segments, far lot, household Sim: holds");
+        Eq("longer-than-segments", RecloudTriggerCore.PathHolds(shortSeg, 0, 120, float.PositiveInfinity, bx, false), "endless length: holds");
+        Eq(null, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 0, 0, 50, bx, true), "household Sim, whole path read, passes by: free as before");
+        Eq("no-segments", RecloudTriggerCore.PathHolds(new float[0], 0, 0, 10, bx, false), "branch name: no segments, far lot");
+        Eq("length-unreadable", RecloudTriggerCore.PathHolds(shortSeg, 0, 120, float.NaN, bx, false), "branch name: length");
+        Eq("a planned route crosses the lot", RecloudTriggerCore.Reason("a planned route crosses the lot: A B held=blind (retry)"), "reason: the branch stays out of the summary key");
         Eq("out", RecloudTriggerCore.Reason(null), "reason: out");
         Eq("a Sim routes to the lot", RecloudTriggerCore.Reason("recloud: recloud refused lot=0x6C11001CC6D05A30: a Sim routes to the lot: sim=A B route=near (retry)"), "reason: job answer");
         Eq("a Sim is on the lot or heads there", RecloudTriggerCore.Reason("a Sim is on the lot or heads there: A B on the lot (retry)"), "reason: pre-check");
