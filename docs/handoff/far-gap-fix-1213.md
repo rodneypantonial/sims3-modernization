@@ -1,4 +1,4 @@
-# Far gap fix 1213 (G1 placeholder paged out, G2 save with no active household)
+# Far gap fix 1213 (G1 placeholder paged out, G2 save with no active household, G3 evicted household)
 
 Branch `bugfix/far-gap-fix-1213` from dev `feature/far-sim-1212d` @bff4049bf. Findings: `docs/handoff/far-gap-hunt-1213.md`
 (branch `docs/far-gap-hunt-1213`), section 1. Ledger: docs/51 §849. State: ts3fixes compiles against the EA 1.69 and the Steam
@@ -33,10 +33,38 @@ for what is verified and what is inferred. No new switch: both fixes sit inside 
 - Detection: the `desimsave: held ...` line gets the tail ` no-active-household=1`; counter 9363 (`fixes-9363`) counts the NPCs
   made in such saves.
 
+## G3: an evicted household's placeholder record got a body at the next save (coordinator decision 12-13)
+- Finding: `docs/handoff/far-gap-hunt-1213.md` section 7 (branch `docs/far-gap-hunt-1213`).
+- `FarSimT4Core.HomeLost` + `DropHomeLost`; game side `Ft4DropHomeLost` (`FarSimT4.cs`), called before the flush in `Ft4Flush`
+  and in `DsBeforeSave`: a placeholder record whose description has no home (`DsHome(d) == null`) is dropped with no rebuild;
+  `Forget` destroys the placeholder. Log line `farsimt4: N placeholder record(s) dropped, the household has no home: ...`,
+  counter 9364 (`fixes-9364`). An unreadable description is kept and rebuilt as before.
+- Only records that have a placeholder. A take with no home is a homeless townie and keeps its rules (held at its spot, skipped
+  by the save as EA's pool). Limit: a record that G1 turned into a take and whose household is then evicted is not dropped; a
+  save skips it (`DsDecide`: no home), only a switch-off flush would build it.
+- Placing the household again [verified, EA 1.69 IL]: `Bin.PlaceHousehold` calls `Bin.ImportSim` per member, which
+  instantiates only when `CreatedSim` is null, and `SimDescription.Instantiate` returns an existing Sim. With the record dropped
+  the member has no Sim, so EA makes exactly one on the new lot: none lost, none doubled. If the household is placed again
+  before any save, the record is still held; EA makes the Sim and the T4 frame drops the record as "built by another path" (P4).
+  Without the fix the body made on the old lot would have been reused there, away from the new home.
+- Test first: the three new checks in `tools/selftest/farsimt4/FarSimT4Test.cs` fail against the core without the rule
+  ("3 check(s) FAILED") and pass with it. Mutants of `FarSimT4Core.cs`: 8 of 8 killed (5 new), run on scratch copies.
+
+## D2 (baby or toddler made on the footpath at a save): not built
+The asked option was the home's entry point. The code check shows both exclusions apply, so it is left as it is:
+- It pages the home in during the save. `Lot.EntryPoint()` is on the lot, and `UdDescHook.PosHook` (`UnloadDesim.cs`) pages a
+  lot that is out in synchronously before EA's body for every position-based instantiate (`BeforeEnter`). The D2 case is a
+  home that is out (the child was removed because its home re-clouded), so every such child would page its home in on the
+  save's frame. `DsMake`'s own comment says the same of its later tries.
+- It can place the child in view. The entry point is used without an unseen test (`DsMake`: "the last try stays as it was: a
+  save never fails over the view"); try 1 asks for an unseen footpath first for that reason.
+Open option if this matters later: a free baby or toddler keeps its home loaded (`UdOdd`), so it is never removed.
+
 ## Tests
 - `node tools/selftest/unloaddesim/run.ts`: rules + 8 new source pins (120 checks). `--mutate`: 108 of 108 killed, 16 new.
 - `node tools/selftest/householdexempt/run.ts`: the two new `IsPlayerDesc` sites are listed in `sites.json` (inventory 492).
 - `node tools/selftest/farsimt4/run.ts`, `node tools/selftest/unloaddesim/covmut.ts` (10/11, the known equivalent mutant): green.
+- `node tools/selftest/farsimt4/run.ts`: G3 rule cases and four source pins.
 - Not run: `selftest-all`, `run-mutants.ts`, the native build, any game job (a game chain was running).
 
 ## Left

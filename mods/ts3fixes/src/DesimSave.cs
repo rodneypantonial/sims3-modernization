@@ -174,7 +174,7 @@ namespace Ts3Fixes
             sDvFading.Clear();
             int placeholders = 0;
             // FS-16 placeholders (no clouding take): EA's own Rematerialize. EA's travel paths reach this with no other flush
-            try { if (sFt4.Count > 0) placeholders = sFt4.Flush(sFt4Ops, true, sUhNoPh); } catch (Exception) { sFt4.Errors++; }
+            try { if (sFt4.Count > 0) { Ft4DropHomeLost(); placeholders = sFt4.Flush(sFt4Ops, true, sUhNoPh); } } catch (Exception) { sFt4.Errors++; }   // G3 first: no body for an evicted household
             // a fade still in flight: its destroy alarm is in the write (EA: AlwaysPersisted) and would remove the Sim after the load
             foreach (KeyValuePair<ulong, DsRec> e in new Dictionary<ulong, DsRec>(sDs))
                 try

@@ -205,7 +205,7 @@ namespace Ts3Fixes
             try
             {
                 if (GameStates.IsGameShuttingDown || GameStates.IsWorldShuttingDown) { sFt4.Reset(sFt4Ops); left = 0; }  // world quit
-                else left = sFt4.Flush(sFt4Ops, save, savePath && ShortcutOn("unloaddesimfarsave") ? sUhNoPh : null);
+                else { Ft4DropHomeLost(); left = sFt4.Flush(sFt4Ops, save, savePath && ShortcutOn("unloaddesimfarsave") ? sUhNoPh : null); }   // G3 first
             }
             catch (Exception) { sFt4.Errors++; left = sFt4.Count; }
             if (left != 0) ShortcutLog("farsimt4: " + left + " description(s) with no Sim after the " + (save ? "save" : "unpark") + " flush (must be 0)");
@@ -371,6 +371,29 @@ namespace Ts3Fixes
             if (keep > 0) refs += "far placeholder of household or unknown scope " + keep;
             Ft4Counters();
             return keep == 0;
+        }
+
+        // G3: before every flush (Ft4Flush, DsBeforeSave). A placeholder record whose description has no home any more (the player
+        // evicted or moved out the household) is dropped with no rebuild; Forget destroys the placeholder. Unreadable: kept, as before.
+        const int kFt4HomeLost = 9364;
+        static void Ft4DropHomeLost()
+        {
+            if (sFt4.Count == 0) return;
+            List<string> names = new List<string>();
+            int n = sFt4.DropHomeLost(sFt4Ops, delegate (ulong id)
+            {
+                try
+                {
+                    SimDescription d;
+                    if (!sFt4Desc.TryGetValue(id, out d) || d == null || !T4.HomeLost(!sUhNoPh.ContainsKey(id), DsHome(d) != null)) return false;
+                    names.Add(d.FullName);
+                    return true;
+                }
+                catch (Exception) { return false; }
+            });
+            if (n == 0) return;
+            PatchCounters()[kFt4HomeLost] += n;
+            if (sFt4PhLines++ < 60) { string l = "farsimt4: " + n + " placeholder record(s) dropped, the household has no home: " + string.Join(", ", names.ToArray()); ShortcutLog(l); DiagLine(l); }
         }
 
         // EA's only maker of an exact-type Sim.Placeholder names its description here; Household.PrepareToBecomeActiveHousehold
