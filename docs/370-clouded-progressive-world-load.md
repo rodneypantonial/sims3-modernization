@@ -9977,3 +9977,23 @@ Section 228 is on `research/errortrap-cloud-delete-1213`. Player decision: no co
 - The wait is for the game's own script start-up on the sim thread. There is no computing in it that another thread or native code could take over.
 - `SgGraves` (sec. 227) stays: it runs later, right before the write, for lots that are still out. For a finished lot it finds nothing held.
 - Check: `node tools/selftest/savekept/run.ts`, which runs the real source on a model world.
+
+## 232. A spawned object outside the lot's list no longer lowers count and worth (2026-12-13, `bugfix/bigpark-census-1213`, NOT RUN in game)
+
+- Seen: bp-careers-settle-whole, Butterfly Esplanade `0x6C1100342B1C14A0`, build 0.36.354-int1212d: `objects=98/99 outside=1/0 worth 73416/73943`, `census equal`, `diff none`. The lot was whole.
+- Cause: `CbSpawnOut` took every spawn-set object out of count and worth. `World.GetLotWorth` and the native count read only the lot's own list [verified: Steam `0xACBD10` -> `0xAC6D90` -> `0xC6E2F0` / `0xC6E300`, the vector at lot +0x14 / +0x18; EA 1.69 `0xACB4B0` -> `0xAC64E0` -> `0xC6D660` / `0xC6D670`, the same calls in the same order, the two list readers byte-equal]. A wild bird is listed by the lot query from the global manager and is in neither.
+- Now (`CloudedCore.SpawnOutParts`, called by `CbSpawnOut`), per spawn-set id:
+
+| Where the object is | Count | Worth | Outside |
+|---|---|---|---|
+| in the lot's own list | -1 | - value | - |
+| listed from the global manager (`OutIds`, new in `CbLotState`) | - | - | -1, also out of `StrayIds` |
+| neither (held in an inventory outside the list) | - | - | - |
+
+- A real loss stays visible: with the bird out of `Outside` too, it cannot stand in for a lost list object in `PageInCountSame` (98 + 1 would equal a mark of 99 + 0). The worth compare is not loosened.
+- Save guard: `SgPageShort` judges a save-load deferred lot by `st.Count` alone. The old rule made it one short per such bird (`objects=98 source=99`, "the next save asks"). Not seen in a run; fixed by the same change.
+- Same mistake, also fixed: a foreign-owned object (sec. 168) left the worth even when it was not in the lot's list; its value now leaves only with its count.
+- Same shape, **not changed**: kept spawns and random objects (`CbState`: `kept++`, `s.Rand++`) leave count and worth without the list test. No case is known and their rules were tuned over many runs. Detection instead: the `cloudedborn: parts` line now ends with `cut-outside=N` when N such objects were outside the list, and is printed when N > 0.
+- A deferred row staged by an older build may hold a count one too low. The new count is then higher, which the guard does not call a loss.
+- No switch: check accounting only, no object or Sim is touched, the household included.
+- Check: `node tools/selftest/cloudedcensus/run.ts --quick` (the four cases and the wiring), `node tools/selftest/saveguard/run.ts` (the deferred lot). Mutants: the 8 `SpawnOutParts` markers in `CloudedCore.cs`.

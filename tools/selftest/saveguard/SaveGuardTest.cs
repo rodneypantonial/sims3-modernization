@@ -293,6 +293,18 @@ namespace Ts3Fixes
             SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("lost=1"), "born row by its mark");
             SgShortReset(); k.C++; SgJudge(k, null, null, 0); Ok(!SgRefuse(false, "save"), "another source's mark is not used");
             Count = 2; SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("objects=2 source=3"), "deferred lot by count");
+            {   // docs/370 §232: a save-load deferred lot (no source list) is judged by the plain count. A spawned bird over the lot
+                // (global manager, never in the lot's list) took one off that count: "objects=98 source=99", a loss that was none.
+                Dictionary<ulong, bool> sp = new Dictionary<ulong, bool>(); sp[0xB1UL] = true;
+                int c, w, o;
+                CloudedCore.SpawnOutParts(Us(1, 2, 0xB1UL), sp, new Dictionary<ulong, int>(), Us(0xB1UL), Us(0xB1UL), out c, out w, out o);
+                Reset(); k = K(10, 99); k.Defer = true; Count = 99 - c; SgJudge(k, null, null, 0);
+                Ok(!SgRefuse(false, "save") && !Logged("objects=98 source=99"), "deferred lot, a spawned bird outside the lot's list: whole, the save is not refused");
+                // the same bird and one list object really gone: still a loss
+                CloudedCore.SpawnOutParts(Us(1, 0xB1UL), sp, new Dictionary<ulong, int>(), Us(0xB1UL), Us(0xB1UL), out c, out w, out o);
+                Reset(); k = K(10, 99); k.Defer = true; Count = 98 - c; SgJudge(k, null, null, 0);
+                Ok(SgRefuse(false, "save") && Logged("objects=98 source=99"), "deferred lot, a lost object beside a spawned bird: refused");
+            }
             // a check still waiting gets CbFinish's corrections; CbFinish's own state already has them
             for (int i = 0; i < 3; i++)
             {

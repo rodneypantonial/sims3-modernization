@@ -899,7 +899,7 @@ namespace Ts3Fixes
             return r;
         }
 
-        class CbLotState { public int Late; public CloudedCore.IdLedger N; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Raw, Foreign; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(); }
+        class CbLotState { public int Late; public CloudedCore.IdLedger N; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Raw, Foreign, CutOut; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(), OutIds = new List<ulong>(); }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null, null); }
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried) { return CbState(lot, id, carried, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
@@ -932,8 +932,8 @@ namespace Ts3Fixes
                     if (g is PlumbBob) continue;   // the selected Sim's global singleton (ICanExistNotOnLot, not in the native count): no lot content (c1205b: marked on a new-game lot, gone at the check)
                     visible++;
                     // script spawns kept beside the layer (docs/370 §17) are not lot content: out of count, census and worth
-                    if (keepSet != null && keepSet.ContainsKey(g.ObjectId)) { kept++; keptValue += g.Value; }
-                    else if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; if (CbLateObj(g)) s.Late++; }
+                    if (keepSet != null && keepSet.ContainsKey(g.ObjectId)) { kept++; keptValue += g.Value; if (!CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) s.CutOut++; }
+                    else if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; if (CbLateObj(g)) s.Late++; if (!CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) s.CutOut++; }   // §232: CutOut only counts (parts line cut-outside=), the rule is unchanged
                     else
                     {
                         int held = CbHeldKind(g, tips);
@@ -946,8 +946,8 @@ namespace Ts3Fixes
                         // §168: owned by another lot (an NPC's car parked here): no lot content at any end; out of count only when in the vector
                         if (held != CloudedCore.kHeldLot && CbForeignOwned(g, lot))
                         {
-                            s.Foreign++; keptValue += g.Value;
-                            if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) kept++;
+                            s.Foreign++;
+                            if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) { kept++; keptValue += g.Value; }   // §232: the worth holds it only when the lot's list does
                             continue;
                         }
                         s.Classes.Add(g.GetType().FullName); s.Lv.Add(g.GetType().FullName + "@L" + g.Level); s.Ids.Add(g.ObjectId.Value);
@@ -960,7 +960,7 @@ namespace Ts3Fixes
                         // it in the lot's vector, so the reload's native count holds it. The round trip counts it at both ends.
                         if (!CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value))
                         {
-                            s.Outside++; s.Odd.Add(g.GetType().Name + "@global");
+                            s.Outside++; s.OutIds.Add(g.ObjectId.Value); s.Odd.Add(g.GetType().Name + "@global");
                             if (g.Parent == null && !(g is Sims3.Gameplay.Interfaces.ICanExistNotOnLot)) s.StrayIds.Add(g.ObjectId.Value);   // EA's CleanupObjectsNotOnLot rule (CloudedCore.StraysGone)
                         }
                         Inventory inv = g.Inventory;

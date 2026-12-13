@@ -1,6 +1,6 @@
 # BigPark census difference and the DestroyPark suspicion (2026-12-13)
 
-Branch `bugfix/bigpark-census-1213`. Triage only: no code changed, nothing run in the game. The raw logs had not arrived in the exchange folder when this was written, so part 1 works from the lines quoted in PR #3 comment 7671545575.
+Branch `bugfix/bigpark-census-1213`. Triage, then the fix of part 1 (built, offline tests, nothing run in the game). The raw logs had not arrived in the exchange folder when this was written, so part 1 works from the lines quoted in PR #3 comment 7671545575.
 
 ## 1. bp-careers-settle-whole, lot 0x6C1100342B1C14A0 (Butterfly Esplanade), build 0.36.354-int1212d
 
@@ -47,18 +47,24 @@ A different cause. There the census differed and one class was really missing: E
 ### Known or fixed already?
 Not fixed. `CloudedWorldTypes.cs` is identical in `c191ff1ec` and this base, and the function is the same on all 70 of the 80 newest dev branches that contain it. The spawn worth subtraction came with docs/370 §167 (right for seeds in the lot list, wrong for objects outside it).
 
-### Fix design (not built)
-1. `CloudedBorn.cs:902` `CbLotState`: add `List<ulong> OutIds`. `CloudedBorn.cs:963`: add the id where `Outside++` is done.
-2. `CloudedWorldTypes.cs:158-167` `CbSpawnOut`, per removed id:
-   - id in `OutIds`: `Outside--`, also out of `OutIds` and `StrayIds`. Count and worth stay.
-   - else in the lot's list (`CloudedCore.HeldInVector`): `Count--`, worth minus value, and `Held--` if it was counted there.
-   - else (held in an inventory, global manager): nothing.
-   `StrayIds` matters: `CloudedBorn.cs:2906-2908` subtracts a stray that is gone after the reload, so a bird already taken out would be taken out twice.
-3. Same mistake in `CbState` itself, same condition: kept spawns (`CloudedBorn.cs:935`, `kept++; keptValue +=`), random objects (`:936`, `s.Rand++; randValue +=`), foreign-owned objects (`:949`, `keptValue` is added before the manager test). Ask `HeldInVector` once per object. Out of the list: no count, no value.
-4. Put the arithmetic in a pure `CloudedCore` function. Test with this lot: native 100, one Sim-held, one global spawn of 527, worth 73943 must give 99 / 0 / 73943. Second case: the same spawn in the lot list gives 98 + its value taken off, as §167 needs. Mutants: drop the `OutIds` test; drop the `StrayIds` removal.
-5. No switch: census accounting only, no object or Sim is touched. Marks live for one world load. A save-load deferred row from an older build may hold a count one too low; the new count is then higher, which the guard does not call a loss.
+### Fix (built 2026-12-13, not run in the game; docs/370 sec. 232)
+The triage's reasoning was checked against the code and holds. Built as designed, with three differences:
 
-Do not loosen the worth compare instead: it would hide a real loss of value.
+- **`Outside` goes down for the bird**, not only `OutIds` / `StrayIds`. Left in `Outside`, a spawned bird would stand in for a lost list object in `PageInCountSame` (98 + 1 = 99 + 0).
+- **`Held` is not touched.** A spawn in the lot's list leaves count and worth exactly as before.
+- **Kept spawns and random objects in `CbState` are not changed** (design point 3). Same shape, but no known case, and their rules were tuned over many runs. They are counted instead: `cut-outside=N` at the end of the `parts` line. The foreign-owned value (the third place of point 3) is fixed: it leaves the worth only with its count.
+
+| What | Where |
+|---|---|
+| Arithmetic | `CloudedCore.SpawnOutParts` (pure), 8 mutant markers |
+| Glue | `CbSpawnOut` (`CloudedWorldTypes.cs`), `OutIds` + `CutOut` in `CbLotState`, `CbState` (`CloudedBorn.cs`) |
+| Callers | all 13 go through `CbStateMk` -> `CbSpawnOut`; the save / reload snaps use plain `CbState` and never had the subtraction |
+| EA 1.69 | `GetLotWorth` path mapped and compared: same calls in the same order, list readers byte-equal (`0xACB4B0` -> `0xAC64E0` -> `0xC6D660` / `0xC6D670`) |
+| Tests | `cloudedcensus` (bird outside, seed in the list, loss beside the bird, held spawn, stray, wiring), `saveguard` (deferred lot: bird alone passes, loss beside it is refused), `recloud` pin updated |
+| Mutants | `run-mutants.ts mods/ts3fixes/src/CloudedCore.cs`: 14 killed, 0 survived (8 new, one of them the old rule) |
+| Builds | `ts3fixes.package.bigpark-census-1213` (Steam 1.67), `-ea169` (EA 1.69): compile proof, not for a run |
+
+Not done: `selftest-all` (not allowed today), no game run.
 
 ## 2. DestroyPark=1: can a parked object strip the footprint of a returned object with the same id?
 
@@ -83,5 +89,8 @@ Correction for docs/88 line 128: it says stream loads run only with no job. Clou
 Not checked: whether another component of O (its script component) does anything by id when it is freed late. EA 1.69 addresses were not read again; the queue and pointer test are our code and the same on both.
 
 ## Left
-- Read `spawn=` and `raw=` of the `parts` line when the log arrives in `to-lenovo\bigpark-1213`.
-- Build the fix of part 1 (about 30 min with tests); it belongs in the next fold, before the next clouded sweep.
+- Read `spawn=` and `raw=` of the `parts` line when the log arrives in `to-lenovo\bigpark-1213` (100 and 1 confirm the bird; the folder did not exist at the end of the build).
+- Fold into `merge/integration-1212e` before the next clouded sweep; run `node tools/selftest-all.ts` there. docs/370 sec. 232 may clash with another branch's section number.
+- After the next clouded run: `cut-outside=` on any `parts` line means kept or random objects outside the lot's list exist, and `CbState` needs the same list test for them.
+
+Commands: `node tools/selftest/cloudedcensus/run.ts --quick`, `node tools/selftest/saveguard/run.ts`, `node tools/selftest/recloud/run.ts`.

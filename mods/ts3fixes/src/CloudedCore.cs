@@ -2150,6 +2150,31 @@ namespace Ts3Fixes
             }
             return n;
         }
+        // docs/370 §232: what the spawn-set ids take out of the state, by where each one is. World.GetLotWorth and the native count
+        // read only the lot's own list, so only a spawn in it (listValue: id -> value) leaves count and worth. One the lot query
+        // lists from the global manager (outIds: a wild bird, bp Butterfly Esplanade 98/99 worth -527) was never in either: it
+        // leaves Outside and the stray ids. Any other (held in an inventory outside the list) leaves the id lists only.
+        // Call before SpawnOut (it reads ids). A spawn left in Outside would stand in for a lost list object in PageInCountSame.
+        // mutant: ["outside spawn leaves count and worth", "if (outIds != null && outIds.Remove(id))", "if (false)"]
+        // mutant: ["outside spawn leaves the count (the old rule)", "{ outside++; if (strayIds", "{ count++; outside++; if (strayIds"]
+        // mutant: ["outside spawn stays in Outside", "{ outside++; if (strayIds", "{ if (strayIds"]
+        // mutant: ["outside spawn stays a stray", "if (strayIds != null) strayIds.Remove(id);", ""]
+        // mutant: ["list spawn keeps its count", "{ count++; worth += v; }", "{ worth += v; }"]
+        // mutant: ["list spawn keeps its worth", "{ count++; worth += v; }", "{ count++; }"]
+        // mutant: ["spawn outside every list leaves the count", "else if (listValue != null && listValue.TryGetValue(id, out v))", "else"]
+        // mutant: ["every listed id leaves", "if (!spawned.ContainsKey(id)) continue;", ""]
+        public static void SpawnOutParts(List<ulong> ids, Dictionary<ulong, bool> spawned, Dictionary<ulong, int> listValue, List<ulong> outIds, List<ulong> strayIds, out int count, out int worth, out int outside)
+        {
+            count = 0; worth = 0; outside = 0;
+            if (spawned == null || ids == null) return;
+            foreach (ulong id in ids)
+            {
+                int v = 0;
+                if (!spawned.ContainsKey(id)) continue;
+                if (outIds != null && outIds.Remove(id)) { outside++; if (strayIds != null) strayIds.Remove(id); }
+                else if (listValue != null && listValue.TryGetValue(id, out v)) { count++; worth += v; }
+            }
+        }
         public static string LeftOutLine(ulong lot, string via, int fx, int spawn) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=" + via + " fx=" + fx + " spawn=" + spawn; }
         public static string TreeLeftOutLine(ulong lot, ulong id, ulong twin) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=treededupe id=0x" + id.ToString("X16") + " twin=0x" + twin.ToString("X16"); }
 
