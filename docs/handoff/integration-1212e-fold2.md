@@ -35,6 +35,13 @@ Done: merges, `deadrefs` selftest (PASS, 9 of 9 mutants), Steam compile without 
 7. Push `merge/integration-1212e` and `refs/notes/gates` to dev.
 8. Comment on PR #3: what was folded, the new sha, the files the far-Sim fold will meet (CareerLogic.cs, HeldRefs.cs, UnloadDesim.cs, CloudedRecloud.cs, CloudedRecloudTrigger.cs, RecloudTriggerCore.cs), the EA compile request.
 
+## Fourth agent (2026-12-13): version line, builds, set, first queues
+- Native 0.36.355-int1212e, selftest ok (commit 64b8fb854). Standard package, five variants and the agent built at 64b8fb854; `kCloudedDesimTied` and
+  `kCloudedRecloudRouteCross` are True in all five variants and False in the standard package (tuning read back from builds.json).
+- Registered as `integration-1212e` with --no-repin, nine rows, `builds.ts check` OK each. The queues of 1212d were not changed.
+- Queues `integration-1212e-smoke`, `-sweep` (both standard package) and `-recloud-auto` (-on) dry-run with 0 errors. Not started.
+- Still missing: the job for a day with school and work, and the ErrorTrap lines.
+
 ## Third agent (2026-12-13, stopped at the context limit): not landed
 State: dev `merge/integration-1212e` is still 401ae1a9d, the Lenovo has not pushed to it. Nothing built, no full selftest, no gate.
 
