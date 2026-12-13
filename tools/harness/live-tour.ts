@@ -55,7 +55,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
     if (first.result.hour >= start(places[0])) return { ok: false, error: `FAIL: hollow: the tour starts at hour ${first.result.hour}, after ${places[0].name} opens (${start(places[0])})` };
     const still = await ag('autonomy', { enabled: false, sim: 'active' });
     if (!still?.ok) throw new Error(`autonomy: ${still?.error}`);
-    let samples = 0;
+    let samples = 0, detail = 0;
     for (const p of places) {
       const lot = lotArg(p.visit), at = p.at;
       const setCam = () => ag('camera', at ? { pos: { x: at[0], y: at[1] + 30, z: at[2] - 30 }, target: { x: at[0], y: at[1], z: at[2] } } : { lot });
@@ -89,7 +89,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
           n++;
           if (bad) bads[bad] = (bads[bad] ?? 0) + 1;
           else {
-            ok++; hours[Math.floor(h)] = (hours[Math.floor(h)] ?? 0) + 1;
+            ok++; if (r.ea_count !== undefined) detail++; hours[Math.floor(h)] = (hours[Math.floor(h)] ?? 0) + 1;
             for (const k of ['venue', 'street', 'near', 'guests', 'total']) sum[k] = (sum[k] ?? 0) + r[k];
             sum.arrivals = arrivals;
           }
@@ -105,7 +105,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
       if (!ok) return { ok: false, error: `FAIL: hollow: no sample counts at ${p.name}: ${n ? Object.entries(bads).map(([k, v]) => `${k} ${v}`).join(', ') : 'none taken'}` };
       samples += ok;
     }
-    return { ok: true, result: `live_tour: ${places.length} of ${places.length} places sampled, ${samples} samples` };
+    return { ok: true, result: `live_tour: ${places.length} of ${places.length} places sampled, ${samples} samples, venue detail ${detail}` }; // detail: samples with EA's count (a queue that needs them asks in mustMatch)
   } catch (e) { return { ok: false, error: String(e) }; }
 }
 
@@ -134,7 +134,8 @@ export async function selfCheck(): Promise<void> {
     return { r, lines, sent, of: (s: string) => lines.filter(l => l.startsWith(s)) };
   };
   const a = await run();
-  assert.equal(a.r.result?.startsWith('live_tour: 2 of 2 places sampled, '), true, JSON.stringify(a.r));
+  assert.match(a.r.result!, /^live_tour: 2 of 2 places sampled, \d+ samples, venue detail [1-9]\d*$/, JSON.stringify(a.r));
+  assert.match((await run({ old: true })).r.result!, / samples, venue detail 0$/, 'an agent package without the detail is seen in the result');
   assert.deepEqual(a.sent, ['lot:16', 'home'], 'a Sim who is there is not put there again');
   const w = await run({ work: true });
   assert.equal(w.r.ok, true, JSON.stringify(w.r)); assert.deepEqual(w.sent, ['lot:16', 'lot:16', 'home'], 'taken away by his job: put back in time');
@@ -175,3 +176,4 @@ if (process.argv[1]?.endsWith('live-tour.ts') && process.argv.includes('--self-c
 // mutant: ["venue detail printed at a home","lot_sims, ven)","lot_sims)"]
 // mutant: ["detail not asked for","{ lot, detail: true, ","{ lot, "]
 // mutant: ["missing detail prints none","|| 'none' : undefined","|| 'none' : 'none'"]
+// mutant: ["samples without EA's count counted as detail","if (r.ea_count !== undefined) detail++","detail++"]
