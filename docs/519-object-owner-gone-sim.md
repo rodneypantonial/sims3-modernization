@@ -77,3 +77,7 @@ Static review: the delta-verify counts (`OwnerGone`, `DdGoneRefs`) leave held Si
 ## 6. `seasonsdeadsim` is on (2026-12-13)
 
 Read in code: EA makes a new `Motives` for each body, and that registers its own listener, so a listener of a removed body is never needed. One fault fixed: a Sim that still has its object but is not its description's Sim at that moment lost its live listener; household, selected and unknown-scope Sims now keep it.
+
+## 7. `clouddesimtied` in the 1212e test packages (2026-12-13)
+
+On in the test packages only; the code default and the release list stay off. The rule knows pregnancy of the NPC itself, romance with the household, guests, invitations and a possible phone call. It does not know fatherhood, so a father can still lose his body; section 5 links him to the new one.
