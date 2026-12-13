@@ -767,6 +767,7 @@ namespace Ts3Fixes
                 string who = " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near");
                 if (st == RecloudCore.kRtRefuse) return CloudedCore.Name(CloudedCore.kPendingRoutes) + " (household:" + who + ")";
                 if (st == RecloudCore.kRtClear) continue;
+                if (RtCrossOn() && RtOurs(lot.LotId) && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
                 if (UdTied(x.S)) return "a tied Sim routes to the lot:" + who + " (retry)";   // clouddesimtied: its interaction and body stay
                 if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC
                 wait++;

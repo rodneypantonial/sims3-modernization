@@ -435,6 +435,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudDistance value="370" />
     <kCloudedRecloudCamDistance value="390" />
     <kCloudedRecloudHomes value="False" />
+    <kCloudedRecloudRouteCross value="False" />
     <kCloudedModGuardLog value="True" />
     <kCloudedModGuardG1 value="True" />
     <kCloudedModGuardG2 value="True" />
