@@ -330066,17 +330066,6 @@
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
       },
       {
-        "cmd": "npc_ledger",
-        "args": {
-          "action": "returns",
-          "name": "desim-return-1212",
-          "min": 0,
-          "minKept": 1
-        },
-        "max": 3000,
-        "note": "the second pass met an occupied home and left it loaded"
-      },
-      {
         "cmd": "clock_hour",
         "args": {
           "day": "Monday",
@@ -330106,6 +330095,17 @@
         },
         "max": 3000,
         "note": "live total before the removal"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "returns",
+          "name": "desim-return-1212",
+          "min": 0,
+          "minKept": 1
+        },
+        "max": 3000,
+        "note": "the second pass met an occupied home and left it loaded"
       },
       {
         "cmd": "patches",
@@ -334228,7 +334228,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300, "sameMaxS": 120
+          "maxS": 300,
+          "sameMaxS": 120
         }
       },
       {
@@ -334527,7 +334528,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300, "sameMaxS": 120
+          "maxS": 300,
+          "sameMaxS": 120
         }
       },
       {
