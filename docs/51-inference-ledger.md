@@ -10240,3 +10240,8 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 | I-1213-8 | Script ticks run while the game is paused and during a save (`0xD81840` calls `0xD80BC0` in every loop; `SaveGameSynchronous` itself sleeps), so the gate always opens | decompile | counter 9339 and the line `is not loaded: the game still holds the script` | 9339 > 0 in a normal run | verified static, effect not proven in the game |
 | I-1213-9 | A healthy re-cloud page-in is never called short | 92 page-ins in 40 older logs, 54 of them with a lower native count and an equal census | 9336 stays 0 in healthy jobs | a short line on a lot whose census is equal | inferred |
 | I-1213-10 | Born and save-load deferred lots can still load short; the loss is logged, not repaired, and a later save writes it | read in code (`CbFinish`, `SgJudge`) | `save-guard: lot=... lost=` lines in the normal queues | - | verified in code, how often is not known |
+
+### Travel save and graves (2026-12-13, docs/370 sec. 227)
+- [verified, source + logs] A travel save is written with re-clouded lots whose check (`RcFinish`) has not run: 8 of 17 logged runs, `recloud save keep state=-1` then `save-flush travel frames=0 left=N`.
+- [inferred] A grave on such a lot, or on a half loaded or still clouded lot, is written without its dead Sim. Read in the code; no logged travel save had a grave lot in that state. Fixed by `SgGraves`, not run.
+- [inferred] Kept slotted items of such a lot are saved loose (`RcReattach` did not run). Check: reload after a travel save, compare the slots.

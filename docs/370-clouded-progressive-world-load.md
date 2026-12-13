@@ -9862,8 +9862,15 @@ Full history and open points: `docs/handoff/save-empty-lot-1212.md`. First game 
 - No switch of its own: it runs only with `cloudedborn`, `kCloudedRecloud` and `kCloudedStableIds`, and gives back what they took. Household graves refuse the page-out as before.
 - Static review: second agent, at the fold (2026-12-13), whole diff against the object-loss fixes. One gap found and closed: a page-in check that throws (`SgFinishThrew`) skipped the reattach.
 - Pre-mortem:
-  1. A half loaded lot in a travel or town-move save: its live graves are written without their Sims (open, low; the half load fails the job, a normal save is refused).
+  1. A half loaded lot in a travel or town-move save: its live graves are written without their Sims (fixed in sec. 227, which also found the common case: a loaded lot whose check still waits).
   2. The urn comes back under another id that the native pair list does not name: the Sim stays held, the grave is empty. `deadrel` counts it as `differs`; a missing urn also fails the census (low).
   3. `refs-lost` fires for a field EA fills again later: a false FAIL of the job, no harm to the save. 411 page-ins showed only `Urnstone.DeadSimsDescription` and `ChairSectional.mBuildBuySuite` (low to medium on other worlds).
   4. The ghost's next visit hour is drawn again at each page-in: a ghost may come up to some hours earlier or later (accepted, as on the born path).
   5. A grave lot unchanged since the world file is written as a page now: a little more work at its page-out and at a save (accepted).
+
+## 227. Travel save: graves get their dead Sim back before the write (2026-12-13, `bugfix/travel-save-graves-1213`, NOT RUN in game)
+
+- Fault [verified, source]: a travel save never waits for page-in checks (`SaveDrainMore`), and `RcSavePageInOne` skips a lot whose row ended. A re-clouded lot that came in shortly before the trip is written before `RcFinish`, so its live graves go into the file without their dead Sim. The same for a lot still out or half loaded after the 30 s retry.
+- Evidence [verified, logs]: 8 of 17 runs with a travel save wrote it with such a lot waiting. None had a grave, so the loss on a grave lot is [inferred].
+- Fix: `SgGraves` in `SgRefuse`, right before EA's write. Lots that are in: every save. Lots that are out: only when the save is written anyway. Line `save-guard: graves given back before the write`.
+- Open: kept items of the same waiting lots are not put back either; exact change for `RcSavePageInOne` in `docs/handoff/travel-save-graves-1213.md`.
