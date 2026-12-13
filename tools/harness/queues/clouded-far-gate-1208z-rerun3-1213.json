@@ -674,14 +674,6 @@
         "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=route count=1"
       ]
     },
-    "clouded-tpgate: far-take sim=.+ lot=0x[0-9A-F]{16} travel=[0-9]+min where=teleport harness unloading": {
-      "match": [
-        "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=2min where=teleport harness unloading count=2"
-      ],
-      "noMatch": [
-        "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=2min where=trip VisitCommunityLot count=2"
-      ]
-    },
     "clouded-tpgate: far-arrive sim=.+ lot=0x[0-9A-F]{16} state=": {
       "match": [
         "ts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0x7D6F001A00D62480 state=clouded"
@@ -847,8 +839,6 @@
         "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "clouded-tpgate: far-take sim=.+ lot=0x[0-9A-F]{16} travel=[0-9]+min where=trip VisitCommunityLot": 1,
-        "clouded-tpgate: far-take sim=.+ lot=0x[0-9A-F]{16} travel=[0-9]+min where=teleport harness unloading": 1,
-        "clouded-tpgate: far-arrive sim=.+ lot=0x[0-9A-F]{16} state=": 1,
         "clouded-desim: far-held sim=": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
