@@ -179,6 +179,33 @@ The probe must report both bytes; with only the 0x42 count a lot stuck here read
 Layout for the walk [verified, disassembly]: manager `[0x11D1CF8]`; hash table at `+0x1074` (buckets `+4`, count `+8`; entry: lot id `+0/+4`, value `+8`, next `+0x10`); value vtable `+8` (level, 0, 0) gives the level node, levels from 0 until null; node `+0x10` -> `+0x1C` = layer (null ends the loop); layer `+8` = tree; tree `+4` = object array; node `+0x20..+0x24` = index list, children from `+0x18` (entry minus 8, next at `+8`). Object: flags `+0x40`, type mask `+0x44`. EA's `0x6EDBB0` also flushes the tree (`0x6E4130`) and writes a static list, so do not call it from another thread.
 Not found yet: the class behind the value's vtable `+8` (whether the call is free of side effects), and the object id offset needed to name an object. EA 1.69: nothing mapped.
 
+## 8b. Managed half written, NOT COMPILED (third agent, 2026-12-13)
+
+Written: `PlayWaitCore.cs` (tested: `tools/selftest/playwait/run.ts` ok, 11 mutants killed), `PlayWait.cs` (wait lines, guard, `PwLotWhole`), wiring in `PlayTrace.cs`, `Instantiator.cs`, `Fixes.cs`, `CheckLiveMap.cs`, the tuning list of `build-fixes.ts`, the swap row in `docs/data/swap-stack-audit.csv` (gate passes). No compiler has seen `PlayWait.cs` or the wiring: another agent's selftest-all held the machine the whole time.
+
+Differences from sections 5 to 7:
+- The clock counts at most 2 s per sample, so a frozen game or a sleeping laptop is not waiting time. A lot whose object count cannot be read never counts as still.
+- "Our work in flight" is `sSpiFlight != 0 || sRcSlice != null || SpiLoading(lot)`. Not `SpiAny()`: it is always true while the sliced page-in is on, so the guard would never fire. Clouded rows, queued page-ins and open checks count as movement when their number changes.
+- `kPlayWaitGuardMinMs` and `kPlayWaitGuardStillMs` can go under 120 s / 60 s only with `kPlayWaitTestStall` (test only).
+- No late-answer counter: the helper is destroyed when the guard fires.
+- EA has no call to read the camera tether: the line gives the distance from the camera target to the lot.
+- `PlayFlowModel.EndPlaceStartGame` waits in `WaitForLot` outside a MiniLoad: unchanged vanilla, no guard and no wait lines there.
+- The read-back in the log is `settings on: ... kPlayWaitGuard`, not `playwaitguard=1`.
+
+Saving after the guard fired:
+- The guard destroys the helper, yields up to 10 ticks and looks its id up again. Gone: log "helper task removed". Still there: log "STILL THERE", and the guard is off for the session (`sPwOff`).
+- A task blocked in a native wait is also a normal state at a save [verified, decompiled EA 1.69]: `ScriptCore` `RequestState(yield: true)` (every Sim in an animation) blocks in the same `CallbackObject.GetCallbackResult`.
+- Not proven: that `Simulator.DestroyObject` also drops the native waiter of a blocked task cleanly [inferred]. The forced repro's stall ends the native wait first and then sleeps, so it does not test that case either. Only a save in the forced job tests saving live.
+- Weak point: without the native probe (5.4) a slow load whose object and Sim counts do not change looks still. The guard would end it after 120 s.
+
+Reserved: counters 9374 lines, 9375 longest ms, 9376 guard fired; docs/1016; docs/51 section 864.
+
+Next, in this order:
+1. Compile EA, then Steam: reference folders `game-copy/assemblies-ea169` and `game-copy/incoming-steam167/x/assemblies-steam167` of the main checkout, through `capped.ps1` with a script that runs `TS3_REF_DIR=<dir> node tools/setup/build-fixes.ts` (the session scratchpad has `sl-build.sh`). Wait for other builds with one `tools/harness/waitfor.ts pid-exit`; poll loops are blocked by a hook. Likely errors: name clashes on the `Pw` prefix (`PwHook` belongs to pushwaitskip) and `GetAllActors().Count`.
+2. Queue `play-wait-ip-1213-ea` (not written) and two repros in `repros.json`. World file `IslaParadiso.world`, state `PlayFlow`, steps as in `rewind-s1-smoke-sv`. `picker_play` without a name takes the first household by name; whether vanilla Isla Paradiso has the tester's family was not checked. Packages: one with `--on kPlayWaitGuard`, one with `--on kPlayWaitGuard,kPlayWaitTestStall,kPlayWaitGuardMinMs=20000,kPlayWaitGuardStillMs=10000`. Add to the forced job: after the guard fired and live mode, `save_game`, then wait until `save_in_progress` is false. Regex cases from section 7, then the dry run.
+3. docs/1016, its line in `docs/index.md`, docs/51 section 864, PLAN.md.
+4. The native probe (5.4 and 8a), with both lot bytes +0xC1 and +0xC2 in its output.
+
 ## 9. Done / left
 
 Second agent: section 8a only, no product code. It ran out of context on the native reading. Next, in this order: decide the probe's thread, 5.1 core plus self-test, 5.2 lines, 5.3 guard, 5.5, then 5.4. The managed steps do not depend on 5.4 (`pending` stays `?`).
