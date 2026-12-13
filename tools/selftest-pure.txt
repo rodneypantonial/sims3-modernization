@@ -176,6 +176,7 @@ tools/selftest/reachuse/run.ts
 tools/selftest/reactoverlay/run.ts
 tools/selftest/readwalk/run.ts
 tools/selftest/replandefer/run.ts
+tools/selftest/reprostep/run.ts
 tools/selftest/rhexitshare/run.ts
 tools/selftest/rhhousehold/run.ts SLOW
 tools/selftest/rhlive/run.ts SLOW

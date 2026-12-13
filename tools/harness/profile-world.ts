@@ -531,6 +531,10 @@ const reproFail = async (why: string) => {
   process.exit(1);
 };
 // the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
+// check for the mutants: --check "node tools/selftest/reprostep/run.ts"
+// mutant: ["value_mark goes to the agent", "s.cmd === 'value_mark' || s.cmd", "s.cmd"]
+// mutant: ["value_check goes to the agent", " || s.cmd === 'value_check' ?", " ?"]
+// mutant: ["value steps use the native marks", "ag }, valueMarks)", "ag }, nativeMarks)"]
 const valueMarks = new Map<string, number>(); // value_mark / value_check windows (fixes-require.ts valueWindowStep)
 const nativeMarks = new Map<string, any>(); // native_mark / native_check windows (fixes-require.ts nativeWindowStep)
 // Repro GIF windows (docs: ts3-repro-gif skill; Rodney 2026-11-07: record only the action, a frame a second, a plain label):
