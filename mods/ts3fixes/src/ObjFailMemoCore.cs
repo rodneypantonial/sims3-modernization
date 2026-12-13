@@ -127,7 +127,7 @@ namespace Ts3Fixes
         public static bool HhCounts(int result, bool blockerNone) { return result == kNoPath && blockerNone; }
     }
 }
-// mutants for gate-check --run-mutants (check: node tools/selftest/objfailmemo/run.ts)
+// mutants for gate-check --run-mutants (check: node tools/selftest/objfailmemo/run.ts && node tools/selftest/kids/run.ts)
 // mutant: ["objfail: exempt Sim recorded","if (exempt) return kExempt;",""]
 // mutant: ["objfail: exempt Sim refused","return exempt ? kPassExempt : kRefuse;","return kRefuse;"]
 // mutant: ["objfail: user pick refused","if (!autonomous || mBlocked == 0) return kPass;","if (mBlocked == 0) return kPass;"]

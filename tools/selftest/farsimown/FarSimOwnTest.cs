@@ -50,7 +50,7 @@ static class FarSimOwnTest
         FarSimOwnCore o = new FarSimOwnCore();
         Check(o.Claim(1, true) == FarSimOwnCore.kPlayer && o.Count == 0 && o.PlayerRefused == 1, "household / selected / unknown scope never owned");
         Check(o.Claim(2, false) == FarSimOwnCore.kOk && o.Owned(2) && o.Count == 1, "claim");
-        Check(o.Claim(2, false) == FarSimOwnCore.kTwoOwners && o.TwoOwners == 1 && o.Count == 1, "second claim: two owners, first keeps the row");
+        Check(o.Claim(2, false) == FarSimOwnCore.kTwoOwners && o.TwoOwners == 1 && o.TwoOwnersId == 2 && o.Count == 1, "second claim: two owners, first keeps the row");
         Check(!o.Mark(3, FarSimOwnCore.MHide, true) && o.HalfBuilt == 1, "mark on a Sim we do not own is refused and counted");
         Check(o.Mark(2, FarSimOwnCore.MHide, true), "a mark on an owned row is set (returns true)"); o.Mark(2, FarSimOwnCore.MNoUpdate, true);
         Check(o.Release(2, FarHoldCore.OwnerFO) == FarSimOwnCore.kForeign && o.ForeignRefused == 1 && o.Owned(2), "another owner's tag never releases an FS row");
@@ -59,6 +59,7 @@ static class FarSimOwnTest
         Check(o.Release(2, FarHoldCore.OwnerFS) == FarSimOwnCore.kOk && o.Count == 0 && o.Releases == 1, "release after the marks are undone");
         Check(o.Release(2, FarHoldCore.OwnerFS) == FarSimOwnCore.kNotOwned, "release of a Sim we do not own");
         o.Claim(5, false); o.Mark(5, FarSimOwnCore.MAsleep, true); o.Claim(6, false);
+        Check(o.High == 2 && o.Ids().Count == 2 && o.Ids()[0] == 5 && o.Ids()[1] == 6, "high water kept, ids in id order");
         Check(o.Clear() == 1 && o.Count == 0 && o.HalfBuilt == 3, "clear counts rows with marks left");
         for (int i = 0; i < 10000; i++)
         {
@@ -68,6 +69,12 @@ static class FarSimOwnTest
             o.Release(id, FarHoldCore.OwnerFS);
         }
         Check(o.Count == 0 && o.TwoOwners == 1 && o.HalfBuilt == 3, "leak churn: 10,000 claim / mark / release, size back to 0");
+
+        // ---- dwell start: both clocks move to the entry into Live, only for a live record ----
+        FM.Rec dr = new FM.Rec(); dr.State = FM.Live; dr.Ti = 1; dr.EnteredAt = 100; dr.FarSince = 10; dr.ParkedSince = 20;
+        Check(FarSimOwnCore.Dwell(dr) && dr.FarSince == 100 && dr.ParkedSince == 100, "dwell: both starts move to the entry into Live");
+        dr.State = FM.FarHome; dr.FarSince = 10; dr.ParkedSince = 20;
+        Check(!FarSimOwnCore.Dwell(dr) && dr.FarSince == 10 && dr.ParkedSince == 20, "dwell: a record that is not live keeps its starts");
 
         // ---- dwell clock after a forced T2 (docs/355 §2.4) ----
         foreach (bool clock in new bool[] { false, true })
@@ -124,6 +131,8 @@ static class FarSimOwnTest
         // ---- clamp bits (§2.3) ----
         FM.Cfg k = new FM.Cfg();
         Check(FarSimOwnCore.Clamp(k) == 0, "defaults need no clamp");
+        FM.Cfg kp = new FM.Cfg(); kp.ParkedDwellMin = 1;
+        Check(FarSimOwnCore.Clamp(kp) == 2 && kp.ParkedDwellMin == kp.FlapWindowMin + kp.BoundaryPassMin, "clamp raises ParkedDwellMin too");
         k.RingCm = 2500; k.FarRadiusCm = 30000; k.LiveRadiusCm = 23000;
         Check(FarSimOwnCore.Clamp(k) == 4 && k.RingCm == 2000, "ring lowered to fit R_far - 50 m");
         k.LiveRadiusCm = 26000;
@@ -152,6 +161,7 @@ static class FarSimOwnTest
             && FarSimOwnCore.Tier(FM.PendingLive, 0, 0, false, c) == 3 && FarSimOwnCore.Tier(FM.Live, 0, 15000, false, c) == 1
             && FarSimOwnCore.Tier(FM.GoFarPending, 0, 30000, true, c) == 1 && FarSimOwnCore.Tier(FM.GoFarPending, 0, 30000, false, c) == 2,
             "tier H / T1 / T2 / T3");
+        Check(FarSimOwnCore.Tier(FM.Live, FM.XSituation, 30000, false, c) == 1, "an excluded Sim beyond the hand-off radius stays T1");
 
         // ---- free will off for all Sims (docs/409 row 9): read live per probe; scope facts keep their reasons ----
         {
