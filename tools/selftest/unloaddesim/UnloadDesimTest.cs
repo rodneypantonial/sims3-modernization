@@ -169,6 +169,36 @@ static class UnloadDesimTest
         Eq(4, sc.Held, "save: held (4 once, household not)"); Eq(3, sc.Made, "save: made"); Eq(1, sc.Refused, "save: refused"); Eq(1, sc.Left, "save: read back");
         Eq(true, has.ContainsKey(2), "save: second group made, on the retry"); Eq(false, tried.Contains(3), "save: household never touched"); Eq(3, tries5, "save: three tries");
         Eq(1, sc.Skip[UnloadDesimCore.kRsScope], "save: household counted as scope");
+        // G2 (docs/handoff/far-gap-fix-1213.md): the save's scope with no active household
+        Eq(false, UnloadDesimCore.SaveScope(true, false, false, true), "save scope: no active household, an NPC with a household is ours to make");
+        Eq(true, UnloadDesimCore.SaveScope(true, true, false, false), "save scope: no active household, no description = unknown");
+        Eq(true, UnloadDesimCore.SaveScope(true, false, true, false), "save scope: no active household, no household = unknown");
+        Eq(true, UnloadDesimCore.SaveScope(false, false, false, true), "save scope: active household, IsPlayerDesc decides (household)");
+        Eq(false, UnloadDesimCore.SaveScope(false, false, false, false), "save scope: active household, IsPlayerDesc decides (NPC)");
+        Eq(false, UnloadDesimCore.SaveScope(false, false, true, false), "save scope: active household, only IsPlayerDesc is asked");
+        {
+        // the whole G2 case: 3 NPCs we removed, nobody played. Before the fix all three answered scope and the save was written without them
+        System.Collections.Generic.Dictionary<ulong, bool> has2 = new System.Collections.Generic.Dictionary<ulong, bool>();
+        UnloadDesimCore.SaveCount s2 = UnloadDesimCore.SaveMake(new ulong[] { 1 }, new ulong[] { 2, 3 },
+            delegate (ulong id) { return UnloadDesimCore.SaveDecide(has2.ContainsKey(id), UnloadDesimCore.SaveScope(true, false, id == 3, true), false, false, false); },
+            delegate (ulong id, int t) { has2[id] = true; return true; });
+        Eq(2, s2.Made, "save scope: both NPCs with a household made on the choose-a-household screen"); Eq(1, s2.Skip[UnloadDesimCore.kRsScope], "save scope: the one with no household stays unknown"); Eq(0, s2.Left, "save scope: none left");
+        }
+        // G1: our placeholder on a lot that pages out
+        Eq(UnloadDesimCore.kPhTake, UnloadDesimCore.PlaceholderOnUnload(true, true, false), "placeholder unload: live on the lot, NPC = take");
+        Eq(UnloadDesimCore.kPhKeep, UnloadDesimCore.PlaceholderOnUnload(true, true, true), "placeholder unload: household or unknown scope keeps the lot");
+        Eq(UnloadDesimCore.kPhNone, UnloadDesimCore.PlaceholderOnUnload(true, false, false), "placeholder unload: on another lot");
+        Eq(UnloadDesimCore.kPhNone, UnloadDesimCore.PlaceholderOnUnload(false, true, false), "placeholder unload: already destroyed");
+        Eq(UnloadDesimCore.kPhNone, UnloadDesimCore.PlaceholderOnUnload(true, false, true), "placeholder unload: a household record elsewhere does not keep this lot");
+        // G1 belt: exactType, descKnown, oursLive, ageUpNamed, hasSim, hasRecord, player
+        Eq(true, UnloadDesimCore.PlaceholderOrphan(true, true, false, false, true, false, false), "orphan: beside a live Sim");
+        Eq(true, UnloadDesimCore.PlaceholderOrphan(true, true, false, false, false, true, false), "orphan: came back at a page-in, a record of ours holds the description");
+        Eq(false, UnloadDesimCore.PlaceholderOrphan(false, true, false, false, true, false, false), "orphan: ChildPlaceholder is EA's");
+        Eq(false, UnloadDesimCore.PlaceholderOrphan(true, false, false, false, true, true, false), "orphan: no description = unknown");
+        Eq(false, UnloadDesimCore.PlaceholderOrphan(true, true, true, false, false, true, false), "orphan: the object our record holds");
+        Eq(false, UnloadDesimCore.PlaceholderOrphan(true, true, false, true, true, false, false), "orphan: EA's age-up names it");
+        Eq(false, UnloadDesimCore.PlaceholderOrphan(true, true, false, false, false, false, false), "orphan: no Sim and no record, the placeholder is all there is");
+        Eq(false, UnloadDesimCore.PlaceholderOrphan(true, true, false, false, true, true, true), "orphan: household, selected, unknown scope left");
         Eq(UnloadDesimCore.kRsAway, UnloadDesimCore.SaveDecide(false, false, true, false, false), "save: boarding school is EA's");
         Eq(UnloadDesimCore.kRsDead, UnloadDesimCore.SaveDecide(false, false, false, true, false), "save: dead is EA's");
         Eq(UnloadDesimCore.kRsOdd, UnloadDesimCore.SaveDecide(false, false, false, false, true), "save: pool / role is EA's");

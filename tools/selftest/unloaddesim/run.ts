@@ -40,6 +40,22 @@ const shape: [string, boolean][] = [
   ['rebuild: the return lists and the approach wake wait, nothing else', dr.includes('(FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))') && ud.includes('e.Key.VirtualLotHome == null && FrbWaits(e.Key, e.Value.EntryPoint(), true)) continue;')
     && t4.includes('if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;')],
   ['return: homes kept loaded counts homes, not calls', dr.includes('if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }') && dr.includes('sDrDue.Clear(); sKoKept.Clear();')],
+  // docs/handoff/far-gap-fix-1213.md
+  ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('try { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, IsPlayerDesc(d)); }')
+    && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), DsPlayer(d), home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
+    && ds.includes('Exists(r => !DsPlayer(r.D) && DsDoomed(r.D))')],
+  ['G2: unreadable scope stays household; IsPlayerDesc itself unchanged', /static bool DsPlayer\(SimDescription d\)\s*\{\s*try \{[^}]*\}\s*catch \(Exception\) \{ return true; \}/.test(ds)
+    && readFileSync(join(SRC, 'PlayerScopeCore.cs'), 'utf8').includes('return descNull || householdNull || activeNull || sameHousehold || simSelectedOrSelectable;')],
+  ['G2: detection: counter and log tail', ds.includes('if (noActive) { sDsNoActive += n.Made; PatchCounters()[kDsNoActive] = sDsNoActive; }') && ds.includes('(noActive ? " no-active-household=1" : "")')],
+  ['G1: ClearArea asks the placeholder rule last', ud.includes('if (!FarSurface.UnloadConfirmed(lot.LotId, out far)) { refs += "far in flight " + far; return false; }\n            return Ft4UnloadLot(lot, ref refs);')],
+  ['G1: take = placeholder destroyed, record marked no-placeholder, counted; scope and unreadable keep the lot', t4.includes('a = UnloadDesimCore.PlaceholderOnUnload(live, live && p.LotCurrent == lot, IsPlayerDesc(d)); }')
+    && t4.includes('catch (Exception) { a = UnloadDesimCore.kPhKeep; }') && t4.includes('if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }\n                sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;')
+    && t4.includes('return keep == 0;')],
+  ['G1 belt: orphan rule with exact type, own object, age-up, Sim or record, scope', t4.includes('if (!UnloadDesimCore.PlaceholderOrphan(p.GetType() == typeof(Sim.Placeholder), d != null, d != null && sFt4Ph.TryGetValue(id, out own) && own == p,')
+    && t4.includes('d != null && Ft4AgeUpNamed(d), d != null && d.CreatedSim != null, rec, IsPlayerDesc(d))) continue;') && t4.includes('if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; }')],
+  ['G1 belt: after both page-in checks and before the load pass asks UdAway', born.includes('PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return; }')
+    && born.includes('PcFinish(k, pf0, pf1, pf2, CbNowUs());\n            if (lot != null) Ft4Orphans(lot, "page-in");') && ud.indexOf('Ft4Orphans(null, "load");') > ud.indexOf('static void UdReinstate()') && ud.indexOf('Ft4Orphans(null, "load");') < ud.indexOf('int r = UdRsDecide(d, home);')],
+  ['G1: counters 5558 / 5559', t4.includes('k[kFt4 + 18] = sFt4PhTakes; k[kFt4 + 19] = sFt4Orphans;')],
   // far-review-1212 M2
   ['rebuild: a take without a placeholder asks its own spot first when known and not on a lot that is out', t4.includes('if (sFt4AsPlaced != id && FrbAt(d, at, Ft4OwnFirst(false, id, at), "far take", out spot)) at = spot;')
     && t4.includes('return UnloadDesimCore.TakeOwnFirst(placeholder, sFt4Pos.ContainsKey(id), sFt4Pos.ContainsKey(id) && CbOut(LotManager.GetLotAtPoint(at)));')],
@@ -193,6 +209,22 @@ if (process.argv.includes('--mutate')) {
     ['save: resume household', 'return ours && !player && !seen', 'return ours && !seen', 'core'],
     ['save: resume seen', 'return ours && !player && !seen', 'return ours && !player', 'core'],
     ['save: resume home in', '(wasFar || homeOut)', 'true', 'core'],
+    ['G2: no active household still household', 'return activeNull ? descNull || householdNull : playerDesc;', 'return activeNull ? true : playerDesc;', 'core'],
+    ['G2: no household made', 'return activeNull ? descNull || householdNull : playerDesc;', 'return activeNull ? descNull : playerDesc;', 'core'],
+    ['G2: no description made', 'return activeNull ? descNull || householdNull : playerDesc;', 'return activeNull ? householdNull : playerDesc;', 'core'],
+    ['G2: active household ignored', 'return activeNull ? descNull || householdNull : playerDesc;', 'return descNull || householdNull;', 'core'],
+    ['G2: IsPlayerDesc with nobody played', 'return activeNull ? descNull || householdNull : playerDesc;', 'return playerDesc;', 'core'],
+    ['G1: household record taken', 'return player ? kPhKeep : kPhTake;', 'return kPhTake;', 'core'],
+    ['G1: never a take', 'return player ? kPhKeep : kPhTake;', 'return kPhKeep;', 'core'],
+    ['G1: a placeholder on another lot', 'if (!live || !onLot) return kPhNone;', 'if (!live) return kPhNone;', 'core'],
+    ['G1: a destroyed placeholder', 'if (!live || !onLot) return kPhNone;', 'if (!onLot) return kPhNone;', 'core'],
+    ['G1 belt: ChildPlaceholder destroyed', 'return exactType && descKnown && !oursLive', 'return descKnown && !oursLive', 'core'],
+    ['G1 belt: no description', 'return exactType && descKnown && !oursLive', 'return exactType && !oursLive', 'core'],
+    ['G1 belt: our own placeholder destroyed', '&& !oursLive && !ageUpNamed', '&& !ageUpNamed', 'core'],
+    ['G1 belt: EA age-up placeholder destroyed', '&& !oursLive && !ageUpNamed', '&& !oursLive', 'core'],
+    ['G1 belt: the only mark of a Sim destroyed', '&& (hasSim || hasRecord) && !player;', '&& !player;', 'core'],
+    ['G1 belt: needs both', '&& (hasSim || hasRecord) && !player;', '&& (hasSim && hasRecord) && !player;', 'core'],
+    ['G1 belt: household scope destroyed', '&& (hasSim || hasRecord) && !player;', '&& (hasSim || hasRecord);', 'core'],
     ['save: later mid page-in', 'return live && !pipeline && !checking;', 'return live && !checking;', 'core'],
     ['save: later mid checks', 'return live && !pipeline && !checking;', 'return live && !pipeline;', 'core'],
     ['save: later native off', 'return live && !pipeline', 'return !pipeline', 'core'],

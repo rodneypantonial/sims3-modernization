@@ -2085,7 +2085,7 @@ namespace Ts3Fixes
             try { k.ReplayFail += MrpPageIn(lot, id); } catch (Exception x) { DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); k.ReplayFail++; }
             long pf1 = CbNowUs();
             // a lot re-clouded this session: checked against its census at re-cloud, not the world-file mark (CloudedRecloud.cs)
-            if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); return; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
+            if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
             if (lot != null)
                 try { CbTreasureCheck(lot, id); }   // §170: a spawn point's first roll this session (ours or EA's TravelComplete) is kept, not content
@@ -2154,6 +2154,7 @@ namespace Ts3Fixes
             CslAlarmBack(id, lot, rc == 0 && lot != null && CxOn());   // docs/418 §4.1: a save-load deferred lot's parked alarms, before its replay
             if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxFail cf = delegate { CbCatchUpFailed(id, ok, refill); }; CxThen after = delegate { CtsReplay(lot, id); SwPageIn(lot); }; CxCatchUp(lot, id, cf, after); }
             PcFinish(k, pf0, pf1, pf2, CbNowUs());
+            if (lot != null) Ft4Orphans(lot, "page-in");   // G1 belt (FarSimT4.cs), after every check of this page-in
         }
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }

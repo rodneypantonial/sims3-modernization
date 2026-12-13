@@ -133,7 +133,7 @@ namespace Ts3Fixes
             if (held > 0) { refs += "desim in flight " + held; return false; }
             int far;   // docs/385: the area unloads only after far-Sim confirms every Sim it took
             if (!FarSurface.UnloadConfirmed(lot.LotId, out far)) { refs += "far in flight " + far; return false; }
-            return true;
+            return Ft4UnloadLot(lot, ref refs);   // G1: last, so a record changes only when nothing else keeps the lot
         }
 
         // docs/385 (unloaddesimfar, default off): far-Sim takes the Sim first (FX-1 v2 TakeForUnload); NotAvailable or Refused
@@ -415,6 +415,7 @@ namespace Ts3Fixes
         {
             int made = 0, failed = 0, held = 0, wait = 0, other = 0;
             int[] skip = new int[8];
+            Ft4Orphans(null, "load");   // G1 belt, before UdAway is asked
             foreach (Household h in new List<Household>(Household.sHouseholdList))
             {
                 Lot home;
