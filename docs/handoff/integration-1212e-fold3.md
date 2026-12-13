@@ -144,3 +144,32 @@ it for selftest-all.
 Not done on purpose: `agent-merge.cjs finish` (the lanes have no worktree here), feature/rabbitholecloud-on-1213 and
 bugfix/beside-skip-ea-default-1213 (not to be merged). Stand-down ledger ids V-1213-20..26 still share numbers with
 I-1213-20..27 of the base.
+
+## Second agent (2026-12-13, about 22:45 PHT): replaces the lists above where they differ
+
+Done, committed and pushed on `merge/fold-int1212e-1213`:
+- Merged `bugfix/alarmcarry-findings-1213` (d9b30a6e0; docs/51 §861) and `bugfix/cache-audit-fixes-1213` (4c0926406; its
+  docs/51 §858 met the held Sims section and is **§862**, references follow). Conflicts: docs/51 and householdexempt `sites.json` only.
+- ts3fixes and ts3agent compile for EA 1.69 and Steam 1.67 at 89f2055f3; `refs-resolve-check` on both `Ts3Fixes.dll`: 0 / 0 / 0 / 0.
+- The three selftest failures were no code faults. frozenpageout S5: `FpoDirtyPoll` still runs before every early return of
+  `CbStep` (the no-household lane split that return in two). rhcloud: `RtNpcHold` still passes a hidden worker over first; the
+  route-cross line made the pinned window longer, and the pin now asks that order. interaction-sweep-report: two repros stood
+  after the `sweep-*` block, moved in front of it. The three checks pass alone.
+- `stonercl: ERROR <n> weather stones` is in `queue.ts` NEVER_LOG (sample, source pin, mutant line); the self-check passes.
+- alarmcarryshell: limit 180 s.
+- FcHeld is joined to the shared held predicate already (`HeldRefs.cs` `HeldBodiless`, from held-sim-leak-sweeps-1213): nothing to do.
+
+Left:
+1. `selftest-all` was **not run** on this tip. Capped, `TS3_LAUNCH=` unset, `--defer-timing`, no `--timing`. alarmcarryshell's new limit
+   and everything the two merges touch beyond keepkinds, cloudinggates, householdexempt and buffstate are unproven until then.
+2. No mutation record written by a run (21 files; compared by blob with `probe-out/mutation`). Commands as in the earlier list; `.cs` needs `--check`.
+   - With `// mutant:` lines: CloudedCore, CloudedRhCloudCore, CloudedTravelHoldCore, DesimRefsCore, LivenessCore, UnloadDesimCore;
+     tools/harness fix-repro-check, live-tour, npc-ledger, queue, repro-order-check; tools/selftest-all; tools/setup/build-fixes.
+   - Without any, so lines must be added first: BuffSharedStateCore, CloudedAlarmCarryCore, FarSimOwnCore, FarSimShadowCore,
+     ObjFailMemoCore, PoolFailMemoCore; tools/harness clouded-sweep, dryrun-memo.
+3. The two ad-hoc mutants (DesimSave.cs line 135, Liveness.cs `sLgForVenue`) and `unloaddesim/run.ts --mutate`: not run.
+4. Version read-back: the source line is `0.36.364-int1212e`, no `ea` suffix, for both editions. The drafts that ask
+   `int1212eea` or `348-int1212cea` (recloud-grave-desc-1213.queue-draft.json, clouded-rabbithole-1211-rerun2-1213-ea.json) cannot
+   match. Either the EA set gets its own version line or the copies pinned to the set ask `^ts3native 0\.36\.364-int1212e `. Not changed here:
+   the queues are repinned with the set.
+5. Waiting for the coordinator's word: gate-check, push to `merge/integration-1212e`, EA set `int1212e-ea169` (after the double mailbox fix).
