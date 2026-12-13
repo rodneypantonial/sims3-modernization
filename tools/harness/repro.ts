@@ -238,7 +238,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
     : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)
     : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
-    ? args?.op === 'away' && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
+    ? (args?.op === 'away' || args?.op === 'defer-guid') && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away / defer-guid: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);

@@ -3,12 +3,19 @@
 //   page_files {op: "mark", world, lot}   the one folder <user>\ts3native\lw\clouded\<world>\<guid> with a page of that lot written since this repro began
 //   page_files {op: "away"}               that folder -> <guid>.away (only at the main menu, checked by repro.ts)
 //   page_files {op: "back"}               back again; files the load wrote meanwhile stay, a file in both = the moved original wins
+//   page_files {op: "defer-guid", world}  the guid in the head line of <user>\ts3native\lw\clouded\defer\<world>.txt (world as the file name, e.g. Sunset_Valley) is
+//                                         changed, ticks, nhd (the save mark) and the rows stay: the next load finds no page files of that guid and must load-now. Main menu only.
+//                                         Refused: a list without a nonzero nhd or a lot row, older than this run (startedAt), behind a link, or a head not as written by clouded.cpp.
 // repro.ts also runs pageFilesBack at its start (a run that was killed) and from its exit handler (a FAIL exit, a game crash).
 //   node tools/harness/page-files.ts --self-test
 // mutant: ["another world's path accepted", "if (!WORLD.test(world) || !GUID.test(guid))", "if (!GUID.test(guid))"]
 // mutant: ["a link is followed", "if (lstatSync(p).isSymbolicLink())", "if (false)"]
 // mutant: ["an existing .away is replaced", "if (existsSync(`${dir}.away`))", "if (false)"]
 // mutant: ["the new file wins over the original", "rmSync(to, { force: true }); renameSync(from, to);", "if (!existsSync(to)) renameSync(from, to);"]
+// mutant: ["a list of an older run is changed", "st.mtimeMs < since", "false"]
+// mutant: ["a list without a save mark is changed", "if (!/^0*[1-9a-f]/.test(h[3]))", "if (false)"]
+// mutant: ["a list without rows is changed", "if (!rows)", "if (false)"]
+// mutant: ["the guid is not changed", "const to = (BigInt(`0x${h[1]}`) ^ GUID_FLIP)", "const to = (BigInt(`0x${h[1]}`) ^ 0n)"]
 // mutant: ["a page of an older run counts", "statSync(join(root, g, f)).mtimeMs >= since", "true"]
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -52,10 +59,32 @@ export function pageFilesBack(user: string, log: (l: string) => void = () => {})
   return n;
 }
 
+const GUID_FLIP = 0x5a5a5a5a5a5a5a5an, DEFER_HEAD = /^# clouded defer 1 guid=([0-9a-f]{16}) ticks=([0-9a-f]{16}) nhd=([0-9a-f]{16})$/;
+// the head line only: ticks, nhd and every row stay byte for byte
+export function deferGuid(user: string, world: string, since: number): string {
+  if (!/^[A-Za-z0-9_]+$/.test(world)) throw new Error(`page_files defer-guid: bad world ${JSON.stringify(world)}`);
+  const dir = join(cloudedRoot(user), 'defer'), f = join(dir, `${world}.txt`);
+  for (const p of [join(user, 'ts3native'), join(user, 'ts3native', 'lw'), cloudedRoot(user), dir, f]) if (lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`page_files defer-guid: refused, ${p} is a link`);
+  const st = statSync(f, { throwIfNoEntry: false });
+  if (!st) throw new Error(`page_files defer-guid: no list ${world}.txt`);
+  if (st.mtimeMs < since) throw new Error(`page_files defer-guid: ${world}.txt is older than this run`);
+  const text = readFileSync(f, 'latin1'), nl = text.indexOf('\n'), head = (nl < 0 ? text : text.slice(0, nl)).replace(/\r$/, ''), h = DEFER_HEAD.exec(head);
+  if (!h) throw new Error('page_files defer-guid: the head line is not "# clouded defer 1 guid= ticks= nhd="');
+  if (!/^0*[1-9a-f]/.test(h[3])) throw new Error('page_files defer-guid: the list names no save file (nhd=0)');
+  const rows = text.slice(nl + 1).split('\n').filter(l => l.trim() && !l.startsWith('#')).length;
+  if (!rows) throw new Error('page_files defer-guid: the list has no lot row');
+  const to = (BigInt(`0x${h[1]}`) ^ GUID_FLIP).toString(16).padStart(16, '0');
+  if (readdirSync(cloudedRoot(user), { withFileTypes: true }).some(w => w.isDirectory() && existsSync(join(cloudedRoot(user), w.name, to)))) throw new Error(`page_files defer-guid: a game folder ${to} exists already`);
+  writeFileSync(`${f}.tmp`, `# clouded defer 1 guid=${to} ticks=${h[2]} nhd=${h[3]}${text.slice(nl < 0 ? text.length : nl)}`, 'latin1');
+  renameSync(`${f}.tmp`, f);
+  return `pagefiles defer-guid ${world} guid ${h[1].slice(0, 8)}->${to.slice(0, 8)} rows=${rows} nhd=${h[3].slice(0, 8)}`;
+}
+
 export type PageMark = { world?: string; guid?: string };
 export function pageFilesStep(user: string, args: { op?: string; world?: string; lot?: string } | undefined, m: PageMark, since: number): { ok: boolean; result?: string; error?: string } {
   try {
     const a = args ?? {};
+    if (a.op === 'defer-guid') return { ok: true, result: deferGuid(user, String(a.world ?? ''), since) };
     if (a.op === 'mark') {
       const lot = String(a.lot ?? '').replace(/^0x/i, '').toLowerCase(), world = String(a.world ?? '');
       if (!WORLD.test(world) || !GUID.test(lot)) throw new Error(`page_files: bad world or lot ${JSON.stringify([a.world, a.lot])}`);
@@ -121,11 +150,27 @@ if (process.argv[1]?.endsWith('page-files.ts') && process.argv[2] === '--self-te
     symlinkSync(out, join(w, '00000000000000cc'), 'junction');
     assert.match(pageFilesStep(u, { op: 'away' }, { world: 'SunsetValley', guid: '00000000000000cc' }, since).error!, /is a link/);
     assert.equal(readFileSync(join(out, page), 'utf8'), 'keep');
-    // repro.ts asks for the menu before "away" and puts the files back at its start and at every exit
+    // defer-guid: only the guid in the head changes; the refusals leave the file as it was
+    const df = join(root, 'defer', 'Sunset_Valley.txt'), body = '# lot id, objects at save, class census, worth, flags\n6c11001cbf267060 82 x 1 2\n6c11001b1fd9d1b0 3 y 1 0\n', hd = (gd: string, nhd = '00000000deadbeef') => `# clouded defer 1 guid=${gd} ticks=0000000000a1b2c3 nhd=${nhd}\n`;
+    mkdirSync(join(root, 'defer'), { recursive: true });
+    const dg = (since2 = since) => pageFilesStep(u, { op: 'defer-guid', world: 'Sunset_Valley' }, m, since2);
+    assert.match(dg().error!, /no list/);
+    writeFileSync(df, hd(g) + body);
+    assert.equal(dg().result, 'pagefiles defer-guid Sunset_Valley guid f87501f6->a22f5bac rows=2 nhd=00000000');
+    assert.equal(readFileSync(df, 'utf8'), hd('a22f5bac657a9d8a') + body, 'guid changed, ticks, nhd and rows kept');
+    assert.equal(existsSync(`${df}.tmp`), false);
+    writeFileSync(df, hd(g, '0000000000000000') + body); assert.match(dg().error!, /no save file/);
+    writeFileSync(df, hd(g) + '# only comments\n'); assert.match(dg().error!, /no lot row/);
+    writeFileSync(df, 'garbage\n' + body); assert.match(dg().error!, /head line is not/);
+    writeFileSync(df, hd(g) + body); assert.match(dg(Date.now() + 60000).error!, /older than this run/);
+    put(join(w, 'a22f5bac657a9d8a'), page, 'x'); assert.match(dg().error!, /exists already/);
+    assert.equal(readFileSync(df, 'utf8'), hd(g) + body, 'refused: untouched');
+    for (const bad of ['..', '../x', 'a b', '']) assert.match(pageFilesStep(u, { op: 'defer-guid', world: bad }, m, since).error!, /bad world/);
+    // repro.ts asks for the menu before "away" and "defer-guid" and puts the files back at its start and at every exit
     const src = readFileSync(join(import.meta.dirname, 'repro.ts'), 'utf8');
     assert.match(src, /\nprocess\.on\('exit', \(\) => \{ pageFilesBack\(USER, console\.log\); \}\);/);
     assert.match(src, /\npageFilesBack\(USER, console\.log\);/);
-    assert.match(src, /args\?\.op === 'away' && \(await ag\('game_state'\)\)\.result\?\.in_world !== false/);
+    assert.match(src, /\(args\?\.op === 'away' \|\| args\?\.op === 'defer-guid'\) && \(await ag\('game_state'\)\)\.result\?\.in_world !== false/);
   } finally { rmSync(u, { recursive: true, force: true }); }
   console.log('page-files self-test ok');
 }
