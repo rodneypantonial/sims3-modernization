@@ -34,3 +34,21 @@ Done: merges, `deadrefs` selftest (PASS, 9 of 9 mutants), Steam compile without 
 6. `gate-check.ts --branch merge/integration-1212e --base 401ae1a9d --full-timing`, no waiver. Last dry run: only selftest, mutation, builds and pushed were red.
 7. Push `merge/integration-1212e` and `refs/notes/gates` to dev.
 8. Comment on PR #3: what was folded, the new sha, the files the far-Sim fold will meet (CareerLogic.cs, HeldRefs.cs, UnloadDesim.cs, CloudedRecloud.cs, CloudedRecloudTrigger.cs, RecloudTriggerCore.cs), the EA compile request.
+
+## Fourth agent (2026-12-13): version line, builds, set, first queues
+- Native 0.36.355-int1212e, selftest ok (commit 64b8fb854). Standard package, five variants and the agent built at 64b8fb854; `kCloudedDesimTied` and
+  `kCloudedRecloudRouteCross` are True in all five variants and False in the standard package (tuning read back from builds.json).
+- Registered as `integration-1212e` with --no-repin, nine rows, `builds.ts check` OK each. The queues of 1212d were not changed.
+- Queues `integration-1212e-smoke`, `-sweep` (both standard package), `-recloud-auto` (-on) and `save-matrix-integration-1212e` dry-run with 0 errors. Not started.
+- Still missing: the job for a day with school and work, and the ErrorTrap lines.
+
+## Third agent (2026-12-13, stopped at the context limit): not landed
+State: dev `merge/integration-1212e` is still 401ae1a9d, the Lenovo has not pushed to it. Nothing built, no full selftest, no gate.
+
+- Mutants: `tools/selftest-all.ts` 14 killed, 0 survived. `CloudedCore.cs` 6 killed, 0 survived. `tools/harness/queue.ts` 31 killed, 0 survived with both self-checks (`probe-out/i1212e/mutrun.ts`, 7 min, ended 16:26 PHT); the file is restored. `node probe-out/i1212e/mut.cjs | cut -c1-400` prints every record of the fold.
+- The native code is not that of 1212d: 5391f90a6 (native half of the twin slot fix) came in with the first fold, the ini changed too. `TS3NATIVE_VERSION` still says `0.36.354-int1212d`, as in the 1212d asi with another hash. So set `0.36.355-int1212e` (native/ts3native/ts3native.cpp line 21, old line kept as a `was` comment, version line in docs/registry.md), then build native with its selftest. The native selftest of errortrap-slot-1213 had a timing assert under load and was never rerun.
+- Packages: commands and variant table in docs/handoff/integration-1212d.md ("Next, in this order", step 1), tag `integration-1212e`. The list B gets `kCloudedRecloudRouteCross=True` as well (`kCloudedDesimTied=True` is already in it). Decided 2026-12-13: clouding features are on in the test packages. The standard package and the code defaults are unchanged (`tools/selftest/unloaddesim` pins the `kCloudedDesimTied` default).
+- Register with `node tools/builds.ts register integration-1212e --lineage integration --no-repin`. Without `--no-repin` it rewrites the queues of the live run.
+- Queues: `node probe-out/i1212e/gen-1212e.mjs <worktree> tools/harness/queues` writes, from the 1212d queues, `integration-1212e-smoke` (sv-core-saveload, limit 75 min), `-sweep` (Sunset Valley, limit 90 min) and `-recloud-auto` (sv-rcauto-visits, limit 75 min). Not dry-run, because the set does not exist. `recloud-auto-visits-sv` has the steps save_game and load_save. The generator tools/harness/gen/recloud-auto-visits-1212.mjs also writes the 1212d queue, so its self-check must still pass.
+- Missing: the job for a normal day with school and work. `clouded-rhskip-sv` sends a household Sim to work or school while the lot is out and is the nearest repro. `household-miss` is in NEVER_LOG, so every job checks it. The ErrorTrap lines (`kCloudedErrorTrap`) need NRaas ErrorTrap in the job; no 1212e queue asks for them yet.
+- Order: version line, builds, builds.json, queues and dry-runs, one commit and push, then `selftest-all.ts --timing` (wait for the lock with `waitfor.ts`), gate, fast-forward, notes, comment on PR #3.

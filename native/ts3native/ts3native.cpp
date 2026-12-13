@@ -18,7 +18,10 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.354-offl1213"  // lane clouding-off-alienware-1213 on 0.36.354-int1212d: flush list bound. Before: integration-1212d + the three object-loss fixes of clouding (docs/handoff/dataloss-fold-1212d.md)
+#define TS3NATIVE_VERSION "0.36.356-nohh1213"  // lane no-active-household-pagein-1213 on integration-1212e: flush list bound (clouding-off-alienware-1213), lots load without an active household (docs/handoff/no-active-household-pagein-1213.md)
+// was "0.36.355-int1212e"  // integration-1212e = 1212d + twin slot, errortrap, school and work, grave fixes (docs/handoff/integration-1212e-fold2.md)
+// was "0.36.354-offl1213"  // lane clouding-off-alienware-1213 on 0.36.354-int1212d: flush list bound
+// was "0.36.354-int1212d"  // integration-1212d + the three object-loss fixes of clouding (docs/handoff/dataloss-fold-1212d.md)
 // was "0.36.353-int1212d"  // integration-1212d with [EaCrashFixes] DeviceListLock; never run
 // was "0.36.352-devlist1213"  // test build: int1212d + DeviceListLock
 // was "0.36.351-int1212d"  // integration-1212d = 1212c + far-Sim folds, re-cloud trigger, rabbit-hole cloud fixes, save guard both halves (docs/handoff/integration-1212d.md)
