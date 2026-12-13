@@ -1055,7 +1055,7 @@ namespace Ts3Fixes
             if (!anySimIsPlayers) return false;
             foreach (Sim s in LotManager.Actors)
                 if (s != null && s.InteractionQueue != null)
-                    foreach (InteractionInstance q in s.InteractionQueue.InteractionList) if (q != null && q.Target == g) return true;
+                    foreach (Sims3.Gameplay.Interactions.InteractionInstance q in s.InteractionQueue.InteractionList) if (q != null && q.Target == g) return true;
             return false;
         }
 
