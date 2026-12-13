@@ -82,6 +82,10 @@ const MUTATIONS: [string, string, string][] = [
   ['§114 r1f a second ask replaces the entry', 'if (mWhy.ContainsKey(id)) return false; mWhy[id] = why;', 'mWhy[id] = why;'],
   ['§114 r1f next skips the entry after a removed one', 'if (!clouded(k)) { Done(k); i--; continue; }', 'if (!clouded(k)) { Done(k); continue; }'],
   ['§114 r1f a lot no longer clouded is retried', 'if (!clouded(k)) { Done(k); i--; continue; }', ''],
+  ['drop-pending never waits', 'if (handle(o) && !world(o)) return o;', 'if (handle(o) && !world(o)) return 0;'],
+  ['drop-pending waits on a live object', 'if (handle(o) && !world(o)) return o;', 'if (handle(o)) return o;'],
+  ['drop-stuck told again', 'return !told && sinceUs >= kDropStuckUs;', 'return sinceUs >= kDropStuckUs;'],
+  ['drop-stuck told at once', 'return !told && sinceUs >= kDropStuckUs;', 'return !told;'],
   ['§114 r1f retried inside the settle window', 'if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;', 'if (backedOff(k)) continue;'],
   ['§114 r1f retried while backed off', 'if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;', 'if (sinceFlushUs(k) < kFlushSettleUs) continue;'],
   ['§114 r1f the retried entry stays queued', 'id = k; why = mWhy[k]; Done(k);', 'id = k; why = mWhy[k];'],
@@ -190,7 +194,7 @@ const MUTATIONS: [string, string, string][] = [
   ['withoutids: unparsable line dropped', ' || !ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) || ', ' || ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) && '],
   ['withoutids: keeps the boat', '|| !ids.ContainsKey(id);', '|| ids.ContainsKey(id);'],
 ];
-const text = readFileSync(core, 'utf8');
+const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
 MUTATIONS.forEach(([name, from, to], i) => {
   if (!text.includes(from)) { console.log(`MUTATION ${i + 1} NOT APPLIED (text moved): ${name}`); bad++; return; }
@@ -261,14 +265,16 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b.replace('RcSliceFlushAny(travel ? "travel" : "save");', ''), r]],
   ['§114 re-cloud row written resets the clouded-create baseline before the drop', (_b, r) => inOrder(r, ['rc = CloudedIc.OutWrite(', 'CdForget(id);', 'RcStage("detach");']),
     (b, r) => [b, r.replace('CdForget(id);', '')]],
+  ['a drop that ends by itself starts the page-in wait too (ip sweep 1208x3, 1 of 22 objects)', (_b, r) => inOrder(r, ['static string RcSliceEnd(RcSlice s, bool defer)', 'RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());   // every drop end', 'static void RcDropBorn(']),
+    (b, r) => [b, r.replace('RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());   // every drop end', '// every drop end')]],
   ['§205 world quit cancels a sliced drop (no flush at quit), a save flushes it first', (_b, r) => r.includes('RcSliceQuitCancel();   //') && !r.includes('RcSliceFlushAny("quit")') && _b.includes('RcSliceFlushAny(travel ? "travel" : "save");'),
     (b, r) => [b, r.replace('RcSliceQuitCancel();   //', 'RcSliceFlushAny("quit");   //')]],
   ['§205 travel save (SaveTravel skips DisposeSaveHook) goes through the barrier: flushes the drop, frozen until World.OnWorldQuit', (b, _r) => /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(b) && b.includes('if (travel) sSbTravel = true;') && b.includes('static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }'),
     (b, r) => [b.replace('SbRun(true, "travel save"', 'SbRun(false, "travel save"'), r]],
   ['GC-7 state captured before the page is written', (_b, r) => inOrder(r, ['Dictionary<string, string> rsState = RsStateOut(vector);', 'int rc = CloudedIc.OutBegin(lo, hi);']),
     (b, r) => [b, r.replace('Dictionary<string, string> rsState = RsStateOut(vector);', 'Dictionary<string, string> rsState = null;')]],
-  ['GC-7 state carried to the page-in check', (_b, r) => r.includes('sl.State = rsState;') && r.includes('rl2.State = s.State;') && r.includes('RsStateIn(r.State, k.Id)'),
-    (b, r) => [b, r.replace('rl2.State = s.State;', '')]],
+  ['GC-7 state carried to the page-in check', (_b, r) => r.includes('sl.State = rsState;') && r.includes('r.State = s.State;') && r.includes('RsStateIn(r.State, k.Id)'),
+    (b, r) => [b, r.replace('r.State = s.State;', '')]],
   // docs/370 §172 (alarmcarry fix2 1209: re-cloud ran while the lot's page-in check was queued, the check judged objects=0/45)
   ['§172 RcOut refuses while the lot page-in check is queued, before the census and the native begin', (_b, r) => inOrder(r, ['static IEnumerator<bool> RcOutIter(ulong id, bool sliced, string[] ans, bool stepped)', 'if (sCbChecks.Exists(ck => ck.Id == id))', ': page-in check in flight (retry)"', 'RcStage("census lot=', 'int rc = CloudedIc.OutBegin(lo, hi);']),
     (b, r) => [b, r.replace('if (sCbChecks.Exists(ck => ck.Id == id))', 'if (false)')]],
@@ -283,8 +289,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
   ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 10 stepped guards: the docs/416 trigger pre-check, the S3 Global rehold, the docs/399 sec. 10.2 O1-a pre-decide and the docs/1002 G6 festival re-check are guards without a yield)', (_b, r) => /RcOutIter\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 10,
     (b, r) => [b, r.replace('RcOutIter(id, sliced, ans, false);', 'RcOutIter(id, sliced, ans, true);')]],
   // docs/370 §217.7: the page-out records the slotted effects into the slice and the RcLot; the page-in re-slots before the fx restore and the census
-  ['§217.7 page-out records the slotted effects and hands them to the page-in', (_b, r) => inOrder(r, ['List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);', 'Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);', 'sl.FxSlots = fxSlots;']) && r.includes('rl2.FxSlots = s.FxSlots;'),
-    (b, r) => [b, r.replace('rl2.FxSlots = s.FxSlots;', '')]],
+  ['§217.7 page-out records the slotted effects and hands them to the page-in', (_b, r) => inOrder(r, ['List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);', 'Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);', 'sl.FxSlots = fxSlots;']) && r.includes('r.FxSlots = s.FxSlots;'),
+    (b, r) => [b, r.replace('r.FxSlots = s.FxSlots;', '')]],
   ['§217.7 re-slot runs before the fx restore and the census', (_b, r) => inOrder(r, ['static void RcFinish(CbCheck k, Lot lot)', 'RcReslotFx(k.Id, r.FxSlots);', 'offList = RcRestoreFx(k.Id, r.Census, out fxCensus);', 'List<string> nowRaw = fxCensus ?? RcCensus(k.Id, null)']),
     (b, r) => [b, r.replace(/(\s*try \{ RcReslotFx\(k\.Id, r\.FxSlots\); \}[^\n]*\n)([\s\S]*?List<string> nowRaw = fxCensus \?\? RcCensus\(k\.Id, null\), was, now;)/, '$2$1')]],
   ['§217.7 re-slot uses EA\'s ParentTo call (occupySlot false) and checks the parent after', (_b, r) => r.includes('Slots.AttachToSlot(fx, par, s.Slot, false, ref t, ref axis, 0f)') && r.includes('if (Slots.IsSuccess(rc) && Slots.GetParentId(fx).Value == e.Value) done++; else failed++;'),
@@ -307,6 +313,14 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
   const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
   const W2: [string, string, string, string][] = [
     ['1209 only the RcStep end defers the static scan', 'CloudedRecloud.cs', 'r = RcSliceEnd(s, true);', 'r = RcSliceEnd(s, false);'],
+    ["1213 the one-call drop that threw keeps its entry", 'CloudedRecloud.cs', "catch (Exception x) { RcDropThrew(sl, x); throw; }", "catch (Exception) { throw; }"],
+    ["1213 the flushed drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id);", "sRcDamaged = true; FpoRelease(id);"],
+    ["1213 the sliced drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id);", "sRcDamaged = true; FpoRelease(s.Id);"],
+    ["1213 the entry is made before anything that can fail", 'CloudedRecloud.cs', "sRcLots[s.Id] = r = RcLotOf(s);", "r = RcLotOf(s);"],
+    ["1213 the entry has the dropped ids for the handle gate", 'CloudedRecloud.cs', "r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);", ""],
+    ["1213 what a drop that threw left standing is a half loaded lot", 'CloudedRecloud.cs', "CloudedIc.KeptOn(s.Id)) > 0 && !sSgPartial.ContainsKey(s.Id)) sSgPartial[s.Id] = 1;", "CloudedIc.KeptOn(s.Id)) > 0) { }"],
+    ["1213 a save check that threw is judged", 'CloudedRecloud.cs', "try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } SmLateRun", "CbFinish(k, lot); SmLateRun"],
+    ["1213 a check that threw is judged", 'CloudedBorn.cs', "try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }", "CbFinish(k, lot);"],
     ['1209 the one-call and flush ends scan at once', 'CloudedRecloud.cs', 'static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, false); }', 'static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, true); }'],
     ['1209 the end passes defer to the scan', 'CloudedRecloud.cs', 'CiStaticAfterDrop(s.Lot, vector, defer);', 'CiStaticAfterDrop(s.Lot, vector, false);'],
     ['1209 the stage line is logged with the deferral flag', 'CloudedRecloud.cs', 'RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, defer && sCiScan != null,', 'RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, false,'],

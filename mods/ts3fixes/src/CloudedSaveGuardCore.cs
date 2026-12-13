@@ -28,9 +28,9 @@ using System.Globalization;
 // mutant: ["the soak test's saves are the player's", " || f.Contains(\".AutoSave.\")", ""]
 // mutant: ["town move is refused", "return travel || kind == kMove;", "return travel;"]
 // mutant: ["a background save is never refused", "return travel || kind == kMove;", "return travel || kind != kGame;"]
-// mutant: ["I/O error is no partial load", "(rc == -20 || rc == -99)", "(rc == -99)"]
-// mutant: ["fault is no partial load", "(rc == -20 || rc == -99)", "(rc == -20)"]
-// mutant: ["empty lot is a partial load", "rc == -99) && objects > 0", "rc == -99)"]
+// mutant: ["I/O error is no partial load", "(rc == -20 || rc == -99 || rc == kRcShort)", "(rc == -99 || rc == kRcShort)"]
+// mutant: ["fault is no partial load", "(rc == -20 || rc == -99 || rc == kRcShort)", "(rc == -20 || rc == kRcShort)"]
+// mutant: ["empty lot is a partial load", "rc == kRcShort) && objects > 0", "rc == kRcShort)"]
 // mutant: ["reason without the result", "\" rc=\" + rc", "\"\""]
 // mutant: ["deferred lot is said to have a page", "(deferred ? \", only the earlier save holds it\" : \"\")", "\"\""]
 // mutant: ["dropped twin counts as lost", "&& Class(p) == Class(l)", "&& false"]
@@ -39,6 +39,9 @@ using System.Globalization;
 // mutant: ["a replacement is doubled", "now.ContainsKey(id) ? m : m + 1", "m"]
 // mutant: ["one lost object hides every double", "missing[Class(s)] = m - 1; else", "{ } else"]
 // mutant: ["a new object of another class is doubled", "&& missing.TryGetValue(Class(s), out m))", "&& (missing.TryGetValue(Class(s), out m) || true))"]
+// mutant: ["a throw after the load leaves the lot as loaded", "!judged && (rc == 0 || rc == -21) ? -99 : rc", "rc"]
+// mutant: ["a throw at native's count-differs result stays loaded", "!judged && (rc == 0 || rc == -21)", "!judged && rc == 0"]
+// mutant: ["a throw after the verdict takes a whole lot out", "!judged && (rc == 0", "(rc == 0"]
 // mutant: ["refused at every save", "(always || !asked)", "true"]
 namespace Ts3Fixes
 {
@@ -92,7 +95,7 @@ namespace Ts3Fixes
         public static List<string> StillLost(List<string> lost, List<string> before) { return before == null ? lost : lost.FindAll(before.Contains); }
 
         // The kind of a normal save by its call stack ("Type.Method"). EA ignores the result of the town move and of the background saves.
-        public const string kGame = "save", kMove = "move save", kBackground = "background save";
+        public const string kGame = "save", kMove = "move save", kBackground = "background save", kHold = "travel hold";
         public static string Kind(IEnumerable<string> frames)
         {
             foreach (string f in frames)
@@ -106,10 +109,31 @@ namespace Ts3Fixes
         // Saves that are written whatever is missing. The town move saves before GameStates knows the new town, so it looks like a normal
         // save; refused, EA goes on to the new town ("continue without saving") and everything since the last save is lost, not one lot.
         public static bool Ignored(bool travel, string kind) { return travel || kind == kMove; }
+        // CloudedTravelHold.cs stops the move itself after a refusal: then its save is refused like any other
+        public static bool MoveCancels;
+        public static bool Written(bool travel, string kind) { return Ignored(travel, kind) && (travel || !MoveCancels); }
 
         // a load that failed half way (I/O error, fault) with objects on the lot: a second load would double them
         // shortcut: objects that were there before the load count too; compare with the count before it if such a lot is ever seen blocked
-        public static bool Partial(int rc, int objects) { return (rc == -20 || rc == -99) && objects > 0; }
+        public static bool Partial(int rc, int objects) { return (rc == -20 || rc == -99 || rc == kRcShort) && objects > 0; }
+
+        // the result of a page-in that threw: one native had loaded is a partial load (as a native fault) unless SgLoaded had judged it
+        public static int Thrown(int rc, bool judged) { return !judged && (rc == 0 || rc == -21) ? -99 : rc; }
+
+        // a re-cloud page-in that brought less than its page holds. Native's ClRowEnds keeps the row for it (any rc but 0 / -21)
+        public const int kRcShort = -23;
+        public const int kShortLoads = 4;   // the first load and three retries; a save tries on its own (SgRetry)
+
+        // The line no job may log (queue.ts NEVER_LOG), also when a retry repairs the lot. sinceUs = long.MaxValue: no drop end known
+        public static string ShortLine(ulong id, int found, long stored, string lost, int rc, string before, long sinceUs, string why, bool sliced, int load)
+        {
+            return "recloud: FAIL page-in short lot=0x" + id.ToString("X16") + " found=" + found + " stored=" + stored + " " + lost + " rc=" + rc
+                + " after=" + (sinceUs == long.MaxValue || before == null ? "nothing known" : before + " " + sinceUs / 1000 + " ms before") + " why=" + why + " path=" + (sliced ? "sliced" : "one-call") + " load=" + load;
+        }
+        public static string RepairedLine(ulong id, int found, long stored, int load)
+        { return "recloud: short page-in repaired lot=0x" + id.ToString("X16") + " found=" + found + " stored=" + stored + " load=" + load; }
+        public static string GaveUpLine(ulong id, int found, long stored, int loads)
+        { return "recloud: ERROR short page-in not repaired lot=0x" + id.ToString("X16") + " found=" + found + " stored=" + stored + " loads=" + loads + ": its page is kept, the lot stays short until a save loads the rest"; }
 
         // why a lot is still out at the write; rc 0 = no page-in got as far as native in this save
         public static string Reason(bool lot, bool household, bool partial, bool deferred, int rc)

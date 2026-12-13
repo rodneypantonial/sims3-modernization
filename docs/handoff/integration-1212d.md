@@ -1,3 +1,54 @@
+# Handoff: merge/integration-1212d (2026-12-13, stage A, seventh agent: mutants done, selftest and gate next)
+
+- Mutants, all killed, records written: CloudedSaveGuard.cs 113, RecloudCore.cs 7 (new markers, comments only), build-fixes.ts 2, queue.ts 22.
+- queue.ts: the rule for `beside-lost=` had no test of its own, because such a line also holds `lost=0` and the lost rule matches it. New self-check case: a job that exempts the lost rule still fails on it.
+- Section A below is done except step 3. After the full selftest is green: gate check (section B step 3), no commit after the stamp.
+
+# Handoff: merge/integration-1212d (2026-12-13, stage A, sixth agent: 0.36.354 built and registered, selftest NOT run)
+
+**State.** Native 0.36.354-int1212d, nine files built from c191ff1ec, registered with `--no-repin`, every `builds.ts check` OK. Read back: DeviceListLock=1;
+kCloudedTravelHold False and kCloudedSaveComplete True in all six packages; kCloudedSaveRefuseShort True in -on, -noauto, -homes, -homeskeep, False in standard
+and -main. Native selftest (Steam) passed whole beside a game; EA 1.69 and retail asi and the EA selftest.exe compile (EA selftest.exe not run).
+Docs, registry, reservations (9246-9339, ledger 840-847), PLAN and fix ledger are done. Read-backs of this branch's queues say 354. Nothing is proven in the game.
+
+**One run is alive**: mutants of CloudedSaveGuard.cs, started 08:08 PHT, about 30 s per mutant, about 113 mutants, so about 55 min [estimate from the first 3].
+Log `probe-out/i1212d/mut-sg.log`, time limit 2 h. While it runs the file holds a mutant: no `git add -u`, no build, no selftest in this worktree.
+If it died: `node probe-out/i1212d/mutrun.mjs probe-out/i1212d/mut-sg.txt` again; it repairs the file from its journal first. Then `git status` must be clean.
+
+## A. Can run beside a game queue, low priority (`nice -n 10`), one at a time
+1. Read mut-sg.log: want 0 survived and `mutation record written`. The gate itself asks records only of `*Core.cs` and `tools/**/*.ts` (`isCore` in gate-check.ts),
+   so neither CloudedSaveGuard.cs nor CloudedSliced.cs is a gate row, and CloudedSliced.cs needs no markers.
+2. **Missing for the gate: RecloudCore.cs, tools/setup/build-fixes.ts, tools/harness/queue.ts** (checked against every changed file since integration-1212c).
+   - RecloudCore.cs has no `// mutant:` markers. Add some for `DropPending`, `DropStuck` and `PageInAfterFlush` (model: a333be7a4), and strip marker lines from `text` in
+     `tools/selftest/recloud/run.ts` as `tools/selftest/cloudinggates/run.ts:431` does, else its own mutations hit the marker instead of the code.
+     Then `node probe-out/i1212d/mutrun.mjs probe-out/i1212d/mut-rc.txt`. Comments only, no rebuild of the set needed. Each check runs the whole recloud selftest.
+   - build-fixes.ts (2 markers): `node tools/harness/gate-check.ts --run-mutants tools/setup/build-fixes.ts`.
+3. Commit, push, then the full selftest: `node tools/selftest-all.ts --timing --max-hours 3` (about 20 min beside a game). No commit after a green run.
+4. queue.ts beside a game queue is allowed with care. Checked in the running chain's checkout (backlog-repin-1212c queue.ts:3876, track.ts:82), the main checkout
+   (3777, 69) and this branch (3994, 82): all ignore command lines with `--self-check` or `--dry-run`. Any other node command line with `harness/queue.ts` counts as a queue.
+   - `node tools/harness/queue.ts --self-check`
+   - Mutants without the name in the command line: `node probe-out/i1212d/mutrun.mjs probe-out/i1212d/mut-q.txt`. Its check starts only `--self-check` and `--dry-run` children,
+     and none of the 22 markers changes the argument handling [read in code]. Not run yet.
+   - Dry runs of the set's queues: `node tools/harness/queue.ts <file> --dry-run`.
+   Never import queue.ts.
+
+## B. Gate and arming
+1. Put the armed 1212d backlog items on `.hold`.
+2. Stop chain 27-b after its current job with the pause file (docs/handoff/night-1212d.md on bugfix/backlog-1212d; it worked on 12-13 at 06:49 PHT: END, Bin restored, saves unchanged).
+3. `node tools/harness/gate-check.ts --branch merge/integration-1212d --base merge/integration-1212c --full-timing`; push the branch and `refs/notes/gates`.
+4. Merge the tip into bugfix/backlog-1212d (fb12e6c38 or newer). Expected conflict: repros.json, row far-smoke-cloud-bp (resolution in the fourth agent's section below).
+   Its queues and `night-gate-1212d.cjs` must then say 0.36.354: search the forms `0.36.35x`, `0[.]36[.]35x` and `0\\.36\\.35x`
+   (`probe-out/i1212d/bump354.cjs` changes all three from 353; 351 needs its own pass).
+5. Dry-run every queue of the night script, compare the required version per queue with the registered file, then arm. One mismatch = do not arm.
+
+# Handoff: merge/integration-1212d (2026-12-13, stage A, fifth agent)
+
+- rewind-smoke failure: the window list of a rewind snapshot was cut short under load; fixed with a red test first (docs/270 §62).
+- The five archived burnttilefloor-sv-1116 queues: two doc paths in docs/277 corrected; no tool or selftest names the old path.
+- On b87fec520: full selftest 632 PASS, 0 FAIL; queue.ts mutants 17 of 17 killed, record 56adb3fe16 (valid while queue.ts does not change); native selftest (Steam) passed on its first whole run.
+- **No gate stamp, on purpose**: 1212d still has an object loss (a lot clouded again comes back with 1 of 22 objects). The coordinator stopped the arming; the fix goes in first.
+- Next: merge that fix, full selftest again, gate on the new tip. The gate dry-runs queues, so it needs a time without a game queue: end 27-b as before (the pause file worked at 06:49 PHT: END, Bin restored, saves unchanged). Put the armed backlog items on .hold first.
+
 # Handoff: merge/integration-1212d (2026-12-13, stage A, fourth agent)
 
 - **Selftest fault fixed**: 11 default-off switches of this set were in neither list of tools/harness/sets/proven-fixes.txt; they are in the excluded block now (not yet proven in game).

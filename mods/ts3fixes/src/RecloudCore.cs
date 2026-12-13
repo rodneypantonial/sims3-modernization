@@ -672,6 +672,16 @@ namespace Ts3Fixes
         // docs/370 §114: a lot whose sliced drop was flushed pages in no sooner than kFlushSettleUs later. In the flush's own call native
         // loaded 0 objects (rc -21, row kept) and the next try at the next 1 s scan loaded 694 (spawngate-repro-sv-1207)
         public const long kFlushSettleUs = 1000000;
+        // an id with a script handle and no world object is a destroy the game has not finished; a live object (both) is no reason to wait
+        // the first such id; 0 = none
+        public static ulong DropPending(List<ulong> ids, Predicate<ulong> handle, Predicate<ulong> world)
+        {
+            foreach (ulong o in ids) if (handle(o) && !world(o)) return o;
+            return 0;
+        }
+        // the normal wait is one script tick; a handle still there after this long is reported once, and the lot stays out
+        public const long kDropStuckUs = 5000000;
+        public static bool DropStuck(long sinceUs, bool told) { return !told && sinceUs >= kDropStuckUs; }
         public static bool PageInAfterFlush(bool flushedNow, long sinceFlushUs) { return !flushedNow && sinceFlushUs >= kFlushSettleUs; }
         // The window is per lot: what settles is the flushed lot's own drop (its native load right after its own flush gave 0
         // objects), so each lot waits for its own flush and a flush of another lot neither starts nor ends it (docs/51 I-723-1: a
@@ -913,3 +923,10 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["drop-pending never waits","if (handle(o) && !world(o)) return o;","if (handle(o) && !world(o)) return 0;"]
+// mutant: ["drop-pending waits on a live object","if (handle(o) && !world(o)) return o;","if (handle(o)) return o;"]
+// mutant: ["drop-pending ignores the handle","if (handle(o) && !world(o)) return o;","if (!world(o)) return o;"]
+// mutant: ["drop-stuck told again","return !told && sinceUs >= kDropStuckUs;","return sinceUs >= kDropStuckUs;"]
+// mutant: ["drop-stuck told at once","return !told && sinceUs >= kDropStuckUs;","return !told;"]
+// mutant: ["page-in in the flush call","return !flushedNow && sinceFlushUs >= kFlushSettleUs;","return sinceFlushUs >= kFlushSettleUs;"]
+// mutant: ["page-in without the settle wait","return !flushedNow && sinceFlushUs >= kFlushSettleUs;","return !flushedNow;"]

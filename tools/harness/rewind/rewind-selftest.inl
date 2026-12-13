@@ -643,6 +643,25 @@ static void caseSpeed(const char* exe) {
     CHECK(ok(q) && q.stat("hashEqual") == 1 && t.advancing() && t.audit());
   }
 }
+// The message-only windows were walked one by one: a window of another process destroyed under the walk ended the list early,
+// and the snapshot missed the target's window (selftest-all 12-13: "other USER objects 4 -> 3", a false refusal under load).
+static void caseWinWalk(const char*) {
+  HWND own = CreateWindowA("STATIC", "", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr);
+  volatile bool stop = false;
+  HANDLE h[4];
+  for (HANDLE& x : h) x = CreateThread(nullptr, 0, [](void* p) -> DWORD {
+    while (!*(volatile bool*)p) { HWND w[8]; for (HWND& q : w) q = CreateWindowA("STATIC", "", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr); for (HWND q : w) DestroyWindow(q); }
+    return 0; }, (void*)&stop, 0, nullptr);
+  int missed = 0;
+  std::map<DWORD, WORD> out;
+  for (int i = 0; i < 300; ++i) { windows(GetCurrentProcessId(), out); missed += !out.count((DWORD)(ULONG_PTR)own); }
+  stop = true;
+  WaitForMultipleObjects(4, h, TRUE, 10000);
+  for (HANDLE x : h) CloseHandle(x);
+  DestroyWindow(own);
+  if (missed) printf("  note: window missed in %d of 300 walks\n", missed);
+  CHECK(own && missed == 0);
+}
 static void caseGui(const char* exe) {  // window-system objects (docs/270 §45): additions are orphans within a budget, a snapshot object gone is refused
   { Toy t; if (!t.start(exe, "")) return;
     Result s = snapshot(t.S);
@@ -751,7 +770,7 @@ static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
     {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads}, {"keepalive", caseKeepalive},
     {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"writewatch", caseWriteWatch},
-    {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog}, {"gui", caseGui}, {"access", caseAccess}, {"freed", caseFreed},
+    {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog}, {"winwalk", caseWinWalk}, {"gui", caseGui}, {"access", caseAccess}, {"freed", caseFreed},
     {"speed", caseSpeed},
   };
   for (auto& c : cases) {

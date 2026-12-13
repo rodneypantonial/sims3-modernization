@@ -1214,11 +1214,16 @@ static bool gdiHandles(Sess& S, DWORD count, std::map<DWORD, WORD>& out) {
 // USER: windows only (top-level, message-only and every child, by owning process). Menus, cursors, icons, hooks and the
 // rest have no cross-process enumeration: they keep the count guard (USER count minus windows).
 static BOOL CALLBACK winAdd(HWND h, LPARAM l) { ((std::vector<HWND>*)l)->push_back(h); return TRUE; }
+// mutant: ["message windows walked one by one", "if (root) EnumChildWindows(root, winAdd, (LPARAM)&all);", "for (HWND h = nullptr; (h = FindWindowExA(HWND_MESSAGE, h, nullptr, nullptr)) != nullptr;) all.push_back(h);"]
 static void windows(DWORD pid, std::map<DWORD, WORD>& out) {
   out.clear();
   std::vector<HWND> top, all;
   EnumWindows(winAdd, (LPARAM)&top);
-  for (HWND h = nullptr; (h = FindWindowExA(HWND_MESSAGE, h, nullptr, nullptr)) != nullptr;) top.push_back(h);
+  // the message-only windows are the children of one hidden root per desktop, listed in one call. A walk with FindWindowExA
+  // ends early, without an error, when a window of another process is destroyed under it (44 of 2000 walks under churn)
+  HWND root = nullptr;
+  for (int i = 0; i < 100 && !root; ++i) root = GetAncestor(FindWindowExA(HWND_MESSAGE, nullptr, nullptr, nullptr), GA_PARENT);
+  if (root) EnumChildWindows(root, winAdd, (LPARAM)&all);
   for (HWND h : top) { all.push_back(h); EnumChildWindows(h, winAdd, (LPARAM)&all); }
   for (HWND h : all) {
     DWORD p = 0;

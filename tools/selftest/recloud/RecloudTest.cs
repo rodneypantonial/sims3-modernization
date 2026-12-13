@@ -393,7 +393,18 @@ static class RecloudTest
             Chk(!RecloudCore.IsPerformance(null) && !RecloudCore.IsPerformance("Singer") && !RecloudCore.IsPerformance(":1"), "career pick: no guid separator = not a performance career");
         }
 
+        List<ulong> dp = new List<ulong>(new ulong[] { 1, 2 });
+        Chk(RecloudCore.DropPending(dp, delegate (ulong o) { return o == 2; }, delegate (ulong o) { return false; }) == 2, "drop-pending: a handle without its world object waits");
+        Chk(RecloudCore.DropPending(dp, delegate (ulong o) { return true; }, delegate (ulong o) { return true; }) == 0, "drop-pending: live objects never wait");
+        Chk(RecloudCore.DropPending(dp, delegate (ulong o) { return false; }, delegate (ulong o) { return false; }) == 0, "drop-pending: drained = go");
+        Chk(RecloudCore.DropStuck(5000000, false) && !RecloudCore.DropStuck(4999999, false) && !RecloudCore.DropStuck(5000000, true), "drop-stuck: told once, after 5 s");
         Chk(!RecloudCore.PageInAfterFlush(true, long.MaxValue) && !RecloudCore.PageInAfterFlush(false, 0) && !RecloudCore.PageInAfterFlush(false, 999999) && RecloudCore.PageInAfterFlush(false, 1000000) && RecloudCore.PageInAfterFlush(false, long.MaxValue), "slice: a lot flushed now or < 1 s ago waits; never flushed or older pages in");
+        {   // ip-clouded-sweep-1208x3: the port's drop ended by itself and a must-load page-in right after it gave 1 of 22 objects
+            Dictionary<ulong, long> ended = new Dictionary<ulong, long>();
+            RecloudCore.NoteFlush(ended, 0x08F3005353628460UL, 5000000);
+            Chk(!RecloudCore.PageInAfterFlush(false, RecloudCore.SinceFlushUs(0x08F3005353628460UL, ended, 5000000)) && !RecloudCore.PageInAfterFlush(false, RecloudCore.SinceFlushUs(0x08F3005353628460UL, ended, 5463000))
+                && RecloudCore.PageInAfterFlush(false, RecloudCore.SinceFlushUs(0x08F3005353628460UL, ended, 6000000)), "drop end: a page-in waits 1 s after the lot's own drop end");
+        }
         Chk(RecloudCore.DropBornGoes(false, false, true, false), "drop-born: an owner-less effect made by the drop goes");
         Chk(!RecloudCore.DropBornGoes(true, false, true, false), "drop-born: a vector object is never swept here");
         Chk(!RecloudCore.DropBornGoes(false, true, true, false), "drop-born: an object with a script proxy stays (FAIL)");

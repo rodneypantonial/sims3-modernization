@@ -407,6 +407,7 @@ namespace Ts3Fixes
             // §53 S3: every save path (menu, sync callers, autosave mods, travel) passes one of EA's two static save calls
             sCbSaveHooked = Patch(typeof(LoadSaveManager), "SaveGame", new Type[] { typeof(LoadSaveFileInfo), typeof(bool) }, typeof(CbSaveHook), "SaveGameHook", "SaveGameOrig");
             sCbSaveHooked &= Patch(typeof(LoadSaveManager), "SaveTravel", Type.EmptyTypes, typeof(CbSaveHook), "SaveTravelHook", "SaveTravelOrig");
+            ThInstall();   // CloudedTravelHold.cs
         }
 
         // native first: CloudedNative is registered only when [Clouded] Born=1 went live; every CloudedIc wrapper asks this first.
@@ -1268,10 +1269,13 @@ namespace Ts3Fixes
             Household ah = Household.ActiveHousehold;
             bool hhKnown = ah != null || GameStates.IsPlayFlowState;
             if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }   // a wait, not a failure (no forced retry)
-            if (!CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot)) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine("cloudedborn: household-born lot=0x" + id.ToString("X16") + " tries=" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }
+            // a half loaded lot: the rest of its own page comes in, also where the household lives by now
+            bool half = sSgPartial.ContainsKey(id), hhLot = !CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot);
+            if (hhLot && !half) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine("cloudedborn: household-born lot=0x" + id.ToString("X16") + " tries=" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }
             int n = CloudedIc.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = SgSpawns(id, CbSpawns(lot));
+            if (half) e.RemoveAll(g => hhLot || SgOnPage(id, g.ObjectId.Value));   // the page's own (native skips them), and nothing of the household's lot is destroyed
             bool any = sSgLastTry == id;   // save guard's last try: a placeholder in use stays, and a destroyed one still listed is no reason to wait
             if (any) e.RemoveAll(g => g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0);
             int nk = CloudedCore.BesideKept(n, CloudedIc.KeptOn(id));   // §56.5: the lot's objects beside its kept ones (native count)
@@ -1288,6 +1292,8 @@ namespace Ts3Fixes
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { CbDestroyGated(g); PatchCounters()[6012]++; }
             int stay = CloudedIc.LotCount(Lo(id), Hi(id));
             if (stay != n - e.Count && !any) { lag = CloudedCore.kLagDestroy; return -7; }
+            // a half loaded lot's own objects can be among the ones just destroyed: their ids are loaded again, so the next tick first
+            if (!any && RcDropPending(id)) { lag = CloudedCore.kLagDestroy; return -7; }
             // the terrain ponds stay (their pond ids tie them to the terrain); native loads the object layer next to exactly them,
             // and the check (vanilla count includes them) catches a layer that brought a second copy. Script spawns stay too (§17):
             // the check leaves them out, CbFinish re-places one the layer now overlaps and reads a twin of a layer class as differs.
@@ -1315,6 +1321,8 @@ namespace Ts3Fixes
             }
             SgBesideNote(id);
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
+            try
+            {
             if (rc == 0 || rc == -21)
             {
                 // docs/370 §219: on a keep row the ids native found live at this page-in are kept originals (lot content), not hidden spawns
@@ -1333,6 +1341,8 @@ namespace Ts3Fixes
                 sCbArch[id] = arch;
                 CbDiag("cloudedborn: arch lot=0x" + id.ToString("X16") + " objects=" + arch.Count + " classes " + CloudedCore.ClassList(CbClassesOf(spArch)));
             }
+            }
+            catch (Exception x) { rc = CloudedSaveGuardCore.Thrown(rc, false); SgThrew(id, "page-in notes rc=" + rc, x); }   // loaded, so not the caller's -7
             return rc;
         }
 
@@ -1574,7 +1584,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft, Held; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
+        class CbCheck { public bool Defer; public ulong Id; public int Rc, Passes, WbdLeft, Held; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
@@ -1620,19 +1630,20 @@ namespace Ts3Fixes
             }
             sCbAfterFlush.Done(id);
             if (CbCount() <= 0 || CbIndex(id) < 0) { SpiCancel(id); return true; }   // already whole: a queued entry is stale
-            if (!spi && SgHold(id)) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
+            if (!spi && (SgHold(id) || SgWait(id))) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
-            if (sSaveBarrier) { SbPagedNote(id, why); SmmCost(id, why); }
+            if (sSaveBarrier) try { SbPagedNote(id, why); SmmCost(id, why); } catch (Exception x) { SgThrew(id, "save note", x); }   // report lines only
             CbCheck k = new CbCheck();
             k.Id = id; k.Why = why;
             // §168: the origin record for CbWbdLateKill (sliced: taken at its start; missing = origin unknown, the strict count rule)
             if (spi) { if (sCbWbdPreAt.TryGetValue(id, out k.WbdPre)) sCbWbdPreAt.Remove(id); }
             else try { k.WbdPre = CbWbdIds(); } catch (Exception) { k.WbdPre = null; }
             k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1);
-            k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3);
+            k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3); k.Defer = CslDeferred(id);
             int rc = -40, lag = 0;
+            bool judged = false;   // SgLoaded gave its verdict: until then a throw never leaves the lot as loaded
             if (!spi && sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);   // sliced: noted at its start
             sCdOwn++;   // §49: objects the page-in and its script init make are ours
             try
@@ -1655,14 +1666,17 @@ namespace Ts3Fixes
                     }
                 }
                 finally { CslAfter(csl); }   // the bound objects post-load, the load statics parked again
+                rc = SgLoaded(k, rc, spi); judged = true;   // fewer objects than the page holds: not in, the row and its page stay
                 // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState). -21 is a lot that is
                 // in (count differs before script init) with its pairs recorded: §64.6, most born page-ins are -21 and were never bound
                 if (rc == 0 || rc == -21) BsBind(id);
                 RcLot rcl;   // §142 diag: VisualEffect fields as the page left them, before script init (OnStartup)
                 if ((rc == 0 || rc == -21) && sRcLots.TryGetValue(id, out rcl)) try { RcFxDiag(id, rcl.Refs, "pre"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
+            catch (Exception x) { rc = CloudedSaveGuardCore.Thrown(rc, judged); SgThrew(id, "page-in judged=" + (judged ? 1 : 0) + " rc=" + rc, x); }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
-            finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); CslAfterDone(); }
+            finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
+            try { CslAfterDone(); } catch (Exception x) { SgThrew(id, "saveload end", x); }   // the row may have ended: the check below must be queued
             // loaded 0 objects: native kept the row, so the lot is still out (this used to count as in and queue a check)
             if (rc == -21 && !sSgOff && CbIndex(id) >= 0) rc = -22;
             SgPageInEnd(k, rc);
@@ -1672,6 +1686,8 @@ namespace Ts3Fixes
             sCbSettle.TryGetValue(id, out st);
             if (rc == 0 || rc == -21)
             {
+                try   // the row has ended: whatever throws here, the check is queued below
+                {
                 int ff;
                 if (st != null) DiagLine("cloudedborn: settled lot=0x" + id.ToString("X16") + " tries=" + st[0] + " lag=" + CloudedCore.LagName(st[1]) + " why=" + why);
                 // the counted failure + backoff path is the ceiling; a page-in it lets through is never a first-try success (§58)
@@ -1680,6 +1696,8 @@ namespace Ts3Fixes
                 long sg0 = CbNowUs();
                 SgPagedIn(id);   // docs/370 §106: spawns the gate blocked while clouded
                 if (k.Pc != null) k.Pc.Sg = (CbNowUs() - sg0) / 1000.0;
+                }
+                catch (Exception x) { SgThrew(id, "page-in end", x); }
                 sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);
                 RtIn(id, why);   // docs/416 sec. 6: minimum live time
                 SpiCancel(id);   // docs/370 stale queued entry: a unit partner / sync / any whole page-in leaves no sliced request behind (never the flight or a Loading lot)
@@ -1691,6 +1709,7 @@ namespace Ts3Fixes
             int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = ++f;
             if (f == 1) PatchCounters()[6005]++;   // lots, not retries (rerun8: failed 23 = 2 lots at -21 + 3 lots' -7 retries)
             sCbBackoff[id] = CbNowUs() + (long)Math.Min(300000000.0, 5000000.0 * Math.Pow(2, Math.Min(f - 1, 6)));   // 5 s doubling to 5 min
+            SgBackoff(id);
             if (f == 1)
                 CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " objects=-1 vanilla=" + k.N
                     + " worth=0 vanilla-worth=" + k.W + " census=none");
@@ -1870,7 +1889,7 @@ namespace Ts3Fixes
                 if (!k.Replayed && wbdNote) { wbdNote = false; wbdNotes++; CbWbdNoteJ(); }   // docs/389 N2: the note from the create journal when on   // S2: leaves unreplayed (lot gone)
                 sCbChecks.RemoveAt(i);
                 PcChecks(pk, pt); pk = null;
-                CbFinish(k, lot);
+                try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
                 SmLateRun(k.Id, "finish");   // docs/370 sec. 200: M18 again once the lot's script objects exist (after MpQueue: cloudedmodplaced selftest pins CbFinish then MpQueue)
             }

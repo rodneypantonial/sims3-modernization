@@ -273,7 +273,7 @@ Hook points (all read-only; household Sims are only counted):
 - Not checked: that a reachable burnt tile is still mopped (no agent `SetBurnt` step yet).
 - Counters fixes-1135..1138 (`burnttile_dropped`, `_lists`, `_empty`, `_err`).
 - Repros `burnt-tile-floor-off` / `-on` force MopBurntTiles 3 times, 60 s apart, on the Keaton lot.
-- Queue `tools/harness/queues/burnttilefloor-sv-1116.json`: the off arm must show the routefail line for goal 1064.7,52.8,1243.2, the on arm must not.
+- Queue `tools/harness/queues/archive/burnttilefloor-sv-1116.json`: the off arm must show the routefail line for goal 1064.7,52.8,1243.2, the on arm must not.
 
 ## 8. `burnttilefloor` design 2: EA's planner decides (2026-11-17, branch `bugfix/burnttile-reach-1117`; natural play 2026-12-03, §8.4)
 
@@ -316,7 +316,7 @@ Hook points (all read-only; household Sims are only counted):
   `push` now queues MopBurntTiles autonomous (as EA does) and reports why a Sim was not queued (design 1's pushes queued
   0 Sims in that job; cause not known, the counts will say).
 - Repros `burnt-tile-floor-off/-on` list before and after the tries. Queue
-  `tools/harness/queues/burnttilefloor-sv-1116-rerun2-1117.json` (supersedes rerun1): off arm = goal line >= 1, nothing
+  `tools/harness/queues/archive/burnttilefloor-sv-1116-rerun2-1117.json` (supersedes rerun1): off arm = goal line >= 1, nothing
   dropped or learned; on arm = goal lines <= 4 (one try: 2 plans x up to 2 Sims), learned >= 1, dropped >= 1, repeat 0, err 0.
 - Not checked: that a reachable burnt tile is still mopped (no agent `SetBurnt` step; unchanged from §7.3).
 

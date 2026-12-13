@@ -9,7 +9,7 @@ namespace Sims3.SimIFace
 {
     public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
     public static class Simulator { public static void Sleep(uint n) { } }
-    public static class Objects { public static bool IsValid(ObjectGuid g) { return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
+    public static class Objects { public static bool IsValid(ObjectGuid g) { if (Ts3Fixes.Fixes.IdsThrow) throw new InvalidOperationException(); return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
 }
 namespace Sims3.Gameplay.Abstracts
 {
@@ -34,7 +34,7 @@ namespace Ts3Fixes
     {
         public static int Count() { return Fixes.Rows.Count; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
-        public static int LotCount(uint lo, uint hi) { return Fixes.OnLot; }
+        public static int LotCount(uint lo, uint hi) { if (Fixes.LineThrows) throw new InvalidOperationException(); return Fixes.OnLot; }
         public static ulong Id(int i) { return Fixes.Rows[i]; }
         public static int PagedState(uint lo, uint hi) { return Fixes.Paged.Contains(((ulong)hi << 32) | lo) ? (int)CloudedCore.kFlagPaged : 0; }
     }
@@ -47,13 +47,17 @@ namespace Ts3Fixes
         public static List<ulong> Rows = new List<ulong>(), Paged = new List<ulong>();
         static List<string> Live = new List<string>(), Log = new List<string>(), How = new List<string>();
         static List<ulong> Def = new List<ulong>(), Merged = new List<ulong>(), Drop = new List<ulong>(), Exempt = new List<ulong>();
-        public static int OnLot;
+        public static int OnLot; public static bool IdsThrow, LineThrows;
         static Dictionary<ulong, bool> sCbHhBorn = new Dictionary<ulong, bool>();
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
         // ---- stubs ----
-        class CbCheck { public ulong Id; public long N; public uint C, Flags; }
-        class CbLotState { public int Count; }
+        class CbCheck { public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
+        static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
+        static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
+        static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
+        static long RcSinceFlushUs(ulong id) { return sRcDropEnd.ContainsKey(id) ? 7000 : long.MaxValue; }
+        class CbLotState { public int Count; public uint Census; }
         class RcLot { public List<string> Census; }
         static bool sSaveBarrier, sCarryRedo;
         static int AliveN; static void SbAlive() { AliveN++; }
@@ -69,7 +73,10 @@ namespace Ts3Fixes
         static uint Lo(ulong v) { return (uint)v; }
         static uint Hi(ulong v) { return (uint)(v >> 32); }
         static void ShortcutLog(string l) { Log.Add(l); }
-        static void DiagLine(string l) { }
+        static List<string> Diag = new List<string>();
+        static uint Classes = 1;   // census of the lot now, K() has 1
+        static void DiagLine(string l) { Diag.Add(l); }
+        static string Unjudged() { List<string> r = Diag.FindAll(l => l.StartsWith("save-guard: not judged by id ")); Diag.Clear(); return string.Join("|", r.ToArray()); }
         static bool ShortcutOn(string s) { return On; }
         static bool ScOn() { return Complete; }
         static bool CslNative() { return true; }
@@ -90,7 +97,7 @@ namespace Ts3Fixes
         static List<ulong> CbTreeMergedIds(ulong lot, List<ulong> saved, List<ulong> now, List<ulong> twins) { return saved.FindAll(Merged.Contains); }
         static List<ulong> CbStationsNow(ulong id, List<ulong> want, List<ulong> ids, List<ulong> drop) { drop.AddRange(Drop); return StationNull ? null : new List<ulong>(); }
         static CloudedCore.IdLedger CbCarryLedger(ulong id) { return null; }
-        static CbLotState CbStateMk(Lot lot, ulong id, Dictionary<ulong, bool> sp, string via, CloudedCore.IdLedger l) { if (Throws) throw new InvalidOperationException(); return new CbLotState { Count = Count }; }
+        static CbLotState CbStateMk(Lot lot, ulong id, Dictionary<ulong, bool> sp, string via, CloudedCore.IdLedger l) { if (Throws) throw new InvalidOperationException(); return new CbLotState { Count = Count, Census = Classes }; }
         static int Delta, TreeN, LeftN;   // count corrections of CbFinish; Delta is used up unless kept
         static void CwtPassAdjust(ulong id, CbLotState st, bool keep = false) { st.Count += Delta; if (!keep) Delta = 0; }
         static int CbPageInTreeMerged(ulong id, CbLotState st) { st.Count += TreeN; return TreeN; }
@@ -107,7 +114,7 @@ namespace Ts3Fixes
 
         static void Reset()
         {
-            Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
+            Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); Diag.Clear(); Classes = 1; How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
             Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
             Instantiator.kCloudedSaveRefuseShort = true; SgShortReset(); SgBegin(); Log.Clear();
@@ -204,13 +211,14 @@ namespace Ts3Fixes
             SgPageInEnd(K(10, 3), -99); Ok(Logged("the rest is tried again"), "partial load: the line says it"); SgPageInEnd(K(10, 3), -21); Ok(sSgPartial.Count == 0, "partial load: -21 is in"); CloudedIc.Skip = false;
             Reset(); SgJudge(K(10, 3), src, null, 0); SgPageInEnd(K(10, 3), 0); Ok(sSgShort.Count == 1, "another page-in drops no verdict"); Reset(); OnLot = 2; SgPageInEnd(K(10, 3), -20); Ok(Logged("no second load"), "partial load: the line without the skip");
             SgShortReset(); Ok(sSgPartial.Count == 0, "partial load: world quit clears");
+            ShortPageIn();
             SgPageInEnd(K(10, 3), 0); SgPageInEnd(K(10, 3), -21); SgPageInEnd(K(10, 3), -7); Ok(sSgPartial.Count == 0 && SgOutReason(10) == "objects beside it rc=-7", "refused is not partial");
             sSgOff = true; SgPageInEnd(K(10, 3), -99); Ok(sSgPartial.Count == 0, "guard off: no partial mark"); sSgOff = false; OnLot = 0;
             SgBegin(); Ok(SgOutReason(10) == "page-in not started", "the reason is of this save");
             // travel / town move, ceiling reached: deferred lots load beside what stands there; not a paged, household-born, Lot-less or half loaded one
             for (int i = 0; i < 3; i++)
             {
-                Reset(); PageInAfter = 1000; foreach (ulong v in Us(10, 11, 12, 13, 14)) Rows.Add(v); Def.AddRange(Us(10, 12, 13, 14)); sCbHhBorn[12] = true; LotManager.None = 13; sSgPartial[14] = true;
+                Reset(); PageInAfter = 1000; foreach (ulong v in Us(10, 11, 12, 13, 14)) Rows.Add(v); Def.AddRange(Us(10, 12, 13, 14)); sCbHhBorn[12] = true; LotManager.None = 13; sSgPartial[14] = 1;
                 sSgMove = i == 1; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryTravelMs - 500; How.Clear(); paged.Clear();
                 int got = SgRetry(i == 0, paged);
                 Ok(i == 2 ? got == 0 && !How.Exists(h => h.StartsWith("last")) : got == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && Rows.Count == 4 && sSgLastTry == 0, "last try " + i + ": " + string.Join(",", How.ToArray()));
@@ -236,6 +244,16 @@ namespace Ts3Fixes
             sSaveBarrier = true; SgBegin(); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "beside: not the last save's note");
             Reset(); sSaveBarrier = false; Live = Ls(L(20, "Stone")); SgBesideNote(10); sSaveBarrier = true; Live = src; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0, "beside: not noted in play");
             Reset(); CbCheck rf = K(10, 3); rf.Flags = CloudedCore.kFlagRefill; SgJudge(rf, src, null, 0); Ok(sSgShort.Count == 0, "refill");
+            // a first load nobody can judge by id is named with its counts, never refused
+            const string nj = "save-guard: not judged by id lot=0x000000000000000A found=";
+            Ok(Unjudged() == nj + OnLot + " stored=3 row=refill", "refill without CbFinish's state is named");
+            SgJudge(rf, null, new CbLotState { Count = OnLot + 7 }, 0); Ok(Unjudged() == nj + (OnLot + 7) + " stored=3 row=refill" && !SgRefuse(false, "save"), "refill is named with CbFinish's count");
+            LineThrows = true; SgJudge(rf, null, null, 0); LineThrows = false; Ok(Unjudged() == "" && Logged("refill lot=0x000000000000000A threw"), "refill: a throw stays inside");
+            sSgOff = true; SgJudge(rf, null, null, 0); Ok(Unjudged() == "", "guard off names nothing");
+            Reset(); CbCheck cn = K(10, 3); Count = 3; SgJudge(cn, null, null, 0); Ok(Unjudged() == "" && sSgShort.Count == 0, "the same classes as often: whole");
+            Count = 4; SgJudge(cn, null, null, 0); Ok(Unjudged() == nj + "4 stored=3 row=born" && !SgRefuse(false, "save"), "an extra object can hide a lost one");
+            Count = 3; Classes = 2; cn.Defer = true; SgJudge(cn, null, null, 0); Ok(Unjudged() == nj + "3 stored=3 row=deferred" && !SgRefuse(false, "save"), "another class can hide a lost object");
+            Count = 2; SgJudge(cn, null, null, 0); Ok(Unjudged() == "" && sSgShort.Count == 1, "fewer is short, not unjudged");
             Reset(); SgJudge(K(10, 3), src, null, 0); sSgOff = true; Ok(!SgRefuse(false, "save"), "guard off");
             // a check still waiting at the write is judged there, once
             Reset(); sRcLots[10] = new RcLot { Census = src }; sCbChecks.Add(K(10, 3));
@@ -297,6 +315,69 @@ namespace Ts3Fixes
             Complete = false; SgLoadLine(); Ok(Logged("ERROR kCloudedSaveComplete is OFF"), "load line when off");
             Log.Clear(); On = false; SgLoadLine(); Ok(Log.Count == 0, "no load line without clouding");
             Ok(SgOp("saveguard-off").Contains("off=1") && SgOp("saveguard-fail").Contains("fail=1") && SgOp("saveguard-on").Contains("off=0 fail=0") && SgOp("x").Contains("unknown"), "ops");
+        }
+
+        // CbPageIn's order on the model: the native load, the judgement, native's Done (the row ends on 0 / -21 only), the mark, the backoff.
+        // stored = the page; native skips what stands there when it can (ClBesideSkip), else a second load doubles it
+        static int PageIn(List<string> stored, params int[] loaded)
+        {
+            CbCheck k = K(10, stored.Count); k.Why = "must-load";
+            if (SgHold(10) || SgWait(10)) return 1;
+            foreach (int i in loaded) if (!CloudedIc.Skip || !Live.Contains(stored[i])) Live.Add(stored[i]);
+            OnLot = Live.Count;
+            int rc = SgLoaded(k, OnLot == stored.Count ? 0 : -21, false);
+            if (rc == 0 || rc == -21) Rows.Remove(10);
+            SgPageInEnd(k, rc);
+            if (rc != 0 && rc != -21) { sCbBackoff[10] = CbNowUs() + 60000000; SgBackoff(10); }
+            return rc;
+        }
+        static int Lines(string part) { return Log.FindAll(l => l.Contains(part)).Count; }
+
+        static void ShortPageIn()
+        {
+            const int S = CloudedSaveGuardCore.kRcShort;
+            List<string> page = new List<string>(); int[] all = new int[22];
+            for (int i = 0; i < 22; i++) { page.Add(L((ulong)(100 + i), "C" + i)); all[i] = i; }
+            Action open = delegate { Reset(); sSaveBarrier = false; CloudedIc.Skip = true; sCbBackoff.Clear(); sRcDropEnd.Clear(); Rows.Add(10); Paged.Add(10); sRcLots[10] = new RcLot { Census = page }; };
+            // 1 of 22: not in, retried after the wait, complete, nothing twice
+            open(); sRcDropEnd[10] = "re-cloud drop end"; int c6 = sC[9336], c7 = sC[9337], c8 = sC[9338];
+            Ok(PageIn(page, 0) == S && Rows.Contains(10) && sSgPartial.ContainsKey(10) && SgOut().Count == 1, "short: the row and its page stay");
+            Ok(Lines("recloud: FAIL page-in short lot=0x000000000000000A found=1 stored=22 lost=21 source=22 first ") == 1 && Logged(" rc=-21 after=re-cloud drop end 7 ms before why=must-load path=one-call load=1") && sC[9336] == c6 + 1, "short: the line");
+            Ok(PageIn(page, all) == 1 && Live.Count == 1, "short: no second load before the wait is over");
+            sCbBackoff.Clear(); Ok(PageIn(page, all) == 0 && Live.Count == 22 && Rows.Count == 0 && sSgPartial.Count == 0 && sSgShort.Count == 0, "short: the retry brings the rest, nothing twice");
+            Ok(Lines("recloud: short page-in repaired lot=0x000000000000000A found=22 stored=22 load=2") == 1 && Lines("FAIL page-in short") == 1 && sC[9337] == c7 + 1, "short: the repair has its own line");
+            sSaveBarrier = true; SgBegin(); Ok(!SgRefuse(false, "save"), "short: repaired, the save is written");
+            // never complete: bounded loads, one last line, the save tries again and is refused
+            open(); for (int i = 0; i < 8; i++) { if (i < 6 && sSgPartial.ContainsKey(10) && sCbBackoff[10] != long.MaxValue) sCbBackoff.Clear(); PageIn(page, 0); }
+            Ok(sC[9336] == c6 + 1 + CloudedSaveGuardCore.kShortLoads && Lines("FAIL page-in short") == CloudedSaveGuardCore.kShortLoads && Lines("ERROR short page-in not repaired lot=0x000000000000000A found=1 stored=22 loads=4") == 1 && sC[9338] == c8 + 1, "short for good: " + (sC[9336] - c6 - 1) + " loads, one last line");
+            sCbBackoff[11] = long.MaxValue; Ok(SgWait(10) && !SgWait(11) && Rows.Contains(10) && Live.Count == 1, "short for good: still marked, still out");
+            sSaveBarrier = true; SgBegin(); Ok(!SgWait(10) && PageIn(page, 0) == S && SgRefuse(false, "save") && SgOut().Contains(10) && Lines("FAIL page-in short") == CloudedSaveGuardCore.kShortLoads, "short for good: the save loads again, is refused, no more lines");
+            Ok(PageIn(page, all) == 0 && SgOut().Count == 0 && !SgRefuse(false, "save"), "short for good: the save's load heals it");
+            // whole lots native answers -21 for: effects, an object kept elsewhere, a replaced one
+            open(); Alive[121] = true; page = new List<string>(page); page.Add(RecloudCore.EffectLine(100, 7)); sRcLots[10].Census = page; Live.Add(L(900, "C20"));
+            int[] most = new int[20]; for (int i = 0; i < 20; i++) most[i] = i;
+            Ok(PageIn(page, most) == -21 && Rows.Count == 0 && sSgPartial.Count == 0 && !Logged("FAIL page-in short"), "a whole -21 lot is not retried");
+            // the count is equal, an object beside the page hides the lost one
+            open(); page = page.GetRange(0, 22); sRcLots[10].Census = page; Alive.Clear(); Live.Add(L(900, "Z"));
+            int[] but = new int[21]; for (int i = 0; i < 21; i++) but[i] = i;
+            Ok(PageIn(page, but) == S && Logged("lost=1 ") && Logged(" rc=0 after=nothing known"), "an equal count with a lost object is short");
+            // native without the skip (EA 1.69): no second load, also not by a save
+            open(); CloudedIc.Skip = false; PageIn(page, 0); sCbBackoff.Clear(); Ok(PageIn(page, all) == 1 && Live.Count == 1, "no skip: never loaded twice");
+            sSaveBarrier = true; SgBegin(); Ok(PageIn(page, all) == 1 && Live.Count == 1 && SgRefuse(false, "save"), "no skip: the save is refused");
+            // other rows and results pass
+            open(); Ok(SgLoaded(K(11, 3), -21, false) == -21 && SgLoaded(K(10, 22), -7, false) == -7, "a born row and a refused load are not judged here");
+            Throws = true; Ok(SgLoaded(K(10, 22), -21, false) == S && Logged("page-in check threw") && Logged("unreadable"), "unreadable with lost ids: short");
+            foreach (string s in page) { ulong o; if (CloudedSaveGuardCore.Id(s, out o)) Alive[o] = true; }
+            Ok(SgLoaded(K(10, 22), -21, false) == -21, "unreadable with every id alive: RcFinish judges it"); Alive.Clear(); Throws = false;
+            Throws = true; IdsThrow = true; Ok(SgLoaded(K(10, 22), 0, false) == S && Logged("page-in ids threw"), "not even the ids can be read: short"); Throws = IdsThrow = false;
+            open(); SgFinishThrew(K(10, 22), new InvalidOperationException()); Ok(sSgShort.Count == 1 && Logged("check threw"), "a check that threw: the short lot has its entry"); sSgShort.Clear();
+            open(); LineThrows = true; Ok(SgLoaded(K(10, 22), 0, false) == S && Logged("short page-in line threw"), "a throw in the short line keeps the verdict"); LineThrows = false;
+            open(); sSgPartial[10] = 1; LineThrows = true; SgPageInEnd(K(10, 22), 0); LineThrows = false; Ok(!sSgPartial.ContainsKey(10) && Logged("repaired line threw"), "a throw in the repaired line: the mark still goes"); open();
+            Ok(CloudedSaveGuardCore.Thrown(0, false) == -99 && CloudedSaveGuardCore.Thrown(-21, false) == -99 && CloudedSaveGuardCore.Partial(-99, 5), "a throw between load and verdict: partial, out");
+            Ok(CloudedSaveGuardCore.Thrown(0, true) == 0 && CloudedSaveGuardCore.Thrown(-7, false) == -7 && CloudedSaveGuardCore.Thrown(S, true) == S, "a throw after the verdict or before the load keeps the result");
+            sSgOff = true; Ok(SgLoaded(K(10, 22), -21, true) == -21 && Logged("path=sliced"), "guard off: the line only"); sSgOff = false;
+            Ok(SgOnPage(10, 100) && !SgOnPage(10, 900) && !SgOnPage(11, 100), "on the page");
+            Reset(); CloudedIc.Skip = false; sCbBackoff.Clear(); sRcDropEnd.Clear();
         }
 
         public static int Main()

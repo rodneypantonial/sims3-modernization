@@ -10232,3 +10232,20 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 | I-848-2 | handoff far-sim-1212d | Without `farsimring`, `farsimfloor` and `eventcrowd` still act, but only on T4 records and removed or homeless Sims; parked T3 Sims are never picked | code read (Liveness.cs LgFloor and EventCrowd.cs EcCands: the parked loop is inside `if (FrOn())`) | far-on job with `farsimring=0` set by the agent: floor wakes by kind | wakes of kind T4 only | a T3 wake | inferred |
 | I-848-4 | handoff far-sim-1212d | `farsimnraas` on with `farfirst` is safe without NRaas too: its five entry points only wake a far Sim before EA's own code touches it | code read (FarSimNraas.cs FsnTouch; household Sims are never far) | far-on job: counters 4917, 4918 | both 0 | ownerConflict or errors above 0 | inferred |
 | I-848-3 | handoff far-sim-1212d | The game reads `kFarSimRing` from the package's tuning XML like every other bool tuning of Instantiator | same declaration and XML line as `kFarFirst`; tuning read not traced for this field | `settings on:` line of a run with `--on kFarSimRing` | `kFarSimRing` listed | not listed | inferred |
+
+## Travel save gates (docs/handoff/travel-save-hold-1213.md; 2026-12-13, built, NOT RUN)
+- [verified, decompiled] Every trip out passes `TravelUtil.FinalBoardingCall` before any teardown, and false is EA's own cancel. `SaveTravel` has three callers (GameStates.cs:1643, 1678, 1785); none acts on its result.
+- [verified, decompiled] The town move writes the old town only in `MovingWorldUtil.SaveGameForWorldMove`; `MoveToNewWorld` has no save.
+- [inferred] The household would survive a skipped trip-home write through its own export. Needs the native part of the travel save read.
+- [inferred] The four hooked names exist in the 1.69 script DLLs (no copy here).
+
+## Clouded lots that come back almost empty (docs/handoff/short-pagein-rootcause-1213.md, recloud-drop-settle-1213.md, dataloss-fold-1212d.md; 2026-12-13, built as 0.36.354-int1212d, not proven in the game)
+
+| ID | Claim | Evidence | Check | Refuted by | Verdict |
+|---|---|---|---|---|---|
+| I-1213-5 | A script object's destroy takes the world object at once; its script handle stays until the next script tick (`0xD745A0` queues the id, `0xD80BC0` drains) | disassembly | static only | - | verified static |
+| I-1213-6 | Bind `0xD7EC50` returns 0 for an id that still has a handle (test `0xD7EC97`); the drain `0x94EF80` then flags the fresh object (`0x94F0CB`) and the lot loader destroys it (`0xC7122A`) | disassembly | static only | - | verified static |
+| I-1213-7 | That is why four lots of `ip-clouded-sweep-1208x3` came back with 1/22, 5/122, 5/102 and 1/14 objects: the drop end and the page-in were in the same script tick | the counts are in the log; the log has no tick number | no `recloud: FAIL page-in short` line in the sweeps of 0.36.354 | one such line with no dropped id pending | inferred |
+| I-1213-8 | Script ticks run while the game is paused and during a save (`0xD81840` calls `0xD80BC0` in every loop; `SaveGameSynchronous` itself sleeps), so the gate always opens | decompile | counter 9339 and the line `is not loaded: the game still holds the script` | 9339 > 0 in a normal run | verified static, effect not proven in the game |
+| I-1213-9 | A healthy re-cloud page-in is never called short | 92 page-ins in 40 older logs, 54 of them with a lower native count and an equal census | 9336 stays 0 in healthy jobs | a short line on a lot whose census is equal | inferred |
+| I-1213-10 | Born and save-load deferred lots can still load short; the loss is logged, not repaired, and a later save writes it | read in code (`CbFinish`, `SgJudge`) | `save-guard: lot=... lost=` lines in the normal queues | - | verified in code, how often is not known |
