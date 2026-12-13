@@ -67,6 +67,10 @@ const mutants: [string, string, string][] = [
   ['stone row never lifts the stone lot (rest not clouded)', 'foreach (string k in kinds.Split(\'+\')) if (k == "weather stone") return kNo;', ''],
   ['stone kind ignores the household rule', 'return switchOn && isStone && calm && !hhExempt;', 'return switchOn && isStone && calm;'],
   ['stone kind ignores busy', 'return switchOn && isStone && calm && !hhExempt;', 'return switchOn && isStone && !hhExempt;'],
+  ['stone spawn: failed page-in lot used', 'public static bool StoneSpawnLotOk(bool born, bool pagedIn) { return !born || pagedIn; }', 'public static bool StoneSpawnLotOk(bool born, bool pagedIn) { return true; }'],
+  ['stone spawn: never held (second stone)', 'return pinLot != 0 && !stoneBound && pinLotOut; }', 'return false; }'],
+  ['stone spawn: held with a bound stone', 'return pinLot != 0 && !stoneBound && pinLotOut; }', 'return pinLot != 0 && pinLotOut; }'],
+  ['stone spawn: held with the pin lot loaded', 'return pinLot != 0 && !stoneBound && pinLotOut; }', 'return pinLot != 0 && !stoneBound; }'],
   ['house ref: any reached object counts as kept', 'foreach (ulong id in via) if (id == 0 || !kept.ContainsKey(id)) return false;', 'foreach (ulong id in via) if (id == 0) return false;'],
   ['house ref: wish lot lifted', 'foreach (ulong id in via) if (id == 0 || !kept.ContainsKey(id)) return false;', 'foreach (ulong id in via) if (id != 0 && !kept.ContainsKey(id)) return false;'],
   ['house ref: empty via lifts', 'if (via == null || via.Count == 0 || kept == null) return false;', 'if (via == null || kept == null) return false;'],
@@ -157,6 +161,8 @@ must(stone.includes('if (!CbKeepStoneOn() || StoneLotScope(lot) != CloudedCore.k
 must(strc.includes('if (HouseholdExempt(s) || IsPlayerSim(s)) exempt++; else npc++;') && strc.includes('catch (Exception) { exempt = -1; }') && rc.includes('StRcBack(k.Id, k.Why);'), 'stone back line: household Sims and unread counted apart');
 must(strc.includes('if (stones > 1) ShortcutLog("stonercl: ERROR " + stones + " weather stones after the page-in of lot 0x"'), 'a second stone after the page-in of the stone lot is reported');
 must(rc.includes('if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStoneKept(rkKept), rkKinds);'), 'StoneLot lifted only by a keep op holding the live stone');
+must(/if \(!CloudedCore\.StoneSpawnLotOk\(born, inNow\)\)\s*\{[^}]*list\.Remove\(lot\);\s*continue;/.test(stone) && stone.includes('bool born = CbIndex(lot.LotId) >= 0, inNow = born && CbPageIn(lot.LotId, "weather stone");'), 'stone spawn skips a drawn lot whose page-in failed (before FindGoodLocation)');
+must(/CloudedCore\.StoneSpawnHold\(sStonePin, bound, sStonePin != 0 && CbCount\(\) > 0 && CbIndex\(sStonePin\) >= 0\)\)\s*\{[^}]*return;/.test(stone) && stone.indexOf('CloudedCore.StoneSpawnHold(') < stone.indexOf('if (!done) SpawnOrig();') && stone.indexOf('StoneSettle(); }') < stone.indexOf('CloudedCore.StoneSpawnHold('), 'no spawn (ours or EA\'s) while the pinned stone lot is out, decided after the settle');
 // docs/990 §3.6 named-warp step 1: own switch, named check, household gate, one keepkind line per warp lot
 const special = readFileSync(join(SRC, 'CloudedSpecial.cs'), 'utf8');
 must(/kCloudedNamedWarpTargets = true;/.test(inst) && tuning.includes('<kCloudedNamedWarpTargets value="True" />'), 'kCloudedNamedWarpTargets on with clouding (switch + tuning XML)');

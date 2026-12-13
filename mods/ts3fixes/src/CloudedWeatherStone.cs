@@ -69,7 +69,15 @@ namespace Ts3Fixes
             for (int tries = 10; !placed && list.Count > 0 && tries > 0; tries--)
             {
                 Lot lot = RandomUtil.GetRandomObjectFromList(list);
-                if (CbIndex(lot.LotId) >= 0 && CbPageIn(lot.LotId, "weather stone")) sCbStonePaged++;
+                // a drawn lot whose page-in failed is still terrain only: its spot would differ and the stone would sit by a lot that is out
+                bool born = CbIndex(lot.LotId) >= 0, inNow = born && CbPageIn(lot.LotId, "weather stone");
+                if (inNow) sCbStonePaged++;
+                if (!CloudedCore.StoneSpawnLotOk(born, inNow))
+                {
+                    DiagLine("cloudedborn: weather stone lot=0x" + lot.LotId.ToString("X16") + " skipped (page-in failed, lot still out)");
+                    list.Remove(lot);
+                    continue;
+                }
                 Vector3 pos = lot.Position, fwd = lot.ForwardVector;
                 FindGoodLocationBooleans c = FindGoodLocationBooleans.PreferEmptyTiles | FindGoodLocationBooleans.Routable | FindGoodLocationBooleans.LocatorMustBeOnGrassDirtOrSand | FindGoodLocationBooleans.AllowOnSlopes;
                 if (s != null && GlobalFunctions.FindGoodLocation(s, new World.FindGoodLocationParams(pos, c), out pos, out fwd))
@@ -102,6 +110,13 @@ namespace Ts3Fixes
             {
                 bool done = false;
                 if (StonePinOn()) { try { StoneSettle(); } catch (Exception x) { DiagLine("stonepin: settle threw " + x.GetType().Name + ": " + x.Message); } }
+                // the pinned lot holds the saved stone and its page-in failed: a spawn now would be a second stone once that lot returns
+                bool bound = false; try { WeatherStone b = WeatherStone.Instance; bound = b != null && !b.HasBeenDestroyed; } catch (Exception) { }
+                if (StonePinOn() && CloudedCore.StoneSpawnHold(sStonePin, bound, sStonePin != 0 && CbCount() > 0 && CbIndex(sStonePin) >= 0))
+                {
+                    DiagLine("stonepin: spawn held, pin lot=0x" + sStonePin.ToString("X16") + " is still out (its stone comes back with it)");
+                    return;
+                }
                 try { done = CbStoneOn() && CbStoneSpawn(); }
                 catch (Exception x) { DiagLine("cloudedborn: weather stone threw " + x.GetType().Name + ": " + x.Message); done = WeatherStone.Instance != null; }
                 if (!done) SpawnOrig();

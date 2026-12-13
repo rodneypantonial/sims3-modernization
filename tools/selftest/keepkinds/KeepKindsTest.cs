@@ -365,5 +365,10 @@ static class KeepKindsTest
         Check(CloudedCore.StoneRecloudRetryUs("lot=0x09 stone=0x01 stays whole (loaded=True kinds=-)", 1) < 0, "stone retry: busy / rabbit-hole stone (no feed) is final");
         Check(CloudedCore.StoneRecloudRetryUs("lot=0x09 stone=0x01 fed kind=weather stone answer recloud: recloud out lot=0x09 objects=2", 1) < 0, "stone retry: a done re-cloud is not retried");
         Check(CloudedCore.StoneRecloudRetryUs(null, 1) < 0, "stone retry: no answer, no retry");
+        // PR #3 comment 7666799662 item 3: no stone by a lot whose page-in failed; no second stone while the pinned lot is out
+        Check(CloudedCore.StoneSpawnLotOk(false, false) && CloudedCore.StoneSpawnLotOk(true, true), "stone spawn: a loaded lot and a lot that paged in are used");
+        Check(!CloudedCore.StoneSpawnLotOk(true, false), "stone spawn: a drawn lot whose page-in failed is skipped");
+        Check(CloudedCore.StoneSpawnHold(20, false, true), "stone spawn: held while the pinned stone lot is out");
+        Check(!CloudedCore.StoneSpawnHold(0, false, true) && !CloudedCore.StoneSpawnHold(20, true, true) && !CloudedCore.StoneSpawnHold(20, false, false), "stone spawn: no pin, a bound stone or a loaded pin lot: EA's spawn runs");
     }
 }

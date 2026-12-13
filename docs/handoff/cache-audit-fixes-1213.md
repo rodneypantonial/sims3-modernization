@@ -24,3 +24,8 @@ Source of the tasks: docs/handoff/clouding-off-audit-1213.md row A4 and PR #3 co
 - `node tools/selftest/keepkinds/run.ts`
 - `TS3_REF_DIR=<main>/game-copy/assemblies-ea169 node tools/setup/build-fixes.ts` and the same with `incoming-steam167/x/assemblies-steam167`
 - `node tools/selftest-all.ts` when the machine is free
+
+## Task 2 (comment item 3), done
+`CbStoneSpawn` skips a drawn lot whose page-in failed (`CloudedCore.StoneSpawnLotOk`), and `SpawnHook` makes no stone at all, ours or EA's,
+while the pinned stone lot is still out after the settle (`CloudedCore.StoneSpawnHold`): that lot holds the saved stone, a spawn now would
+be a second stone once it returns. Lines `cloudedborn: weather stone lot=.. skipped` and `stonepin: spawn held`. Tests in keepkinds (4 mutants, 2 pins).

@@ -951,6 +951,10 @@ namespace Ts3Fixes
         {
             return stoneKept ? StoneKeptLift(stoneLot, kinds) : stoneLot;
         }
+        // EA's stone spawn (CbStoneSpawn): a drawn lot that is born (out) is used only when its page-in brought it in
+        public static bool StoneSpawnLotOk(bool born, bool pagedIn) { return !born || pagedIn; }
+        // no spawn at this live-mode entry: a stone lot is pinned, no stone is bound and the pin lot is still out (its page-in failed)
+        public static bool StoneSpawnHold(ulong pinLot, bool stoneBound, bool pinLotOut) { return pinLot != 0 && !stoneBound && pinLotOut; }
         // docs/370 §215.8: the StoneLot fact of a born page row in the live must-load scan (CbScan): a keep row whose live stone is calm
         // (idle, no household / selected / unknown-scope claim) stays out; a plain row or a busy / unread stone pages in as before
         public static int StoneRowFact(int stoneLot, bool keepsRow, bool calm)
