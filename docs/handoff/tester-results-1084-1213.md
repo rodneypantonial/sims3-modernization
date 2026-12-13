@@ -62,8 +62,8 @@ His counts (54 pinned lots): Isla Paradiso 29, Bridgeport 15, Appaloosa Plains 7
 
 **Houseboat ports: 18 lots, all in Isla Paradiso** (Gangway and Houseboat together 10, Gangway alone 8). No other class comes close as the only holder: named warp 5, urnstone 4, rabbit hole 3. The rest are combinations.
 
-Much of this is built. At the mark of a new game the household is unknown, so every keep kind stands down (docs/370 sec. 217, "Two gates block it"); the lots are meant to go out after Play through the live keep re-cloud. That path never ran in a default install: the ini had no `RecloudKeep` row, and his build and eed9f922e lack it.
-**The one change is to take `bugfix/ini-recloudkeep-1213` (9b166e9a5).** It covers the 8 empty ports and the 4 lots held only by urns. The 10 ports with a hull need the houseboat units (`kCloudedHouseboats`, live feed), which already ran in his build.
+Much of this is built. At the mark of a new game the household is unknown, so every keep kind stands down (docs/370 sec. 217, "Two gates block it"); the lots are meant to go out after Play through the live keep re-cloud. That path never ran in a default install: the ini had no `RecloudKeep` row. eed9f922e lacks the fix [verified], his build too [inferred].
+**The one change is to take the ini row, commit 183b12e48 (on `bugfix/ini-recloudkeep-1213` and on this branch).** By design it covers the 8 empty ports and the 4 lots held only by urns; not yet proven in game. The 10 ports with a hull need the houseboat units (`kCloudedHouseboats`, live feed), which already ran in his build.
 Count pins after Play as well: the `mark blockers` line alone overstates them.
 
 ## Next commands
