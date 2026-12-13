@@ -11,7 +11,7 @@
 // Fail open: any hook error or unknown input allows, with a stderr note.
 // Turn budget: main's Bash/PowerShell/Read calls per turn (input `prompt_id`), above BUDGET those three tools deny. A background-task or agent
 //   notification and a scheduled wake-up start a new turn with a new prompt_id [verified by capture 2026-12-13, Claude Code 2.1.346].
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
 
@@ -44,6 +44,7 @@ export const READ_PATHS: RegExp[] = [
   /(^|\/)\.claude\/usage-latest\.json$/i,
 ];
 // Large files, only through tail / head / grep / cut: queue and chain logs, background task output.
+// mutant: ["8.3 temp path", "realpathSync.native(tmpdir())", "'C:/Users/ABCDEF~1/AppData/Local/Temp'"]
 // mutant: ["cat reads whole logs","pathOk(p, LOG_READERS.has(cmd))","pathOk(p, true)"]
 export const LOG_PATHS: RegExp[] = [
   /(^|\/)probe-out\/queue\/[^\s/]*\.log$/i,
@@ -365,7 +366,8 @@ function realCtx(): Ctx {
   const dir = join(tmpdir(), 'orchestrator-guard');
   return {
     off: existsSync(join(root, '.claude', 'orchestrator-off')) || (!!process.env.CLAUDE_PROJECT_DIR && existsSync(join(process.env.CLAUDE_PROJECT_DIR, '.claude', 'orchestrator-off'))),
-    home: homedir(), tmp: tmpdir(), env: process.env, subCtx: subCtxFromInput,
+    home: homedir(), tmp: realpathSync.native(tmpdir()), // Windows may give the 8.3 form (C:\Users\ABCDEF~1\...), tool paths use the long one
+    env: process.env, subCtx: subCtxFromInput,
     override: (l) => { try { const d = join(process.env.CLAUDE_PROJECT_DIR || root, 'probe-out'); mkdirSync(d, { recursive: true }); appendFileSync(join(d, 'hook-overrides.log'), l + '\n'); } catch { /* best effort */ } },
     lines: (f) => { try { if (statSync(f).size > 4_000_000) return 1e9; return readFileSync(f, 'utf8').split('\n').length; } catch { return null; } },
     bump: (s, p) => {
@@ -543,6 +545,7 @@ function selfCheck(): number {
   t('perf < 20 ms/call', (() => { const i = tr(185_000, 100_000); const a = performance.now(); for (let k = 0; k < 20; k++) subCtxFromInput(i); return (performance.now() - a) / 20 < 20; })());
   // real counter resets per prompt_id
   const rc = realCtx(); const sid = 'selfcheck-' + process.pid;
+  t('realCtx tmp is the long path', process.platform !== 'win32' || (!/~\d/.test(rc.tmp) && writePathOk(join(rc.tmp, 'claude', 's', '1', 'scratchpad', 'a.txt'), rc)));
   t('bump counts', rc.bump(sid, 'a') === 1 && rc.bump(sid, 'a') === 2 && rc.bump(sid, 'b') === 1);
   // hygiene table: [command, expected id or null] (regexCases, one or more positives and negatives per row)
   const hy: [string, string | null][] = [
@@ -596,7 +599,7 @@ function selfCheck(): number {
   t('hygiene: Read tool not checked', decide({ agent_id: 'a', tool_name: 'Read', tool_input: { command: 'tail -f x', file_path: 'x' } }, mk()).allow);
   t('hygiene: main session unaffected by table', decide({ session_id: 's', tool_name: 'Bash', tool_input: { command: 'git status' } }, mk()).allow);
   t('hygiene: off allows', subB('tail -f x').allow === false && decide({ agent_id: 'a', tool_name: 'Bash', tool_input: { command: 'tail -f x' } }, mk({ off: true })).allow);
-  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + capSh.length + hy.length + 71} cases)`);
+  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + capSh.length + hy.length + 72} cases)`);
   return fail ? 1 : 0;
 }
 
