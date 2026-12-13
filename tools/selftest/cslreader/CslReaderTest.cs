@@ -104,7 +104,8 @@ namespace Ts3Fixes
             World(A); CloudedIc.On[A] = 1; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A) && sSgPartial[A] == 1 && sCslNoReader.Count == 0 && Said("ERROR lot half loaded, no reader left") && Said("saved objects on it 1 of 2"), "a part of them: the row stays, the lot counts as out");
             sSgPartial[A] = 3; Diag.Clear(); Ok(!CslKeepLoaded(A, "t") && sSgPartial[A] == 3 && Diag.Count == 0, "still a part: the loads counted so far stay, no second line");
             CloudedIc.On[A] = 2; Ok(CslKeepLoaded(A, "t") && sSgNoScript.ContainsKey(A), "the rest came later, without a reader: in, but no save writes it");
-            World(A); CloudedIc.On[A] = 2; Ok(CslKeepLoaded(A, "t") && sSgNoScript.Count == 0, "all in at once: a normal lot");
+            World(A); CloudedIc.On[A] = 2; Ok(CslKeepLoaded(A, "t") && sSgNoScript.ContainsKey(A), "all in at once, no reader: no save writes it");
+            foreach (int rc in new int[] { -20, -22 }) { World(A); CloudedIc.On[A] = 2; CslBlindIn(A, true, rc); Ok(CslDeferred(A) && CslKeepLoaded(A, "t") && sSgNoScript.ContainsKey(A), "blind page-in rc=" + rc + " brought every object: kept, no save writes it"); }
             World(A); CloudedIc.V = 17; CloudedIc.On[A] = 2; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A) && sSgPartial.ContainsKey(A) && Said("saved objects on it 2 of ?"), "a native before 19 does not know the count: out");
             World(A); CloudedIc.All = uint.MaxValue; CloudedIc.On[A] = 2; Ok(!CslKeepLoaded(A, "t") && CslDeferred(A) && sSgPartial.ContainsKey(A), "no complete id line: out");
             foreach (int rc in new int[] { 0, -21 }) { World(A); CslBlindIn(A, true, rc); Ok(sSgNoScript.ContainsKey(A) && sCslNoReader.ContainsKey(A), "paged in blind rc=" + rc + ": counts as out, stays loaded"); }

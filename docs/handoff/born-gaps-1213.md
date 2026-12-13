@@ -25,3 +25,15 @@ Next, one at a time through `capped.ps1` (copy the `bd-*.sh` scripts of the scra
    `defer list dropped`. Plus two games of the same world, loaded one after the other.
 5. docs/370 sec. 233 (what 5, version 19, the no-script rule), docs/51 (the risk above).
 6. Merge later commits of `bugfix/born-double-mailbox-1213` (none at the time of writing: see `git log 21e31b3ac..`).
+
+## Review fixes, 2026-12-14 (only point 4 is done)
+
+- Done: 4, `CslKeepLoaded` marks every lot kept without a reader (`cslreader` 34 cases, 33 mutants; `bornensure` passes). Not compiled into ts3fixes yet.
+- Open: 1, 2, 3, 5 (their cases), 6 (`CL_IC_VERSION` 21). No native line changed.
+- [verified, disassembly, Steam 1.67] Managed `EndLoadObjects` has one native caller found, `0x94F109`. It is reached only after the gate (+0x3C)
+  read false at `0x94EFEA` and after EA's bind loop `0x94F030`-`0x94F0F7`. With the gate closed the drain skips both. So in our hook EA has
+  already bound, and the gate was open just before. V-695-4 is right about the jump; "on every saved-game load" does not fit a hook that runs.
+- [verified, same] With the gate closed `0x950280` treats every index as -1 (`0x950393` -> `0x95039D`): no row is queued, objects get fresh logic.
+  So native has no rows to report then, and a proxy alone does not prove the saved script: compare with the reader's objects.
+- [inferred] After EA's body the reader is disposed, so nothing binds later: judge there (or after `CslHold`), with the reader's objects noted before it.
+- Point 2: eligible = object found, component there, `c & 1` clear. When `ClRemapBindRows` returns < 0: eligible = n, bound 0 (refuse).
