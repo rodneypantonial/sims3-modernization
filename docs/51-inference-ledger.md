@@ -10253,7 +10253,17 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 ### Travel save and graves (2026-12-13, docs/370 sec. 230)
 - [verified, source + logs] A travel save is written with re-clouded lots whose check (`RcFinish`) has not run: 8 of 17 logged runs, `recloud save keep state=-1` then `save-flush travel frames=0 left=N`.
 - [inferred] A grave on such a lot, or on a half loaded or still clouded lot, is written without its dead Sim. Read in the code; no logged travel save had a grave lot in that state. Fixed by `SgGraves`, not run.
-- [inferred] Kept slotted items of such a lot are saved loose (`RcReattach` did not run). Check: reload after a travel save, compare the slots.
+- [disproved, was inferred] Kept slotted items of such a lot are saved loose: see the next entry.
+
+### Travel save and kept items (2026-12-13, docs/370 sec. 231)
+- [verified, logs] A kept item is an item in a container's inventory, not in a slot: 1014 page-outs, 469 with kept items, 13515 items, `detached` equal to `layout` in each, so no slotted one.
+- [verified, source] In a save before `RcReattach` ran, the paged-in container lists the item and only the item's `InventoryParent` is the old container's. EA repairs it at each world start: `PostWorldInitializers` (GameplayData.package) runs `Inventory.UpdateInventoryDataStructure`, same code in 1.67 and 1.69. A search of the C# callers alone finds none.
+- [verified, logs] Four waiting lots came back from such a save with their new-game object count plus all kept items (+47, +20, +8, +7). The count is taken before EA's repair, so it proves the save, not the repair.
+- [inferred] The repair destroys an item that its container refuses at that moment. `NectarMaker` refuses fruit in every state but `FruitAddable`; an interrupted squish leaves fruit in `SquishingFruit` with no Sim there. Not seen in a log.
+- [verified, source + logs] Carried alarms (`sAcCarry`) of a waiting lot are in no save: 11 runs, 1 to 9 alarms each. What the player sees is [inferred]. Fixed with the links in the save's page-in (`RcSaveFinish`), not run in the game.
+- [verified, disassembly 1.67] The lot query (`0xD798F0`) returns only ids with a started script; an id waiting for its start-up is in a third host map (`+0xBE4`), which `GetProxyPreInit` reads (`0xD742B3`). The bind fills it at once (`0xD7EC50`), the script tick moves the id on (`0xD8119E`). Not checked in the 1.69 exe; the logs that show the effect are from 1.69.
+- [verified, logs] The page-in check ran to its 60 pass cap on lots with an object without a script: 243 of 249 re-clouds, against 0 of 135 without one.
+- [inferred] With `CbStarted` these checks end after 2 to 5 passes, as on lots without such objects. Read `passes=` in `recloud in` and `cloudedborn: pagein`, and `frames=` in `recloud save wait`, in the next normal run.
 
 ## Skip of objects already on the lot, EA 1.69 (docs/handoff/save-beside-skip-1213.md; 2026-12-13, static only, native part NOT COMPILED, NOT RUN)
 

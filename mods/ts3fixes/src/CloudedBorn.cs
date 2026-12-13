@@ -1794,9 +1794,11 @@ namespace Ts3Fixes
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
             if (sCbChecks.Count == 0 || !CbLive()) return 0;
             int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0, late = 0;
+            long t0 = CbNowUs(), waited = 0;
             try
             {
                 while (CloudedCore.SaveDrainMore(travel, first ? sCbChecks.Count : sCbChecks.FindAll(c => !c.Replayed).Count, frames)) { Simulator.Sleep(0); frames++; }
+                waited = CbNowUs() - t0;
                 if (sCbChecks.Count > 0)
                 {
                     if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign);
@@ -1818,7 +1820,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: save flush threw " + x.GetType().Name); }   // never block a save
-            CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept + (late > 0 ? " late=" + late : ""));
+            CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept + (late > 0 ? " late=" + late : "") + (frames > 0 ? " wait-ms=" + (waited / 1000.0).ToString("F1") : ""));
             return pending - sCbChecks.Count + forced + swept + late;
         }
 
@@ -1842,6 +1844,25 @@ namespace Ts3Fixes
                 return SbRun(true, "travel save", delegate { return SaveTravelOrig(); });
             }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
+        }
+
+        // docs/370 §231: how far a paged-in lot's script start-up is, over its own object list. nat = its objects that have a script or still
+        // get one, the answer = those the lot query shows. Not counted: an object with no started and no queued script (an effect, a type
+        // without a script; the load queues every start-up before it returns). Counted with them the two never met and the check ran to its
+        // cap. The query also lists objects that are not in the list (a Sim on the lot): never an answer for one that has not started.
+        static int CbStarted(Lot lot, ulong id, out int nat)
+        {
+            ulong[] ids = CbLotIds(id, out nat);
+            Dictionary<ulong, bool> shown = new Dictionary<ulong, bool>();
+            if (lot != null) try { foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) shown[g.ObjectId.Value] = true; } catch (Exception) { }
+            int vis = 0;
+            foreach (ulong o in ids)
+            {
+                if (shown.ContainsKey(o)) { vis++; continue; }
+                ObjectGuid g = new ObjectGuid(o);
+                if (Simulator.GetProxy(g) == null && Simulator.GetProxyPreInit(g) == null) nat--;
+            }
+            return vis;
         }
 
         static void CbRunChecks()
@@ -1873,9 +1894,7 @@ namespace Ts3Fixes
                 if (k.Replayed && CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, sCbWbHooked, k.Held, CbNowUs() - k.HeldT0)) { k.Held++; continue; }
                 k.Passes++;
                 Lot lot = LotManager.GetLot(k.Id);
-                int nat = CloudedIc.LotCount(Lo(k.Id), Hi(k.Id));
-                int vis = 0;
-                if (lot != null) try { vis = lot.GetObjects<GameObject>().Length; } catch (Exception) { }
+                int nat, vis = CbStarted(lot, k.Id, out nat);
                 if (lot != null && !CloudedCore.CheckReady(k.Passes, vis, nat)) continue;
                 PcInitDone(k);   // docs/384 §7: no script proxy of the lot pending init any more
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
