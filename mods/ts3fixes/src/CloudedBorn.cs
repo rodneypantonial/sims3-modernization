@@ -487,7 +487,7 @@ namespace Ts3Fixes
             // EA's world start still runs on those lots, so their check skips our replay of it. sCbPageIn holds this load's checks only.
             sCbChecks.RemoveAll(c => LotManager.GetLot(c.Id) == null);
             foreach (CbCheck c in sCbChecks) c.PreStart = true;
-            sCbPageIn.Clear();
+            sCbPageIn.Clear(); CslPageOneReset();
             int n = -1;
             try
             {
@@ -2191,6 +2191,7 @@ namespace Ts3Fixes
             bool ok = k.ReplayFail == 0 && (refill || (rcRow ? RcReloadSame(id) && twins == 0 : CloudedCore.PageInCountSame(count, st.Outside, (int)k.N, markOut) && census == k.C && worth == k.W && twins == 0));
             if (sCbReloaded && sCbSaveBorn.Contains(id)) sCbReloadIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;
             sCbPageIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;   // §82.1: the no-reload round trip judges this check
+            try { CslPageOneJudge(lot, id, sCbPageIn[id]); } catch (Exception x) { DiagLine("cloudedsaveload: pageone judge threw " + x.GetType().Name); }   // harness saveload-pageone: judged here, never in the call that started the page-in
             int rc = k.Rc == -21 && ok && !refill ? 0 : k.Rc;
             int[] c = PatchCounters();
             if (rc == 0) { c[6004]++; if (refill) c[6006]++; if (!ok) c[6010]++; }
@@ -2680,6 +2681,7 @@ namespace Ts3Fixes
             if (op == "carry-t0") return CarryT0Op();   // docs/1001 §5 harness (queue c): T0 read-back of the deferred lots
             if (op == "saveload-hh") return CslHouseholdCheck();   // docs/370 §10.2: no household lot deferred
             if (op == "npc-digest-mark" || op == "npc-digest-check") return CslNpcDigest(op.Substring(11));   // docs/410 S6: NPC home data equal after save + load
+            if (op == "saveload-pageone-result") return CslPageOneResult();   // the line once CbFinish judged the lot, "pending" before
             if (op == "saveload-pageone" || op == "saveload-pageone:alarms") return CslPageOne(op.EndsWith(":alarms"));   // docs/370 §10.3: one deferred lot in on demand, equal to the saved census
             if (op == "saveload-parked") return CslParkedCheck();   // docs/418 §4.1: nothing parked or 50 years out
             if (op != null && op.StartsWith("deadrel")) return CiDeadRelOp(op);   // docs/370 sec. 65: dead Sim relationships + family tree hash

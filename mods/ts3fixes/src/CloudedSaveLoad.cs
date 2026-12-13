@@ -671,16 +671,44 @@ namespace Ts3Fixes
             for (int i = 0; i < CloudedIc.Count() && id == 0; i++) if (CslDeferred(CloudedIc.Id(i))) id = CloudedIc.Id(i);
             if (id == 0) return "cloudedsaveload: pageone none deferred";
             sCxPick = id;
+            // The page-in is only started here. The objects get their script init in the host's next simulate pass, so a census taken
+            // in this call differed from the save's (1212e smoke, sv-core-saveload: "equal no objects 2/2"). CbFinish judges the lot;
+            // CslPageOneJudge compares there and saveload-pageone-result answers once it has.
+            sCslPageOne = id; sCslPageOneLine = null; sCslPageOneParked = byAlarms ? parked : -1; sCslPageOneN = uint.MaxValue; sCslPageOneC = 0;
             bool ok = CbPageIn(id, "harness saveload-pageone");
             Lot lot = LotManager.GetLot(id);
-            if (!ok || lot == null || CslDeferred(id)) return "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in no";
-            uint lo = Lo(id), hi = Hi(id), wantN = CloudedIc.Census(3, lo, hi, 0, 0), wantC = CloudedIc.Census(3, lo, hi, 1, 0);
-            CbLotState st = CbStateMk(lot, id, CbSpawned(), "pageone");
-            bool eq = wantN != uint.MaxValue && st.Count == (int)wantN && st.Census == wantC;
-            string r = "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in yes equal " + (eq ? "yes" : "no") + " objects " + st.Count + "/" +
-                       (wantN == uint.MaxValue ? "none" : wantN.ToString()) + " census " + st.Census.ToString("x8") + "/" + wantC.ToString("x8") + (byAlarms ? " parked " + parked : "");
+            if (!ok || lot == null || CslDeferred(id)) { sCslPageOne = 0; return "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in no"; }
+            uint lo = Lo(id), hi = Hi(id);
+            if (sCslPageOneLine == null) { sCslPageOneN = CloudedIc.Census(3, lo, hi, 0, 0); sCslPageOneC = CloudedIc.Census(3, lo, hi, 1, 0); }   // the save's census as of the start, used if the row is gone at the check
+            string r = "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " started" + (byAlarms ? " parked " + parked : "");
             DiagLine(r);
             return r;
+        }
+
+        static ulong sCslPageOne; static string sCslPageOneLine; static int sCslPageOneParked = -1; static uint sCslPageOneN, sCslPageOneC;
+        static void CslPageOneReset() { sCslPageOne = 0; sCslPageOneLine = null; sCslPageOneParked = -1; }
+
+        // CbFinish, right after it judged the lot (before the catch-up changes it): the harness lot against the census of the save
+        static void CslPageOneJudge(Lot lot, ulong id, bool judged)
+        {
+            if (id != sCslPageOne || sCslPageOneLine != null) return;
+            string head = "cloudedsaveload: pageone lot=0x" + id.ToString("X16");
+            if (lot == null || CslDeferred(id)) { sCslPageOneLine = head + " in no"; DiagLine(sCslPageOneLine); return; }
+            uint lo = Lo(id), hi = Hi(id), wantN = CloudedIc.Census(3, lo, hi, 0, 0), wantC = CloudedIc.Census(3, lo, hi, 1, 0);   // the census of the save the lot was deferred from
+            if (wantN == uint.MaxValue) { wantN = sCslPageOneN; wantC = sCslPageOneC; }
+            CbLotState st = CbStateMk(lot, id, CbSpawned(), "pageone");
+            bool eq = wantN != uint.MaxValue && st.Count == (int)wantN && st.Census == wantC;
+            sCslPageOneLine = head + " in yes equal " + (eq ? "yes" : "no") + " objects " + st.Count + "/" +
+                       (wantN == uint.MaxValue ? "none" : wantN.ToString()) + " census " + st.Census.ToString("x8") + "/" + wantC.ToString("x8") + " check " + (judged ? "ok" : "failed")
+                       + (sCslPageOneParked >= 0 ? " parked " + sCslPageOneParked : "");
+            DiagLine(sCslPageOneLine);
+        }
+
+        // op saveload-pageone-result: the judged line, "pending" until CbFinish ran (the repro polls it and fails when it never does)
+        static string CslPageOneResult()
+        {
+            if (sCslPageOne == 0) return "cloudedsaveload: pageone none started";
+            return sCslPageOneLine ?? "cloudedsaveload: pageone lot=0x" + sCslPageOne.ToString("X16") + " pending";
         }
 
         // harness gate (household untouched): no deferred row is the active household's home, a lot it owns, the active lot, or a

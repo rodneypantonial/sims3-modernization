@@ -62,3 +62,86 @@ non-public members.
 - `registry.ts check`: 5 problems, all on the base (slots without a row, old overlaps with fixes-6060).
 - `agent-merge.cjs finish` was not run for any branch: the Alienware lanes have no worktree here, and this fold works in the
   candidate's worktree.
+
+## Handoff to the next agent (2026-12-13, about 21:55 PHT)
+
+The fold round stopped here because the agent reached its context limit. Branch `merge/fold-int1212e-1213` on dev holds
+everything below; dev `merge/integration-1212e` is still at eed9f922e (not folded yet).
+
+### Merged and proven
+
+- Seven branches merged, one commit each (table above): cand-review-1213, no-active-household-pagein-1213,
+  child-placeholder-1213, repro-faults-1213, publish-strip-guard-1213, bigpark-census-1213, tester-results-1084-1213.
+- Compile: ts3fixes builds for EA 1.69 (`game-copy/assemblies-ea169`) and Steam 1.67
+  (`game-copy/incoming-steam167/x/assemblies-steam167`) after every merge and after the saveload-pageone change.
+  Native 0.36.364-int1212e: EA asi (`ea-build.bat`) and Steam asi (`build.cmd out-int1212e`) built at 46d8d82f4, native
+  selftest ok on both, `selftest.exe --clouded` PASS.
+- eed9f922e on EA 1.69 (asked by Alienware): ts3fixes and ts3agent compile; `refs-resolve-check --game assemblies-ea169`
+  reports 0 unresolved, 0 ambiguous name-only GetMethod, 0 missing by-name members, 0 public-only lookups of non-public
+  members. The same check on the set built from 46d8d82f4 gives the same four zeros.
+- New model-world tests (46d8d82f4): `tools/selftest/alarmcarryshell` (61 cases, 222/222 mutants killed, 20 equivalents
+  listed) and `tools/selftest/childplaceholder` (36 cases, 67/67, 2 equivalents). Three findings in CloudedAlarmCarry.cs
+  are marked KNOWN in the test, not verified by a second read and not changed in code: (1) AcScan wide mode captures a
+  Global timer of a paged object whose callback sits on a live non-Sim object outside the vector; (2) AcClosure's
+  GetFields misses private fields of a base class; (3) AcApply throws when a static Global callback meets
+  AlarmManager.Global == null.
+- saveload-pageone (Alienware's 1212e smoke, sv-core-saveload `equal no objects 2/2 census 811c9dc5/e0d1208f`): the
+  reading is right, CslPageOne took the census in the call that started CbPageIn. Now the op only starts the page-in
+  (`pageone lot=0x.. started`), CbFinish calls CslPageOneJudge right after it judged the lot and before the catch-up, and
+  the new op `saveload-pageone-result` answers `pending` until then. All 12 repro steps in repros.json became start,
+  poll (maxS 120, fails when no check ever judges), strict read; regexCases added; pins and 6 wiring mutants in
+  `tools/selftest/csldeferredcatchup/run.ts`. Not run in game.
+
+### Mutant checks of the new player code
+
+- Done, ad-hoc mutants of the cand-review lines (each killed by its selftest): FarSimT4.cs 2/2 (farsimt4), DesimRefs.cs
+  2/2 (desimrefs), DesimSave.cs 1/1 (unloaddesim), Liveness.cs 2/2 (liveness), UnloadDesim.cs 1/1 (desimrefs);
+  `desimrefs/run.ts --mutate` exit 0.
+- Missing: two ad-hoc mutants had an anchor that is not unique and did not run (DesimSave.cs `if (!active) continue;`,
+  second occurrence, line 135; Liveness.cs `if (forVenue) sLgForVenue[x.Id] = venue;`, pinned 3 times by liveness);
+  `unloaddesim/run.ts --mutate` was not run.
+- Missing: run-written mutation records for the changed core files. The first batch wrote none: a `.cs` file needs
+  `--check`. Run one at a time, capped, then `git status` must be clean:
+  - `node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/LivenessCore.cs --check "node tools/selftest/liveness/run.ts"`
+  - `... DesimRefsCore.cs --check "node tools/selftest/desimrefs/run.ts"`
+  - `... UnloadDesimCore.cs --check "node tools/selftest/unloaddesim/run.ts"`
+  - `... CloudedTravelHoldCore.cs --check "node tools/selftest/travelhold/run.ts"`
+  - `... CloudedRhCloudCore.cs --check "node tools/selftest/rhcloud/run.ts"`
+  - `... CloudedCore.cs --check "node tools/selftest/cloudedcensus/run.ts && node tools/selftest/saveguard/run.ts && node tools/selftest/identitykeep/run.ts"`
+  - CloudedAlarmCarryCore.cs, FarSimOwnCore.cs and FarSimShadowCore.cs have no `// mutant:` lines; the gate will say
+    whether it wants records for them (then add mutant lines, do not hand-enter a record: a fold gate refuses those).
+
+### Commands for the rest
+
+Run heavy jobs one at a time and capped (`capped.ps1 <script.sh>`: cores 6-9,12-13, idle priority), never beside another
+agent's selftest-all or native build. `TS3_LAUNCH=ea` is set on this laptop and makes `queue.ts --self-check` fail: unset
+it for selftest-all.
+
+1. `TS3_LAUNCH= node tools/selftest-all.ts --defer-timing` while a game chain runs; the final
+   `TS3_LAUNCH= node tools/selftest-all.ts --timing` only with no chain running or after 01:30 PHT. Possible first
+   failures: the `kind:"switch"` line appended to `docs/data/fix-ledger.jsonl`, the SLOW class of the two new tests,
+   `tools/selftest/alarmcarryshell/modeltest.ts` (a library without `--self-check`).
+2. `node tools/harness/gate-check.ts --branch merge/fold-int1212e-1213 --base dev/merge/integration-1212e` (add
+   `--full-timing` for the fold). It needs the pushed tip and the mutation records above.
+3. Fold: fetch dev; if `merge/integration-1212e` is still eed9f922e push the fold tip to it (fast-forward), else merge it
+   into the fold branch first and repeat 1 and 2.
+4. EA set `int1212e-ea169`, from the folded commit: rebuild native (`ea-build.bat <worktree>\native\ts3native`), then
+   packages with `tools/setup/build-fixes.ts` (TS3_REF_DIR = assemblies-ea169): main, `-desim` (`--on
+   kDesimRefs,kDesimSitKeep`), `-on` / `-main` (far-on.json list), `-main-eventcrowd`, `-homeskeep`, and ts3agent. A
+   trial build from 46d8d82f4 lies in the scratch folder only and lacks the saveload-pageone change: do not register it.
+   ini = `tools/ea-ini.ts` rc ini plus `[Far] Surface=1`, `[Clouded] KeepObjects=1`, `RecloudKeep=1` (`BesideSkip` stays 0
+   on EA; compare with `game-copy/ts3native.ini.far-sim-1213-ea169`). Copy to `game-copy/*.int1212e-ea169[-variant]`,
+   `node tools/builds.ts add` each (lineage `integration-ea169`; `add`, not `register --lineage`, which repins queues),
+   `node tools/builds.ts check` each. kEventCrowd and kCloudedDesimReturn are on by default now: an arm without them
+   needs `--on kEventCrowd=False`.
+5. Queues, as EA copies pinned to the set, read-back `^ts3native 0\.36\.364-int1212e ` (the EA asi carries no `ea`
+   suffix: the drafts' `int1212eea[0-9]+` and `348-int1212cea` patterns will not match) with `match` lines on 0.36.364
+   and `noMatch` on another build: `tools/harness/queues/integration-1212e-smoke.json` (its one job is sv-core-saveload,
+   so the EA smoke has it), `save-matrix-integration-1212e.json`, `docs/handoff/recloud-grave-desc-1213.queue-draft.json`,
+   `docs/handoff/beside-skip-on-ea-1213.queue-draft.json`, `tools/harness/queues/clouded-rabbithole-1211-rerun2-1213-ea.json`,
+   `tools/harness/queues/far-liveness-f2-1213.json` (copy it, its chain runs from another worktree). Then
+   `TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe node tools/harness/queue.ts <file> --dry-run` each. Do not start them.
+
+Not done on purpose: `agent-merge.cjs finish` (the lanes have no worktree here), feature/rabbitholecloud-on-1213 and
+bugfix/beside-skip-ea-default-1213 (not to be merged). Stand-down ledger ids V-1213-20..26 still share numbers with
+I-1213-20..27 of the base.
