@@ -35,3 +35,10 @@ Verified: both memos key by (Sim id, object id) and nothing cleared them at a pa
 the lot's object ids (native lot vector) are dropped from `objfailmemo` and `poolfailmemo` (`ForgetObjects`, `ForgetPools`), line
 `failmemo: page-in lot=.. forgot ..`. Forgetting only gives EA's answer back. Tests: `tools/selftest/objfailmemo/run.ts` (core cases + glue pin),
 `tools/selftest/poolfailmemo/run.ts`. Inferred: a pool's object id is in its lot's native vector.
+
+## Task 4 (comment item 5), done
+Verified: `sBsVoodoo`, `sBsDragon`, and also `sBsHyp`, `sBsQueasy`, are keyed by the Sim object and were cleared only at a world load.
+`BuffStatePass` (hourly) now drops entries of destroyed Sims first (`BsDropGone`, `BuffSharedStateCore.DropGone`), also when the Downtrodden
+patch is missing; line `buffstate: dropped N table entries of removed Sims`. Live Sims keep their entry. New selftest
+`tools/selftest/buffstate/run.ts` (scenarios, 3 mutants, glue pins), listed in `tools/selftest-all.ts` (one line).
+Not done: the dead Sim's EA listener itself is not removed from EventTracker (EA leaves it too).
