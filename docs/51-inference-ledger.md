@@ -10256,3 +10256,11 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 | I-1213-32 | Kept children of kept parents in general lose their slot without the fix, not only the movie set piece | code: every live id loads as a twin | `slot-lost` lines with `TwinLinkDrop=0` | none of them with the switch off | inferred |
 | I-1213-33 | A returning object that is no twin can overwrite a slot that was filled while the lot was out | code: the resolver has no test | `slot-lost` with another id in `has` | never seen in the clouded queues | inferred |
 | I-1213-34 | `ClBesideLink` can hand a row to an object whose slot another object has taken | code | as I-1213-33, after a half loaded lot | - | inferred, not fixed here |
+
+## 849. Held Sims and the leak sweeps (2026-12-13, docs/519 sections 5 and 6)
+
+| Id | Claim | Basis | Test | Wrong if | Status |
+|---|---|---|---|---|---|
+| I-1213-40 | A giver or father we hold without a body is linked to his new body, also after a save and load | code and source-text selftest | `heldrefs:` line and `HeldRefsState` in a normal clouded run | relinked stays 0 while waiting falls | inferred |
+| I-1213-41 | The object walk in a save costs under 0.2 s | same walk as the sweep's snapshot | ms in `heldrefs: save scan` | a higher number in a big save | inferred |
+| I-1213-42 | Givers without a thief are rare: `SetRewardGiver` throws before it adds the component (docs/519 section 4) | static read, one repro run | givers in the `heldrefs:` line | givers above 0 in normal play | inferred |

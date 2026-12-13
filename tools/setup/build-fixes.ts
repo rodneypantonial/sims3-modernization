@@ -536,7 +536,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPetPoolOrphan value="True" />
     <kErrorTrapSims value="True" />
     <kCelebrityDeadSim value="True" />
-    <kSeasonsDeadSim value="False" />
+    <kSeasonsDeadSim value="True" />
     <kGhostReactDeadSim value="True" />
     <kCasUiHandlers value="False" />
     <kErrorTrapLookup value="True" />
