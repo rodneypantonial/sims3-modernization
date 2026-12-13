@@ -667,3 +667,8 @@ tools/harness/gen/recloud-auto-visits-1212.mjs PURE
 tools/harness/festival-read.ts PURE
 tools/harness/live-tour.ts PURE-TRAP
 tools/selftest/cloudedtwinslot/run.ts SLOW
+tools/selftest/belongings/run.ts SLOW
+tools/selftest/bornensure/run.ts TIMING
+tools/selftest/cslreader/run.ts SLOW
+tools/selftest/namedwarphold/run.ts TIMING
+tools/selftest/playwait/run.ts
