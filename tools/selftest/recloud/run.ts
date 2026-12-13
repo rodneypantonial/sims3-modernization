@@ -269,7 +269,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('List<FieldInfo> fields = sRcScan.Get(', 'List<FieldInfo> fields = new RecloudCore.FieldScan().Get(')]],
   ['§11.9 RcOut clears NPC routes before the objects check', (_b, r) => r.includes('why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);'),
     (b, r) => [b, r.replace('why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);', 'why = RcObjectsRefusal(lot, rkDrop);')]],
-  ['§11.9 a route cancel in flight retries the op', (_b, r) => r.includes('r.Contains(" in flight") && waited < 60000000L'),
+  ['§11.9 a route cancel in flight retries the op', (_b, r) => r.includes('r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)'),
     (b, r) => [b, r.replace('r.Contains(" in flight")', 'r.Contains("desim in flight")')]],
   ['§11.9 only household routes refuse', (_b, r) => r.includes('f.PendingRoutes = CldB(hhRoute);'),
     (b, r) => [b, r.replace('f.PendingRoutes = CldB(hhRoute);', 'f.PendingRoutes = CldB(by.Count > 0);')]],
