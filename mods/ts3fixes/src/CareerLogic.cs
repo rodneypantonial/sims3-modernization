@@ -20,7 +20,7 @@ namespace Ts3Fixes
     //   "time to go to work" alarm is persisted but its handle is not, so after a load nothing removes it; when the Sim
     //   quits, is fired or retires before it fires, the old career's callback builds a work interaction from a null
     //   CareerLoc and throws (after a promotion that moved the hours, a stale push at the old time). Fix: the callback
-    //   does nothing when the career is no longer the owner's occupation or has no location or level. Counters [2672]
+    //   does nothing when another career holds the owner's job or school slot, or it has no location or level. Counters [2672]
     //   stale pushes skipped, [2673] errors.
     // Checks: CareerLogicChecks.cs.
     public static partial class Fixes
@@ -100,7 +100,7 @@ namespace Ts3Fixes
             if (targets && cm != null && sRhHeld.TryGetValue(d, out h) && (h.Job == c || h.School == c) && !sRhHhParked.ContainsKey(d) && IsPlayerDesc(d))
                 RhHhUnlend(RhGate(d, CloudedRhGateCore.kEnLevel, false));
             bool parked = targets && RhHhParkedOcc(c);
-            return CloudedRhHouseholdCore.WorkPush(ShortcutOn("gotoworkstale"), targets, cm != null && (cm.Occupation == c || cm.School == c),
+            return CloudedRhHouseholdCore.WorkPush(ShortcutOn("gotoworkstale"), targets, GwOwners(c),
                 parked ? false : c.CareerLoc != null, c.CurLevel != null, parked, parked && RhHhWaitQueued(c));
         }
 
@@ -119,6 +119,17 @@ namespace Ts3Fixes
                 PushOrig();
             }
             public void PushOrig() { }
+        }
+
+        // A school is CareerManager.School, never .Occupation. This alarm is the only thing that sends a child or teen without a
+        // school bus (every NPC one). An empty slot proves nothing: a left job has no location, EA's own test drops a left school.
+        static bool GwOwners(Career c)
+        {
+            SimDescription d = c.OwnerDescription;
+            if (d == null) return false;
+            CareerManager cm = d.CareerManager;
+            Occupation slot = cm == null ? null : c is School ? cm.School : cm.Occupation;
+            return slot == null || slot == c;
         }
     }
 }
