@@ -455,6 +455,7 @@ const TIMEOUT_S: Record<string, number> = {
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once
   'tools/selftest/cloudedidentity/run.ts': 75, // 25 s alone
+  'tools/selftest/cloudedlotjournal/run.ts': 120, // 59 s under the core cap
   'tools/selftest/rhhousehold/run.ts': 240, // csc per mutant: rhgate 58 core + 81 game mutants (fold 1208z), 47 s alone, over 60 s beside other csc checks
   'tools/selftest/cloudedcensusflags/run.ts': 420, // csc per core mutant: 117 mutants over 6 areas (~3-4 min alone, docs/393 gap 4)
   'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load
