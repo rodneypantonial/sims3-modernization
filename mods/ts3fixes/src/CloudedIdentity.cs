@@ -151,6 +151,25 @@ namespace Ts3Fixes
             CiReattach(id);
         }
 
+        // a paged lot is in (page-in rc 0 or -21) whatever its check says: what the page-out released goes back. Once per release: an
+        // attached ref leaves its list. rc = the page-in's answer; after a failed one only what is live gets its reference back
+        static void CiLotIn(ulong id, int rc)
+        {
+            if (CloudedIdentityCore.LotIn(rc)) CiResPageIn(id);   // collision pairs remap the released refs first, as CiPageIn
+            try { CiReattach(id); }
+            catch (Exception x) { DiagLine("clouded-ids: FAIL reattach lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+        }
+
+        // a page-out op ended or stepped: released refs of a lot that did not go out (refused, aborted, damaged, threw) go back
+        static void CiOutEnd(ulong id)
+        {
+            if (RcSlicing(id) || RcIsOut(id)) return;
+            List<CloudedIdentityCore.Ref> refs;
+            if (!CiUrnsHeld(id) && !(sCiOut.TryGetValue(id, out refs) && refs.Count > 0)) return;
+            DiagLine("clouded-ids: page-out ended with the lot in lot=0x" + id.ToString("X16") + ", released refs go back");
+            CiLotIn(id, -1);
+        }
+
         // ---- docs/370 §65.8 managed half of the native id reserve ([Clouded] ReserveIds=1, native op 13 = hooks in): ids of born
         // and paged-out objects go into the native set so a script create never draws them; a collision at page-in anyway comes
         // back as old -> new pairs, which rewrite the released refs and held urns (Remap). Native absent or ReserveIds=0: no-op.

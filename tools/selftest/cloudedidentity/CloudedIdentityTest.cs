@@ -92,6 +92,7 @@ static class CloudedIdentityTest
         List<CloudedIdentityCore.Ref> refs = new List<CloudedIdentityCore.Ref> {
             new CloudedIdentityCore.Ref("Career.mCareerLoc", 1, 0xA), new CloudedIdentityCore.Ref("Career.mCareerLoc", 2, 0xB), new CloudedIdentityCore.Ref("Career.mCareerLoc", 3, 0xC) };
         List<CloudedIdentityCore.Ref> dang = new List<CloudedIdentityCore.Ref>();
+        Check(CloudedIdentityCore.LotIn(0) && CloudedIdentityCore.LotIn(-21) && !CloudedIdentityCore.LotIn(-7) && !CloudedIdentityCore.LotIn(-22) && !CloudedIdentityCore.LotIn(-1), "a lot is in after 0 and -21 only");
         int done = CloudedIdentityCore.Reattach(refs, id => id != 0xC, r => r.Holder != 2, dang);
         Check(done == 1, "one attached");
         Check(dang.Count == 1 && dang[0].Holder == 2, "stale ref reported dangling");
