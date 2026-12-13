@@ -642,6 +642,12 @@ tools/harness/audit/split.ts
 tools/harness/audit/input-exists.ts SLOW
 tools/selftest/farsimsearch/run.ts PURE
 tools/selftest/recloudtrigger/run.ts PURE
+tools/selftest/farsimbuffs/run.ts PURE
+tools/selftest/faron/run.ts PURE
+tools/selftest/farrepro/run.ts PURE
+tools/harness/festival-read.ts PURE
+tools/harness/live-tour.ts TIMING
+tools/selftest/burnttilefloor/run.ts PURE
 tools/selftest/farsimbuffs/run.ts SLOW
 tools/harness/gen/recloud-auto-visits-1212.mjs PURE
 tools/harness/festival-read.ts PURE

@@ -38,7 +38,12 @@ const shape: [string, boolean][] = [
   ['rebuild: the wait is bounded', frb.includes('if (!UD.RebuildWaits(FrbFind(d, own, ownFirst, out at), have ? us - w.Since : 0)) { sFrbWaits.Remove(d.SimDescriptionId); return false; }')],
   ['rebuild: the last save try does not look at the view', ds.includes('if (attempt != 1) at = home.EntryPoint();') && ds.includes('else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);')],
   ['rebuild: the return lists and the approach wake wait, nothing else', dr.includes('(FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))') && ud.includes('e.Key.VirtualLotHome == null && FrbWaits(e.Key, e.Value.EntryPoint(), true)) continue;')
-    && t4.includes('if (k == T4.KNear && budget > 0 && FrbWaits(d, at, live)) continue;')],
+    && t4.includes('if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;')],
+  ['return: homes kept loaded counts homes, not calls', dr.includes('if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }') && dr.includes('sDrDue.Clear(); sKoKept.Clear();')],
+  // far-review-1212 M2
+  ['rebuild: a take without a placeholder asks its own spot first when known and not on a lot that is out', t4.includes('if (sFt4AsPlaced != id && FrbAt(d, at, Ft4OwnFirst(false, id, at), "far take", out spot)) at = spot;')
+    && t4.includes('return UnloadDesimCore.TakeOwnFirst(placeholder, sFt4Pos.ContainsKey(id), sFt4Pos.ContainsKey(id) && CbOut(LotManager.GetLotAtPoint(at)));')],
+  ['rebuild: the spot source is logged', frb.includes('if (FrbFind(d, own, ownFirst, out at)) { FrbAdd(0); FrbSpot(d, why, ownFirst); return true; }') && frb.includes('" src=" + UD.SrcName(sFrbSrc)')],
   ['rebuild: reset per world', ud.includes('DrReset(); FrbReset();') && frb.includes('sFrbWaits.Clear(); sFrbLines = 0; sTieLots.Clear(); Array.Clear(sTieN, 0, sTieN.Length);')],
   ['claim wake: scope, dead, odd, away through ClaimWakes before Instantiate', /if \(!UD\.ClaimWakes\(d\.CreatedSim != null, GameStates\.IsGameShuttingDown \|\| GameStates\.IsWorldShuttingDown, DrReturnable\(d\), home != null && UdAway\(d, home\)\)\) return;[\s\S]*?s = d\.Instantiate\(at\);/.test(frb)],
   ['claim wake: switch and claims asked first', frb.includes('static bool ClwAny() { return sDs.Count != 0 && ShortcutOn("clouddesimwake") && UdOn(); }') && frb.includes('if (!ClwHas(d)) return;')],
@@ -68,6 +73,18 @@ const shape: [string, boolean][] = [
   ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 3 && !ds.includes('return d.CreatedSim != null;')],
   ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
+  // docs/handoff/far-household-1212.md F5
+  ['car: off the Sim before the reset and fade of the stub, after the scope refusal', (() => { const b = ud.slice(ud.indexOf('static void UdFade(Sim s)'), ud.indexOf('static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar')); const p = b.indexOf('if (UdPlayer(s))'), c = b.indexOf('UdCarOff(s);'), f = b.indexOf('s.SetObjectToReset();'); return p > 0 && c > p && f > c; })()],
+  ['car: only when EA would park or sell it, reservation cleared', ud.includes('if (!UnloadDesimCore.CarOff(car != null, s.LotHome != null)) return;') && /sUdCar\[s\.SimDescription\.SimDescriptionId\] = car;\s*s\.SetReservedVehicle\(null\);/.test(ud)],
+  ['car: back on the next Sim of the description, never the one that fades', ud.includes('if (s != null && !had && sUdCar.Count > 0) UdCarBack((SimDescription)(object)this, s);') && ud.includes('if (!FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) return;')],
+  ['car: reset per world', ud.includes('sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0;')],
+  // docs/handoff/far-household-1212.md F9
+  ['switch: polled each frame before the far takes, in every game state', /try \{ DsHouseholdTick\(\); \}[^\n]*\n\s*UhTick\(\);/.test(ud) && !ds.slice(ds.indexOf('static void DsHouseholdTick()'), ds.indexOf('Household act = Household.ActiveHousehold;')).includes('IsLiveState')],
+  ['switch: unknown scope (no active household) = nothing destroyed, nothing made', /Household act = Household\.ActiveHousehold;\s*if \(act == null\) return;/.test(ds)],
+  ['switch: only the active household or the selected Sim, by the rule', ds.includes('bool active = d.Household == act || (c != null && c == PlumbBob.SelectedActor);') && ds.includes('if (!active) continue;') && ds.includes('a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null,')],
+  ['switch: the fade ends as before a save (destroy + EA alarm cleanup)', /if \(a == UD\.kHhEnd\)\s*\{\s*Sim s = hit\.Old;\s*try \{ s\.Destroy\(\); AlarmManager\.Global\.OnDispose\(s\); \}/.test(ds)],
+  ['switch: made as EA makes a missing member (entry point, reset), no yield, one a second', ds.includes('try { s = hit.D.Instantiate(DsHome(hit.D).EntryPoint()); if (s != null) s.SetObjectToReset(); }') && ds.includes('sDsHhUs = CbNowUs() + 1000000;') && ds.includes('|| GameStates.IsPlayFlowState || CbNowUs() < sDsHhUs;')],
+  ['switch: a far take waits for the disposal of its Sim', ft.includes('if (!alive && t.S != null && t.D != null && t.D.CreatedSim == t.S) continue;') && ft.indexOf('t.D.CreatedSim == t.S) continue;') < ft.indexOf('int r = UD.PendStep(now - t.T0, alive);')],
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
   ['household rule IsPlayerSim (unknown = household: null description)', /s == null \|\| s\.SimDescription == null \|\| IsPlayerSim\(s\)/.test(ud)],
   ['cancel before walk-off or fade', ud.indexOf('CancelAllInteractions()') >= 0 && ud.indexOf('CancelAllInteractions()') < ud.indexOf('Terrain.GoHere')],
@@ -109,6 +126,7 @@ const shape: [string, boolean][] = [
   ['gate: names line up with the indexes', /\{ "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",\s*"farsimt4", "farhold", "farsimoneinst", "farsimnraas", "\[Far\] Surface", "far driver", "stood down" \}/.test(ft)],
   ['gate: read-back on change, capped, reset per world', /if \(g != sUhGateLast\)/.test(ft) && /sUhGateLines\+\+ < 20/.test(ft) && /sUhGateLast = -1; sUhGateLines = 0;/.test(ft) && / CbLogBoth\("clouded-desim: far gate "/.test(ft)],   // ShortcutLog alone never reaches ts3native.log
   ['harness: trip picks a venue that is open now', /if \(l\.IsCommunityLot && VisitCommunityLot\.SharedVisitVenueTests\(sTgSim, l, ref why\)\) return l;/.test(readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedTeleportGate.cs'), 'utf8'))],
+  ['farnpc: career holders first in all three picks, answers unchanged', (() => { const b = ft.match(/static string UhPlaceNpc\(\)\r?\n([\s\S]*?)\r?\n        \}\r?\n/)?.[1] ?? ''; return b.includes('for (int pass = 0; pass < UD.kPlacePasses; pass++)') && b.split('UhPlaceTakes(pass, ').length === 4 && b.indexOf('for (int pass') < b.indexOf('placed=on-lot') && ft.includes('static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }') && ['placed=on-lot";', 'placed=instantiated";', 'placed=moved on " + (s.LotCurrent == lot);'].every(x => b.includes(x)); })()],
   ['farcensus: wired, changes nothing', (() => { const b = ft.match(/static string UhCensus\(\)\r?\n([\s\S]*?)\r?\n        \}\r?\n/)?.[1] ?? ''; return b.includes('UD.CensusWhy(') && !/UhCount|Instantiate|Destroy\(|SetPosition|Ft4Wake|sFt4\.(Held|Wake|Refuse)/.test(b); })()],
   ['go-live log: at the rebuild, where the viewers are', /if \(r == 1\) Ft4GoLog\(d, kind\);/.test(t4)],
   ['gate: farstate names the gate and save keep', /" gate=" \+ sUhGateName\[g\] \+ " save-keep=" \+ ShortcutOn\("unloaddesimfarsave"\)/.test(ft)],

@@ -34,6 +34,11 @@ static class EventCrowdTest
         Eq("refused 5", false, EventCrowdCore.PushesOk(5));
 
         Eq("idle NPC", true, EventCrowdCore.MayTake(false, false, false, true));
+        Eq("proxy home out: pages in", true, EventCrowdCore.HomePagesIn(true, true, true));
+        Eq("home out, no vehicle proxy", false, EventCrowdCore.HomePagesIn(true, true, false));
+        Eq("proxy row, home loaded", false, EventCrowdCore.HomePagesIn(true, false, true));
+        Eq("no home", false, EventCrowdCore.HomePagesIn(false, false, false));
+        Eq("proxy slot", 8, EventCrowdCore.EProxyHome);
         Eq("player", false, EventCrowdCore.MayTake(true, false, false, true));
         Eq("odd", false, EventCrowdCore.MayTake(false, true, false, true));
         Eq("away", false, EventCrowdCore.MayTake(false, false, true, true));

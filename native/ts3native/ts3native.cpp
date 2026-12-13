@@ -18,7 +18,9 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.354-int1212d"  // integration-1212d + the three object-loss fixes of clouding (docs/handoff/dataloss-fold-1212d.md)
+#define TS3NATIVE_VERSION "0.36.361-int1212e"  // feature/far-sim-1212e: the far-Sim lanes (0.36.360) merged with integration-1212e 5a5fc5d64 (0.36.354, object-loss fixes); docs/handoff/far-sim-1212e.md
+// was "0.36.360-int1212d"  // integration-1212d c17c7fbcd + the far-Sim lanes (feature/far-sim-1212d, docs/handoff/far-sim-1212d-merge-1213.md); 354-359 left free for merge/integration-1212d
+// was "0.36.354-int1212d"  // integration-1212d + the three object-loss fixes of clouding (docs/handoff/dataloss-fold-1212d.md)
 // was "0.36.353-int1212d"  // integration-1212d with [EaCrashFixes] DeviceListLock; never run
 // was "0.36.352-devlist1213"  // test build: int1212d + DeviceListLock
 // was "0.36.351-int1212d"  // integration-1212d = 1212c + far-Sim folds, re-cloud trigger, rabbit-hole cloud fixes, save guard both halves (docs/handoff/integration-1212d.md)

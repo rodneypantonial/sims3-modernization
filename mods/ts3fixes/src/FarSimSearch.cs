@@ -26,6 +26,7 @@ using System.Collections.Generic;
 using System.Text;
 using System;
 using FS = Ts3Fixes.FarSimSearchCore;
+using UD = Ts3Fixes.UnloadDesimCore;
 
 namespace Ts3Fixes
 {
@@ -40,8 +41,7 @@ namespace Ts3Fixes
     //   At most one per call and one per kFqGapMin sim-minutes. Nothing fits, or it cannot be built: EA's first answer, unchanged.
     //   Nobody away, switch off, or an NPC asks: EA's answer, no test, no random number drawn (EA's search draws none either; its
     //   callers pick afterwards). A build draws from the random sequence, so the sequence differs from vanilla only after a find.
-    //   Away Sims come from FqSource. Now one source: the far records (FarSimT4.cs). The Sims the unload stub removed get a second
-    //   source next to their own list (DesimReturn.cs): add it to sFqSources, nothing else changes here.
+    //   Away Sims come from FqSource: the far records (FqFar, FarSimT4.cs), then the Sims the unload stub removed (FqClaim, F7).
     //   shortcut: FindSimOfRelationshipType drops Sims by gender after this method, so a non-empty answer it then empties wakes nobody.
     // A Sim that an accepted opportunity of the household names as target or source does not go far (FqOppTie, read by FsExcl's tie
     // rule): else the Sim just found would leave again after the dwell.
@@ -89,8 +89,17 @@ namespace Ts3Fixes
             }
             public override void MakeLive(SimDescription d, int place, Vector3 at)
             {
-                if (place == FS.PFootpath) { sFt4Pos[d.SimDescriptionId] = at; sFt4AsPlaced = d.SimDescriptionId; }
-                try { Ft4Wake(d, -1); } finally { sFt4AsPlaced = 0; }
+                ulong id = d.SimDescriptionId;
+                Vector3 old;
+                bool had = sFt4Pos.TryGetValue(id, out old), foot = place == FS.PFootpath;
+                if (foot) { sFt4Pos[id] = at; sFt4AsPlaced = id; }
+                try { Ft4Wake(d, -1); }
+                finally
+                {
+                    sFt4AsPlaced = 0;
+                    // the rebuild failed: the record keeps its own place, not the footpath (far-review far-search 2)
+                    if (foot && d.CreatedSim == null && sFt4.Has(id)) { if (had) sFt4Pos[id] = old; else sFt4Pos.Remove(id); }
+                }
             }
         }
 
@@ -115,7 +124,45 @@ namespace Ts3Fixes
             }
         }
 
-        static readonly FqSource[] sFqSources = { new FqFar() };
+        // F7 (docs/handoff/far-household-1212.md): the NPCs the unload stub removed (claims, DesimSave.cs). Boss, coworker and best
+        // friend of the household are refused by far, so they are always here. Not a far take (FqFar's), not a Sim that still
+        // fades, and only what a claim wake may make (UD.ClaimWakes: a home, not dead, no role, not away, never player scope).
+        // Place: an off-screen footpath near the home, as FqFar; a vehicle-proxy home or a footpath on a lot that is out = EA's answer.
+        sealed class FqClaim : FqSource
+        {
+            public override int Count { get { return UdOn() ? sDs.Count : 0; } }
+            public override void Collect(List<SimDescription> into)
+            {
+                foreach (DsRec r in sDs.Values)
+                    try
+                    {
+                        SimDescription d = r.D;
+                        Lot home = d == null ? null : DsHome(d);
+                        if (d == null || DrFar(r) || !UD.ClaimWakes(d.CreatedSim != null, false, DrReturnable(d), home != null && UdAway(d, home))) continue;
+                        into.Add(d);
+                    }
+                    catch (Exception) { }
+            }
+            public override int Place(SimDescription d, out Vector3 at)
+            {
+                at = Vector3.Invalid;
+                Lot home = DsHome(d);
+                bool proxy = d.LotHome != null && CbOut(d.LotHome) && CbIsProxy(d.LotHome.LotId, CloudedReaderProxyCore.kPxVehicle);
+                bool foot = !proxy && home != null && VfwRoadSpot(home.EntryPoint(), out at);
+                return FS.Place(proxy, false, true, foot, foot && CbOut(LotManager.GetLotAtPoint(at)));
+            }
+            public override void MakeLive(SimDescription d, int place, Vector3 at)
+            {
+                // synchronous and marked as the return's, as EcMake and ClwWake; the Instantiate hook ends the claim and gives the stash back
+                ulong was = sDrMaking;
+                sNoYield++;
+                sDrMaking = d.SimDescriptionId;
+                try { Sim s = d.Instantiate(at); if (s != null) s.AttemptToPutInSafeLocation(false); }
+                finally { sDrMaking = was; sNoYield--; }
+            }
+        }
+
+        static readonly FqSource[] sFqSources = { new FqFar(), new FqClaim() };
 
         static void ApplyFarSimSearch()
         {

@@ -44,8 +44,9 @@ namespace Ts3Fixes
     // scope / fallback rebuilds (EA placeholder gone) / save flushes.
     public static partial class Fixes
     {
-        const int kFt4 = 5540, kFt4LogCap = 20, kFt4PerFrame = 2, kFt4GapCm = 5000, kFt4DwellMin = 30;
+        const int kFt4 = 5540, kFt4LogCap = 20, kFt4GapCm = 5000, kFt4DwellMin = 30;
         static readonly FarSimT4Core sFt4 = new FarSimT4Core();
+        static long sFt4NearUs = -1;   // real time of the last approach wake
         static readonly Dictionary<ulong, SimDescription> sFt4Desc = new Dictionary<ulong, SimDescription>();
         static readonly Dictionary<ulong, Sim.Placeholder> sFt4Ph = new Dictionary<ulong, Sim.Placeholder>();
         static readonly Dictionary<ulong, Vector3> sFt4Pos = new Dictionary<ulong, Vector3>();
@@ -62,6 +63,8 @@ namespace Ts3Fixes
         // Still refused with farcareer on. Its detach removes the work-day-end alarm (docs/349 C-a), but the end of a running beeper page
         // is an alarm on the Sim: it dies with the Sim, mPunishForMissingWork stays set and HoursUntilWork is 0 for good [verified, read].
         static bool Ft4CareerOk(SimDescription d) { return !(d.Occupation is Medical) && !(d.Occupation is LawEnforcement); }
+        // which spot farrebuildunseen asks first for a far record: its own, or the home footpath (UnloadDesimCore.TakeOwnFirst)
+        static bool Ft4OwnFirst(bool placeholder, ulong id, Vector3 at) { return UnloadDesimCore.TakeOwnFirst(placeholder, sFt4Pos.ContainsKey(id), sFt4Pos.ContainsKey(id) && CbOut(LotManager.GetLotAtPoint(at))); }
         static FieldInfo Ft4DescField() { return sFt4DescF ?? (sFt4DescF = typeof(Sim.Placeholder).GetField("mSimDescription", BindingFlags.Instance | BindingFlags.NonPublic)); }
 
         sealed class Ft4Ops : T4.IOps
@@ -94,7 +97,9 @@ namespace Ts3Fixes
                     sFt4Pos.TryGetValue(id, out at);
                     if (!sUhNoPh.ContainsKey(id)) sFt4Fallback++;   // docs/385: an unload take has no placeholder by design
                     Vector3 spot;
-                    if (sFt4AsPlaced != id && FrbAt(d, at, false, "far take", out spot)) at = spot;   // a search's footpath is already unseen
+                    // own spot first when it is known and not on a lot that is out (far-review M2): a venue visitor comes back at the
+                    // venue and a festival spot (EventCrowd.cs EcMake) is kept; else beside its home
+                    if (sFt4AsPlaced != id && FrbAt(d, at, Ft4OwnFirst(false, id, at), "far take", out spot)) at = spot;   // a search's footpath is already unseen
                     Sim s = d.Instantiate(at);
                     if (s != null && sFt4AsPlaced != id) s.AttemptToPutInSafeLocation(false);
                 }
@@ -217,7 +222,10 @@ namespace Ts3Fixes
             try
             {
                 if (!on || sFs == null) { Ft4Flush(false); return; }  // farsimt4, farsimt3 or farhold switched off
-                int budget = kFt4PerFrame;
+                // F4 (docs/handoff/far-household-1212.md): an approach or camera jump makes one Sim per real second, as the desim return
+                // does; scope, age and invalid wakes stay at once
+                long us = CbNowUs();
+                bool near = T4.NearMay(us, sFt4NearUs);
                 foreach (ulong id in sFt4.Ids())
                 {
                     SimDescription d;
@@ -234,8 +242,9 @@ namespace Ts3Fixes
                     bool cld = sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimfarwake");
                     int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
                         live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm));
-                    if (k == T4.KNear && budget > 0 && FrbWaits(d, at, live)) continue;   // farrebuildunseen
-                    if (k < 0 || (k == T4.KNear && budget-- <= 0)) continue;
+                    if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
+                    if (k < 0 || (k == T4.KNear && !near)) continue;
+                    if (k == T4.KNear) { near = false; sFt4NearUs = us; }
                     if (k == T4.KNear && cld) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
                     Ft4Wake(d, k);
                     if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go

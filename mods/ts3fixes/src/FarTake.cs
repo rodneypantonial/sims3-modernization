@@ -180,6 +180,9 @@ namespace Ts3Fixes
                 try
                 {
                     bool alive = t.S != null && !t.S.HasBeenDestroyed;
+                    // destroyed, EA's Dispose not run yet (it clears CreatedSim first thing [verified, Sim.Dispose IL]): one more frame.
+                    // The "built again" branch below would put the car back on that Sim, and its dispose parks or sells it (F5, F9).
+                    if (!alive && t.S != null && t.D != null && t.D.CreatedSim == t.S) continue;
                     int r = UD.PendStep(now - t.T0, alive);
                     if (r == UD.kPendWait) continue;
                     sUhTakes.RemoveAt(i);
@@ -260,23 +263,28 @@ namespace Ts3Fixes
             // a home inside R_far + gap never hands off (UhHoldStays): say so instead of a hollow run
             if (sFs == null || !UD.HoldStays(FsDistCm(lot.EntryPoint()), UhWakeCm(), kFt4GapCm))
                 return "clouded-desim: farnpc " + at + " near (no NPC home past R_far + gap, or no far driver)";
-            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (UhEligible(s) && s.LotCurrent == lot) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=on-lot";
-            if (lot.Household != null)
-                foreach (SimDescription d in lot.Household.SimDescriptions)
-                {
-                    if (d == null || d.CreatedSim != null || !Ft4AgeOk(d) || !Ft4CareerOk(d)) continue;
-                    Sim s = d.Instantiate(lot.EntryPoint());
-                    if (UhEligible(s)) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=instantiated";
-                }
-            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            // FarSimT4Check "level-arm" needs a held NPC with a career: career holders first, then anyone (UD.PlaceTakes)
+            for (int pass = 0; pass < UD.kPlacePasses; pass++)
             {
-                if (!UhEligible(s) || !TownieUnseen(s, null)) continue;
-                try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
-                s.SetPosition(lot.EntryPoint());
-                return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=moved on " + (s.LotCurrent == lot);
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (UhEligible(s) && s.LotCurrent == lot && UhPlaceTakes(pass, s.SimDescription)) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=on-lot";
+                if (lot.Household != null)
+                    foreach (SimDescription d in lot.Household.SimDescriptions)
+                    {
+                        if (d == null || d.CreatedSim != null || !Ft4AgeOk(d) || !Ft4CareerOk(d) || !UhPlaceTakes(pass, d)) continue;
+                        Sim s = d.Instantiate(lot.EntryPoint());
+                        if (UhEligible(s)) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=instantiated";
+                    }
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (!UhEligible(s) || !TownieUnseen(s, null) || !UhPlaceTakes(pass, s.SimDescription)) continue;
+                    try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                    s.SetPosition(lot.EntryPoint());
+                    return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=moved on " + (s.LotCurrent == lot);
+                }
             }
             return "clouded-desim: farnpc " + at + " none eligible";
         }
+        static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }
         static bool UhEligible(Sim s)
         {
             if (s == null || s.HasBeenDestroyed || UdPlayer(s)) return false;
@@ -291,7 +299,8 @@ namespace Ts3Fixes
         {
             if (sFs == null) return "clouded-desim: far census none (no far driver)";
             Dictionary<ulong, int> bodies = new Dictionary<ulong, int>();
-            int twice = 0, npc = 0, hh = 0, held = 0, far = 0, nobody = 0;
+            int twice = 0, npc = 0, hh = 0, held = 0, far = 0, nobody = 0, farOld = 0, farNew = 0, bEnd = 0, bOther = 0, bCarry = 0;
+            bool buffsOn = ShortcutOn("farsimbuffs");
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 if (s == null || s.HasBeenDestroyed || s.SimDescription == null) continue;
@@ -310,7 +319,7 @@ namespace Ts3Fixes
                     if (d == null || d.Household != h || d.IsDead || d.IsEnrolledInBoardingSchool()) continue;
                     if (IsPlayerDesc(d)) { hh++; continue; }
                     npc++;
-                    if (sFt4.Has(d.SimDescriptionId)) { held++; far++; continue; }
+                    if (sFt4.Has(d.SimDescriptionId)) { held++; far++; farOld++; farNew++; continue; }
                     Sim s = d.CreatedSim;
                     if (s == null || s.HasBeenDestroyed) { nobody++; continue; }
                     FM.Rec r = sFs.Find(d.SimDescriptionId);
@@ -320,13 +329,34 @@ namespace Ts3Fixes
                     if (w == "age" && Ft4HumanAgeOk(d)) w = "occult";   // Ft4AgeOk also refuses occults (FarSimWho.cs)
                     why.TryGetValue(w, out c);
                     why[w] = c + 1;
+                    // old and new moodlet rule (far-buff-rule-1212.md to-do 2): the switch is not flipped, the rule is asked both ways.
+                    // The tie and every later fact are asked again, so a Sim the new rule lets through must still pass them.
+                    int cls = FbClass(s);
+                    if (cls == FarBuffCore.kEnd) bEnd++; else if (cls == FarBuffCore.kOther) bOther++; else if (cls == FarBuffCore.kCarry) bCarry++;
+                    bool farOther = false;
+                    if (cls == FarBuffCore.kCarry)
+                    {
+                        int xo;
+                        sFbAs = buffsOn ? 0 : 1;
+                        try { xo = LgTakeExcl(s, d); } finally { sFbAs = -1; }
+                        farOther = UD.CensusWhy(xo, "x", Ft4AgeOk(d), Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s), homeNear) == "eligible";
+                    }
+                    int fo = FarReproCore.CensusFar(cls, buffsOn, w == "eligible", farOther);
+                    if ((fo & 1) != 0) farOld++;
+                    if ((fo & 2) != 0) farNew++;
                 }
             }
             string l = "clouded-desim: far census npc=" + npc + " held=" + held + " far=" + far + " nobody=" + nobody + " twice=" + twice + " household=" + hh + " why";
             foreach (KeyValuePair<string, int> w in why) l += " " + w.Key + "=" + w.Value;
             DiagLine(l);
-            return l;
+            // counters 9340-9344 (fixes-9340): the last census, not a sum. far-old / far-new = held + NPCs with a body that could go far now
+            string l2 = "clouded-desim: far buffcensus far-old=" + farOld + " far-new=" + farNew + " buff-end=" + bEnd + " buff-other=" + bOther + " buff-carry=" + bCarry + " rule-on=" + (buffsOn ? 1 : 0);
+            int[] k = PatchCounters();
+            if (kUhBuffCensus + 4 < k.Length) { k[kUhBuffCensus] = farOld; k[kUhBuffCensus + 1] = farNew; k[kUhBuffCensus + 2] = bEnd; k[kUhBuffCensus + 3] = bOther; k[kUhBuffCensus + 4] = bCarry; }
+            DiagLine(l2);
+            return l + " | " + l2;
         }
+        const int kUhBuffCensus = 9340;
 
         // harness "cloudedborn farstate": one read-back line
 
@@ -342,6 +372,25 @@ namespace Ts3Fixes
                 + " npc-homes=" + ShortcutOn("cloudedsaveloadnpc") + " listed=" + PatchCounters()[kUhNpcListed] + " load-held=" + PatchCounters()[kUhLoadHeld];
             CbDiag(r);
             CbDiag(FwState());
+            foreach (string[] grp in sUhSw) CbDiag(UhSwLine(grp));
+            CbDiag("clouded-desim: far switches live-state: surface=" + (FxSurface(OnSimThread()) ? 1 : 0) + " driver=" + (sFs != null && FsoLive() ? 1 : 0) + " t4=" + (Ft4On() ? 1 : 0)
+                + " ring=" + (FrOn() ? 1 : 0) + " floor=" + (LgFloorOn() ? 1 : 0) + " crowd=" + (EcOn() ? 1 : 0) + " hbsaillive=" + (HsLiveOn() ? 1 : 0));
+            return r;
+        }
+
+        // "cloudedborn farstate", lines 3-6: what ShortcutOn answers for every switch of the far-on set (its tuning, a switch
+        // farfirst turns on, or the agent's table) and whether each part really runs, so a queue can pin every one by name.
+        // The "settings on" line of UserDiag.cs shows tunables only: farsim, farsimt3, farsimt4, farsimoneinst have none.
+        static readonly string[][] sUhSw = {
+            new[] { "core", "farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring", "farsimshadow", "farsimnraas" },
+            new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
+                "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems" },
+            new[] { "live", "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "clouddesimkeep",
+                "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes" } };
+        static string UhSwLine(string[] g)
+        {
+            string r = "clouded-desim: far switches " + g[0] + ":";
+            for (int i = 1; i < g.Length; i++) r += " " + g[i] + "=" + (ShortcutOn(g[i]) ? 1 : 0);
             return r;
         }
     }

@@ -5,13 +5,15 @@
 //   node tools/harness/live-tour.ts --self-check
 // An event place (festival, party) gives "event": true, "from" = its opening hour and "hours" instead of "to"; its samples start one hour before "from".
 // visit = the lot the selected Sim must stand on (a street spot: the lot beside it); at = camera target (default: that lot).
+// The selected Sim is put on that lot (place_sim, autonomy off) and put back when a job or errand takes him away: a walk took longer than the hours of a place
+// (2026-12-13, 6 hollow jobs, with and without our mod), and a visit to a festival is refused before it opens. Only the test's viewer; the counted Sims are not touched.
 import assert from 'node:assert/strict';
 
 type Ag = (cmd: string, args?: any) => Promise<any>;
 export type Place = { name: string; kind: 'street' | 'venue' | 'home'; visit: string; at?: number[]; type?: string; from: number; to: number; event?: boolean; hours?: number };
 export const EVENT_LEAD = 1; // hours before the opening
 type Io = { sleep: (ms: number) => Promise<unknown>; now: () => number; out: (l: string) => void };
-const SPEED = { normal: 'Normal', ultra: 'Triple' }, CAM_M = 30, STALL_S = 180, RESEND_S = 120;
+const SPEED = { normal: 'Normal', ultra: 'Triple' }, CAM_M = 30, STALL_S = 180, RESEND_S = 10;
 
 export const lotArg = (v: string) => v === 'home' ? 'home' : `lot:${BigInt(v)}`; // ts3agent FindLot reads decimal ids only
 
@@ -45,13 +47,15 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
     if (!first?.ok) throw new Error(`time: ${first?.error}`);
     const midnight = first.result.minutes_total - first.result.hour * 60; // all hours are of the day the tour starts on
     if (first.result.hour >= start(places[0])) return { ok: false, error: `FAIL: hollow: the tour starts at hour ${first.result.hour}, after ${places[0].name} opens (${start(places[0])})` };
+    const still = await ag('autonomy', { enabled: false, sim: 'active' });
+    if (!still?.ok) throw new Error(`autonomy: ${still?.error}`);
     let samples = 0;
     for (const p of places) {
       const lot = lotArg(p.visit), at = p.at;
       const setCam = () => ag('camera', at ? { pos: { x: at[0], y: at[1] + 30, z: at[2] - 30 }, target: { x: at[0], y: at[1], z: at[2] } } : { lot });
       await ag('dialog_expect', { seconds: 900, accept_all: true, all_seconds: 900 }); // an open dialog stops the clock; ts3agent caps the window at 900 s, so once per place
-      const cam = await setCam();
-      if (!cam?.ok) throw new Error(`camera ${p.name}: ${cam?.error}`);
+      const atLot = await ag('camera', { lot }), spot = atLot?.result?.lot_centre, cam = at ? await setCam() : atLot;
+      if (!spot || !cam?.ok) throw new Error(`camera ${p.name}: ${atLot?.error ?? cam?.error ?? 'no lot centre'}`);
       const want = at ? { x: at[0], z: at[2] } : cam.result.lot_centre;
       const bads: Record<string, number> = {}, hours: Record<string, number> = {}, sum: Record<string, number> = {};
       const seen = new Set<string>();
@@ -63,8 +67,8 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
         const h = r ? (r.minutes_total - midnight) / 60 : -1;
         if (h >= p.to) break;
         const bad = sampleBad(p, c, want), there = !!r?.sel_lot && r.sel_lot === r.place_lot, open = h >= start(p);
-        if (r && !there && !r.sel_trip && io.now() - sentAt >= RESEND_S * 1000) {
-          const go = p.visit === 'home' ? await ag('sim_go_home', { sim: 'active' }) : await ag('sim_visit_lot', { sim: 'active', lot, autonomous: false });
+        if (r && !there && io.now() - sentAt >= RESEND_S * 1000) {
+          const go = await ag('place_sim', { sim: 'active', x: spot.x, z: spot.z });
           sentAt = io.now();
           io.out(`livetour: send place=${p.name} hour=${r.hour} ${go?.ok ? JSON.stringify(go.result).slice(0, 200) : 'ERROR ' + go?.error}`);
         }
@@ -84,7 +88,7 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
             sum.arrivals = arrivals;
           }
         }
-        const goal = open && there ? 'normal' : 'ultra';
+        const goal = open ? 'normal' : 'ultra'; // the hours of a place never run off at ultra while the Sim is away
         if (r && r.speed !== SPEED[goal]) await ag('set_speed', { speed: goal }); // refused while a dialog is up: asked again at the next poll
         await ag('keep_alive', {}); // household needs: the selected Sim stays at the place
         await io.sleep((open && there ? everyS : 5) * 1000);
@@ -104,15 +108,17 @@ export async function selfCheck(): Promise<void> {
   const places: Place[] = [{ name: 'v', kind: 'venue', visit: '0x10', type: 'kBigPark', from: 10, to: 11 }, { name: 'h', kind: 'home', visit: 'home', from: 11, to: 13 }];
   // a fake game: 1 s wall = 1 sim minute (normal) or 5 (ultra); a trip takes 20 sim minutes
   const run = async (o: any = {}) => {
-    let t = 0, min = 1440 + (o.start ?? 9) * 60, speed = 'Normal', sel = '0xH', goal = '', due = 0;
+    let t = 0, min = 1440 + (o.start ?? 9) * 60, speed = 'Normal', sel = '0xH', goal = '', due = 0, camLot = '', still = false, left = false;
     const lines: string[] = [], sent: string[] = [];
     const ag: Ag = async (cmd, a) => {
       if (cmd === 'time') return { ok: true, result: { hour: min / 60 - 24, minutes_total: min } };
-      if (cmd === 'camera') return { ok: true, result: { lot_centre: { x: 5, z: 5 } } };
+      if (cmd === 'camera') { if (a.lot) camLot = a.lot; return { ok: true, result: { lot_centre: { x: 5, z: 5 } } }; }
       if (cmd === 'set_speed') { speed = a.speed === 'ultra' ? 'Triple' : 'Normal'; return { ok: true }; }
-      if (cmd === 'sim_visit_lot' || cmd === 'sim_go_home') { sent.push(cmd); if (!o.stay) { goal = cmd === 'sim_go_home' ? '0xH' : '0xV'; due = min + 20; } return { ok: true, result: { queued: !o.stay } }; }
+      if (cmd === 'autonomy') { still = !a.enabled; return { ok: true, result: {} }; }
+      if (cmd === 'place_sim') { assert.ok(still && a.x === 5 && a.z === 5); sent.push(camLot); if (!o.stay) { goal = camLot === 'home' ? '0xH' : '0xV'; due = min + 5; } return { ok: true, result: {} }; }
       if (cmd !== 'live_census') return { ok: true, result: {} };
       if (goal && min >= due) { sel = goal; goal = ''; }
+      if (o.work && !left && min > 1440 + 625) { left = true; sel = '0xW'; } // his job takes him away once
       const home = a.lot === 'home';
       return { ok: true, result: { day: 'Monday', hour: min / 60 - 24, minutes_total: min, speed, venue: 4, street: 1, near: 3, guests: 2, guest_ids: min > 1440 + 710 ? ['1', '2'] : ['1'], total: 50, hidden: 6, animals: 1,
         errors: o.errors ?? 0, place_lot: home ? '0xH' : '0xV', place_type: home ? 'kNone' : o.type ?? 'kBigPark', sel_lot: sel, sel_trip: !!goal, cam_x: o.cam ?? 5, cam_z: 5 } };
@@ -122,12 +128,16 @@ export async function selfCheck(): Promise<void> {
   };
   const a = await run();
   assert.equal(a.r.result?.startsWith('live_tour: 2 of 2 places sampled, '), true, JSON.stringify(a.r));
-  assert.deepEqual(a.sent, ['sim_visit_lot', 'sim_go_home'], 'a Sim on its way is not sent twice');
+  assert.deepEqual(a.sent, ['lot:16', 'home'], 'a Sim who is there is not put there again');
+  const w = await run({ work: true });
+  assert.equal(w.r.ok, true, JSON.stringify(w.r)); assert.deepEqual(w.sent, ['lot:16', 'lot:16', 'home'], 'taken away by his job: put back in time');
   assert.match(a.of('livesample: place=v')[0], / ok=1 why=- day=Monday hour=10\S* min=\S+ speed=\S+ venue=4 street=- near=3 guests=- arrivals=- live=50 hidden=6 /);
   assert.match(a.of('livesample: place=h')[0], / ok=0 why=household .* venue=- street=- near=- guests=- arrivals=- live=- hidden=- /, 'still on the way: no count, not 0');
   assert.match(a.of('livetour: place=h kind=home')[0], / bad=household:\d+ hours=11:\d\S* .*guests=2\.00 arrivals=1 /, 'the guest found at the start is no arrival');
   const hollow = async (o: any, re: RegExp) => { const x = await run(o); assert.equal(x.r.ok, false); assert.match(x.r.error!, re); };
   await hollow({ stay: true }, /^FAIL: hollow: no sample counts at v: household \d+/);
+  { const s = (await run({ stay: true })).of('livesample: place=v'); // the first sample still shows the speed of the way there
+    assert.ok(s.length > 5 && s.slice(1).every(l => / speed=Normal /.test(l)), `the hours of a place run at Normal speed also while the Sim is away: ${s[1]}`); }
   await hollow({ cam: 99 }, /hollow: no sample counts at v: camera/);
   await hollow({ type: 'kGym' }, /hollow: no sample counts at v: type/);
   await hollow({ errors: 1 }, /hollow: no sample counts at v: errors/);
@@ -148,3 +158,5 @@ if (process.argv[1]?.endsWith('live-tour.ts') && process.argv.includes('--self-c
 // mutant: ["guests at the start are arrivals","if (base) r.guest_ids","if (false) r.guest_ids"]
 // mutant: ["place without a good sample passes","if (!ok) return { ok: false","if (false) return { ok: false"]
 // mutant: ["event lead hour dropped","(p.event ? EVENT_LEAD : 0)","0"]
+// mutant: ["hours run off at ultra while the Sim is away","const goal = open ? ","const goal = open && there ? "]
+// mutant: ["put back too late","RESEND_S = 10","RESEND_S = 1200"]

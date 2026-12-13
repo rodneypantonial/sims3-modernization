@@ -84,6 +84,13 @@ namespace Ts3Agent
                 foreach (Household x in Household.sHouseholdList)
                     if (x != null && x != cur && x.LotHome != null && !x.IsSpecialHousehold && !x.IsPreviousTravelerHousehold && x.NumMembers > 0 && (h == null || x.NumMembers > h.NumMembers)) h = x;
             }
+            else if (want != null && want.StartsWith("@fixes:")) // a household id a ts3fixes harness check chose (static ulong field of Ts3Fixes.Fixes, e.g. FarReproHousehold)
+            {
+                Type ft = FindType("Ts3Fixes.Fixes");
+                FieldInfo ff = ft == null ? null : ft.GetField(want.Substring(7), BindingFlags.Public | BindingFlags.Static);
+                if (ff == null || ff.FieldType != typeof(ulong)) throw new McpException("no public static ulong Ts3Fixes.Fixes." + want.Substring(7));
+                h = Household.Find((ulong)ff.GetValue(null));
+            }
             else
                 foreach (Household x in Household.sHouseholdList)
                     if (x != null && (Util.Id(x.HouseholdId) == want || x.Name == want)) { h = x; break; }

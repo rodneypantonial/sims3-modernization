@@ -10224,6 +10224,15 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 2,990 of 3,000 rounds end with a broken list (the test yields between the steps, so this is no real-life rate); with it 0 of 3,000.
 13 mutants of devlist.cpp, all killed.
 
+## 848. Far-Sim -on set: farsimring with farfirst (2026-12-12, docs/handoff/far-sim-1212d.md; built, not run)
+
+| id | where | claim | basis | check | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-848-1 | handoff far-sim-1212d | With `farfirst` on, `farsimring` on as well is safe: its near scan and 4-a-frame budgets only spread go-lives and parks of non-household Sims the live driver already owns | code read (FarSimRing.cs: FrOn needs the live driver; household, selected and unknown scope are never parked, so never in the grid) | first far-on game job: counters 5303, 5304, 5309 | all three 0, `far switches live-state` shows `ring=1` | any of them above 0, or a household Sim in a ring line | inferred |
+| I-848-2 | handoff far-sim-1212d | Without `farsimring`, `farsimfloor` and `eventcrowd` still act, but only on T4 records and removed or homeless Sims; parked T3 Sims are never picked | code read (Liveness.cs LgFloor and EventCrowd.cs EcCands: the parked loop is inside `if (FrOn())`) | far-on job with `farsimring=0` set by the agent: floor wakes by kind | wakes of kind T4 only | a T3 wake | inferred |
+| I-848-4 | handoff far-sim-1212d | `farsimnraas` on with `farfirst` is safe without NRaas too: its five entry points only wake a far Sim before EA's own code touches it | code read (FarSimNraas.cs FsnTouch; household Sims are never far) | far-on job: counters 4917, 4918 | both 0 | ownerConflict or errors above 0 | inferred |
+| I-848-3 | handoff far-sim-1212d | The game reads `kFarSimRing` from the package's tuning XML like every other bool tuning of Instantiator | same declaration and XML line as `kFarFirst`; tuning read not traced for this field | `settings on:` line of a run with `--on kFarSimRing` | `kFarSimRing` listed | not listed | inferred |
+
 ## Travel save gates (docs/handoff/travel-save-hold-1213.md; 2026-12-13, built, NOT RUN)
 - [verified, decompiled] Every trip out passes `TravelUtil.FinalBoardingCall` before any teardown, and false is EA's own cancel. `SaveTravel` has three callers (GameStates.cs:1643, 1678, 1785); none acts on its result.
 - [verified, decompiled] The town move writes the old town only in `MovingWorldUtil.SaveGameForWorldMove`; `MoveToNewWorld` has no save.

@@ -180,6 +180,7 @@ static class UnloadDesimTest
         Eq("career", UnloadDesimCore.CensusWhy(0, "none", true, false, true, true, true), "census: career"); Eq("homeNear", UnloadDesimCore.CensusWhy(0, "none", true, true, false, true, true), "census: home near");
         Eq("seen", UnloadDesimCore.CensusWhy(0, "none", true, true, true, true, false), "census: seen"); Eq("near", UnloadDesimCore.CensusWhy(0, "none", true, true, false, true, false), "census: near");
         Eq("homeNear", UnloadDesimCore.CensusWhy(0, "none", true, true, false, false, true), "census: out, home near"); Eq("eligible", UnloadDesimCore.CensusWhy(0, "none", true, true, false, false, false), "census: eligible");
+        Eq(2, UnloadDesimCore.kPlacePasses, "farnpc: two passes"); Eq(true, UnloadDesimCore.PlaceTakes(0, true), "farnpc: career first"); Eq(false, UnloadDesimCore.PlaceTakes(0, false), "farnpc: no career waits for pass 1"); Eq(true, UnloadDesimCore.PlaceTakes(1, false), "farnpc: then anyone");
         Eq(true, UnloadDesimCore.LaterReady(true, false, false), "later: ready"); Eq(false, UnloadDesimCore.LaterReady(false, false, false), "later: no native answer");
         Eq(false, UnloadDesimCore.LaterReady(true, true, false), "later: sliced page-in"); Eq(false, UnloadDesimCore.LaterReady(true, false, true), "later: checks pending");
 
@@ -215,6 +216,9 @@ static class UnloadDesimTest
         Eq("wait-seen", UnloadDesimCore.RetName(UnloadDesimCore.kRetSeen), "ret name"); Eq("step 8", UnloadDesimCore.RetName(8), "ret name: unknown");
 
         Eq(true, UnloadDesimCore.RebuildWaits(false, 19999999), "rebuild: seen, waits"); Eq(false, UnloadDesimCore.RebuildWaits(false, 20000000), "rebuild: limit over"); Eq(false, UnloadDesimCore.RebuildWaits(true, 0), "rebuild: unseen spot");
+        Eq(true, UnloadDesimCore.TakeOwnFirst(true, false, true), "own first: placeholder"); Eq(true, UnloadDesimCore.TakeOwnFirst(false, true, false), "own first: known spot on a loaded lot (venue, festival spot)");
+        Eq(false, UnloadDesimCore.TakeOwnFirst(false, false, false), "own first: unknown spot"); Eq(false, UnloadDesimCore.TakeOwnFirst(false, true, true), "own first: spot on a lot that is out");
+        Eq("own", UnloadDesimCore.SrcName(UnloadDesimCore.kSrcOwn), "spot source name"); Eq("footpath", UnloadDesimCore.SrcName(UnloadDesimCore.kSrcFootpath), "spot source name"); Eq("entry", UnloadDesimCore.SrcName(UnloadDesimCore.kSrcEntry), "spot source name"); Eq("least-visible", UnloadDesimCore.SrcName(UnloadDesimCore.kSrcLeast), "spot source name");
         Eq(true, UnloadDesimCore.ClaimWakes(false, false, true, false), "claim wake"); Eq(false, UnloadDesimCore.ClaimWakes(true, false, true, false), "claim wake: has a Sim"); Eq(false, UnloadDesimCore.ClaimWakes(false, true, true, false), "claim wake: world ends");
         Eq(false, UnloadDesimCore.ClaimWakes(false, false, false, false), "claim wake: scope, dead, odd"); Eq(false, UnloadDesimCore.ClaimWakes(false, false, true, true), "claim wake: away");
 
@@ -224,6 +228,22 @@ static class UnloadDesimTest
         Eq(0, UnloadDesimCore.KeptWhy(true, true, true, 1), "kept: household on the lot"); Eq(UnloadDesimCore.kTieHeading, UnloadDesimCore.KeptWhy(true, false, false, 0), "kept: household heading there");
         Eq(UnloadDesimCore.kTieCarried, UnloadDesimCore.KeptWhy(false, true, true, 5), "kept: carried"); Eq(5, UnloadDesimCore.KeptWhy(false, true, false, 5), "kept: the tie"); Eq(0, UnloadDesimCore.KeptWhy(false, true, false, 0), "kept: older odd Sim");
         Eq("unknown", UnloadDesimCore.TieName(UnloadDesimCore.kTieUnknown), "tie names line up");
+
+        // F5: the reserved vehicle leaves a faded Sim only when EA's dispose would park or sell it
+        Eq(true, UnloadDesimCore.CarOff(true, true), "car: resident with a reserved car"); Eq(false, UnloadDesimCore.CarOff(false, true), "car: none reserved");
+        Eq(false, UnloadDesimCore.CarOff(true, false), "car: no home, EA destroys it and pays nobody");
+
+        // F9: a claim whose description the player plays now (active, fading, doomed, hasSim, skip, held)
+        Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(false, true, false, true, false, false), "switch: an NPC's fade runs on");
+        Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(false, false, false, false, false, false), "switch: an NPC with no Sim is the return's");
+        Eq(UnloadDesimCore.kHhEnd, UnloadDesimCore.HouseholdClaim(true, true, false, true, false, false), "switch: the fade of a household Sim ends");
+        Eq(UnloadDesimCore.kHhEnd, UnloadDesimCore.HouseholdClaim(true, true, false, true, true, true), "switch: ends in Edit Town too, whatever the Sim");
+        Eq(UnloadDesimCore.kHhWait, UnloadDesimCore.HouseholdClaim(true, true, true, true, false, false), "switch: destroyed, not disposed: waits");
+        Eq(UnloadDesimCore.kHhWait, UnloadDesimCore.HouseholdClaim(true, false, true, true, false, false), "switch: doomed Sim of another path: waits");
+        Eq(UnloadDesimCore.kHhMake, UnloadDesimCore.HouseholdClaim(true, false, false, false, false, false), "switch: no Sim: made at home");
+        Eq(UnloadDesimCore.kHhWait, UnloadDesimCore.HouseholdClaim(true, false, false, false, false, true), "switch: no make in Edit Town / within the second");
+        Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, false, true, false), "switch: away, dead, no home: EA's");
+        Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, true, false, false), "switch: has a Sim that does not fade");
 
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
