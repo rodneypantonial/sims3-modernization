@@ -5,7 +5,7 @@ Branch `bugfix/far-liveness-f2-1213`, worktree `.claude/worktrees/far-liveness-f
 (branch `docs/far-return-table-1212`), finding F2, rows 2a, 2e, 2g, 2h.
 Markers: [code] = read at the line given; [EA169] = read in the IL of `game-copy/assemblies-ea169`; [inferred].
 
-**State: ts3fixes compiles for EA 1.69 and Steam 1.67 (work copies, not registered); selftests liveness, eventcrowd, farrepro, faron pass with their old cases (no case for the new rules yet); nothing run in the game.**
+**State: ts3fixes compiles for EA 1.69 and Steam 1.67; EA set far-liveness-f2-1213-ea169 registered; selftests liveness, eventcrowd, farrepro, faron, householdexempt pass; mutants all killed; queue dry run ok; nothing run in the game; not folded into integration.**
 
 ## Cause, confirmed [code]
 `mods/ts3fixes/src/Liveness.cs` `LgT4` (line 196-197 at 1f717e51c) refuses an id in `sUhNoPh` (an unload take) and any id without a
@@ -49,17 +49,29 @@ must be 0) and the repro checks that, not the home. Venue and visit: the home mu
 LivenessCore.cs, Liveness.cs, EventCrowd.cs (EcCands filter, EcSpot start point), Fixes.cs, Instantiator.cs, FarTake.cs (read-back),
 FarReproChecks.cs, FarReproCore.cs, ts3agent PatchHandlers.cs (name list), build-fixes.ts, far-on.json, faron/run.ts, registry.md.
 
-## Left, in order
-1. DONE: ts3fixes compiles for both. Still to build: ts3agent (name list only), and register the builds in builds.json.
-2. DONE (cases and source pins, both PASS; farrepro 42 cases). Left: `run-mutants.ts` on LivenessCore.cs and FarReproCore.cs (one at a time on this machine), not started.
-3. `householdexempt` selftest FAILS until sites.json lists the 4 new scope sites in Liveness.cs (AwayMay line in LaBring, the two IsPlayerSim lines in LaBring and LaPush, the LaForce filter) and re-pins `Household act = Household.ActiveHousehold;` (now also in LaForce). Review, then list. `check-live-map.ts --check` and `fix-repro-check.ts`: not run.
-4. Repro `far-away-sv` in repros.json (prefix of `far-eventcrowd-sv` up to `farstate`, Sunday 11:00, off arm, `patches farsimaway`,
-   on arm: away-arm, away-venue, poll `LivenessOp away` + `away venue expect fixed`, same for visit, `npcparty-away`, host check,
-   farcensus `twice=0`), regexCases from the format strings above, queue `far-liveness-f2-1213.json` (version read-back as the
-   other far queues, scriptErrorsMax 0), dry run with `TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe`.
-5. docs/registry.md row text (slot 6 = paged, 7 = spare), docs/51 entries, docs/index.md, PLAN.md, builds.json.
-6. Walkers (row 2h): NOT built. Design note: G1 with the spot 60-120 m from the camera target instead of near the venue
-   (`EcSpot` with a camera-centred ring), then the venue push so the Sim walks through view; 2-3 h.
+## Done since 8ff839469 (2026-12-13, second agent)
+- Household review of the pickers with fresh eyes: no finding. Every path to a make goes through `EcMay` (list) and `AwayMay` (make),
+  both on `IsPlayerDesc` (null, no household, no active household, any error = household); `LaPush` refuses `IsPlayerSim`.
+  `householdexempt` lists the 6 new Liveness.cs sites (5 new lines and the second `Household.ActiveHousehold` read) and passes.
+- Mutants: LivenessCore.cs 23 of 23 killed, FarReproCore.cs 22 of 22 (one new case for the older survivor "switch: member missing").
+- `FarReproCheck` `away venue wait` / `away visit wait`: answers "armed:" for the arrival poll (a WRONG answer throws).
+- Merged dev `feature/far-sim-1212d` @bff4049bf (EA set far-sim-1213-ea169, EA queue copies).
+- Build set `far-liveness-f2-1213-ea169`: ts3fixes and ts3agent for EA 1.69, registered (own lineage `far-liveness-f2-ea169`),
+  files in game-copy on the EA laptop only. Runs with ts3native.asi / ini `far-sim-1213-ea169` (no native change).
+- Repro `far-away-sv` (27 steps, no save, no travel) and queue `tools/harness/queues/far-liveness-f2-1213.json` (job sv-far-away,
+  about 30 min). Dry run with `TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe`: preflight ok (1 warn: the off-arm line is joined at run
+  time), reach 0 errors. `repro-wiring-selftest`, `check-live-map.ts --check` ok. `fix-repro-check.ts`: 5 FAILs, all on the base
+  too (4 stale exemptions, the farsim-search-clouded regex case); farsimaway is covered.
+- docs/registry.md row text, docs/51 section 850 (6 entries), docs/index.md, PLAN.md.
+
+## Left
+1. Game run of the queue (after the game chain, and after gate-check.ts on this branch; not run by an agent today).
+2. Not run here: selftest-all and gate-check.ts (a game chain was running). Run both before the fold into integration.
+3. Steam 1.67 package: compiles (work copy build/f2-steam167), not registered; the Alienware side builds its own set.
+4. Under TS3_LAUNCH=ea the game args are not passed, so `-disablestoryprogression` does not apply (as in the other EA far queues).
+5. Walkers (row 2h): NOT built, not a must-fix (no crash, lost Sim or save damage: only fewer Sims walking through view).
+   Design note: G1 with the spot 60-120 m from the camera target instead of near the venue (`EcSpot` with a camera-centred
+   ring), then the venue push so the Sim walks through view; 2-3 h. Slot 9362 is kept for it.
 
 ## Risks [inferred]
 - A brought Sim later goes home: an eligible one is taken far at the trip start, another walks and EA's go-home pages the home in
@@ -73,4 +85,5 @@ cd .claude/worktrees/far-liveness-f2-1213
 TS3_REF_DIR=<repo>/game-copy/assemblies-ea169 TS3_BUILD_DIR=<repo>/build/f2-ea169 node tools/setup/build-fixes.ts
 TS3_REF_DIR=<repo>/game-copy/assemblies TS3_BUILD_DIR=<repo>/build/f2-steam167 node tools/setup/build-fixes.ts
 node tools/selftest/liveness/run.ts && node tools/selftest/eventcrowd/run.ts && node tools/selftest/farrepro/run.ts && node tools/selftest/faron/run.ts
+TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe node tools/harness/queue.ts tools/harness/queues/far-liveness-f2-1213.json --dry-run
 ```
