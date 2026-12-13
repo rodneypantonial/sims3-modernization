@@ -47,7 +47,7 @@ const shape: [string, boolean][] = [
   ['G2: unreadable scope stays household; IsPlayerDesc itself unchanged', /static bool DsPlayer\(SimDescription d\)\s*\{\s*try \{[^}]*\}\s*catch \(Exception\) \{ return true; \}/.test(ds)
     && readFileSync(join(SRC, 'PlayerScopeCore.cs'), 'utf8').includes('return descNull || householdNull || activeNull || sameHousehold || simSelectedOrSelectable;')],
   ['G2: detection: counter and log tail', ds.includes('if (noActive) { sDsNoActive += n.Made; PatchCounters()[kDsNoActive] = sDsNoActive; }') && ds.includes('(noActive ? " no-active-household=1" : "")')],
-  ['G1: ClearArea asks the placeholder rule last', ud.includes('if (!FarSurface.UnloadConfirmed(lot.LotId, out far)) { refs += "far in flight " + far; return false; }\n            return Ft4UnloadLot(lot, ref refs);')],
+  ['G1: ClearArea asks the placeholder rule last', /if \(!FarSurface\.UnloadConfirmed\(lot\.LotId, out far\)\) \{ refs \+= "far in flight " \+ far; return false; \}\r?\n(\s*\/\/[^\n]*\n)*\s*return Ft4UnloadLot\(lot, ref refs\);\r?\n        \}/.test(ud)],
   ['G1: take = placeholder destroyed, record marked no-placeholder, counted; scope and unreadable keep the lot', t4.includes('a = UnloadDesimCore.PlaceholderOnUnload(live, live && p.LotCurrent == lot, IsPlayerDesc(d)); }')
     && t4.includes('catch (Exception) { a = UnloadDesimCore.kPhKeep; }') && t4.includes('if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }\n                sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;')
     && t4.includes('return keep == 0;')],
