@@ -332820,7 +332820,7 @@
         "cmd": "delete_scratch",
         "args": {
           "saves": [
-            "DesimRefs-sv"
+            "Repro-DesimRefs-sv"
           ]
         }
       },
@@ -333073,7 +333073,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "DesimRefs-sv"
+          "name": "Repro-DesimRefs-sv"
         },
         "waitS": 5,
         "until": {
@@ -333108,7 +333108,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "DesimRefs-sv.sims3"
+          "file": "Repro-DesimRefs-sv.sims3"
         },
         "waitS": 10,
         "until": {
@@ -333257,7 +333257,7 @@
         "cmd": "delete_scratch",
         "args": {
           "saves": [
-            "DesimRefsOff-sv"
+            "Repro-DesimRefsOff-sv"
           ]
         }
       },
@@ -333510,7 +333510,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "DesimRefsOff-sv"
+          "name": "Repro-DesimRefsOff-sv"
         },
         "waitS": 5,
         "until": {
@@ -333545,7 +333545,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "DesimRefsOff-sv.sims3"
+          "file": "Repro-DesimRefsOff-sv.sims3"
         },
         "waitS": 10,
         "until": {
@@ -333638,7 +333638,7 @@
         "cmd": "delete_scratch",
         "args": {
           "saves": [
-            "DesimRefsCtl-sv"
+            "Repro-DesimRefsCtl-sv"
           ]
         }
       },
@@ -333875,7 +333875,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "DesimRefsCtl-sv"
+          "name": "Repro-DesimRefsCtl-sv"
         },
         "waitS": 5,
         "until": {
@@ -333910,7 +333910,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "DesimRefsCtl-sv.sims3"
+          "file": "Repro-DesimRefsCtl-sv.sims3"
         },
         "waitS": 10,
         "until": {
