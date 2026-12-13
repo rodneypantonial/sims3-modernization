@@ -143,6 +143,7 @@ const rootOfPath = (p: string) => /^(.*)[\\/]tools[\\/]harness[\\/](?:queues[\\/
 export function liveQueues(procs: Proc[], roots: string[]): LiveQueue[] {
   const out: LiveQueue[] = [];
   for (const p of procs) {
+    // mutant: ["queue.ts only named is counted", "if (!runsQueue(p.cmd)) continue;", "if (!/queue\\.ts/.test(p.cmd)) continue;"]
     if (!runsQueue(p.cmd)) continue;
     const a = argv(p.cmd), i = a.findIndex(x => /(^|[\\/])queue\.ts$/i.test(x));
     const file = a.slice(i + 1).find(x => /\.json$/i.test(x)); if (!file) continue;
