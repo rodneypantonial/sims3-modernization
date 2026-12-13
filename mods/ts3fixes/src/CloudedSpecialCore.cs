@@ -19,6 +19,27 @@ namespace Ts3Fixes
         public static bool LinkNamed(bool fieldMissing, string value) { return fieldMissing || !string.IsNullOrEmpty(value); }
         // objects read from other lots through named links
         public static bool Warp(bool caveLinks, bool isCave, bool wellLinks, bool isWell) { return (caveLinks && isCave) || (wellLinks && isWell); }
+        // §234: does the world hold a named link of this kind? liveLinked = a loaded object carries one; outBits = per lot that is out
+        // the kinds its objects link (1 cave, 2 well), -1 = not read since this load (a save-load deferred or born lot): then nobody
+        // can say "no link" yet
+        public const int kLinkCave = 1, kLinkWell = 2;
+        public static int Links(bool liveLinked, int kind, IEnumerable<int> outBits)
+        {
+            if (liveLinked) return CloudedCore.kYes;
+            int r = CloudedCore.kNo;
+            foreach (int b in outBits)
+            {
+                if (b < 0) r = CloudedCore.kUnknown;
+                else if ((b & kind) != 0) return CloudedCore.kYes;
+            }
+            return r;
+        }
+        // §234: the hold of one warp object outside the mark (re-cloud, save-load list); null = none. Unknown links hold.
+        public static string LiveHold(bool narrowOn, bool named, bool hhExempt, int links)
+        {
+            if (!CloudedCore.WarpHolds(narrowOn, links != CloudedCore.kNo, named, hhExempt)) return null;
+            return links == CloudedCore.kYes ? "named warp" : "named warp (links not read yet)";
+        }
         // a tomb lot: tomb facts yes and known not to be an apartment unit (unknown unit = not a tomb lot: the shell pins hold)
         public static bool TombLot(int tombOrShell, int apartmentUnit) { return tombOrShell == CloudedCore.kYes && apartmentUnit == CloudedCore.kNo; }
         // §70.4: the lot's keys fit the list exactly (count cap and every key storable), else the lot keeps loading (vanilla)

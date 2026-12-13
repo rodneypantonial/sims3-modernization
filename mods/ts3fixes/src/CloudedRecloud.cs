@@ -125,6 +125,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
+            CbWarpWorldReset();   // docs/370 §234: every link is unknown again
             RtReset();   // docs/416
             sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
@@ -839,6 +840,8 @@ namespace Ts3Fixes
         {
             string fest = RcFestivalRefusal(lot);   // docs/370 §161 M4: festival lots never re-cloud (always on, narrows only)
             if (fest != null) return fest;
+            string warp = CbWarpRefusal(lot, false);   // docs/370 §234: RecloudDecide reads no object pin
+            if (warp != null) return warp;
             Dictionary<ulong, bool> idSet = null;   // docs/389 S3: ids as a set for the effect-owner test, built at the first effect
             foreach (ulong id in ids)
             {
