@@ -1,0 +1,20 @@
+# Handoff: save_game step reports a save that was never written (branch bugfix/save-step-1213)
+
+Done here: the ts3fixes missing-key fixes (commit of this file). Not compiled into packages yet. Not done: the harness part below, nothing of it is written.
+
+## Design (read from the code, not built)
+- EA `OptionsModel.SaveGameSynchronous` returns false without saving when a modal window is open; it looks twice (before and after one tick). `SaveGame(false, ...)` always returns true, so `ControlHandlers.SaveGame` never sees the refusal. A refusal by our save guard shows EA's error dialog inside the call: `save_in_progress` stays true until the dialog is closed.
+- Agent: queue an own `OneShotFunctionTask`, not `RunAsync` (its `HwAgent` span would count the save's hitches as harness time). In it: wait until `UIManager.GetModalWindow()` is null (45 s, below the 2 x 30 s guards of the callers), re-check `CanSaveGame`, set `sAgentSavePending` / `sAgentSaveAt`, call `om.SaveGame(true, asNew, false)`, then look the name up in `WorldFileSearch(1u)` (what EA's `SaveFileNameExists` uses). Keep the async_log lines `save <name> started` and `save <name> -> ok | error: <reason>`, written at the end. Keep the state in a new command `save_result`, never as an argument of `save_game`: an older agent package would start a save.
+- The game's mscorlib has no directory access, so time and size are checked by the harness on disk: newest mtime in `Saves/<name>.sims3` >= step start - 2 s (`newestMtime` in save-matrix.ts) and size > 0.
+- Harness: one helper for repro.ts and profile-world.ts (after the step's log line, so hitch labels keep their time); take the time spent off `waitS`. An older agent without `save_result`: disk check plus `save_in_progress` false.
+- These accept any `save X -> ` line or only `save_in_progress` false as saved, also on an error: age-save.ts, new-save.ts, repro-save.ts, quit-cycle.ts. StoveCancelHandlers `save` and ReproHandlers `save_pending` have the same gap in the agent.
+- `HarnessHandlers.LoadSave`: `GetSaveFileDetails` does not tell a missing file; refuse a name that `WorldFileSearch(1u)` does not list, with the name in the error.
+
+## Steps that expect a refusal (need `"expectRefused": true`)
+- `clouded-save-refused-sv`: the `Repro-SaveLotRef` save with the note "must be refused".
+- `atlas-rings-fog-sv`: `Repro-atlas-rings-refused-1126`; the next step closes the dialog, so the helper must end while that dialog is open.
+- `clouded-carrysave-e2-bp`: second save of `CloudedCS-e0` (already optional + soft). `clouded-carrysave-e-bp` has the same step, but there the retry write succeeds: leave it without the key.
+
+## Open
+- Old results that only saw an unwritten save: not searched.
+- `SimResetAlarms.cs` line 178 reads `idx[sim]`: not checked whether the key can be missing.

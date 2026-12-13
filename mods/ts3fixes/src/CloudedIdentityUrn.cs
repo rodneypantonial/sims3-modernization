@@ -158,7 +158,7 @@ namespace Ts3Fixes
             {
                 AlarmManager m = u.LotCurrent != null && u.LotCurrent.AlarmManager != null ? u.LotCurrent.AlarmManager : AlarmManager.Global;
                 System.Collections.IDictionary t = sCiTimers.GetValue(m) as System.Collections.IDictionary;
-                System.Collections.IList l = t == null ? null : t[h] as System.Collections.IList;
+                System.Collections.IList l = t == null || !t.Contains(h) ? null : t[h] as System.Collections.IList;
                 if (l == null || l.Count == 0) return -1;
                 FieldInfo cb = l[0].GetType().GetField("CallBack");
                 Delegate d = cb == null ? null : cb.GetValue(l[0]) as Delegate;

@@ -8,6 +8,16 @@ static class ErrorTrapCloudTest
     static int sBad;
     static void Chk(bool ok, string what) { if (!ok) { sBad++; Console.WriteLine("FAIL " + what); } }
 
+    // the game's mscorlib: reading a missing key through IDictionary throws
+    class GameDict : Hashtable
+    {
+        public override object this[object key]
+        {
+            get { if (!ContainsKey(key)) throw new KeyNotFoundException(); return base[key]; }
+            set { base[key] = value; }
+        }
+    }
+
     static int Main()
     {
         Chk(C.Refuse(false, -1, false) == "not loaded", "mod missing: nothing guarded, named");
@@ -42,6 +52,11 @@ static class ErrorTrapCloudTest
         catch (InvalidOperationException) { threw = true; }
         Chk(!threw && seen == 2, "a page-in does not break the walk");
         Chk(added == 2 && string.Join("", lists[typeof(int)].ToArray()) == "abc" && lists[typeof(long)][0] == "d", "the next question sees old and new holders");
+
+        GameDict game = new GameDict();
+        game[typeof(int)] = new List<string>(new string[] { "a" });
+        try { added = C.Merge(game, fresh); } catch (KeyNotFoundException) { added = -1; }
+        Chk(added == 2 && ((IList)game[typeof(int)]).Count == 2 && ((IList)game[typeof(long)]).Count == 1, "game dictionary: a type not in the lists yet gets its holders");
 
         if (sBad == 0) Console.WriteLine("errortrapcloud: ok");
         return sBad == 0 ? 0 : 1;
