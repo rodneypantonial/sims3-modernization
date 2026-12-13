@@ -95,7 +95,7 @@ if (!sl.includes('public static bool SpiCancel(ulong id) { return CloudedSlicedC
 if (!/SpiOwnsDest\(Lot lot\) \{ return lot != null && SpiEtaOn\(\) && SpiPipeline\(lot\.LotId\); \}/.test(sl) || !between(sl, 'static bool SpiRunHook(', 'static void SpiRouteHook(').includes('!SpiPipeline(lot.LotId)')) fail('SpiOwnsDest and SpiRunHook read SpiPipeline (stale entries ignored through it)');
 if (/sSpiQueue\.Exists\(/.test(sl.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n'))) fail('no reader may test the raw queue (stale entries): use SpiPipeline / Queued');
 if (!pin.includes('if (CbCount() <= 0 || CbIndex(id) < 0) { SpiCancel(id); return true; }')) fail('CbPageIn: an already-whole lot cancels its queued entry');
-if (!/sCbChecks\.Add\(k\);\s+RtIn\(id, why\);[^\n]*\n\s+SpiCancel\(id\);[^\n]*\n\s+return true;/.test(pin)) fail('CbPageIn success branch: SpiCancel(id) (unit partner, sync, every whole page-in)');
+if (!/sCbChecks\.Add\(k\);\s+RtIn\(id, why\);[^\n]*\n\s+try \{ FailMemoPageIn\(id\); \} catch \(Exception x\) \{[^\n{}]*\}[^\n]*\n\s+SpiCancel\(id\);[^\n]*\n\s+return true;/.test(pin)) fail('CbPageIn success branch: SpiCancel(id) (unit partner, sync, every whole page-in)');
 {
   const hb = src('CloudedHouseboats.cs');
   if (!between(hb, 'static bool HbPageUnit(', 'static void HbSplitCheck()').includes('CbPageIn(ids[i], why')) fail('HbPageUnit pages every member through CbPageIn (the cancel point)');

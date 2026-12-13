@@ -49,6 +49,7 @@ tools/harness/audit/hollow.ts
 tools/harness/audit/judge.ts
 tools/harness/reach-check.ts
 tools/harness/realism.ts
+tools/harness/repro-order-check.ts
 tools/harness/scratch-files.ts
 tools/harness/session-reuse.ts
 tools/harness/snap-report.ts
@@ -592,7 +593,7 @@ tools/selftest/cloudedcarry/run.ts TIMING
 tools/selftest/cloudedcensusflags/run.ts TIMING
 tools/selftest/cloudedhousehold/run.ts PURE
 tools/selftest/cloudedindex/run.ts PURE
-tools/selftest/cloudedlotjournal/run.ts PURE
+tools/selftest/cloudedlotjournal/run.ts SLOW
 tools/selftest/cloudedmasterpush/run.ts PURE
 tools/selftest/cloudedmodplaced/run.ts PURE
 tools/selftest/cloudednativeguard/run.ts PURE
@@ -640,6 +641,9 @@ tools/selftest/nraascompat/run.ts PURE
 tools/selftest/rhcloud/run.ts SLOW
 tools/selftest/savebarrier/run.ts SLOW
 tools/selftest/savekept/run.ts SLOW
+tools/selftest/buffstate/run.ts PURE
+tools/selftest/alarmcarryshell/run.ts SLOW
+tools/selftest/childplaceholder/run.ts SLOW
 tools/selftest/tpgate/run.ts PURE
 tools/selftest/worldview/run.ts PURE
 tools/setup/tuning-defaults.ts PURE

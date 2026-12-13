@@ -117,6 +117,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/dishpilecap/run.ts': CSC,
   'tools/selftest/npcstallend/run.ts': CSC,
   'tools/selftest/objfailmemo/run.ts': CSC,
+  'tools/selftest/buffstate/run.ts': CSC,
   'tools/selftest/kids/run.ts': CSC,
   'tools/selftest/owelevidle/run.ts': CSC,
   'tools/selftest/owidlehome/run.ts': CSC,
@@ -199,6 +200,8 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/actdelay/run.ts': CSC,
   'tools/selftest/modsubclass/run.ts': CSC,
   'tools/selftest/csldeferredcatchup/run.ts': CSC,
+  'tools/selftest/alarmcarryshell/run.ts': CSC,
+  'tools/selftest/childplaceholder/run.ts': CSC,
   'tools/selftest/ageupabort/run.ts': CSC,
   'tools/selftest/cloudedcensus/run.ts': CSC,
   'tools/selftest/epcensus/run.ts': CSC,
@@ -379,6 +382,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
   'tools/selftest/householdexempt/sweep.ts': 'library imported by householdexempt/run.ts (its inventory part runs it)',
   'tools/selftest/csc-shim.ts': 'library imported by the C# self-check runners (they exercise it); no entry point',
+  'tools/selftest/alarmcarryshell/modeltest.ts': 'library imported by the model-world runners alarmcarryshell and childplaceholder (they exercise it); no entry point',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
   'tools/ai-usage.ts': 'appends the local Claude usage file to docs/ai-usage.md; no logic to test',
   'tools/autonomy-virtual-closure.ts': ONE_OFF,
@@ -445,6 +449,7 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/selftest/rhhousehold/run.ts': 240, // csc per mutant: rhgate 58 core + 81 game mutants (fold 1208z), 47 s alone, over 60 s beside other csc checks
   'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load
   'tools/selftest/farsimshells/run.ts': 600, // csc per core mutant: 204 mutants over 8 areas, ~4 min alone (docs/393 gap 9), slower under load
+  'tools/selftest/alarmcarryshell/run.ts': 180, // csc per batch of mutants: 241 mutants, each in its own process, 42 s under the core cap
   'tools/selftest-all.ts': 240, // its self-check runs 8 child runs of itself end to end (~70 s alone)
   'tools/harness/queue-wiring-selftest.ts': 420, // two queue.ts --dry-run passes: ~140 s alone on master 12-12 (TIMEOUT at 180 s under load), 3x headroom
   'tools/harness/machine-load.ts': 180, // 33 s of samples, then up to 90 s more for the first row on a loaded machine
@@ -452,6 +457,7 @@ const TIMEOUT_S: Record<string, number> = {
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once
   'tools/selftest/cloudedidentity/run.ts': 75, // 25 s alone
+  'tools/selftest/cloudedlotjournal/run.ts': 120, // 59 s under the core cap
   'tools/selftest/rhhousehold/run.ts': 240, // csc per mutant: rhgate 58 core + 81 game mutants (fold 1208z), 47 s alone, over 60 s beside other csc checks
   'tools/selftest/cloudedcensusflags/run.ts': 420, // csc per core mutant: 117 mutants over 6 areas (~3-4 min alone, docs/393 gap 4)
   'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load

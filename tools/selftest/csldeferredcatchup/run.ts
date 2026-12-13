@@ -70,6 +70,53 @@ const wmut: [string, string, string][] = [
   ['snapshot keeps no restored list', sb, csl.replace('sCslSaveBack = got;', '')],
 ];
 for (const [n, a, b] of wmut) if (reparkOk(a, b)) fail('wiring mutant survived: ' + n);
+// saveload-pageone (1212e smoke, sv-core-saveload "equal no objects 2/2"): the op only starts the page-in; the lot is compared in
+// CbFinish, after the objects' script init and before the catch-up, and the repro polls saveload-pageone-result for that line
+const pageOneOk = (bornT: string, cslT: string) => {
+  const one = body(cslT, 'static string CslPageOne('), fin = body(bornT, 'static void CbFinish('), res = body(cslT, 'static string CslPageOneResult(');
+  const set = one.indexOf('sCslPageOne = id; sCslPageOneLine = null;'), pin = one.indexOf('CbPageIn(id, "harness saveload-pageone")');
+  const judged = fin.indexOf('sCbPageIn[id] ='), j = fin.indexOf('CslPageOneJudge(lot, id, sCbPageIn[id]);'), cuAt = fin.indexOf('CxCatchUp(');
+  return !one.includes('CbStateMk(') && !/ equal /.test(one) && set >= 0 && set < pin && one.includes('" started"')
+    && judged >= 0 && judged < j && j < cuAt
+    && /if \(id != sCslPageOne \|\| sCslPageOneLine != null\) return;/.test(cslT) && /" check " \+ \(judged \? "ok" : "failed"\)/.test(cslT)
+    && /return sCslPageOneLine \?\? .* \+ " pending";/.test(res) && res.includes('"cloudedsaveload: pageone none started"')
+    && bornT.includes('sCbPageIn.Clear(); CslPageOneReset();')
+    && bornT.includes('if (op == "saveload-pageone-result") return CslPageOneResult();');
+};
+if (!pageOneOk(born, csl)) fail('saveload-pageone must only start the page-in; CbFinish judges it and saveload-pageone-result reports it');
+const pmut: [string, string, string][] = [
+  ['census taken in the starting call again', born, csl.replace('string r = "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " started"', 'CbStateMk(lot, id, CbSpawned(), "pageone"); string r = "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " started"')],
+  ['CbFinish does not judge the harness lot', born.replace('CslPageOneJudge(lot, id, sCbPageIn[id]);', ''), csl],
+  ['result answers before the check', born, csl.replace(' + " pending";', ' + " in yes equal yes";')],
+  ['old result survives a new world', born.replace('sCbPageIn.Clear(); CslPageOneReset();', 'sCbPageIn.Clear();'), csl],
+  ['a second check rewrites the line', born, csl.replace('if (id != sCslPageOne || sCslPageOneLine != null) return;', 'if (id != sCslPageOne) return;')],
+  ['result op not wired', born.replace('if (op == "saveload-pageone-result") return CslPageOneResult();', ''), csl],
+];
+for (const [n, a, b] of pmut) { if (a === born && b === csl) fail('wiring mutant anchor missing: ' + n); if (pageOneOk(a, b)) fail('wiring mutant survived: ' + n); }
+// the repros: every saveload-pageone step is a start, then a poll of the result that fails when no check ever judges, then the strict line
+{
+  const repros = JSON.parse(readFileSync(join(SRC, '..', '..', '..', 'tools', 'harness', 'repros.json'), 'utf8')) as any[];
+  const DONE = '^cloudedsaveload: pageone lot=0x[0-9A-F]{16} in (yes|no)( |$)';
+  const lines = { pending: 'cloudedsaveload: pageone lot=0x6C11001B58EF05C0 pending', bad: 'cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal no objects 2/2 census 811c9dc5/e0d1208f check failed', good: 'cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal yes objects 2/2 census 811c9dc5/811c9dc5 check ok' };
+  let n = 0, strict = 0;
+  const walk = (id: string, steps: any[]) => steps.forEach((s, i) => {
+    if (s.loop?.steps) walk(id, s.loop.steps);
+    const op = s.args?.args?.[0];
+    if (s.cmd !== 'reflect_call' || (op !== 'saveload-pageone' && op !== 'saveload-pageone:alarms')) return;
+    n++;
+    const poll = steps[i + 1], read = steps[i + 2];
+    if (!/ started/.test(s.mustMatch ?? '') || new RegExp(s.mustMatch).test(lines.good)) fail(id + ': saveload-pageone must expect the start line only');
+    if (poll?.until?.args?.args?.[0] !== 'saveload-pageone-result' || poll.until.all?.[0]?.matches !== DONE || !(poll.until.maxS > 0 && poll.until.maxS <= 300)) fail(id + ': no bounded poll of saveload-pageone-result after the start');
+    if (read?.args?.args?.[0] !== 'saveload-pageone-result' || typeof read.mustMatch !== 'string') fail(id + ': the judged line is not checked');
+    const re = new RegExp(read.mustMatch);
+    if (re.test(lines.pending)) fail(id + ': a pending result passes');
+    if (/equal yes/.test(read.mustMatch)) { strict++; if (re.test(lines.bad) || !re.test(lines.good)) fail(id + ': equal yes is not strict'); }
+  });
+  for (const r of repros) if (r.steps) walk(r.id, r.steps);
+  if (new RegExp(DONE).test(lines.pending) || !new RegExp(DONE).test(lines.bad)) fail('the poll must wait through pending and end on a judged line');
+  if (n < 12 || strict < 9) fail(`repros.json: ${n} saveload-pageone steps, ${strict} strict (expected >= 12 / >= 9)`);
+  console.log(`csldeferredcatchup pageone ok (${n} repro steps, ${strict} strict, ${pmut.length} wiring mutants)`);
+}
 console.log('csldeferredcatchup wiring ok');
 
 // mutants of the core: each must fail the test

@@ -1382,7 +1382,7 @@ namespace Ts3Agent
             GameObject o = FindTarget(a, "target");
             if (o is Sim || o is Lot) throw new McpException("use go_here to move sims");
             Vector3 pos;
-            if (a.Has("near")) pos = FindTarget(a, "near").Position;
+            if (a.Has("near")) { GameObject nt = FindTarget(a, "near"); pos = nt is Lot ? ((Lot)nt).GetCenterPosition() : nt.Position; }  // a lot: its centre, not its corner (docs/370 §215.4)
             else pos = new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
             Vector3 fwd = o.ForwardVector;
             if (!GlobalFunctions.FindGoodLocationNearby(o, ref pos, ref fwd))
@@ -1400,6 +1400,7 @@ namespace Ts3Agent
             r["mode"] = buy ? "buy" : "live";
             r["moved"] = Util.ObjectName(o);
             r["position"] = Pos(o.Position);
+            r["lot"] = o.LotCurrent == null ? "0" : Util.Id(o.LotCurrent.LotId);   // the lot the object belongs to after the move (repro mustMatch)
             return r;
         }
     }

@@ -93,8 +93,8 @@ function shape(): [string, boolean][] {
       && /RkScanBegin\(\);[^\n]*\n\s*try \{ p\.Refs = CldSimRefs\(p\.Sims, out p\.RefsKnown\); \} finally \{ sRkScan = null; \}/.test(rt)
       && /RkScanBegin\(\);[^\n]*\n\s*try \{ W\.Refs = CldSimRefs\(W\.Sims, out W\.RefsKnown\); \} finally \{ sRkScan = null; \}/.test(rc)
       && /RkScanBegin\(\);[^\n]*\n\s*try \{ CldFacts\(f, lot, [^\n]*\}\s*finally \{ sRkScan = null; \}/.test(rt)
-      && /RkScanBegin\(\);[^]{0,300}StaysInside\(RkHiddenOn\(s, lot\), RtOurs\(lot\.LotId\) && RkOn\(lot\.LotId\), RkStays\(lot\.LotId, s\)\)\) continue;[^]{0,500}finally \{ sRkScan = null; \}/.test(rt)],
-    ['hidden NPCs leave only the scan and the re-cloud facts', /RkScanBegin\(\);[^]{0,120}try \{ CbScanBody\(\); \} finally \{ sRkScan = null; \}/.test(born) && /try \{ return RcFactsBody\(lot, ids\); \} finally \{ sRkScan = null; \}/.test(rc)],
+      && /RkScanBegin\(\);[^]{0,300}StaysInside\(RkHiddenOn\(s, lot\), RtOurs\(lot\.LotId\) && RkOn\(lot\.LotId\), RkStays\(lot\.LotId, s\)\)\) continue;[^]{0,400}RtCrosses\(s, lot\)[^]{0,500}finally \{ sRkScan = null; \}/.test(rt)],
+    ['hidden NPCs leave only the scan and the re-cloud facts', /RkScanBegin\(\);[^]{0,120}try \{ CbScanBody\(\); \} finally \{ sRkScan = null; \}/.test(born) && /try \{ return RcFactsBody\(lot, ids, kept\); \} finally \{ sRkScan = null; \}/.test(rc)],
     ['hidden / walk-out: household, selected, unknown scope count', /Hidden\(CloudedIc\.RhCloudOn\(\), UdPlayer\(s\) \|\| s == Sim\.ActiveActor, listed/.test(rh) && /bool out1 = false, player = true, seen = true;/.test(rh)],
     ['native: each page-out starts the identity over, a full table refuses before the twin-all rule', /if \(g_clKeptFull\) return -2;\s*if \(g_clOutKeep != lot\) ClKeptForget\(lot\);/.test(cl)],
     ['no save path of ours (no mod data in the .sims3)', !/SaveGame|Persistable|ISaveable/.test(core)],
