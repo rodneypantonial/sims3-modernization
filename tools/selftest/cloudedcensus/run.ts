@@ -122,7 +122,7 @@ console.log('hidden objects counted as they are now ok');
   const need: [number, string][] = [
     [0, 'if (!lotObjects) HwIdLot(e.Key, lots);'], [0, 'n != null ? n.mObjectId : t.ObjectId'], [0, 'lots[g.LotCurrent] = true;\n        }'],
     [1, 'hwLots = RcHouseLots(hh, out hwKnown)'], [1, 'if (CloudedCore.HouseholdTargetKeep(hwOn, hwKnown, hwKnown && hwLots.ContainsKey(lot))) { hwKept++; continue; }'],
-    [2, 'cm.Occupation == c || cm.School == c'], [2, 'parked && RhHhWaitQueued(c)'], [3, 'return on && (!known || reached);']];
+    [2, 'targets, GwOwners(c),'], [2, 'c is School ? cm.School : cm.Occupation'], [2, 'parked && RhHhWaitQueued(c)'], [3, 'return on && (!known || reached);']];
   const ok = (x: string[]) => need.every(([i, t]) => x[i].includes(t));
   if (!ok(src)) { console.log('FAIL householdtargets wiring'); process.exit(1); }
   for (const [i, t] of need) if (ok(src.map((x, k) => k === i ? x.replace(t, '') : x))) { console.log('FAIL householdtargets mutant survived: ' + t); process.exit(1); }

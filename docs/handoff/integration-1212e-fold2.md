@@ -20,3 +20,17 @@ Variant list as in docs/handoff/integration-1212d.md ("Next, in this order"), so
 - household-wish-load: no detection line for a lost wish or opportunity; carried lots skip the `CslStage` check.
 - grave lookup, held Sims, route refusal: no game run.
 - EA 1.69 compile of the fold.
+
+## State and what is left (stopped at the context limit, 2026-12-13 15:45 PHT)
+Pushed to dev as `merge/integration-1212e-fold2`. The shared branch `merge/integration-1212e` is still at the gated 401ae1a9d: move it only after the gate.
+
+Done: merges, `deadrefs` selftest (PASS, 9 of 9 mutants), Steam compile without unresolved references, `gotoworkstale` (576 cases, 10 of 10 mutants), `rhhousehold` (39 of 39), `cloudedcensus` (a source pin followed the joined owner rule). Mutation records: CloudedRhHouseholdCore, RecloudTriggerCore, deadsim-stress, build-fixes, 0 survivors. No native file changed, so no native build or native selftest.
+
+1. Wait for the mutant run of `tools/selftest-all.ts` and `tools/harness/queue.ts` in this worktree (it changes these two files while it runs; `git status` must be clean after it). Read both records.
+2. `node tools/harness/run-mutants.ts mods/ts3fixes/src/CloudedCore.cs --check "node tools/selftest/cloudedcensus/run.ts"`: it stopped on a failing baseline before the pin was corrected.
+3. Build and register the 1212e test packages under new names (standard, main and the other variants of integration-1212d.md, all but standard with `kCloudedDesimTied=True`). `builds.ts register --lineage integration` repins queues by itself: read its options first, no queue may be repinned. The gate wants a builds.json row that names `integration-1212e`.
+4. Fetch dev again and fold what the Lenovo pushed. Commit everything.
+5. One full `node tools/selftest-all.ts --timing` at low priority on the final tree, after the selftest lock is free (`waitfor.ts`).
+6. `gate-check.ts --branch merge/integration-1212e --base 401ae1a9d --full-timing`, no waiver. Last dry run: only selftest, mutation, builds and pushed were red.
+7. Push `merge/integration-1212e` and `refs/notes/gates` to dev.
+8. Comment on PR #3: what was folded, the new sha, the files the far-Sim fold will meet (CareerLogic.cs, HeldRefs.cs, UnloadDesim.cs, CloudedRecloud.cs, CloudedRecloudTrigger.cs, RecloudTriggerCore.cs), the EA compile request.
