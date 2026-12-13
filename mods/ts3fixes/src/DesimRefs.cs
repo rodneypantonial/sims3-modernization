@@ -122,15 +122,15 @@ namespace Ts3Fixes
                     FieldInfo f = x.GetType().GetField("Parent", BindingFlags.Instance | BindingFlags.Public | BindingFlags.FlattenHierarchy);   // ChildSituation<T>.Parent: EA's CleanUp leaves it set
                     p = (f == null ? null : f.GetValue(x) as Situation) ?? x.GenericParent;
                 }
-                catch (Exception) { }
+                catch (Exception) { return null; }   // unreadable: DhStored answers "EA's", so nothing is written
                 if (p == null || p == x) return x;
                 x = p;
             }
-            return x;
+            return null;   // a chain this deep is not EA's shape: unreadable
         }
         static bool DhStored(Situation x)
         {
-            try { Situation r = DhRoot(x); return DH.Stored(!r.SituationExited && Situation.sAllSituations.Contains(r)); }
+            try { Situation r = DhRoot(x); return r != null && DH.Stored(!r.SituationExited && Situation.sAllSituations.Contains(r)); }
             catch (Exception) { return false; }   // unreadable: EA's
         }
 
@@ -152,7 +152,7 @@ namespace Ts3Fixes
             {
                 Situation c = x;
                 for (int i = 0; i < 16 && c != null; i++) { all[c] = true; try { c = c.Child; } catch (Exception) { c = null; } }
-                try { all[DhRoot(x)] = true; } catch (Exception) { }
+                try { Situation r = DhRoot(x); if (r != null) all[r] = true; } catch (Exception) { }
             }
             return new List<Situation>(all.Keys);
         }
@@ -225,12 +225,12 @@ namespace Ts3Fixes
                 if (!DhOn()) { DhPendAdd(s, null); return; }   // off: nothing is read or cleared here; the pass after the dispose only reports (DEADREF)
                 bool player = UdPlayer(s);
                 if (DH.AtFade(true, player) != DH.kClear) { DhAdd(kDhHh, 1); return; }   // never: the callers refuse these first
-                DH.Decide hit = delegate (object o) { return DH.AtFade(DhNames(o, s), false); };
+                DH.Decide hit = delegate (object o) { return DhGuard(o, DH.AtFade(DhNames(o, s), false)); };
                 int stored = 0, kept = 0, none = 0;
                 List<Situation> running = new List<Situation>();
                 foreach (Situation x in DhSituations())
                 {
-                    if (DhStored(x)) { DH.Scrub(x, hit, true, ref stored, ref kept, null); continue; }
+                    if (DhStored(x)) { DH.Scrub(x, hit, DhOther, true, ref stored, ref kept, null); continue; }
                     int n = 0;
                     DH.Scrub(x, hit, false, ref n, ref none, null);
                     if (n > 0) running.Add(x);
@@ -298,10 +298,10 @@ namespace Ts3Fixes
                     if (all == null) all = DhSituations();
                     if (on)
                     {
-                        DH.Decide hit = delegate (object o) { return DH.AtFade(DhNames(o, s), player); };
+                        DH.Decide hit = delegate (object o) { return DhGuard(o, DH.AtFade(DhNames(o, s), player)); };
                         int n = 0, kept = 0;
-                        if (p.Running != null) foreach (Situation x in p.Running) if (DhStored(x)) DH.Scrub(x, hit, true, ref n, ref kept, null);   // exited since the fade; one that still runs is never written
-                        foreach (Situation x in all) if (DhStored(x)) DH.Scrub(x, hit, true, ref n, ref kept, null);
+                        if (p.Running != null) foreach (Situation x in p.Running) if (DhStored(x)) DH.Scrub(x, hit, DhOther, true, ref n, ref kept, null);   // exited since the fade; one that still runs is never written
+                        foreach (Situation x in all) if (DhStored(x)) DH.Scrub(x, hit, DhOther, true, ref n, ref kept, null);
                         int timers = DhTimersEnd(hit, ref kept);
                         DhAdd(kDhGone, n); DhAdd(kDhTimers, timers); DhAdd(kDhHh, kept);
                         if (n + timers + kept > 0) DhLog("desimrefs: scrub sim=" + name + " at=gone refs=" + n + " timers=" + timers + " household-left=" + kept);
@@ -319,6 +319,19 @@ namespace Ts3Fixes
             InteractionInstance ii = o as InteractionInstance;
             return ii != null && (ReferenceEquals(ii.InstanceActor, s) || ReferenceEquals(ii.Target, s));
         }
+        // the other side of an entry, or the other party of an interaction: kHousehold = a household, selected or unknown-scope Sim
+        // (the entry then stays and is counted)
+        static int DhOther(object o)
+        {
+            Sim x = o as Sim;
+            if (x != null) return DhPlayer(x) ? DH.kHousehold : DH.kLeave;
+            InteractionInstance ii = o as InteractionInstance;
+            if (ii == null) return DH.kLeave;
+            Sim a = ii.InstanceActor, t = ii.Target as Sim;
+            return (a != null && DhPlayer(a)) || (t != null && DhPlayer(t)) ? DH.kHousehold : DH.kLeave;
+        }
+        // an interaction that is to be cleared stays when its actor or target is a household, selected or unknown-scope Sim
+        static int DhGuard(object o, int a) { return a == DH.kClear && o is InteractionInstance ? DH.WithOther(a, o, DhOther) : a; }
         static int DhDeadSim(Sim x) { return x == null || !x.HasBeenDestroyed ? DH.kLeave : DH.AtClean(true, DhPlayer(x)); }
         static int DhDead(object o)
         {
@@ -327,7 +340,7 @@ namespace Ts3Fixes
             InteractionInstance ii = o as InteractionInstance;
             if (ii == null) return DH.kLeave;
             int a = DhDeadSim(ii.InstanceActor);
-            return a != DH.kLeave ? a : DhDeadSim(ii.Target as Sim);
+            return DhGuard(ii, a != DH.kLeave ? a : DhDeadSim(ii.Target as Sim));
         }
 
         // destroyed Sim objects an older build (or EA) left in stored situations and ownerless wish timers
@@ -335,7 +348,7 @@ namespace Ts3Fixes
         {
             int n = 0, kept = 0, stored = 0;
             List<Situation> all = DhSituations();
-            foreach (Situation x in all) if (DhStored(x)) { stored++; DH.Scrub(x, DhDead, true, ref n, ref kept, null); }
+            foreach (Situation x in all) if (DhStored(x)) { stored++; DH.Scrub(x, DhDead, DhOther, true, ref n, ref kept, null); }
             sDhOrphans = null;
             int timers = DhTimersEnd(DhDead, ref kept);
             DhAdd(kDhLoad, n); DhAdd(kDhTimers, timers); DhAdd(kDhHh, kept);

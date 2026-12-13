@@ -26,6 +26,8 @@ class Party : BaseSit
     public Action OnExit;
 }
 
+class PairHolder { public List<Pair<FakeSim, FakeSim>> Pairs = new List<Pair<FakeSim, FakeSim>>(); }
+
 static class T
 {
     static int fails;
@@ -124,6 +126,31 @@ static class T
         Eq(kept, 5, "clean: the destroyed household object counted (guest, left, array, map, hashtable value)");
         Eq(p.Guests.Contains(b) && p.Guests.Contains(c) && !p.Guests.Contains(a), true, "clean: live and household entries stay");
         Eq(p.Left.Count, 1, "clean: household entry stays in the left list");
+
+        // the other side of an entry: a household Sim as key, as pair partner, keeps the entry (counted)
+        FakeSim h = new FakeSim("h"), npc = new FakeSim("n"); h.Player = true;
+        Party q = new Party();
+        Dictionary<FakeSim, FakeSim> byHh = new Dictionary<FakeSim, FakeSim>(); byHh[h] = npc; byHh[c] = npc;
+        q.mChecks[h] = npc; q.mChecks[npc] = h; q.mChecks[npc.Name] = npc;
+        q.ById[9] = npc;
+        DH.Decide hitN = delegate (object o) { return DH.AtFade(ReferenceEquals(o, npc), false); };
+        DH.Decide otherHh = delegate (object o) { FakeSim s = o as FakeSim; return s != null && s.Player ? DH.kHousehold : DH.kLeave; };
+        found = kept = 0;
+        DH.Scrub(q, hitN, otherHh, true, ref found, ref kept, null);
+        Eq(found, 2, "other side: entries without a household Sim go (string key, id key)");
+        Eq(kept, 2, "other side: household key and household value entries counted");
+        Eq(q.mChecks.Count == 2 && q.mChecks.ContainsKey(h) && q.mChecks.ContainsKey(npc), true, "other side: both household entries stay");
+        Eq(DH.WithOther(DH.kClear, h, otherHh), DH.kHousehold, "other side: clear becomes household");
+        Eq(DH.WithOther(DH.kClear, c, otherHh), DH.kClear, "other side: an NPC partner changes nothing");
+        Eq(DH.WithOther(DH.kLeave, h, otherHh), DH.kLeave, "other side: leave stays leave");
+        Eq(DH.WithOther(DH.kClear, h, null), DH.kClear, "other side: no rule given");
+        PairHolder ph = new PairHolder();
+        ph.Pairs.Add(new Pair<FakeSim, FakeSim>(npc, h)); ph.Pairs.Add(new Pair<FakeSim, FakeSim>(h, npc)); ph.Pairs.Add(new Pair<FakeSim, FakeSim>(npc, c));
+        found = kept = 0;
+        DH.Scrub(ph, hitN, otherHh, true, ref found, ref kept, null);
+        Eq(found, 1, "other side: the pair with an NPC partner goes");
+        Eq(kept, 2, "other side: pairs with a household partner counted");
+        Eq(ph.Pairs.Count, 2, "other side: pairs with a household partner stay");
 
         // the detection line: fixed text, the queue rule matches its start
         Eq(DH.DeadRefLine(true, false, "stored", "HostedSituation.Host", 1, "A B"), "desimrefs: DEADREF fix=1 scope=npc state=stored type=HostedSituation field=Host n=1 sim=A B", "line: fix on, NPC");

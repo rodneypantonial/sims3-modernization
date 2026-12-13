@@ -26,7 +26,10 @@ namespace Ts3Fixes
     // mutant: ["household list item removed","if (a == kHousehold) { k++; continue; }\n                if (a != kClear) continue;\n                n++;\n                if (!write) continue;","if (a == kLeave) continue;\n                n++;\n                if (!write) continue;"]
     // mutant: ["array shrinks or throws","if (l.IsFixedSize) l[i] = null; else l.RemoveAt(i);","l.RemoveAt(i);"]
     // mutant: ["pair items skipped","if (!t.IsGenericType || !t.Name.StartsWith(\"Pair`\")) return kLeave;","return kLeave;"]
-    // mutant: ["map values skipped","if (a == kLeave) a = Item(e.Value, decide);",""]
+    // mutant: ["map values skipped","if (a == kLeave) a = WithOther(Item(e.Value, decide, other), e.Key, other);",""]
+    // mutant: ["a household Sim on the other side of an entry is ignored","other(otherSide) == kHousehold ? kHousehold : a","other(otherSide) == kHousehold ? a : a"]
+    // mutant: ["map entry with a household key dropped","if (a == kLeave) a = WithOther(Item(e.Value, decide, other), e.Key, other);","if (a == kLeave) a = Item(e.Value, decide, other);"]
+    // mutant: ["pair with a household Sim on its other side dropped","return WithOther(a, side[1 - i], other);","return a;"]
     // mutant: ["map entries never removed","if (write && drop != null) foreach (object key in drop) d.Remove(key);",""]
     // mutant: ["detection line loses the fix flag","\"fix=\" + (fix ? 1 : 0)","\"fix=1\""]
     // mutant: ["detection line calls a household Sim an NPC","(player ? \"household\" : \"npc\")","\"npc\""]
@@ -82,12 +85,19 @@ namespace Ts3Fixes
 
         // decide: kLeave / kClear / kHousehold for one referenced object (null is never asked)
         public delegate int Decide(object o);
+        // An entry has two sides (a dictionary's key and value, a pair's First and Second). When one side is to be cleared and the
+        // other side is a household, selected or unknown-scope Sim (other answers kHousehold), the entry stays and is counted.
+        public static int WithOther(int a, object otherSide, Decide other)
+        {
+            return a == kClear && other != null && otherSide != null && other(otherSide) == kHousehold ? kHousehold : a;
+        }
 
         // Walks the fields of holder (its own type and every base) and applies decide to each object they name: a plain reference, the items of a list or an array, the keys and values of a dictionary, and the
         // First / Second of a pair item (EA's Pair<Sim, ulong>). write: kClear entries are removed (a field or array slot is set to
         // null, a list item or dictionary entry is taken out). found counts kClear, kept counts kHousehold; where tallies
         // "Type.field" for both. Never throws for one bad field.
-        public static void Scrub(object holder, Decide decide, bool write, ref int found, ref int kept, Dictionary<string, int> where)
+        public static void Scrub(object holder, Decide decide, bool write, ref int found, ref int kept, Dictionary<string, int> where) { Scrub(holder, decide, null, write, ref found, ref kept, where); }
+        public static void Scrub(object holder, Decide decide, Decide other, bool write, ref int found, ref int kept, Dictionary<string, int> where)
         {
             if (holder == null) return;
             Type t = holder.GetType();
@@ -100,8 +110,8 @@ namespace Ts3Fixes
                     if (v == null || v is string || v is Delegate) continue;
                     IDictionary d = v as IDictionary;
                     IList l = v as IList;
-                    if (d != null) ScrubMap(d, decide, write, ref n, ref k);
-                    else if (l != null) ScrubList(l, decide, write, ref n, ref k);
+                    if (d != null) ScrubMap(d, decide, other, write, ref n, ref k);
+                    else if (l != null) ScrubList(l, decide, other, write, ref n, ref k);
                     else if (!f.FieldType.IsValueType)
                     {
                         int a = decide(v);
@@ -116,29 +126,30 @@ namespace Ts3Fixes
         }
 
         // an item itself, or the First / Second of a pair-shaped item
-        static int Item(object o, Decide decide)
+        static int Item(object o, Decide decide, Decide other)
         {
             if (o == null) return kLeave;
             int a = decide(o);
             if (a != kLeave) return a;
             Type t = o.GetType();
             if (!t.IsGenericType || !t.Name.StartsWith("Pair`")) return kLeave;
-            foreach (string name in new string[] { "First", "Second" })
+            object[] side = new object[2];
+            string[] names = { "First", "Second" };
+            for (int i = 0; i < 2; i++) { FieldInfo f = t.GetField(names[i]); side[i] = f == null || f.FieldType.IsValueType ? null : f.GetValue(o); }
+            for (int i = 0; i < 2; i++)
             {
-                FieldInfo f = t.GetField(name);
-                object p = f == null || f.FieldType.IsValueType ? null : f.GetValue(o);
-                if (p == null) continue;
-                a = decide(p);
-                if (a != kLeave) return a;
+                if (side[i] == null) continue;
+                a = decide(side[i]);
+                if (a != kLeave) return WithOther(a, side[1 - i], other);
             }
             return kLeave;
         }
 
-        static void ScrubList(IList l, Decide decide, bool write, ref int n, ref int k)
+        static void ScrubList(IList l, Decide decide, Decide other, bool write, ref int n, ref int k)
         {
             for (int i = l.Count - 1; i >= 0; i--)
             {
-                int a = Item(l[i], decide);
+                int a = Item(l[i], decide, other);
                 if (a == kHousehold) { k++; continue; }
                 if (a != kClear) continue;
                 n++;
@@ -147,13 +158,13 @@ namespace Ts3Fixes
             }
         }
 
-        static void ScrubMap(IDictionary d, Decide decide, bool write, ref int n, ref int k)
+        static void ScrubMap(IDictionary d, Decide decide, Decide other, bool write, ref int n, ref int k)
         {
             List<object> drop = null;
             foreach (DictionaryEntry e in d)
             {
-                int a = Item(e.Key, decide);
-                if (a == kLeave) a = Item(e.Value, decide);
+                int a = WithOther(Item(e.Key, decide, other), e.Value, other);
+                if (a == kLeave) a = WithOther(Item(e.Value, decide, other), e.Key, other);
                 if (a == kHousehold) { k++; continue; }
                 if (a != kClear) continue;
                 n++;
