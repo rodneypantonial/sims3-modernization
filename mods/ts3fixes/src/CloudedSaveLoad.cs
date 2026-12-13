@@ -110,7 +110,7 @@ namespace Ts3Fixes
                 }
                 return false;
             }
-            if (sSgPartial.ContainsKey(id)) SgNoScript(id, "its objects came in more than one load");   // the rest came without the reader
+            SgNoScript(id, "kept without the load's reader");   // whatever brought them (a blind page-in that ended -20 / -22 too): nothing shows that their scripts were bound
             sCslNoReader[id] = (int)on;
             sCbEnsureHeld[id] = CloudedCore.kEnsureUnbound;   // EA's ensure step only once its objects are known ready
             CloudedIc.Done(Lo(id), Hi(id), 0, 1);
