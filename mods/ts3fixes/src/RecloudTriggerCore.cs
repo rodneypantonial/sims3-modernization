@@ -73,6 +73,12 @@ namespace Ts3Fixes
         // nodes and only its two ends are read, so most long routes are "short"; without the reach test one such Sim held every lot (run
         // sv-rcauto-visits, 2026-12-13). A household, selected or unknown-scope Sim holds there at any distance. seg = ax, az, bx, bz per segment.
         public const float kPathPadM = 5f;
+        // a route that cannot be read (docs/416 sec. 8): a known NPC holds only the lots within nearM of it, the rule from before the crossing test;
+        // a household, selected or unknown-scope Sim, or a position that is not a number, holds every lot
+        public static bool BlindHolds(float px, float pz, float[] box, bool household, float nearM)
+        {
+            return household || !(CloudedHouseholdCore.BoxDist(px, pz, box[0], box[1], box[2], box[3]) >= nearM);
+        }
         // answer: null = free, else the branch that holds (for the log)
         public static string PathHolds(float[] seg, float px, float pz, float len, float[] box, bool household)
         {
@@ -177,3 +183,7 @@ namespace Ts3Fixes
 // mutant: ["exempt","if (exempt || npcHome || clouded) return kSkip;","if (npcHome || clouded) return kSkip;"]
 // mutant: ["seen","held || seen || !far","held || !far"]
 // mutant: ["cap off by one","outs.Count < kMaxOutsHour ? 0","outs.Count <= kMaxOutsHour ? 0"]
+// mutant: ["blind household","return household || !(CloudedHouseholdCore.BoxDist","return !(CloudedHouseholdCore.BoxDist"]
+// mutant: ["blind NPC holds all","return household || !(CloudedHouseholdCore.BoxDist","return true || !(CloudedHouseholdCore.BoxDist"]
+// mutant: ["blind edge",">= nearM","> nearM"]
+// mutant: ["blind position unreadable","!(CloudedHouseholdCore.BoxDist(px, pz, box[0], box[1], box[2], box[3]) >= nearM)","CloudedHouseholdCore.BoxDist(px, pz, box[0], box[1], box[2], box[3]) < nearM"]

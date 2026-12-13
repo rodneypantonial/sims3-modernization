@@ -54,10 +54,15 @@ The near rule is asked only after the job's own walk, so each refusal also froze
 - Needed for safety: a Sim on the lot, using it, with a queued target or route end on it (`RtNpcHold`), or whose planned route crosses it.
 - `kCloudedRecloudRouteCross` (default off): `RtNpcHold` also refuses a planned route that meets the lot's box grown by 5 m (pre-check,
   facts, commit, every Sim), and `RcRouteClear` lets a non-household near router pass when its route does not. No route, a blind or
-  unreadable route, a rider, or a seated Sim in a standing vehicle holds the lot. A route longer than its segments holds only lots within
+  unreadable route (since 2026-12-14 for an NPC: within 250 m), a rider, or a seated Sim in a standing vehicle holds the lot. A route longer than its segments holds only lots within
   its length + 5 m of the Sim (2026-12-13; before: every lot, 52 rounds refused in sv-rcauto-visits 1212e); a household, selected or
   unknown-scope Sim's route holds every lot as before. The refusal line names the branch: `held=<branch> segs=<n> len=<m>`.
   Household, selected and unknown-scope Sims block as before (`PendingRoutes`). Nobody is cancelled, faded or moved.
+- Blind routes (2026-12-14, NOT RUN): a known NPC whose route (or whose vehicle's route) cannot be read holds only the lots within 250 m
+  (`BlindHolds`), the near rule from before this switch; household, selected and unknown-scope Sims hold every lot as before. Runs
+  sv-rcauto-hh and sv-rcauto-stale (set fold-mbx-1214b, EA) refused every ready lot in 17 of 18 rounds; 89 of the 130 refusals came
+  from an NPC with a blind route (often one NPC for the whole round), mostly seated in a car that was not routing or had no readable segments.
+- `recloud-auto: step max us=N at=<phase> route-walk-us=N` names the step behind each new maximum over 2 ms (round and job).
 - Always: `recloud-auto: sum min=N out=N refused=N asks/lots: reason=asks/lots; ...`, at most one line per 10 minutes.
 - Pre-mortem: segments that are not straight (length check, ledger §859); a Sim that replans across the lot after the commit meets an
   out lot as on any other day (`CaArrive`).

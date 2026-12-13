@@ -142,6 +142,13 @@ static class TriggerTest
         Eq(null, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 0, 0, 50, bx, true), "household Sim, whole path read, passes by: free as before");
         Eq("no-segments", RecloudTriggerCore.PathHolds(new float[0], 0, 0, 10, bx, false), "branch name: no segments, far lot");
         Eq("length-unreadable", RecloudTriggerCore.PathHolds(shortSeg, 0, 120, float.NaN, bx, false), "branch name: length");
+        // a route that cannot be read: a known NPC holds the lots within 250 m, everyone else every lot
+        Eq(true, RecloudTriggerCore.BlindHolds(120, 120, bx, false, 250), "blind NPC on the lot: holds");
+        Eq(true, RecloudTriggerCore.BlindHolds(120, -149, bx, false, 250), "blind NPC 249 m away: holds");
+        Eq(false, RecloudTriggerCore.BlindHolds(120, -150, bx, false, 250), "blind NPC 250 m away: free");
+        Eq(false, RecloudTriggerCore.BlindHolds(120, 1200, bx, false, 250), "blind NPC 1 km away (run sv-rcauto-hh): free");
+        Eq(true, RecloudTriggerCore.BlindHolds(120, 1200, bx, true, 250), "blind household, selected or unknown-scope Sim 1 km away: holds");
+        Eq(true, RecloudTriggerCore.BlindHolds(float.NaN, 0, bx, false, 250), "blind NPC, position unreadable: holds");
         Eq("a planned route crosses the lot", RecloudTriggerCore.Reason("a planned route crosses the lot: A B held=blind (retry)"), "reason: the branch stays out of the summary key");
         Eq("out", RecloudTriggerCore.Reason(null), "reason: out");
         Eq("a Sim routes to the lot", RecloudTriggerCore.Reason("recloud: recloud refused lot=0x6C11001CC6D05A30: a Sim routes to the lot: sim=A B route=near (retry)"), "reason: job answer");

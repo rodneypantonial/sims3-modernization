@@ -88,7 +88,24 @@ namespace Ts3Fixes
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
         static void RtReset() { sRtSum.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
 
-        static void RtMax(int slot, long us) { int[] c = PatchCounters(); int v = us > int.MaxValue ? int.MaxValue : (int)us; if (v > c[slot]) c[slot] = v; }
+        static void RtMax(int slot, long us)
+        {
+            int[] c = PatchCounters(); int v = us > int.MaxValue ? int.MaxValue : (int)us;
+            if (v > c[slot])
+            {
+                c[slot] = v;
+                // names the step behind a new maximum over the 2 ms target
+                if (v >= 2 * RecloudTriggerCore.kSliceUs) DiagLine("recloud-auto: step max us=" + v + " at=" + (slot == kRt2 ? sRtPhase : sRcSlice != null ? "job-drop" : "job") + " route-walk-us=" + sRtWalkUs);
+            }
+            sRtWalkUs = 0;
+        }
+        static string sRtPhase = "";   // the part of the round this step runs
+        static long sRtWalkUs;         // of this step: the unsliced walks of routes without a readable end (RtRouteTo)
+        static string RtPhase()
+        {
+            RtRound p = sRtRound;
+            return sRtPending != 0 ? "after" : p == null ? "begin" : p.Order == null ? "scan" : p.W < p.Walks.Count ? "walk" : p.Sims == null ? "refs" : "check";
+        }
 
         // docs/416 §5: a job the trigger queued (sRtPending) runs its F steps, its sliced walk and its drop slices at kSliceUs per sim step
         static bool RtOurs(ulong id) { return id != 0 && sRtPending == id; }
@@ -110,6 +127,7 @@ namespace Ts3Fixes
         static void RtStep()
         {
             long t0 = CbNowUs();
+            sRtPhase = RtPhase();
             try { RtStepBody(t0); }
             catch (Exception x) { sRtRound = null; sRtLast = "round threw " + x.GetType().Name; DiagLine("recloud-auto: " + sRtLast); }
             finally { RtMax(kRt2, CbNowUs() - t0); }
@@ -384,7 +402,8 @@ namespace Ts3Fixes
             bool vehRouting = v != null && v.RoutingComponent != null && v.RoutingComponent.IsRouting;
             if (vehRouting) vr = v.RoutingComponent.GetCurrentRoute();
             int plan = CloudedHouseholdCore.RoutePlan(rc.IsRouting, HpSegCount(sr), v != null, vehRouting, HpSegCount(vr));
-            if ((plan & CloudedHouseholdCore.kBlind) != 0) return RtHeld(v != null ? "blind-vehicle" : "blind");
+            Vector3 at = v != null ? v.Position : s.Position;
+            if ((plan & CloudedHouseholdCore.kBlind) != 0 && RecloudTriggerCore.BlindHolds(at.x, at.z, box, UdPlayer(s), kCldFarM)) return RtHeld(v != null ? "blind-vehicle" : "blind");
             return (plan & CloudedHouseholdCore.kReadSim) != 0 && RtPathHolds(sr, s.Position, box, UdPlayer(s))
                 || (plan & CloudedHouseholdCore.kReadVehicle) != 0 && RtPathHolds(vr, v.Position, box, UdPlayer(s));
         }
@@ -415,7 +434,10 @@ namespace Ts3Fixes
             if (n > 0 && r.GetSegmentEndPoint(n - 1, out e)) return CldDist(e, lot) < 5f;
             List<object> roots = new List<object>(); roots.Add(rc); if (s.InteractionQueue != null) roots.Add(s.InteractionQueue);
             Dictionary<object, bool> lots = new Dictionary<object, bool>(new RcByRef());
-            return !RcReach(roots, 5, 5000, true, lots) || lots.ContainsKey(lot);
+            long t0 = CbNowUs();
+            bool read = RcReach(roots, 5, 5000, true, lots);
+            sRtWalkUs += CbNowUs() - t0;
+            return !read || lots.ContainsKey(lot);
         }
 
         // our job ended: out = forget the lot; anything else waits RecloudTriggerCore.CooldownS before it is asked again
