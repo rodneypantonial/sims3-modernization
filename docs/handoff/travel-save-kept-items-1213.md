@@ -19,7 +19,7 @@ Households: a home or property of a household never pages out, and an item in a 
 - Fix in the save's page-in of re-clouded lots. It differs from the change named in the graves handoff: it waits until the check's replay ran (one settle pass later), waits for dropped twins, and calls `MpQueue`. Without these a lot would be finished before its replay, or mods would miss its objects after a normal save.
 - The long wait is gone (`CbStarted`, docs/370 sec. 228). My first note here said "normally 2 or 3 frames": that was wrong, most checks ran to the cap of 60. Cause: the check waited for objects that never get a script. All lots of a save now wait in the same frames, with one cap for the save.
 - `tools/selftest/savekept`: first 13 of 18 cases failed on the old code, then 5 of 28 for the wait (five stuck lots took 295 frames). Now 29 of 29; 20 of 20 source mutants killed (in temporary copies, `run-mutants.ts` was not needed).
-- Two text pins follow the new line: `recloud`, `frozenpageout`. Also rc 0: `saveguard`, `savebarrier`, `cloudedmodplaced`, `cloudedalarmcarry`, `cloudedidentity`.
+- Text pins follow the new lines: `recloud`, `frozenpageout`. All 41 self-tests that read `CloudedBorn.cs` or `CloudedRecloud.cs` end with rc 0.
 - ts3fixes compiles against Steam 1.67 and EA 1.69 (scratch builds, not registered).
 
 ## Left
