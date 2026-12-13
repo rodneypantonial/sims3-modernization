@@ -10362,3 +10362,13 @@ Method for the verified lines: field lists and IL member references of the EA 1.
 | I-1213-32 | Kept children of kept parents in general lose their slot without the fix, not only the movie set piece | code: every live id loads as a twin | `slot-lost` lines with `TwinLinkDrop=0` | none of them with the switch off | inferred |
 | I-1213-33 | A returning object that is no twin can overwrite a slot that was filled while the lot was out | code: the resolver has no test | `slot-lost` with another id in `has` | never seen in the clouded queues | inferred |
 | I-1213-34 | `ClBesideLink` can hand a row to an object whose slot another object has taken | code | as I-1213-33, after a half loaded lot | - | inferred, not fixed here |
+
+## 857. Household deeds and hidden workers in the re-cloud rules (docs/1003 §7, 2026-12-13; built, not run in the game)
+
+| ID | Claim | Evidence | Check | Refuted by | Verdict |
+|---|---|---|---|---|---|
+| I-1213-60 | `PropertyData.RabbitHole.LotId` is the constant 0 in both editions; a venue or vacation home returns its lot id | IL of Steam 1.67 and EA 1.69 | static only | - | verified static |
+| I-1213-61 | A partnered rabbit hole can always be placed: live object, or the record of a clouded one | code; `GetRabbitHole` finds it only in the current world, which `HhDeedLot` asks first | no `household deed: object` line in `sv-rh-auto`, better in a save with a partnership | that line in a world the property belongs to | inferred until a run; if wrong, nothing re-clouds (safe side) |
+| I-1213-62 | `RabbitHole.Dispose` sells the property (`OnRabbitHoleDispose`) | IL, both editions | static only | - | verified static |
+| I-1213-63 | With `RabbitHoleCloud=1` the in-play trigger takes out lots with workers inside and they stay there | code read along the whole job: ready rule, walks, facts, reset scan (the kept rabbit hole is not in its list), commit | `recloud-auto: rh lots=[1-9]` in `sv-rh-auto` | 400 s of a work shift without one; the `recloud-auto: pre-refused` lines name the rule | inferred until a run |
+| I-1213-64 | Other readers of `RealEstateManager.FindProperty(Lot)` (`UnseenFallbackLoop.cs`, `UnseenService88.cs`, `DishPileCap.cs`) miss a partnered rabbit hole for the same reason | IL: it compares `LotId` | - | - | verified static, not changed: no clouding code, they ship in v0.3.5 |
