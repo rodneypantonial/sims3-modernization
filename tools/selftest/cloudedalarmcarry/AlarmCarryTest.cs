@@ -67,6 +67,22 @@ static class AlarmCarryTest
         Ok(bad == 0, "same-time table, " + bad + " wrong");
     }
 
+    // save-load: which call gives a parked alarm back (docs/418 §4.1)
+    static void ParkTests()
+    {
+        Ok(CloudedAlarmCarryCore.ParkGlobal(true, true), "Global set before the hold: the world lot's manager is Global");
+        Ok(CloudedAlarmCarryCore.ParkGlobal(false, true), "Global set after the hold: the world lot's manager counts as Global already");
+        Ok(CloudedAlarmCarryCore.ParkGlobal(true, false), "Global that is no loaded lot's manager");
+        Ok(!CloudedAlarmCarryCore.ParkGlobal(false, false), "an ordinary lot's manager is not Global");
+        bool[] B = { false, true }; int bad = 0;
+        foreach (bool same in B) foreach (bool there in B)
+        {
+            if (CloudedAlarmCarryCore.ParkedBack(true, same, there) != (there ? CloudedAlarmCarryCore.kBackSaved : CloudedAlarmCarryCore.kBackNot)) bad++;
+            if (CloudedAlarmCarryCore.ParkedBack(false, same, there) != (same ? CloudedAlarmCarryCore.kBackReplay : CloudedAlarmCarryCore.kBackNot)) bad++;
+        }
+        Ok(bad == 0, "parked-back table (Global: with its object, saved time; lot: with its lot), " + bad + " wrong");
+    }
+
     static int Main()
     {
         // capture: only on, live, paged, non-Sim, AlwaysPersisted, yielding or not
@@ -153,6 +169,7 @@ static class AlarmCarryTest
             if (CloudedAlarmCarryCore.ChildLost((m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0, (m & 16) != 0, (m & 32) != 0, (m & 64) != 0) != (m == 1)) bad++;
         Ok(bad == 0, "placeholder and lost-child tables, " + bad + " wrong");
         StartupTests();
+        ParkTests();
         Console.WriteLine(sFail == 0 ? "cloudedalarmcarry: PASS" : "cloudedalarmcarry: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
     }

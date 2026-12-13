@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
@@ -285,7 +286,9 @@ namespace Ts3Fixes
         // else at the saved time (EA's late fire, once, no replay). No deferred lot: back at CslFinish; the save snapshot puts back
         // anything still parked first (never written parked). Household lots are never deferred; the model path skips the active
         // household's lot and an unknown scope; Sim targets are never parked.
-        sealed class CslAl { public AlarmManager Mgr; public AlarmHandle Handle; public ulong Lot; public bool Deferred; public long Saved; public double PeriodH; public long T0; }
+        // AlarmManager.Global is parked too (2026-12-13: a running sprinkler's watering alarm is on it): back at its saved time as soon
+        // as its object has a proxy, else at CslFinish. A callback on a component or helper of a held object counts as that object's.
+        sealed class CslAl { public AlarmManager Mgr; public AlarmHandle Handle; public ulong Lot; public bool Deferred; public long Saved; public double PeriodH; public long T0; public bool Global; public GameObject Target; }
         static readonly List<CslAl> sCslAl = new List<CslAl>();
         static readonly Dictionary<ulong, long> sCslT0Of = new Dictionary<ulong, long>();
         static long sCslT0 = -1;   // the save clock at EndLoadObjects (DeferMatch proved it is the staged save's)
@@ -316,6 +319,28 @@ namespace Ts3Fixes
             foreach (object k in drop) sCslAtOff.Remove(k);
         }
 
+        // the held non-Sim object a callback acts on, or null (a helper that also holds a Sim or an interaction: not ours)
+        static GameObject CslHeldTarget(Delegate cb)
+        {
+            object tg = cb == null ? null : cb.Target;
+            if (tg == null || (!(tg is GameObject) && !(tg is ObjectComponent) && !(AcClosureType(tg.GetType()) && AcClosure(tg, new AcRec())))) return null;
+            GameObject g;
+            try { g = AcAnchor(tg); } catch (Exception) { return null; }
+            return g == null || g is Sim || !sCslIndex.ContainsKey(g) ? null : g;
+        }
+
+        // the manager that holds a parked alarm now: Global may have been replaced since the hold
+        static AlarmManager CslAlMgr(CslAl a)
+        {
+            AlarmManager g = AlarmManager.Global;
+            if (!a.Global || g == null || ReferenceEquals(g, a.Mgr)) return a.Mgr;
+            IDictionary timers = sCxTimers.GetValue(g) as IDictionary;
+            IList ts = timers != null && timers.Contains(a.Handle) ? timers[a.Handle] as IList : null;
+            if (ts == null || ts.Count == 0) return a.Mgr;
+            Delegate cb = sCxCb.GetValue(ts[0]) as Delegate;
+            return cb != null && ReferenceEquals(AcAnchor(cb.Target), a.Target) ? g : a.Mgr;
+        }
+
         static void CslAlarmPark(object[][] tables)
         {
             CslAlarmReset();
@@ -326,11 +351,16 @@ namespace Ts3Fixes
             List<Lot> lots = new List<Lot>();
             try { foreach (Lot l in LotManager.AllLots) if (l != null) lots.Add(l); } catch (Exception) { }
             for (int i = 0; i < tables.Length; i++) for (int j = 0; j < tables[i].Length; j++) { Lot l = tables[i][j] as Lot; if (l != null) lots.Add(l); }
+            lots.Add(null);   // AlarmManager.Global itself, when it is no loaded lot's
+            int globals = 0;
             foreach (Lot l in lots)
             {
-                AlarmManager m;
-                try { m = l.AlarmManager; } catch (Exception) { continue; }
-                if (m == null || ReferenceEquals(m, AlarmManager.Global) || mgrs.ContainsKey(m)) continue;
+                AlarmManager m; bool world = false;
+                try { m = l == null ? AlarmManager.Global : l.AlarmManager; } catch (Exception) { continue; }
+                try { world = l != null && l.IsWorldLot; } catch (Exception) { }
+                if (m == null || mgrs.ContainsKey(m)) continue;
+                bool global = CloudedAlarmCarryCore.ParkGlobal(ReferenceEquals(m, AlarmManager.Global), world);
+                ulong lid = global ? 0 : l.LotId;
                 mgrs[m] = true;
                 IDictionary timers = sCxTimers.GetValue(m) as IDictionary;
                 if (timers == null) continue;
@@ -340,16 +370,17 @@ namespace Ts3Fixes
                     IList ts = e.Value as IList;
                     if (ts == null || ts.Count == 0 || (bool)sCxCleared.GetValue(ts[0], null)) continue;
                     Delegate cb = sCxCb.GetValue(ts[0]) as Delegate;
-                    object tg = cb == null ? null : cb.Target;
-                    if (tg == null || tg is Sim || !sCslIndex.ContainsKey(tg)) continue;
-                    CslAl a = new CslAl(); a.Mgr = m; a.Handle = (AlarmHandle)e.Key; a.Lot = l.LotId; a.Deferred = CslDeferred(l.LotId); a.T0 = CslLotT0(l.LotId);
+                    GameObject tg = CslHeldTarget(cb);
+                    if (tg == null) continue;
+                    CslAl a = new CslAl(); a.Mgr = m; a.Handle = (AlarmHandle)e.Key; a.Global = global; a.Target = tg;
+                    a.Lot = lid; a.Deferred = !global && CslDeferred(lid); a.T0 = global ? sCslT0 : CslLotT0(lid);
                     a.Saved = ((DateAndTime)sCxTicks.GetValue(ts[0])).Ticks;
                     a.PeriodH = (bool)sCxRepeating.GetValue(ts[0], null) ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(ts[0]), (TimeUnit)sCxUnit.GetValue(ts[0], null)) / tph : 0;
                     found.Add(a);
                 }
-                foreach (CslAl a in found) { m.UpdateAlarmTime(a.Handle, kCslParkH, TimeUnit.Hours); sCslAl.Add(a); }
+                foreach (CslAl a in found) { m.UpdateAlarmTime(a.Handle, kCslParkH, TimeUnit.Hours); sCslAl.Add(a); if (global) globals++; }
             }
-            string ln = "cloudedsaveload: alarms parked " + sCslAl.Count + " managers " + mgrs.Count;
+            string ln = "cloudedsaveload: alarms parked " + sCslAl.Count + " managers " + mgrs.Count + " global " + globals;
             ShortcutLog(ln); DiagLine(ln);
         }
 
@@ -358,9 +389,13 @@ namespace Ts3Fixes
         {
             if (sCslAl.Count == 0) return;
             if (model && (lot == null || Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold)) model = false;   // unknown scope / household: EA's late fire, no replay
-            int n = CslAlarmBackIf(delegate(CslAl a) { return a.Lot == id; }, model);
+            int g = CslAlarmBackIf(delegate(CslAl a) { return CslBackHow(a, id) == CloudedAlarmCarryCore.kBackSaved; }, false);
+            if (g > 0) CbDiag("cloudedsaveload: global alarms back lot=0x" + id.ToString("X16") + " n=" + g);
+            int n = CslAlarmBackIf(delegate(CslAl a) { return CslBackHow(a, id) == CloudedAlarmCarryCore.kBackReplay; }, model);
             if (n > 0) CbDiag("cloudedsaveload: alarms back lot=0x" + id.ToString("X16") + " n=" + n + " model=" + (model ? "yes" : "no"));
         }
+
+        static int CslBackHow(CslAl a, ulong id) { return CloudedAlarmCarryCore.ParkedBack(a.Global, a.Lot == id, a.Global && CslBound(a.Target) == CloudedCore.kYes); }
 
         // all = the save snapshot (nothing written parked); else the leftovers of no deferred lot (CslFinish); both at the saved time
         static void CslAlarmBackRaw(bool all, string why)
@@ -399,6 +434,7 @@ namespace Ts3Fixes
                 if (into != null) into.Add(a);
                 try
                 {
+                    a.Mgr = CslAlMgr(a);
                     a.Mgr.UpdateAlarmTime(a.Handle, -kCslParkH, TimeUnit.Hours);   // its saved time (a removed handle: EA's no-op)
                     double dtH = (double)(now - a.T0) / tph;   // docs/1001: per lot (a carried lot counts from its own T0)
                     if (model && dtH > 0)
@@ -595,6 +631,9 @@ namespace Ts3Fixes
             if (!CxReflect()) return "cloudedsaveload: parked " + sCslAl.Count + " far reflect-failed";
             long now = SimClock.CurrentTicks, lim = now + (long)(kCslFarH * SimClock.ConvertToTicks(1f, TimeUnit.Hours));
             Dictionary<object, bool> mgrs = new Dictionary<object, bool>(new CslRefEq());
+            int globalFar = 0;
+            IDictionary gts = AlarmManager.Global == null ? null : sCxTimers.GetValue(AlarmManager.Global) as IDictionary;
+            if (gts != null) foreach (DictionaryEntry e in gts) { IList tl = e.Value as IList; if (tl != null && tl.Count > 0 && ((DateAndTime)sCxTicks.GetValue(tl[0])).Ticks > lim) globalFar++; }
             foreach (Lot l in LotManager.AllLots)
             {
                 AlarmManager m;
@@ -611,7 +650,7 @@ namespace Ts3Fixes
                     if (((DateAndTime)sCxTicks.GetValue(tl[0])).Ticks > lim) far++;
                 }
             }
-            string r = "cloudedsaveload: parked " + sCslAl.Count + " far " + far + " timers " + timers + " managers " + mgrN;
+            string r = "cloudedsaveload: parked " + sCslAl.Count + " far " + far + " timers " + timers + " managers " + mgrN + " global-far " + globalFar;
             DiagLine(r);
             return r;
         }

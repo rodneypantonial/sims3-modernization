@@ -122,6 +122,19 @@ namespace Ts3Fixes
             return kRestore;
         }
 
+        // save-load (CslAlarmPark, docs/418 §4.1): is this manager AlarmManager.Global? The loaded world lot's manager becomes Global in
+        // a load event whose place before or after the hold is not settled: the world lot's manager counts as Global either way.
+        public static bool ParkGlobal(bool isGlobalNow, bool worldLot) { return isGlobalNow || worldLot; }
+
+        // at a lot's page-in, does a parked alarm go back? A lot manager's with its lot (kBackReplay: the catch-up may replay it); a
+        // Global one once its object is there (any lot), always at its saved time (the catch-up reads the lot manager only).
+        public const int kBackNot = 0, kBackReplay = 1, kBackSaved = 2;
+        public static int ParkedBack(bool global, bool sameLot, bool objectThere)
+        {
+            if (global) return objectThere ? kBackSaved : kBackNot;
+            return sameLot ? kBackReplay : kBackNot;
+        }
+
         // the fire time to restore. An alarm the catch-up replays (CxRun: allowed list or AlarmPark once) is put where the catch-up
         // reads its moment since the page-out exactly (time left from the page-out = ticks - outT, counted from now). Every other one
         // keeps its own time: when it is past, EA's AlarmManager fires it once at the next simulate as on a loaded lot that ran late.
