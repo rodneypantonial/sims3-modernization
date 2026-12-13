@@ -39,6 +39,11 @@ export function stageSave(user: string, gameCopy: string, args: { from?: string;
 
 // "keep_save" {save}: the save just asked for was really written (EA refuses a save while a dialog is up, the agent still answers
 // "saving"): a Repro-* folder with an .nhd over 1 MB, written after sinceMs; then a copy with sha256.txt under outDir. Throws = hollow.
+// mutant: ["a save folder that was not written counts", "if (!existsSync(dir)) throw new Error(`hollow: keep_save", "if (false) throw new Error(`hollow: keep_save"]
+// mutant: ["a small .nhd counts", "x.st.size > 1e6 && x.st.mtimeMs >= sinceMs", "x.st.size > 0 && x.st.mtimeMs >= sinceMs"]
+// mutant: ["an .nhd of an older save counts", "x.st.size > 1e6 && x.st.mtimeMs >= sinceMs", "x.st.size > 1e6"]
+// mutant: ["a save without an .nhd counts", "if (!nhd.length) throw", "if (false) throw"]
+// mutant: ["the checksums are not written", "writeFileSync(join(to, 'sha256.txt')", "writeFileSync(join(to, 'sha256.tx')"]
 export function keepSave(user: string, outDir: string, args: { save?: string }, sinceMs: number, now = new Date()): string {
   const [dir, backup] = scratchTargets(user, { saves: [args.save ?? ''] });
   if (!existsSync(dir)) throw new Error(`hollow: keep_save: ${args.save}.sims3 was not written`);
