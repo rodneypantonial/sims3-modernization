@@ -179,6 +179,7 @@ tools/selftest/reactoverlay/run.ts
 tools/selftest/readwalk/run.ts
 tools/selftest/replandefer/run.ts
 tools/selftest/rhexitshare/run.ts
+tools/selftest/desimrefs/run.ts PURE
 tools/selftest/rhhousehold/run.ts SLOW
 tools/selftest/rhlive/run.ts SLOW
 tools/selftest/rhquery/run.ts SLOW
