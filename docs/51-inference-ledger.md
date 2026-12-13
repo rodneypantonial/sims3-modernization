@@ -10255,6 +10255,15 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 - [inferred] A grave on such a lot, or on a half loaded or still clouded lot, is written without its dead Sim. Read in the code; no logged travel save had a grave lot in that state. Fixed by `SgGraves`, not run.
 - [inferred] Kept slotted items of such a lot are saved loose (`RcReattach` did not run). Check: reload after a travel save, compare the slots.
 
+## Script context in `ClBesideLink` (docs/handoff/beside-link-script-ctx-1213.md; 2026-12-13, fix written, not compiled)
+
+Answers I-1213-bs5 (row on `bugfix/beside-skip-ea-1213`).
+
+| ID | Claim | Evidence | Check | Refuted by | Verdict |
+|---|---|---|---|---|---|
+| V-1213-bsl1 | On a sliced or timed load `ClBesideLink` took the script context for a transform context; its class-name rows (+0x28 / +0x2C, 0x18 bytes, id first) pass the other tests, and the drain makes a new script for the object on the lot when it has no bound script | source `ClLayerPre`; EA 1.69 append `0x950890` and drain `0x950240` read with capstone, the drain equal to Steam `0x94FB60` (address map 1208) | static only | - | verified in code, not seen in a game run |
+| V-1213-bsl2 | With `ClIsScriptCtx` the row stays under both vtables | selftest case and 3 mutants in `native-mutate.ts` | `build.cmd`, `native-mutate.ts --grep "beside link"` | the case fails or a mutant survives | open: not run yet |
+
 ## 849. Far gap fix: placeholder paged out (G1), save with no active household (G2) (2026-12-13, docs/handoff/far-gap-fix-1213.md; built, not run)
 
 Static only. EA members read as IL call lists in EA 1.69 `Sims3GameplaySystems.dll`; "verified" means the code path was read, not
