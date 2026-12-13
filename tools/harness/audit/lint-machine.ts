@@ -16,7 +16,7 @@ export const rules = [
 // mutant: ["dotnet any command","/\\s(build|msbuild|publish)\\b/i.test(p.cmd)","true"]
 // mutant: ["ancestors kept","ps = withoutAncestors(ps0, self);","ps = ps0;"]
 // mutant: ["chain itself a launcher","/\\s-c\\s/.test(p.cmd) && ",""]
-// mutant: ["gate-check not heavy","(?:selftest-all|gate-check)\\.ts","(?:selftest-all)\\.ts"]
+// mutant: ["gate-check not heavy","runsScript(p.cmd, 'selftest-all', 'gate-check')","runsScript(p.cmd, 'selftest-all')"]
 export type Proc = { pid: number; name: string; cmd: string; ppid?: number };
 // copy of track.ts CHAIN (selftest compares the source)
 export const CHAIN = /([\w.-]*(?:chain-[\w.-]*|mono-loop[\w.-]*|probe-out[\\/]queue[\\/](?:backlog[\\/](?:started[\\/])?)?[\w.-]+)\.sh)(?![\w.-])/;
