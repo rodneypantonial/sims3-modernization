@@ -559,7 +559,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbKeepLive.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear();
+            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbKeepLive.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
@@ -1320,6 +1320,7 @@ namespace Ts3Fixes
                 hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);   // docs/1000 N rows (exact ids; the count above only gates the read)
             }
             SgBesideNote(id);
+            TsBefore(id);   // again: the placeholders are gone, and what stays may have moved since the refused try
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
             try
             {
@@ -1987,7 +1988,7 @@ namespace Ts3Fixes
             {
                 mI[i] = e.Key; mP[i] = e.Value;
                 GameObject g = null;
-                try { g = GameObject.GetObject<GameObject>(new ObjectGuid(e.Key)); } catch (Exception) { }
+                try { g = GameObject.GetObject<GameObject>(new ObjectGuid(e.Key)); } catch (Exception x) { CbMsThrew(id, "mark", e.Key, x); }
                 mG[i] = g == null || g.HasBeenDestroyed;
                 i++;
             }
@@ -2006,7 +2007,7 @@ namespace Ts3Fixes
                     kP[j] = p.ObjectId.Value; kS[j] = Slots.GetContainedObject(p.ObjectId, CloudedCore.kMovieSetSlot) == g.ObjectId;
                     if (!kS[j] && CbMovieSetReslot(id, g, p)) kS[j] = true;
                 }
-                catch (Exception) { }
+                catch (Exception x) { CbMsThrew(id, "kept", kI[j], x); }
             }
             Dictionary<ulong, bool> now = new Dictionary<ulong, bool>(); foreach (ulong v in st.Ids) now[v] = true;
             int[] pair = CloudedCore.MovieSetPair(mI, mP, mG, now, kI, kC, kP, kS);
@@ -2042,6 +2043,8 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: movieset-reslot lot=0x" + lot.ToString("X16") + " kept=0x" + g.ObjectId.Value.ToString("X16") + " set=0x" + set.ObjectId.Value.ToString("X16") + " ok=" + ok);
             return ok;
         }
+
+        static void CbMsThrew(ulong lot, string what, ulong o, Exception x) { CbDiag("cloudedborn: movieset lot=0x" + lot.ToString("X16") + " " + what + "=0x" + o.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
 
         // §220.5 diag, read only: what the set's slot holds (0 = empty), and the slot the kept piece itself reports
         static string CbMovieSetSlotHas(ulong kept, ulong set)
@@ -2106,7 +2109,7 @@ namespace Ts3Fixes
             try { k.ReplayFail += MrpPageIn(lot, id); } catch (Exception x) { DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); k.ReplayFail++; }
             long pf1 = CbNowUs();
             // a lot re-clouded this session: checked against its census at re-cloud, not the world-file mark (CloudedRecloud.cs)
-            if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); return; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
+            if (RcIsOut(id)) { sCbKept.Remove(id); TsAfter(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); return; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
             if (lot != null)
                 try { CbTreasureCheck(lot, id); }   // §170: a spawn point's first roll this session (ours or EA's TravelComplete) is kept, not content
@@ -2119,6 +2122,7 @@ namespace Ts3Fixes
             int twins = CbSettleKept(lot, id, st.Classes, st.Ids);
             int paired = CbPageInMovieSetPaired(id, st);   // §220.4: after the spot twin rule, so the paired mark id is no layer row there
             SgJudge(k, null, st, paired);   // save guard: judged once, here
+            TsAfter(id);   // docs/370 §220.5d: after the set pieces are put back
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
             bool refill = (k.Flags & 4) != 0;
