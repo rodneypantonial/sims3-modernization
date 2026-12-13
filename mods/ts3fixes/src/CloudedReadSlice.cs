@@ -106,7 +106,7 @@ namespace Ts3Fixes
                     catch (Exception) { }
                 }
             }
-            finally { EtcReadEnd(etc); sCdOwn--; sRsBusy = false; }
+            finally { EtcReadEnd(etc, CloudedSlicedCore.ReadDone(sRsCur)); sCdOwn--; sRsBusy = false; }
             long us = CbNowUs() - t0;
             sRsSlices++; if (us > sRsMaxUs) sRsMaxUs = us;
             if (!CloudedSlicedCore.ReadDone(sRsCur)) return true;
@@ -143,7 +143,7 @@ namespace Ts3Fixes
             {
                 if (RsTake(this)) return;
                 bool etc = EtcReadBegin();
-                try { ReadObjectsOrig(); } finally { EtcReadEnd(etc); }
+                try { ReadObjectsOrig(); } finally { EtcReadEnd(etc, true); }
             }
             public void ReadObjectsOrig() { }   // receives PersistReader.ReadObjects's body
         }

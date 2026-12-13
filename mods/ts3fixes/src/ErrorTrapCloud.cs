@@ -16,15 +16,16 @@ namespace Ts3Fixes
     // descriptions and event listeners. Everything else it repairs or reports goes on. Every object is kept, so household,
     // selected and unknown-scope Sims' objects need no exemption of their own.
     // Our page-in reads report to its lists as before, but never change a list its scan is walking ("Collection was modified").
-    // ErrorTrap missing or not the version read: no guard, one line.
+    // ErrorTrap missing or without the members used here: no guard, one line. The version number is only logged.
     public static partial class Fixes
     {
         const int kEtcLines = 200;
-        static bool sEtcTried, sEtcOutAtLoad, sEtcRead;
+        static bool sEtcTried, sEtcOutAtLoad, sEtcRead, sEtcScanDone;   // sEtcScanDone: from the end of the load scan to the world quit
         static string sEtcOff = "not tried";   // null = guarded
         static FieldInfo sEtcRaw, sEtcWindow, sEtcList, sEtcSilent;
         static object sEtcHeld;   // ErrorTrap's lists while one of our reads runs
-        static int sEtcLines;
+        static object sEtcFresh;  // what a sliced read reported so far, merged when the read is complete
+        static int sEtcLines, sEtcVersion = -1;
 
         static bool EtcOn() { return sEtcOff == null && Instantiator.kCloudedErrorTrap && CbLive(); }
 
@@ -40,7 +41,7 @@ namespace Ts3Fixes
                 const BindingFlags b = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
                 Type t = et == null ? null : et.GetType("NRaas.ErrorTrap"), look = et == null ? null : et.GetType("NRaas.ErrorTrapSpace.ObjectLookup"), vs = et == null ? null : et.GetType("NRaas.VersionStamp");
                 FieldInfo v = vs == null ? null : vs.GetField("sVersion", b);
-                int version = v != null && v.FieldType == typeof(int) ? (int)v.GetValue(null) : -1;
+                if (v != null && v.FieldType == typeof(int)) sEtcVersion = (int)v.GetValue(null);
                 Type[] args = { typeof(List<GameObject>), typeof(bool) };
                 if (t != null && look != null)
                 {
@@ -48,13 +49,13 @@ namespace Ts3Fixes
                     sEtcRaw = look.GetField("sRawList", b); sEtcWindow = look.GetField("sDisposedEvent", b);
                 }
                 MethodInfo del = t == null ? null : t.GetMethod("ProcessToBeDeleted", b, null, args, null);
-                bool shape = del != null && del.ReturnType == typeof(void) && sEtcWindow != null && EpSwapCount(typeof(EtdHook)) > 0
+                bool shape = del != null && del.ReturnType == typeof(void) && sEtcWindow != null && sEtcWindow.FieldType == typeof(EventListener) && EpSwapCount(typeof(EtdHook)) > 0
                     && sEtcList != null && sEtcList.FieldType == args[0] && sEtcSilent != null && sEtcSilent.FieldType == args[0]
-                    && sEtcRaw != null && !sEtcRaw.IsInitOnly && typeof(IDictionary).IsAssignableFrom(sEtcRaw.FieldType);
-                sEtcOff = ErrorTrapCloudCore.Refuse(et != null, version, shape);
+                    && sEtcRaw != null && !sEtcRaw.IsInitOnly && ErrorTrapCloudCore.ListsOk(sEtcRaw.FieldType);
+                sEtcOff = ErrorTrapCloudCore.Refuse(et != null, sEtcVersion, shape);
                 if (sEtcOff != null) return;
                 Patch(t, "ProcessToBeDeleted", args, typeof(EtcDeleteHook), "ProcessHook", "ProcessOrig");
-                if (EpSwapCount(typeof(EtcDeleteHook)) == 0) sEtcOff = "version " + version + ", delete step not hooked";
+                if (EpSwapCount(typeof(EtcDeleteHook)) == 0) sEtcOff = "version " + sEtcVersion + ", delete step not hooked";
             }
             catch (Exception x) { sEtcOff = "install threw " + x.GetType().Name; }
         }
@@ -63,15 +64,17 @@ namespace Ts3Fixes
         static void EtcWorldLoaded(int lots)
         {
             EtcInstall();
-            sEtcOutAtLoad = lots != 0; sEtcRead = false; sEtcLines = 0;
+            sEtcOutAtLoad = lots != 0; sEtcLines = 0; sEtcFresh = null;
+            sEtcRead = sEtcScanDone; sEtcScanDone = false;   // still set = the quit was missed, so this load's own references may be gone: keep everything
             DiagLine("errortrapcloud: " + (sEtcOff != null ? "ErrorTrap " + sEtcOff + ", nothing guarded"
-                : "ErrorTrap found version=" + ErrorTrapCloudCore.kKnownVersion + " guard=" + (EtcOn() ? "on" : "off") + " (delete lists, reference clearing, load scan lists) lots-out=" + lots));
+                : "ErrorTrap found version=" + sEtcVersion + (sEtcVersion == ErrorTrapCloudCore.kKnownVersion ? "" : " (not the version read, same members)") + " guard=" + (EtcOn() ? "on" : "off") + " (delete lists, reference clearing, load scan lists) lots-out=" + lots));
         }
 
         // A paged-in object's load check can queue it after the scan; ErrorTrap keeps its queue over a world change and would
         // destroy by that object's id in the next world
         static void EtcWorldQuit()
         {
+            sEtcScanDone = false; sEtcFresh = null;
             try
             {
                 if (!EtcOn()) return;
@@ -125,6 +128,7 @@ namespace Ts3Fixes
         {
             public static void ProcessHook(List<GameObject> list, bool log)
             {
+                if (sEtcWindow.GetValue(null) != null) sEtcScanDone = true;   // null = the world was quit during the scan
                 string why = EtcVeto();
                 if (why == null) { ProcessOrig(list, log); return; }
                 foreach (GameObject o in list) if (o != null) EtcKept(o, why);
@@ -133,32 +137,38 @@ namespace Ts3Fixes
             public static void ProcessOrig(List<GameObject> list, bool log) { }   // receives ErrorTrap.ProcessToBeDeleted's body
         }
 
-        // around one synchronous read of saved objects: ErrorTrap collects into empty lists, EtcReadEnd adds them to its own. Only
-        // from the world load to the end of its scan (sDisposedEvent is set exactly then). True = pass it to EtcReadEnd
+        // around one synchronous read of saved objects: ErrorTrap collects into empty lists, EtcReadEnd adds them to its own
+        // when the read is complete. From the world load to the end of its scan (sDisposedEvent is set exactly then). After the scan
+        // nothing reads the lists until the world quit clears them, and they would hold every paged-in object alive: thrown away.
+        // True = pass it to EtcReadEnd
         static bool EtcReadBegin()
         {
             try
             {
                 if (sEtcHeld != null || !EtcOn()) return false;
                 sEtcRead = true;
-                if (sEtcWindow.GetValue(null) == null) return false;
+                bool scan = sEtcWindow.GetValue(null) != null;
+                if (!scan && !sEtcScanDone) return false;
                 object was = sEtcRaw.GetValue(null);
                 if (was == null) return false;
-                sEtcRaw.SetValue(null, Activator.CreateInstance(sEtcRaw.FieldType));
+                if (sEtcFresh == null || !scan) sEtcFresh = Activator.CreateInstance(sEtcRaw.FieldType);
+                sEtcRaw.SetValue(null, sEtcFresh);
                 sEtcHeld = was;
                 return true;
             }
             catch (Exception x) { DiagLine("errortrapcloud: read threw " + x.GetType().Name + ", its lists stay"); return false; }
         }
-        static void EtcReadEnd(bool begun)
+        static void EtcReadEnd(bool begun, bool complete)
         {
             if (!begun) return;
             object was = sEtcHeld; sEtcHeld = null;
             try
             {
-                object fresh = sEtcRaw.GetValue(null);
                 sEtcRaw.SetValue(null, was);
-                ErrorTrapCloudCore.Merge((IDictionary)was, (IDictionary)fresh);
+                bool scan = sEtcWindow.GetValue(null) != null;
+                if (scan && !complete) return;
+                object fresh = sEtcFresh; sEtcFresh = null;
+                if (scan) ErrorTrapCloudCore.Merge((IDictionary)was, (IDictionary)fresh);
             }
             catch (Exception x) { DiagLine("errortrapcloud: merge threw " + x.GetType().Name); }   // holders lost: sEtcRead keeps every object of this load
         }

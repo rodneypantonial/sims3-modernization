@@ -1,19 +1,27 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
     // Game-independent rules of ErrorTrapCloud.cs (docs/370 sec. 229). Self-check: tools/selftest/errortrapcloud.
     public static class ErrorTrapCloudCore
     {
-        public const int kKnownVersion = 100;   // NRaas.VersionStamp.sVersion this was read against
+        public const int kKnownVersion = 100;   // NRaas.VersionStamp.sVersion this was read against, only for the log
 
         // null = guard it; else the reason nothing is guarded
         public static string Refuse(bool found, int version, bool shape)
         {
             if (!found) return "not loaded";
-            if (version != kKnownVersion) return "unknown version " + version;
             return shape ? null : "version " + version + " has other members";
+        }
+
+        // ObjectLookup.sRawList: type to list of references
+        public static bool ListsOk(Type t)
+        {
+            if (!t.IsGenericType || t.GetGenericTypeDefinition() != typeof(Dictionary<,>)) return false;
+            Type[] a = t.GetGenericArguments();
+            return a[0] == typeof(Type) && a[1].IsGenericType && a[1].GetGenericTypeDefinition() == typeof(List<>);
         }
 
         // Why ErrorTrap may not delete now (null = it may). Its answer "no holder keeps this" is only true when every lot was in for
@@ -53,7 +61,9 @@ namespace Ts3Fixes
     }
 }
 // mutant: ["a missing mod is guarded","if (!found) return \"not loaded\";",""]
-// mutant: ["an unknown version is guarded","if (version != kKnownVersion) return \"unknown version \" + version;",""]
+// mutant: ["an unknown version is refused","return shape ? null :","return shape && version == kKnownVersion ? null :"]
+// mutant: ["lists by another key are taken","a[0] == typeof(Type) && ",""]
+// mutant: ["values that are no lists are taken"," && a[1].IsGenericType && a[1].GetGenericTypeDefinition() == typeof(List<>)",""]
 // mutant: ["other members are guarded","return shape ? null : \"version \" + version + \" has other members\";","return null;"]
 // mutant: ["vetoes with clouding off","if (!on) return null;",""]
 // mutant: ["deletes while a lot is out","if (outNow) return \"lot-out\";",""]

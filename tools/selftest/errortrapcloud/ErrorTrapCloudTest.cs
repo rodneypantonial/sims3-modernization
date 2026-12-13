@@ -11,7 +11,9 @@ static class ErrorTrapCloudTest
     static int Main()
     {
         Chk(C.Refuse(false, -1, false) == "not loaded", "mod missing: nothing guarded, named");
-        Chk(C.Refuse(true, 101, true) == "unknown version 101" && C.Refuse(true, -1, true) == "unknown version -1", "unknown version: nothing guarded, named");
+        Chk(C.Refuse(true, 101, true) == null && C.Refuse(true, -1, true) == null, "other version, same members: guarded");
+        Chk(C.ListsOk(typeof(Dictionary<Type, List<string>>)), "type to list: taken");
+        Chk(!C.ListsOk(typeof(Dictionary<string, List<string>>)) && !C.ListsOk(typeof(Dictionary<Type, string>)) && !C.ListsOk(typeof(Dictionary<Type, Dictionary<int, int>>)) && !C.ListsOk(typeof(ArrayList)), "other lists: refused");
         Chk(C.Refuse(true, 100, false) == "version 100 has other members", "known version, other members: nothing guarded");
         Chk(C.Refuse(true, 100, true) == null, "known version: guarded");
 
