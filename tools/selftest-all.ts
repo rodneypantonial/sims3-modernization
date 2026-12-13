@@ -665,6 +665,12 @@ async function selfCheck() {
     ok([fs1, fs2, fs3].every(r => /^SELFTEST-CLOCK: .*Date\.now/m.test(r.out)), `trap survives a fresh child env: ${[fs1, fs2, fs3].map(r => r.out.slice(0, 60)).join(' | ')}`);
     ok(!/SELFTEST-CLOCK/.test(tn.out) && !/SELFTEST-CLOCK/.test(tp.out), `no clock / no trap: no hit (${tn.out.slice(0, 100)} | ${tp.out.slice(0, 100)})`);
   } finally { rmSync(lk, { recursive: true, force: true }); }
+  // a selftest runner that compiles with csc (csc-shim) is local-only: CI has no .NET Framework csc
+  const st = join(ROOT, 'tools', 'selftest');
+  for (const d of readdirSync(st)) {
+    const rel = `tools/selftest/${d}/run.ts`;
+    if (existsSync(join(ROOT, rel)) && /\bCSC\b[^\n]*from '\.\.\/csc-shim/.test(readFileSync(join(ROOT, rel), 'utf8'))) ok(!!LOCAL_ONLY[rel], `csc selftest not in LOCAL_ONLY: ${rel}`);
+  }
   console.log('selftest-all self-check ok');
 }
 
