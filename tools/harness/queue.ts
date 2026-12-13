@@ -342,6 +342,9 @@ const rewindExe = () => rewindExeState(REWIND_EXE);
 import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
 import { reapLine } from './reap-watchers.ts';
+import { pinsOf, queueGate } from './gate-stamp.ts';
+import { otherQueues } from './proc-role.ts';
+import { realProcs } from './track.ts';
 import { clearJob, MAIN_ROOT, markJob, QUEUE_DIR, registerOwner, waitConsole, waitHold } from './hold.ts';
 import { repinBoundary } from './repin.ts';
 // mutant: ["audit failure ignored", "audit.status === 2 && process.env.TS3_AUDIT_EXIT !== '0' ? 2 : 0", "0"]
@@ -391,6 +394,11 @@ import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile
 import { PreGuard, offlineFails, parseNeeds, isPre } from './precheck.ts';
 import { inventory as modInventory, modClash, MOD_SET_RE, scriptAsmLine } from '../mod-set.ts';
 
+// An entry script: importing it starts nothing and fails by name (its run code is top-level and reads the importer's arguments). Node before 24.2 has no import.meta.main: no guard there, a real queue still starts.
+// mutant: ["import starts the queue", "if (import.meta.main === false) throw", "if (false) throw"]
+// mutant: ["gate answer ignored", "if (!r.ok) { console.error(`refusing to start: no gate pass", "if (false) { console.error(`refusing to start: no gate pass"]
+// mutant: ["other queues ignored", "if (others.length) { console.error(`another queue", "if (false) { console.error(`another queue"]
+if (import.meta.main === false) throw new Error('queue.ts is an entry script, not a module: run it with node');
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   'dry-run': { type: 'boolean' }, 'no-preflight': { type: 'boolean' }, 'no-publish': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, rerun: { type: 'string' }, times: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, 'no-smoke': { type: 'boolean' }, 'stop-on-fail': { type: 'boolean' }, 'close-spotify': { type: 'boolean' }, port: { type: 'string', default: '47891' },
 } });
@@ -1864,6 +1872,14 @@ export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: stri
 }
 
 if (values['self-check']) {
+  { const assert = (await import('node:assert/strict')).default; // the importer's own --self-check must not reach this file
+    const r = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `await import(${JSON.stringify(new URL(import.meta.url).href)})`, '--', '--self-check'], { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+    assert.ok(r.status === 1 && /entry script, not a module/.test(r.stderr) && !/queue/.test(r.stdout), `importing queue.ts starts nothing: exit ${r.status} ${r.stdout.slice(0, 200)}`);
+    // wiring of the two start checks (their rules: gate-stamp.ts, proc-role.ts self-checks)
+    const src = readFileSync(import.meta.filename, 'utf8').split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join('\n');
+    assert.match(src, /\n    const r = queueGate\(ROOT, gb, pinsOf\(jobs as any\[\], [^\n]*\n    if \(!r\.ok\) \{ [^\n]*process\.exit\(2\); \}/);
+    assert.match(src, /\n  const others = otherQueues\(realProcs\(\), [^\n]*\n  if \(others\.length\) \{ [^\n]*process\.exit\(3\); \}/);
+  }
   const assert = (await import('node:assert')).strict;
   { // preflight: worktree without its game-copy junction (2026-11-30 npm671 failure), missing pins, unknown repro
     const made: string[] = [], have = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok']);
@@ -3531,20 +3547,15 @@ const pairs = [...pairWarnings(all), ...pinWarnings(all, SRC_VERSION, p => (exis
 const iniRefuse = VANILLA ? [] : iniPinRefusals(all, SRC_VERSION, p => (existsSync(resolve(ROOT, p)) ? asiVersion(readFileSync(resolve(ROOT, p))) : undefined));
 if (iniRefuse.length && !values['dry-run']) { console.error(iniRefuse.map(r => `refusing to start: ${r}`).join('\n')); process.exit(2); }
 // quality gate (AGENTS.md "Build lane quality gate"): a queue naming "gateBranch" (the lane branch its build comes from) starts only when
-// tools/harness/gate-check.ts passed on that branch's current head (probe-out/gate/<branch>.json); "gateWaived": "<reason>" skips it.
+// tools/harness/gate-check.ts passed on the sha the pinned package set was built and gated from (gate-stamp.ts; the branch tip may move on); "gateWaived": "<reason>" skips it.
 // Queues without gateBranch (master-set builds, harness-only) are not checked: the merger gates every input branch before the fold.
 if (typeof queueJson?.gateBranch === 'string' && !values['dry-run']) {
   const gb: string = queueJson.gateBranch;
   if (typeof queueJson.gateWaived === 'string' && queueJson.gateWaived.trim()) console.log(`gate: ${gb} waived: ${queueJson.gateWaived}`);
   else {
-    let tip = '', stamp: { sha?: string } = {};
-    try { tip = execFileSync('git', ['-C', ROOT, 'rev-parse', gb], { encoding: 'utf8', windowsHide: true }).trim(); } catch { /* unknown branch */ }
-    try {
-      const common = execFileSync('git', ['-C', ROOT, 'rev-parse', '--git-common-dir'], { encoding: 'utf8', windowsHide: true }).trim();
-      stamp = JSON.parse(readFileSync(join(dirname(resolve(ROOT, common)), 'probe-out', 'gate', `${gb.replace(/[\\/]/g, '__')}.json`), 'utf8'));
-    } catch { /* no stamp */ }
-    if (!tip || stamp.sha !== tip) { console.error(`refusing to start: no gate pass for ${gb} at ${tip.slice(0, 10) || '(unknown branch)'} (stamp ${stamp.sha?.slice(0, 10) ?? 'none'}): node tools/harness/gate-check.ts --branch ${gb}; or set "gateWaived": "<reason>" in the queue`); process.exit(2); }
-    console.log(`gate: ${gb} passed at ${tip.slice(0, 10)}`);
+    const r = queueGate(ROOT, gb, pinsOf(jobs as any[], v => v === 'tested' ? TESTED_ASI : resolve(ROOT, v), queueJson.agentPackage));
+    if (!r.ok) { console.error(`refusing to start: no gate pass for the sha the pinned set of ${gb} was built from: ${r.line}; node tools/harness/gate-check.ts --branch ${gb}`); process.exit(2); }
+    console.log(`gate: ${r.line}`);
   }
 }
 
@@ -4026,9 +4037,8 @@ let playerHeld = false;
 // one queue at a time (2026-10-17: a queue whose parent shell was stopped kept running, and a second one fought it for the
 // game: each restart killed the other's TS3W.exe)
 if (!values['dry-run']) {
-  const others = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
-    `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.ProcessId -ne ${process.pid} -and $_.ProcessId -ne ${Number(process.env.TS3_SMOKE_PARENT) || 0} -and $_.CommandLine -match 'harness[\\/]queue\.ts' -and $_.CommandLine -notmatch '--dry-run|--self-check' } | ForEach-Object { $_.ProcessId }`], { windowsHide: true }).toString().trim();
-  if (others) { console.error(`another queue is running (node PID ${others.split(/\s+/).join(', ')}): stop it first (taskkill /PID <pid> /T /F)`); process.exit(3); }
+  const others = otherQueues(realProcs(), [process.pid, Number(process.env.TS3_SMOKE_PARENT) || 0]);
+  if (others.length) { console.error(`another queue is running (node PID ${others.join(', ')}): stop it first (taskkill /PID <pid> /T /F)`); process.exit(3); }
 }
 // disk gate (docs/283, 2026-11-17: C: at 0 bytes broke builds and runs mid-job): < 30 GB free runs cleanup.ts --apply, < 15 GB refuses here
 { const s3 = s3mmFiles(); if (s3.length) { log(`STOP: Sims3MonoModder (S3MM) found in the game folder: ${s3.join(', ')}. We never install it (its profiler is not compatible with ts3native, docs/291); remove it, then start again`); process.exit(5); } }

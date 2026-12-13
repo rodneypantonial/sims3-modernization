@@ -32,6 +32,7 @@ import { pathToFileURL } from 'node:url';
 import { MAIN_ROOT, QUEUE_DIR } from './hold.ts';
 import { classify, descendants, realProcs, startChain, type Proc } from './track.ts';
 import { killTree } from './reap-watchers.ts';
+import { runsQueue, runsScript } from './proc-role.ts';
 import { deadChains, guardNow } from './chain-resume.ts';
 // mutant: ["blocked chain still resumed", "if (c.why) continue;", ""]
 // mutant: ["resume not recorded", "c.s.resumes = [...(c.s.resumes ?? []), at];", ""]
@@ -171,7 +172,7 @@ export function waiterOf(ch: { pid: number; script: string; start?: string }, te
 }
 // chains whose tree runs nothing: waiters
 export function waitersOf(all: Proc[], self = process.pid) {
-  const by = new Map(all.map(p => [p.pid, p])), runs = (p: Proc) => (/harness[\\/](queue|chain)\.ts/.test(p.cmd) && !/--self-check|--dry-run/.test(p.cmd)) || /^TS3W\.exe$/i.test(p.name);
+  const by = new Map(all.map(p => [p.pid, p])), runs = (p: Proc) => runsQueue(p.cmd) || runsScript(p.cmd, 'chain') || /^TS3W\.exe$/i.test(p.name);
   return classify(all, self).chains.filter(ch => !/harness[\\/]chain\.ts/.test(ch.cmd) && ![...descendants(all, ch.pid)].some(d => by.get(d) && runs(by.get(d)!)));
 }
 export function deadlock(c: DeadlockCtx): DeadlockAct[] {
