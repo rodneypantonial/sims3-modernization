@@ -421,6 +421,8 @@ tools/harness/rewind-census.ts TIMING
 tools/harness/rewind-smoke.ts TIMING
 tools/harness/status.ts TIMING
 tools/harness/story-fuzzer.ts TIMING
+tools/harness/proc-role.ts PURE
+tools/harness/gate-stamp.ts SLOW
 tools/harness/track.ts TIMING
 tools/jit-corpus.ts TIMING
 tools/model/p5-lock-model.ts TIMING
