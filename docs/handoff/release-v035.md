@@ -66,3 +66,17 @@ Written 2026-12-12 on the EA laptop. Offline only: no game run. No tag, no GitHu
 - **The final Steam AND EA packages must be rebuilt with this commit** (done after tonight's imports, 20:00 PHT). The Lenovo compiles EA.
   The set `earc-v035-1212` and any Steam set built before this fold do not contain it.
 - CHANGELOG line written in plain words, no hiding. Proof job: see queue `v035-school-1213` (not started).
+
+## State 2026-12-13 afternoon (EA laptop), replaces the older "Left / next" items above where they differ
+- `readyowndone` is OFF (docs/664 §8). On and checked: `windowreachmemo` (passed in game), `bunkmakebed(hh)`, the nine `wish*hh`,
+  `tendskip`, `turnrealwalk`, `petidlerearm`, `petidleversion`, `hudselectkeep` (table in 2026-12-12-import-v035-a.md).
+- EA set is now `earc-v035-1213` (285a53bc0): school fix in, readyowndone off. `earc-v035-1212` is out of date and held the Steam
+  ini by mistake. EA ini: `ALLOW="Decompress OptsInit WaterJps HostMapIterFix" ALLOW_ON="FootprintIndex LotSinCos ImageGuard"
+  node tools/ea-ini.ts --out <dir>`, file `ts3native-ea169-rc.ini` (the same command gives the v0.3.4 file byte for byte).
+- Both release queues pin `earc-v035-1213`; dry run and preflight ok. Neither has been started.
+- bugfix/harness-ea-exe-1213: its two code commits are picked, the branch is not merged (it is based on the clouding line).
+- The gate needs the four files of `steam-v035-school-1213` in game-copy/ for the dry run of queue `v035-school-1213`. They
+  exist only on the Alienware. Until then the gate is red here and both release queues refuse to start.
+- The set `steam-v035-school-1213` was built with readyowndone on: the final Steam set needs a rebuild from this branch.
+- Start order: `release-verify-v035-rc1-ea` first, then `release-onswitch-v035-rc1-ea`. From this worktree:
+  `TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe TS3_REF_DIR=<repo>/game-copy/assemblies-ea169 node tools/harness/chain.ts start <name> <queue file>`
