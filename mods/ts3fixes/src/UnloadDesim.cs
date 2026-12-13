@@ -240,9 +240,31 @@ namespace Ts3Fixes
         // D2 / D13 (docs/370 §42.1): what Sim.Destroy would lose that a resident needs back. Inventory: EA's Inventory.Dispose destroys
         // the items and re-instantiation only re-grants starter objects, so the items go to the household's family inventory (EA's
         // MoveObjectsTo precedent) and come back on the next instantiation (UdRestore), one-for-one replacing a fresh EA grant of the
-        // same type. Beds: BedData.Owner holds the Sim instance and nothing clears it on destroy, so EA's RelinquishOwnership runs
+        // same type. What it puts into the NPC is past EA's NPC purge (TryToAddTemporary), so harvest, fish and gems come back too. Who
+        // owns which item: StashBook.cs. Beds: BedData.Owner holds the Sim instance and nothing clears it on destroy, so EA's RelinquishOwnership runs
         // (the page-out drops the dangling owner anyway). Stash lost at world quit: the items then stay in the family inventory.
-        static readonly Dictionary<ulong, List<IGameObject>> sUdStash = new Dictionary<ulong, List<IGameObject>>();
+        static readonly StashBook sUdStash = new StashBook();
+        sealed class UdStashOps : IStashOps
+        {
+            public bool Gone(object o) { GameObject g = o as GameObject; return g == null || g.HasBeenDestroyed; }
+            public object Entry(object inv, object o)
+            {
+                foreach (InventoryItem it in ((Inventory)inv).FindItemListNotInUse(typeof(Sims3.Gameplay.Abstracts.GameObject), null, null)) if (it.Object == o) return it;   // not its type: EA asks the first item of a stack
+                return null;
+            }
+            public bool Take(object inv, object o) { return ((Inventory)inv).TryToRemove((IGameObject)o); }
+            public bool Put(object inv, object o) { return ((Inventory)inv).TryToAddTemporary((IGameObject)o); }
+            public object Family(object who) { return DvFamily((SimDescription)who); }
+            public object Spare() { Household h = Household.NpcHousehold; return h == null || h.SharedFamilyInventory == null ? null : h.SharedFamilyInventory.Inventory; }
+            public bool Valid(object who) { return who != null && ((SimDescription)who).IsValidDescription; }
+            public void Lost(object who, object o, string why) { UdLog("clouded-desim: item-stays sim=" + ((SimDescription)who).FullName + " item=" + o.GetType().Name + " why=" + why); }
+        }
+        static readonly UdStashOps sUdStashOps = new UdStashOps();
+        // Household.Dispose (Batch588bLogic.cs), before EA destroys the family inventory
+        static void UdHouseGone(Household h)
+        {
+            if (sUdStash.Count > 0 && h != null && h.SharedFamilyInventory != null) sUdStash.HouseGone(h.SharedFamilyInventory.Inventory, sUdStashOps);
+        }
         static int sUdFades, sUdStashed, sUdRestored, sUdBeds;
         static readonly Dictionary<string, int> sUdKinds = new Dictionary<string, int>();   // species/age of each fade (D7 coverage)
 
@@ -266,15 +288,13 @@ namespace Ts3Fixes
                 Inventory inv = s.Inventory;
                 if (fam != null && inv != null)
                 {
-                    List<IGameObject> moved = new List<IGameObject>();
                     foreach (IGameObject o in inv.FindAll<IGameObject>(false))
                     {
                         if (!DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(inv, s.SimDescription.SimDescriptionId, o))) continue;   // EA's starter copy, unused
                         if (!inv.TryToRemove(o)) { inv.RemoveByForce(o); if (inv.Contains(o)) continue; }   // in use: the Sim is reset next, its interaction ends
-                        if (fam.TryToAdd(o)) moved.Add(o); else inv.TryToAddTemporary(o);   // not TryToAdd: EA destroys it there
+                        if (fam.TryToAdd(o)) { n++; sUdStash.Note(s.SimDescription.SimDescriptionId, s.SimDescription, fam, o, sUdStashOps); } else inv.TryToAddTemporary(o);   // not TryToAdd: EA destroys it there
                     }
-                    if (moved.Count > 0 && UnloadDesimCore.StashNoted(sUdStash.Count)) sUdStash[s.SimDescription.SimDescriptionId] = moved;
-                    n = moved.Count; sUdStashed += n;
+                    sUdStashed += n;
                 }
             }
             catch (Exception) { }
@@ -284,22 +304,16 @@ namespace Ts3Fixes
 
         static void UdRestore(Sim s)
         {
-            List<IGameObject> items;
             try
             {
-                if (s == null || s.SimDescription == null || !sUdStash.TryGetValue(s.SimDescription.SimDescriptionId, out items)) return;
-                sUdStash.Remove(s.SimDescription.SimDescriptionId);
-                Inventory fam = s.Household == null || s.Household.SharedFamilyInventory == null ? null : s.Household.SharedFamilyInventory.Inventory;
-                if (fam == null || s.Inventory == null) return;
-                foreach (IGameObject o in items)
+                if (s == null || s.SimDescription == null || s.Inventory == null) return;
+                ulong id = s.SimDescription.SimDescriptionId;
+                List<IGameObject> fresh = s.Inventory.FindAll<IGameObject>(true);   // what EA just granted: only these may go
+                sUdRestored += sUdStash.Back(id, s.Inventory, sUdStashOps, delegate(object o)
                 {
-                    GameObject g = o as GameObject;
-                    if (g == null || g.HasBeenDestroyed || !fam.Contains(o)) continue;   // the household used or sold it meanwhile
-                    if (!DvItemsOn() && !UnloadDesimCore.ItemBack(s.IsNPC, o is INonPurgeableFromNPCInventory)) continue;
                     foreach (IGameObject x in s.Inventory.FindAllOfType(o.GetType()))
-                        if (DirectSaveCore.ItemDropCopy(DvItemsOn(), DvGranted(s.Inventory, s.SimDescription.SimDescriptionId, x), items.Contains(x))) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
-                    if (fam.TryToRemove(o)) { if (DvItemsOn() ? s.Inventory.TryToAddTemporary(o) : s.Inventory.TryToAdd(o)) sUdRestored++; else fam.TryToAdd(o); }
-                }
+                        if (DirectSaveCore.ItemDropCopy(DvItemsOn(), DvGranted(s.Inventory, id, x), !fresh.Contains(x))) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
+                });
             }
             catch (Exception) { }
         }
@@ -516,6 +530,7 @@ namespace Ts3Fixes
             try { DhTick(); } catch (Exception x) { UdLog("desimrefs: tick threw " + x.GetType().Name); }   // the pass after EA's Dispose, the clean once per load
             try { DsHouseholdTick(); } catch (Exception x) { UdLog("desimsave: switched-to tick threw " + x.GetType().Name); }   // F9, before UhTick: a take sees the new Sim
             UhTick();   // docs/385 far takes in flight
+            if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception x) { UdLog("clouded-desim: settle items threw " + x.GetType().Name); }
             try { DvTick(); } catch (Exception x) { UdLog("directsave: tick threw " + x.GetType().Name); }
             HeldBackTick();   // a body made without the hook above
             DsResumeTick();   // after a game save: the far takes resume (DesimSave.cs)

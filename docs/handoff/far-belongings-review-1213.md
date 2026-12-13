@@ -13,3 +13,8 @@ Paths are under mods/ts3fixes/src, line numbers at 2807baf09.
 
 Checked and correct: EA purges what it adds to an NPC unless the type is marked; carried Sims and riders keep the lot loaded; household scope (IsPlayerDesc, roommates, unknown); vehicles on all three paths except through F1; save while away; the season listener; our own tables are bounded.
 Not checked: FarCareer, FarBuff, the FarHoldSims hooks, the park path in FarSimPark.cs, native code, objects on a paged-out lot other than the bed, NRaas interplay, exited situations and ownerless timers beyond the DesimRefs.cs header, moodlets and relationship memory in the stub.
+
+## Build status (branch bugfix/far-belongings-1213, NOT RUN in the game)
+
+- F2, F3, F7: real, fixed. `StashBook.cs` notes each item with the inventory it went to and its inventory entry. It goes back out of that inventory past EA's NPC purge. An item somebody took out meanwhile has a new entry and stays with the family (logged `item-stays`). When a household is disposed (hook in Batch588bLogic.cs), the items of a Sim that moved out go to its household of now; with none on the next frame, to the NPC household's inventory, still noted as the Sim's. No more cap: from 512 NPCs on, entries with an invalid description are dropped first. Selftest `tools/selftest/belongings`.
+- Every item comes back now, also with `directsimitems` off; EA's fresh same-type copy is dropped one for one, as before.
