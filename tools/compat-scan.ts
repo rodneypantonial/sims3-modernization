@@ -125,7 +125,7 @@ export function parseIni(text: string): Map<string, string> {
 
 // Mutants (node tools/harness/run-mutants.ts tools/compat-scan.ts):
 // mutant: ["a && b read as a || b","t.split('&&').every((a) => term(a.trim()))","t.split('&&').some((a) => term(a.trim()))"]
-// mutant: ["tuning XML does not override the source default","tun.set(m[1], m[2] === 'True');",""]
+// mutant: ["tuning XML does not override the source default","tun.set(m[1], m[2] === 'True');","void m;"]
 // mutant: ["ShortcutOn inside SwDefault not followed","? sw(t.slice(12, -2)) : false;","? false : false;"]
 // mutant: ["feature with every switch off counts as live","!switches.length || switches.some((s) => defs.get(s) === true)","!switches.length || switches.length > 0"]
 /** Release default of every ts3fixes switch name, derived the way ShortcutOn answers with no test override: Fixes.SwDefault's
