@@ -189,7 +189,7 @@ const SHAPES: Shape[] = [
   ['CloudedIdentity.cs', '173: late stations cleared with the mark', /sCbStations\.Clear\(\); sCbStationLate\.Clear\(\);/],
   ['CloudedEpCensus.cs', '174: Spirit rule on every Spirit by parent', /LooseSpiritOut\(true, g\.Parent != null\)/],
   ['CloudedEpCensus.cs', '175: footprint rule reads Null, key 0x37F, hidden model, parent', /FootprintOut\(true, key, \(g\.GetHiddenFlags\(\) & HiddenFlags\.Model\) != 0, g\.Parent != null\)/],
-  ['CloudedBorn.cs', '173-175: late objects counted in the shared state', /if \(CbLateObj\(g\)\) s\.Late\+\+; \}/],
+  ['CloudedBorn.cs', '173-175: late objects counted in the shared state', /else if \(CbRandomObj\(g\)\) \{ s\.Rand\+\+; randValue \+= g\.Value; if \(CbLateObj\(g\)\) s\.Late\+\+; /],
   ['CloudedWorldTypes.cs', '173-175: parts line carries late=', /" late=" \+ st\.Late \+/],
   ['CloudedIdentity.cs', '4: new ids carry class names', /return CloudedIdentityCore\.AliveGone\(want, ids, sCiWhere\) \+ CiNewClasses\(want, ids\);/],
   ['CloudedSpecial.cs', 'C: SpCall binds', /try \{ CbInvoke0\(o, m\); return true; \}/],

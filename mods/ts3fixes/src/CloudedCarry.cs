@@ -183,6 +183,7 @@ namespace Ts3Fixes
             Lot lot = on ? LotManager.GetLot(id) : null;
             bool exempt = on && CarryExempt(lot);
             bool go = on && !exempt && !travel;
+            if (go && CbWarpPageIn(id)) return CloudedCarryCore.kWhyWarpLinks;   // docs/370 §234
             bool cache = go && CarryBind() && CloudedIc.Carry(0, Lo(id), Hi(id)) > 0;   // native: record + patch table ready
             int record = cache ? CarryRecord() : 0;
             if (cache && record == 0 && CarryFindAwake() == 0) record = CloudedCarryCore.kWhyNoAwake;

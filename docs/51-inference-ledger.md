@@ -10466,3 +10466,10 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 - [inferred] At the page-in native twins the kept record instead of creating it, so no second stone appears. Check: `stonesame n=1` after a forced page-in of the stone lot.
 - [inferred] A calm, idle kept stone with no household, selected or unknown-scope claim needs no other object of its lot (`StoneRowFact`). Check: `stoneback` shows no page-in while nobody visits.
 - [inferred] A household wish or map tag that reaches the lot only through the kept stone needs the stone, not the lot (`HouseRefKeptOnly` with `RkStoneOnly`). Check: line `recloud refers ... via=WeatherStone:` on the first run.
+
+## 863. Named warp hold outside the mark (2026-12-13, docs/370 sec. 234; compiled, not run)
+- [read in code] `CloudedCore.RecloudDecide` does not read `LotFacts.PinnedObject`; `CldFacts` asks `CbSpecialHold` only with `sCldLiftWb >= 0` (the marks). `sSpCaveLinks` / `sSpWellLinks` are set only in `CbSpecialMarkStart`.
+- [read in code] The second mark runs only in the load that ran the first one (`sCb2Epoch`, `sCbMarkedWorld`), so its link flags are valid.
+- [inferred] A lot's links do not change while it is out, so what was read when it left stays true. Build mode can only change a loaded object.
+- [inferred] `CbPageIn` at a game save finishes early enough that the next lot's question already sees the link; if not, one more lot is paged in than needed (counter 9373).
+- [inferred] No run or player report shows a Sim leaving by the wrong cave from this cause. Detection: the `keeps lot=` line and counters 9370-9373.

@@ -13,7 +13,7 @@ namespace Ts3Fixes
 
         // why a deferred lot is not carried (log names); 0 = carry
         public const int kWhyOff = 1, kWhyExempt = 2, kWhyNoCache = 3, kWhyTouched = 4, kWhyTravel = 6,
-            kWhyNoMap = 7, kWhyClass = 8, kWhySims = 9, kWhySleeper = 10, kWhyStack = 11, kWhyNoAwake = 12, kWhyMark = 13, kWhyError = 14;
+            kWhyNoMap = 7, kWhyClass = 8, kWhySims = 9, kWhySleeper = 10, kWhyStack = 11, kWhyNoAwake = 12, kWhyMark = 13, kWhyError = 14, kWhyWarpLinks = 15;
 
         // one deferred lot at a save. exempt = household / selected-Sim / unknown scope (Fixes.HouseholdExempt; F lots are never
         // household by DeferListable, checked again here); cacheOk = native has the lot's record bytes and its patch table;
@@ -132,6 +132,7 @@ namespace Ts3Fixes
                 case kWhyNoAwake: return "no-awake";
                 case kWhyMark: return "mark";
                 case kWhyError: return "error";
+                case kWhyWarpLinks: return "warp-links";
             }
             return "why" + why;
         }

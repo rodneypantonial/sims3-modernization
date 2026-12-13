@@ -491,7 +491,7 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
             Dictionary<ulong, bool> sp = CbSpawned();   // as the mark: without the random fruit and spawns (docs/370 §104 R2)
-            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0, npcHomes = 0;
+            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0, npcHomes = 0, warpKept = 0;
             bool npcOn = ShortcutOn("cloudedsaveloadnpc") && UdOn(), gate = npcOn && UhOn();   // docs/370 §10.2 NPC homes (docs/410 S6)
             int[] why = new int[64];
             // householdtargets: a lot the household reaches (wish, opportunity, job target) loads whole at the next load: EA drops a wish
@@ -522,6 +522,7 @@ namespace Ts3Fixes
                     // docs/370 §208: a lot re-clouded this session (out now, or paged in for this save) loads whole at the next load: its
                     // deferred page-in read 0 objects from the save (EA 1208w China, bound 0 of 0, rc=-21 forever)
                     if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }
+                    if (CbWarpRefusal(lot, true) != null) { warpKept++; continue; }   // docs/370 §234: Decide saw no object hold (they are the mark's)
                     CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
                     if (st.Count <= 0) { empty++; continue; }
                     if (CloudedIc.DeferStage(vac || npc ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; if (npc) { npcHomes++; PatchCounters()[kUhNpcListed]++; } FpMark(lot, lot.LotId, sp); }   // op 4: residential row (native CL_VACANT), as born NPC homes   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
@@ -531,6 +532,7 @@ namespace Ts3Fixes
             string mix = "";
             for (int i = 0; i < why.Length; i++) if (why[i] > 0) mix += (mix.Length > 0 ? ", " : "") + (i == CloudedCore.kCloudable ? "not community / vacant / owned" : CloudedCore.Name(i)) + " " + why[i];
             if (hwKept > 0) mix += (mix.Length > 0 ? ", " : "") + "household target " + hwKept + (hwKnown ? "" : " (unknown)");
+            if (warpKept > 0) mix += (mix.Length > 0 ? ", " : "") + "named warp " + warpKept;
             if (empty > 0) mix += (mix.Length > 0 ? ", " : "") + "no objects " + empty;
             if (reclouded > 0) mix += (mix.Length > 0 ? ", " : "") + "re-clouded " + reclouded;
             if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;
