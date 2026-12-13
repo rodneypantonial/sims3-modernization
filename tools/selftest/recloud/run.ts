@@ -194,7 +194,7 @@ const MUTATIONS: [string, string, string][] = [
   ['withoutids: unparsable line dropped', ' || !ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) || ', ' || ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) && '],
   ['withoutids: keeps the boat', '|| !ids.ContainsKey(id);', '|| ids.ContainsKey(id);'],
 ];
-const text = readFileSync(core, 'utf8');
+const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
 MUTATIONS.forEach(([name, from, to], i) => {
   if (!text.includes(from)) { console.log(`MUTATION ${i + 1} NOT APPLIED (text moved): ${name}`); bad++; return; }

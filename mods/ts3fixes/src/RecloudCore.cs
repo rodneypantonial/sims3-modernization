@@ -923,3 +923,10 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["drop-pending never waits","if (handle(o) && !world(o)) return o;","if (handle(o) && !world(o)) return 0;"]
+// mutant: ["drop-pending waits on a live object","if (handle(o) && !world(o)) return o;","if (handle(o)) return o;"]
+// mutant: ["drop-pending ignores the handle","if (handle(o) && !world(o)) return o;","if (!world(o)) return o;"]
+// mutant: ["drop-stuck told again","return !told && sinceUs >= kDropStuckUs;","return sinceUs >= kDropStuckUs;"]
+// mutant: ["drop-stuck told at once","return !told && sinceUs >= kDropStuckUs;","return !told;"]
+// mutant: ["page-in in the flush call","return !flushedNow && sinceFlushUs >= kFlushSettleUs;","return sinceFlushUs >= kFlushSettleUs;"]
+// mutant: ["page-in without the settle wait","return !flushedNow && sinceFlushUs >= kFlushSettleUs;","return !flushedNow;"]
