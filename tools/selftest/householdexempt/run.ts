@@ -67,6 +67,10 @@ for (const [k, n] of listed) if ((found.get(k) ?? 0) !== n && !(absentOk.has(k) 
 
 // wiring that spans lines or carries no scope word: the exact core calls of the shells
 const SHAPES: [string, string][] = [
+  // the household's lot never pages in, except the rest of a half loaded one; then nothing on it is destroyed
+  ['CloudedBorn.cs', 'hhLot = !CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot);'],
+  ['CloudedBorn.cs', 'if (hhLot && !half) { if (!sCbHhBorn.ContainsKey(id)) {'],
+  ['CloudedBorn.cs', 'if (half) e.RemoveAll(g => hhLot || SgOnPage(id, g.ObjectId.Value));'],
   ['PlayerSims.cs', 'if (s == null || s.HasBeenDestroyed) return true;'],
   ['PlayerSims.cs', 'return PlayerScopeCore.PlayerSim(false, d == null, s == PlumbBob.SelectedActor, d != null && IsPlayerDesc(d), d != null && s.IsSelectable);'],
   ['PlayerSims.cs', 'if (d == null) return true;'],
