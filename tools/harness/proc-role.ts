@@ -61,7 +61,7 @@ function selfCheck() {
   // names it only
   no('node tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts'); no('"C:\\n\\node.exe" --no-warnings C:/r/tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts');
   no('node tools/harness/waitfor.ts no-proc harness/queue.ts --timeout 4h'); no('node tools/harness/chain.ts start n tools/harness/queue.ts');
-  no('node --import ./queue.ts tools/harness/status.ts'); no('node -e "spawn(1)" tools/harness/queue.ts');
+  no('node --import ./queue.ts tools/harness/status.ts'); no('node -e "run(1)" tools/harness/queue.ts');
   no('"C:\\a b\\node.exe" tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts');
   no('node tools/harness/lead-queue.ts --seed'); no('node tools/harness/queue-merge.ts a.json'); no('node'); no('');
   // no game
