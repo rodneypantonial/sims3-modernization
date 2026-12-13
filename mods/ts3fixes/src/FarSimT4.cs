@@ -257,6 +257,7 @@ namespace Ts3Fixes
                     if (!sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || !FpAsleep(s)) continue;
                     FM.Rec r = sFs.Find(id);
                     int why = T4.Eligible(Ft4Facts(s, r, now), sFt4.Has(id));
+                    if (why == T4.ROk && DhKeeps(s)) why = T4.RExcl;   // desimsitkeep (K2): a running situation names it; it stays parked (asked only on the frame it would go)
                     if (why == T4.ROk) { Ft4Demote(s, id, now); break; }  // one a frame
                     long ep = r != null ? r.EnteredAt : -1, seen;
                     if (why == T4.RSeen || why == T4.RDwell || (sFt4Tried.TryGetValue(id, out seen) && seen == ep)) continue;  // waits are normal; a refusal counts once a park episode

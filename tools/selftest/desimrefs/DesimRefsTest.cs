@@ -66,6 +66,15 @@ static class T
         Eq(DH.KeepsBody(true, false, false, false, true), false, "keep: an exited situation keeps nobody");
         Eq(DH.KeepsBody(true, false, true, true, true), false, "keep: a conversation group keeps nobody");
         Eq(DH.KeepsBody(true, false, true, false, false), false, "keep: not named");
+        // K2 (docs/51 sec. 852): the keep rule is asked by every removal path, so one ask has a bound and a kept answer is reused
+        Eq(DH.KeepCapHit(0), false, "keep cap: the first situation is read");
+        Eq(DH.KeepCapHit(DH.kKeepRootCap - 1), false, "keep cap: the last one under the cap is read");
+        Eq(DH.KeepCapHit(DH.kKeepRootCap), true, "keep cap: at the cap the scan stops (the caller keeps the body)");
+        Eq(DH.KeepMemo(true, 0), true, "keep memo: a kept answer is reused");
+        Eq(DH.KeepMemo(true, DH.kKeepMemoS - 0.1), true, "keep memo: still inside the window");
+        Eq(DH.KeepMemo(true, DH.kKeepMemoS), false, "keep memo: past the window the situations are read again");
+        Eq(DH.KeepMemo(false, 0), false, "keep memo: no kept answer, nothing reused (a miss is never remembered)");
+        Eq(DH.KeepMemo(true, -1), false, "keep memo: a clock that went back reads again");
         Eq(DH.GoneStep(true, false, 1), DH.kGoneRun, "gone: destroyed and disposed");
         Eq(DH.GoneStep(true, true, 1), DH.kGoneWait, "gone: destroyed, Dispose not yet run");
         Eq(DH.GoneStep(false, true, 1), DH.kGoneWait, "gone: still fading");

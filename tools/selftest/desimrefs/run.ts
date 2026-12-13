@@ -4,7 +4,7 @@
 //   node tools/selftest/desimrefs/run.ts --mutate   each mutation must FAIL (prints which survived; works on a copy)
 //   node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/DesimRefsCore.cs --check "node tools/selftest/desimrefs/run.ts"   the gate's record (edits the live file)
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseMutants } from '../../harness/run-mutants.ts';
 
@@ -25,12 +25,14 @@ function run(core: string, tag: string): boolean {
 const core = readFileSync(join(SRC, 'DesimRefsCore.cs'), 'utf8');
 const dh = readFileSync(join(SRC, 'DesimRefs.cs'), 'utf8'), ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
 const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
+const rc = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'latin1'), fpo = readFileSync(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1'), urn = readFileSync(join(SRC, 'CloudedIdentityUrn.cs'), 'latin1');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1'), fx = readFileSync(join(SRC, 'Fixes.cs'), 'latin1'), born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const body = (src: string, from: string, to: string) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from) + 1));
 const fade = body(ud, 'static void UdFade(Sim s)', '\n        }\n');   // to the method's end (the next member differs per branch)
 const scrub = body(dh, 'static void DhScrub(Sim s)', 'static void DhTick()'), tick = body(dh, 'static void DhTick()', 'static bool DhNames(');
 const report = body(dh, 'static void DhReport(', 'static void DhTick()');
-const clean = body(dh, 'static void DhClean()', 'static bool DhKeeps('), census = dh.slice(dh.indexOf('static string DhCensus()'));
+const clean = body(dh, 'static void DhClean()', '// desimsitkeep'), census = dh.slice(dh.indexOf('static string DhCensus()'));
+const keeps = body(dh, 'static bool DhKeeps(Sim s)', 'static string DhCensus()');
 const shape: [string, boolean][] = [
   ['switches: both default off, both mapped', ['kDesimRefs', 'kDesimSitKeep'].every(k => inst.includes(`public static bool ${k} = false;`)) && fx.includes('case "desimrefs": return Instantiator.kDesimRefs;') && fx.includes('case "desimsitkeep": return Instantiator.kDesimSitKeep;')],
   ['switch: off = nothing read or cleared at the fade, nothing cleared after the dispose', scrub.indexOf('if (!DhOn()) { DhPendAdd(s, null); return; }') > 0 && scrub.indexOf('if (!DhOn()) { DhPendAdd(s, null); return; }') < scrub.indexOf('UdPlayer(s)') && tick.includes('bool on = DhOn();') && tick.indexOf('if (on)\n') > 0 && tick.indexOf('if (on)\n') < tick.indexOf('DH.Scrub(') && tick.indexOf('DhTimersEnd(hit, ref kept);') < tick.indexOf('DhReport(') && tick.split('DH.Scrub(').length === 3 && tick.split('DhTimersEnd(').length === 2],
@@ -52,6 +54,15 @@ const shape: [string, boolean][] = [
   ['clean: destroyed objects only, stored situations only', clean.includes('if (DhStored(x)) { stored++; DH.Scrub(x, DhDead, DhOther, true, ref n, ref kept, null); }') && dh.includes('return x == null || !x.HasBeenDestroyed ? DH.kLeave : DH.AtClean(true, DhPlayer(x));')],
   ['tick: polled each frame with the stub\'s tick', /try \{ DhTick\(\); \}[^\n]*\n\s*(try \{ DsHouseholdTick\(\); \}[^\n]*\n\s*)?UhTick\(\);/.test(ud)],
   ['keep: asked where the stub decides who is odd', ud.includes('|| UdTied(s) || DhKeeps(s);') && dh.includes('if (!DH.KeepsBody(true, false, !root.SituationExited, root is GroupInteractionSituation, n > 0)) continue;')],
+  // K2 (docs/51 sec. 852): every path of ours that removes an NPC body asks the keep rule
+  ['keep K2: the far take (unload, arrival guard, teleport gate) asks after its rule and before any side effect', ft.includes('if (DhKeeps(s)) { UhCount(UhRefExcl); refuse = UD.kRefExcl; return FarTake.Refused; }') && ft.indexOf('if (DhKeeps(s)) {') > ft.indexOf('if (UdPlayer(s)) { UhCount(UhMust0);') && ft.indexOf('if (DhKeeps(s)) {') < ft.indexOf('UhTake t = new UhTake();')],
+  ['keep K2: the T4 demote asks on the frame it would demote', /if \(why == T4\.ROk && DhKeeps\(s\)\) why = T4\.RExcl;[^\n]*\n\s*if \(why == T4\.ROk\) \{ Ft4Demote\(s, id, now\); break; \}/.test(t4)],
+  ['keep K2: the walk-off asks again at its end', /if \(alive && !player && UdTied\(w\.S\)\) player = true;[^\n]*\n\s*if \(alive && !player && DhKeeps\(w\.S\)\) player = true;/.test(ud)],
+  ['keep K2: the re-cloud route fade and the frozen page-out user fade ask before their cancel', /if \(UdTied\(x\.S\)\) return [^\n]*\n\s*if \(DhKeeps\(x\.S\)\) return "a Sim a running situation names routes to the lot:"/.test(rc) && rc.indexOf('if (DhKeeps(x.S)) return') < rc.indexOf('UdFade(x.S);') && /if \(UdTied\(u\)\) return [^\n]*\n\s*if \(DhKeeps\(u\)\) return "a Sim a running situation names uses "/.test(fpo) && fpo.indexOf('if (DhKeeps(u)) return') < fpo.indexOf('UdFade(u);')],
+  ['keep K2: the urn ghost asks before its fade', /bool player = alive && UdPlayer\(w\.G\);[^\n]*\n\s*if \(alive && !player && DhKeeps\(w\.G\)\) player = true;/.test(urn) && urn.indexOf('DhKeeps(w.G)') < urn.indexOf('UdFade(w.G);')],
+  ['keep K2: the stub fades a Sim from six call sites only, each named above or reached through UdOdd (a new one must ask the keep rule and be added here)', readdirSync(SRC).filter(f => f.endsWith('.cs')).map(f => readFileSync(join(SRC, f), 'latin1').split(/UdFade\(\w+(?:\.\w+)?\);/).length - 1).reduce((a, b) => a + b, 0) === 6 && ud.split(/UdFade\(\w+(?:\.\w+)?\);/).length === 3 && /!player && UdOdd\(s, carriers\)/.test(readFileSync(join(SRC, 'CloudedHousehold.cs'), 'latin1'))],
+  ['keep K2 cost: situations that can keep nobody are not read, the scan stops at the cap and keeps', keeps.includes('if (root == null || !DH.KeepsBody(true, false, !root.SituationExited, root is GroupInteractionSituation, true)) continue;') && keeps.indexOf('if (DH.KeepCapHit(scanned++)) return DhKept(s, now, ') > keeps.indexOf('root is GroupInteractionSituation, true)) continue;') && keeps.indexOf('if (DH.KeepCapHit(scanned++))') < keeps.indexOf('DH.Scrub(c, hit, false,')],
+  ['keep K2 cost: only a kept answer is remembered, and the memo goes with the world', keeps.includes('if (DH.KeepMemo(sDhKeepAt.TryGetValue(s, out at), (now - at) / 1e6)) return true;') && dh.split('sDhKeepAt[s] = now;').length === 2 && body(dh, 'static bool DhKept(', '\n        }\n').includes('sDhKeepAt[s] = now;') && /static void DhReset\(\) \{[^\n]*sDhKeepAt\.Clear\(\);/.test(dh)],
   ['keep: unreadable = keeps its body', /catch \(Exception\) \{ DhAdd\(kDhErrors, 1\); return true; \}/.test(body(dh, 'static bool DhKeeps(Sim s)', 'static string DhCensus()'))],
   ['census: read only, both switches may be off, wired as a harness op', !census.includes(', true, ref') && !census.includes('RemoveAlarm') && !census.includes('if (!DhOn()') && born.includes('if (op == "desimrefs") return DhCensus();')],
   ['counters: the reserved block', dh.includes('const int kDh = 9345;') && dh.includes('static readonly int[] sDhN = new int[10];')],
@@ -73,7 +84,7 @@ if (process.argv.includes('--mutate')) {
   process.exit(survived ? 1 : 0);
 }
 for (const [name, from] of mutants) if (lf.split(from).length !== 2) { bad++; console.log('FAIL mutant text not unique: ' + name); }
-if (mutants.length < 26 || parseMutants(core).errors.length) { bad++; console.log('FAIL mutant markers: ' + mutants.length + ' read, ' + parseMutants(core).errors.join('; ')); }
+if (mutants.length < 30 || parseMutants(core).errors.length) { bad++; console.log('FAIL mutant markers: ' + mutants.length + ' read, ' + parseMutants(core).errors.join('; ')); }
 const ok = run(core, '');
 console.log(`desimrefs shape: ${shape.length - bad}/${shape.length} ok, ${mutants.length} mutants listed`);
 process.exit(ok && !bad ? 0 : 1);

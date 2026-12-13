@@ -508,5 +508,8 @@
  {"file":"DesimRefs.cs","text":"if (x != null) return DhPlayer(x) ? DH.kHousehold : DH.kLeave;","cls":"exempt","test":"desimrefs pin (every write names the other side) + WithOther cases and mutants"},
  {"file":"DesimRefs.cs","text":"return (a != null && DhPlayer(a)) || (t != null && DhPlayer(t)) ? DH.kHousehold : DH.kLeave;","cls":"exempt","test":"desimrefs pin (an interaction with a household, selected or unknown party stays) + WithOther cases and mutants"},
  {"file":"DesimRefs.cs","text":"if (sDhDeadLines++ < 60) { string l = DH.DeadRefLine(fix, player, state, e.Key, e.Value, name); ShortcutLog(l); CbDiag(l); }","cls":"read","test":"detection line only (scope label, clears nothing) + DeadRefLine cases and mutants"},
- {"file":"DesimRefs.cs","text":"if (a == DH.kHousehold) kept++; else timers++;","cls":"read","test":"census line only (counts, clears nothing)"}
+ {"file":"DesimRefs.cs","text":"if (a == DH.kHousehold) kept++; else timers++;","cls":"read","test":"census line only (counts, clears nothing)"},
+ {"file":"CloudedIdentityUrn.cs","text":"if (alive && !player && DhKeeps(w.G)) player = true; // desimsitkeep (K2): a running situation names the ghost: refused like a household Sim, the lot stays","cls":"exempt","test":"desimrefs pin (keep K2: the urn ghost asks before its fade); only ever widens who is left alone"},
+ {"file":"UnloadDesim.cs","text":"if (alive && !player && DhKeeps(w.S)) player = true; // desimsitkeep (K2): a situation named it on the way out: hands off","cls":"exempt","test":"desimrefs pin (keep K2: the walk-off asks again at its end); only ever widens who is left alone"},
+ {"file":"CloudedRecloud.cs","text":"try { Lot l = LotManager.GetLot(pre); still = l != null && !l.IsWorldLot && l.Household != null && l.Household != Household.ActiveHousehold && CbIndex(pre) < 0; } catch (Exception) { }","cls":"harness","test":"unloaddesim pin (recloud-npc: the prepared home is still a loaded NPC home; harness pick, 8627a88b7)"}
 ]

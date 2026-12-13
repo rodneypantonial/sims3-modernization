@@ -727,6 +727,7 @@ namespace Ts3Fixes
                 foreach (Sim u in FpoUsers(g))
                 {
                     if (UdTied(u)) return "a tied Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";   // clouddesimtied
+                    if (DhKeeps(u)) return "a Sim a running situation names uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";   // desimsitkeep (K2): no cancel, no fade
                     long t; bool cancelled = sRcRouteCancel.TryGetValue(u, out t);
                     int st = FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0);
                     if (st == FrozenPageOutCore.kUsReset) { c[kFpo + 23]++; continue; }

@@ -17,6 +17,11 @@ namespace Ts3Fixes
     // mutant: ["keep ignores the switch","return on && !player && running && !conversation && named;","return !player && running && !conversation && named;"]
     // mutant: ["keep counts conversations","return on && !player && running && !conversation && named;","return on && !player && running && named;"]
     // mutant: ["keep counts exited situations","return on && !player && running && !conversation && named;","return on && !player && !conversation && named;"]
+    // mutant: ["keep scan has no cap","return read >= kKeepRootCap;","return false;"]
+    // mutant: ["keep scan stops one early","return read >= kKeepRootCap;","return read >= kKeepRootCap - 1;"]
+    // mutant: ["keep memo never expires","return kept && ageS >= 0 && ageS < kKeepMemoS;","return kept && ageS >= 0;"]
+    // mutant: ["keep memo reuses a miss","return kept && ageS >= 0 && ageS < kKeepMemoS;","return ageS >= 0 && ageS < kKeepMemoS;"]
+    // mutant: ["keep memo trusts a clock that went back","return kept && ageS >= 0 && ageS < kKeepMemoS;","return kept && ageS < kKeepMemoS;"]
     // mutant: ["gone pass before the dispose","if (destroyed && !descStillHasIt) return kGoneRun;","if (destroyed) return kGoneRun;"]
     // mutant: ["gone pass never drops","return ageS > kGoneMaxS ? kGoneDrop : kGoneWait;","return kGoneWait;"]
     // mutant: ["timer with an owner ended","return nodeCallback && !alarmHasOwner && nodeOwnerHit;","return nodeCallback && nodeOwnerHit;"]
@@ -56,6 +61,15 @@ namespace Ts3Fixes
         {
             return on && !player && running && !conversation && named;
         }
+
+        // K2 (docs/51 sec. 852): every path that removes an NPC body asks the keep rule, so one ask is bounded. A situation that can
+        // keep nobody (exited, a conversation group) is not read; of the rest at most kKeepRootCap are read, and at the cap the Sim
+        // keeps its body. A "keeps" answer is reused for kKeepMemoS real seconds, so a path that asks every frame reads once;
+        // "not named" is never reused (a situation may name the Sim a moment later).
+        public const int kKeepRootCap = 64;
+        public const double kKeepMemoS = 5;
+        public static bool KeepCapHit(int read) { return read >= kKeepRootCap; }
+        public static bool KeepMemo(bool kept, double ageS) { return kept && ageS >= 0 && ageS < kKeepMemoS; }
 
         // The pass after the fade waits for EA's Dispose (it clears the description's Sim), at most kGoneMaxS real seconds.
         public const int kGoneWait = 0, kGoneRun = 1, kGoneDrop = 2;

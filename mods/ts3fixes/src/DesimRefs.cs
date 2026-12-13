@@ -61,7 +61,7 @@ namespace Ts3Fixes
         static int sDhDeadLines;
 
         static void DhLog(string s) { if (sDhLines++ < 120) { ShortcutLog(s); CbDiag(s); } }
-        static void DhReset() { sDhPending.Clear(); sDhKeptIds.Clear(); sDhCleanDue = true; sDhLines = 0; sDhDeadLines = 0; sDhOrphans = null; Array.Clear(sDhN, 0, sDhN.Length); PatchCounters()[kDh + kDhDead] = 0; }
+        static void DhReset() { sDhPending.Clear(); sDhKeptIds.Clear(); sDhKeepAt.Clear(); sDhCleanDue = true; sDhLines = 0; sDhDeadLines = 0; sDhOrphans = null; Array.Clear(sDhN, 0, sDhN.Length); PatchCounters()[kDh + kDhDead] = 0; }
 
         // scope of a Sim object that may be destroyed: true = household, selected or unknown (never cleared)
         static bool DhPlayer(Sim x)
@@ -356,27 +356,42 @@ namespace Ts3Fixes
             ShortcutLog(l); CbDiag(l);
         }
 
-        // desimsitkeep (UdOdd): a running situation other than a conversation group names this NPC
+        // desimsitkeep: a running situation other than a conversation group names this NPC. Asked by every path of ours that removes
+        // an NPC body (K2, docs/51 sec. 852): UdOdd (the unload scan, the NPC car drop), the walk-off's end, the re-cloud's route
+        // fade, the frozen page-out's user fade, the urn ghost, the far take (unload, arrival guard, teleport gate) and the T4 demote.
+        // Cost of one ask: a read-only field walk of each running situation that could keep a body, at most DH.kKeepRootCap of them
+        // (at the cap the Sim keeps its body); a "keeps" answer is reused for DH.kKeepMemoS seconds, "not named" never.
+        static readonly Dictionary<Sim, long> sDhKeepAt = new Dictionary<Sim, long>();
         static bool DhKeeps(Sim s)
         {
             if (!DhKeepOn()) return false;
             try
             {
+                long now = CbNowUs(), at;
+                if (DH.KeepMemo(sDhKeepAt.TryGetValue(s, out at), (now - at) / 1e6)) return true;
                 DH.Decide hit = delegate (object o) { return DhNames(o, s) ? DH.kClear : DH.kLeave; };
+                int scanned = 0;
                 foreach (Situation root in new List<Situation>(Situation.sAllSituations))
                 {
-                    if (root == null) continue;
+                    if (root == null || !DH.KeepsBody(true, false, !root.SituationExited, root is GroupInteractionSituation, true)) continue;   // can keep nobody: not read
+                    if (DH.KeepCapHit(scanned++)) return DhKept(s, now, "cap" + DH.kKeepRootCap);   // too many to read in one ask: the body stays
                     int n = 0, none = 0;
                     Situation c = root;
                     for (int i = 0; i < 16 && c != null && n == 0; i++) { DH.Scrub(c, hit, false, ref n, ref none, null); c = c.Child; }
                     if (!DH.KeepsBody(true, false, !root.SituationExited, root is GroupInteractionSituation, n > 0)) continue;
-                    ulong id = s.SimDescription.SimDescriptionId;
-                    if (!sDhKeptIds.ContainsKey(id)) { sDhKeptIds[id] = true; DhAdd(kDhKept, 1); DhLog("desimrefs: kept sim=" + s.FullName + " situation=" + root.GetType().Name + " lot=0x" + (s.LotCurrent == null ? 0UL : s.LotCurrent.LotId).ToString("X") + " home=" + (s.LotCurrent != null && s.LotCurrent == s.LotHome ? 1 : 0)); }
-                    return true;
+                    return DhKept(s, now, root.GetType().Name);
                 }
                 return false;
             }
             catch (Exception) { DhAdd(kDhErrors, 1); return true; }   // unreadable: keeps its body (the safe side, as UdOdd)
+        }
+        static bool DhKept(Sim s, long now, string what)
+        {
+            if (sDhKeepAt.Count >= 256) sDhKeepAt.Clear();   // a bound; a cleared entry only costs one more read
+            sDhKeepAt[s] = now;
+            ulong id = s.SimDescription.SimDescriptionId;
+            if (!sDhKeptIds.ContainsKey(id)) { sDhKeptIds[id] = true; DhAdd(kDhKept, 1); DhLog("desimrefs: kept sim=" + s.FullName + " situation=" + what + " lot=0x" + (s.LotCurrent == null ? 0UL : s.LotCurrent.LotId).ToString("X") + " home=" + (s.LotCurrent != null && s.LotCurrent == s.LotHome ? 1 : 0)); }
+            return true;
         }
 
         // harness "cloudedborn desimrefs": destroyed Sim objects still named by a situation (running or stored) or a wish timer alarm.
