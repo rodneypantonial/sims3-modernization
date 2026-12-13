@@ -42,8 +42,17 @@ has(q, 'public override int Count { get { return UdOn() ? sDs.Count : 0; } }', '
 has(q, 'if (d == null || DrFar(r) || !UD.ClaimWakes(d.CreatedSim != null, false, DrReturnable(d), home != null && UdAway(d, home))) continue;',
   'claim candidate: no far take, no Sim that still fades, the claim-wake rule (returnable holds the scope test, away)');
 has(src('DesimReturn.cs'), 'return UD.RetDecide(hasSim, IsPlayerDesc(d), clouded,', 'returnable asks the shared scope predicate');
-has(q, 'bool foot = !proxy && home != null && VfwRoadSpot(home.EntryPoint(), out at); return FS.Place(proxy, false, true, foot, foot && CbOut(LotManager.GetLotAtPoint(at)));',
+has(q, 'return FS.Place(proxy, false, true, foot, foot && CaOut(LotManager.GetLotAtPoint(at)));',
   'claim place: footpath by the rule, never the clouded home, never a proxy home');
 has(q, 'sNoYield++; sDrMaking = d.SimDescriptionId; try { Sim s = d.Instantiate(at); if (s != null) s.AttemptToPutInSafeLocation(false); } finally { sDrMaking = was; sNoYield--; }',
   'claim make: synchronous, marked as the return\'s');
+// docs/handoff/far-sim-1212e.md 5, cand-1212e-ea-1213: Place asks the arrival guard's test, so a Sim is never built on a lot the guard calls out
+const code = readFileSync(join(SRC, 'FarSimSearch.cs'), 'utf8').split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join(' ').replace(/\s+/g, ' ');
+has(code, 'bool spotOut = !known || CaOut(LotManager.GetLotAtPoint(at)), foot = false;', 'far place: the own spot asks the arrival guard\'s test');
+has(code, 'int r = FS.Place(proxy, ph, spotOut, foot, foot && CaOut(LotManager.GetLotAtPoint(road)));', 'far place: the footpath lot asks the arrival guard\'s test');
+assert.ok(!code.includes('CbOut(LotManager.GetLotAtPoint('), 'no place check is left on the clouded index alone');
+const arrive = src('CloudedArrive.cs');
+has(arrive, 'static bool CaOut(Lot lot) { return CaState(lot) != CloudedArriveCore.kLoaded; }', 'CaOut is the arrival guard\'s state test');
+has(arrive, 'return CloudedArriveCore.State(RcSlicing(id) || FpoFrozen(id) || (sRcJob != null && sRcClearLot == id), SpiLoading(id), CbIndex(id) >= 0 || RcIsOut(id));',
+  'the guard\'s state counts a drop in progress, a frozen page-out, a sliced load and a re-cloud in flight');
 console.log('farsimsearch: cores and hook lines ok');

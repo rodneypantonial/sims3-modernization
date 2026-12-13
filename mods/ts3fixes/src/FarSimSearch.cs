@@ -80,10 +80,14 @@ namespace Ts3Fixes
                 if (ph) at = p.Position;
                 Lot home = DsHome(d);
                 bool proxy = d.LotHome != null && CbOut(d.LotHome) && CbIsProxy(d.LotHome.LotId, CloudedReaderProxyCore.kPxVehicle);   // CbProxyHome's test
-                bool spotOut = !known || CbOut(LotManager.GetLotAtPoint(at)), foot = false;
+                // the arrival guard's test (CaOut), not the clouded index alone: a lot in a re-cloud drop, a frozen page-out or a sliced load
+                // counts as out, or the guard takes the Sim far again a tick after the search built it (docs/handoff/far-sim-1212e.md 5)
+                // mutant: ["search: own spot on a half-loaded lot", "!known || CaOut(", "!known || CbOut("]
+                // mutant: ["search: footpath on a half-loaded lot", "foot && CaOut(LotManager.GetLotAtPoint(road))", "foot && CbOut(LotManager.GetLotAtPoint(road))"]
+                bool spotOut = !known || CaOut(LotManager.GetLotAtPoint(at)), foot = false;
                 Vector3 road = Vector3.Invalid;
                 if (spotOut && !ph && !proxy && home != null) foot = VfwRoadSpot(home.EntryPoint(), out road);
-                int r = FS.Place(proxy, ph, spotOut, foot, foot && CbOut(LotManager.GetLotAtPoint(road)));
+                int r = FS.Place(proxy, ph, spotOut, foot, foot && CaOut(LotManager.GetLotAtPoint(road)));
                 if (r == FS.PFootpath) at = road;
                 return r;
             }
@@ -149,7 +153,8 @@ namespace Ts3Fixes
                 Lot home = DsHome(d);
                 bool proxy = d.LotHome != null && CbOut(d.LotHome) && CbIsProxy(d.LotHome.LotId, CloudedReaderProxyCore.kPxVehicle);
                 bool foot = !proxy && home != null && VfwRoadSpot(home.EntryPoint(), out at);
-                return FS.Place(proxy, false, true, foot, foot && CbOut(LotManager.GetLotAtPoint(at)));
+                // mutant: ["search: claim footpath on a half-loaded lot", "foot && CaOut(LotManager.GetLotAtPoint(at))", "foot && CbOut(LotManager.GetLotAtPoint(at))"]
+                return FS.Place(proxy, false, true, foot, foot && CaOut(LotManager.GetLotAtPoint(at)));
             }
             public override void MakeLive(SimDescription d, int place, Vector3 at)
             {
