@@ -1,9 +1,9 @@
 {
-  "gateBranch": "merge/fold-mbx-1214",
-  "note": "EA 1.69, correctness only, NOT RUN. Set fold-mbx-1214b-ea169 (native 0.36.365-mbx1214, the double mailbox fix and born-gaps-1213 in). First save tests: S smoke (save with unloaded lots, proved on disk, loaded again; stops the queue on a FAIL), A (guid of the defer list changed: load-now), T (two games of the same world), W (workday repro jobs B and C of test/workday-repro-ea-1213; short lots only a note). No travel. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe after the quiet window; saves only under Repro-Mbx* names (backup-docs runs at the start). Window per job = fixed waits of its repro steps + a load allowance; a run cut off by the window is a FAIL, never a PASS.",
+  "gateBranch": "merge/savemark-1214",
+  "note": "EA 1.69, correctness only, NOT RUN. Set savemark-1214b-ea169 (merge/savemark-1214, native 0.36.366-savemark1214b, the save mark path fix, the double mailbox fix and born-gaps-1213 in). First save tests: S smoke (save with unloaded lots, proved on disk, loaded again; stops the queue on a FAIL), A (guid of the defer list changed: load-now), T (two games of the same world), W (workday repro jobs B and C of test/workday-repro-ea-1213; short lots only a note). No travel. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe after the quiet window; saves only under Repro-Mbx* names (backup-docs runs at the start). Window per job = fixed waits of its repro steps + a load allowance; a run cut off by the window is a FAIL, never a PASS.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.fold-mbx-1214b-ea169",
+  "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": {
       "match": [
@@ -163,9 +163,9 @@
         "cloudedsaveload: pageone none deferred"
       ]
     },
-    "^ts3native 0\\.36\\.365-mbx1214 ": {
+    "^ts3native 0\\.36\\.366-savemark1214b ": {
       "match": [
-        "ts3native 0.36.365-mbx1214 loaded"
+        "ts3native 0.36.366-savemark1214b loaded"
       ],
       "noMatch": [
         "ts3native 0.36.348-int1212c loaded",
@@ -568,6 +568,14 @@
         "ts3fixes: save-guard: lot=0x6C11001B58EF05C0 kept paged"
       ]
     },
+    "clouded: saveload defer-list-written .* nhd=0{16} ": {
+      "match": [
+        "clouded: saveload defer-list-written lots=3 ids-lots=3 ids=9 clock=0000000000000002 nhd=0000000000000000 mark-us=0 x"
+      ],
+      "noMatch": [
+        "clouded: saveload defer-list-written lots=3 ids-lots=3 ids=9 clock=0000000000000002 nhd=0859DB43AD4B8F2E mark-us=5 x"
+      ]
+    },
     "defer list dropped": {
       "match": [
         "clouded: saveload defer list dropped lots=3 guid=1 ticks=2: written for another save of this world"
@@ -673,9 +681,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -721,7 +729,7 @@
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
         "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ": 1,
-        "^ts3native 0\\.36\\.365-mbx1214 ": 1,
+        "^ts3native 0\\.36\\.366-savemark1214b ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
@@ -772,7 +780,8 @@
         "bound 0 of ": 0,
         "bound (\\d+) of (?!\\1 )\\d+ save indexes": 0,
         "has objects without their saved scripts": 0,
-        "defer list dropped": 0
+        "defer list dropped": 0,
+        "clouded: saveload defer-list-written .* nhd=0{16} ": 0
       },
       "stopQueueOnFail": true
     },
@@ -781,9 +790,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -815,7 +824,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.365-mbx1214 ": 1,
+        "^ts3native 0\\.36\\.366-savemark1214b ": 1,
         "clouded: saveload defer-list-written lots=[1-9]": 1,
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
@@ -878,9 +887,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -912,7 +921,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.365-mbx1214 ": 1,
+        "^ts3native 0\\.36\\.366-savemark1214b ": 1,
         "clouded: saveload defer-list-written lots=[1-9]": 1,
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
@@ -969,9 +978,9 @@
     {
       "id": "sv-workday-resave-on",
       "note": "[est 15 min, not measured] W job B (branch test/workday-repro-ea-1213): clouding on, three saves of Baseline-SV each loaded again. Short lots in the saves are a note for the report, not a verdict; whether the saves load is the repro verdict. rc=-21 and the merge line are forbidden.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
@@ -1003,7 +1012,7 @@
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "clouded: saveload defer-match yes ": 1,
         "cloudedsaveload: hold lots [1-9]\\d* objects [1-9]": 1,
-        "^ts3native 0\\.36\\.365-mbx1214 ": 1
+        "^ts3native 0\\.36\\.366-savemark1214b ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1054,9 +1063,9 @@
     {
       "id": "sv-workday-resave-off",
       "note": "[est 13 min, not measured] W job C: the same steps with clouding off (control). Short lots only as a note.",
-      "asi": "game-copy/ts3native.asi.fold-mbx-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.fold-mbx-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.fold-mbx-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
@@ -1082,7 +1091,7 @@
       },
       "logRequire": {
         "^SKIP clouded: born version 1 Born=0 ": 1,
-        "^ts3native 0\\.36\\.365-mbx1214 ": 1
+        "^ts3native 0\\.36\\.366-savemark1214b ": 1
       },
       "logForbid": {
         "A serious error has occurred": 0,
