@@ -1,7 +1,7 @@
 {
-  "note": "release-verify-v035-rc1-ea (2026-12-13): v0.3.5 release check on the EA laptop (EA app 1.69.47), correctness only, 84 min estimated. Short smoke first, then the release ini play of the v0.3.4 queue, then off/on checks of switches that ship on, with the weakly proven ones first in line (petidleversion, turnrealwalk, hudselectkeep, tendskip, petidlerearm). No clouding and no far-Sim feature. Not started.",
+  "note": "release-verify-v035-rc1-ea (2026-12-13): v0.3.5 release check on the EA laptop (EA app 1.69.47), correctness only, 93 min estimated. Short smoke first, then the release ini play of the v0.3.4 queue, then off/on checks of switches that ship on, with the weakly proven ones first in line (petidleversion, turnrealwalk, hudselectkeep, tendskip, petidlerearm). No clouding and no far-Sim feature. Not started.",
   "stopQueueOnFail": true,
-  "agentPackage": "game-copy/earc-v035-1213/ts3agent.package",
+  "agentPackage": "game-copy/earc-v035-1213b/ts3agent.package",
   "gateBranch": "release/v035",
   "edition": "ea",
   "rewind": "off",
@@ -280,9 +280,9 @@
     {
       "id": "bp-ea-parity-smoke-v035rc1",
       "note": "[est 12 min] [natural play, no cheats] Short smoke, Baseline-BP-Spring, the shipped EA ini: one save-reload cycle (play 3 min, save, quit to menu, load, play 2 min). Pass: version, release and host read back, the MonoJit, SwarmGuard, YieldRefuseDiag, HeapCall, ExitHookDiag and S3SS lines, no SKIP, JIT clean, 0 script errors. The known rare quit-time script error is reported, not a FAIL. A FAIL stops the queue.",
-      "asi": "game-copy/earc-v035-1213/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
+      "asi": "game-copy/earc-v035-1213b/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213b/ts3fixes.package",
       "stopQueueOnFail": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -347,15 +347,15 @@
         ]
       },
       "timeoutMin": 25,
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)"
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213b (release/v035 e6069a8c7, clouding off): ts3native-ea169.asi.earc-v035-1213b (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213b (59006bf5afd0), ts3fixes.package.earc-v035-1213b (49c2bdc44120), ts3agent.package.earc-v035-1213b (cb8214d8c5f5)"
     },
     {
       "id": "bp-v035-inload-checks",
-      "note": "[est 32 min] Ten short off/on checks in one game load: pet idle tags, the leftover run walk style, door rules, the ten wish fixes and the HUD selection listeners. hudselectkeep-check is last because its off arm drops the HUD listener until the next load. Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1213/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
+      "note": "[est 41 min] Twelve short off/on checks in one game load: pet idle tags, the leftover run walk style, door rules, the ten wish fixes, the moodlet panel (buffgridtick, buffgridreuse) and the HUD selection listeners. hudselectkeep-check is last because its off arm drops the HUD listener until the next load. Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
+      "asi": "game-copy/earc-v035-1213b/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213b/ts3fixes.package",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213b (release/v035 e6069a8c7, clouding off): ts3native-ea169.asi.earc-v035-1213b (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213b (59006bf5afd0), ts3fixes.package.earc-v035-1213b (49c2bdc44120), ts3agent.package.earc-v035-1213b (cb8214d8c5f5)",
       "save": "Baseline-BP-Spring",
       "gameArgs": [
         "-disablestoryprogression"
@@ -379,12 +379,20 @@
             "wishgeyserrift-check",
             "wishlearnskill-check",
             "wishnolist-check",
+            {
+              "id": "ui-buffgridtick",
+              "minutes": 3
+            },
+            {
+              "id": "ui-buffgridreuse",
+              "minutes": 6
+            },
             "hudselectkeep-check"
           ],
           "fixesReport": "petidleversion,turnrealwalk,doorstop,hudselectkeep"
         }
       },
-      "timeoutMin": 75,
+      "timeoutMin": 90,
       "logRequire": {
         "^ts3native 0\\.36\\.350-v035rc1 ": 1,
         "^release: 0\\.36\\.350-v035rc1 EA$": 1,
@@ -402,10 +410,10 @@
     {
       "id": "sv-v035-tendskip-check",
       "note": "[est 11 min] tendskip off, on for NPCs only, on for all: a plant in a closed room is not planned again, and the household Sim is left to the game while only the NPC switch is on. Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1213/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
+      "asi": "game-copy/earc-v035-1213b/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213b/ts3fixes.package",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213b (release/v035 e6069a8c7, clouding off): ts3native-ea169.asi.earc-v035-1213b (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213b (59006bf5afd0), ts3fixes.package.earc-v035-1213b (49c2bdc44120), ts3agent.package.earc-v035-1213b (cb8214d8c5f5)",
       "save": "Baseline-SV",
       "gameArgs": [
         "-disablestoryprogression"
@@ -419,8 +427,7 @@
           "seed": 12345,
           "noSamplers": true,
           "noProf": true,
-          "repro": "tendskip-check",
-          "fixesReport": "tendskip"
+          "repro": "tendskip-check"
         }
       },
       "timeoutMin": 28,
@@ -437,10 +444,10 @@
     {
       "id": "bp-v035-pet-idle-rearm",
       "note": "[est 12 min] petidlerearm off and on, with a save and a reload in between (the bad pet state is kept in a save). Pass: every repro step (the replies are checked by mustMatch or the check throws), 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1213/ts3native.asi",
-      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
-      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
+      "asi": "game-copy/earc-v035-1213b/ts3native.asi",
+      "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213b/ts3fixes.package",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213b (release/v035 e6069a8c7, clouding off): ts3native-ea169.asi.earc-v035-1213b (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213b (59006bf5afd0), ts3fixes.package.earc-v035-1213b (49c2bdc44120), ts3agent.package.earc-v035-1213b (cb8214d8c5f5)",
       "save": "Baseline-BP",
       "gameArgs": [
         "-disablestoryprogression"
@@ -454,8 +461,7 @@
           "seed": 12345,
           "noSamplers": true,
           "noProf": true,
-          "repro": "pet-idle-rearm",
-          "fixesReport": "petidlerearm"
+          "repro": "pet-idle-rearm"
         }
       },
       "timeoutMin": 30,
@@ -472,8 +478,8 @@
     {
       "id": "bp-dfguard-release-v035rc1",
       "note": "[est 17 min] 15 min on Baseline-BP with the release ini and the dance floor guard repro, as in the v0.3.4 release queue; also the longest play of the set with every v0.3.5 switch on. Pass: repro steps pass, dancefloorguard_calls >= 3, 0 script errors, 0 FAIL lines.",
-      "asi": "game-copy/earc-v035-1213/ts3native.asi",
-      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213 (release/v035 285a53bc0, clouding off): ts3native-ea169.asi.earc-v035-1213 (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213 (59006bf5afd0), ts3fixes.package.earc-v035-1213 (49268d25df84), ts3agent.package.earc-v035-1213 (b44ac0742e37)",
+      "asi": "game-copy/earc-v035-1213b/ts3native.asi",
+      "pinReason": "EA 1.69.47 v0.3.5 release set earc-v035-1213b (release/v035 e6069a8c7, clouding off): ts3native-ea169.asi.earc-v035-1213b (0.36.350-v035rc1, 5308923c5fcf), ts3native-ea169.ini.earc-v035-1213b (59006bf5afd0), ts3fixes.package.earc-v035-1213b (49c2bdc44120), ts3agent.package.earc-v035-1213b (cb8214d8c5f5)",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -518,8 +524,8 @@
           "why": "no guarded FindAndRouteOntoADanceFloorWithFollower call 10 min in: the pair never reached the lot, DanceTogetherA was refused, or the hook / switch is not in"
         }
       ],
-      "fixesPackage": "game-copy/earc-v035-1213/ts3fixes.package",
-      "iniBase": "game-copy/earc-v035-1213/ts3native.ini",
+      "fixesPackage": "game-copy/earc-v035-1213b/ts3fixes.package",
+      "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
       "regexCases": {
         "^ts3fixes: dancefloor list: call #\\d+ ": {
           "match": [

@@ -2793,7 +2793,7 @@
   {
     "id": "ui-buffgridtick",
     "bug": "Every buff add or remove on the selected Sim rebuilds the moodlet grid at once inside the caller (SimDisplay.OnBuffsChanged -> PopulateBuffGrid, one HUDMoodletGridCell layout per moodlet): 4-7 ms a change on Baseline-BP-Spring, and a remove + add in one frame rebuilds twice; the buffgrid switch only helps when the moodlet set is unchanged",
-    "fix": "ts3fixes BuffGridTick.cs (switch buffgridtick, tuning kBuffGridTick, default off): OnBuffsChanged queues one simulator task per frame and runs the game's OnBuffsChanged once with the last SimInfo; counters 9283 queued, 9284 folded, 9285 failed. A/B in one load: off, then on",
+    "fix": "ts3fixes BuffGridTick.cs (switch buffgridtick, tuning kBuffGridTick, default on since v0.3.5): OnBuffsChanged queues one simulator task per frame and runs the game's OnBuffsChanged once with the last SimInfo; counters 9283 queued, 9284 folded, 9285 failed. A/B in one load: off, then on",
     "save": "Baseline-BP-Spring",
     "expect": "off: each add/remove of Inspired takes milliseconds (a grid rebuild each), queued stays 0; on: each well under a millisecond, queued and folded rise, failed 0, and the grid read a frame later matches the selected Sim's moodlets (matches True) after the calls and after 1 min of play",
     "steps": [
@@ -2834,7 +2834,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "off: grid read"
+        "note": "off: grid read",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, "
       },
       {
         "cmd": "patches",
@@ -2866,7 +2867,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "on: grid read 2 s later"
+        "note": "on: grid read 2 s later",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued [1-9]\\d*, folded [1-9]\\d*, failed 0[;,]"
       },
       {
         "cmd": "reflect_call",
@@ -2890,7 +2892,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "on: grid read 2 s later"
+        "note": "on: grid read 2 s later",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued [1-9]\\d*, folded [1-9]\\d*, failed 0[;,]"
       },
       {
         "cmd": "set_speed",
@@ -2910,7 +2913,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "on: grid read after play"
+        "note": "on: grid read after play",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued [1-9]\\d*, folded [1-9]\\d*, failed 0[;,]"
       },
       {
         "cmd": "patches",
@@ -2930,9 +2934,39 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "off: grid read, counters"
+        "note": "off: grid read, counters",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, "
       }
-    ]
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true
+        }
+      }
+    ],
+    "regexCases": {
+      "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, ": {
+        "match": [
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch False, ready True, queued 4, folded 0, failed 0; reuse False: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ],
+        "noMatch": [
+          "\"buffgridtick grid: matches False (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch False, ready True, queued 4, folded 0, failed 0; reuse False: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\"",
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True, queued 4, folded 2, failed 0; reuse False: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ]
+      },
+      "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued [1-9]\\d*, folded [1-9]\\d*, failed 0[;,]": {
+        "match": [
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True, queued 4, folded 5, failed 0; reuse True: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ],
+        "noMatch": [
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True, queued 4, folded 0, failed 0; reuse True: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\"",
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True, queued 4, folded 5, failed 1; reuse True: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\"",
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 1); switch True, ready True, queued 4, folded 5, failed 0; reuse True: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ]
+      }
+    }
   },
   {
     "id": "ui-buffgridtick-rate",
@@ -3085,7 +3119,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "off"
+        "note": "off",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, "
       },
       {
         "cmd": "patches",
@@ -3118,7 +3153,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "reuse on"
+        "note": "reuse on",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, .*; reuse True: rebuilds [1-9]\\d*, kept [1-9]\\d*, loaded [1-9]\\d*, failed 0;"
       },
       {
         "cmd": "reflect_call",
@@ -3142,7 +3178,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "reuse on"
+        "note": "reuse on",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, .*; reuse True: rebuilds [1-9]\\d*, kept [1-9]\\d*, loaded [1-9]\\d*, failed 0;"
       },
       {
         "cmd": "set_speed",
@@ -3162,7 +3199,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "after play"
+        "note": "after play",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, .*; reuse True: rebuilds [1-9]\\d*, kept [1-9]\\d*, loaded [1-9]\\d*, failed 0;"
       },
       {
         "cmd": "set_speed",
@@ -3182,7 +3220,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "after ultra"
+        "note": "after ultra",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, .*; reuse True: rebuilds [1-9]\\d*, kept [1-9]\\d*, loaded [1-9]\\d*, failed 0;"
       },
       {
         "cmd": "patches",
@@ -3215,7 +3254,8 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "tick + reuse"
+        "note": "tick + reuse",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued [1-9]\\d*, folded [1-9]\\d*, failed 0; reuse True: rebuilds [1-9]\\d*, kept [1-9]\\d*, loaded [1-9]\\d*, failed 0;"
       },
       {
         "cmd": "patches",
@@ -3236,9 +3276,55 @@
         },
         "waitS": 1,
         "max": 1500,
-        "note": "off again"
+        "note": "off again",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, "
       }
-    ]
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true,
+          "buffgridreuse": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      }
+    ],
+    "regexCases": {
+      "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, ": {
+        "match": [
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch False, ready True, queued 4, folded 0, failed 0; reuse False: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ],
+        "noMatch": [
+          "\"buffgridtick grid: matches False (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch False, ready True, queued 4, folded 0, failed 0; reuse False: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\"",
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True, queued 4, folded 2, failed 0; reuse False: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ]
+      },
+      "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch False, ready True, .*; reuse True: rebuilds [1-9]\\d*, kept [1-9]\\d*, loaded [1-9]\\d*, failed 0;": {
+        "match": [
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch False, ready True, queued 4, folded 5, failed 0; reuse True: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ],
+        "noMatch": [
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch False, ready True, queued 4, folded 5, failed 0; reuse True: rebuilds 6, kept 30, loaded 6, failed 1; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\"",
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 2); switch False, ready True, queued 4, folded 5, failed 0; reuse True: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\"",
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch False, ready True, queued 4, folded 5, failed 0; reuse False: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ]
+      },
+      "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued [1-9]\\d*, folded [1-9]\\d*, failed 0; reuse True: rebuilds [1-9]\\d*, kept [1-9]\\d*, loaded [1-9]\\d*, failed 0;": {
+        "match": [
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True, queued 4, folded 5, failed 0; reuse True: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ],
+        "noMatch": [
+          "\"buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True, queued 4, folded 5, failed 0; reuse True: rebuilds 6, kept 30, loaded 6, failed 1; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\"",
+          "\"buffgridtick grid: matches False (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True, queued 4, folded 5, failed 0; reuse True: rebuilds 6, kept 30, loaded 6, failed 0; us: reuse rebuild avg 1900 (n 6; clear 200, load 900, additem 800 total), game rebuild avg 5200 (n 12)\""
+        ]
+      }
+    }
   },
   {
     "id": "sim-name-cache",
