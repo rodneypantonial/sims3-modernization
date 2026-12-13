@@ -111,6 +111,17 @@ namespace Ts3Fixes
 
         public void Clear() { mMemo.Clear(); mBlocked = 0; }
 
+        // a clouded lot paged in: its objects were created again under their old ids, so what a Sim failed on before the lot
+        // left says nothing about them. Every pair of these objects goes (counts and blocks); returns the pairs dropped.
+        public int ForgetObjects(Dictionary<ulong, bool> objs)
+        {
+            if (objs == null || objs.Count == 0 || mMemo.Count == 0) return 0;
+            List<Key> gone = new List<Key>();
+            foreach (KeyValuePair<Key, Entry> kv in mMemo) if (objs.ContainsKey(kv.Key.Obj)) gone.Add(kv.Key);
+            for (int i = 0; i < gone.Count; i++) { Unblock(mMemo[gone[i]]); mMemo.Remove(gone[i]); }
+            return gone.Count;
+        }
+
         // objfailmemohh (docs/939 §3): a household Sim's failure counts only when it is structural: no path at all and no
         // blocker named (a Sim, an object or a locked portal in the way is transient and never counts)
         public static bool HhCounts(int result, bool blockerNone) { return result == kNoPath && blockerNone; }

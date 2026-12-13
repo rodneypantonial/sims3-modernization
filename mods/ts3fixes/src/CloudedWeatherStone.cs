@@ -69,7 +69,15 @@ namespace Ts3Fixes
             for (int tries = 10; !placed && list.Count > 0 && tries > 0; tries--)
             {
                 Lot lot = RandomUtil.GetRandomObjectFromList(list);
-                if (CbIndex(lot.LotId) >= 0 && CbPageIn(lot.LotId, "weather stone")) sCbStonePaged++;
+                // a drawn lot whose page-in failed is still terrain only: its spot would differ and the stone would sit by a lot that is out
+                bool born = CbIndex(lot.LotId) >= 0, inNow = born && CbPageIn(lot.LotId, "weather stone");
+                if (inNow) sCbStonePaged++;
+                if (!CloudedCore.StoneSpawnLotOk(born, inNow))
+                {
+                    DiagLine("cloudedborn: weather stone lot=0x" + lot.LotId.ToString("X16") + " skipped (page-in failed, lot still out)");
+                    list.Remove(lot);
+                    continue;
+                }
                 Vector3 pos = lot.Position, fwd = lot.ForwardVector;
                 FindGoodLocationBooleans c = FindGoodLocationBooleans.PreferEmptyTiles | FindGoodLocationBooleans.Routable | FindGoodLocationBooleans.LocatorMustBeOnGrassDirtOrSand | FindGoodLocationBooleans.AllowOnSlopes;
                 if (s != null && GlobalFunctions.FindGoodLocation(s, new World.FindGoodLocationParams(pos, c), out pos, out fwd))
@@ -102,6 +110,13 @@ namespace Ts3Fixes
             {
                 bool done = false;
                 if (StonePinOn()) { try { StoneSettle(); } catch (Exception x) { DiagLine("stonepin: settle threw " + x.GetType().Name + ": " + x.Message); } }
+                // the pinned lot holds the saved stone and its page-in failed: a spawn now would be a second stone once that lot returns
+                bool bound = false; try { WeatherStone b = WeatherStone.Instance; bound = b != null && !b.HasBeenDestroyed; } catch (Exception) { }
+                if (StonePinOn() && CloudedCore.StoneSpawnHold(sStonePin, bound, sStonePin != 0 && CbCount() > 0 && CbIndex(sStonePin) >= 0))
+                {
+                    DiagLine("stonepin: spawn held, pin lot=0x" + sStonePin.ToString("X16") + " is still out (its stone comes back with it)");
+                    return;
+                }
                 try { done = CbStoneOn() && CbStoneSpawn(); }
                 catch (Exception x) { DiagLine("cloudedborn: weather stone threw " + x.GetType().Name + ": " + x.Message); done = WeatherStone.Instance != null; }
                 if (!done) SpawnOrig();
@@ -125,7 +140,7 @@ namespace Ts3Fixes
         static readonly FieldInfo sStoneInst = typeof(WeatherStone).GetField("sInstance", BindingFlags.NonPublic | BindingFlags.Static);
 
         static bool StonePinOn() { return ShortcutOn("cloudedborn"); }
-        static void StoneReset() { sStonePin = 0; sStoneSide = 0; sStoneSideAsked = false; }
+        static void StoneReset() { sStonePin = 0; sStoneSide = 0; sStoneSideAsked = false; sStRcLot = 0; }   // sStRcLot: an op the world change cut off is not answered in the next world
 
         // the StoneLot fact for CldFacts / RcFacts; a lot walk that throws refuses (kYes), as unknown scope does elsewhere
         static int CbStoneLotFact(Lot lot)
@@ -197,6 +212,21 @@ namespace Ts3Fixes
             if (lot.Household != null || a.LotHome == lot || lot == LotManager.ActiveLot) return CloudedCore.kYes;
             foreach (Sim s in lot.GetObjects<Sim>()) if (s != null && (HouseholdExempt(s) || IsPlayerSim(s))) return CloudedCore.kYes;
             return CloudedCore.kNo;
+        }
+
+        // docs/370 §215.8: the lot's live stones (at least one) are calm and idle, and the lot has no household, selected or
+        // unknown-scope claim; a read that throws reaches CbScan's catch (unknown fact: the lot pages in)
+        static bool StoneRowCalm(Lot lot)
+        {
+            if (!CbKeepStoneOn() || StoneLotScope(lot) != CloudedCore.kNo) return false;
+            bool any = false;
+            foreach (WeatherStone w in lot.GetObjects<WeatherStone>())
+            {
+                if (w == null || w.HasBeenDestroyed) continue;
+                if (!StoneCalmNow(w) || !StoneIdle(w)) return false;
+                any = true;
+            }
+            return any;
         }
 
         static void StoneSettle()

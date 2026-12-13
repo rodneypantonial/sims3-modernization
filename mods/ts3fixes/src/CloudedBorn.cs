@@ -1736,6 +1736,7 @@ namespace Ts3Fixes
                 catch (Exception x) { SgThrew(id, "page-in end", x); }
                 sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);
                 RtIn(id, why);   // docs/416 sec. 6: minimum live time
+                try { FailMemoPageIn(id); } catch (Exception x) { SgThrew(id, "fail memo", x); }   // objfailmemo / poolfailmemo: the lot's objects are new
                 SpiCancel(id);   // docs/370 stale queued entry: a unit partner / sync / any whole page-in leaves no sliced request behind (never the flight or a Loading lot)
                 return true;
             }
@@ -2453,8 +2454,9 @@ namespace Ts3Fixes
                     // Sunset Valley rabbit-hole lots, Fort Gnome's kMisc_NoVisitors included, paged in at Play as "untagged venue type")
                     f.UntaggedVenue = CloudedCore.kNo;
                     bool vac = (CloudedIc.Expect(Lo(id), Hi(id), 3) & 2) != 0;
-                    r = CloudedCore.Decide(f, vac, VnOn());
                     bool keeps = (CloudedIc.Expect(Lo(id), Hi(id), 3) & CloudedCore.kFlagKeeps) != 0;   // docs/370 sec. 56: kept objects in use = page in
+                    if (f.StoneLot == CloudedCore.kYes) f.StoneLot = CloudedCore.StoneRowFact(f.StoneLot, keeps, StoneRowCalm(lot));   // docs/370 §215.8: the calm kept stone alone does not page its lot in
+                    r = CloudedCore.Decide(f, vac, VnOn());
                     if (HbUnitBorn(id) > 0) r = HbLive(lot, f, vac, r);   // docs/370 §44 unit member (its NPC homes go through UdLive)
                     else if (r != CloudedCore.kCloudable && UdOn() && !keeps && (UnloadDesimCore.Lifts(r) || (r == CloudedCore.kTombOrShell && f.ApartmentUnit == CloudedCore.kYes))) r = UdLive(lot, f, vac, r);   // docs/370 §42; §48 B2: a vacant apartment unit
                     if (r == CloudedCore.kCloudable) r = CbSpecialMust(lot, id);   // docs/370 sec. 70
@@ -2524,6 +2526,7 @@ namespace Ts3Fixes
             SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
             Cb2Step();   // docs/370 §187 second mark pass once the household is known (off unless kCloudedSecondMark)
             HlStep();   // docs/370 §174: docked NPC houseboats to the unit re-cloud, after the second pass and its feed
+            StRcStep();   // docs/370 §215.3 stone lot keep re-cloud, once per load after the §187 pass (kCloudedKeepWeatherStone)
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen
             VnArrivalStep();   // docs/370 §203: H8 arrivals queued in EA's native lot event run here, before cloudedarrive's own waits
@@ -2668,6 +2671,7 @@ namespace Ts3Fixes
             }
             if (op.StartsWith("nevforce:")) return NevForce(op.Substring(9));   // docs/405 §7 native-event gate repro (CloudedVenues.cs)
             if (op.StartsWith("findclass:")) return CslFindClass(op.Substring(10));   // docs/370 §212 harness: where a class lives
+            if (op == "stonesame") return StRcSame(); if (op == "stoneback") return StRcBackStatus(); if (op == "stonespawn") return StRcSpawn(); if (op == "stonerecloud") return StRcStatus();   // docs/370 §215.3 harness: the live stone vs the first one this session saw
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "costflush") { sCxNext = 1; CxTick(CbNowUs()); return "cloudedborn: costflush left " + n; }   // harness: the 60 s cost summaries now (a short job ends before the window)
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 65 stable ids

@@ -73,5 +73,15 @@ namespace Ts3Fixes
         }
 
         public void Clear() { mMemo.Clear(); }
+
+        // a clouded lot paged in: its pools were created again under their old ids (ObjFailMemoCore.ForgetObjects); returns the pairs dropped
+        public int ForgetPools(Dictionary<ulong, bool> objs)
+        {
+            if (objs == null || objs.Count == 0 || mMemo.Count == 0) return 0;
+            List<Key> gone = new List<Key>();
+            foreach (KeyValuePair<Key, Entry> kv in mMemo) if (objs.ContainsKey(kv.Key.Pool)) gone.Add(kv.Key);
+            for (int i = 0; i < gone.Count; i++) mMemo.Remove(gone[i]);
+            return gone.Count;
+        }
     }
 }

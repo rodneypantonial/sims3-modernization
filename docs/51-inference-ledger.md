@@ -10457,3 +10457,11 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 - [verified, text scan of the decompiled EA 1.69 sources: 282 `AlarmManager.Global.Add*` sites] 5 sit in a startup-like method (OnStartup, OnLoad, PostLoad, OnCreation): CelebrityManager (2), PostBoxJobBoard, SeasonsManager, FilmCareerSituation. All are NeverPersisted (never captured or left) and none has a callback on an outside object. [inferred, open] No startup arms a persisted Global alarm through a helper method (indirect sites were not walked), and Steam 1.67 has the same sites.
 - [inferred] No EA helper class with an object in a base class's private field was looked for; the field walk is right either way.
 - [inferred, not run] All four fixes are proven on the model world only (`tools/selftest/alarmcarryshell`), not in game.
+
+## 862. Stone keep re-cloud, as taken over on 2026-12-13 (docs/370 §215.3 to §215.9; built, not run)
+- [verified, code] The §187 second pass never reaches the stone lot (armed only after a new-game mark; the stone spawns after it), hence the once-per-load `StRcStep`.
+- [verified, code] A re-cloud of the stone lot goes through only as a keep op whose kept set holds the live stone and whose kinds name it (`RecloudStoneFact`, `RkStoneKept`); the kept stone is never on the drop list.
+- [inferred] The kept stone stays the same live object, so `sInstance` stays bound and EA never spawns a second one. Check: `stonesame sameid=True n=1` after the op and after `stonespawn` (queue draft `stone-recloud-1213-draft`).
+- [inferred] At the page-in native twins the kept record instead of creating it, so no second stone appears. Check: `stonesame n=1` after a forced page-in of the stone lot.
+- [inferred] A calm, idle kept stone with no household, selected or unknown-scope claim needs no other object of its lot (`StoneRowFact`). Check: `stoneback` shows no page-in while nobody visits.
+- [inferred] A household wish or map tag that reaches the lot only through the kept stone needs the stone, not the lot (`HouseRefKeptOnly` with `RkStoneOnly`). Check: line `recloud refers ... via=WeatherStone:` on the first run.

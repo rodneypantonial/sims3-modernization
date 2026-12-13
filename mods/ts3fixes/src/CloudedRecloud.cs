@@ -361,7 +361,10 @@ namespace Ts3Fixes
             public Sim[] Sims; public Dictionary<ulong, bool> Refs, ScriptRefs; public bool RefsKnown, ScriptKnown;
             public Dictionary<object, bool> Route, House; public bool RouteComplete, HouseComplete;
             public Dictionary<object, List<Sim>> RouteBy; public List<Sim> RouteUnread;   // §11.9: who routes where, whose route state was unreadable
+            public Dictionary<object, List<ulong>> HouseVia;   // docs/370 §215.7: per House lot, the object ids that put it there (0 = not an object)
         }
+        // docs/370 §215.7 diagnostics of the last RcFacts household check (read by RcOut when it refuses "a Sim refers to the lot")
+        static bool sRcRefNpc, sRcRefComplete; static List<ulong> sRcRefVia;
 
         // docs/376 §11.9: the Sims whose routes touch the lot RcFacts last judged (RcOut reads them right after its RcFacts call)
         sealed class RcRouter { public Sim S; public bool Reach, Household; }
@@ -385,12 +388,15 @@ namespace Ts3Fixes
         }
 
         // live facts for CloudedCore.RecloudDecide; any walk that throws leaves its fact unknown (= refuse)
-        static CloudedCore.LotFacts RcFacts(Lot lot, List<ulong> ids)
+        static CloudedCore.LotFacts RcFacts(Lot lot, List<ulong> ids) { return RcFacts(lot, ids, null); }
+
+        // kept: the live stone of a keep op that keeps it (RkStoneOnly; null otherwise); a household reference only through it does not hold the lot
+        static CloudedCore.LotFacts RcFacts(Lot lot, List<ulong> ids, Dictionary<ulong, bool> kept)
         {
             RkScanBegin();   // docs/1003: as CbScan
-            try { return RcFactsBody(lot, ids); } finally { sRkScan = null; }
+            try { return RcFactsBody(lot, ids, kept); } finally { sRkScan = null; }
         }
-        static CloudedCore.LotFacts RcFactsBody(Lot lot, List<ulong> ids)
+        static CloudedCore.LotFacts RcFactsBody(Lot lot, List<ulong> ids, Dictionary<ulong, bool> kept)
         {
             CloudedCore.LotFacts f = new CloudedCore.LotFacts();
             f.StoneLot = CbStoneLotFact(lot);   // docs/924 §4: a lot holding a live WeatherStone (or the pinned one) is never re-clouded
@@ -410,6 +416,7 @@ namespace Ts3Fixes
             if (f.WorldLot != CloudedCore.kNo) return f;
             if (hh == null || selected == null) { f.HouseholdKnown = CloudedCore.kUnknown; return f; }
             CldScriptFact(f, lot, scriptRefs, scriptKnown);
+            sRcRefNpc = f.SimRefers == CloudedCore.kYes; sRcRefComplete = false; sRcRefVia = null;
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
             // Atlas SimRefers per Sim (exit slot, posture container, queued interaction target) and the household reference walk
             try
@@ -446,8 +453,11 @@ namespace Ts3Fixes
                 }
                 if (f.SimRefers == CloudedCore.kNo || ud)
                 {
-                    if (w.House == null) { RcStage("walk-house"); w.House = RcHouseLots(hh, out w.HouseComplete); RcStage("walk-house-end complete=" + w.HouseComplete); }
-                    bool house = !w.HouseComplete || w.House.ContainsKey(lot);
+                    if (w.House == null) { RcStage("walk-house"); w.HouseVia = new Dictionary<object, List<ulong>>(new RcByRef()); w.House = RcHouseLots(hh, out w.HouseComplete, w.HouseVia); RcStage("walk-house-end complete=" + w.HouseComplete); }
+                    List<ulong> via; w.HouseVia.TryGetValue(lot, out via);
+                    sRcRefComplete = w.HouseComplete; sRcRefVia = via;
+                    // docs/370 §215.7: a reach only through objects the keep op keeps live (EA's household map tag on the stone) does not hold the lot
+                    bool house = !w.HouseComplete || (w.House.ContainsKey(lot) && !CloudedCore.HouseRefKeptOnly(via, kept));
                     if (f.SimRefers == CloudedCore.kNo) f.SimRefers = !w.HouseComplete ? CloudedCore.kUnknown : CldB(house);
                     // docs/370 §42 (D10): the NPC-home rules (R4 occupied, Sim on / refers) lift only when the household walk is
                     // complete and does not reach the lot; RecloudOut then calls ClearArea, which refuses on any household Sim
@@ -496,9 +506,9 @@ namespace Ts3Fixes
         }
 
         // Atlas Reach: the lots reached from roots (bounded); a game object that is not a root is noted with its lot, not walked
-        static bool RcReach(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots)
+        static bool RcReach(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots, Dictionary<object, List<ulong>> via = null)
         {
-            RcReacher r = new RcReacher(roots, maxDepth, cap, lotObjects, lots);
+            RcReacher r = new RcReacher(roots, maxDepth, cap, lotObjects, lots, via);
             int s = r.Step(long.MaxValue);
             sRcReachNodes = r.Count;
             return s == 1;
@@ -523,14 +533,15 @@ namespace Ts3Fixes
         sealed class RcReacher
         {
             readonly int maxDepth, cap; readonly bool lotObjects; readonly Dictionary<object, bool> lots;
+            readonly Dictionary<object, List<ulong>> via;   // docs/370 §215.7: the object ids that put each lot on the walk (null = not asked)
             readonly Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
             readonly Queue<KeyValuePair<object, int>> q = new Queue<KeyValuePair<object, int>>();
             readonly List<object> kids = new List<object>();
             int nodes;
             public int Count;   // as sRcReachNodes: nodes dequeued, the one past the cap included
-            public RcReacher(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots)
+            public RcReacher(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots, Dictionary<object, List<ulong>> via = null)
             {
-                this.maxDepth = maxDepth; this.cap = cap; this.lotObjects = lotObjects; this.lots = lots;
+                this.via = via; this.maxDepth = maxDepth; this.cap = cap; this.lotObjects = lotObjects; this.lots = lots;
                 foreach (object r in roots) if (r != null && !seen.ContainsKey(r)) { seen[r] = true; q.Enqueue(new KeyValuePair<object, int>(r, 0)); }
             }
             public int Step(long untilUs)
@@ -547,9 +558,9 @@ namespace Ts3Fixes
                         GameObject g = e.Key as GameObject;
                         if (g != null)
                         {
-                            Lot l = null;
-                            try { if (!g.HasBeenDestroyed) l = g.LotCurrent; } catch (Exception) { }
-                            if (l != null) lots[l] = true;
+                            Lot l = null; ulong gid = 0;
+                            try { if (!g.HasBeenDestroyed) { l = g.LotCurrent; gid = g.ObjectId.Value; } } catch (Exception) { }
+                            if (l != null) { lots[l] = true; RcVia(via, l, gid); }
                             continue;
                         }
                         if (e.Key is SimDescription || e.Key is Household) continue;
@@ -630,13 +641,13 @@ namespace Ts3Fixes
                 if (phase == 2)   // RcHouseLots
                 {
                     Household hh = Household.ActiveHousehold;
-                    W.House = new Dictionary<object, bool>(new RcByRef());
+                    W.House = new Dictionary<object, bool>(new RcByRef()); W.HouseVia = new Dictionary<object, List<ulong>>(new RcByRef());
                     if (hh == null) { W.HouseComplete = false; phase = 4; return 1; }   // RcFacts refuses on no household before it reads House
                     List<object> roots = new List<object>();
                     roots.Add(hh);
                     foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
                     foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
-                    cur = new RcReacher(roots, 6, 60000, false, W.House);
+                    cur = new RcReacher(roots, 6, 60000, false, W.House, W.HouseVia);
                     phase = 3;
                 }
                 if (phase != 3) return 1;
@@ -720,8 +731,30 @@ namespace Ts3Fixes
             return "recloud: " + l;
         }
 
+        // docs/370 §215.7: why "a Sim refers to the lot" held: an NPC reference, the household walk (complete or not) and its objects
+        static string RcRefersLine(ulong id)
+        {
+            StringBuilder b = new StringBuilder("recloud refers lot=0x" + id.ToString("X16") + " npc=" + sRcRefNpc + " house-walk=" + (sRcRefComplete ? "complete" : "incomplete") + " via=");
+            if (sRcRefVia == null || sRcRefVia.Count == 0) b.Append('-');
+            else for (int i = 0; i < sRcRefVia.Count && i < 8; i++)
+                {
+                    ulong v = sRcRefVia[i]; GameObject g = v == 0 ? null : RcObj(v);
+                    b.Append(i == 0 ? "" : ",").Append(v == 0 ? "wish" : (g == null ? "gone" : g.GetType().Name) + ":0x" + v.ToString("X16"));
+                }
+            return b.ToString();
+        }
+
+        // docs/370 §215.7: note which object put a lot on the walk (id 0 = not an object, never a kept one)
+        static void RcVia(Dictionary<object, List<ulong>> via, object lot, ulong id)
+        {
+            if (via == null) return;
+            List<ulong> v; if (!via.TryGetValue(lot, out v)) via[lot] = v = new List<ulong>();
+            if (!v.Contains(id)) v.Add(id);
+        }
+
         // everything reachable from the household: owned vehicles, placed and carried objects, career and opportunity targets
-        static Dictionary<object, bool> RcHouseLots(Household hh, out bool complete)
+        static Dictionary<object, bool> RcHouseLots(Household hh, out bool complete) { return RcHouseLots(hh, out complete, null); }
+        static Dictionary<object, bool> RcHouseLots(Household hh, out bool complete, Dictionary<object, List<ulong>> via)
         {
             Dictionary<object, bool> lots = new Dictionary<object, bool>(new RcByRef());
             List<object> roots = new List<object>();
@@ -729,7 +762,7 @@ namespace Ts3Fixes
             foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
             foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
             long t0 = CbNowUs();
-            complete = RcReach(roots, 6, 60000, false, lots);   // wishes walked with the household: a wish-reached lot always holds (12-10)
+            complete = RcReach(roots, 6, 60000, false, lots, via);   // wishes walked with the household: a wish-reached lot always holds (12-10)
             RcCost("rcwalk-house", 0, sRcReachNodes, 0, CbNowUs() - t0);   // docs/389 R2
             return lots;
         }
@@ -1469,14 +1502,16 @@ namespace Ts3Fixes
             RcWalk keepF = sRcOp; if (sw != null) sRcOp = sw.W;
             try
             {
-                CloudedCore.LotFacts rf = RcFacts(lot, vector);
+                CloudedCore.LotFacts rf = RcFacts(lot, vector, RkStoneOnly(rkKept));   // §215.7: the kept stone only; a kept urn or vehicle the household walk reaches still holds the lot
+                if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStoneKept(rkKept), rkKinds);   // docs/370 §215.3: only a keep op that keeps the live stone
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
                 if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold));   // docs/370 §167 hard check
                 sRcLastReason = r;
                 if (r == CloudedCore.kPendingRoutes) why = CloudedCore.Name(r) + RcHouseholdRouters();
                 else if (r != CloudedCore.kCloudable) why = CloudedCore.Name(r);
-                else
+                if (r == CloudedCore.kSimRefers || (r == CloudedCore.kCloudable && RkStoneKept(rkKept))) DiagLine(RcRefersLine(id));   // §215.8: on success too, for the stone's map tag
+                if (r == CloudedCore.kCloudable)
                 {
                     // docs/370 §42 (D10, replaces R4's "NPC homes never re-cloud"): non-household Sims on the lot are de-instantiated
                     // (unseen) or walk off (seen); any household, selected or unknown-scope Sim keeps the lot. A Sim instance still
@@ -2064,6 +2099,7 @@ namespace Ts3Fixes
             // first line of the page-in, before any FAIL line (spawngate-repro-sv-1207: it came after the grew FAIL and was missed)
             DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);
             try { RcReslotFx(k.Id, r.FxSlots); } catch (Exception x) { DiagLine("recloud fx-reslot lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §217.7, before the fx restore and census
+            StRcBack(k.Id, k.Why);   // docs/370 §215.8
             try { RcFxDiag(k.Id, r.Refs, "finish"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
             int offList = 0;
             List<string> fxCensus = null;
