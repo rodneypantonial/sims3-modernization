@@ -564,6 +564,40 @@
     "ts3fixes: far repro check: WRONG: brought 0; eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=0 player=0 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=0 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=0 need=8 open=1, household held 0 (festival expect fixed)",
     "ts3fixes: far repro check: as expected: brought 1; eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=0 player=1 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=1 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=1 need=8 open=1, household held 0 (festival expect fixed)"
    ]
+  },
+  "^ts3fixes: farsim: stood down ": {
+   "match": [
+    "ts3fixes: farsim: stood down reason=audit tick=108388 householdInFar=0 hhCaught=1 drift=0 ownerConflict=0 sims=1 more=0",
+    "ts3fixes: farsim: stood down sim: counted=hhCaught id=7215113988226514 state=FarHome scope=unknownScope via=forced eaPush tick=108388 name=Agnes Crumplebottom fact=noAutonomy inPass=1 destroyed=0 desc=1 body=0 autonomy=0 household=1 active=0 parked=0 held=1",
+    "ts3fixes: farsim: stood down reason=clamp tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0",
+    "ts3fixes: farsim: stood down reason=nraas tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0"
+   ],
+   "noMatch": [
+    "ts3fixes: farsim: hour far=0 held=0 goFar=3 demotes=1 takes=0 stood=1",
+    "ts3fixes: farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 hhBlockedAtGoFar 0 scopePromoted 0",
+    "ts3fixes: clouded-desim: far gate open"
+   ]
+  },
+  "far gate closed \\(first missing stood down\\)": {
+   "match": [
+    "ts3fixes: clouded-desim: far gate closed (first missing stood down)",
+    "clouded-desim: far gate closed (first missing stood down)"
+   ],
+   "noMatch": [
+    "ts3fixes: clouded-desim: far gate open",
+    "ts3fixes: clouded-desim: far gate closed (first missing farsimoneinst)",
+    "ts3fixes: clouded-desim: far gate closed (first missing far driver)"
+   ]
+  },
+  "^ts3fixes: farsim: hour .* stood=1$": {
+   "match": [
+    "ts3fixes: farsim: hour far=0 held=0 goFar=3 demotes=1 takes=0 stood=1"
+   ],
+   "noMatch": [
+    "ts3fixes: farsim: hour far=3 held=1 goFar=3 demotes=1 takes=0 stood=0",
+    "ts3fixes: farsim: hour far=1 held=0 goFar=1 demotes=0 takes=0 stood=10",
+    "ts3fixes: farsim: stood down reason=audit tick=1 householdInFar=0 hhCaught=1 drift=0 ownerConflict=0 sims=1 more=0"
+   ]
   }
  },
  "jobs": [
@@ -605,7 +639,10 @@
     "^FAIL( |$)": 0,
     "far repro check: (WRONG|error)": 0,
     "clouded-desim: household-touched": 0,
-    "far census .* twice=[1-9]": 0
+    "far census .* twice=[1-9]": 0,
+    "^ts3fixes: farsim: stood down ": 0,
+    "far gate closed \\(first missing stood down\\)": 0,
+    "^ts3fixes: farsim: hour .* stood=1$": 0
    }
   },
   {
@@ -645,7 +682,10 @@
     "^FAIL( |$)": 0,
     "far repro check: (WRONG|error)": 0,
     "clouded-desim: household-touched": 0,
-    "far census .* twice=[1-9]": 0
+    "far census .* twice=[1-9]": 0,
+    "^ts3fixes: farsim: stood down ": 0,
+    "far gate closed \\(first missing stood down\\)": 0,
+    "^ts3fixes: farsim: hour .* stood=1$": 0
    }
   },
   {
@@ -686,7 +726,10 @@
     "^FAIL( |$)": 0,
     "far repro check: (WRONG|error)": 0,
     "clouded-desim: household-touched": 0,
-    "far census .* twice=[1-9]": 0
+    "far census .* twice=[1-9]": 0,
+    "^ts3fixes: farsim: stood down ": 0,
+    "far gate closed \\(first missing stood down\\)": 0,
+    "^ts3fixes: farsim: hour .* stood=1$": 0
    }
   },
   {
@@ -727,7 +770,10 @@
     "^FAIL( |$)": 0,
     "far repro check: (WRONG|error)": 0,
     "clouded-desim: household-touched": 0,
-    "far census .* twice=[1-9]": 0
+    "far census .* twice=[1-9]": 0,
+    "^ts3fixes: farsim: stood down ": 0,
+    "far gate closed \\(first missing stood down\\)": 0,
+    "^ts3fixes: farsim: hour .* stood=1$": 0
    }
   },
   {
@@ -811,7 +857,10 @@
     "^ts3fixes: desimreturn: tick threw ": 0,
     "clouded-desim: household-touched": 0,
     "far repro check: (WRONG|error)": 0,
-    "far census .* twice=[1-9]": 0
+    "far census .* twice=[1-9]": 0,
+    "^ts3fixes: farsim: stood down ": 0,
+    "far gate closed \\(first missing stood down\\)": 0,
+    "^ts3fixes: farsim: hour .* stood=1$": 0
    }
   },
   {
@@ -894,7 +943,10 @@
     "^ts3fixes: desimreturn: tick threw ": 0,
     "clouded-desim: household-touched": 0,
     "far repro check: (WRONG|error)": 0,
-    "far census .* twice=[1-9]": 0
+    "far census .* twice=[1-9]": 0,
+    "^ts3fixes: farsim: stood down ": 0,
+    "far gate closed \\(first missing stood down\\)": 0,
+    "^ts3fixes: farsim: hour .* stood=1$": 0
    }
   },
   {
@@ -977,7 +1029,10 @@
     "^ts3fixes: desimreturn: tick threw ": 0,
     "clouded-desim: household-touched": 0,
     "far repro check: (WRONG|error)": 0,
-    "far census .* twice=[1-9]": 0
+    "far census .* twice=[1-9]": 0,
+    "^ts3fixes: farsim: stood down ": 0,
+    "far gate closed \\(first missing stood down\\)": 0,
+    "^ts3fixes: farsim: hour .* stood=1$": 0
    }
   },
   {
@@ -1059,7 +1114,10 @@
     "^ts3fixes: desimreturn: tick threw ": 0,
     "clouded-desim: household-touched": 0,
     "far repro check: (WRONG|error)": 0,
-    "far census .* twice=[1-9]": 0
+    "far census .* twice=[1-9]": 0,
+    "^ts3fixes: farsim: stood down ": 0,
+    "far gate closed \\(first missing stood down\\)": 0,
+    "^ts3fixes: farsim: hour .* stood=1$": 0
    }
   }
  ]

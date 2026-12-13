@@ -377,6 +377,25 @@ namespace Ts3Fixes
 
         public delegate void DropSink(ulong id);
 
+        // One Sim that raised a household counter (docs/345 §14; docs/handoff/far-standdown-1213.md): what the stand-down line
+        // names. State = the record's state at the count (-1 = no record), Excl = the scope answer, Via = the call that counted.
+        // check for the mutants: --check "node tools/selftest/farsim/run.ts"
+        // mutant: ["stand-down sink not called", "if (OnStandDown != null) OnStandDown(reason, now); PromoteAll", "PromoteAll"]
+        // mutant: ["stand-down sink after the promote", "if (OnStandDown != null) OnStandDown(reason, now); PromoteAll(now, WStandDown);", "PromoteAll(now, WStandDown); if (OnStandDown != null) OnStandDown(reason, now);"]
+        // mutant: ["audit stand-down unnamed", "StandDown(now, \"audit\");", "StandDown(now);"]
+        // mutant: ["EP3 hit not kept", "N[CHhCaughtInFar]++; AddHit(", "N[CHhCaughtInFar]++; if (false) AddHit("]
+        // mutant: ["V2 hit not kept", "N[CHouseholdInFar]++; AddHit(", "N[CHouseholdInFar]++; if (false) AddHit("]
+        // mutant: ["forced reason lost", "mVia = \"forced\"; mViaWhy = why;", "mVia = \"forced\"; mViaWhy = -1;"]
+        // mutant: ["drain not named", "mVia = \"drain\"; mViaWhy = -1;", ""]
+        // mutant: ["hit cap off by one", "if (Hits.Count < kHitCap) Hits.Add(h);", "if (Hits.Count <= kHitCap) Hits.Add(h);"]
+        // mutant: ["hit state after the fact", "h.State = r != null ? r.State : -1;", "h.State = -1;"]
+        // mutant: ["hit note sink not called", "if (OnHit != null) OnHit(h);", ""]
+        // mutant: ["unknown scope no longer caught in the drain", "if (ScopeExcl(x)) { N[CHhCaughtInFar]++;", "if (x == XHousehold) { N[CHhCaughtInFar]++;"]
+        // mutant: ["scope Sim in far no longer stands the machine down", "+ N[COwnerConflict] > 0) StandDown", "+ N[COwnerConflict] > 1) StandDown"]
+        public sealed class Hit { public int Counter, State, Excl; public ulong Id; public long Tick; public string Via, Note; }
+        public delegate void HitSink(Hit h);
+        public delegate void DownSink(string reason, long now);
+
         // One machine per world. Sim thread only.
         public sealed class Machine
         {
@@ -389,6 +408,14 @@ namespace Ts3Fixes
             public List<TraceLine> Trace;   // null = lines are not kept (in game); the selftest and a replay keep them
             public DropSink OnDrop;         // the hook side drops its snapshot of this id (one drop path, §13.3)
             public bool StoodDown;
+            public const int kHitCap = 32;
+            public readonly List<Hit> Hits = new List<Hit>();  // the first kHitCap counted Sims of this world; HitsCut = the rest
+            public long HitsCut;
+            public HitSink OnHit;          // the hook side adds the Sim's name and facts at the count (it may be gone at the stand-down)
+            public DownSink OnStandDown;   // every stand-down, before the promote
+            public string DownReason;
+            string mVia = "";
+            int mViaWhy = -1;
             readonly List<Rec> mRecs = new List<Rec>();  // sorted by id (H7: never an object-keyed table)
             readonly List<DueE> mDue = new List<DueE>();
             int mGen;
@@ -411,6 +438,14 @@ namespace Ts3Fixes
                 return ~lo;
             }
             public Rec Find(ulong id) { int i = IndexOf(id); return i >= 0 ? mRecs[i] : null; }
+            // A Sim counted by one of the four stand-down counters. The caller raises the counter; this keeps who and why.
+            public void AddHit(int counter, ulong id, int excl, long tick, string via)
+            {
+                Rec r = Find(id);
+                Hit h = new Hit(); h.Counter = counter; h.Id = id; h.State = r != null ? r.State : -1; h.Excl = excl; h.Tick = tick; h.Via = via;
+                if (OnHit != null) OnHit(h);
+                if (Hits.Count < kHitCap) Hits.Add(h); else HitsCut++;
+            }
             // a go-far now would be a flap: the last go-live is less than FlapWindowMin ago. A natural T1 never is (a go-live
             // clears FarSince and ParkedSince, and both dwells are longer); a caller that skips the dwell must ask this.
             public bool InFlapWindow(Rec r, long now) { return r != null && r.LastGoLive >= 0 && now - r.LastGoLive < C.Ticks(C.FlapWindowMin); }
@@ -525,6 +560,7 @@ namespace Ts3Fixes
             public void Boundary(ulong id, long now, int excl, int dCm, bool parked, bool trigger, bool safe, ulong home)
             {
                 Rec r = Find(id);
+                mVia = "boundary"; mViaWhy = -1;
                 if (excl == XNone || !ScopeExcl(excl)) Settle(r, now);
                 if (excl != XNone)
                 {
@@ -603,6 +639,7 @@ namespace Ts3Fixes
             {
                 Rec r = Find(id);
                 if (r == null) return;
+                mVia = "forced"; mViaWhy = why;
                 if (why != WScope && why != WStandDown) Settle(r, now);
                 if (r.State == GoFarPending) Go(r, 2, Live, now, why);
                 else if (r.State >= FarHome && r.State <= VisitProposed) { Go(r, 15, PendingLive, now, why); Unschedule(r); }
@@ -625,6 +662,7 @@ namespace Ts3Fixes
             {
                 Rec r = Find(id);
                 if (r == null || r.State < FarHome || r.State > VisitProposed) return;
+                mVia = "planChanged"; mViaWhy = -1;
                 Settle(r, now);
                 if (r.State < FarHome || r.State > VisitProposed) return;
                 r.Rev++; r.PlanDay0 = r.PlanDay1 = -1;
@@ -679,7 +717,7 @@ namespace Ts3Fixes
                 int x = In.Excl(r.Id);  // EP3
                 if (x != XNone)
                 {
-                    if (ScopeExcl(x)) N[CHhCaughtInFar]++;
+                    if (ScopeExcl(x)) { N[CHhCaughtInFar]++; AddHit(CHhCaughtInFar, r.Id, x, due, mViaWhy >= 0 ? mVia + " " + kWhyName[mViaWhy] : mVia); }
                     r.PendingExcl = x;
                     Go(r, 15, PendingLive, due, ScopeExcl(x) ? WScope : WExcl);
                     Unschedule(r);
@@ -700,6 +738,7 @@ namespace Ts3Fixes
             public int Drain(long now, int budget)
             {
                 int n = 0;
+                mVia = "drain"; mViaWhy = -1;
                 while (mDue.Count > 0 && mDue[0].Due <= now && (budget <= 0 || n < budget))
                 {
                     DueE e = mDue[0];
@@ -718,21 +757,25 @@ namespace Ts3Fixes
                 {
                     Rec r = mRecs[i];
                     if (r.State == Live || r.State == Excluded) continue;
-                    if (ScopeExcl(In.Excl(r.Id))) N[CHouseholdInFar]++;
+                    int x = In.Excl(r.Id);
+                    if (ScopeExcl(x)) { N[CHouseholdInFar]++; AddHit(CHouseholdInFar, r.Id, x, now, "audit"); }
                     if (r.State < FarHome || r.State > VisitProposed) continue;
                     int st; ulong place; long next;
                     F(r, r.EvalAt, out st, out place, out next);
                     if (st != r.State) N[CFViolations]++;
                 }
-                if (!StoodDown && N[CHouseholdInFar] + N[CHhCaughtInFar] + N[CDriftHousehold] + N[COwnerConflict] > 0) StandDown(now);
+                if (!StoodDown && N[CHouseholdInFar] + N[CHhCaughtInFar] + N[CDriftHousehold] + N[COwnerConflict] > 0) StandDown(now, "audit");
             }
 
-            // §14: promote everything, no new go-far until the next world load (Reset).
-            public void StandDown(long now)
+            // §14: promote everything, no new go-far until the next world load (Reset). The sink (the stand-down log line) runs
+            // first, while every record still has the state it was counted in.
+            public void StandDown(long now) { StandDown(now, "caller"); }
+            public void StandDown(long now, string reason)
             {
                 StoodDown = true;
                 N[CStoodDown] = 1;
-                PromoteAll(now, WStandDown);
+                DownReason = reason;
+                if (OnStandDown != null) OnStandDown(reason, now); PromoteAll(now, WStandDown);
             }
 
             // T15 for every far record and T2 for every pending one; the caller finishes each PendingLive with GoLiveDone.

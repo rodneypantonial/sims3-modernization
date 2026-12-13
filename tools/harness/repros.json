@@ -342151,6 +342151,195 @@
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
   },
   {
+    "id": "far-standdown-clockjump-sv",
+    "bug": "the far-Sim machine stood itself down right after the 20 h clock step of event-festival-fall-sv (event-crowds ev-on, 2026-12-13 02:44): a T4 demote left the record of a destroyed NPC, and the audit read it as unknown scope [inferred]",
+    "fix": "FarSimT4.cs Ft4Demote drops the record at the demote (bugfix/far-standdown-1213); the `farsim: stood down` lines name the Sim and the cause if it happens again",
+    "save": "menu",
+    "note": "docs/handoff/far-standdown-1213.md. The first ten steps are those of event-festival-fall-sv (same two loads, household and fixed-time step), nothing forced: the clock step is part of that repro. No save, no travel. Judged by the queue job's log rules (a `farsim: hour` line with demotes above 0, no `farsim: stood down`).",
+    "expect": "ts3native.log: `farsim: hour ... demotes=N` with N above 0 after the clock step, no `farsim: stood down` line, no `far gate closed (first missing stood down)`",
+    "switches": [
+      "farsim",
+      "farsimt4"
+    ],
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1: with our mod it only writes the cloud marks; the same two loads in every arm, also without our mod"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "again for the second load (ts3agent caps the window at 900 s); live_tour renews it per place"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the one that is measured"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "alarms run on unpaused frames only"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 96,
+          "season": "fall",
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "the 20 h step: a new game starts Sunday 8:00, fixed time puts the clock at Monday 4:00 in one step (45000 ticks); every due far entry, dwell and EA alarm is due at once"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 300,
+        "waitS": 180,
+        "note": "three sim hours at normal speed: the T4 demote, EA's dispose of the Sim, at least three boundary audits and three farsim: hour lines"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 300,
+        "note": "the end time in the log"
+      }
+    ]
+  },
+  {
     "id": "recloud-grave-desc-tb",
     "bug": "A grave loses its dead Sim when its re-clouded lot pages in (RcFinish never reattached Urnstone.DeadSimsDescription)",
     "fix": "ts3fixes CloudedRecloud.cs RcFinish -> CiLotIn",

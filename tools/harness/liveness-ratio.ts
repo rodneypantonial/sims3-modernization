@@ -1,6 +1,9 @@
 // 1. Visible world (docs/handoff/liveness-release-gate-1212.md): would a player notice that the world is emptier than in vanilla? READ-ONLY.
 //   node tools/harness/liveness-ratio.ts --main <job log> [<2nd>] --vanilla <job log> [<2nd>] [--json <file>] [--repro <id>]
 //   (one log per run, live_tour census lines; the places every run must have come from the live_tour step of the repro, default world-liveness-visible-bp)
+//   --native <ts3native.log>... : the saved ts3native.log of each --main run, same order (the job log has no far-Sim lines). Judged BEFORE the places,
+//   also with --stats: the far-Sim machine stood down = FAIL (most of that run had far-Sim off, whatever the places show); no far Sim in the whole
+//   run, or no log for a --main run = HOLLOW (the run measured clouding alone). Vanilla runs are not checked. docs/handoff/far-standdown-1213.md
 // Per place one vanilla run against one of ours: PASS, FAIL, CHECK (one more pair, at most once, then Rodney decides) or HOLLOW; limits: "noticeable" below.
 // Guests at home are INFO. A tour place with "event": true (festival, party; docs/handoff/event-crowds-1212.md) has its own limits on peak and start. Exit 0 PASS, 1 FAIL, 2 usage, 3 CHECK or HOLLOW.
 // 1b. The same logs with --stats: statistical proof of 90 % of vanilla; needs many runs, not used for the release.
@@ -239,6 +242,49 @@ export function noticeAll(tour: Tour, main: Run[], van: Run[]) {
   const verdict = has('FAIL') ? 'FAIL' : has('HOLLOW') || !has('PASS') && !has('CHECK') ? 'HOLLOW' : has('CHECK') ? 'CHECK' : 'PASS';
   return { mode: 'noticeable', verdict, exit: verdict === 'PASS' ? 0 : verdict === 'FAIL' ? 1 : 3, runs: { main: main.map(r => r.name), vanilla: van.map(r => r.name) }, places };
 }
+// ---- the far arm's ts3native.log (docs/handoff/far-standdown-1213.md): was far-Sim on for the whole run, and did it hold a Sim? ----
+// builds from bugfix/far-standdown-1213 on write "farsim: stood down reason=..." at every stand-down; older ones show it only as the far gate line
+export const STOOD_RE = /farsim: stood down reason=|far gate closed \(first missing stood down\)|farsim: hour .* stood=1$/;
+// a far Sim, taken or held: the hour line with a count above 0; in older builds a detached far career or a far Sim's go-live
+export const FAR_SIM_RE = /farsim: hour .*\b(?:far|held|goFar|demotes|takes)=[1-9]|farcareer: detach sim=|farsimt4: golive sim=/;
+export type FarCheck = { run: string; status: 'PASS' | 'FAIL' | 'HOLLOW'; why: string };
+// text null = no ts3native.log was given for this --main run
+export function farCheck(run: string, text: string | null): FarCheck {
+  if (text === null) return { run, status: 'HOLLOW', why: 'no ts3native.log for this run (--native): far-Sim not shown' };
+  const lines = text.split(/\r?\n/), down = lines.find(l => STOOD_RE.test(l));
+  if (down) return { run, status: 'FAIL', why: `far-Sim stood down: ${down.trim().slice(0, 200)}` };
+  const n = lines.filter(l => FAR_SIM_RE.test(l)).length;
+  if (n === 0) return { run, status: 'HOLLOW', why: 'no far Sim in the whole run' };
+  return { run, status: 'PASS', why: `far-Sim on, ${n} lines with a far Sim, no stand-down` };
+}
+// the far verdict comes first: FAIL, then HOLLOW, then whatever the places say
+export function withFar<T extends { verdict?: string; exit: number }>(j: T, far: FarCheck[]): T & { far: FarCheck[] } {
+  const bad = far.find(f => f.status === 'FAIL') ?? far.find(f => f.status === 'HOLLOW');
+  if (!bad) return { ...j, far };
+  return { ...j, far, verdict: bad.status, exit: bad.status === 'FAIL' ? 1 : 3 };
+}
+export const farTable = (far: FarCheck[]) => far.map(f => `far-Sim ${f.run}: ${f.status}: ${f.why}`).join('\n');
+// mutant: ["far: stand-down is hollow", "if (down) return { run, status: 'FAIL'", "if (down) return { run, status: 'HOLLOW'"]
+// mutant: ["far: stand-down not looked for", "down = lines.find(l => STOOD_RE.test(l));", "down = undefined as string | undefined;"]
+// mutant: ["far: new stand-down line not read", "/farsim: stood down reason=|far gate", "/far gate"]
+// mutant: ["far: old gate line not read", "|far gate closed \\(first missing stood down\\)|", "|"]
+// mutant: ["far: stood=1 hour line not read", "|farsim: hour .* stood=1$/", "/"]
+// mutant: ["far: any gate close is a stand-down", "far gate closed \\(first missing stood down\\)", "far gate closed"]
+// mutant: ["far: no far Sim passes", "if (n === 0) return { run, status: 'HOLLOW'", "if (false) return { run, status: 'HOLLOW'"]
+// mutant: ["far: a zero hour line is a far Sim", "(?:far|held|goFar|demotes|takes)=[1-9]", "(?:far|held|goFar|demotes|takes)=[0-9]"]
+// mutant: ["far: takes not counted", "(?:far|held|goFar|demotes|takes)=", "(?:far|held|goFar|demotes)="]
+// mutant: ["far: held not counted", "(?:far|held|goFar|demotes|takes)=", "(?:far|goFar|demotes|takes)="]
+// mutant: ["far: old detach line not read", "|farcareer: detach sim=|", "|"]
+// mutant: ["far: old go-live line not read", "|farsimt4: golive sim=/", "/"]
+// mutant: ["far: missing log passes", "if (text === null) return { run, status: 'HOLLOW'", "if (text === null) return { run, status: 'PASS'"]
+// mutant: ["far: FAIL does not reach the verdict", "far.find(f => f.status === 'FAIL') ?? far.find(f => f.status === 'HOLLOW')", "far.find(f => f.status === 'HOLLOW')"]
+// mutant: ["far: HOLLOW does not reach the verdict", "far.find(f => f.status === 'FAIL') ?? far.find(f => f.status === 'HOLLOW')", "far.find(f => f.status === 'FAIL')"]
+// mutant: ["far: FAIL exits as not proven", "exit: bad.status === 'FAIL' ? 1 : 3", "exit: 3"]
+// mutant: ["far: HOLLOW exits as FAIL", "exit: bad.status === 'FAIL' ? 1 : 3", "exit: 1"]
+// mutant: ["far: place FAIL wins over a hollow far arm", "if (!bad) return { ...j, far };", "if (!bad || j.exit === 1) return { ...j, far };"]
+// mutant: ["far: only the first main run is checked", "arm['--main'].map((p, i) =>", "arm['--main'].slice(0, 1).map((p, i) =>"]
+// mutant: ["far: a native log that is not there reads as an empty log", "nat[i] && existsSync(nat[i]) ? readFileSync(nat[i], 'utf8') : null", "nat[i] && existsSync(nat[i]) ? readFileSync(nat[i], 'utf8') : ''"]
+// mutant: ["far: not applied to --stats", "const j = withFar(stats ? judgeAll(tour, m, v) : noticeAll(tour, m, v), far);", "const j0 = stats ? judgeAll(tour, m, v) : noticeAll(tour, m, v), j = stats ? { ...j0, far } : withFar(j0, far);"]
 export function noticeTable(j: ReturnType<typeof noticeAll>): string {
   const f = (a: number[]) => a.map(x => x.toFixed(1)).join(' / ') || '-', e = (x: number) => Number.isNaN(x) ? '-' : (x / 60).toFixed(1);
   const line = (c: string[]) => [18, 11, 11, 29].map((w, i) => c[i].padEnd(w)).join(' ') + ' ' + c[4];
@@ -440,9 +486,55 @@ function selfCheckNotice() {
   assert.equal(two.verdict, 'CHECK'); assert.match(noticeTable(two), /street +6\.0 \/ 6\.0 +2\.0 \/ 3\.0 +0\.0 \/ 0\.0 +CHECK: below half of vanilla; Rodney decides\n/);
 }
 
+function selfCheckFar() {
+  const hour = (far: number, held: number, go: number, dem: number, takes: number, stood: number) => `ts3fixes: farsim: hour far=${far} held=${held} goFar=${go} demotes=${dem} takes=${takes} stood=${stood}`;
+  const head = 'ts3fixes: farsim: stood down reason=audit tick=108388 householdInFar=0 hhCaught=1 drift=0 ownerConflict=0 sims=1 more=0';
+  const gate = 'ts3fixes: clouded-desim: far gate closed (first missing stood down)', open = 'ts3fixes: clouded-desim: far gate open';
+  const detach = 'ts3fixes: farcareer: detach sim=Gunther Goth job=Business level=8 perf=40.0', golive = 'ts3fixes: farsimt4: golive sim=Katrina Pala kind=3 onscreen=False cam=227m household=227m rfar=450m';
+  // regex cases: each stand-down form, each far-Sim form, and the lines that are neither (real lines of the 2026-12-13 EA runs and of the new build)
+  for (const s of [head, gate, hour(0, 0, 3, 1, 0, 1), 'ts3fixes: farsim: stood down reason=clamp tick=5 householdInFar=0 hhCaught=0 drift=0 ownerConflict=0 sims=0 more=0']) assert.ok(STOOD_RE.test(s), s);
+  for (const s of [open, 'ts3fixes: clouded-desim: far gate closed (first missing farsimoneinst)', hour(3, 1, 3, 1, 0, 0), hour(1, 0, 1, 0, 0, 10), detach,
+    'ts3fixes: farsim: shadow household end: householdInFar 0 hhCaughtInFar 0 driftHousehold 0 ownerConflict 0 fViolations 0 illegal 0 stoodDown 0 hhBlockedAtGoFar 0 scopePromoted 0']) assert.ok(!STOOD_RE.test(s), s);
+  for (const s of [hour(3, 0, 0, 0, 0, 0), hour(0, 2, 0, 0, 0, 0), hour(0, 0, 1, 0, 0, 0), hour(0, 0, 0, 1, 0, 0), hour(0, 0, 0, 0, 1, 0), detach, golive]) assert.ok(FAR_SIM_RE.test(s), s);
+  for (const s of [hour(0, 0, 0, 0, 0, 0), hour(0, 0, 0, 0, 0, 1), open, 'ts3fixes: farsimt4: Gunther Goth rebuilt before due alarm', 'ts3fixes: liveness hour: checks 40 short 3 wakeT4 2 wakeT3 1',
+    'ts3fixes: farsim: shadow on (docs/345), model v2']) assert.ok(!FAR_SIM_RE.test(s), s);
+  const st = (t: string | null) => farCheck('m', t).status;
+  // PASS: a far Sim and no stand-down (new build; old build = the two real runs lvv-sv-main-0414 and lvv-bp-main-0331: gate open, detach lines)
+  assert.equal(st([open, hour(0, 0, 0, 0, 0, 0), hour(2, 1, 3, 1, 0, 0)].join('\r\n')), 'PASS'); assert.equal(st([open, detach, detach, open].join('\n')), 'PASS'); assert.equal(st(golive), 'PASS');
+  // FAIL: a stand-down, also with far Sims before it (event-crowds ev-on 02:44: detach, then the gate line), in each of its three forms
+  assert.equal(st([open, detach, gate, detach].join('\n')), 'FAIL'); assert.equal(st([hour(2, 1, 3, 1, 0, 0), head].join('\n')), 'FAIL'); assert.equal(st([hour(2, 1, 3, 1, 0, 0), hour(0, 0, 3, 1, 0, 1)].join('\n')), 'FAIL');
+  assert.match(farCheck('m', [detach, gate].join('\n')).why, /stood down: ts3fixes: clouded-desim: far gate closed/);
+  // HOLLOW: far-Sim on but nobody far, an empty log, no log
+  assert.equal(st([open, hour(0, 0, 0, 0, 0, 0)].join('\n')), 'HOLLOW'); assert.equal(st(''), 'HOLLOW'); assert.equal(st(null), 'HOLLOW'); assert.match(farCheck('m', null).why, /--native/);
+  // the far verdict comes before the places: FAIL beats everything, HOLLOW beats a place PASS and a place FAIL, PASS changes nothing
+  const P = { verdict: 'PASS', exit: 0 }, F = { verdict: 'FAIL', exit: 1 }, f = (s: FarCheck['status']): FarCheck => ({ run: 'm', status: s, why: 'x' });
+  assert.deepEqual(withFar(P, [f('PASS'), f('PASS')]), { ...P, far: [f('PASS'), f('PASS')] }); assert.deepEqual(withFar(F, [f('PASS')]), { ...F, far: [f('PASS')] });
+  assert.deepEqual([withFar(P, [f('PASS'), f('FAIL')]).verdict, withFar(P, [f('PASS'), f('FAIL')]).exit], ['FAIL', 1]);
+  assert.deepEqual([withFar(P, [f('HOLLOW'), f('FAIL')]).verdict, withFar(P, [f('HOLLOW'), f('FAIL')]).exit], ['FAIL', 1]);
+  assert.deepEqual([withFar(P, [f('PASS'), f('HOLLOW')]).verdict, withFar(P, [f('PASS'), f('HOLLOW')]).exit], ['HOLLOW', 3]);
+  assert.deepEqual([withFar(F, [f('HOLLOW')]).verdict, withFar(F, [f('HOLLOW')]).exit], ['HOLLOW', 3]);
+  assert.deepEqual(withFar({ exit: 0 }, [f('FAIL')]).exit, 1);   // --stats has no verdict word
+  assert.deepEqual(withFar(P, []), { ...P, far: [] });   // the town-counter mode and old calls: nothing to check
+  // through the command line: logs from files, the second --main run without its log is HOLLOW, a stand-down in the second log is FAIL
+  const d = mkdtempSync(join(tmpdir(), 'lvf-'));
+  try {
+    const job = join(d, 'job.log'), ok = join(d, 'ok-ts3native.log'), bad = join(d, 'bad-ts3native.log'), none = join(d, 'none-ts3native.log'), o = join(d, 'o.json');
+    writeFileSync(job, 'nothing'); writeFileSync(ok, [open, detach].join('\n')); writeFileSync(bad, [detach, gate].join('\n')); writeFileSync(none, open);
+    const far = (a: string[]) => { const rc = main(['--main', job, job, '--vanilla', job, '--json', o, ...a]); return [rc, ...JSON.parse(readFileSync(o, 'utf8')).far.map((x: FarCheck) => x.status)].join(' '); };
+    assert.equal(far(['--native', ok, ok]), '3 PASS PASS');        // the places are hollow (no census lines), far-Sim is fine
+    assert.equal(far(['--native', ok, bad]), '1 PASS FAIL'); assert.equal(far(['--native', bad, ok]), '1 FAIL PASS');
+    assert.equal(far(['--native', ok]), '3 PASS HOLLOW'); assert.equal(far([]), '3 HOLLOW HOLLOW'); assert.equal(far(['--native', ok, none]), '3 PASS HOLLOW');
+    assert.equal(far(['--native', ok, join(d, 'gone.log')]), '3 PASS HOLLOW'); assert.match(JSON.parse(readFileSync(o, 'utf8')).far[1].why, /no ts3native\.log for this run/);   // a path that is not there is "no log", not "nobody far"
+    assert.equal(far(['--stats', '--native', ok, bad]), '1 PASS FAIL');
+    assert.equal(JSON.parse(readFileSync(o, 'utf8')).far[1].status, 'FAIL');
+    assert.equal(main(['--main', job, '--vanilla', job, '--native', ok, ok]), 2);   // more native logs than main runs
+  } finally { rmSync(d, { recursive: true, force: true }); }
+}
+
 function selfCheck() {
   selfCheckVisible();
   selfCheckNotice();
+  selfCheckFar();
   const end = (n: number, st: number) => `ts3fixes: livecensus end: days 2.00 samples 3 near ${n} nearPeak 6 street ${st} streetPeak 3 arrivals 5 arrivalsPerDay 2.50 visitStarts 1 visitsPerDay 0.50 venue 6.00 venueSamples 2 actors 32.00 farHeld 6.00 errors 0`;
   const hour = 'ts3fixes: livecensus hour: days 0.04 samples 1 near 9.00 street 9.00 arrivalsPerDay 9.00';
   // regex cases: LINE_RE matches hour/end (with or without prefix), not the "on" banner or other lines; ARM_RE picks the arm
@@ -497,9 +589,9 @@ function selfCheck() {
 
 function mainVisible(argv: string[]): number {
   const stats = argv.includes('--stats'); argv = argv.filter(a => a !== '--stats');
-  const arm: Record<string, string[]> = { '--main': [], '--vanilla': [], '--json': [], '--repro': [] };
+  const arm: Record<string, string[]> = { '--main': [], '--vanilla': [], '--json': [], '--repro': [], '--native': [] };
   let cur = ''; for (const a of argv) if (a in arm) cur = a; else if (cur) arm[cur].push(a);
-  if (['--json', '--repro'].some(k => argv.includes(k) && arm[k].length !== 1)) { console.log('usage: --main <job log>... --vanilla <job log>... [--json <file>] [--repro <id>] [--stats]'); return 2; }
+  if (['--json', '--repro'].some(k => argv.includes(k) && arm[k].length !== 1) || arm['--native'].length > arm['--main'].length) { console.log('usage: --main <job log>... --vanilla <job log>... [--native <ts3native.log of each --main run>...] [--json <file>] [--repro <id>] [--stats]'); return 2; }
   if (!stats && ['--main', '--vanilla'].some(k => arm[k].length > MAX_RUNS)) { console.log(`at most ${MAX_RUNS} runs per arm: after the second pair Rodney decides (more runs: --stats)`); return 2; }
   const id = arm['--repro'][0] ?? 'world-liveness-visible-bp';
   const repro = JSON.parse(readFileSync(join(import.meta.dirname, 'repros.json'), 'utf8')).find((r: any) => r.id === id);
@@ -509,14 +601,16 @@ function mainVisible(argv: string[]): number {
   if (lost.length) { console.log('missing log: ' + lost.join(', ')); return 2; } // a crash would exit 1, which means FAIL
   const runs = (ps: string[]) => ps.map(p => readRun(basename(p), readFileSync(p, 'utf8')));
   const m = runs(arm['--main']), v = runs(arm['--vanilla']);
-  const j = stats ? judgeAll(tour, m, v) : noticeAll(tour, m, v);
-  console.log('signs' in j ? table(j) : noticeTable(j));
+  const nat = arm['--native'];
+  const far = arm['--main'].map((p, i) => farCheck(basename(p), nat[i] && existsSync(nat[i]) ? readFileSync(nat[i], 'utf8') : null));
+  const j = withFar(stats ? judgeAll(tour, m, v) : noticeAll(tour, m, v), far);
+  console.log(('signs' in j ? table(j as any) : noticeTable(j as any)) + (far.length ? '\n' + farTable(far) + '\nwith far-Sim: ' + (j.verdict ?? (j.exit === 0 ? 'PASS' : j.exit === 1 ? 'FAIL' : 'not proven')) : ''));
   if (arm['--json'][0]) writeFileSync(arm['--json'][0], JSON.stringify(j, null, 2) + '\n');
   return j.exit;
 }
 
 function main(argv: string[]): number {
-  if (argv[0]?.match(/^--(main|vanilla|json|repro|stats)$/)) return mainVisible(argv);
+  if (argv[0]?.match(/^--(main|vanilla|json|repro|stats|native)$/)) return mainVisible(argv);
   let mode: 'on' | 'off' | 'dir' | null = null; const on: string[] = [], off: string[] = [];
   for (const a of argv) {
     if (a === '--on') mode = 'on'; else if (a === '--off') mode = 'off'; else if (a === '--dir') mode = 'dir';
