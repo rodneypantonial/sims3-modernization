@@ -1,10 +1,12 @@
 // Verdict of the savestackmap removal test (queues save-stackmap-1214-ea|steam, docs/handoff/save-stack-map-1214.md): the queue gates judge one
 // job, this script compares the loads with each other.
-//   node tools/harness/save-stackmap-verdict.ts <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept>
+//   node tools/harness/save-stackmap-verdict.ts <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> <off ts3native> <on ts3native>
+//   node tools/harness/save-stackmap-verdict.ts --dump <off make> <off ts3native>    our frames on the stacks, right after that job
 //   node tools/harness/save-stackmap-verdict.ts --self-check
-// The arguments are the queue's job logs (probe-out/queue/<queue>-<date>-<job>.log). van = never our mod, off = our mod with savestackmap off,
+// The arguments are the queue's job logs (probe-out/queue/<queue>-<date>-<job>.log) and, of the two make jobs of our mod, the *-ts3native.log. van = never our mod, off = our mod with savestackmap off,
 // on = switch on; removed = loaded without our mod, kept = loaded with it. Everything is read at pause right before the save and after the load.
-// Exit: 0 PASS, 1 FAIL, 2 no verdict (an answer is missing or cut, too few busy Sims, or the switch-off save restarts nobody).
+// Exit: 0 PASS, 1 FAIL, 2 NOT PROVEN (an answer is missing or cut, too few busy Sims, no frame of ours on a household stack or on another
+// one, or the switch-off save restarts no household Sim or no other Sim).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // mutant: ["household restart not judged","if (l.resetHh > van.loads[0].resetHh)","if (false)"]
@@ -13,15 +15,24 @@ import { readFileSync } from 'node:fs';
 // mutant: ["missing Sims not judged","if (gone.length)","if (false)"]
 // mutant: ["household Sim the reference loses too is excused","!refGone.has(n) || hh.has(n)","!refGone.has(n)"]
 // mutant: ["missing objects not judged","if (drop > refDrop)","if (false)"]
-// mutant: ["hollow run passes","if (offRemoved.resetOther + offRemoved.resetHh <= van.loads[0].resetOther + van.loads[0].resetHh)","if (false)"]
+// mutant: ["no household Sim to save passes","if (offRemoved.resetHh <= van.loads[0].resetHh)","if (false)"]
+// mutant: ["no other Sim to save passes","if (offRemoved.resetOther <= van.loads[0].resetOther)","if (false)"]
+// mutant: ["household stack without our frame passes","if (!d.hh)","if (false)"]
+// mutant: ["other stacks without our frame pass","if (!d.other)","if (false)"]
+// mutant: ["household stacks counted as others","hh.has(s.task) ? 'hh' : 'other'","'other'"]
+// mutant: ["the game's frames counted as ours","/^Ts3Fixes\\./.test(n)","true"]
+// mutant: ["cut dump accepted","if (stacks.length >= DUMP_MAX)","if (false)"]
+// mutant: ["dump without a household Sim's stack accepted","if (!stacks.some(s => hh.has(s.task)))","if (false)"]
 // mutant: ["quiet town passes","if (a.make.busy < BUSY)","if (false)"]
 // mutant: ["unarmed reset count accepted","if (!c.resets_armed)","if (false)"]
 // mutant: ["cut Sim list accepted","if (sims.length >= 400)","if (false)"]
 
 const BUSY = 20; // "many busy Sims"
-type SimRow = { name: string; interaction: string | null; active_household: boolean };
+const DUMP_MAX = 300; // kSdStacks in SaveStackDump.cs: the dump stops there
+type SimRow = { id: string; name: string; interaction: string | null; active_household: boolean };
 export type Snap = { names: string[]; household: string[]; busy: number; objects: number; resetHh: number; resetOther: number };
 export type Arm = { name: string; make: Snap; loads: Snap[] };
+export type Dump = { hh: number; other: number; stacks: number; unknown: number; top: string[] }; // hh, other: stacks with a frame of ours
 
 function answer(log: string, cmd: string): any {
   const l = log.split(/\r?\n/).map(x => new RegExp(`\\bstep ${cmd} \\{[^}]*\\}: (.*)$`).exec(x)?.[1]).filter(x => x !== undefined);
@@ -35,15 +46,45 @@ export function snap(log: string, load: boolean): Snap {
   return { names: sims.map(s => s.name), household: sims.filter(s => s.active_household).map(s => s.name), busy: sims.filter(s => s.interaction).length, objects: o.total, resetHh: c.reset_household, resetOther: c.reset_other };
 }
 export const arm = (name: string, make: string, ...loads: string[]): Arm => ({ name, make: snap(make, false), loads: loads.map(l => snap(l, true)) });
+// The dump of one save (ts3native.log): frame lines, then "stack N task=<hex id of the Sim>". The job log tells who is household.
+export function dump(jobLog: string, native: string): Dump {
+  const hh = new Set((answer(jobLog, 'sims_activity') as SimRow[]).filter(s => s.active_household).map(s => BigInt(s.id).toString(16)));
+  const stacks: { task: string; names: string[] }[] = [], count = new Map<string, { hh: number; other: number }>(), r: Dump = { hh: 0, other: 0, stacks: 0, unknown: 0, top: [] };
+  let names: string[] = [];
+  for (const l of native.split(/\r?\n/)) {
+    const f = /savestackdump: #\d+ (\w+),.*? (?:instance|static) (.*?) ip=/.exec(l), e = /savestackdump: stack \d+ task=(\w+) /.exec(l);
+    if (f) { names.push(f[2]!); if (f[1] === 'unknown') r.unknown++; }
+    if (e) { stacks.push({ task: e[1]!, names }); names = []; }
+  }
+  if (!stacks.length) throw new Error('no stack dump in the ts3native log');
+  if (stacks.length >= DUMP_MAX) throw new Error(`the dump is cut at ${DUMP_MAX} stacks`);
+  if (!stacks.some(s => hh.has(s.task))) throw new Error('no household stack in the dump');
+  for (const s of stacks) {
+    const who = hh.has(s.task) ? 'hh' : 'other', ours = s.names.filter(n => /^Ts3Fixes\./.test(n));
+    if (ours.length) r[who]++;
+    for (const n of ours) { const c = count.get(n) ?? { hh: 0, other: 0 }; c[who]++; count.set(n, c); }
+  }
+  r.stacks = stacks.length;
+  r.top = [...count].sort((a, b) => b[1].hh + b[1].other - a[1].hh - a[1].other).slice(0, 10).map(([n, c]) => `  ${n}: household ${c.hh}, others ${c.other}`);
+  return r;
+}
+const dumpLines = (name: string, d: Dump) => [`${name}: stacks with a frame of ours: household ${d.hh}, others ${d.other}, of ${d.stacks} (${d.unknown} frames without a name)`, ...d.top];
+function dumpHollow(name: string, d: Dump): string[] {
+  const no: string[] = [];
+  if (!d.hh) no.push(`${name}: no frame of ours on a household stack`);
+  if (!d.other) no.push(`${name}: no frame of ours on another Sim's stack`);
+  return no;
+}
 const missing = (a: Arm, l: Snap) => { const s = new Set(l.names); return a.make.names.filter(n => !s.has(n)); };
 
-export function judge(van: Arm, off: Arm, on: Arm): { code: 0 | 1 | 2; lines: string[] } {
+export function judge(van: Arm, off: Arm, on: Arm, offDump: Dump, onDump: Dump): { code: 0 | 1 | 2; lines: string[] } {
   const bad: string[] = [], hollow: string[] = [], lines: string[] = [], [offRemoved] = off.loads, [removed, kept] = on.loads;
   for (const a of [van, off, on]) {
     if (a.make.busy < BUSY) hollow.push(`${a.name}: only ${a.make.busy} busy Sims at the save`);
     if (!a.make.household.length) hollow.push(`${a.name}: no household Sim in the world at the save`);
     a.loads.forEach((l, i) => lines.push(`${a.name} ${i ? 'with' : 'without'} the mod: Sims that start over: household ${l.resetHh}, others ${l.resetOther}; Sims ${a.make.names.length} -> ${l.names.length}, objects ${a.make.objects} -> ${l.objects}`));
   }
+  for (const [n, d] of [['off', offDump], ['on', onDump]] as const) { hollow.push(...dumpHollow(n, d)); lines.push(...dumpLines(n, d)); }
   const refGone = new Set(missing(van, van.loads[0])), refDrop = Math.max(0, van.make.objects - van.loads[0].objects), hh = new Set(on.make.household);
   for (const [l, how] of [[removed, 'without the mod'], [kept, 'with the mod']] as const) {
     if (l.resetHh > van.loads[0].resetHh) bad.push(`${how}: ${l.resetHh} household Sims start over, ${van.loads[0].resetHh} in the unmodded game`);
@@ -52,25 +93,37 @@ export function judge(van: Arm, off: Arm, on: Arm): { code: 0 | 1 | 2; lines: st
     if (drop > refDrop) bad.push(`${how}: ${drop} objects missing after the load, ${refDrop} in the unmodded game`);
   }
   if (kept.resetOther > van.loads[0].resetOther) bad.push(`with the mod: ${kept.resetOther} other Sims start over, ${van.loads[0].resetOther} in the unmodded game`);
-  if (offRemoved.resetOther + offRemoved.resetHh <= van.loads[0].resetOther + van.loads[0].resetHh) hollow.push('the save with the switch off restarts no more Sims than the unmodded game: nothing to compare');
-  else if (offRemoved.resetOther > 0) { if (removed.resetOther >= offRemoved.resetOther) bad.push(`without the mod: ${removed.resetOther} other Sims start over, ${offRemoved.resetOther} with the switch off: no gain`); }
-  lines.push(bad.length ? `verdict: FAIL: ${bad.join('; ')}` : hollow.length ? `no verdict: ${hollow.join('; ')}` : 'verdict: PASS');
+  if (offRemoved.resetHh <= van.loads[0].resetHh) hollow.push('the save with the switch off restarts no more household Sims than the unmodded game: nothing to compare');
+  if (offRemoved.resetOther <= van.loads[0].resetOther) hollow.push('the save with the switch off restarts no more other Sims than the unmodded game: nothing to compare');
+  else if (removed.resetOther >= offRemoved.resetOther) bad.push(`without the mod: ${removed.resetOther} other Sims start over, ${offRemoved.resetOther} with the switch off: no gain`);
+  lines.push(bad.length ? `verdict: FAIL: ${bad.join('; ')}` : hollow.length ? `verdict: NOT PROVEN: ${hollow.join('; ')}` : 'verdict: PASS');
   return { code: bad.length ? 1 : hollow.length ? 2 : 0, lines };
 }
 
 function selfCheck() {
   const log = (o: any = {}) => {
-    const sims = Array.from({ length: o.sims ?? 30 }, (_, i) => ({ name: `S${i}`, interaction: i < (o.busy ?? 25) ? 'Read' : null, active_household: i < 2 })).filter(s => !(o.gone ?? []).includes(s.name));
+    const sims = Array.from({ length: o.sims ?? 30 }, (_, i) => ({ id: String(1000 + i), name: `S${i}`, interaction: i < (o.busy ?? 25) ? 'Read' : null, active_household: i < 2 })).filter(s => !(o.gone ?? []).includes(s.name));
     const c = { resets_armed: o.armed ?? true, reset_household: o.hh ?? 0, reset_other: o.other ?? 0 };
     return `12:00:00 step save_census {}: ${JSON.stringify(c)}\n12:00:01 step sims_activity {}: ${JSON.stringify(sims)}\n12:00:02 step object_types {}: ${JSON.stringify({ total: o.objects ?? 500 })}\n`;
   };
   const van = arm('van', log({ armed: false }), log()), off = arm('off', log(), log({ hh: 1, other: 9 }), log());
   const on = (removed: any = {}, kept: any = {}, make: any = {}) => arm('on', log(make), log(removed), log(kept));
-  const code = (x: Arm, v = van, f = off) => judge(v, f, x).code;
+  const frame = (n: string, fit = 'fits') => `ts3fixes: savestackdump: #1 ${fit}, ret=8 args=8 depth=0 area=0 params=0 instance ${n} ip=77 vts=0 sum=34b5ca9 this=Sim stack=[] fields=[]\n`;
+  const stack = (id: number, ...n: string[]) => n.map(x => frame(x)).join('') + `ts3fixes: savestackdump: stack 1 task=${id.toString(16)} frames=${n.length}, session: fits=3 off=0 unknown=0\n`;
+  const EA = 'Sims3.Gameplay.Actors.Sim::Simulate()', OURS = 'Ts3Fixes.Fixes+BuRouteHook::RouteHook(Route)', IDLE = 'Ts3Fixes.Fixes+LoopIdleHook::IdleHook()';
+  const d = dump(log(), stack(1000, EA, OURS) + stack(1001, EA) + stack(1005, EA, OURS) + stack(1006, EA, OURS, IDLE) + stack(7, EA));
+  assert.deepEqual(d, { hh: 1, other: 2, stacks: 5, unknown: 0, top: [`  ${OURS}: household 1, others 2`, `  ${IDLE}: household 0, others 1`] });
+  const noHh = dump(log(), stack(1000, EA) + stack(1005, OURS)), noOther = dump(log(), stack(1000, OURS) + stack(1005, EA));
+  assert.equal(dump(log(), frame('?', 'unknown') + stack(1000, EA)).unknown, 1);
+  assert.equal(dump(log(), Array.from({ length: 12 }, (_, i) => stack(1000, `Ts3Fixes.H${i}::A()`)).join('')).top.length, 10, 'top 10');
+  assert.throws(() => dump(log(), ''), /no stack dump/); assert.throws(() => dump(log(), stack(1005, OURS)), /no household stack/);
+  assert.throws(() => dump(log(), stack(1000, OURS).repeat(300)), /cut at 300/); assert.equal(dump(log(), stack(1000, OURS).repeat(299)).hh, 299);
+  const code = (x: Arm, v = van, f = off, fd = d, nd = d) => judge(v, f, x, fd, nd).code;
+  for (const h of [noHh, noOther]) { assert.equal(code(on(), van, off, h), 2); assert.equal(code(on(), van, off, d, h), 2); assert.equal(code(on({ hh: 1 }), van, off, h), 1, 'a fault counts in a hollow run too'); }
   assert.equal(code(on()), 0); assert.equal(code(on({ other: 8 })), 0, 'fewer restarts than with the switch off');
   assert.equal(code(on({ other: 9 })), 1, 'as many restarts as with the switch off'); assert.equal(code(on({ hh: 1 })), 1); assert.equal(code(on({}, { hh: 1 })), 1);
   assert.equal(code(on({}, { other: 1 })), 1, 'a restart with the mod');
-  assert.equal(code(on({ hh: 1 }), arm('van', log(), log({ hh: 1 }))), 0, 'the unmodded game restarts that one too');
+  assert.equal(code(on({ hh: 1 }), arm('van', log(), log({ hh: 1 })), arm('off', log(), log({ hh: 2, other: 9 }), log())), 0, 'the unmodded game restarts that one too');
   assert.equal(code(on({ gone: ['S20'] })), 1); assert.equal(code(on({}, { gone: ['S20'] })), 1);
   const leaver = arm('van', log(), log({ gone: ['S20', 'S1'] }));
   assert.equal(code(on({ gone: ['S20'] }), leaver), 0, 'the unmodded game loses the same Sim'); assert.equal(code(on({ gone: ['S1'] }), leaver), 1, 'a household Sim is never excused');
@@ -78,7 +131,8 @@ function selfCheck() {
   assert.equal(code(on({ objects: 499 }), arm('van', log(), log({ objects: 510 }))), 1, 'more objects in the reference excuse nothing');
   assert.equal(code(on(), van, arm('off', log(), log(), log())), 2, 'the switch-off save restarts nobody'); assert.equal(code(on({}, {}, { busy: 19 })), 2); assert.equal(code(on({}, {}, { busy: 20 })), 0);
   assert.equal(code(on({ hh: 1 }), van, arm('off', log(), log(), log())), 1, 'a fault counts in a hollow run too');
-  assert.equal(code(on(), van, arm('off', log(), log({ hh: 1 }), log())), 0, 'only household Sims restarted with the switch off');
+  assert.equal(code(on(), van, arm('off', log(), log({ hh: 1 }), log())), 2, 'only household Sims restarted with the switch off'); assert.equal(code(on(), van, arm('off', log(), log({ other: 9 }), log())), 2, 'only others restarted with the switch off');
+  assert.equal(code(on(), arm('van', log(), log({ hh: 1 }))), 2, 'the unmodded game restarts as many household Sims');
   assert.throws(() => arm('x', log(), log({ armed: false })), /not armed/); assert.throws(() => snap(log({ sims: 400 }), false), /cut at 400/);
   assert.throws(() => snap(log().replace(/step object_types.*/, ''), false), /found 0/); assert.throws(() => snap(log() + log(), false), /found 2/);
   assert.throws(() => snap(log().replace('"reset_other":0}', ''), false), 'a cut answer is no verdict');
@@ -88,11 +142,13 @@ function selfCheck() {
 if (import.meta.main) {
   const a = process.argv.slice(2);
   if (a.includes('--self-check')) selfCheck();
-  else if (a.length !== 8) { console.error('usage: save-stackmap-verdict.ts <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> | --self-check'); process.exit(2); }
+  else if (a[0] === '--dump' ? a.length !== 3 : a.length !== 10) { console.error('usage: save-stackmap-verdict.ts <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> <off ts3native> <on ts3native> | --dump <off make> <off ts3native> | --self-check'); process.exit(2); }
   else {
     try {
-      const t = a.map(x => readFileSync(x, 'utf8')), r = judge(arm('van', t[0], t[1]), arm('off', t[2], t[3], t[4]), arm('on', t[5], t[6], t[7]));
+      const t = a.filter(x => x !== '--dump').map(x => readFileSync(x, 'utf8'));
+      if (a[0] === '--dump') { const d = dump(t[0], t[1]), no = dumpHollow('off', d); console.log([...dumpLines('off', d), ...no.map(x => `NOT PROVEN: ${x}`)].join('\n')); process.exit(no.length ? 2 : 0); }
+      const r = judge(arm('van', t[0], t[1]), arm('off', t[2], t[3], t[4]), arm('on', t[5], t[6], t[7]), dump(t[2], t[8]), dump(t[5], t[9]));
       console.log(r.lines.join('\n')); process.exit(r.code);
-    } catch (e: any) { console.error(`no verdict: ${e.message}`); process.exit(2); }
+    } catch (e: any) { console.error(`verdict: NOT PROVEN: ${e.message}`); process.exit(2); }
   }
 }
