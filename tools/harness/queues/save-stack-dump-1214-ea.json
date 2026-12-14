@@ -82,7 +82,7 @@
       "ini": {
         "UserDiag.LinesPerPrefix": 8000
       },
-      "fixesPackage": "game-copy/save-stack-map2-1214-ea169/ts3fixes.package",
+      "fixesPackage": "game-copy/save-stack-map-b-1214-ea169/ts3fixes.package",
       "pinReason": "script-only change: the savestackmap package with the v0.3.5 asi and ini (earc-v035-1213b), the pair players get",
       "releaseDefaults": true,
       "save": "Baseline-BP",

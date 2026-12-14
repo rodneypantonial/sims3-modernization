@@ -2,7 +2,7 @@
   "note": "save-removal-all-ea (2026-12-14): one queue in place of save-removal-1, -2 and -3: what a save loses when our mod is removed. Plants, food going bad and a pregnancy up to the birth, all mandatory, against an unmodded reference; then the released v0.3.4; then the build with the save fix (v035-saves3-1214), with a new save and with an old v0.3.4 save that it saved once. Every load counts the Sims that start over. The first two jobs are the unmodded reference: if one fails the queue stops. Afterwards: save-removal-verdict.ts --timers (docs/1017-save-removal-test.md).",
   "edition": "ea",
   "stopQueueOnFail": true,
-  "gateBranch": "test/save-removal-3-1214",
+  "gateBranch": "feature/save-stack-map-b-1214",
   "agentPackage": "game-copy/ts3agent.package.save-stack-map3-1214-ea169",
   "rewind": "off",
   "regexCases": {
