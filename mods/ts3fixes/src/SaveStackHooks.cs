@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using ScriptCore;
 using Sims3.SimIFace;
+using Route = Sims3.SimIFace.Route;  // ScriptCore has a Route too
 
 namespace Ts3Fixes
 {
