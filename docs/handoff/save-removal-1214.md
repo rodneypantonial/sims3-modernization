@@ -30,3 +30,12 @@ Next
 5. `fix-repro-check.ts`, dry run, gateBranch, no gateWaived, regex cases.
 
 Uncertain: the order in which `Sim` resets are counted against the household when the household is not set yet (an unknown one counts as household). Other hook frames than VnInst may still reset Sims in the fixed arm, so `reset_other` is reported, not gated. The birth alarm exists only for one game minute, so this test does not cover its loss.
+
+## Gate state (2026-12-14 11:3x PHT, handoff at the token limit)
+Done: agent built and registered (ea169, steam167); fix-repro-check ok; self-check cases for queue.ts/preflight.ts; selftest-pure.txt and gameplay-preconditions.csv rows. One full selftest-all was green except realism.ts (fixed by the csv row). --carry is refused (selftest-pure.txt is machinery), so a full run is needed on the FINAL head.
+`gate-check --branch test/save-removal-1214 --base 427ceb565` still fails on, in this order (do all edits first, then ONE full selftest-all, then record mutations, then gate-check):
+1. docs: a changed design doc with the words "pre-mortem" and "static review"; PLAN.md touched; docs/data/fix-ledger.jsonl touched.
+2. mutation records: preflight.ts, queue.ts, save-names.ts, save-removal-verdict.ts (the last two have no // mutant: lines yet; add some, run gate-check.ts --run-mutants <file>, check git diff after).
+3. queue save-removal-2-1214-*.json fail the dry run (PLACEHOLDER-savefix sets do not exist). Move both to a pending folder (git mv, not a delete) until the fixed set exists.
+4. push with: git -c credential.helper= -c 'credential.helper=!f(){...};f' push dev HEAD:refs/heads/test/save-removal-1214
+Game: no chain before 13:00 PHT; chain.ts cannot pass --from; order save2-1214, school on arm, removal1-1214 (env in the task brief).
