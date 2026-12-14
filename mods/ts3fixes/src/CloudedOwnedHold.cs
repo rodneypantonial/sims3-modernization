@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.CAS;
@@ -21,14 +22,48 @@ namespace Ts3Fixes
         static bool OhOn() { return ShortcutOn("cloudedownedhold"); }
 
         // g stands on lot and is a thing of household ah (null = unknown: any household's). A field read for nearly every object: it belongs to its lot
-        static bool OhHousehold(GameObject g, Lot lot, Household ah)
+        static bool OhHousehold(GameObject g, Lot lot, Household ah, ref Dictionary<ulong, bool> spawned)
         {
             Urnstone u = g as Urnstone;
             if (u != null && CloudedCore.GraveHold(ah != null, u.mOriginalHouseholdId, ah == null ? 0 : ah.HouseholdId)) return true;
+            if (HmRecorded(g.ObjectId.Value)) return true;
             Lot o = g.GetOwnerLot();
-            if (o == lot) return false;
+            if (o == lot) return HmUnknown(g, lot, ref spawned);
             Household h = o == null ? null : o.Household;
             return CloudedCore.OwnedHold(o != null, false, h != null, ah != null, h == ah, o != null && o.IsResidentialLot, o != null && h == null && HhDeedHolds(ah, o.LotId));
+        }
+
+        // one take-out attempt's owner answer: the objects already found to be no household thing, and the record they were asked against
+        sealed class OhSeen { public long Gen = -1; public Dictionary<ulong, bool> Ids = new Dictionary<ulong, bool>(); }
+
+        // The owner test of a take-out: null = nothing of the household among ids and what they hold. It runs after every other test of its
+        // step; a second call with the same seen asks only what is new since (an object placed, or everything once a household Sim put
+        // anything down: sHmGen). The last call stands in the step that writes, so nothing can be placed after it.
+        static string OhRefusal(Lot lot, List<ulong> ids, List<RcKept> slotted, OhSeen seen)
+        {
+            if (!OhOn()) return null;
+            try
+            {
+                HmLoad();
+                if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);
+                if (seen.Gen != sHmGen) { seen.Ids.Clear(); seen.Gen = sHmGen; }
+                Household ah = Household.ActiveHousehold;
+                Dictionary<ulong, bool> spawned = null;
+                List<GameObject> ask = new List<GameObject>();
+                foreach (ulong id in ids) { GameObject g = RcObj(id); if (g != null) ask.Add(g); }
+                if (slotted != null) foreach (RcKept k in slotted) if (k.Kind == RecloudCore.kKeptSlotted && k.Item is GameObject) ask.Add((GameObject)k.Item);
+                for (int i = 0; i < ask.Count && i < 20000; i++)
+                {
+                    GameObject g = ask[i];
+                    HmContents(g, ask);
+                    ulong id = g.ObjectId.Value;
+                    if (g is Sim || seen.Ids.ContainsKey(id)) continue;
+                    if (OhHousehold(g, lot, ah, ref spawned)) return "object " + id.ToString("X16") + ": owned by a household lot (" + g.GetType().Name + ")";
+                    seen.Ids[id] = true;
+                }
+                return null;
+            }
+            catch (Exception x) { return "owner check threw " + x.GetType().Name + " (unknown scope)"; }
         }
 
         // test only (repro cloudedownedhold-guitar): a guitar bought at home is put on a park that may go out, then the take-out is asked for real
@@ -41,7 +76,7 @@ namespace Ts3Fixes
             GameObject guitar = null;
             foreach (Guitar x in home.GetObjects<Guitar>()) if (x != null && !x.InUse && x.GetOwnerLot() == home) guitar = x;
             if (guitar == null) return "ownedhold: REFUSED no guitar of the household at home";
-            foreach (ulong id in new System.Collections.Generic.List<ulong>(sRcBorn.Keys))
+            foreach (ulong id in new List<ulong>(sRcBorn.Keys))
             {
                 Lot lot = LotManager.GetLot(id);
                 int d; string why;

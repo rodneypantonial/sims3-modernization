@@ -195,12 +195,13 @@ namespace Ts3Fixes
                 try { FpSaveFlush(); } catch (Exception) { } // farsimt3: every parked Sim unparked and woken, no task saved inside our sleep (FarSimPark.cs)
                 try { FarSaveFlush(); } catch (Exception) { } // farobjlot: no lot is parked while EA writes (FarSidecar.cs, docs/358 §10)
                 try { BuSaveAttach(); } catch (Exception) { } // born cemeteries: parked urn logics ride in the write as vanilla's (CloudedBornUrn.cs)
-                bool saved;
+                bool saved; long hmTicks = SimClock.CurrentTicks;
                 try { saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs); }
                 finally { if (!SbBusy()) SaveThaw(); } // not for a save refused inside a running one; a save cancelled before EA's write (G3 gate) thaws too; a travel save stays frozen
                 try { FarSaveDone(saved); } catch (Exception) { } // far sidecar block of this save (FarSidecar.cs)
                 try { BuSaveDetach(); } catch (Exception) { } // no-op while EA's save is still in progress (CbStep detaches later)
                 try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)
+                try { if (saved) HmSave(hmTicks); } catch (Exception) { } // docs/2016: household things on foreign lots into the same sidecar (CloudedHouseholdMade.cs)
                 try { if (saved) StoneSidecarSave(); } catch (Exception) { } // docs/924 §4: the stone lot into the same per-save sidecar (CloudedWeatherStone.cs)
                 return saved;
             }

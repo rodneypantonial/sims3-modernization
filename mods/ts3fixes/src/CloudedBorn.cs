@@ -477,6 +477,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false; sCbMarkedWorld = null; sCbWorldStarted = false; SpTravelHook(); SmWorldLoaded();   // docs/370 §161 season log
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
+            try { HmLoad(); } catch (Exception) { }   // docs/2016: household Sims' visits are followed from here on
             SpiReset();   // docs/384
             if (!CbLive()) return;
             SgLoadLine();
@@ -764,11 +765,14 @@ namespace Ts3Fixes
 
         // §167 hard check: kYes when the lot holds a household (or unknown-scope) Sim, a Suitcase (SU arrival luggage), or a vehicle
         // owned by a household lot (the active household's, or any while it is unknown). Unknown on error.
-        static int CldHeld(Lot lot, Household hh)
+        static int CldHeld(Lot lot, Household hh) { return CldHeld(lot, hh, true); }
+        // things false: a take-out, which asks for household things itself, once (OhRefusal)
+        static int CldHeld(Lot lot, Household hh, bool things)
         {
             try
             {
-                bool sim = false, suitcase = false, car = false, owned = false, oh = OhOn();
+                bool sim = false, suitcase = false, car = false, owned = false, oh = things && OhOn();
+                Dictionary<ulong, bool> spawned = null;
                 foreach (Sim s in lot.GetObjects<Sim>()) if (s != null && IsPlayerSim(s)) sim = true;
                 foreach (GameObject g in lot.GetObjects<GameObject>())
                 {
@@ -781,7 +785,13 @@ namespace Ts3Fixes
                     }
                     // docs/2016 cloudedownedhold: any household thing holds the lot. No owner lot is left to the take-out (RcObjectsRefusal):
                     // at the load mark an object may not have started, and EA sets the owner lot at its start
-                    if (oh && !owned && g.GetOwnerLot() != null && OhHousehold(g, lot, hh)) owned = true;
+                    if (!oh || owned) continue;
+                    List<GameObject> all = new List<GameObject>(); all.Add(g);
+                    for (int i = 0; i < all.Count && i < 20000 && !owned; i++)
+                    {
+                        HmContents(all[i], all);
+                        if (HmRecorded(all[i].ObjectId.Value) || (all[i].GetOwnerLot() != null && OhHousehold(all[i], lot, hh, ref spawned))) owned = true;
+                    }
                 }
                 return CloudedCore.Held(sim, suitcase, car || owned);
             }

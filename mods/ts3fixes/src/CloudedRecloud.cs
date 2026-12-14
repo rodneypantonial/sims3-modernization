@@ -135,6 +135,7 @@ namespace Ts3Fixes
         static bool sRcQuitHold;   // harness recloud-quithold only, cleared at world quit
         static void RcWorldQuit()
         {
+            HmWorldQuit();
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcQuitHold = false;
@@ -337,6 +338,7 @@ namespace Ts3Fixes
         {
             if (!RecloudOn() || !RcNative()) return;
             try { sRcBorn[id] = RcCensus(id, null); } catch (Exception) { }
+            HmPagedIn(id);
         }
 
         // ---- facts ----
@@ -380,7 +382,7 @@ namespace Ts3Fixes
             if (sRcUnitHb != 0 && lot.LotId == sRcUnitHb) f.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: as the full decide
             int known = f.HouseholdKnown == CloudedCore.kYes ? CloudedCore.kNo : f.HouseholdKnown == CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kUnknown;
             int r = FrozenPageOutCore.PreDecide(
-                new int[] { f.WorldLot, known, f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.HouseholdNear, f.SelectedNear, CldHeld(lot, Household.ActiveHousehold) },
+                new int[] { f.WorldLot, known, f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.HouseholdNear, f.SelectedNear, CldHeld(lot, Household.ActiveHousehold, false) },
                 new int[] { CloudedCore.kWorldLot, CloudedCore.kNoHousehold, CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear, CloudedCore.kHouseholdHeld },
                 CloudedCore.kUnknownFact);
             if (r < 0) return null;
@@ -875,7 +877,6 @@ namespace Ts3Fixes
             if (fest != null) return fest;
             string warp = CbWarpRefusal(lot, false);   // docs/370 §234: RecloudDecide reads no object pin
             if (warp != null) return warp;
-            bool oh = OhOn(); Household ah = Household.ActiveHousehold;   // read once, not per object
             Dictionary<ulong, bool> idSet = null;   // docs/389 S3: ids as a set for the effect-owner test, built at the first effect
             foreach (ulong id in ids)
             {
@@ -921,7 +922,6 @@ namespace Ts3Fixes
                 }
                 if (g.ItemComp != null && g.ItemComp.InventoryParent != null && g.ItemComp.InventoryParent.Owner is Sim) return at + "in a Sim's inventory";
                 if (generic) { CloudedCore.Behaviour b = GnJudge(g, lot, true); if (b.Pins) return at + "generic " + b.Why; }   // docs/376 GC-2
-                if (oh && OhHousehold(g, lot, ah)) return at + "owned by a household lot";   // docs/2016 cloudedownedhold: a household thing stays
             }
             return null; // objects outside the vector are kept live by the page set, never a reason to refuse
         }
@@ -1447,13 +1447,15 @@ namespace Ts3Fixes
             List<string> before = RcCensus(id, vector);
             string rkWhy = RkBegin(lot, id, vector);   // docs/1003 RabbitHoleCloud: kept rabbit holes + door jigs leave the vector (off: null, nothing trimmed)
             if (rkWhy != null) { c[kRcRefused]++; string rkl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(rkl); ans[0] = "recloud: " + rkl; yield break; }
+            OhSeen ohSeen = new OhSeen();
             if (stepped)
             {
                 // docs/399 sec. 10.2 O1-a: the household facts decide before the freeze acts (Global hold, reset, NPC user cancels): a household
                 // property, home, active, held or near lot (or one of unknown scope) is refused here, untouched. The full decide below still runs.
                 string pre = null;
                 RcWalk keep = sRcOp; if (sw != null) sRcOp = sw.W;
-                try { pre = RcPreDecide(lot, vector); }
+                // the owner test last, and before the freeze resets anything; a keep op drops less than the census: its test is at the write
+                try { pre = RcPreDecide(lot, vector); if (pre == null && !sRcKeepWant.ContainsKey(id) && !sHsKeepPort.ContainsKey(id)) pre = OhRefusal(lot, vector, null, ohSeen); }
                 catch (Exception x) { pre = "check threw " + x.GetType().Name + " (unknown scope)"; }
                 finally { sRcOp = keep; }
                 if (pre != null)
@@ -1512,7 +1514,7 @@ namespace Ts3Fixes
                 if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStoneKept(rkKept), rkKinds);   // docs/370 §215.3: only a keep op that keeps the live stone
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
-                if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold));   // docs/370 §167 hard check
+                if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold, false));   // docs/370 §167 hard check; household things: OhRefusal
                 sRcLastReason = r;
                 if (r == CloudedCore.kPendingRoutes) why = CloudedCore.Name(r) + RcHouseholdRouters();
                 else if (r != CloudedCore.kCloudable) why = CloudedCore.Name(r);
@@ -1572,6 +1574,7 @@ namespace Ts3Fixes
                 if (why == null) FpoGlobalRelease(id, true);
             }
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
+            if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §65.1: catalogue release last, all-or-nothing
             if (why != null)
@@ -2088,6 +2091,7 @@ namespace Ts3Fixes
             RcLot r;
             if (!sRcLots.TryGetValue(k.Id, out r)) return;
             sRcLots.Remove(k.Id);
+            HmPagedIn(k.Id);
             if (r.RhKept) RkIn(k.Why);   // docs/1003
             Dictionary<ulong, bool> sail = HsSkip(k.Id);   // docs/394 §15: kept and visiting boat objects are out of every compare
             if (sail != null)
@@ -2915,7 +2919,7 @@ namespace Ts3Fixes
             {
                 string rkWhy = RkBegin(lot, lot.LotId, ids, true);
                 d = CloudedCore.RecloudDecide(RcFacts(lot, ids));
-                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) : null;
+                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) : null;
                 return d == CloudedCore.kCloudable && obj == null;
             }
             finally { sRkKeep = keep; sRkInside = inside; sRkLot = rk; }

@@ -334,7 +334,7 @@ namespace Ts3Fixes
             f.ObjectsInUse = CloudedCore.kNo;
             f.Objects = 1; f.ObjectsScanned = CloudedCore.kYes;   // shortcut: the census is the job's; it can still answer kNoObjects
             int r = CloudedCore.RecloudDecide(f);
-            if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));
+            if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh, false));
             if (r == CloudedCore.kCloudable && home)
             {
                 f.UntaggedVenue = CloudedCore.kNo;

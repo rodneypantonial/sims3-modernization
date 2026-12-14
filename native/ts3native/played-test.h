@@ -49,4 +49,11 @@ static void TestPlayed() {
     txt = "# stone x\n#stone 7\n7\n";
     assert(PlStoneOf(txt, strlen(txt)) == 0);
     assert(PlStoneOf("", 0) == 0);
+
+    // docs/2016: household things of foreign lots; other comment lines are not taken, a list without its end line has no clock
+    u64 own[2], at = 9;
+    s = "# stone 5\r\n# own 7\r\n# own x\r\n# own 8\r\n# own 9\r\n# ownat 44\r\n12\r\n";
+    assert(PlOwnOf(s, strlen(s), own, 2, &at) == 2 && own[0] == 7 && own[1] == 8 && at == 44);
+    s = "# own 7\r\n";
+    assert(PlOwnOf(s, strlen(s), own, 2, &at) == 1 && at == 0);
 }

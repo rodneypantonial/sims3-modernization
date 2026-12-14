@@ -10,6 +10,10 @@
 //   text line "played: stone <lot>"           docs/924 §4 stone pin: the lot holding the world's WeatherStone, kept as a
 //                                             "# stone <lot>" comment line of the same file (the household parser skips it)
 //   text line "played: stoneis <lot>"         answer = <lot> is the stored stone lot
+//   text lines "played: ownput <object>" ... "played: ownend <ticks>"   docs/2016: after a save, the household things standing on
+//                                             foreign lots and the save's sim clock, kept as "# own <object>" / "# ownat <ticks>"
+//   text line "played: ownhas <object>"       answer = <object> is in the stored set
+//   text line "played: ownat <ticks>"         answer = the stored set was written by a save at this sim clock (0 never matches)
 //   op 6                                      the answer: after open/saveas 1 = store ready, after ask 1 = played, after stoneis 1 = stone lot
 // Old builds and [UserDiag] off answer op 6 with 0: ts3fixes then treats the store as unavailable and the aggressive save
 // cleanup stands down. Sim thread only (the text channel is called from script), so no lock.
@@ -76,6 +80,29 @@ static int PlParse(const char* txt, size_t len, u64* ids, int cap, int* bad) {
     return n;
 }
 
+// docs/2016: the household things of this save's foreign lots. New = the list being sent; it replaces the stored one at "ownend".
+static const int kPlOwnMax = 4096;
+static u64 g_plOwn[kPlOwnMax], g_plOwnNew[kPlOwnMax];
+static int g_plOwnN, g_plOwnNewN;
+static u64 g_plOwnAt;
+static bool g_plOwnOver;
+
+// The "# own <object>" and "# ownat <ticks>" lines of a file text. Returns the ids stored; *at = 0 when the list has no end line.
+static int PlOwnOf(const char* txt, size_t len, u64* ids, int max, u64* at) {
+    int n = 0;
+    u64 id;
+    *at = 0;
+    const char* end = txt + len;
+    for (const char* s = txt; s < end;) {
+        const char* e = (const char*)memchr(s, '\n', (size_t)(end - s));
+        if (!e) e = end;
+        if (e - s > 6 && !memcmp(s, "# own ", 6) && PlParseId(s + 6, e, &id) && n < max) ids[n++] = id;
+        else if (e - s > 8 && !memcmp(s, "# ownat ", 8) && PlParseId(s + 8, e, &id)) *at = id;
+        s = e < end ? e + 1 : end;
+    }
+    return n;
+}
+
 // docs/924 §4: the "# stone <lot>" comment line of a file text (the last one wins); 0 = none or not an id.
 static u64 PlStoneOf(const char* txt, size_t len) {
     u64 stone = 0, id;
@@ -108,6 +135,8 @@ static bool PlPath(const char* key, wchar_t* out) {
 static void PlLoad(const char* key) {
     g_plN = 0;
     g_plStone = 0;
+    g_plOwnN = 0;
+    g_plOwnAt = 0;
     wchar_t path[MAX_PATH];
     if (!PlPath(key, path)) { Log("played: %s: no path, empty set", key); return; }
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
@@ -121,6 +150,8 @@ static void PlLoad(const char* key) {
     int bad = 0;
     g_plN = PlParse(buf, got, g_plIds, kPlMax, &bad);
     g_plStone = PlStoneOf(buf, got);
+    g_plOwnN = PlOwnOf(buf, got, g_plOwn, kPlOwnMax, &g_plOwnAt);
+    Log("played: %s: %d household things on foreign lots, written at %llu", key, g_plOwnN, g_plOwnAt);
     if (g_plStone) Log("played: %s: stone lot 0x%016llX", key, g_plStone);
     Log("played: %s: %d households read%s", key, g_plN, bad ? " (bad lines skipped)" : "");
     if (bad) Log("played: %s: %d lines were not household ids", key, bad);
@@ -143,6 +174,14 @@ static void PlSave() {
     ok = ok && n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
     if (ok && g_plStone) {
         n = SFmt(line, "# stone %llu\r\n", g_plStone);
+        ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
+    }
+    for (int i = 0; ok && i < g_plOwnN; i++) {
+        n = SFmt(line, "# own %llu\r\n", g_plOwn[i]);
+        ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
+    }
+    if (ok && g_plOwnAt) {
+        n = SFmt(line, "# ownat %llu\r\n", g_plOwnAt);
         ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
     }
     for (int i = 0; ok && i < g_plN; i++) {
@@ -174,7 +213,7 @@ static void PlLine(const char* s) {
     u64 id;
     if (!strncmp(s, "open ", 5)) {
         if (!PlKeyWorld(s + 5)) { g_plOpen = false; g_plAnswer = 0; Log("played: bad key in '%s'", s); return; }
-        if (PlUnsaved(g_plKey)) { g_plN = 0; g_plStone = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
+        if (PlUnsaved(g_plKey)) { g_plN = 0; g_plStone = 0; g_plOwnN = 0; g_plOwnAt = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
         else PlLoad(g_plKey);
         g_plOpen = true;
         g_plAnswer = 1;
@@ -198,6 +237,23 @@ static void PlLine(const char* s) {
         Log("played: stone lot 0x%016llX recorded for %s", id, g_plKey);
     } else if (!strncmp(s, "stoneis ", 8) && PlParseId(s + 8, s + strlen(s), &id)) {
         g_plAnswer = g_plOpen && g_plStone == id ? 1 : 0;
+    } else if (!strncmp(s, "ownput ", 7) && PlParseId(s + 7, s + strlen(s), &id)) {
+        if (g_plOwnNewN < kPlOwnMax) g_plOwnNew[g_plOwnNewN++] = id;
+        else g_plOwnOver = true;
+    } else if (!strncmp(s, "ownend ", 7) && PlParseId(s + 7, s + strlen(s), &id)) {
+        memcpy(g_plOwn, g_plOwnNew, sizeof(u64) * g_plOwnNewN);
+        g_plOwnN = g_plOwnNewN;
+        g_plOwnAt = g_plOwnOver ? 0 : id;  // a cut list must not pass for a whole one: the next load treats it as missing
+        if (g_plOwnOver) Log("played: over %d household things on foreign lots, the list does not count as whole", kPlOwnMax);
+        g_plOwnNewN = 0;
+        g_plOwnOver = false;
+        if (g_plOpen && !PlUnsaved(g_plKey)) PlSave();
+    } else if (!strncmp(s, "ownhas ", 7) && PlParseId(s + 7, s + strlen(s), &id)) {
+        g_plAnswer = g_plOpen && PlHas(g_plOwn, g_plOwnN, id) ? 1 : 0;
+    } else if (!strcmp(s, "ownany")) {
+        g_plAnswer = g_plOpen && g_plOwnN > 0 ? 1 : 0;
+    } else if (!strncmp(s, "ownat ", 6) && PlParseId(s + 6, s + strlen(s), &id)) {
+        g_plAnswer = g_plOpen && id != 0 && g_plOwnAt == id ? 1 : 0;
     } else if (!strncmp(s, "ask ", 4) && PlParseId(s + 4, s + strlen(s), &id)) {
         g_plAnswer = g_plOpen && PlHas(g_plIds, g_plN, id) ? 1 : 0;
     } else
