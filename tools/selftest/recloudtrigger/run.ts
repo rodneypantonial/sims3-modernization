@@ -235,7 +235,7 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'outs not recorded', 'l.Outs.Add(now);', ''],
     ['rt', 'scan clock not read after a home gate', 'gated = true;   // the gate walks', '// the gate walks'],
     ['rt', 'scan clock not read', '>= until) return;\n                Lot lot', '>= long.MaxValue) return;\n                Lot lot'],
-    ['rt', 'pre-check without HeldGate', 'if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));', ''],
+    ['rt', 'pre-check without HeldGate', 'if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh, false));', ''],
     ['rt', 'pre-check without RecloudDecide', 'int r = CloudedCore.RecloudDecide(f);', 'int r = CloudedCore.kCloudable;'],
     ['rt', 'home block returns for every lot', 'if (r == CloudedCore.kCloudable && home)', 'if (r == CloudedCore.kCloudable)'],
     ['arr', 'a household arrival skips the flush and retry', 'RtOurs(lot.LotId) && !IsPlayerSim(sim) && FpoArriveCancel', 'RtOurs(lot.LotId) && FpoArriveCancel'],

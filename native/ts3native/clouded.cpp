@@ -1566,6 +1566,17 @@ static bool ClStaysIn(DWORD flags, bool keepOn, int cloudCount) {
     return (flags & CL_KEEPS) && !(keepOn && cloudCount > 0);
 }
 
+// docs/2016: the .nhd the running save load reads, noted at each of its lots (also with SaveLoad off)
+// mutant: ["the loaded file is not noted", "wcscpy_s(g_clLoadNhd, src);  // noted", "(void)0;"]
+static wchar_t g_clLoadNhd[MAX_PATH];
+static ClU64 ClTakeMark(wchar_t* path) {  // once: the path is used up, so the next question never gets an older file
+    const ClU64 m = path[0] ? ClFileMark(path) : 0;
+    path[0] = 0;
+    return m;
+}
+static ClU64 ClSavedMark() { return ClTakeMark(g_swDone); }
+static ClU64 ClLoadedMark() { return ClTakeMark(g_clLoadNhd); }
+
 static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* defer) {
     // docs/370 sec. 233: our own page-in calls this slot too. During load-now the world is not up yet, so without this the thunk
     // deferred the same lot again: 0 objects, a second row of the lot (sv-int1212e-matrix: 10 of 10 lots, left 11..20)
@@ -1576,6 +1587,7 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* 
     if (type != 0 && type != 1) return 10;
     const DWORD sc = set && Readable((const void*)(uintptr_t)set, 0x40) ? ClScriptCtx((const u8*)(uintptr_t)set) : 0;
     const bool saveLoad = sc && CL_RB(sc + 0x42);  // BeginLoadObjects ran (type slot +4 0x9501F0 sets it): a save load
+    if (saveLoad && ClSource(lot, src, true) && ClNhdFile(src)) wcscpy_s(g_clLoadNhd, src);  // noted
     if (!sc || (saveLoad && !(g_clSaveLoad && g_clArmed)) || (!saveLoad && (CL_RB(sc + 0x40) || CL_RB(sc + 0x41)))) return 4;
     if (!ClSource(lot, src, true)) return g_clSrcVt = ClPkgVt(lot), 5;
     if (saveLoad) {
@@ -3883,6 +3895,8 @@ extern "C" __declspec(dllexport) int __cdecl ts3native_lot_clouded(unsigned __in
 extern "C" __declspec(dllexport) int __cdecl ts3native_lot_pagein_request(unsigned __int64) { return -1; }
 static void ClSavePre() {}
 static void ClSavePost(DWORD, const wchar_t*) {}
+static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household things list never counts as whole
+static unsigned __int64 ClLoadedMark() { return 0; }
 static u8 ClReadyMsg() {  // docs/370 §113: CloudedNative never goes live here; stubs at the first ask
     ClRegisterStubs();
     return 0;

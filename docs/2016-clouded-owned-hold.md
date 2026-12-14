@@ -45,6 +45,14 @@ Nothing is re-clouded. Expected: `after=object <id>: owned by a household lot re
 
 Test side effect: `SetOwnerLot` also sets the owner of objects slotted on the picked one. The restore gives them the picked object's old owner. That only matters on the harness copy of the save.
 
+## Part 2: things the owner lot does not show (`CloudedHouseholdMade.cs`)
+
+Made on the lot, put down by a household without a home, or put into a container of the lot: EA names the lot itself as owner. Those
+things are remembered by object id and go to the played sidecar after a save, with a mark of the saved `.nhd` (its bytes). Only a load
+of that same file has a whole record; else every carriable thing of unknown origin holds its lot. A travel save writes no save file, so
+the stored list stays. The `Sim.OnLotChangedEvent` handler is attached only when EA's field carries no `PersistableStatic`; the line
+`ownedhold: record ... handler=` says which. Not run in the game yet. Details: `docs/handoff/dalexlol-clouding-prs-1214.md`.
+
 ## Not covered
 
 From the same audit, in order:

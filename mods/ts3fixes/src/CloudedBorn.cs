@@ -3262,6 +3262,7 @@ namespace Ts3Fixes
                 try { if (ShortcutOn("cloudedborn")) CbWbdSnapTake(); } catch (Exception) { sCbWbdSnap.Clear(); }   // §214 / §219.7: before EA's destroy
                 WbCompleteOrig();
                 sCbWorldStarted = true;
+                try { HmFirstLook(); } catch (Exception) { }   // docs/2016: the household was not known at the load mark; no sim time has passed
                 try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }
                 CiTreeWatchLog("world-start");   // docs/370 s118 diag: after EA's post-world initializers (CleanupObjectsNotOnLot included)
                 try { if (ShortcutOn("cloudedborn")) CbLoadSnapTake(); } catch (Exception) { }   // §82: the reloaded lots before any sim time

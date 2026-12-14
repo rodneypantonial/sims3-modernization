@@ -20,7 +20,7 @@ Their commit is 5ccf2913b (author kept). Conflicts were only in the switch list 
 - No owner lot holds only in `RcObjectsRefusal`, not in `CldHeld`: at the load mark objects may not have started, and then every lot would stay in.
 - 11 checks, 8 mutants, wiring lines in `householdexempt`, repro `cloudedownedhold-guitar`, queue `coh-1214a` (still has their build paths: repin).
 
-### Part 2: things EA's owner lot does not show (994da1a27) [code read, NOT compiled, NOT tested]
+### Part 2: things EA's owner lot does not show (994da1a27) [compiled for EA 1.69 and Steam 1.67, NOT run in the game]
 
 What EA records: no general maker or buyer. Some classes keep one (inventions, paintings, nectar, trait chips). `Inventory.SetLotOwner` copies the container's owner, so a household thing put in a park's fridge becomes the park's.
 
@@ -28,8 +28,8 @@ What EA records: no general maker or buyer. Some classes keep one (inventions, p
 
 - (b), (c): everything that leaves the inventory of a household Sim or a shared household inventory (`ModGuard.cs` RemHook, needs `kCloudedModGuardG1`, default on).
 - (a): everything on a foreign lot when a household Sim leaves it that was not there when the first one came. Spawner finds are left out. What NPCs left there during the visit counts as household.
-- After a save that returned true the ids standing on foreign lots go to the played sidecar (`played.cpp`: `# own`, `# ownat <sim clock>`), never into the save.
-- A load whose sidecar clock differs has no whole record: a thing a Sim can carry, owned by its lot, not a spawner's and not in a bookshelf, holds the lot. No count of lots yet: needs a run or old census logs. If it holds nearly every community lot, narrow it further.
+- After a save that returned true the ids standing on foreign lots go to the played sidecar (`played.cpp`: `# own`, `# ownnhd <mark of the saved .nhd>`), never into the save.
+- A load of a file with another mark has no whole record: a thing a Sim can carry, owned by its lot, not a spawner's and not in a bookshelf, holds the lot. No count of lots yet: needs a run or old census logs. If it holds nearly every community lot, narrow it further.
 
 Cost: `OhRefusal` runs last in the pre-decide, before the freeze resets anything, and again in the step that writes, where it asks only objects that are new, or all of them if a household Sim put something down since (`sHmGen`). There is no yield between that second call and the write. `RcObjectsRefusal`, the take-out's `CldHeld` and the trigger's pre-check no longer ask. Keep ops (rabbit hole, houseboat) are asked only at the write, so after the reset step.
 
@@ -40,7 +40,7 @@ Cost: `OhRefusal` runs last in the pre-decide, before the freeze resets anything
 - **Are the household Sims there when the record loads? Not certain.** Sims exist before the world-loaded event on a save load, but the active household may still be unknown there; then `UdPlayer` counts everybody. Design below.
 - **Chain reservation after a refusal at the write: given back** [by reading, merged tree]. `OhRefusal` stands before `ChMayWrite`; the refusal sets `ans[0]` and ends the iterator; `RcOutIter`'s `finally` calls `ChOutStopped`, whose `PassWaits` is true only for "desim in flight", "far in flight" and "still leaves". Our texts hold none of these, so `ChLotBack` runs. No code needed on this branch. Add a check to `householdexempt`: the refusal texts hold none of the three, and, when CloudedChain.cs exists, the order and the `finally`.
 
-### Design for the mark (not written)
+### Design for the mark (written as below; tests in played-test.h, clouded-test.h, householdexempt "owned wiring")
 
 - `savewrite.cpp` `SaveGameHook`: after `ClSavePost`, keep the path in `g_swDone` when the result is 0 and `SwMarkFile` gives one, else empty it.
 - `clouded.cpp` `ClWhy`: for every save load note the source .nhd in `g_clLoadNhd`, before the `return 4` line (that line also leaves when SaveLoad is off). `ClSavedMark()` and `ClLoadedMark()` hash the two; the second empties its path. The retail half (`#else`, Steam 1.67) needs stubs that return 0.
@@ -56,9 +56,9 @@ Cost: `OhRefusal` runs last in the pre-decide, before the freeze resets anything
 
 ### To do
 
-1. Write the attribute guard, the mark design and the visits retry above. GATE-DONE is in sm-tm2.log now. Nothing on this branch was compiled: EA 1.69, then Steam 1.67, through capped.ps1 (references: assemblies-ea169 and assemblies-steam167 under game-copy, see cl-b.sh in the scratchpad). The chain branch was still fixing compile errors: it goes first.
+1. DONE: attribute guard, mark, visits retry, compile. Old text: write the attribute guard, the mark design and the visits retry above. GATE-DONE is in sm-tm2.log now. Nothing on this branch was compiled: EA 1.69, then Steam 1.67, through capped.ps1 (references: assemblies-ea169 and assemblies-steam167 under game-copy, see cl-b.sh in the scratchpad). The chain branch was still fixing compile errors: it goes first.
 2. Make `OhHousehold` return the reason (grave, recorded, unknown origin, no owner, household owner, empty or bought home) and add the op `census` to `CloudedOwnedHoldCheck`: community lots, out, held, whole, and lots per reason.
-3. `cloudedcensus`: cases and mutants for `MadeHere` and `UnknownOrigin`. `householdexempt`: wiring mutants for the two `OhRefusal` calls, `HmTaken`, `HmSave`. The mutants in `recloudtrigger/run.ts` line 238 and `frozenpageout/run.ts` line 553 still hold `CldHeld(lot, hh)` without `, false`.
+3. DONE: `cloudedcensus`: cases and mutants for `MadeHere` and `UnknownOrigin`. `householdexempt`: wiring mutants for the two `OhRefusal` calls, `HmTaken`, `HmSave`. The mutants in `recloudtrigger/run.ts` line 238 and `frozenpageout/run.ts` line 553 still hold `CldHeld(lot, hh)` without `, false`.
 4. Run cloudedcensus, householdexempt, recloud, recloudtrigger, frozenpageout with mutants, and the native selftest.
 5. Extend `cloudedownedhold-guitar`: (a) a thing made on the park while a household Sim is there, (b) a thing out of the inventory with the park as owner, as EA writes it for a household without a home, (c) a thing inside a container of the park, put there before the Sim comes, then an object of another family that may go, then save on a copy and reload with each household object there exactly once. The repro starts a born game (key `unsaved_`), so its record counts as whole. Entries before the sweep-* block. New queue household-objects-1214.json, dry run.
 6. Add part 2 to docs/2016 and its index line.

@@ -615,6 +615,14 @@ static void TestClouded() {
     wm[0x41] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 1), wm[0x41] = 0;  // never once the world is loaded (our own page-ins)
     lot[0xC1] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 3), lot[0xC1] = 0;  // active lot
     ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4), ctx[0x42] = 0;  // save load
+    // docs/2016: a save load's .nhd is noted, also when nothing is deferred; a .world never is
+    static wchar_t npath[] = L"C:\\W\\Test World_0x1.nhd";
+    assert(!g_clLoadNhd[0]);
+    *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)npath, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(npath + wcslen(npath));
+    assert(ClWhy(W, L, S, &id, s2, &dfr) != 0 && !g_clLoadNhd[0]);  // no save load
+    ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4 && !wcscmp(g_clLoadNhd, npath)), ctx[0x42] = 0;
+    assert(!ClLoadedMark() && !g_clLoadNhd[0]);  // used up, no such file
+    *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)path, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(path + wcslen(path));
     g_clSaveLoad = 1, ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4);  // SaveLoad on but ts3fixes never armed its hold: a vanilla save load
     g_clArmed = true, assert(ClWhy(W, L, S, &id, s2, &dfr) == 11), g_clArmed = false, g_clSaveLoad = 0, ctx[0x42] = 0;  // armed: decided (a .world source is no .nhd)
     ctx[0x40] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4), ctx[0x40] = 0;
@@ -799,7 +807,7 @@ static void TestClouded() {
                 assert(ClWriteAll(nsrc, body, sizeof body));
                 to = nsrc, put = "saved again";  // Save (autosave mods take the same call): the new file, not the one before the copy step
                 const ClU64 m1 = save(0, 0);
-                assert(m1 == ClFileMark(nsrc) && m1 != mark), load(), assert(g_clDefListN == 1);  // and the next load of it takes the list
+                assert(m1 == ClFileMark(nsrc) && m1 != mark && !wcscmp(g_swDone, nsrc)), load(), assert(g_clDefListN == 1);  // and the next load of it takes the list
                 to = as, put = "saved as";  // Save As: the other file
                 const ClU64 m2 = save(0, 0);
                 assert(m2 && m2 == ClFileMark(as) && m2 != m1);
@@ -807,8 +815,8 @@ static void TestClouded() {
                 const ClU64 m3 = save(0, 0);
                 assert(m3 && m3 == ClFileMark(fresh));
                 to = nsrc, put = NULL;  // travel: no file
-                assert(save(1, 0) == 0 && save(1, 1) == 0 && save(0, 1) == 0);
-                gameR = 0x11, assert(save(0, 0) == ~0ull);  // failed at the last step: no list
+                assert(save(1, 0) == 0 && !g_swDone[0] && save(1, 1) == 0 && save(0, 1) == 0 && !g_swDone[0]);
+                gameR = 0x11, assert(save(0, 0) == ~0ull && !g_swDone[0]);  // failed at the last step: no list
                 infoR = gameR = 4, assert(save(0, 0) == ~0ull);
                 gameR = 0, assert(save(0, 0) == 0);  // the info step's path counts only when it worked
                 infoR = 0;

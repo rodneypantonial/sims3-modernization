@@ -408,6 +408,11 @@ static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return (trave
 // mutant: ["an empty path counts as a path", "return (travel || !nhd || !nhd[0]) ? NULL : nhd;", "return (travel || !nhd) ? NULL : nhd;"]
 // mutant: ["the path is read from the caller's struct", "SwMarkFile(g_swTravel, g_swNhd)", "SwMarkFile(g_swTravel, (const wchar_t*)((const u8*)desc + kInfoNhdPath))"]
 static wchar_t g_swNhd[MAX_PATH];
+// docs/2016: the file the last save wrote, for the mark of the household things list (clouded.cpp ClSavedMark empties it). A save that
+// runs, failed or was a travel save leaves none.
+// mutant: ["a failed save counts as written", "if (r == 0 && done) WCpy(g_swDone, done);", "if (done) WCpy(g_swDone, done);"]
+// mutant: ["the file of an earlier save stays", "g_swDone[0] = 0;  // none yet", ""]
+static wchar_t g_swDone[MAX_PATH];
 static void SwNoteNhd(const u8* info) {
     const wchar_t* nhd = (const wchar_t*)(info + kInfoNhdPath);
     if (Readable(nhd, 520 * sizeof(wchar_t)) && wcsnlen(nhd, 520) < MAX_PATH && EndsWithI(nhd, L".nhd")) WCpy(g_swNhd, nhd);
@@ -419,6 +424,7 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     SlimWait();   // [SaveSlim]: the previous save's rewrite, likewise
     SaveTimesReset();
     g_swNhd[0] = 0;  // no path yet
+    g_swDone[0] = 0;  // none yet
     g_fj.n = 0;
     g_fj.tid = GetCurrentThreadId();
     QueryPerformanceCounter(&g_st.t0);
@@ -428,7 +434,9 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     const LONG ch0 = k.cacheHits, cmi0 = k.cacheMisses, chm0 = k.cacheHitMB, cx0 = k.cacheMismatches, chs0 = k.cacheHashMs;
     ClSavePre();
     const DWORD r = g_saveGameOrig(lsm, NULL, desc, travelSave, traveling);
-    ClSavePost(r, SwMarkFile(g_swTravel, g_swNhd));  // the file is complete after step 9 (0xAB1363)
+    const wchar_t* const done = SwMarkFile(g_swTravel, g_swNhd);
+    ClSavePost(r, done);  // the file is complete after step 9 (0xAB1363)
+    if (r == 0 && done) WCpy(g_swDone, done);
     g_swNhd[0] = 0;  // used
     UdPhase("after the game's save (our flush and log)");
     InterlockedExchange(&g_saveTid, outerTid);

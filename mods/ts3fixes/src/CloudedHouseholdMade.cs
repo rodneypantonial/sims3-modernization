@@ -19,14 +19,14 @@ namespace Ts3Fixes
     //   taken   everything that leaves the inventory of a household Sim (or a shared household inventory), wherever it goes next
     //   made    everything on a foreign lot when a household Sim leaves it that was not there when the first one came, spawner finds left out
     // After a save that returned true the ids of those standing on foreign lots go to this save's sidecar (ts3native played store), never
-    // into the .sims3. A load whose sidecar was not written by that save has no whole record: then a thing a Sim can carry that stands on
+    // into the .sims3. The list carries a mark of the saved .nhd (its bytes). A load of any other file has no whole record: then a thing a Sim can carry that stands on
     // the lot it belongs to, not made by a spawner and not a book in a bookshelf, holds its lot too.
     public static partial class Fixes
     {
         static readonly Dictionary<ulong, bool> sHmMine = new Dictionary<ulong, bool>();    // object id: a household thing
         static readonly Dictionary<ulong, bool> sHmAsked = new Dictionary<ulong, bool>();   // object id: the sidecar's answer
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sHmBase = new Dictionary<ulong, Dictionary<ulong, bool>>();   // visited lot: the ids there when the first household Sim came
-        static bool sHmLoaded, sHmStored, sHmWhole;
+        static bool sHmLoaded, sHmLooked, sHmStored, sHmWhole;
         static long sHmGen;   // changes with every new household thing: an owner answer taken before it is asked again
 
         static void HmRecord(ulong id) { if (id != 0 && !sHmMine.ContainsKey(id)) { sHmMine[id] = true; sHmGen++; } }
@@ -34,7 +34,28 @@ namespace Ts3Fixes
         static void HmWorldQuit()
         {
             Sim.OnLotChangedEvent -= HmLotChanged;
-            sHmMine.Clear(); sHmAsked.Clear(); sHmBase.Clear(); sHmLoaded = sHmStored = sHmWhole = false; sHmGen++;
+            sHmMine.Clear(); sHmAsked.Clear(); sHmBase.Clear(); sHmLoaded = sHmLooked = sHmStored = sHmWhole = false; sHmGen++;
+        }
+
+        // EA writes a static field into the save only when it carries PersistableStatic, and Sim keeps our handler in such a field. Marked, or
+        // not found: the handler could get into a save, so it is never attached, and without it the record is never whole.
+        static bool HmHandlerStaysOut()
+        {
+            try
+            {
+                FieldInfo f = typeof(Sim).GetField("sOnLotChangedDelegates", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                return f != null && f.GetCustomAttributes(typeof(PersistableStaticAttribute), true).Length == 0;
+            }
+            catch (Exception) { return false; }
+        }
+
+        // The household's Sims that stand on foreign lots at the load: their first look. Only with the household known, at the load mark or at
+        // the world start (WbCompleteHook). Never later: things they put down since would count as already there.
+        static void HmFirstLook()
+        {
+            if (!sHmLoaded || sHmLooked || Household.ActiveHousehold == null) return;
+            sHmLooked = true;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && UdPlayer(s)) HmArrive(s.LotCurrent);
         }
 
         // at the load mark or the first use, whichever comes first
@@ -43,17 +64,18 @@ namespace Ts3Fixes
             if (sHmLoaded) return;
             sHmLoaded = true;
             Sim.OnLotChangedEvent -= HmLotChanged;
-            Sim.OnLotChangedEvent += HmLotChanged;
+            bool follow = HmHandlerStaysOut();
+            if (follow) Sim.OnLotChangedEvent += HmLotChanged;
             string key = PlayedSaveKey();
-            if (key.StartsWith("unsaved_")) sHmWhole = true;   // a new game: nothing was put down before this session
+            if (key.StartsWith("unsaved_")) sHmWhole = follow;   // a new game: nothing was put down before this session
             else if (DiagLine("played: open " + key + " " + GameUtils.GetCurrentWorld()) && DiagSend(6, 0)
                 && DiagLine("played: ownhas 1") && !DiagSend(6, 0))   // an older ts3native leaves the answer of "open"
             {
                 sHmStored = DiagLine("played: ownany") && DiagSend(6, 0);
-                sHmWhole = DiagLine("played: ownat " + SimClock.CurrentTicks) && DiagSend(6, 0);
+                sHmWhole = DiagLine("played: ownsame") && DiagSend(6, 0) && follow;
             }
-            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && UdPlayer(s)) HmArrive(s.LotCurrent);
-            DiagLine("ownedhold: record whole=" + (sHmWhole ? 1 : 0) + " stored=" + (sHmStored ? 1 : 0) + " visited=" + sHmBase.Count);
+            if (!sCbWorldStarted) HmFirstLook();
+            DiagLine("ownedhold: record whole=" + (sHmWhole ? 1 : 0) + " stored=" + (sHmStored ? 1 : 0) + " visited=" + sHmBase.Count + " handler=" + (follow ? "attached" : "REFUSED, its field may be saved"));
         }
 
         static bool HmRecorded(ulong id)
@@ -97,13 +119,18 @@ namespace Ts3Fixes
             try
             {
                 if (!UdPlayer(s)) return;
-                HmArrive(to);
+                if (HmForeign(to) && !HmPlayerOn(to, s)) HmArrive(to);   // one is there already without a first look: too late for one
                 if (from == to || !HmForeign(from)) return;
                 HmSettle(from);
-                foreach (Sim o in from.GetObjects<Sim>()) if (o != null && o != s && UdPlayer(o)) return;
-                sHmBase.Remove(from.LotId);
+                if (!HmPlayerOn(from, s)) sHmBase.Remove(from.LotId);
             }
             catch (Exception x) { sHmWhole = false; sHmGen++; DiagLine("ownedhold: visit threw " + x.GetType().Name + ", the record no longer counts as whole"); }
+        }
+
+        static bool HmPlayerOn(Lot lot, Sim except)
+        {
+            foreach (Sim o in lot.GetObjects<Sim>()) if (o != null && o != except && UdPlayer(o)) return true;
+            return false;
         }
 
         static void HmArrive(Lot lot)
@@ -120,7 +147,7 @@ namespace Ts3Fixes
             {
                 Lot lot = LotManager.GetLot(id);
                 if (lot == null) return;
-                foreach (Sim s in lot.GetObjects<Sim>()) if (s != null && UdPlayer(s)) { HmArrive(lot); return; }
+                if (HmPlayerOn(lot, null)) HmArrive(lot);
             }
             catch (Exception) { sHmWhole = false; sHmGen++; }
         }
@@ -159,22 +186,22 @@ namespace Ts3Fixes
             return CloudedCore.UnknownOrigin(sHmWhole, true, shelf, spawned.ContainsKey(g.ObjectId.Value));
         }
 
-        // DisposeSpread.cs, after a save that returned true. ticks = the sim clock the save began at
-        static void HmSave(long ticks)
+        // DisposeSpread.cs, after a save that returned true. ts3native adds the mark of the file that save wrote
+        static void HmSave()
         {
             HmLoad();
             int n = 0, lots = 0;
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (!HmForeign(lot) || HpClouded(lot.LotId)) continue;   // a lot that is out holds none
-                if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);
+                if (sHmBase.ContainsKey(lot.LotId) || HmPlayerOn(lot, null)) HmSettle(lot);   // also a visit without a first look
                 Dictionary<ulong, bool> spawned = null;
                 int was = n;
                 foreach (GameObject g in HmThings(lot))
                     if (HmRecorded(g.ObjectId.Value) || ((g.GetOwnerLot() ?? lot) == lot && HmUnknown(g, lot, ref spawned))) { n++; DiagLine("played: ownput " + g.ObjectId.Value); }
                 if (n > was) lots++;
             }
-            DiagLine("played: ownend " + ticks);
+            DiagLine("played: ownend");
             DiagLine("ownedhold: saved things=" + n + " lots=" + lots + " whole=" + (sHmWhole ? 1 : 0));
         }
     }

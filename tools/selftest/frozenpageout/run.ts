@@ -200,11 +200,11 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(!/^using Sims3/m.test(core), 'the core has no game types');
   // ---- docs/399 sec. 10.2 gap fixes ----
   // O1-a: the household pre-decide runs after the first census and before the Global hold and the reset step
-  const pd = rc.indexOf('try { pre = RcPreDecide(lot, vector); }'), gh = rc.indexOf('FpoGlobalHold(vector); yield return true;'), rsI = rc.indexOf('IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);'), cen = rc.indexOf('List<string> before = RcCensus(id, vector);');
+  const pd = rc.indexOf('try { pre = RcPreDecide(lot, vector); if (pre == null && !sRcKeepWant.ContainsKey(id) && !sHsKeepPort.ContainsKey(id)) pre = OhRefusal(lot, vector, null, ohSeen); }'), gh = rc.indexOf('FpoGlobalHold(vector); yield return true;'), rsI = rc.indexOf('IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);'), cen = rc.indexOf('List<string> before = RcCensus(id, vector);');
   need(cen > 0 && pd > cen && gh > pd && rsI > pd, 'O1-a: pre-decide between the census and the Global hold / reset');
   need(/if \(pre != null\)\s*\{[^}]*ans\[0\] = "recloud: " \+ rp; yield break;/.test(rc), 'O1-a: a pre-decide refusal ends the op');
   need(/catch \(Exception x\) \{ pre = "check threw[^}]*unknown scope/.test(rc), 'O1-a: a throw refuses (unknown scope)');
-  need(/static string RcPreDecide[\s\S]*?f\.WorldLot, known, f\.ActiveLot, f\.HouseholdHome, f\.HouseholdProperty, f\.Houseboat, f\.HouseholdNear, f\.SelectedNear, CldHeld\(lot, Household\.ActiveHousehold\)/.test(rc), 'O1-a: every household fact + held');
+  need(/static string RcPreDecide[\s\S]*?f\.WorldLot, known, f\.ActiveLot, f\.HouseholdHome, f\.HouseholdProperty, f\.Houseboat, f\.HouseholdNear, f\.SelectedNear, CldHeld\(lot, Household\.ActiveHousehold, false\)/.test(rc), 'O1-a: every household fact + held');
   need(rc.includes('CloudedCore.kWorldLot, CloudedCore.kNoHousehold, CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear, CloudedCore.kHouseholdHeld'), 'O1-a: reasons in fact order');
   need(rc.includes('f.HouseholdKnown == CloudedCore.kYes ? CloudedCore.kNo : f.HouseholdKnown == CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kUnknown'), 'O1-a: household known inverted');
   // O1-b: linked NPCs take the household path in FpoGate; the shared predicate reads linked interaction + situations, a throw = household
@@ -548,9 +548,9 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'S4a ring-off forgives all', 's.RingOn ? s.Seq0 : int.MaxValue', 's.Seq0'],
     ['CloudedFrozenPageOut.cs', 'S4a notes kept after the release', 'sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();', 'sFpoId = 0;'],
     ['CloudedFrozenPageOut.cs', 'S4a notes kept at the freeze', 'sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoId = id;', 'sFpoSpawnRe.Clear(); sFpoId = id;'],
-    ['CloudedRecloud.cs', 'O1-a pre-decide removed', 'try { pre = RcPreDecide(lot, vector); }', ''],
+    ['CloudedRecloud.cs', 'O1-a pre-decide removed', 'pre = RcPreDecide(lot, vector); if (pre == null', 'if (pre == null'],
     ['CloudedRecloud.cs', 'O1-a throw goes on', 'catch (Exception x) { pre = "check threw " + x.GetType().Name + " (unknown scope)"; }', 'catch (Exception) { }'],
-    ['CloudedRecloud.cs', 'O1-a held not read', ', CldHeld(lot, Household.ActiveHousehold) },', ' },'],
+    ['CloudedRecloud.cs', 'O1-a held not read', ', CldHeld(lot, Household.ActiveHousehold, false) },', ' },'],
     ['CloudedRecloud.cs', 'O1-a household near not read', 'f.HouseholdNear, f.SelectedNear, CldHeld', 'f.SelectedNear, CldHeld'],
     ['CloudedFrozenPageOut.cs', 'O1-b linked not asked', 'if (!hh && FpoOn() && HhLinkedNpc(actor, ii))', 'if (false)'],
     ['PlayerSims.cs', 'O1-b throw refuses', 'catch (Exception) { return FrozenPageOutCore.Linked(false, false, true); }', 'catch (Exception) { return false; }'],
