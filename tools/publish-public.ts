@@ -29,7 +29,7 @@
 // network write (push, PR, merge, tag, upload, publish). --yes performs them. gh reads GH_TOKEN from the environment
 // (personal account: GH_TOKEN="$PERSONAL_GITHUB_TOKEN"); the script never prints it.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync, realpathSync } from 'node:fs';
 import { basename, join, resolve, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -313,6 +313,7 @@ function run(cmd: string, args: string[], cwd?: string, input?: Buffer | string)
       const what = `${cmd === 'git' ? 'git ' + (args.find(x => /^[a-z]+$/.test(x) && !['core', 'credential'].includes(x)) ?? '') : cmd}`.trim();
       throw new Error(`${what} timed out after ${timeout / 1000} s; public sync skipped, run it by hand: node tools/publish-public.ts sync --yes --message-file <file> (check gh auth status / GH_TOKEN)`);
     }
+    if (cmd === process.execPath && e?.stdout) e.message += `\n${String(e.stdout).split(/\r?\n/).filter(l => /FAIL|Error/.test(l)).slice(-15).join('\n')}`; // names the failed check
     throw e;
   }
 }
@@ -331,7 +332,7 @@ function walk(dir: string, out: string[] = []): string[] {
 // The clone lives in a temp dir (the old code leaked ~456 per day: every error path, every dry run, every self-check run). Removed on every
 // error and on --yes; only a successful dry run keeps it, for review (the CLI prints the path).
 export function publish(o: Opts): { clone: string; commit: string } {
-  const tmp = mkdtempSync(join(o.tmpRoot ?? tmpdir(), 'ts3-publish-')); let keep = false;
+  const tmp = realpathSync.native(mkdtempSync(join(o.tmpRoot ?? tmpdir(), 'ts3-publish-'))); let keep = false; // long path: git never answers with a short 8.3 one
   try { const r = publishIn(o, tmp); keep = !o.yes; return r; } finally { if (!keep) rmSync(tmp, { recursive: true, force: true }); }
 }
 function publishIn(o: Opts, tmp: string): { clone: string; commit: string } {
