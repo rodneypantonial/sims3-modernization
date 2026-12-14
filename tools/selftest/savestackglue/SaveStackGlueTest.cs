@@ -53,11 +53,16 @@ namespace Ts3Fixes
         public class SncPlayHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class PrHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class SwStepHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        // reviewed in docs/1016 §15: mapped only when the walk style was handed to the interaction (WalkHand.cs SmWalkFree)
+        public class GoHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VirtualHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         // Not reviewed (docs/1016 §13.4, §14): a stack under them stays as today.
         public class SlrSlotsHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
-        public class GoHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class RouteBackoffHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
-        public class VirtualHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        // WalkHand.cs SmWalkFree: the `this` objects whose walk style is handed (or that asked for none); anything else is held
+        static readonly List<object> sWalkFree = new List<object>();
+        static bool sWalkFreeThrows;
+        static bool SmWalkFree(object self) { if (sWalkFreeThrows) throw new InvalidOperationException("walk"); return sWalkFree.Contains(self); }
         public class MySim : Sim { }
 
         static bool sOn, sSwitchThrows, sLogThrows, sTwin, sFindThrows, sNamesThrow;
@@ -409,7 +414,7 @@ namespace Ts3Fixes
                 typeof(VisitCommunityLotHook), typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2), typeof(VclSubHook3), typeof(VclSubHook4),
                 typeof(VclSubHook5), typeof(BouncerRunHook), typeof(VehicleLegHook), typeof(VlGetInCarHook), typeof(PpcHook), typeof(SvcRunHook),
                 typeof(SncPlayHook), typeof(PrHook), typeof(SwStepHook) };
-            Type[] not = { typeof(SlrSlotsHook), typeof(GoHomeHook), typeof(RouteBackoffHook), typeof(VirtualHomeHook) };
+            Type[] not = { typeof(SlrSlotsHook), typeof(RouteBackoffHook) };
             foreach (Type h in listed)
             {
                 sSmTargets.Clear(); sSmStubs.Clear();
@@ -423,6 +428,26 @@ namespace Ts3Fixes
                 Hook("Go", h, "Orig");
                 Left(Go(1, h, false), "hook not reviewed");
             }
+            // walks home (docs/1016 §15): held while the finally still has a walk style to release, mapped once it is handed
+            foreach (Type h in new Type[] { typeof(GoHomeHook), typeof(VirtualHomeHook) })
+            {
+                sSmTargets.Clear(); sSmStubs.Clear();
+                Hook("Go", h, "Orig");
+                sWalkFree.Clear();
+                Left(Go(1, h, false), "hook holds a change");
+                sWalkFree.Add(Me);
+                Mapped(Go(1, h, false), Go(1, null, false), h.Name + " handed");
+                Left(Go(1, h, true), "our helper calls the body");
+                sWalkFree.Clear(); sWalkFree.Add(new Sim());
+                Left(Go(1, h, false), "hook holds a change");  // another object's hand-over says nothing about this frame
+                sWalkFree.Clear();
+            }
+            // a hook not on the walk list never asks: BouncerRunHook maps with nothing handed
+            sSmTargets.Clear(); sSmStubs.Clear();
+            Hook("Go", typeof(BouncerRunHook), "Orig");
+            sWalkFreeThrows = true;
+            Mapped(Go(1, typeof(BouncerRunHook), false), Go(1, null, false), "no walk question for other hooks");
+            sWalkFreeThrows = false;
             // two reviewed hooks on one walk (UfFinishActionHook over the route action, SflRouteHook over PerformRoute): both mapped
             sSmTargets.Clear(); sSmStubs.Clear();
             Hook("Go", typeof(UfFinishActionHook), "Orig");
@@ -578,19 +603,19 @@ namespace Ts3Fixes
             Ok(Stack(2) == "savestackmap stack: n=2 sim=Gale SaveSm scope=household method=Sim.Wait hooks=ReceiveHook,SyncWaitHook result=mapped by=SyncWaitHook", Stack(2));
             Ok(Stack(1) == "savestackmap stack: n=3 sim=Pat Town scope=other method=Sim.Called hooks=none result=no hook frame by=none", Stack(1));
             Ok(Stack(0) == "savestackmap stack: n=4 sim=? scope=unknown method=Sim.Called hooks=none result=no hook frame by=none", Stack(0));
-            // not reviewed: the first hook not on the list decides, though a later one is not listed either
+            // not reviewed: the first hook not on the list decides, though a later one (SlrSlotsHook) is not listed either
             Hook("Wait", typeof(BadHook), "Orig");
-            Hook("Wait", typeof(GoHomeHook), "Orig");
-            Set(Task(2, Outer(), new F(typeof(Sim), "Wait", 904, Me, 0, "who"), new F(typeof(GoHomeHook), "Orig", 905, Me, 0, "who"), new F(typeof(BadHook), "Orig", 901, Me, 0, "who"),
+            Hook("Wait", typeof(SlrSlotsHook), "Orig");
+            Set(Task(2, Outer(), new F(typeof(Sim), "Wait", 904, Me, 0, "who"), new F(typeof(SlrSlotsHook), "Orig", 905, Me, 0, "who"), new F(typeof(BadHook), "Orig", 901, Me, 0, "who"),
                 new F(typeof(SyncWaitHook), "Orig", 902, Me, 0, "who"), new F(typeof(ReceiveHook), "Orig", 200, Me, 0, "who")));
             Save();
-            Ok(Stack(0) == "savestackmap stack: n=1 sim=Gale SaveSm scope=household method=Sim.Wait hooks=ReceiveHook,SyncWaitHook,BadHook,GoHomeHook result=hook not reviewed by=BadHook", Stack(0));
+            Ok(Stack(0) == "savestackmap stack: n=1 sim=Gale SaveSm scope=household method=Sim.Wait hooks=ReceiveHook,SyncWaitHook,BadHook,SlrSlotsHook result=hook not reviewed by=BadHook", Stack(0));
             // a walk with BuRouteHook outside it: the line names the hook that stopped the stack, not the outer one
             Set(Task(1, Outer(), new F(typeof(Sim), "Walk", 900, Me, 0, R, "w"), new F(typeof(BuRouteHook), "Orig", 100, Me, 0, R, "w"), new F(typeof(Sim), "Wait", 904, Me, 0, "who"),
-                new F(typeof(GoHomeHook), "Orig", 905, Me, 0, "who"), new F(typeof(BadHook), "Orig", 901, Me, 0, "who"), new F(typeof(SyncWaitHook), "Orig", 902, Me, 0, "who"),
+                new F(typeof(SlrSlotsHook), "Orig", 905, Me, 0, "who"), new F(typeof(BadHook), "Orig", 901, Me, 0, "who"), new F(typeof(SyncWaitHook), "Orig", 902, Me, 0, "who"),
                 new F(typeof(ReceiveHook), "Orig", 200, Me, 0, "who")));
             Save();
-            Ok(Stack(0) == "savestackmap stack: n=1 sim=Bo SaveSm scope=household method=Sim.Wait hooks=BuRouteHook,ReceiveHook,SyncWaitHook,BadHook,GoHomeHook result=hook not reviewed by=BadHook", Stack(0));
+            Ok(Stack(0) == "savestackmap stack: n=1 sim=Bo SaveSm scope=household method=Sim.Wait hooks=BuRouteHook,ReceiveHook,SyncWaitHook,BadHook,SlrSlotsHook result=hook not reviewed by=BadHook", Stack(0));
             Rehook();
             // holds a change, our helper calls the body, our code in the stack
             Route held = new Route(); held.DoRouteFail = false;
@@ -603,6 +628,13 @@ namespace Ts3Fixes
             Ok(Stack(2) == "savestackmap stack: n=1 sim=Bo SaveSm scope=household method=Sim.Walk hooks=BuRouteHook result=hook holds a change by=BuRouteHook", Stack(2));
             Ok(Stack(1) == "savestackmap stack: n=2 sim=Pat Town scope=other method=Sim.Walk hooks=BuRouteHook result=our helper calls the body by=BuRouteHook", Stack(1));
             Ok(Stack(0) == "savestackmap stack: n=3 sim=? scope=unknown method=Sim.Loop hooks=none result=our code in the stack by=none", Stack(0));
+            // a walk home whose walk style is still on the Sim: held, and the line names the walk hook
+            Hook("Go", typeof(GoHomeHook), "Orig");
+            sWalkFree.Clear();
+            Set(Go(1, typeof(GoHomeHook), false));
+            Save();
+            Ok(Stack(0) == "savestackmap stack: n=1 sim=Bo SaveSm scope=household method=Sim.Go hooks=GoHomeHook result=hook holds a change by=GoHomeHook", Stack(0));
+            Rehook();
             // a lookup that throws loses the line, not the save
             Set(Walk(1, true));
             sWhoThrows = true; lines = sLog.Count;
