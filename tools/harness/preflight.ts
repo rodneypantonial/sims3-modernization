@@ -232,7 +232,7 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
     const add = (level: Level, what: string) => rows.push({ job: j.id, level, what });
     const gone: string[] = [...(top.preflightGone ?? []), ...(j.preflightGone ?? [])];
     // a2. every pinned file reachable from the queue's cwd (or, for game-copy/, from the main checkout: queue.ts relinks the junction at start)
-    for (const k of PIN_PATH_KEYS) { const v = j[k] ?? (k === 'agentPackage' ? top.agentPackage : undefined); if (typeof v === 'string' && v && !(k === 'asi' && v === 'tested') && !existsSync(pathIn(root, v))) add('FAIL', `pin: ${k} ${v} not reachable from ${root}`); }
+    for (const k of PIN_PATH_KEYS) { const v = j[k] ?? (k === 'agentPackage' ? top.agentPackage : undefined); if (typeof v === 'string' && v && !(k === 'asi' && (v === 'tested' || v === 'none')) && !existsSync(pathIn(root, v))) add('FAIL', `pin: ${k} ${v} not reachable from ${root}`); }
     // b. pins
     let atlasSrcs: Src[] = [], manifest: Manifest | null = null, asiStrings: string[] = [], pkgStrings: string[] = [];
     if (j.extraAsi?.asi) {
@@ -343,7 +343,8 @@ function selfCheck() {
     const job = (x: any) => ({ id: 'j', asi: 'tested', extraAsi: { asi: 'b/atlas.asi', sha256: h, ...x } });
     const run = (jobs: any[], top: any = {}) => preflight((writeFileSync(join(d, 'q.json'), JSON.stringify({ ...top, jobs })), join(d, 'q.json')), { cwd: d, atlasRepo: d });
     { const rr = preflight((writeFileSync(join(d, 'q2.json'), JSON.stringify({ agentPackage: 'game-copy/ts3agent.package.zz', jobs: [{ id: 'p', asi: 'tested' }] })), join(d, 'q2.json')), { cwd: d, atlasRepo: d });
-      assert.ok(rr.some(r => r.level === 'FAIL' && /pin: agentPackage game-copy\/ts3agent\.package\.zz not reachable/.test(r.what)), 'unreachable pinned package refuses'); }
+      assert.ok(rr.some(r => r.level === 'FAIL' && /pin: agentPackage game-copy\/ts3agent\.package\.zz not reachable/.test(r.what)), 'unreachable pinned package refuses');
+      assert.ok(!preflight((writeFileSync(join(d, 'q3.json'), JSON.stringify({ jobs: [{ id: 'n', asi: 'none', ourMods: false }] })), join(d, 'q3.json')), { cwd: d, atlasRepo: d }).some(r => /pin: asi/.test(r.what)), 'asi none is no file'); }
     const lv = (rows: Row[], what: RegExp) => rows.find(r => what.test(r.what))?.level;
     const r1 = run([job({ logRequire: {
       '^atlas 0\\.3\\.21 p1=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$': 1,   // stale: commit field appended
