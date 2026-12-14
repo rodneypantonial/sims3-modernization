@@ -8,6 +8,18 @@
 // Exit: 0 PASS, 1 FAIL, 2 no verdict (a census is missing or cut).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+// mutant: ["plants stopped growing not judged","if (xs > vs) bad.push('plants stopped growing');",""]
+// mutant: ["lost names not judged","if (lost.length) bad.push(`${lost.length} alarm names lost`);",""]
+// mutant: ["household plants without alarm not judged","if (noAlarm) bad.push('household plants without a growth alarm');",""]
+// mutant: ["expect-lost needs no loss","if (noAlarm < 1) bad.push('the loss does not show');",""]
+// mutant: ["reference loss not subtracted","known(n) ? !fell(van, n)","known(n) ? true"]
+// mutant: ["partial household loss ignored","|| l[1] < b[1]",""]
+// mutant: ["household reset not judged","if (x.loaded.resets_armed && x.loaded.reset_household)","if (false)"]
+// mutant: ["pregnancy without alarm not judged","if (x.loaded.household_pregnant_no_alarm) bad.push","if (false) bad.push"]
+// mutant: ["double plants not judged","if (x.loaded.plants_double || x.day.plants_double)","if (false)"]
+// mutant: ["gone plants not judged","if (x.loaded.household_plants < x.before.household_plants)","if (false)"]
+// mutant: ["bad reference passes","if (van.before.household_plants < 1 ||","if (false ||"]
+// mutant: ["cut census accepted","return [JSON.parse(m[1]) as Census];","return [];"]
 
 type Plant = { id: string; household: boolean; state_n: number; progress: number };
 type Census = { household_plants: number; household_plants_no_alarm: number; plants_double: number; household_food_spoil_alarms: number; pregnant: { household: boolean; alarms: string[] }[];
@@ -87,6 +99,11 @@ function selfCheck() {
   assert.ok(!judge(gone, ok).pass, 'a reference with losses gives no pass');
   assert.throws(() => censuses('step save_census {}: {"household_plants":2,"al'), 'a cut line is no census');
   assert.throws(() => arm(line(c()), line(c())), /found 1 and 1/);
+  assert.ok(!judge(van, { ...ok, day: c({ ...grown, plants_double: 1 }) }).pass, 'two growth alarms');
+  assert.ok(!judge(van, { ...ok, loaded: c({ ...noOnce, household_pregnant_no_alarm: 1 }) }).pass, 'pregnancy without alarm');
+  assert.ok(!judge(van, { ...ok, loaded: c({ ...noOnce, household_plants: 1 }) }).pass, 'plants gone');
+  assert.ok(!judge(van, { ...ok, day: c(noOnce) }).pass, 'plants that did not grow');
+  assert.ok(!judge(van, { ...ok, loaded: c({ household_plants_no_alarm: 1 }) }).pass, 'plant without alarm');
   console.log('save-removal-verdict self-check ok');
 }
 
