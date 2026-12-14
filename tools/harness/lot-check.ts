@@ -2,8 +2,8 @@
 //   lot_census {lot, label | same, maxS?}                the live lot (agent lot_objects): total and count per name; polled up to maxS (default 0)
 //   save_lot   {name, world, lot, label | same | lost}   the lot's object record in <user>\Saves\<name>.sims3\<world>_*.nhd, no reload needed
 //                                                        lot "all": one count per lot id; a label answers "... lots=N empty=M" (M = lots without objects)
-//                                                        lot "pairs": per lot the script objects Mailbox* and TrashcanOutside, key "<lot> <class>" (a mailbox whose
-//                                                        script has no saved number, index -1, lost its script: an error, with or without label / same); more than one of a class on a lot is an error ("more than one"), with or without label / same
+//                                                        lot "pairs": per lot the script objects Mailbox* and TrashcanOutside, key "<lot> <class>"; any object
+//                                                        with a script name but index -1 lost its script: an error, with or without label / same; more than one of a class on a lot is an error ("more than one"), with or without label / same
 // label keeps the counts. same: no name may be fewer than under that label (more is only reported: the game went on). lost (a control): answers
 // "lost=yes" when under half of the labelled objects are left, else "lost=no"; the repro judges it with mustMatch.
 //   node tools/harness/lot-check.ts --self-test
@@ -32,8 +32,8 @@ const fewer = (was: Counts, now: Counts): string[] => [
   ...(now.total < was.total ? [`total ${was.total}->${now.total}`] : [])];
 
 const NO_SCRIPT = ' without its script';
-// lot "pairs": the key of one object, null = not a mailbox or trash can
-export const pairKey = (lot: bigint, s: { name: string; v: number } | null): string | null => s && PAIR_CLASS.test(s.name) ? `0x${lot.toString(16).toUpperCase().padStart(16, '0')} ${s.name}` + (s.v < 0 ? NO_SCRIPT : '') : null;
+// lot "pairs": the key of one object; null = no mailbox or trash can, and its script is there (or it never had one: no name)
+export const pairKey = (lot: bigint, s: { name: string; v: number } | null): string | null => s && s.name && (s.v < 0 || PAIR_CLASS.test(s.name)) ? `0x${lot.toString(16).toUpperCase().padStart(16, '0')} ${s.name}` + (s.v < 0 ? NO_SCRIPT : '') : null;
 
 export function judge(cmd: string, a: Args, now: Counts, store: LotStore): Answer {
   if (a.label && !now.total) return { ok: false, error: `${cmd}: the reference lot is empty, nothing to compare with` };
@@ -122,6 +122,8 @@ if (process.argv[1]?.endsWith('lot-check.ts') && process.argv[2] === '--self-tes
   // script index -1 (the object came back without its saved script): fails as a label and against one; -1 without a name is no mailbox
   assert.equal(pairKey(1n, { name: M, v: 7 }), `0x0000000000000001 ${M}`);
   assert.equal(pairKey(1n, { name: '', v: -1 }), null);
+  assert.equal(pairKey(1n, { name: 'Bed', v: 3 }), null);
+  assert.equal(pairKey(1n, { name: 'Bed', v: -1 }), '0x0000000000000001 Bed without its script', 'any class');
   const bad1 = c({ [`0x01 ${M}`]: 1, [pairKey(2n, { name: M, v: -1 })!]: 1 });
   for (const a of [{ lot: 'pairs', label: 'z' }, { lot: 'pairs', same: 'p' }]) assert.equal(judge('save_lot', a, bad1, st).error, `save_lot pairs: 1 without script: 0x0000000000000002 ${M} without its script`);
   assert.equal(judge('save_lot', { lot: 'all', label: 'r' }, c({ '0x01': 2 }), st).ok, true, 'only "pairs" has the limit');
