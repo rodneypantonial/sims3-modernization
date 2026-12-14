@@ -26,10 +26,24 @@ for (const [re, to] of bodies) {
 }
 const copy = join(out, 'SaveStackHooks.stubbed.cs');
 writeFileSync(copy, hooks);
+// The other hook on a Write: what SaveNames.cs does with one delegate, taken from the source. Its stub gets the game's body.
+const names = readFileSync(join(SRC, 'SaveNames.cs'), 'utf8').replaceAll('\r\n', '\n');
+const part = (re: RegExp) => { const m = names.match(re); if (!m) throw new Error(`not found in SaveNames.cs: ${re}`); return m[0]; };
+const one = part(/ {8}public class SnOneHook\n[\s\S]*?\n {12}\}\n/)
+  .replace(/(void WriteOrig\([^)]*\) \{) \}/, '$1 pw.WriteReference(((Delegate)obj).Target); pw.WriteReference(((Delegate)obj).Method); }');
+if (!one.includes('pw.WriteReference(((Delegate)obj).Method)')) throw new Error('SnOneHook.WriteOrig not found');
+const snCopy = join(out, 'SnOneHook.stubbed.cs');
+writeFileSync(snCopy, `using System; using System.Reflection; using ScriptCore; using Sims3.SimIFace;
+namespace Ts3Fixes { public static partial class Fixes {
+${one}        }
+${part(/ {8}static MethodInfo SnForSave\(MethodInfo m\)\n[\s\S]*?\n {8}\}\n/)}} }\n`);
+// The order of installation: names, then stacks, both before the probe that compiles the serializer.
+const calls = [...readFileSync(join(SRC, 'Fixes.cs'), 'utf8').matchAll(/^\s*(?:\w+\(\); )?(ApplySaveNames|ApplySaveStacks|ApplyCachedReflection)\(\);/gm)].map(m => m[0].trim()).join(' ');
+if (calls !== 'ApplySaveNames(); ApplySaveStacks(); ApplyCachedReflection();') throw new Error(`order of installation in Fixes.cs: ${calls}`);
 const dll = join(out, 'savestackglue-game.dll');
 const exe = join(out, 'savestackglue-test.exe');
 const opts = ['/nologo', '/optimize+', '/define:SELFTEST', '/nowarn:649', '/platform:x86', '/langversion:5'];
 execFileSync(CSC, [...opts, '/target:library', `/out:${dll}`, join(import.meta.dirname, 'Game.cs')], { stdio: 'inherit' });
-execFileSync(CSC, [...opts, `/r:${dll}`, `/out:${exe}`, join(import.meta.dirname, 'SaveStackGlueTest.cs'), copy,
+execFileSync(CSC, [...opts, `/r:${dll}`, `/out:${exe}`, join(import.meta.dirname, 'SaveStackGlueTest.cs'), copy, snCopy,
   join(SRC, 'SaveStackMapCore.cs'), join(SRC, 'SaveNamesCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });

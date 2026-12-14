@@ -4838,3 +4838,6 @@ namespace Ts3Fixes
 
     }
 }
+// Order of the two hooks on a save's Write: node tools/harness/run-mutants.ts mods/ts3fixes/src/Fixes.cs --check "node tools/selftest/savestackglue/run.ts"
+// mutant: ["saved stacks before saved names","ApplySaveNames();  // before","ApplySaveStacks(); ApplySaveNames();  // before"]
+// mutant: ["serializer compiled before saved stacks","ApplySaveStacks();  // savestackmap","ApplyCachedReflection(); ApplySaveStacks();  // savestackmap"]

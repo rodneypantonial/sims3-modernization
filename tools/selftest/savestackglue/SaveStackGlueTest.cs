@@ -21,12 +21,14 @@ namespace Ts3Fixes
         public class Mine { public void Say(object o) { } public static void Swapped(object o) { } }
         public class MySim : Sim { }
 
-        static bool sOn, sSwitchThrows, sLogThrows, sTwin, sFindThrows;
+        static bool sOn, sSwitchThrows, sLogThrows, sTwin, sFindThrows, sNamesThrow;
+        static bool sNames, sInner;  // savenames runs on the delegates of a save; its writer is ours (SmWriter), not the engine's
         static string sRefuse;
         static int sDumps;
         static readonly List<string> sLog = new List<string>();
         static readonly List<string> sPatches = new List<string>();
-        static bool ShortcutOn(string n) { if (sSwitchThrows) throw new InvalidOperationException("switch"); return n == "savestackmap" && sOn; }
+        static bool ShortcutOn(string n) { if (sSwitchThrows) throw new InvalidOperationException("switch"); if (n == "swapdelegates" && sNamesThrow) throw new InvalidOperationException("names"); return n == "savestackmap" ? sOn : n == "swapdelegates" && sNames; }
+        static void SnLost(bool load, string why, string name) { }
         static void DiagLine(string s) { if (sLogThrows) throw new InvalidOperationException("log"); sLog.Add(s); }
         static void SaveStackDump(ulong id, ref TaskContext c) { sDumps++; }
         static bool SsFinds(RuntimeMethodHandle h, uint sum) { if (sFindThrows) throw new InvalidOperationException("find"); return !sTwin; }
@@ -55,8 +57,10 @@ namespace Ts3Fixes
                 return true;
             }
             public void WriteField(object o, Type t) { Lines.Add("field " + o + " " + t.Name); }
-            public bool WriteTypedField(object o) { Lines.Add("typed " + (o == null ? "null" : o.GetType().Name + " " + o)); return true; }
+            public bool WriteTypedField(object o) { Lines.Add("typed " + (o == null ? "null" : o.GetType().Name + " " + o)); if (sDelegates && o is Delegate) new SnOneHook().WriteHook(o, null, sInner && sSmSave != null ? (IPersistWriter)new SmWriter(this, sSmSave) : this); return true; }
         }
+
+        static bool sDelegates;  // the engine writes a delegate with its formatter: SnOneHook from SaveNames.cs
 
         // One frame of a stack to build. Extra values after the parameters are locals.
         class F
@@ -270,6 +274,7 @@ namespace Ts3Fixes
             Ok(only == 4 && "what".Equals(far) && same, "readers during a save: " + only + " " + far + " " + same);
 
             Nested();
+            Both();
             Reasons();
             Faults();
 
@@ -292,6 +297,34 @@ namespace Ts3Fixes
             Ok(string.Join("\n", w.Out.ToArray()) == vanilla, "outer save after a nested one");
             Ok(sLog.Count == lines + 1 && Last() == "savestackmap: written=2, mapped=2, no hook frame=0, left as today=0, nested=1, refused=0" && Clean(), "nested: " + Last());
             Ok(Save() == vanilla && !Last().Contains("nested"), "save after a nested one: " + Last());
+        }
+
+        // savestackmap and savenames in one save (docs/1016 §9): the map gives the stack, savenames gives the hooked delegate on it
+        // the game's name. One works without the other, and an error in one leaves the other alone.
+        static void Both()
+        {
+            Action<object> swapped = Mine.Swapped;  // after a swap a method of the game answers with the hook's class
+            MethodInfo live = typeof(Mine).GetMethod("Swapped");
+            SaveNames.Record(live, typeof(Sim), typeof(SfHook).FullName);
+            SmRecord(live, typeof(SfHook), null, null);
+            const string ours = "method Ts3Fixes.Fixes+Mine.Swapped,Object", game = "method Game.Sim.Swapped,Object";
+            sDelegates = true;
+            foreach (bool inner in new bool[] { false, true })
+            {
+                string at = inner ? "both, our writer: " : "both, the engine's writer: ";
+                sInner = inner; sNames = false;
+                Set(Wait(1, true, swapped, 5));
+                string today = Ea(), vanilla = Ea(Wait(1, false, swapped, 5));
+                Ok(today != vanilla && vanilla.Contains(ours) && Save() == vanilla, at + "the map alone");
+                sNames = true;
+                string got = Save();
+                Ok(got == vanilla.Replace(ours, game) && !got.Contains("Ts3Fixes") && Last().Contains("mapped=1") && Clean(), at + "not the unmodded save:\n" + got);
+                sOn = false; Ok(Save() == today.Replace(ours, game), at + "savenames alone"); sOn = true;
+                int errors = SaveNames.Errors;
+                sNamesThrow = true; Ok(Save() == vanilla && SaveNames.Errors > errors && Last().Contains("mapped=1") && Clean(), at + "an error in savenames"); sNamesThrow = false;
+            }
+            sDelegates = sNames = sInner = false;
+            Rehook();
         }
 
         static void Reasons()
