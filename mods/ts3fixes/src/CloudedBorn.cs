@@ -1046,6 +1046,8 @@ namespace Ts3Fixes
             return h;
         }
 
+        // mutant: ["a deferred lot with one object too many is not asked", "if (!spi && k.Defer && rc == -21) k.RowExtra", "if (false) k.RowExtra"]
+        // mutant: ["what stood on the lot counts as too many", "k.RowExtra = SgRowExtra(id, pre);", "k.RowExtra = SgRowExtra(id, 0);"]
         // mutant: ["the world load retries a lot given up on", "foreach (ulong id in sSgPartial.Keys) SgBackoff(id);", ""]
         // mutant: ["without a household no other Sim's queue counts","if (!anySimIsPlayers) return false;","return false;"]
         // mutant: ["a placeholder in use by a Sim on the lot is destroyed","if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return true;","if (false) return true;"]
@@ -1619,7 +1621,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public bool Defer; public int RowLost; public ulong Id; public int Rc, Passes, WbdLeft, Held; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
+        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
@@ -1696,7 +1698,9 @@ namespace Ts3Fixes
                 try
                 {
                     List<GameObject> hint = spi || sSgPartial.ContainsKey(id) ? null : CbSpawnHint(id);   // half loaded: what is there is no spawn (SgSpawns)
+                    int pre = !spi && k.Defer ? CloudedIc.LotCount(Lo(id), Hi(id)) : -1;   // what stands on a deferred lot before its load (SgRowExtra)
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
+                    if (!spi && k.Defer && rc == -21) k.RowExtra = SgRowExtra(id, pre);   // right after native's own count, before the post-loads
                     if (rc == -7) rc = CbClearEnsure(id, out lag, why == "savecomplete");   // its second native page-in binds too
                     else if (hint != null && (rc == 0 || rc == -21)) CbKeptNote(id, hint, null, k.Flags, (k.Flags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null);
                     else if (spi && (k.Flags & CloudedCore.kFlagKeeps) != 0 && (rc == 0 || rc == -21))   // docs/370 §219.4: a sliced keep page-in reads the live ids too (W rows as CbClearEnsure does)

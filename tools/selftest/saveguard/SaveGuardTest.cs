@@ -56,7 +56,7 @@ namespace Ts3Fixes
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
         // ---- stubs ----
-        class CbCheck { public int Rc, RowLost; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
+        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
         static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
@@ -217,7 +217,22 @@ namespace Ts3Fixes
             k.Defer = true; Ok(SgLoaded(k, -7, false) == -7 && k.RowLost == 0, "saved ids: a refused page-in is not asked");
             // load-now: no check comes for the lot, the verdict is made there
             Reset(); Count = 3; CloudedIc.All = 3; CloudedIc.OnSaved = 2; SgRowShort(10); Ok(sSgShort.Count == 1 && SgRefuse(false, "save") && Logged("saved-ids lost=1 source=3"), "load-now: a lost object is refused at the next save");
-            Reset(); Count = 2; CloudedIc.All = CloudedIc.OnSaved = 3; SgRowShort(10); Ok(sSgShort.Count == 0 && !SgRefuse(false, "save"), "load-now: every saved id in, nothing to judge");
+            Reset(); Count = 2; CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 3; SgRowShort(10); Ok(sSgShort.Count == 0 && !SgRefuse(false, "save"), "load-now: every saved id in, nothing to judge");
+            // one too many (native -21 with every saved id there): doubled by the load, refused like a short lot; what stood there before is not
+            Reset(); CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 4;
+            Ok(SgRowExtra(10, -1) == 1 && SgRowExtra(10, 0) == 1 && SgRowExtra(10, 1) == 0, "one too many: counted, what stood there before is not");
+            CloudedIc.V = 18; Ok(SgRowExtra(10, 0) == 0, "one too many: an older native does not know the ids"); CloudedIc.V = 19;
+            CloudedIc.All = uint.MaxValue; Ok(SgRowExtra(10, 0) == 0, "one too many: no id list, the count rule decides"); CloudedIc.All = 3;
+            CloudedIc.OnSaved = uint.MaxValue; Ok(SgRowExtra(10, 0) == 0, "one too many: lot not readable"); CloudedIc.OnSaved = 3;
+            OnLot = -1; Ok(SgRowExtra(10, 0) == 0, "one too many: no lot"); OnLot = 4;
+            k = K(10, 3); k.Defer = true; Count = 4; k.RowExtra = SgRowExtra(10, 0); SgJudge(k, null, null, 0);
+            Ok(SgRefuse(false, "save") && Logged("saved-ids extra=1 source=3"), "one too many: a page-in that doubled an object is refused");
+            OnLot = 3; SgBegin(); Ok(SgRefuse(false, "save"), "one too many: judged at the load, not asked again (scripts make objects)");
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 4; Count = 4; k = K(10, 3); k.Defer = true; k.RowExtra = SgRowExtra(10, 0); SgJudge(k, null, null, 0);
+            Ok(SgRefuse(false, "save"), "one too many, release default: the first save is refused"); SgBegin(); Ok(!SgRefuse(false, "save") && Logged("refused before"), "one too many, release default: then written");
+            Reset(); CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 4; Count = 4; SgRowShort(10);
+            Ok(sSgShort.Count == 1 && SgRefuse(false, "save") && Logged("saved-ids extra=1 source=3"), "load-now: one too many is refused at the next save");
+            OnLot = 0;
             Reset();
         }
 

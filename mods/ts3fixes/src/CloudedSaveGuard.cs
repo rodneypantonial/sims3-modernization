@@ -154,7 +154,13 @@ using Sims3.SimIFace;
 // mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;", ""]
 // mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
 // mutant: ["a refused page-in is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (k.Defer) k.RowLost"]
-// mutant: ["load-now: a whole lot is judged by the count", "if (k.RowLost > 0) SgJudge(k, null, null, 0);", "SgJudge(k, null, null, 0);"]
+// mutant: ["load-now: a whole lot is judged by the count", "if (k.RowLost > 0 || k.RowExtra > 0) SgJudge(k, null, null, 0);", "SgJudge(k, null, null, 0);"]
+// mutant: ["one too many is not judged", "if (e.K.RowExtra > 0) { e.What", "if (false) { e.What"]
+// mutant: ["load-now: one too many is fine", "if (k.RowLost > 0 || k.RowExtra > 0) SgJudge", "if (k.RowLost > 0) SgJudge"]
+// mutant: ["load-now: one too many is not asked", "k.RowExtra = SgRowExtra(id, -1);", ""]
+// mutant: ["what stood there before counts as too many", "- on - Math.Max(0, before);", "- on;"]
+// mutant: ["too many without an id list", "if (all == uint.MaxValue || on == uint.MaxValue) return 0;\n            long x", "if (on == uint.MaxValue) return 0;\n            long x"]
+// mutant: ["an older native is asked for too many", "if (CloudedIc.Version() < 19) return 0;\n            uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            int now", "uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            int now"]
 namespace Ts3Fixes
 {
     // Save guard (docs/handoff/save-empty-lot-1212.md): always on with clouding, no player switch. A normal save is refused as long as a
@@ -297,13 +303,26 @@ namespace Ts3Fixes
             return all == uint.MaxValue || on == uint.MaxValue || on >= all ? 0 : (int)(all - on);
         }
 
-        // load-now ended the row of a lot that lost objects: no check comes for it, the next save asks
+        // Native's other -21 of a deferred lot (ClDeferWhole): every saved id is there and one object more. Objects on the lot that its save
+        // does not name and that did not stand there before the load (before = the lot's count then, -1 = none known): doubled by the load.
+        // Asked once, right after native's count; never again: script init and EnsureLotObjects make objects the list does not name [guess].
+        static int SgRowExtra(ulong id, int before)
+        {
+            if (CloudedIc.Version() < 19) return 0;
+            uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);
+            int now = CloudedIc.LotCount(Lo(id), Hi(id));
+            if (all == uint.MaxValue || on == uint.MaxValue) return 0;
+            long x = (long)now - on - Math.Max(0, before);   // an unreadable lot (now -1) has none
+            return x > 0 ? (int)x : 0;
+        }
+
+        // load-now ended the row of a lot that lost objects or has one too many: no check comes for it, the next save asks
         static void SgRowShort(ulong id)
         {
             CbCheck k = new CbCheck();
-            k.Id = id; k.Defer = true; k.Why = "load-now"; k.RowLost = SgRowLost(id);
+            k.Id = id; k.Defer = true; k.Why = "load-now"; k.RowLost = SgRowLost(id); k.RowExtra = SgRowExtra(id, -1);
             k.N = CloudedIc.DeferRow(Lo(id), Hi(id), 0); k.C = CloudedIc.DeferRow(Lo(id), Hi(id), 1);
-            if (k.RowLost > 0) SgJudge(k, null, null, 0);
+            if (k.RowLost > 0 || k.RowExtra > 0) SgJudge(k, null, null, 0);
         }
 
         static int SgLoaded(CbCheck k, int rc, bool sliced)
@@ -554,6 +573,7 @@ namespace Ts3Fixes
         static bool SgPageShort(SgEntry e, CbLotState st, int paired)
         {
             if (e.K.RowLost > 0 && (e.K.RowLost = SgRowLost(e.Id)) > 0) { e.What = "saved-ids lost=" + e.K.RowLost + " source=" + e.K.N; return true; }   // the count below hides it behind an extra or uncounted object
+            if (e.K.RowExtra > 0) { e.What = "saved-ids extra=" + e.K.RowExtra + " source=" + e.K.N; return true; }   // doubled at the load: native's -21, refused like a short lot
             if (e.Source == null)
             {   // shortcut: a count hides a loss behind an extra object (born rows; a deferred lot was asked by id above)
                 if (st == null)
