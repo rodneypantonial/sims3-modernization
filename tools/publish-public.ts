@@ -37,7 +37,7 @@ import { parseArgs } from 'node:util';
 import assert from 'node:assert/strict';
 import { unzip, zip } from './mts-zip.ts';
 import { FEATURES, status } from './release-features.ts';
-import { check as checkReleaseDefaults, parseTuning, pinnedTuningOff } from './release-defaults-check.ts';
+import { check as checkReleaseDefaults, parseIni, parseTuning, pinnedTuningOff } from './release-defaults-check.ts';
 import { defaultBranch } from './default-branch.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -442,7 +442,7 @@ function publishIn(o: Opts, tmp: string): { clone: string; commit: string } {
   if (o.tag) {
     step(`verify ${o.pkg} tuning (shortcuts, release-features tunables)`);
     const bad = verifyPackage(readFileSync(o.pkg), readFileSync(join(clone, 'native/ts3native/ts3native.ini'), 'latin1'), readFileSync(join(clone, 'tools/setup/build-fixes.ts'), 'latin1'));
-    bad.push(...pinnedTuningOff(parseTuning(readFileSync(o.pkg).toString('latin1')), o.pkg));
+    bad.push(...pinnedTuningOff(parseTuning(readFileSync(o.pkg).toString('latin1')), parseIni(readFileSync(join(clone, 'native/ts3native/ts3native.ini'), 'latin1')), o.pkg));
     if (bad.length) throw new Error(`package: ${bad.join('; ')}`);
     log(`   ok, sha256 ${sha256(readFileSync(o.pkg))}`);
     step('release defaults: everything ON in the previous release is ON in master (tools/release-defaults-check.ts)');
