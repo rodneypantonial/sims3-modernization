@@ -1,6 +1,6 @@
-# Saves after a save-load deferral: handoff 3 (2026-12-14)
+# Saves after a save-load deferral: handoff 4 (2026-12-14)
 
-Branch `bugfix/saveload-resave-1214` from d36df9111. State: built and registered, suites green, native full selftest and all marker mutants still to run.
+Branch `bugfix/saveload-resave-1214` from d36df9111. State: `savedefer2` sets built and registered, suites green on them; `sCbBackoff` correction db8e3579b committed but **not compiled or run**; native full selftests and all 224 marker mutants still to run.
 
 ## Written
 1. **Binds read before the call** (`clouded.cpp` `ClLoadNowImpl`): the page-in call is on its own line. Case and mutant are in.
@@ -16,13 +16,41 @@ Third object: five lots (stage lines `objects=2 native=3 random=1 late=1`), take
 - The Steam native selftest did not compile (a lambda hid `lot`, `clouded-test.h`); fixed in a701da82a, **not recompiled**. The product asi sources did not change.
 - EA full native selftest stops in MonoThread M5 (access violation); `docs/handoff/beside-skip-on-ea-1213.md` names the same stop, not looked at again here.
 
+## Since handoff 3
+- householdexempt passes with the two listed sites (run at 4445c72c5).
+- db8e3579b: `CbWorldLoaded` marks the lots given up on again (`SgBackoff` for every `sSgPartial` key) after `sCbBackoff.Clear()`; one case in `SaveGuardTest.cs`, one source check in `saveguard/run.ts`, one mutant in `CloudedBorn.cs`.
+- Both save queues (branch `test/saveload-resave-queue-1214`, d843f7118) are pinned to `savedefer3-1214-ea169` / `savedefer3-1214-steam167` and native 0.36.366-savedefer2, with regex cases. Not dry-run: the sets do not exist yet. `ids-differ` and `saved-ids lost` match the formats in the sources. A merge of that branch into this one has no conflict (checked with merge-tree before the repin).
+- Job `c` was stopped for v0.3.5 while the Steam selftest ran: it had compiled, there is no result. No mutant had started, the worktree was clean.
+
+### Other resets in `CbWorldLoaded` (read in the source, not run): no loss found, no fix
+- `SaveGate`: an old token cannot free a newer gate (`Leave` compares it).
+- `ThReset`: only the running trip hold; `ThWork` / `ThLeft` count `sSgNoScript` and `sSgShort`, which stay over the load.
+- `UdReset`: its lists are filled after the world start; it sets the reinstate pending again.
+- `SpiReset`: sliced page-ins start only in live state, after this event.
+- `RcWorldLoaded`: re-cloud rows are made in play; a missing `sRcBorn` census makes a lot count as dirty, the safe side.
+- `sCbHeldBorn`: log once per lot only.
+- `sCbHhBorn`, can a save come first: yes, without loss. The save retry and `SgLastTry` both go through `CbPageIn`, and `CbClearEnsure` checks the household rule itself before the last-try rule.
+
+## Waiting job (scratch `rs3/all.sh`, log `rs3/all.log`)
+Starts when `ts3fixes.package.v035-saves2-1214-ea169` stands in `dev/bugfix/v035-saves-1214` and save-removal-1214 has a full green selftest stamp of its HEAD, or when a file `rs3/go` exists; gives up after 10 h (`rs3/order.log` names what it waits for). Before each part it waits for a free machine. Results `rs3/q*.log`:
+| Part | What |
+|---|---|
+| q0 | full native selftest Steam and EA of this branch, then EA of the base d36df9111 (exported to `rs3/base`) for MonoThread M5 |
+| q1 | saveguard, savebarrier, travelhold, recloud, householdexempt; then the fixes packages `savedefer3-1214-ea169` and `-steam167` |
+| q5 | EA selftest of 4445c72c5 with the test-only fix of `dev/bugfix/ea-selftest-crash-1213` (`rs3/fixed`, scratch copy) |
+| q2, q3 | mutants: CloudedTravelHold + CloudedSaveBarrier (39), CloudedBorn + clouded.cpp (35) |
+| q4 | mutants: CloudedSaveGuard (150, one record per file, so one part) |
+
+q2 to q4 edit product files in place: no edit, build or `git add -u` in this worktree while they run; afterwards `git status` must be clean.
+
 ## Next
-1. Run the waiting job: scratch `rs2/run.sh c` (householdexempt, Steam and EA native with full selftest and `--clouded`, then the marker mutants of CloudedTravelHold, CloudedSaveBarrier, CloudedSaveGuard and clouded.cpp; result `rs2/c.log`). It was still waiting for the machine when this was written; check that it is not running before you start it again. It edits product files while a mutant is in: no build and no `git add -u` beside it.
-2. The mutant "retried lot not noted for re-cloud" (CloudedSaveGuard.cs) has two places; only the first is mutated (so in the base too).
-3. Point 3 of the task is only half done. Looked at: the argument order in `ClPageInPrep` / `ClPageInEnd` / `ClLoadNowImpl` (no second case found). Not looked at: whether `CbWorldLoaded` clearing `sCbHhBorn`, `sCbMust`, `sCbFails` loses a protection set during the load.
-4. Queue `save-savedefer-1214-ea.json`: in `sv-mbx-guid` only, move `defer-match NO` from forbid to require (the job swaps the guid) with a regex case; the other jobs keep the forbid. Order: guid, workday-resave-on, smoke, twogames. Forbid `saveload ids-differ` and `saved-ids lost=`.
-5. Repin the queue to `savedefer2-1214-ea169` (asi version read-back too), then selftest-all and `gate-check --base d36df9111`.
-6. Which test builds that were given out contain 1 and 2 (1212e, 1214, fs16): not checked.
-7. Open from handoff 1: the +41 / +31 objects between the kept MbxA saves are not explained and the workday saves are not compared, so "no save damaged" is not shown.
+1. q0: the same M5 stop on the base means it is not from this fix; write it down with the log line. Otherwise find the cause. A green q5 shows the rest of the EA selftest passes too.
+2. If q1 fails to compile or a suite is red: fix first, the mutation records are per file content.
+3. Merge `test/saveload-resave-queue-1214`. Register `savedefer3-1214-ea169` (new fixes package; asi, ini, agent bytes of savedefer2, the product asi sources did not change) and `savedefer3-1214-steam167` (asi and ini from scratch `rs2/n2-steam`, fixes from q1). No Steam agent exists for this branch: build it with `tools/harness/build-agent.ts` (`TS3_REF_DIR` = the Steam 1.67 assemblies, own `TS3_BUILD_DIR`). The EA ini differs from the repo ini on purpose.
+4. Dry run of both queues, then commit everything, selftest-all (TS3_EXE and TS3_LAUNCH unset, TEMP as the long path), `gate-check --base d36df9111`. Nothing committed after the stamp.
+5. Gate PASS: after chain removal1-1214 has ended, queue `saveload-resave-1214-ea` as chain `saveresave-1214`.
+6. The mutant "retried lot not noted for re-cloud" (CloudedSaveGuard.cs) has two places; only the first is mutated (so in the base too).
+7. Which test builds that were given out contain points 1 and 2 of "Written" (1212e, 1214, fs16): not checked.
+8. Open from handoff 1: the +41 / +31 objects between the kept MbxA saves are not explained and the workday saves are not compared, so "no save damaged" is not shown.
 
 Assisted with AI
