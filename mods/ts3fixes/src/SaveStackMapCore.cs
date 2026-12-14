@@ -7,18 +7,20 @@ namespace Ts3Fixes
     // Which frames of a sleeping task go into a save (docs/1016 §9). No game types here: tools/selftest/savestackmap compiles this
     // file alone. Frame 0 is the outermost, as in ScriptCore.TaskContext. A hook's frame, and plain helpers of ours under it,
     // are left out when the game's own body of the SAME call sleeps below them; that body takes the hook's return and argument
-    // position. Everything else keeps the stack as it is: Plan then returns null and names the reason.
+    // position. Everything else keeps the stack as it is: Plan then returns null and names the reason. A helper may only sit
+    // between when every hook on the target is reviewed for it (Helpers): a helper can call the body with arguments of its own
+    // (another route) or act on its answer, and the save would hand that answer to the hook's caller (docs/1016 §12).
     public static class SaveStackMap
     {
         public enum Reason
         {
-            Mapped, Plain, OwnCode, Asleep, Other, NoBody, NotReviewed, Held, Signature, This, Types, OurObject, Reference, Twin, Depth, NoCheck, Error, Count
+            Mapped, Plain, OwnCode, Asleep, Other, NoBody, NotReviewed, Held, Signature, This, Types, OurObject, Reference, Twin, Depth, NoCheck, Error, Helper, Count
         }
 
         // Text of a reason in the log line, in the order of the enum.
         public static readonly string[] Names = { "mapped", "no hook frame", "our code in the stack", "our code sleeps", "another method between", "game body without its hook",
             "hook not reviewed", "hook holds a change", "signature differs", "other object", "argument type differs", "object of ours", "reference into a left-out frame",
-            "same code twice", "wrong position", "position not checkable", "error" };
+            "same code twice", "wrong position", "position not checkable", "error", "our helper calls the body" };
 
         public class Frame
         {
@@ -27,6 +29,7 @@ namespace Ts3Fixes
             public int Level;          // hooked method itself: number of hooks on it; stub k: the body under hook k (0 = the game's)
             public bool Top;           // the hooked method itself (runs the newest hook's body)
             public bool Reviewed = true, Held;  // of the hooks on the target (Top only)
+            public bool Helpers = true;         // Top only: every hook on the target may have a helper of ours between it and the body
             public bool SameSignature = true;   // stub and hook have the game's parameter and return types
             public bool TypesFit = true;        // every argument value fits its parameter
             public bool Twin;          // a load could not tell this body from another with the same code
@@ -115,6 +118,7 @@ namespace Ts3Fixes
             for (int j = i + 1; j < f.Count; j++)
             {
                 Frame s = f[j];
+                if (s.Target == 0 && s.Ours && !h.Helpers) { why = Reason.Helper; return -1; }
                 if (s.Target == 0 && s.Ours) continue;
                 if (s.Top || s.Target != h.Target || s.Level != want) { why = Reason.Other; return -1; }
                 if (!s.SameSignature || s.Params != h.Params || s.HasThis != h.HasThis) { why = Reason.Signature; return -1; }
@@ -241,6 +245,8 @@ namespace Ts3Fixes
 // mutant: ["reviewed ignored","if (!h.Reviewed)","if (false)"]
 // mutant: ["held ignored","if (h.Held)","if (false)"]
 // mutant: ["level from the top","int want = h.Level - 1;","int want = h.Level;"]
+// mutant: ["helper passes where the hook may have none","if (s.Target == 0 && s.Ours && !h.Helpers)","if (false)"]
+// mutant: ["helper named as another method","why = Reason.Helper; return -1;","why = Reason.Other; return -1;"]
 // mutant: ["helper between refused","if (s.Target == 0 && s.Ours) continue;",""]
 // mutant: ["another mod's frame between passes","if (s.Target == 0 && s.Ours) continue;","if (s.Target == 0) continue;"]
 // mutant: ["second call passes","if (s.Top || s.Target != h.Target","if (s.Target != h.Target"]

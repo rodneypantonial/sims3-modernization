@@ -12,10 +12,11 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         public class VnInst { } public class FvRouteHook { } public class RwRadialHook { } public class SrSetupHook { }
-        public class ReceiveHook { } public class SyncWaitHook { }
+        public class ReceiveHook { public bool H(object who) { return true; } public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class SyncWaitHook { public bool H(object who) { return true; } public bool Orig(object who) { return true; } }
         public class LoopIdleHook { public bool H(object who) { return true; } public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class SfHook { public bool H(object who) { return true; } public bool Orig(object who) { return true; } }
-        public class BuRouteHook { public bool H(Route r, object who) { return true; } public bool Orig(Route r, object who) { return true; } }
+        public class BuRouteHook { public bool H(Route r, object who) { return true; } public bool Orig(Route r, object who) { return true; } public bool Helper(Route r, object who) { return true; } }
         public class BadHook { public bool H(object who) { return true; } public bool Orig(object who) { return true; } }
         public class OddHook { public bool H(object who) { return true; } public bool Orig(string who) { return true; } public int Orig2(object who) { return 1; } }
         public class Mine { public void Say(object o) { } public static void Swapped(object o) { } }
@@ -124,16 +125,24 @@ namespace Ts3Fixes
             if (!mod) return Task(id, Outer(), new F(typeof(Sim), "Walk", 100, Me, 3, r, who, 55).On(1, 2, 3), inner);
             return Task(id, Outer(), new F(typeof(Sim), "Walk", 900, Me, 1, r, who, "ours").On(Me), new F(typeof(BuRouteHook), "Orig", 100, Me, 3, r, who, 55).On(1, 2, 3), inner);
         }
-        // Wait has two hooks, LoopIdleHook first, SfHook over it, with a helper of ours between. who and local: values of the body.
+        // Wait has two hooks, ReceiveHook first, SyncWaitHook over it, with a helper of ours between (both may have one, as the real
+        // ones do). who and local: values of the body.
         static FakeTask Wait(ulong id, bool mod, object who, object local)
         {
             F inner = new F(typeof(Sim), "Called", 31, Me, 0, "x");
-            F body = new F(mod ? typeof(LoopIdleHook) : typeof(Sim), mod ? "Orig" : "Wait", 200, Me, 1, who, local).On(local);
+            F body = new F(mod ? typeof(ReceiveHook) : typeof(Sim), mod ? "Orig" : "Wait", 200, Me, 1, who, local).On(local);
             if (!mod) return Task(id, Outer(), body, inner);
-            return Task(id, Outer(), new F(typeof(Sim), "Wait", 901, Me, 0, who), new F(typeof(SfHook), "Orig", 902, Me, 2, who).On(1, 2),
-                new F(typeof(LoopIdleHook), "Helper", 903, Me, 1, who).On(new Mine()), body, inner);
+            return Task(id, Outer(), new F(typeof(Sim), "Wait", 901, Me, 0, who), new F(typeof(SyncWaitHook), "Orig", 902, Me, 2, who).On(1, 2),
+                new F(typeof(ReceiveHook), "Helper", 903, Me, 1, who).On(new Mine()), body, inner);
         }
         static FakeTask Plain(ulong id) { return Task(id, Outer(), new F(typeof(Sim), "Called", 31, Me, 0, "x")); }
+        // Walk's body run by a helper of BuRouteHook with route r (a rule's own walk).
+        static FakeTask WalkVia(ulong id, Route r)
+        {
+            F inner = new F(typeof(Sim), "Sleep", 30, Me, 1, Ref(3, 2), "what").On(Ref(3, 0));
+            return Task(id, Outer(), new F(typeof(Sim), "Walk", 900, Me, 1, R, "who", "ours").On(Me), new F(typeof(BuRouteHook), "Helper", 905, Me, 1, R, "who").On(1),
+                new F(typeof(BuRouteHook), "Orig", 100, Me, 3, r, "who", 55).On(1, 2, 3), inner);
+        }
 
         static void Swap(bool hooks)
         {
@@ -199,8 +208,8 @@ namespace Ts3Fixes
         {
             sSmTargets.Clear(); sSmStubs.Clear();
             Hook("Walk", typeof(BuRouteHook), "Orig");
-            Hook("Wait", typeof(LoopIdleHook), "Orig");
-            Hook("Wait", typeof(SfHook), "Orig");
+            Hook("Wait", typeof(ReceiveHook), "Orig");
+            Hook("Wait", typeof(SyncWaitHook), "Orig");
         }
 
         static string Shape(FakeTask t)
@@ -333,11 +342,11 @@ namespace Ts3Fixes
             // an allowed hook with one that is not, on one method and on two
             Hook("Wait", typeof(BadHook), "Orig");
             FakeTask t = Wait(1, true, "who", 5);
-            F[] two = { Outer(), new F(typeof(Sim), "Wait", 904, Me, 0, "who"), new F(typeof(BadHook), "Orig", 901, Me, 0, "who"), new F(typeof(SfHook), "Orig", 902, Me, 0, "who"),
-                new F(typeof(LoopIdleHook), "Orig", 200, Me, 0, "who") };
+            F[] two = { Outer(), new F(typeof(Sim), "Wait", 904, Me, 0, "who"), new F(typeof(BadHook), "Orig", 901, Me, 0, "who"), new F(typeof(SyncWaitHook), "Orig", 902, Me, 0, "who"),
+                new F(typeof(ReceiveHook), "Orig", 200, Me, 0, "who") };
             Left(Task(1, two), "hook not reviewed");
             F[] nest = { Outer(), new F(typeof(Sim), "Walk", 900, Me, 0, R, "w"), new F(typeof(BuRouteHook), "Orig", 100, Me, 0, R, "w"), new F(typeof(Sim), "Wait", 904, Me, 0, "who"),
-                new F(typeof(BadHook), "Orig", 901, Me, 0, "who"), new F(typeof(SfHook), "Orig", 902, Me, 0, "who"), new F(typeof(LoopIdleHook), "Orig", 200, Me, 0, "who") };
+                new F(typeof(BadHook), "Orig", 901, Me, 0, "who"), new F(typeof(SyncWaitHook), "Orig", 902, Me, 0, "who"), new F(typeof(ReceiveHook), "Orig", 200, Me, 0, "who") };
             Left(Task(1, nest), "hook not reviewed");
             Rehook();
             // a refused stack beside a mapped one: each gets its own form, the method table names the shared stub as the game's
@@ -351,6 +360,19 @@ namespace Ts3Fixes
             Left(Walk(1, true, held, "who"), "hook holds a change");
             Mapped(Walk(1, true, null, "who"), Walk(1, false, null, "who"), "no route");
             Mapped(Wait(1, true, held, 5), Wait(1, false, held, 5), "a route under another hook");
+            // F1: BuRouteHook's rules run DoRoute's body from a helper of ours, on a route of their own (Near, Walk, Out) or on the
+            // hook's own route with options changed until after the body (F2). Both are written as today.
+            Route near = new Route();
+            Left(WalkVia(1, near), "our helper calls the body");
+            Left(WalkVia(1, R), "our helper calls the body");
+            // a hook that may have helpers stacked with one that may not: the target may not
+            sSmTargets.Clear(); sSmStubs.Clear();
+            Hook("Wait", typeof(ReceiveHook), "Orig");
+            Hook("Wait", typeof(SfHook), "Orig");
+            Left(Task(1, Outer(), new F(typeof(Sim), "Wait", 901, Me, 0, "who"), new F(typeof(SfHook), "Orig", 902, Me, 2, "who").On(1, 2),
+                new F(typeof(ReceiveHook), "Helper", 903, Me, 1, "who"), new F(typeof(ReceiveHook), "Orig", 200, Me, 1, "who", 5).On(5),
+                new F(typeof(Sim), "Called", 31, Me, 0, "x")), "our helper calls the body");
+            Rehook();
 
             // ours in the body: a field, a list of ours, an array of ours, a callback, this, the evaluation stack
             Left(Wait(1, true, mine, 5), "object of ours");
@@ -425,6 +447,24 @@ namespace Ts3Fixes
             sSmTargets[typeof(Sim).GetMethod("Walk").MethodHandle.Value].Live = typeof(Sim).GetMethod("Called");
             Left(Walk(1, true), "error");
             Rehook();
+            // F3: Walk's body, Wait's body inside it. Walk's stub gets its name first, then Wait's stub has none: the stack is
+            // written as today, and Walk's stub keeps its own name in the method table (no name of a failed stack stays).
+            sSmTargets[typeof(Sim).GetMethod("Wait").MethodHandle.Value].Live = typeof(Sim).GetMethod("Called");
+            t = Task(1, Outer(), new F(typeof(Sim), "Walk", 900, Me, 1, R, "who", "ours"), new F(typeof(BuRouteHook), "Orig", 100, Me, 2, R, "who", 55).On(1, 2),
+                new F(typeof(Sim), "Wait", 901, Me, 0, "who"), new F(typeof(SyncWaitHook), "Orig", 902, Me, 2, "who").On(1, 2),
+                new F(typeof(ReceiveHook), "Helper", 903, Me, 1, "who"), new F(typeof(ReceiveHook), "Orig", 200, Me, 1, "who", 5).On(5),
+                new F(typeof(Sim), "Sleep", 30, Me, 1, Ref(6, 1), "what").On(Ref(6, 0)));
+            Left(t, "error");
+            SmSave failed = new SmSave();
+            SaveStackMap.StartSave(); SmMap(failed, 1, ref TaskControl.Tasks[0].C);
+            Ok(failed.Stubs.Count == 0 && failed.Plans.Count == 0 && TaskControl.Tasks[0].C.mFrames.Length == 8, "F3: a failed stack left " + failed.Stubs.Count + " names");
+            Rehook();
+            Mapped(Task(1, Outer(), new F(typeof(Sim), "Walk", 900, Me, 1, R, "who", "ours"), new F(typeof(BuRouteHook), "Orig", 100, Me, 2, R, "who", 55).On(1, 2),
+                    new F(typeof(Sim), "Wait", 901, Me, 0, "who"), new F(typeof(SyncWaitHook), "Orig", 902, Me, 2, "who").On(1, 2),
+                    new F(typeof(ReceiveHook), "Helper", 903, Me, 1, "who"), new F(typeof(ReceiveHook), "Orig", 200, Me, 1, "who", 5).On(5),
+                    new F(typeof(Sim), "Sleep", 30, Me, 1, Ref(6, 1), "what").On(Ref(6, 0))),
+                Task(1, Outer(), new F(typeof(Sim), "Walk", 100, Me, 2, R, "who", 55).On(1, 2), new F(typeof(Sim), "Wait", 200, Me, 1, "who", 5).On(5),
+                    new F(typeof(Sim), "Sleep", 30, Me, 1, Ref(2, 1), "what").On(Ref(2, 0))), "two bodies, one in the other");
             // asked twice in one save, and the stack is another one: the first plan is gone
             Set(Walk(1, true));
             string field = null;
