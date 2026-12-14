@@ -75,8 +75,9 @@ namespace Ts3Fixes
             public void Run()
             {
                 if (Lost && !SwNeverRan(Visit)) return;
+                if (Visit.Child != Wait || Visit.SituationExited || Worker.HasBeenDestroyed) return;
                 if (Lost && Visit is SocialWorkerChildAbuseSituation) Worker.EnableSocialsOnSim(); // its CleanUp counts them down once
-                if (Visit.Child == Wait && !Visit.SituationExited && !Worker.HasBeenDestroyed) Visit.SetState(SwRoute(Visit));
+                Visit.SetState(SwRoute(Visit));
             }
         }
 
@@ -208,7 +209,8 @@ namespace Ts3Fixes
 // mutant: ["our own start cannot yield","am.AlarmWillYield(am.AddAlarm(kSwMinute,","((Action<AlarmHandle>)delegate { })(am.AddAlarm(kSwMinute,"]
 // mutant: ["our own start is saved","AlarmType.NeverPersisted, null)","AlarmType.AlwaysPersisted, null)"]
 // mutant: ["our own start goes with a worker reset","AlarmType.NeverPersisted, null)","AlarmType.NeverPersisted, worker)"]
-// mutant: ["starts after the visit moved on","if (Visit.Child == Wait && ","if ("]
+// mutant: ["starts after the visit moved on","if (Visit.Child != Wait || ","if ("]
+// mutant: ["socials of a worker that is gone","if (Visit.Child != Wait || Visit.SituationExited || Worker.HasBeenDestroyed) return;\n                if (Lost && Visit is SocialWorkerChildAbuseSituation) Worker.EnableSocialsOnSim();","if (Lost && Visit is SocialWorkerChildAbuseSituation) Worker.EnableSocialsOnSim();\n                if (Visit.Child != Wait || Visit.SituationExited || Worker.HasBeenDestroyed) return;"]
 // mutant: ["starts with a deleted worker"," && !Worker.HasBeenDestroyed",""]
 // mutant: ["no start of our own","SwStartSoon(wait, parent, worker, false);",""]
 // mutant: ["spare alarm not marked","SetValue(t, kSwMinute);","SetValue(t, 0f);"]

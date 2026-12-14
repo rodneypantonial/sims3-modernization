@@ -193,6 +193,8 @@ namespace Ts3Fixes
         // mutant: ["load: repair and check both","VacRepair(s, \"load\"); continue;","VacRepair(s, \"load\");"]
         // mutant: ["load: no list of teens","if (s.Teens != null && s.Teens.Count == 0)","if (s.Teens.Count == 0)"]
         // mutant: ["load: teen still there","if (s.Teens != null && s.Teens.Count == 0)","if (s.Teens != null)"]
+        // mutant: ["load: EA's own return running"," && !VacReturning(s)",""]
+        // mutant: ["load: cannot tell","return f == null || ","return f != null && "]
         // mutant: ["load: check at once","VacLater(s.Lot, 10f, \"Ts3Fixes vacteendelete\", delegate { VacTeenCheck(trip); });","VacTeenCheck(trip);"]
         // mutant: ["load: quitting flag kept","sVacQuitting = false;",""]
         public static void VacationWorldLoad()
@@ -205,8 +207,16 @@ namespace Ts3Fixes
                 if (s == null || s.SituationExited || !s.AreParentsOutOfTown()) continue;
                 if (guard) { VacRepair(s, "load"); continue; }
                 ParentsLeavingTownSituation trip = s;  // without the repair: only the teen check a save in its 10 minutes lost
-                if (s.Teens != null && s.Teens.Count == 0) VacLater(s.Lot, 10f, "Ts3Fixes vacteendelete", delegate { VacTeenCheck(trip); });
+                if (s.Teens != null && s.Teens.Count == 0 && !VacReturning(s)) VacLater(s.Lot, 10f, "Ts3Fixes vacteendelete", delegate { VacTeenCheck(trip); });
             }
+        }
+
+        // EA never starts a trip without a teen, and after the last one is deleted it sets its return alarm. So an empty list
+        // without that alarm is only left by our own hook; with the alarm, or when we cannot tell, the parents are EA's.
+        static bool VacReturning(ParentsLeavingTownSituation s)
+        {
+            FieldInfo f = s.Child == null ? null : s.Child.GetType().GetField("mBringParentsBackAlarm", kVacAll);
+            return f == null || (AlarmHandle)f.GetValue(s.Child) != AlarmHandle.kInvalidHandle;
         }
 
         static void VacRepair(ParentsLeavingTownSituation s, string why)

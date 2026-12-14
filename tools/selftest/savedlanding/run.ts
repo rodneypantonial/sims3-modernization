@@ -15,6 +15,12 @@ import { s3saImages } from '../../extract-assemblies.ts';
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 // the checksum v0.3.4 wrote for VnInst + RunInteractionWithoutCleanup (read from the built package, printed by --print)
 export const LANDING_SUM = 0xb74c8414;
+// hooks every build up to v0.3.4 had in, now only with kCloudedVenues: class, hook method, the game's class and method
+const OLD_HOOKS = [
+  ['VnQueue', 'InsertHook', 'InteractionQueue', 'InsertInteraction'], ['VnService', 'CreateHook', 'Service', 'CreateSituation'],
+  ['VnServiceSit', 'RouteHook', 'ServiceSituation', 'DoRouteToLot'], ['VnSim', 'SetLotHook', 'Sim', 'InternalOnSetLotCurrent'],
+  ['VnRealEstate', 'ForSaleHook', 'Sims3.Gameplay.UI.RealEstateModel', 'GetPropertiesForSale'], ['VnGig', 'ShowHook', 'Gig', 'PrepareVenueForShow'],
+];
 const LANDING = `        public class VnInst
         {
             public bool RunInteractionWithoutCleanup()
@@ -38,7 +44,7 @@ export function ilSum(il: Buffer): number {
   return h;
 }
 
-type Dll = { vn: Map<string, number>; frame: Map<string, string>; dup: (sum: number) => string[]; hookUsers: string[]; apply: string[]; tuning?: string };
+type Dll = { old: Map<string, number>; vn: Map<string, number>; frame: Map<string, string>; dup: (sum: number) => string[]; hookUsers: string[]; apply: string[]; tuning?: string };
 function bodies(file: string): Dll {
   let dll = file, tuning: string | undefined;
   if (!/\.dll$/i.test(file)) {
@@ -48,19 +54,20 @@ function bodies(file: string): Dll {
     writeFileSync(dll, img);
     tuning = /<kCloudedVenues value="(\w+)"/.exec(readFileSync(file, 'latin1'))?.[1];
   }
-  const a = loadStandalone(dll, 'Ts3Fixes'), vn = new Map<string, number>(), all: [string, number][] = [];
+  const a = loadStandalone(dll, 'Ts3Fixes'), vn = new Map<string, number>(), old = new Map<string, number>(), all: [string, number][] = [];
   const frame = new Map<string, string>(), hookUsers: string[] = [], apply: string[] = [];
   for (const m of a.methods) {
     if (!m.rva) continue;
     const p = rva(a, m.rva), tiny = (a.buf[p] & 3) === 2;
     const at = tiny ? p + 1 : p + (a.buf.readUInt16LE(p) >> 12) * 4, len = tiny ? a.buf[p] >> 2 : a.buf.readUInt32LE(p + 4);
     const sum = ilSum(a.buf.subarray(at, at + len)), ins = decodeAll(a.buf, at, len).ins;
-    for (const i of ins) if (i.op === 0xd0 && /\+Vn(Run|Immediate|Inst)$/.test(tokenText(a, i.tok))) hookUsers.push(`${m.name} ${tokenText(a, i.tok).split('+').pop()}`);
+    for (const i of ins) if (i.op === 0xd0 && /\+Vn(Run|Immediate|Inst|Queue|Service|ServiceSit|Sim|RealEstate|Gig)$/.test(tokenText(a, i.tok))) hookUsers.push(`${m.name} ${tokenText(a, i.tok).split('+').pop()}`);
     if (m.name === 'ApplyVnInst') for (const i of ins.slice(0, 3)) apply.push(i.op.toString(16) + (i.tok ? ' ' + tokenText(a, i.tok).split('::').pop() : ''));
     all.push([`${m.type.full}.${m.name}`, sum]);
+    for (const [c, h] of OLD_HOOKS) if (m.name === h && m.type.full.endsWith('+' + c)) old.set(c, sum);
     if (m.type.name === 'VnInst' || m.type.full.endsWith('+VnInst')) { vn.set(m.name, sum); frame.set(m.name, `${m.type.full}::${m.name}(${m.params})`); }
   }
-  return { vn, frame, hookUsers, apply, tuning, dup: (sum) => all.filter(([, s]) => s === sum).map(([n]) => n) };
+  return { old, vn, frame, hookUsers, apply, tuning, dup: (sum) => all.filter(([, s]) => s === sum).map(([n]) => n) };
 }
 
 type Src = { venues: string; fixes: string; audit: string };
@@ -74,6 +81,13 @@ export function check(s: Src): string[] {
   for (const h of ['VnRun.RunningHook', 'VnImmediate.EnteredHook'])
     if (!new RegExp(`^${h.replace('.', '\\.')},[^,]*,[^,]*,CloudedVenues\\.cs,[^,]*,no,no path to a yield`, 'm').test(s.audit)) bad.push(`${h}: the call graph must show no path to a yield (swap-stack-audit.csv)`);
   if (!/GetMethod\("RunInteractionWithoutCleanup", Type\.EmptyTypes\);\s*if \(ran != null\) sStubs\.Add\(ran\);/.test(code)) bad.push('the old stub frame has no landing place: sStubs needs RunInteractionWithoutCleanup');
+  const always = code.slice(code.indexOf('static void ApplyCloudedVenues('), code.indexOf('static void VnOldFrame(')), on = code.slice(code.indexOf('static void ApplyVnInst('), code.indexOf('public class VnRun'));
+  if (/\bPatch\(/.test(always)) bad.push('ApplyCloudedVenues must not install a hook: it runs with the switch off too');
+  for (const [c, h, t, m] of OLD_HOOKS) {
+    if (!on.includes(`Patch(typeof(${t}), "${m}", `) || !on.includes(`typeof(${c}), "${h}", "${h.replace('Hook', 'Orig')}")`)) bad.push(`${c}: not installed with the switch on`);
+    if (!always.includes(`VnOldFrame(typeof(${t}), "${m}");`)) bad.push(`${c}: the game's frame below an old hook frame has no landing place`);
+  }
+  if (!/foreach \(MethodInfo m in owner\.GetMethods\(kSsAll\)\) if \(m\.Name == method\) \{ sStubs\.Add\(m\);/.test(code)) bad.push('VnOldFrame must put the game method in sStubs');
   const tuned = s.fixes.slice(s.fixes.indexOf('internal static void ApplyTuned('), s.fixes.indexOf('static void TunedLog('));
   if (!/^\s*ApplyVnInst\(\);/m.test(tuned) || s.fixes.split(/^\s*ApplyVnInst\(\);/m).length !== 2) bad.push('ApplyVnInst must run once, in ApplyTuned (Apply cannot read the package tuning)');
   const part = (a: string, b: string) => code.slice(code.indexOf(a), code.indexOf(b));
@@ -114,6 +128,10 @@ const mut: [string, keyof Src, string, string][] = [
   ['page-in on a worker', 'venues', ' && !OnWorker()', ''],
   ['installed with the switch off', 'venues', 'if (!Instantiator.kCloudedVenues) return;', ''],
   ['old stub frame dropped', 'venues', 'sStubs.Add(ran)', 'ran.ToString()'],
+  ['old hook installed with the switch off', 'venues', 'VnOldFrame(typeof(Gig), "PrepareVenueForShow");', 'VnOldFrame(typeof(Gig), "PrepareVenueForShow");\n            Patch(typeof(Gig), "PrepareVenueForShow", typeof(VnGig), "ShowHook", "ShowOrig");'],
+  ['game frame below an old hook dropped', 'venues', '            VnOldFrame(typeof(InteractionQueue), "InsertInteraction");\n', ''],
+  ['game frames never in the table', 'venues', 'sStubs.Add(m); n++;', 'n++;'],
+  ['old hook never installed', 'venues', 'typeof(VnQueue), "InsertHook"', 'typeof(VnSim), "InsertHook"'],
   ['page-in after the game code', 'venues', 'catch (Exception) { }\n                RunningOrig(ii);', 'catch (Exception) { }'],
   ['never installed', 'fixes', '            ApplyVnInst();', '            //'],
   ['installed before the tuning', 'fixes', '            ApplyCloudedVenues();', '            ApplyVnInst();\n            ApplyCloudedVenues();'],
@@ -133,10 +151,15 @@ for (const f of dlls) {
   // a save that names the game's class finds it by checksum alone, and SsRemap refuses a checksum two methods share
   assert.deepEqual(b.dup(LANDING_SUM).length, 1, `${f}: checksum shared by ${b.dup(LANDING_SUM).join(', ')}`);
   // switch off = not installed: one method names the hook classes, it starts with the switch test, and the package has it off
-  assert.deepEqual(b.hookUsers.sort(), ['ApplyVnInst VnImmediate', 'ApplyVnInst VnRun'], `${f}: who installs the venue hooks`);
+  assert.deepEqual(b.hookUsers.sort(), ['VnImmediate', 'VnRun', ...OLD_HOOKS.map(([c]) => c)].sort().map((c) => `ApplyVnInst ${c}`), `${f}: who installs the venue hooks`);
   assert.deepEqual(b.apply, ['7e kCloudedVenues', '2d', '2a'], `${f}: ApplyVnInst must return first when the switch is off`);
   if (b.tuning !== undefined || !/\.dll$/i.test(f)) assert.equal(b.tuning, 'False', `${f}: kCloudedVenues in the package tuning`);
   // a frame of the old hook holds the class, the game's method name (the swap gave the hook the target's header) and the checksum
+  for (const [c, h] of OLD_HOOKS) {
+    const s = b.old.get(c)!;
+    assert.equal(b.dup(s).length, 1, `${f}: checksum of ${c}.${h} shared by ${b.dup(s).join(', ')}`);
+    for (const o of olds) assert.equal(s, o.b.old.get(c), `${f}: ${c}.${h} must keep the IL ${o.f} wrote into saves`);
+  }
   for (const o of olds) {
     const was = o.b.frame.get('RunHook');
     assert.equal(o.b.vn.get('RunHook'), LANDING_SUM, `${o.f}: the old hook's checksum`);
