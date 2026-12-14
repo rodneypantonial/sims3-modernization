@@ -327,7 +327,7 @@ import { parseHitchTasks } from './hitch-tasks.ts';
 import { timingDeferredProblem, treeStamp } from '../selftest-lock.ts';
 import { parseRule } from './frame-lead.ts';
 import { abFixesClash } from './native-switches.ts';
-import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
+import { checkLoop, ignoredKeys, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
 import { agentOpsFrom, reachProblems } from './reach-check.ts';
 import { hookNeeded } from './world-coverage.ts';
@@ -3250,6 +3250,11 @@ for (const j of jobs) {
     if (need > (j.timeoutMin ?? 60)) { console.error(`${j.id}: timeoutMin ${j.timeoutMin ?? 60} < ${need.toFixed(1)} min: repro ${j.run.profile.repro} fixed waits run past the window end (repro-loop.ts runSteps) plus ${REPRO_LOAD_MIN} min load`); process.exit(2); }
   }
   try { if (loopOf(j)) { checkLoop(loopOf(j)); if (j.run.profile!.ab || j.run.profile!.untilCompares) throw new Error('a loop repro takes no profile.ab / untilCompares'); } } catch (e: any) { console.error(`${j.id}: repro ${j.run.profile!.repro}: ${e.message}`); process.exit(2); }
+  // a step key the job's runner passes over: a hollow PASS (save-removal-timers-day 2026-12-14); refused here, so --dry-run shows it
+  for (const [id, runner] of [[j.run.repro, 'repro'], [j.run.profile?.repro, 'prof'], ...(itemsOf(j) ?? []).map(i => [i.id, 'prof'])] as [string | undefined, 'repro' | 'prof'][]) {
+    const e = REPROS.find(r => r.id === id), ig = e ? ignoredKeys(e, runner) : [];
+    if (ig.length) { console.error(`${j.id}: repro ${id}: keys the runner ignores: ${ig.join('; ')}`); process.exit(2); }
+  }
   for (const it of itemsOf(j) ?? []) {
     if (!REPROS.some(r => r.id === it.id)) { console.error(`${j.id}: profile.repros: no repro ${it.id} in tools/harness/repros.json`); process.exit(2); }
     try { if (loopOfId(it.id)) checkLoop(loopOfId(it.id)); } catch (e: any) { console.error(`${j.id}: repro ${it.id}: ${e.message}`); process.exit(2); }

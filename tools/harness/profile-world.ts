@@ -82,7 +82,7 @@ import { loadWorldLive } from './live-wait.ts';
 import { checkRequire, checkRequireDelta, missingAtStart, mustMatchFail, mustMatchRetry, verdictFail, nativeWindowStep, numericFields, parseRequire, stepTally, valueWindowStep } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
-import { HOLLOW, isSetup, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
+import { HOLLOW, ignoredKeys, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
 import { parseRows, summarize as fixedWorkSummary } from './fixedwork-report.ts';
 import { abFixesClash, counterSwitches, nativeExports, nativeModeFields, nativeNames, nativeValues } from './native-switches.ts';
@@ -114,6 +114,8 @@ const sinceLoad = values['since-load'] === undefined ? null : Number(values['sin
 if (sinceLoad !== null && !(Number.isInteger(sinceLoad) && sinceLoad >= 0)) throw new Error('--since-load must be an integer >= 0');
 const reproSteps: any[] = sinceLoad ? leadInCut(reproEntry.steps ?? []) : reproEntry.steps ?? [];
 if (!reproEntry.steps && !reproEntry.loop) throw new Error(`--repro ${values.repro}: no steps and no loop`);
+const ignoredOnes = ignoredKeys(reproEntry, 'prof'); // a key this runner passes over makes a hollow PASS
+if (ignoredOnes.length) throw new Error(`--repro ${values.repro}: keys profile-world.ts ignores: ${ignoredOnes.join('; ')}`);
 // --loop-rule '{until?, maxMinutes?}' (queue.ts run.profile.loopRule, docs/168 §7): the A/B queue's stop rule over the repro's own
 const reproLoop = reproEntry.loop ? withRule(reproEntry.loop, values['loop-rule'] ? JSON.parse(values['loop-rule']) : undefined) : null;
 // --story CONFIG (JSON or file, docs/171 §7): the story fuzzer drives 8-12 Sims for the window after any --repro steps, into
@@ -530,7 +532,7 @@ const fwLoop = (async () => {
 })();
 const reproFail = async (why: string) => {
   console.log(`${stamp()} FAIL: ${why}`);
-  for (const c of reproEntry.cleanup ?? []) { const cr = c.cmd === 'native_set' ? await nativeSet(c.args) : await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${cr.ok ? 'ok' : 'ERROR ' + cr.error}`); } // native_set goes to the native port, not the agent
+  for (const c of reproEntry.cleanup ?? []) { const cr = c.cmd === 'native_set' ? await nativeSet(c.args) : await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${cr.ok ? c.max ? JSON.stringify(cr.result).slice(0, c.max) : 'ok' : 'ERROR ' + cr.error}`); if (c.waitS && cr.ok) await sleep(c.waitS * 1000); } // native_set goes to the native port, not the agent
   process.exit(1);
 };
 // the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
@@ -597,7 +599,7 @@ const reproStep = async (s: any) => {
     dialog: async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300) });
   const mmr = await mustMatchRetry(s, r, call, sleep); r = mmr.r;  // the `left 0` race: re-read while the fill drains
   // an async_log reply is the record of what the sim thread did (a method touch's outcome, docs/526 section 8): logged whole
-  console.log(`${stamp()} repro ${values.repro} step ${s.cmd}${s.note ? ` [${s.note}]` : ''}${isSetup(s) ? ' (setup)' : ''}: ${JSON.stringify(r).slice(0, s.cmd === 'async_log' ? 4000 : (s as any).max ?? 200)}`);
+  console.log(`${stamp()} repro ${values.repro} step ${s.cmd}${s.note ? ` [${s.note}]` : ''}${isSetup(s) ? ' (setup)' : ''}: ${JSON.stringify(s.show ? { ...r, result: showKeys(r.result, s.show) } : r).slice(0, s.cmd === 'async_log' ? 4000 : (s as any).max ?? (s.show ? 1200 : 200))}`);
   appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), seq, cmd: s.cmd, args: s.args, note: s.note, r }) + '\n'); // full result: the log line is cut
   stepAnswers.push({ cmd: s.tally ?? s.cmd, r }); // "tally": count this step under its own name in stepsRequire (per-arm visits)
   // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask

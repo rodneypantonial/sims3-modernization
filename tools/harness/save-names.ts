@@ -64,6 +64,7 @@ export const frameNames = (csv: string) => new Set([...csv.split('\n').slice(1).
 // a name as scanBuffer / qualified give it: a frame = our namespace, the class Fixes itself, or a hook class nested in it
 export const isFrame = (name: string, frames: Set<string>) => {
   if (name === 'Ts3Fixes' || frames.has(name)) return true;
+  if (/^(?:Ts3Fixes\.Fixes\+)?(?:VnInst|VnStart)$/.test(name)) return true;  // one hook, renamed after v0.3.4: old and new saves
   const m = name.match(/^Ts3Fixes\.Fixes(?:\+(\w+))?$/);
   return !!m && (m[1] === undefined || frames.has(m[1]));
 };
@@ -118,8 +119,8 @@ function selfCheck() {
   assert.deepEqual(q.filter(x => !isFrame(x, fr)), ['Ts3Fixes.Fixes+OrTestOrder+Definition', 'Ts3Fixes.FarSurfaceCore+Mirror']);
   assert.equal([...qualified(Buffer.from('Ts3Fixes.Fixes+RcLot', 'utf16le')).keys()].join(), 'Ts3Fixes.Fixes+RcLot');
   assert.ok(isFrame('VnInst', fr) && !isFrame('RcLot', fr) && !isFrame('Ts3Agent.Plugin', fr));
-  const real = frameNames(readFileSync(AUDIT, 'utf8')); assert.ok(real.size > 500 && real.has('FvRouteHook') && real.has('VnInst') && !real.has('OrTestOrder'));
-  assert.ok(isFrame('Ts3Fixes', fr) && !isFrame('Ts3Fixes.Fixes+RcLot', fr), 'only known hook classes are frames');
+  const real = frameNames(readFileSync(AUDIT, 'utf8')); assert.ok(real.size > 500 && real.has('FvRouteHook') && real.has('VnInst') && isFrame('VnInst', real) && isFrame('Ts3Fixes.Fixes+VnStart', real) && !real.has('OrTestOrder'));
+  assert.ok(isFrame('Ts3Fixes', fr) && !isFrame('Ts3Fixes.Fixes+RcLot', fr) && isFrame('Ts3Fixes.Fixes+VnStart', fr), 'only known hook classes are frames');
   const skip = namesFromSource(['class Mirror {} class Station {} class Definition {} class Keeper {}']).types;
   assert.ok(!skip.has('Mirror') && !skip.has('Station') && !skip.has('Definition') && skip.has('Keeper'), 'EA and common names are not ours');
   assert.equal(scanBuffer(Buffer.from('a Ts3Fixes.OrTestOrder b'), new Set(['Ts3Fixes.OrTestOrder'])).get('Ts3Fixes.OrTestOrder'), 1, 'a whole dotted name counts');
