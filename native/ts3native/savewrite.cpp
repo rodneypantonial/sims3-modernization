@@ -416,9 +416,12 @@ static void SwNoteNhd(const u8* info) {
 // short lot refused once, a lot without its saved scripts after its last try), ts3fixes arms this for that one save (ClIcCarry op 12):
 // the info step copies the old save <name>.sims3 whole to <name>.sims3.keep-<UTC time>, next to it, before anything is written. The
 // copy is never deleted or rotated. Result (op 13): 1 copied, 2 no old save of that name (Save As: the file loaded stays as it was),
-// -1 failed, 0 not reached (no info step, a travel save, or the info step failed and nothing is written).
+// -1 failed, 0 not reached (no info step, or the info step failed and nothing is written). A travel save copies too: it writes only
+// the working copy, which the next save after the trip writes over the save file (review F4). [guess] the info step of a travel save
+// holds the same <Saves>\<name>.sims3\<world>.nhd path (docs/15 "Where a save goes" step 3 runs before the travel stop at step 7);
+// without it the copy answers -1 and the player is told.
 // mutant: ["the armed copy is not made", "if (g_swKeepArm) {", "if (false) {"]
-// mutant: ["a travel save copies", "g_swKeepRes = r == 0 && !(travelSave & 0xFF) ?", "g_swKeepRes = r == 0 ?"]
+// mutant: ["a failed info step copies", "g_swKeepRes = r == 0 ?", "g_swKeepRes = true ?"]
 // mutant: ["the arm stays for the next save", "g_swKeepArm = 0;  // this save only", "// this save only"]
 // mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;", ""]
 // mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(dst);", "if (false) RemoveTree(dst);"]
@@ -511,7 +514,7 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         UdPhase("keep (full copy of the old save)");
         SYSTEMTIME t;
         GetSystemTime(&t);
-        g_swKeepRes = r == 0 && !(travelSave & 0xFF) ? SwKeepCopy(g_swNhd, t) : 0;
+        g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t) : 0;
     }
     UdInfoDir(info);
     if (r == 0 && !(travelSave & 0xFF)) SlimNote(info);

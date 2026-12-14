@@ -865,7 +865,7 @@ static void TestClouded() {
                 DeleteFileW(nsrc), assert(save(0, 0) == 0 && !ClFileMark(nsrc, &e) && e == ERROR_FILE_NOT_FOUND);
                 assert(ClWriteAll(nsrc, "", 0) && save(0, 0) == 0 && !ClFileMark(nsrc, &e) && e == ERROR_HANDLE_EOF);
                 assert(ClWriteAll(nsrc, body, sizeof body) && ClFileMark(nsrc, &e) == mark && !e);
-                {   // review F1: the armed save copies its old save whole at the info step, before the write; that save only, never a travel save
+                {   // review F1: the armed save copies its old save whole at the info step, before the write; that save only, a travel save too
                     wchar_t sv[MAX_PATH], kn[MAX_PATH], pat[MAX_PATH];
                     _snwprintf_s(sv, MAX_PATH, _TRUNCATE, L"%skeep_0x1.sims3", tmp), _snwprintf_s(kn, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", sv);
                     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s.keep-*", sv);
@@ -892,7 +892,7 @@ static void TestClouded() {
                     assert(ClWriteAll(kn, "old save", 8) && SwKeep(true) == 1 && g_swKeepArm);
                     save(0, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // the old save, taken before the write
                     assert(ClWriteAll(kn, "old save", 8)), save(0, 0), assert(copies() == 0);  // armed for one save only
-                    SwKeep(true), save(1, 0), assert(SwKeep(false) == 0 && !g_swKeepArm && copies() == 0);  // a travel save leaves the save file
+                    assert(ClWriteAll(kn, "old save", 8)), SwKeep(true), save(1, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // a travel save too (F4): the next save after the trip writes its working copy
                     SwKeep(true), infoR = 4, save(0, 0), infoR = 0, assert(SwKeep(false) == 0 && copies() == 0);  // the info step failed: nothing is written
                     SwKeep(true), skipInfo = true, save(0, 0), skipInfo = false, assert(!g_swKeepArm && copies() == 0);  // no info step: the arm ends with its save
                     RemoveTree(sv), put = NULL, SwKeep(true), save(0, 0), assert(SwKeep(false) == 2 && copies() == 0);  // Save As: no old save of that name

@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveGuardCore.cs --check "node tools/selftest/saveguard/run.ts"
+// mutant: ["no scripts: a travel hold waits for them", "(kind == kGame || kind == kBackground); }", "(kind != kMove); }"]
+// mutant: ["no scripts: asked again at every save", "return !ignored && !asked && (kind == kGame", "return !ignored && (kind == kGame"]
+// mutant: ["no scripts: a background save writes before the question", "(kind == kGame || kind == kBackground); }", "kind == kGame; }"]
+// mutant: ["no scripts: a travel save is refused", "return !ignored && !asked && (kind == kGame", "return !asked && (kind == kGame"]
 // mutant: ["carried lot counts as out", "return !carried && (", "return ("]
 // mutant: ["deferred lot is not out", "(deferred || (rowFlags", "((rowFlags"]
 // mutant: ["paged lot is not out", "(rowFlags & CloudedCore.kFlagPaged) != 0 || complete", "complete"]
@@ -194,6 +198,11 @@ namespace Ts3Fixes
         {
             return armed != 1 ? "no copy (save hooks or native not there, arm=" + armed + ")" : res == 1 ? "copied" : res == 2 ? "no old save of that name, the file loaded stays as it was" : res == -1 ? "copy failed" : "not reached";
         }
+
+        // review F4: a lot without its saved scripts (nothing brings them back before the world loads again). Refused only by the player's
+        // save that has not asked yet, and by a background save before that question (EA ignores its result); a trip, the travel hold and
+        // the town move never wait for it. asked = an earlier player's save was refused for it.
+        public static bool NoScriptRefuses(bool ignored, string kind, bool asked) { return !ignored && !asked && (kind == kGame || kind == kBackground); }
 
         // a household or unknown-scope lot (the player may edit it) and a travel save (EA ignores the result) only log.
         // asked = an earlier save was refused for this lot: written now, unless always (kCloudedSaveRefuseShort).
