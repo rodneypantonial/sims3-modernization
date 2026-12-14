@@ -834,6 +834,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBurglarCriminalHh value="True" />
     <kMaidActiveOnly value="False" />
     <kMaidActiveOnlyHh value="False" />
+    <kMaidActiveOnlyCapHours value="72" />
     <kRepoArriveSettle value="True" />
     <kRepoArriveSettleHh value="True" />
     <kButlerWeeklyActive value="True" />

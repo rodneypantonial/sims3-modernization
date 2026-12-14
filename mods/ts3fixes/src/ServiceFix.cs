@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
@@ -16,7 +17,7 @@ namespace Ts3Fixes
     // code; simler90's core has the same code in every place [verified, decompiled]. A fix that can act on the played
     // household has a base switch (never a household, selected or unknown-scope Sim or household) and an `...hh` switch
     // that widens it; the others act on service NPCs and their situations only. Rules: ServiceFixCore.cs,
-    // tools/selftest/servicefix. No counters, nothing saved; the numbers are statics read by ServiceFixCheck.
+    // tools/selftest/servicefix. No counter slots, nothing saved; the numbers are statics read by ServiceFixCheck.
     //
     // 1. policeprank: a prank on the active household's home (egg throwing, flaming bag, stink bomb) calls the police to
     //    a lot that household owns, so PoliceSituation takes EA's prank-call path: DontPlayWithThePhone lectures the
@@ -31,7 +32,8 @@ namespace Ts3Fixes
     //    household test and drops the request through EA's ClearServiceForLot.
     // 3. maidactiveonly (default OFF, design): Maid.NeedsAssignment sends the maid to every lot with a request, homes of
     //    households not being played included (a free visit: ChargeForService charges the active household only). The
-    //    visit waits until the household is played again; the request stays.
+    //    visit waits until the household is played again; the request stays. The wait has a maximum in Sim time
+    //    (kMaidActiveOnlyCapHours, 72 Sim hours): when it is reached EA's method decides again until it sends the maid.
     // 4. repoarrivesettle: RepoWithRegularRouting leaves through SetStateToLeave. Its two callback paths settle the rest
     //    of the debt first (CheckIfHouseholdIsPathetic); Init's "nothing to take" path, which every repossession routed
     //    through RepoWhileRoutingThrough / RepoTeleport also ends in, does not, so the debt stays and adds to the next
@@ -56,7 +58,7 @@ namespace Ts3Fixes
         static readonly FieldInfo sSvfFinish = typeof(MaidSituation).GetField("mTimeToFinishHandle", kInstAll);
         static readonly MethodInfo sSvfExtinguish = typeof(FirefighterSituation).GetMethod("SetStateExtinguishSim", kInstAll);
         static readonly MethodInfo sSvfRemoveFires = typeof(Lot).GetMethod("RemoveAllFires", kInstAll, null, Type.EmptyTypes, null);
-        static int sSvfPrank, sSvfNight, sSvfBurglar, sSvfMaid, sSvfRepo, sSvfButler, sSvfTimer, sSvfQuit, sSvfFire, sSvfErrors;
+        static int sSvfPrank, sSvfNight, sSvfBurglar, sSvfMaid, sSvfMaidCap, sSvfRepo, sSvfButler, sSvfTimer, sSvfQuit, sSvfFire, sSvfErrors;
 
         static void ApplyServiceFix()
         {
@@ -193,15 +195,45 @@ namespace Ts3Fixes
         }
 
         // ---- 3. maidactiveonly -------------------------------------------------------------------------------------
-        // Counts checks held (EA asks every assignment pass while the request waits).
+        // Counts checks held (EA asks every assignment pass while the request waits). The wait per lot (LotId -> Sim tick of
+        // its first held check, or ServiceFixCore.MaidReleased) lives only in this session, never in the save; a lot that
+        // no longer waits (played again, request gone, move-in, out of scope, switch off) drops it. At the cap
+        // (kMaidActiveOnlyCapHours of Sim time) EA's method decides until it sends the maid (sSvfMaidCap counts the waits
+        // that reached it). An entry left from before a load only brings the cap sooner, or restarts when the clock is
+        // behind it [guess: whether these statics outlive a load is not checked].
+        static readonly Dictionary<ulong, long> sSvfMaidSince = new Dictionary<ulong, long>();
+
         static bool SvfMaidWaits(Service svc, Lot lot)
         {
-            if (lot == null || !ShortcutOn("maidactiveonly")) return false;
+            if (lot == null) return false;
+            if (!ShortcutOn("maidactiveonly")) { if (sSvfMaidSince.Count > 0) sSvfMaidSince.Clear(); return false; }
             Household h = lot.Household, act = Household.ActiveHousehold;
-            if (!ServiceFixCore.MaidWaits(svc.IsServiceRequested(lot), lot.MoveInScenario != null, h != null && h == act)) return false;
-            if (!ServiceFixCore.Applies(ShortcutOn("maidactiveonly"), ShortcutOn("maidactiveonlyhh"), SvfPlayerHh(h))) return false;
+            // The active household's home and unknown scope (hh switch off) never reach the wait: EA's method, as vanilla.
+            if (!ServiceFixCore.MaidWaits(svc.IsServiceRequested(lot), lot.MoveInScenario != null, h != null && h == act)
+                || !ServiceFixCore.Applies(ShortcutOn("maidactiveonly"), ShortcutOn("maidactiveonlyhh"), SvfPlayerHh(h)))
+            {
+                if (sSvfMaidSince.Count > 0) sSvfMaidSince.Remove(lot.LotId);
+                return false;
+            }
+            ulong id = lot.LotId;
+            long since, now = SimClock.CurrentTicks;
+            bool known = sSvfMaidSince.TryGetValue(id, out since);
+            long cap = SimClock.ConvertToTicks(ServiceFixCore.MaidCapHours(Instantiator.kMaidActiveOnlyCapHours), Sims3.SimIFace.TimeUnit.Hours);
+            switch (ServiceFixCore.MaidStep(known, since, now, cap))
+            {
+                case ServiceFixCore.MaidStart: sSvfMaidSince[id] = now; break;
+                case ServiceFixCore.MaidHold: break;
+                case ServiceFixCore.MaidCapped: sSvfMaidSince[id] = ServiceFixCore.MaidReleased; sSvfMaidCap++; return false;
+                default: return false;  // MaidEa: the cap was reached, EA decides
+            }
             sSvfMaid++;
             return true;
+        }
+
+        // EA's method sent the maid: the wait is over; the next held check starts a new one.
+        static void SvfMaidSent(Lot lot)
+        {
+            if (lot != null && sSvfMaidSince.Count > 0) sSvfMaidSince.Remove(lot.LotId);
         }
 
         public class SvfMaidHook
@@ -210,8 +242,10 @@ namespace Ts3Fixes
             {
                 bool wait = false;
                 try { wait = SvfMaidWaits((Service)(object)this, lot); } catch (Exception) { sSvfErrors++; wait = false; }
-                if (wait) return false;  // the request stays: the maid comes when the household is played again
-                return NeedsOrig(lot);
+                if (wait) return false;  // the request stays: the maid comes when the household is played again or at the cap
+                bool needs = NeedsOrig(lot);
+                if (needs) { try { SvfMaidSent(lot); } catch (Exception) { sSvfErrors++; } }
+                return needs;
             }
             public bool NeedsOrig(Lot lot) { return false; } // receives Maid.NeedsAssignment's original header
         }
@@ -366,8 +400,9 @@ namespace Ts3Fixes
 
         // 'status': hooks in place (9 on a full install: the 8 swaps of ApplyServiceFix and B13RuHook, which runs
         // policeprankcurfew) and, per fix, how often it acted this session: prank lectures turned into a pick-up, night
-        // pranksters picked up, burglar requests dropped, maid checks held, debts settled on leaving, butler notices
-        // left out, maid finish alarms kept, quit maids handed off, firefighter callbacks not run twice.
+        // pranksters picked up, burglar requests dropped, maid checks held (maidactiveonlycap: maid waits that reached the
+        // cap), debts settled on leaving, butler notices left out, maid finish alarms kept, quit maids handed off,
+        // firefighter callbacks not run twice.
         public static string ServiceFixCheck(string op)
         {
             if (op != "status") return "servicefix <status>";
@@ -379,7 +414,7 @@ namespace Ts3Fixes
                 + (sSvfFinish == null ? " MaidSituation.mTimeToFinishHandle" : "") + (sSvfExtinguish == null ? " SetStateExtinguishSim" : "")
                 + (sSvfRemoveFires == null ? " Lot.RemoveAllFires" : "");
             return "servicefix: status hooks=" + hooks + "/9 policeprank=" + sSvfPrank + " policeprankcurfew=" + sSvfNight + " burglarcriminal=" + sSvfBurglar
-                + " maidactiveonly=" + sSvfMaid + " repoarrivesettle=" + sSvfRepo + " butlerweeklyactive=" + sSvfButler + " carpoolreset=" + sSvfTimer
+                + " maidactiveonly=" + sSvfMaid + " maidactiveonlycap=" + sSvfMaidCap + " repoarrivesettle=" + sSvfRepo + " butlerweeklyactive=" + sSvfButler + " carpoolreset=" + sSvfTimer
                 + " maidbonehildaquit=" + sSvfQuit + " firefightercharge1=" + sSvfFire + " errors=" + sSvfErrors
                 + " not-found=" + (missing.Length == 0 ? "none" : missing.Trim())
                 + " switches=" + SvfSw("policeprank", true) + SvfSw("policeprankcurfew", true) + SvfSw("burglarcriminal", true) + SvfSw("maidactiveonly", true)

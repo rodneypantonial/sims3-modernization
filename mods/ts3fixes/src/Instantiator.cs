@@ -1045,6 +1045,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kBurglarCriminalHh = true;   // burglarcriminalhh: burglarcriminal for the active household too (with burglarcriminal)
         [Tunable] public static bool kMaidActiveOnly = false;  // maidactiveonly (docs/2040, default OFF: design, rotation play): the maid visits only the active household's home, another household's request waits; never household, selected or unknown-scope Sims
         [Tunable] public static bool kMaidActiveOnlyHh = false;  // maidactiveonlyhh: maidactiveonly with no active household known too (with maidactiveonly)
+        [Tunable] public static float kMaidActiveOnlyCapHours = 72f;  // maidactiveonly: Sim hours a held maid visit waits at most; then EA's method decides until it sends the maid (<= 0: 72)
         [Tunable] public static bool kRepoArriveSettle = true;  // repoarrivesettle (docs/2040): the repo man settles the rest of the debt whenever he leaves with nothing left to take (EA skips it on one path); never household, selected or unknown-scope Sims
         [Tunable] public static bool kRepoArriveSettleHh = true;   // repoarrivesettlehh: repoarrivesettle for the active household too (with repoarrivesettle)
         [Tunable] public static bool kButlerWeeklyActive = true;  // butlerweeklyactive (docs/2040): the butler's weekly payment notice for the player's household only (the charge stays EA's)
