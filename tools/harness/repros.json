@@ -248955,8 +248955,8 @@
     "fix": "ts3fixes PlantAlarms.cs: plantalarmrepair (default on), one pass per world load",
     "save": "Baseline-BP",
     "memory": false,
-    "note": "FORCED: the test agent takes the alarm of one household plant and one NPC plant out of its alarm manager (the plant keeps its handle, the timer is gone, the last evaluation lies ten days back). A second plant beside each stays healthy. Household, plants, clock and season are setup shortcuts. One game session: the switch and the mark must live through the reloads. Writes PlantAlarm-lost and PlantAlarm-fixed; the base save is only read.",
-    "expect": "switch off: after the load and after a morning both plants have no alarm and were not evaluated, the healthy ones were. Switch on, same save: each has exactly one new alarm, the log line counts 2, no healthy plant changed; after the next morning both were evaluated, the household plant has grown, neither by more than one stage. Saved and loaded again: same alarms, nothing repaired.",
+    "note": "FORCED: the test agent takes the alarm of one household plant and one NPC plant out of its alarm manager (the plant keeps its handle, the timer is gone, the last evaluation lies ten days back). A second plant beside each stays healthy and is read with it (control). Household, plants, clock and season are setup shortcuts. One game session: the switch and the mark must live through the reloads. Writes PlantAlarm-lost and PlantAlarm-fixed; the base save is only read.",
+    "expect": "switch off: after the load and after a morning both plants have no alarm and were not evaluated, the healthy ones were. Switch on, same save: each has exactly one new alarm, the log line counts 2, no healthy plant changed; after the next morning both were evaluated, the household plant grew exactly one stage (Planted to Sprout, state 0 to 2: state 1 is for mushrooms only), as the healthy plant beside it, the NPC plant by none or one (70 percent chance a day). Saved and loaded again: same alarms, nothing repaired.",
     "regexCases": {
       "^\\[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0(, lots without alarms=\\d+)?\"\\]$": {
         "match": [
@@ -248981,6 +248981,19 @@
           "[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0\"]",
           "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0, lots without alarms=3\"]",
           "[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=1, lots without alarms=3\"]"
+        ]
+      },
+      "^[02]$": {
+        "match": [
+          "0",
+          "2"
+        ],
+        "noMatch": [
+          "1",
+          "3",
+          "4",
+          "20",
+          "-2"
         ]
       }
     },
@@ -249317,6 +249330,14 @@
               "atLeast": 239
             },
             {
+              "path": "home.control.state",
+              "equals": 0
+            },
+            {
+              "path": "npc.control.state",
+              "equals": 0
+            },
+            {
               "path": "repair_log",
               "matches": "^(\\[\\]|\\[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=\\d+\"\\])$"
             }
@@ -249431,12 +249452,24 @@
             {
               "path": "healthy_evaluated",
               "atLeast": 2
+            },
+            {
+              "path": "home.control.state",
+              "equals": 2
+            },
+            {
+              "path": "home.control.progress",
+              "equals": 0
+            },
+            {
+              "path": "npc.control.state",
+              "matches": "^[02]$"
             }
           ],
           "everyS": 3,
           "maxS": 30
         },
-        "note": "control: a morning later still no alarm, no evaluation and no growth; the healthy plants were evaluated"
+        "note": "control: a morning later still no alarm, no evaluation and no growth; the healthy plants were evaluated; the healthy household plant beside went from Planted to Sprout (state 0 to 2, one stage): the reference without the repair"
       },
       {
         "cmd": "patches",
@@ -249567,6 +249600,14 @@
               "equals": 0
             },
             {
+              "path": "home.control.state",
+              "equals": 0
+            },
+            {
+              "path": "npc.control.state",
+              "equals": 0
+            },
+            {
               "path": "repair_log",
               "matches": "^\\[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0(, lots without alarms=\\d+)?\"\\]$"
             }
@@ -249680,11 +249721,35 @@
               "atMost": 4
             },
             {
-              "path": "home.stages",
-              "atLeast": 0
+              "path": "home.state",
+              "equals": 2
             },
             {
-              "path": "home.stages",
+              "path": "home.progress",
+              "equals": 0
+            },
+            {
+              "path": "home.water",
+              "atLeast": -5
+            },
+            {
+              "path": "home.water",
+              "atMost": 1
+            },
+            {
+              "path": "home.control_same",
+              "equals": true
+            },
+            {
+              "path": "home.control.state",
+              "equals": 2
+            },
+            {
+              "path": "home.control.water",
+              "atLeast": -8
+            },
+            {
+              "path": "home.control.water",
               "atMost": 1
             },
             {
@@ -249700,12 +249765,12 @@
               "atMost": 4
             },
             {
-              "path": "npc.stages",
-              "atLeast": 0
+              "path": "npc.state",
+              "matches": "^[02]$"
             },
             {
-              "path": "npc.stages",
-              "atMost": 1
+              "path": "npc.control.state",
+              "matches": "^[02]$"
             },
             {
               "path": "home.dormant",
@@ -249719,7 +249784,7 @@
           "everyS": 3,
           "maxS": 30
         },
-        "note": "the next evaluation came for both; the household plant has grown, no stage was skipped"
+        "note": "the next evaluation came for both; the household plant grew exactly one stage, as the healthy one beside it, and only the 17 hours since the repair dried it, not the lost 240. Planted to Sprout is state 0 to 2 (state 1 is for mushrooms only). NPC plants grow with a 70 percent chance a day: 0 or 2, never compared with each other"
       },
       {
         "cmd": "save_game",
@@ -249825,6 +249890,14 @@
               "equals": 0
             },
             {
+              "path": "home.state",
+              "equals": 2
+            },
+            {
+              "path": "home.control_same",
+              "equals": true
+            },
+            {
               "path": "repair_log",
               "matches": "^(\\[\\]|\\[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=\\d+\"\\])$"
             }
@@ -249832,7 +249905,7 @@
           "everyS": 3,
           "maxS": 30
         },
-        "note": "nothing to repair: the same alarms, one each"
+        "note": "nothing to repair: the same alarms, one each; the growth is in the save"
       }
     ]
   },

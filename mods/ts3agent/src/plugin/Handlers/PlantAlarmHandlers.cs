@@ -16,6 +16,8 @@ namespace Ts3Agent
     //   {op: "mark"}  read, then remember which plants lost the alarm (handle set, no timer) and the state of all the others
     //   {op: "read"}  compare with the mark; new_handle of a lost plant: since the last mark or keep
     //   {op: "keep"}  read, then remember the handles
+    //   home.control, npc.control: the nearest healthy plant of the same kind on the same lot, read only; control_same: the lost
+    //   plant has its state and progress. No such plant: both are left out, so a check on them fails.
     //   repair_log: the plantalarmrepair lines of the fix log (it keeps 40 lines and is not in ts3native.log); drop, mark and
     //   keep take them out, so each load is judged by its own line.
     // The mark is static: it lives through load_save in one game session; "read" and "keep" without a mark fail.
@@ -76,6 +78,16 @@ namespace Ts3Agent
                 float grown = (float)LcGet(p, "GrowthProgress");
                 d["progress"] = grown; d["grown"] = s.State > m.State || grown > 0f; d["water"] = LcGet(p, "mWaterLevel"); d["dormant"] = LcGet(p, "mDormant");
                 d["evaluated_hours_ago"] = SimClock.ElapsedTime(TimeUnit.Hours) - s.Evaluated;
+                Plant c = PlControl(p, plants);
+                if (c != null)
+                {
+                    PlAlarm cs = now[c.ObjectId.Value];
+                    Dictionary<string, object> o = Util.Obj();
+                    float cg = (float)LcGet(c, "GrowthProgress");
+                    o["id"] = Util.Id(c.ObjectId.Value); o["state"] = cs.State; o["stages"] = cs.State - sPlMark[c.ObjectId.Value].State;
+                    o["progress"] = cg; o["water"] = LcGet(c, "mWaterLevel"); o["evaluated_hours_ago"] = SimClock.ElapsedTime(TimeUnit.Hours) - cs.Evaluated;
+                    d["control"] = o; d["control_same"] = cs.State == s.State && cg == grown;
+                }
                 r[home ? "home" : "npc"] = d;
             }
             foreach (ulong id in sPlMark.Keys) if (!now.ContainsKey(id)) gone++;
@@ -85,6 +97,22 @@ namespace Ts3Agent
             if (op == "keep") sPlPrev = now;
             r["repair_log"] = PlLog(op != "read");
             return r;
+        }
+
+        // the nearest plant of p's kind on p's lot that had its alarm at the mark
+        static Plant PlControl(Plant p, List<Plant> plants)
+        {
+            Plant best = null;
+            float min = float.MaxValue;
+            foreach (Plant q in plants)
+            {
+                ulong id = q.ObjectId.Value;
+                if (q.LotCurrent != p.LotCurrent || q.PlantDef == null || p.PlantDef == null || q.PlantDef.PlantName != p.PlantDef.PlantName
+                    || !sPlMark.ContainsKey(id) || sPlLost.ContainsKey(id)) continue;
+                float d = (q.Position - p.Position).LengthSqr();
+                if (d < min) { min = d; best = q; }
+            }
+            return best;
         }
 
         static List<object> PlLog(bool take)
