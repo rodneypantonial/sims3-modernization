@@ -132,10 +132,32 @@ namespace Ts3Fixes
         // then this, and saves the caller's depth after that (0xE54801-0xE54838, 0xE53675-0xE536AC, Steam 1.67).
         static Reason Position(Frame body, Frame caller, long ret, long args)
         {
-            if (caller == null) return ret == 0 && args == 0 ? Reason.Mapped : Reason.Depth;  // outermost: no memory above
-            if (ret - args != kCell * body.Params) return Reason.Depth;
-            if (caller.ArgArea < 0) return Reason.NoCheck;
-            return args - (body.HasThis ? kCell : 0) == caller.ArgArea + kCell * caller.Depth ? Reason.Mapped : Reason.Depth;
+            long r, a;
+            if (!Expect(body, caller, out r, out a)) return Reason.NoCheck;
+            return ret == r && args == a ? Reason.Mapped : Reason.Depth;
+        }
+
+        // The position itself; false = the caller's argument area is not known.
+        static bool Expect(Frame body, Frame caller, out long ret, out long args)
+        {
+            ret = args = 0;
+            if (caller == null) return true;  // outermost: no memory above
+            args = caller.ArgArea + kCell * caller.Depth + (body.HasThis ? kCell : 0);
+            ret = args + kCell * body.Params;
+            return caller.ArgArea >= 0;
+        }
+
+        // savestackdump: one frame of a real stack against Expect, nothing is changed. name null = method not known.
+        public static int DumpFits, DumpOff, DumpUnknown;
+
+        public static string DumpFrame(IList<Frame> f, int i, string name, string raw)
+        {
+            Frame s = f[i];
+            long ret, args;
+            bool known = Expect(s, i == 0 ? null : f[i - 1], out ret, out args) && name != null, fits = s.Ret == ret && s.Args == args;
+            if (!known) DumpUnknown++; else if (fits) DumpFits++; else DumpOff++;
+            return "savestackdump: #" + i + (!known ? " unknown" : fits ? " fits" : " OFF, wanted ret=" + ret + " args=" + args) + ", ret=" + s.Ret + " args=" + s.Args
+                + " depth=" + s.Depth + " area=" + s.ArgArea + " params=" + s.Params + (s.HasThis ? " instance " : " static ") + (name ?? "?") + " " + raw;
         }
 
         // Bytes the interpreter reserves for a method's arguments, this not included (0xE64A12-0xE64A7D); -1 = not known.
@@ -157,7 +179,7 @@ namespace Ts3Fixes
         public static int SizeOf(Type t, out int align)
         {
             align = 4;
-            if (t.IsByRef || t.IsPointer || !t.IsValueType) return 4;
+            if (!t.IsValueType) return 4;  // references, by-reference and pointer types
             if (t.IsEnum) t = Enum.GetUnderlyingType(t);
             if (t == typeof(bool) || t == typeof(byte) || t == typeof(sbyte)) return align = 1;
             if (t == typeof(char) || t == typeof(short) || t == typeof(ushort)) return align = 2;
@@ -220,14 +242,6 @@ namespace Ts3Fixes
 // mutant: ["argument types ignored","if (!s.TypesFit)","if (false)"]
 // mutant: ["twin passes","if (s.Twin)","if (false)"]
 // mutant: ["asleep named wrong","why = Reason.Asleep;","why = Reason.Other;"]
-// mutant: ["outermost return ignored","ret == 0 && args == 0","args == 0"]
-// mutant: ["outermost arguments ignored","ret == 0 && args == 0","ret == 0"]
-// mutant: ["return position ignored","if (ret - args != kCell * body.Params)","if (false)"]
-// mutant: ["unknown area passes","if (caller.ArgArea < 0) return Reason.NoCheck;","if (caller.ArgArea < 0) return Reason.Mapped;"]
-// mutant: ["unknown area not named","if (caller.ArgArea < 0) return Reason.NoCheck;",""]
-// mutant: ["this not counted","args - (body.HasThis ? kCell : 0)","args"]
-// mutant: ["argument area ignored","caller.ArgArea + kCell * caller.Depth","kCell * caller.Depth"]
-// mutant: ["depth ignored","caller.ArgArea + kCell * caller.Depth","caller.ArgArea"]
 // mutant: ["4 byte cells","const int kCell = 8;","const int kCell = 4;"]
 // mutant: ["error gets out","catch (Exception) { why = Reason.Error; }","catch (ArithmeticException) { why = Reason.Error; }"]
 // mutant: ["not counted","Seen[(int)why]++;",""]
@@ -239,10 +253,25 @@ namespace Ts3Fixes
 // mutant: ["struct not rounded","at == 0 ? -1 : Up(at, most)","at == 0 ? -1 : at"]
 // mutant: ["empty struct has a size","at == 0 ? -1 : Up(at, most)","Up(at, most)"]
 // mutant: ["struct alignment lost","align = most;",""]
-// mutant: ["by reference by value","t.IsByRef || ",""]
 // mutant: ["enum always 4","if (t.IsEnum) t = Enum.GetUnderlyingType(t);","if (t.IsEnum) return 4;"]
 // mutant: ["any layout","!t.IsLayoutSequential || ",""]
 // mutant: ["fixed size ignored","t.StructLayoutAttribute.Size != 0 || ",""]
 // mutant: ["packing ignored"," || t.StructLayoutAttribute.Pack != 8 && t.StructLayoutAttribute.Pack != 0",""]
 // mutant: ["mapped counted as left","all - Seen[(int)Reason.Mapped] - Seen[(int)Reason.Plain]","all - Seen[(int)Reason.Plain]"]
 // mutant: ["refused not in the line","+ \", refused=\" + Refused",""]
+// mutant: ["return position ignored","return ret == r && args == a ?","return args == a ?"]
+// mutant: ["argument position ignored","return ret == r && args == a ?","return ret == r ?"]
+// mutant: ["unknown area passes","return Reason.NoCheck;","return Reason.Mapped;"]
+// mutant: ["unknown area not named","return caller.ArgArea >= 0;","return true;"]
+// mutant: ["this not counted"," + (body.HasThis ? kCell : 0);",";"]
+// mutant: ["argument area ignored","caller.ArgArea + kCell * caller.Depth","kCell * caller.Depth"]
+// mutant: ["depth ignored","caller.ArgArea + kCell * caller.Depth","caller.ArgArea"]
+// mutant: ["parameters not counted","ret = args + kCell * body.Params;","ret = args;"]
+// mutant: ["outermost needs a caller","if (caller == null) return true;","if (caller == null) return false;"]
+// mutant: ["dump: unknown method checked"," && name != null, fits",", fits"]
+// mutant: ["dump: return ignored","fits = s.Ret == ret && s.Args == args","fits = s.Args == args"]
+// mutant: ["dump: arguments ignored","fits = s.Ret == ret && s.Args == args","fits = s.Ret == ret"]
+// mutant: ["dump: every frame outermost","i == 0 ? null : f[i - 1]","null"]
+// mutant: ["dump: fits not counted","else if (fits) DumpFits++;","else if (fits) { }"]
+// mutant: ["dump: off not counted","else DumpOff++;",""]
+// mutant: ["dump: unknown not counted","if (!known) DumpUnknown++;","if (!known) { }"]

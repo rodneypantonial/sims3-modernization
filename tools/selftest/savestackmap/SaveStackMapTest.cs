@@ -30,7 +30,7 @@ static class SaveStackMapTest
         public void I0() { }
         public static void S1(int a) { }
         public void I1(object a) { }
-        public static void S2(byte a, long b) { }
+        public static void S2(byte a, long b, int c) { }
         public void I2(string a, bool b, int c) { }
         public static void S3(ref int a, V3 b) { }
         public void I3(V3 a, E8 b) { }
@@ -38,7 +38,7 @@ static class SaveStackMapTest
         public void I4(int a, V3 b, int c) { }
     }
     static readonly string[] kSigs = { "S0", "I0", "S1", "I1", "S2", "I2", "S3", "I3", "S4", "I4" };
-    static readonly int[] kAreas = { 0, 0, 8, 8, 16, 16, 16, 16, 16, 24 };  // by hand, 32-bit layout
+    static readonly int[] kAreas = { 0, 0, 8, 8, 24, 16, 16, 16, 16, 24 };  // by hand, 32-bit layout
 
     class OurObject { }
     class Wrong { }
@@ -426,6 +426,7 @@ static class SaveStackMapTest
         Ok(Why(F(1, 2, true), F(1, 1, false)) == Reason.Asleep, "sleeps in the inner hook");
         Ok(Why(F(1, 0, true), F(1, 0, false)) == Reason.Other, "hooked method without a hook");
         Ok(SaveStackMap.Decide(null, out w) == null && w == Reason.Error, "no list");
+        Ok(Why(F(1, 1, true), F(1, 0, true)) == Reason.Other, "hooked method itself at the body's level");
         Frame a = F(0, 0, false), t = F(1, 1, true), b = F(1, 0, false), last = F(0, 0, false);
         a.Depth = 2; a.ArgArea = 16; t.Params = b.Params = 1; t.HasThis = b.HasThis = true; t.This = b.This = new object();
         t.Args = 40; t.Ret = 48;  // 16 + 2 * 8 + 8 for this; one argument
@@ -439,7 +440,9 @@ static class SaveStackMapTest
         Ok(Why(a, t, b, last) == Reason.Reference, "later frame points nowhere");
         last.Refs = null; last.HasOurs = true;
         Ok(Why(a, t, b, last) == Reason.OurObject, "object of ours in a later frame");
-        last.HasOurs = false; a.HasOurs = true;
+        last.HasOurs = false; b.ArgArea = -1;
+        Ok(Why(a, t, b, last) == Reason.Mapped, "position of a plain frame is not ours to check");
+        b.ArgArea = 0; a.HasOurs = true;
         Ok(Why(a, t, b, last) == Reason.OurObject, "object of ours in an earlier frame");
         Ok(Why(a, last) == Reason.Plain, "no hook: an object of ours stays");
         Frame t0 = F(1, 1, true), b0 = F(1, 0, false);
@@ -459,6 +462,11 @@ static class SaveStackMapTest
             int a, n = SaveStackMap.SizeOf(ts[i], out a);
             Ok(n == size[i] && (n < 0 || a == al[i]), "size of " + ts[i].Name + ": " + n + " align " + a);
         }
+        // an empty struct without a size in its metadata, as other compilers make it
+        Type none = AppDomain.CurrentDomain.DefineDynamicAssembly(new AssemblyName("e"), System.Reflection.Emit.AssemblyBuilderAccess.Run).DefineDynamicModule("e")
+            .DefineType("E", TypeAttributes.Public | TypeAttributes.SequentialLayout | TypeAttributes.Sealed, typeof(ValueType)).CreateType();
+        int al0;
+        Ok(SaveStackMap.SizeOf(none, out al0) == -1, "empty struct without a size");
         for (int i = 0; i < kSigs.Length; i++)
         {
             int n = SaveStackMap.ArgArea(typeof(Sig).GetMethod(kSigs[i]).GetParameters());
@@ -483,6 +491,22 @@ static class SaveStackMapTest
         SaveStackMap.Refused = 0;
     }
 
+    static void Dump()
+    {
+        Frame a = F(0, 0, false), b = F(0, 0, false), c = F(0, 0, false), d = F(0, 0, false);
+        a.Depth = 2; a.ArgArea = 16; b.HasThis = true; b.Params = 1; b.Args = 40; b.Ret = 48; b.Depth = 1; b.ArgArea = 8; c.Args = 16; c.Ret = 20; c.ArgArea = -1;
+        Frame[] f = { a, b, c, d };
+        string s = SaveStackMap.DumpFrame(f, 0, "A", "x") + "|" + SaveStackMap.DumpFrame(f, 1, "B", "y") + "|" + SaveStackMap.DumpFrame(f, 2, "C", "") + "|" + SaveStackMap.DumpFrame(f, 3, "D", "");
+        Ok(s == "savestackdump: #0 fits, ret=0 args=0 depth=2 area=16 params=0 static A x|savestackdump: #1 fits, ret=48 args=40 depth=1 area=8 params=1 instance B y|"
+            + "savestackdump: #2 OFF, wanted ret=16 args=16, ret=20 args=16 depth=0 area=-1 params=0 static C |savestackdump: #3 unknown, ret=0 args=0 depth=0 area=0 params=0 static D ", s);
+        b.Args = 32;
+        s = SaveStackMap.DumpFrame(f, 1, "B", "");
+        Ok(s.StartsWith("savestackdump: #1 OFF, wanted ret=48 args=40,"), s);
+        s = SaveStackMap.DumpFrame(f, 1, null, "");
+        Ok(s.StartsWith("savestackdump: #1 unknown,") && s.Contains(" ? "), s);
+        Ok(SaveStackMap.DumpFits == 2 && SaveStackMap.DumpOff == 2 && SaveStackMap.DumpUnknown == 2, "dump counts");
+    }
+
     static int[] Hooks(Random rnd)
     {
         int[] h = new int[rnd.Next(1, 13)];
@@ -496,6 +520,7 @@ static class SaveStackMapTest
         Directed();
         Layouts();
         Log();
+        Dump();
         Shapes(new Random(1));
         int[] hit = new int[(int)Reason.Count];
         int several = 0, through = 0;

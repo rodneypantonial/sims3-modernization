@@ -1,6 +1,14 @@
 # Handoff: save-stack-map-1214 (docs/1016 §9, step 1 of 2)
 
-State: **only the pure core is written** (`mods/ts3fixes/src/SaveStackMapCore.cs`). Never compiled, no test, no hook, no switch, no package. Nothing in the game changes yet. The next agent finishes step 1; step 2 (harness arms, game test) starts after that.
+State: the pure core (`mods/ts3fixes/src/SaveStackMapCore.cs`) is written and **tested offline**; `SaveStackDump.cs` (log only) compiles in the full package build and is **not called yet**. No hook, no switch `savestackmap`, no registered package. Nothing in the game changes yet. The next agent does points 2 to 7 below; step 2 (harness arms, game test) starts after that.
+
+## Done: test and dump (part 1b)
+
+- `node tools/selftest/savestackmap/run.ts [seeds]`: shapes, all 15 reasons, 20,000 random stacks (default) against a model of the load check. 61 of 61 mutants killed. Result rule: unchanged, or the model takes the stack; without a fault the mapped stack equals the unmodded one field by field. The model uses the same position formula as the core, so it does **not** prove the formula.
+- The writer calls `SaveStackMap.Decide(frames, out why)`, not `Plan`: it counts the reason and turns an exception into `Error` (point 3, last line). `null` = write EA's context.
+- **Dump**: `Fixes.SaveStackDump(id, ref context)`, switch `savestackdump` (unknown names are off by default). Call it in the `GetTaskContext` hook after EA's body, only with `methodsOnly` false and only while `Write` runs, before any frame is changed. It also works with `savestackmap` off. At most 300 stacks per session, one line per frame of at most 470 characters (`DiagLine`), types only.
+- Reading it: `fits` = the save has the position the formula gives, `OFF, wanted ...` = the formula is wrong for this frame, `unknown` = struct layout or method not known. The last `savestackdump: stack` line has the session totals. The formula holds when `off=0` with `fits` above 0 for frames other than #0, which always fit. Run this game job BEFORE `savestackmap` is turned on anywhere.
+- `HasOurs` must include the frame's `this` object; the core looks at `This` only to compare hook and body.
 
 ## What was checked for this (Steam 1.67 disassembly; docs/1016 §9.1 found the save functions equal in EA 1.69, the interpreter parts below were read in 1.67 only)
 
@@ -13,7 +21,7 @@ State: **only the pure core is written** (`mods/ts3fixes/src/SaveStackMapCore.cs
 
 ## Build it like this
 
-1. Test `tools/selftest/savestackmap/` (copy `savenames/run.ts`): the ten cases of the order (one hook, nested, hook between EA frames, two sleeping levels, wrong depth, wrong argument types, static and instance, another mod's frame between ours, callback of ours, our replacement walks), plus reference into a left-out frame, twin, held, not reviewed, outermost hook, unknown struct. `SizeOf` against known sizes. Mutant marker lines at the end of the core as in `SaveNamesCore.cs`; run with `tools/harness/run-mutants.ts`.
+1. Done (see above).
 2. `Patch` (Fixes.cs, after `StubDirect`): record per target its stubs, level and hook classes. Compare the stub's types with `SaveNames.Target.Types` BEFORE the swap.
 3. Hooks, put in right after `ApplySaveNames()` (before anything compiles the serializer), all or none (`SaveStackMap.Refused`):
    - `TaskStateCollection.Write`: holds a dictionary task id -> plan for the length of the call (try/finally), and passes a forwarding `IPersistWriter` whose `WriteReference` turns the stub of a MAPPED task into `SaveNames`' `SavedMethod`. Switch off = straight to EA's body.
