@@ -53,11 +53,19 @@ namespace Ts3Fixes
         public class SncPlayHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class PrHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class SwStepHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        // reviewed in docs/1016 §16 (the next deciding hooks)
+        public class CpExitHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class RheEnterHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class CbTruckHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class IceCreamHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class DanceFloorDiagHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class EpkApproachHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         // reviewed in docs/1016 §15: mapped only when the walk style was handed to the interaction (WalkHand.cs SmWalkFree)
         public class GoHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class VirtualHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         // Not reviewed (docs/1016 §13.4, §14): a stack under them stays as today.
         public class SlrSlotsHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class SlrPartsHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class RouteBackoffHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         // WalkHand.cs SmWalkFree: the `this` objects whose walk style is handed (or that asked for none); anything else is held
         static readonly List<object> sWalkFree = new List<object>();
@@ -413,8 +421,9 @@ namespace Ts3Fixes
                 typeof(SnrBlockedHook), typeof(PortalReplanHook), typeof(VisitLotHook), typeof(GoToLotHook), typeof(GoToCommunityLotHook),
                 typeof(VisitCommunityLotHook), typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2), typeof(VclSubHook3), typeof(VclSubHook4),
                 typeof(VclSubHook5), typeof(BouncerRunHook), typeof(VehicleLegHook), typeof(VlGetInCarHook), typeof(PpcHook), typeof(SvcRunHook),
-                typeof(SncPlayHook), typeof(PrHook), typeof(SwStepHook) };
-            Type[] not = { typeof(SlrSlotsHook), typeof(RouteBackoffHook) };
+                typeof(SncPlayHook), typeof(PrHook), typeof(SwStepHook), typeof(CpExitHook), typeof(RheEnterHook), typeof(CbTruckHook),
+                typeof(IceCreamHook), typeof(DanceFloorDiagHook), typeof(EpkApproachHook) };
+            Type[] not = { typeof(SlrSlotsHook), typeof(SlrPartsHook), typeof(RouteBackoffHook) };
             foreach (Type h in listed)
             {
                 sSmTargets.Clear(); sSmStubs.Clear();
@@ -458,6 +467,14 @@ namespace Ts3Fixes
             FakeTask plain = Task(1, Outer(), new F(typeof(Sim), "Go", 300, Me, 1, "who", 7).On(7), new F(typeof(Sim), "Wait", 200, Me, 1, "who", 5).On(5),
                 new F(typeof(Sim), "Called", 31, Me, 0, "x"));
             Mapped(both, plain, "a walk under two reviewed hooks");
+            // two reviewed hooks on one method (IceCreamTruck.OneShotRouteToLot: IceCreamHook went in first, CbTruckHook over it): the
+            // newest hook's frame and the older hook's code under CbTruckHook's stub are left out, EA's body under IceCreamHook's stub stays
+            sSmTargets.Clear(); sSmStubs.Clear();
+            Hook("Go", typeof(IceCreamHook), "Orig");
+            Hook("Go", typeof(CbTruckHook), "Orig");
+            FakeTask truck = Task(1, Outer(), new F(typeof(Sim), "Go", 907, Me, 0, "who"), new F(typeof(CbTruckHook), "Orig", 908, Me, 0, "who"),
+                new F(typeof(IceCreamHook), "Orig", 300, Me, 1, "who", 7).On(7), new F(typeof(Sim), "Called", 31, Me, 0, "x"));
+            Mapped(truck, Go(1, null, false), "two reviewed hooks on one method");
             Rehook();
         }
 

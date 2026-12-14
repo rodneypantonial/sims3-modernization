@@ -90,6 +90,16 @@ namespace Ts3Fixes
             typeof(SvcRunHook),
             typeof(SncPlayHook),          // shuffleboardnpccap: the cut runs before the body, `return RunOrig()` is last
             typeof(PrHook),               // paparazziradius: `return RouteOrig()` or our own copy of the walk, nothing after the body
+            // the next deciding hooks (docs/1016 §16): crowdport's exit wait runs before the body, every path ends `return ExitOrig(...)`
+            typeof(CpExitHook),
+            // rhentryrelax: after a failed body an unseen NPC's relaxed entry (Relaxed returns false for IsPlayerSim and the selected
+            // Sim before it acts); skipped = EA's failure. With a beforeEntering the body holds our wrapper: refused as "object of ours"
+            typeof(RheEnterHook),
+            typeof(CbTruckHook), typeof(IceCreamHook),  // food trucks (no Sim): the page-in and icecreamdirect's skip run before the body
+            typeof(DanceFloorDiagHook),   // counters after the body; dancefloorlistguard / -diag run EA's steps from a helper: refused
+            // elevparked: after the body only the memo of where the column's car stopped (sEpkCarAt, our memory); skipped = the next
+            // boarding there waits EA's 7 minutes, or acts on the older memo; household only with elevparkedhh
+            typeof(EpkApproachHook),
             // the receiver step log (§14.3): SwStep after SetupTwoPersonSocial and three more social steps, a log and synctime's step
             // record in our memory. Installed always (ApplySocialReplanLog), so without it SrSetupHook's method was never reviewed
             typeof(SwStepHook),
@@ -614,6 +624,14 @@ namespace Ts3Fixes
 // mutant: ["VisitCommunityLotHook may have helpers (Arrive)","typeof(SyncWaitHook) };","typeof(SyncWaitHook), typeof(VisitCommunityLotHook) };"]
 // mutant: ["slotretry reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(SlrSlotsHook),"]
 // mutant: ["plan hooks reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(RouteBackoffHook),"]
+// mutant: ["CpExitHook not reviewed","typeof(CpExitHook),",""]
+// mutant: ["RheEnterHook not reviewed","typeof(RheEnterHook),",""]
+// mutant: ["CbTruckHook not reviewed","typeof(CbTruckHook), ",""]
+// mutant: ["IceCreamHook not reviewed"," typeof(IceCreamHook),",""]
+// mutant: ["DanceFloorDiagHook not reviewed","typeof(DanceFloorDiagHook),",""]
+// mutant: ["EpkApproachHook not reviewed","typeof(EpkApproachHook),",""]
+// mutant: ["slotretry parts reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(SlrPartsHook),"]
+// mutant: ["DanceFloorDiagHook may have helpers (DfGuard)","typeof(SyncWaitHook) };","typeof(SyncWaitHook), typeof(DanceFloorDiagHook) };"]
 // mutant: ["GoHomeHook not reviewed","typeof(GoHomeHook), typeof(VirtualHomeHook)\n        };","typeof(VirtualHomeHook)\n        };"]
 // mutant: ["VirtualHomeHook not reviewed","typeof(GoHomeHook), typeof(VirtualHomeHook)\n        };","typeof(GoHomeHook)\n        };"]
 // mutant: ["walk hold ignored","if (ms[i].Top && ms[i].On.Walk && !SmWalkFree(fs[i].mThisObj)) f[i].Held = true;",""]
