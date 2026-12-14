@@ -218,7 +218,7 @@ namespace Ts3Fixes
             ulong id = lot.LotId;
             long since, now = SimClock.CurrentTicks;
             bool known = sSvfMaidSince.TryGetValue(id, out since);
-            long cap = SimClock.ConvertToTicks(ServiceFixCore.MaidCapHours(Instantiator.kMaidActiveOnlyCapHours), Sims3.SimIFace.TimeUnit.Hours);
+            long cap = SimClock.ConvertToTicks(ServiceFixCore.MaidCapHours(Instantiator.kMaidActiveOnlyCapHours), TimeUnit.Hours);
             switch (ServiceFixCore.MaidStep(known, since, now, cap))
             {
                 case ServiceFixCore.MaidStart: sSvfMaidSince[id] = now; break;
