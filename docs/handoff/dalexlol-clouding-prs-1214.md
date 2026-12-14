@@ -33,25 +33,39 @@ What EA records: no general maker or buyer. Some classes keep one (inventions, p
 
 Cost: `OhRefusal` runs last in the pre-decide, before the freeze resets anything, and again in the step that writes, where it asks only objects that are new, or all of them if a household Sim put something down since (`sHmGen`). There is no yield between that second call and the write. `RcObjectsRefusal`, the take-out's `CldHeld` and the trigger's pre-check no longer ask. Keep ops (rabbit hole, houseboat) are asked only at the write, so after the reset step.
 
+### Answered (second session, by reading; no code changed)
+
+- **Is our handler saved? No** [verified, IL of the script DLLs]. `Sim.OnLotChangedEvent` adds to the static field `Sim.sOnLotChangedDelegates`, which has no `PersistableStatic` attribute. `PersistStatic.IsFieldSerializable` (SimIFace) takes only static fields that have it. Our own statics have none either, and the handler never yields, so no saved stack holds it. Checked on one build of the DLLs only. Still to build: `HmLoad` reads the attribute from the field and attaches only when it is absent; field missing or marked = no handler and the record never counts as whole. Put the answer in the `record` line and match it in the repro (the case).
+- **Is the sim clock at load the one of the save? Probably, but it is not proof.** docs/370 sec. 153 relies on it for the born manifest. It cannot tell two saves at the same paused tick apart, or a restored backup. Decision: use the save's mark (`ClFileMark`, hash of the .nhd, docs/370 sec. 233). Design below.
+- **Are the household Sims there when the record loads? Not certain.** Sims exist before the world-loaded event on a save load, but the active household may still be unknown there; then `UdPlayer` counts everybody. Design below.
+- **Chain reservation after a refusal at the write: given back** [by reading, merged tree]. `OhRefusal` stands before `ChMayWrite`; the refusal sets `ans[0]` and ends the iterator; `RcOutIter`'s `finally` calls `ChOutStopped`, whose `PassWaits` is true only for "desim in flight", "far in flight" and "still leaves". Our texts hold none of these, so `ChLotBack` runs. No code needed on this branch. Add a check to `householdexempt`: the refusal texts hold none of the three, and, when CloudedChain.cs exists, the order and the `finally`.
+
+### Design for the mark (not written)
+
+- `savewrite.cpp` `SaveGameHook`: after `ClSavePost`, keep the path in `g_swDone` when the result is 0 and `SwMarkFile` gives one, else empty it.
+- `clouded.cpp` `ClWhy`: for every save load note the source .nhd in `g_clLoadNhd`, before the `return 4` line (that line also leaves when SaveLoad is off). `ClSavedMark()` and `ClLoadedMark()` hash the two; the second empties its path. The retail half (`#else`, Steam 1.67) needs stubs that return 0.
+- `played.cpp`: `ownend` without a number stores `# ownnhd <mark>` in place of `# ownat`; mark 0 (travel save, failed save) keeps the stored list as it is; a cut list stores 0. `ownsame` replaces `ownat`: stored mark not 0 and equal to the loaded file's. Update played-test.h. The slim worker rewrites only the ExportDB, so the .nhd is final here.
+- `DisposeSpread.cs`: drop `hmTicks`, call `HmSave()`; same text in `householdexempt`.
+- `HmLoad`: read the visits only when `Household.ActiveHousehold` is known, and again from `WbCompleteHook` after `sCbWorldStarted = true` (no sim time has passed). Not later: a late first look would count household things as already there. `HmSave` must then also settle a foreign lot that has no first look but has a household Sim on it.
+- Known cost: after a travel save the record does not count as whole, so more lots stay in. The same on a first visit to a vacation world.
+
 ### Open doubts
 
-- Does the sim clock at load equal the one at the save? If not, every load counts as "no whole record" (safe, holds more). Read `ownedhold: record whole=`.
-- Are the household Sims there when `HmLoad` runs (`visited=` in the same line)? If not, the first lot they leave gets all its carriable things recorded.
-- `Sim.OnLotChangedEvent` is a static EA event. The IL shows no persist attribute on its field, but check that a save does not hold our handler.
 - EA keeps object ids over a save by reading (docs/370 D1). Ids of objects made by script at load differ.
 - Not covered: the household moved and another family lives in the old home.
 
 ### To do
 
-1. GATE-DONE was not in sm-tm2.log (it ends with ST-DONE): nothing was compiled. Then EA 1.69 and Steam 1.67, managed and native, through capped.ps1.
-2. `householdexempt`: the wiring lines for the owner test are updated, not run. Add cases and mutants for `MadeHere` and `UnknownOrigin` to `cloudedcensus`, and wiring mutants for the two `OhRefusal` calls, `HmTaken`, `HmSave` and the trigger's `CldHeld(lot, hh, false)` (its mutant in `recloudtrigger/run.ts` line 238 and the one in `frozenpageout/run.ts` line 553 still hold the old text).
-3. Run cloudedcensus, householdexempt, recloud, recloudtrigger, frozenpageout with mutants, the native selftest, then selftest-all.
-4. Extend `cloudedownedhold-guitar` with (a) to (c) and a save and reload on a copy that counts each object once. Not started. Repin `coh-1214a`.
-5. Add part 2 to docs/2016 and its index line.
+1. Write the attribute guard, the mark design and the visits retry above. GATE-DONE is in sm-tm2.log now. Nothing on this branch was compiled: EA 1.69, then Steam 1.67, through capped.ps1 (references: assemblies-ea169 and assemblies-steam167 under game-copy, see cl-b.sh in the scratchpad). The chain branch was still fixing compile errors: it goes first.
+2. Make `OhHousehold` return the reason (grave, recorded, unknown origin, no owner, household owner, empty or bought home) and add the op `census` to `CloudedOwnedHoldCheck`: community lots, out, held, whole, and lots per reason.
+3. `cloudedcensus`: cases and mutants for `MadeHere` and `UnknownOrigin`. `householdexempt`: wiring mutants for the two `OhRefusal` calls, `HmTaken`, `HmSave`. The mutants in `recloudtrigger/run.ts` line 238 and `frozenpageout/run.ts` line 553 still hold `CldHeld(lot, hh)` without `, false`.
+4. Run cloudedcensus, householdexempt, recloud, recloudtrigger, frozenpageout with mutants, and the native selftest.
+5. Extend `cloudedownedhold-guitar`: (a) a thing made on the park while a household Sim is there, (b) a thing out of the inventory with the park as owner, as EA writes it for a household without a home, (c) a thing inside a container of the park, put there before the Sim comes, then an object of another family that may go, then save on a copy and reload with each household object there exactly once. The repro starts a born game (key `unsaved_`), so its record counts as whole. Entries before the sweep-* block. New queue household-objects-1214.json, dry run.
+6. Add part 2 to docs/2016 and its index line.
 
 ### Test merge with feature/chain-lots-1214 (git merge-tree)
 
-No text conflicts (994da1a27). The first owner answer (pre-decide) comes before `ChBeginOut(lot)`, so a held lot reserves nothing. The second one, in the step that writes, comes after it: check that the chain gives the reservation back when that one refuses. The merged code was not compiled.
+No text conflicts (7d2f1772b with f76ba6224). The merged code was not compiled. The first owner answer (pre-decide) comes before `ChBeginOut(lot)`, so a held lot reserves nothing; for the second one see "Chain reservation" above.
 
 ## #1094, #1095, #1096, #1097: not reviewed
 
