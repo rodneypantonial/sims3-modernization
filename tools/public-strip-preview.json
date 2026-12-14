@@ -5,7 +5,9 @@
     "^docs/archive/handoff/",
     "^docs/data/results/",
     "^docs/101[679]-",
-    "^tools/harness/queues/save-removal-"
+    "^tools/harness/queues/save-removal-",
+    "^tools/harness/queues/(plant-alarm-repair-1214|save-matrix-v035-saves)-",
+    "^tools/harness/save-removal-verdict[.]ts$"
   ],
   "banned": "docs/101[679]-|mod-removal save test",
   "edits": [
@@ -17,6 +19,7 @@
         ["^- v0[.]3[.]5 candidate with both save fixes .*\\r?\\n", ""]
       ]
     },
+    { "file": "tools/selftest-pure.txt", "replace": [["^tools/harness/save-removal-verdict[.]ts PURE\\r?\\n", ""]] },
     { "file": "docs/index.md", "replace": [["^- `docs/101[679]-.*\\r?\\n", ""]] },
     { "file": "docs/data/fix-ledger.jsonl", "replace": [["^\\{\"at\":\"2026-12-14.*docs/101[679]\\b.*\\r?\\n?", ""]] },
     {

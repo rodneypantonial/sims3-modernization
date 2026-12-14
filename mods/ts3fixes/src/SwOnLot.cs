@@ -15,8 +15,8 @@ namespace Ts3Fixes
     // alarm (never saved) starts RouteToLot exactly as EA does on the lot, without the checks of EA's off-lot TimeToRoute.
     // For a save made in that minute the visit also holds EA's own alarm (TimeToRoute, always saved, kSwSpare minutes), which
     // EA's CleanUp removes with the state. SocialWorkerWorldLoad knows it by its RepeatLength, which EA leaves 0 and never reads
-    // on an alarm that does not repeat, and sets our alarm again. Without the mod that visit goes on through TimeToRoute: only
-    // there an adoption or put-up visit waits again while no teen or older is home, or ends with an inactive household.
+    // on an alarm that does not repeat, and sets our alarm again. EA's own alarm goes on through TimeToRoute, with
+    // EA's checks: an adoption or put-up visit waits while no teen or older is home, or ends with an inactive household.
     public static partial class Fixes
     {
         delegate Situation SwState();
@@ -92,8 +92,8 @@ namespace Ts3Fixes
             return new SocialWorkerPetPutUpSituation.RouteToLot((SocialWorkerPetPutUpSituation)parent);
         }
 
-        // v0.3.4 moved RouteToLot.Init to an alarm on a closure of ours, whose compiler-made name no later build has: a save
-        // made in that minute lost it, and the visit stands in RouteToLot for good. All four Inits of EA first set
+        // v0.3.4 moved RouteToLot.Init to an alarm on a closure of ours, whose compiler-made name no later build has: after
+        // a save made in that minute the visit still has to run its Init. All four Inits of EA first set
         // mbServiceStarted (OnServiceStarting), nothing clears it, and no earlier state sets it: a visit whose Init ran, in
         // whatever place and with whatever queue, is never taken for one of these.
         static bool SwNeverRan(Situation visit)

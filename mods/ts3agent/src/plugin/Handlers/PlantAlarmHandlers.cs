@@ -11,7 +11,7 @@ namespace Ts3Agent
 {
     // plant_alarm (repro plant-alarm-repair, docs/1016 §9): the daily growth alarm of every plant in the world.
     //   {op: "drop", lost_hours: 240}  FORCED: takes the alarm of @plant0 (the first plant of the last garden_plant call) out of its
-    //                                  manager, as a save loaded without the mod does: the plant keeps its handle, the timer is gone.
+    //                                  manager: the plant keeps its handle, the timer is gone (the state plantalarmrepair looks for).
     //                                  Its last evaluation is set lost_hours back, as after that many hours without the alarm.
     //   {op: "mark"}  read, then remember which plants lost the alarm (handle set, no timer) and the state of all the others
     //   {op: "read"}  compare with the mark; new_handle of a lost plant: since the last mark or keep

@@ -206,7 +206,7 @@ namespace Ts3Fixes
             {
                 if (s == null || s.SituationExited || !s.AreParentsOutOfTown()) continue;
                 if (guard) { VacRepair(s, "load"); continue; }
-                ParentsLeavingTownSituation trip = s;  // without the repair: only the teen check a save in its 10 minutes lost
+                ParentsLeavingTownSituation trip = s;  // without the repair: only the teen check, if its 10 minutes were not over at the save
                 if (s.Teens != null && s.Teens.Count == 0 && !VacReturning(s)) VacLater(s.Lot, 10f, "Ts3Fixes vacteendelete", delegate { VacTeenCheck(trip); });
             }
         }

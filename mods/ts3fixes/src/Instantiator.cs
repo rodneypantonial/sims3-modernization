@@ -194,7 +194,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kSeasonImposterCold = false;  // with kSeasonImposter: lots away from the player rebuilt in play too, one per 2 s, nearest first (else at the next save)
         [Tunable] public static bool kPreferredService = false;    // opt-in, changes save data: service 'regular Sim' entries whose Sim left the pool dropped and re-picked (EaFixes.cs, issue #86)
         [Tunable] public static bool kSocialWorkerOnLot = false;   // opt-in until verified: a social worker already on the lot starts the visit 1 sim-minute later from a yielding alarm, not inside a constructor (EaFixes.cs, issue #87)
-        [Tunable] public static bool kPlantAlarmRepair = true;     // at world load: a plant whose daily growth alarm v0.3.0 to v0.3.4 lost from the save gets EA's alarm again (PlantAlarms.cs)
+        [Tunable] public static bool kPlantAlarmRepair = true;     // at world load: a plant without its daily growth alarm gets EA's alarm again (PlantAlarms.cs)
         [Tunable] public static bool kEaNullGuards = false;        // opt-in until verified: four EA null guards (bribe table, AddToSim(null), householdless pet motives, EnterWhileHolding(null)) (EaFixes.cs, issue #88)
         [Tunable] public static bool kShowStageThrowables = false; // opt-in, changes save data: show stage throwable items made only to read a cost are destroyed (EaFixes.cs, issue #90)
         [Tunable] public static bool kFirePitChair = false;        // opt-in, changes save data: fire pit test chairs destroyed before a save (EaFixes.cs, issue #90)
