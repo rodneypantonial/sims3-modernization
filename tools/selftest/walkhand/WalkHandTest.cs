@@ -39,10 +39,11 @@ static class WalkHandTest
         foreach (bool helperSaved in new[] { true, false })
         foreach (End end in new[] { End.Normal, End.Cancel, End.Reset, End.ResetLostRunning, End.Destroy })
         foreach (bool rebuildFirst in new[] { true, false })  // the world-load note runs before the Sim's task resumes [guess: order not read]
+        foreach (bool hh in new[] { false, true })            // household, selected or unknown scope: never handed
         {
             if (!rebuildFirst && (after != After.LoadMod || end == End.ResetLostRunning)) continue;  // the one corner not covered: see docs/1016 §15
             scenarios++;
-            string what = "L=" + L + " sw=" + sw + " style=" + style + " reqFirst=" + reqFirst + " map=" + map + " saves=" + saves + " " + after + " helperSaved=" + helperSaved + " " + end + " rebuildFirst=" + rebuildFirst;
+            string what = "L=" + L + " sw=" + sw + " style=" + style + " reqFirst=" + reqFirst + " map=" + map + " saves=" + saves + " " + after + " helperSaved=" + helperSaved + " " + end + " rebuildFirst=" + rebuildFirst + " hh=" + hh;
             Sim s = new Sim { Table = L };
             // GoHomeHook.RunHook before EA's Run: ghBefore and our record (GhWalkCount)
             if (style && sw) { s.FrameBefore = s.Table; s.Open = s.Table; }
@@ -52,7 +53,7 @@ static class WalkHandTest
             {
                 int walkBefore = s.Table;
                 // the save start: WalkHandSave (savestackmap on only)
-                if (map && s.Open > -2 && WalkHandCore.Hand(s.Open, s.Table, true, style, s.Helper > 0, true))
+                if (map && s.Open > -2 && WalkHandCore.Hand(s.Open, s.Table, true, style, s.Helper > 0, true, hh))
                 {
                     s.Helper = 1; s.Table++;          // run.RequestWalkStyle(style)
                     s.Table--;                        // sim.UnrequestWalkStyle(style)
@@ -63,6 +64,7 @@ static class WalkHandTest
                 Ok(s.Helper <= 1, "handed twice: " + what);
                 // the writer: a frame is left out only when nothing is left for its finally
                 mapped = map && WalkHandCore.MapFree(style, s.Helper > 0);
+                if (hh) Ok(!s.HandedHere && s.Helper == 0 && (!style || !mapped), "household Sim handed or its walk frame left out: " + what);
             }
             if (mapped) mappedCount++;
             bool mod = after != After.LoadNoMod;
@@ -79,7 +81,7 @@ static class WalkHandTest
                     // (docs/1016 §2 [inferred], docs/950 §2); EA's Run never runs again
                     s.Frame = false;
                     Cleanup(s);
-                    Check(s, L, Expected(L, sw, style, reqFirst, map, after, helperSaved, mapped), what);
+                    Check(s, L, Expected(L, sw, style, reqFirst, map, after, helperSaved, mapped, hh), what);
                     continue;
                 }
                 if (!mod) s.Frame = false;  // a mapped stack: EA's body, no hook frame
@@ -96,7 +98,7 @@ static class WalkHandTest
                 if (!leave && s.Table > s.FrameBefore) s.Table--;  // GhWalkRelease
             }
             Cleanup(s);  // EA: done, cancelled or reset, the interaction's Cleanup runs
-            int want = Expected(L, sw, style, reqFirst, map, after, helperSaved, mapped);
+            int want = Expected(L, sw, style, reqFirst, map, after, helperSaved, mapped, hh);
             if (want != L) gaps++;
             Check(s, L, want, what);
         }
@@ -112,12 +114,12 @@ static class WalkHandTest
     {
         foreach (int before in new[] { -1, 0, 1 })
         foreach (int count in new[] { -1, 0, 1, 2 })
-        for (int m = 0; m < 16; m++)
+        for (int m = 0; m < 32; m++)
         {
-            bool running = (m & 1) != 0, style = (m & 2) != 0, held = (m & 4) != 0, on = (m & 8) != 0;
-            bool want = on && style && running && !held && before >= 0 && count > before;
-            Ok(WalkHandCore.Hand(before, count, running, style, held, on) == want,
-                "Hand(" + before + "," + count + ",running=" + running + ",style=" + style + ",held=" + held + ",on=" + on + ")");
+            bool running = (m & 1) != 0, style = (m & 2) != 0, held = (m & 4) != 0, on = (m & 8) != 0, hh = (m & 16) != 0;
+            bool want = !hh && on && style && running && !held && before >= 0 && count > before;
+            Ok(WalkHandCore.Hand(before, count, running, style, held, on, hh) == want,
+                "Hand(" + before + "," + count + ",running=" + running + ",style=" + style + ",held=" + held + ",on=" + on + ",hh=" + hh + ")");
         }
         Ok(WalkHandCore.MapFree(false, false), "a Run with no walk style maps");
         Ok(WalkHandCore.MapFree(false, true), "no walk style, held: maps");
@@ -142,10 +144,10 @@ static class WalkHandTest
 
     // The oracle, written from the promise and not from the code: the fix releases EA's request once whenever our code is there to
     // see it; without the mod the result is EA's own (its leak), unless the save already holds the request on the interaction.
-    static int Expected(int L, bool sw, bool style, bool reqFirst, bool map, After after, bool helperSaved, bool mapped)
+    static int Expected(int L, bool sw, bool style, bool reqFirst, bool map, After after, bool helperSaved, bool mapped, bool hh)
     {
         if (!style) return L;                                   // EA's Run asked for nothing
-        bool handed = map && sw && reqFirst;                    // a save with savestackmap after EA's request
+        bool handed = !hh && map && sw && reqFirst;             // a save with savestackmap after EA's request (never a household Sim)
         if (after == After.LoadNoMod)
         {
             if (!mapped && !reqFirst) return L;                 // the Sim is reset before EA's Run made its request

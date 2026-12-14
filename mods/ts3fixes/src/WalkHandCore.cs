@@ -12,9 +12,12 @@ namespace Ts3Fixes
     {
         // At a save start: move the request? before = the count the hook read before EA's Run (< 0: its finally releases nothing);
         // count = the count now; running = the Sim's running interaction is that Run's; styleSet = a walk style other than
-        // AutoSelect; held = that interaction's helper already holds the style (handed earlier); on = the release is wanted.
-        public static bool Hand(int before, int count, bool running, bool styleSet, bool held, bool on)
+        // AutoSelect; held = that interaction's helper already holds the style (handed earlier); on = the release is wanted;
+        // household = a household, selected or unknown-scope Sim (IsPlayerSim): never handed, its request stays where EA put it
+        // and its stack keeps the old rule (held), project rule "household Sims stay as they are" (EA laptop, 2026-12-15).
+        public static bool Hand(int before, int count, bool running, bool styleSet, bool held, bool on, bool household)
         {
+            if (household) return false;
             if (!on || !styleSet || !running || held) return false;
             if (before < 0) return false;  // the finally would release nothing: leave EA's request where it is
             return count > before;          // EA's Run has made its request; before that there is nothing to move
@@ -46,3 +49,4 @@ namespace Ts3Fixes
 // mutant: ["map refuses a Run without style","return !styleSet || held;","return held;"]
 // mutant: ["finally ignores the hand of this session","return handedHere || held;","return held;"]
 // mutant: ["finally ignores the hand found after a load","return handedHere || held;","return handedHere;"]
+// mutant: ["household Sim handed","if (household) return false;",""]

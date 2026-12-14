@@ -131,7 +131,7 @@ namespace Ts3Fixes
             Sim.WalkStyle st = run == null ? Sim.WalkStyle.AutoSelect : WhStyle(run);
             bool styleSet = st != Sim.WalkStyle.AutoSelect;
             int now = styleSet ? GhCount(sim, st) : -1;
-            if (!WalkHandCore.Hand(before, now, run != null, styleSet, styleSet && WhHolds(run, sim, st), on)) return false;
+            if (!WalkHandCore.Hand(before, now, run != null, styleSet, styleSet && WhHolds(run, sim, st), on, IsPlayerSim(sim))) return false;  // IsPlayerSim, not HouseholdExempt: a save change, which HouseholdToo never lifts (CLAUDE.md)
             run.RequestWalkStyle(st);     // the interaction's helper: EA's Cleanup releases it
             sim.UnrequestWalkStyle(st);   // EA's Sim-level request, which only our finally would have released
             return true;

@@ -304,10 +304,11 @@ Idempotent by record, never by a second release: the hand-over refuses a Run who
 | stack written with our frame, load with the mod | handed: `Cleanup`, the `finally` finds the hold (load note or the running Run); not handed: the `finally`, as today | yes |
 | mod removed between save and load | nothing of ours runs. Mapped (always handed): EA's `Cleanup` releases it. Written with our frame: the task is dropped, the Sim reset, `Cleanup` runs: handed = released, not handed = EA's request stays, exactly vanilla (EA's own leak: vanilla never releases it either) | released or vanilla |
 | gohomewalk off at the Run's start, or vhomewalk off at the save | no hand-over, the frame is held: as today | as today |
+| household, selected or unknown-scope Sim (`IsPlayerSim`; EA laptop 2026-12-15: household Sims stay as they are; not `HouseholdExempt`, since this changes what the save holds and HouseholdToo never lifts save changes) | no hand-over, the frame is held (old rule), the `finally` releases as today | as today |
 | Run with `AutoSelect` | nothing requested; mapped | nothing to release |
 | GoHome run inline by another interaction (not the running one) | no hand-over, held: as today | as today |
 
-`tools/selftest/walkhand` models all of these (2432 scenarios: leaked request before or not, switch, style, request before or after the save, savestackmap, one or two saves, session / load with / without the mod, helper saved or not, normal / cancel / reset / reset that drops the running interaction / destroyed, load note before or after the task resumes) against an oracle written from the promise: never below the count before Run, exactly once where our code runs, vanilla where it does not.
+`tools/selftest/walkhand` models all of these (4864 scenarios: household or not, leaked request before or not, switch, style, request before or after the save, savestackmap, one or two saves, session / load with / without the mod, helper saved or not, normal / cancel / reset / reset that drops the running interaction / destroyed, load note before or after the task resumes) against an oracle written from the promise: never below the count before Run, exactly once where our code runs, vanilla where it does not.
 
 ### 15.4 Not known, and the one save run that answers it
 
