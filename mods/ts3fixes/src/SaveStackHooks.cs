@@ -101,34 +101,6 @@ namespace Ts3Fixes
         // RouteView, RouteSocial, RouteStuck) and put route changes back after the body (RouteJig, RouteUse, RouteReach2).
         static readonly Type[] sSmHelpers = { typeof(ReceiveHook), typeof(SyncWaitHook) };
 
-        // BuRouteHook's quiet walk (BlockedUse.cs, viewlenient's kStQuiet) clears Route.DoRouteFail for the body and puts it back
-        // after it: those routes, by reference, while the body runs (docs/1016 §14.2). A route whose flag the game cleared itself
-        // (a fail-path plan, a caller's choice) has nothing of ours to put back and is mapped. Kept for every Sim and with the switch
-        // off, so a save right after the switch goes on knows them. More than kSmQuiet at once (tasks that died in the body skip
-        // finally): every cleared flag counts as held again, the rule before 2026-12-14, until the session ends.
-        const int kSmQuiet = 64;
-        static readonly List<Route> sSmQuiet = new List<Route>();
-        static bool sSmQuietLost;
-
-        static void SmQuietBegin(Route r)
-        {
-            if (sSmQuiet.Count < kSmQuiet) sSmQuiet.Add(r);
-            else sSmQuietLost = true;
-        }
-
-        static void SmQuietEnd(Route r)
-        {
-            for (int i = sSmQuiet.Count - 1; i >= 0; i--) if (ReferenceEquals(sSmQuiet[i], r)) { sSmQuiet.RemoveAt(i); return; }
-        }
-
-        static bool SmHeld(Route r)
-        {
-            if (r.DoRouteFail) return false;
-            if (sSmQuietLost) return true;
-            for (int i = 0; i < sSmQuiet.Count; i++) if (ReferenceEquals(sSmQuiet[i], r)) return true;
-            return false;
-        }
-
         static void ApplySaveStacks()
         {
             if (!Patch(typeof(TaskStateCollection), "Write", null, typeof(SmWriteHook), "WriteHook", "WriteOrig")) SaveStackMap.Refused++;
@@ -409,6 +381,7 @@ namespace Ts3Fixes
         {
             List<int> refs = new List<int>();
             x.HasOurs = SmOurs(t.mThisObj);
+            bool off = false, show = false;
             for (int k = 0; t.mFields != null && k < t.mFields.Length; k++)
             {
                 TaskFieldReference r = new TaskFieldReference();
@@ -421,10 +394,15 @@ namespace Ts3Fixes
                 }
                 object v = SmReadHook.ValueOrig(id, r);
                 if (SmOurs(v)) x.HasOurs = true;
-                if (k >= x.Params) continue;
+                if (k >= x.Params) { show |= v is bool && (bool)v; continue; }
                 if (v != null && !m.Types[k].IsInstanceOfType(v)) x.TypesFit = false;
-                if (m.Top && m.On.Route && v is Route && SmHeld((Route)v)) x.Held = true;  // BuRouteHook puts it back after the body
+                off |= m.Top && m.On.Route && v is Route && !((Route)v).DoRouteFail;
             }
+            // BuRouteHook's quiet walk (BlockedUse.cs, viewlenient's kStQuiet) clears Route.DoRouteFail for the body and puts it back
+            // after it. While the body is asleep its local `show` is true only then; its other bool is set only on the way out
+            // (docs/1016 §14.2). Read from the stack, so RouteHook's own IL stays as in v0.3.5: a save of an older build finds every
+            // walking Sim's frame, and a quiet walk that came with the save is still known. A flag the game cleared itself is mapped.
+            x.Held = off && show;
             for (int k = 0; t.mEvalStack != null && k < t.mEvalStack.Length; k++)
             {
                 object v = t.mEvalStack[k];
@@ -539,15 +517,12 @@ namespace Ts3Fixes
 // mutant: ["reference fields not listed","refs.Add(SmReadHook.ResolveOrig(id, ref r) ? r.mFrameIndex : -1);",""]
 // mutant: ["stack references not listed","if (v is TaskFieldReference) refs.Add(((TaskFieldReference)v).mFrameIndex);\n                else if","if"]
 // mutant: ["argument types not compared","!m.Types[k].IsInstanceOfType(v)","false"]
-// mutant: ["held route passes","SmHeld((Route)v)","false"]
-// mutant: ["every route is held","SmHeld((Route)v)","true"]
+// mutant: ["held route passes","x.Held = off && show;",""]
+// mutant: ["every cleared flag held","x.Held = off && show;","x.Held = off;"]
+// mutant: ["set flag held","x.Held = off && show;","x.Held = show;"]
+// mutant: ["any bool local","show |= v is bool && (bool)v;","show |= v is bool;"]
+// mutant: ["every route is held","!((Route)v).DoRouteFail","true"]
 // mutant: ["held route of any hook","m.Top && m.On.Route && v is Route","v is Route"]
-// mutant: ["quiet route not kept","if (sSmQuiet.Count < kSmQuiet) sSmQuiet.Add(r);","if (sSmQuiet.Count < kSmQuiet) { }"]
-// mutant: ["quiet list never full","else sSmQuietLost = true;",""]
-// mutant: ["quiet route kept after the body","if (ReferenceEquals(sSmQuiet[i], r)) { sSmQuiet.RemoveAt(i); return; }","if (ReferenceEquals(sSmQuiet[i], r)) return;"]
-// mutant: ["full list ignored","if (sSmQuietLost) return true;",""]
-// mutant: ["set flag held","if (r.DoRouteFail) return false;",""]
-// mutant: ["every cleared flag held","            return false;\n        }\n\n        static void ApplySaveStacks()","            return true;\n        }\n\n        static void ApplySaveStacks()"]
 // mutant: ["unknown method is the game's","m.Ours = true; m.Target = -1;","m.Types = new Type[0];"]
 // mutant: ["unknown method is a helper","m.Ours = true; m.Target = -1;","m.Ours = true;"]
 // mutant: ["callback target not searched"," || SmOurs(x.Target)",""]
