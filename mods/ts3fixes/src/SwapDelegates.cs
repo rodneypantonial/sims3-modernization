@@ -76,12 +76,27 @@ namespace Ts3Fixes
             bool map = on && SdEligible(owners.Count, extra);
             // self = no remap (Simulator.TypeFoundHandler returns false when the name is unchanged)
             ScriptCore.ScriptProxy.SetLogicReplacement(hook.FullName, map ? owners[0].FullName : hook.FullName);
+            if (map) sSdSave[hook] = owners[0]; else sSdSave.Remove(hook);
             sSdState[hook] = map ? "mapped " + owners[0].FullName
                 : !on ? "off" : owners.Count != 1 ? "left alone: " + owners.Count + " owners" : "left alone: " + extra + " other methods";
             int mapped = 0, left = 0;
             foreach (KeyValuePair<Type, string> kv in sSdState) { if (kv.Value.StartsWith("mapped")) mapped++; else if (kv.Value.StartsWith("left")) left++; }
             int[] c = PatchCounters();
             c[2687] = mapped; c[2688] = left;
+        }
+
+        static readonly Dictionary<Type, Type> sSdSave = new Dictionary<Type, Type>();  // hook class -> the class a save names
+
+        // Swapped into ScriptCore.PersistedClassDB.GetPersistedClassRef (docs/1016 §5): a save names EA's class, so a delegate
+        // to a swapped method also loads without our package.
+        public class SdClassRefHook
+        {
+            public int RefHook(Type type)
+            {
+                Type owner;
+                return RefOrig(type != null && sSdSave.TryGetValue(type, out owner) ? owner : type);
+            }
+            public int RefOrig(Type type) { return 0; }
         }
 
         // World load (Instantiator): the tuning is read by now; re-apply the table so a tuning change takes effect for the
