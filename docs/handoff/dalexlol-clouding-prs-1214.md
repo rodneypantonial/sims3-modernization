@@ -84,4 +84,4 @@ Still to run, one at a time: native selftest (EA), fixes for EA 1.69 and Steam 1
 ### Run results (42ce2fec8)
 
 Green: native selftest (EA) with the save mark tests, native mutants 8/8, fixes for EA 1.69 and Steam 1.67, householdexempt 112/112, recloud 182/182, savebarrier 7/7, cloudedcensus.
-Red, not looked into (nor whether the base has them): recloudtrigger 171 killed, 1 survived (killed mutation: far anchor dropped); frozenpageout 299/300, anchor missing: "slice throw keeps the freeze". Not ready to merge.
+Red, not looked into (nor whether the base has them): recloudtrigger 171 killed, 1 survived (survivor: "route cross: commit hold dropped", anchor text outdated); frozenpageout 299/300, anchor missing: "slice throw keeps the freeze". Not ready to merge.

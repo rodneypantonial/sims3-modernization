@@ -448,7 +448,7 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'end check fail ignored', 'left != 0 || fpoBad)', 'left != 0)'],
     ['CloudedRecloud.cs', 'OutT = now', 'FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks,', 'FrozenPageOutCore.OutClock(false, sFpoTicks,'],
     ['CloudedRecloud.cs', 'cap gate removed', 'if (fw != null) { RcSliceFlush(s.Id, fw); return; }', ''],
-    ['CloudedRecloud.cs', 'slice throw keeps the freeze', 'sRcDamaged = true; FpoRelease(s.Id); r = "recloud: FAIL slice threw ', 'sRcDamaged = true; r = "recloud: FAIL slice threw '],
+    ['CloudedRecloud.cs', 'slice throw keeps the freeze', 'sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id); r = "recloud: FAIL slice threw ', 'sRcDamaged = true; RcDropThrew(s, x); r = "recloud: FAIL slice threw '],
     ['CloudedRecloud.cs', 'world reset keeps the freeze', 'FpoReset(); sRcLots.Clear();', 'sRcLots.Clear();'],
     ['Instantiator.cs', 'switch default off', 'kCloudedFrozenPageOut = true;', 'kCloudedFrozenPageOut = false;'],
     ['CloudedRecloud.cs', 'census guard dropped', 'if (!FrozenPageOutCore.SameIds(vector, now))', 'if (false)'],

@@ -243,7 +243,7 @@ if (process.argv.includes('--mutate')) {
     ['rcl', 'route cross: household near router passes', '&& !x.Household && !x.Reach && !RtCrosses', '&& !x.Reach && !RtCrosses'],
     ['rcl', 'route cross: a Sim that reaches the lot passes', '&& !x.Reach && !RtCrosses', '&& !RtCrosses'],
     ['rcl', 'route cross: without its switch', 'if (RtCrossOn() && RtOurs(lot.LotId)', 'if (RtOurs(lot.LotId)'],
-    ['rt', 'route cross: commit hold dropped', 'if (r == null && !far && RtCrossOn() && RtCrosses(x, m.Box)) return', 'if (false) return'],
+    ['rt', 'route cross: commit hold dropped', 'if (r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box)) return', 'if (false) return'],
     ['rt', 'route cross: blind route is free', 'if (x.Blind != null) return RtHeld(x.Blind);', ''],
     ['rt', 'route cross: a route read that threw is free', ' x.Blind = "route threw";', ''],
     ['rt', 'route cross: a far household group is an NPC', 'BlindHolds(x.At.x, x.At.z, box, x.Hh,', 'BlindHolds(x.At.x, x.At.z, box, false,'],
