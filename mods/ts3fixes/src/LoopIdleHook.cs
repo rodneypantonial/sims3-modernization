@@ -38,6 +38,26 @@ namespace Ts3Fixes
                 QwIdleAfter(me);
             }
 
+            // LoopIdleHook.IdleHook as released in v0.3.4, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap,
+            // docs/handoff/old-hook-bodies-1214.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            public void IdleHook_v034()
+            {
+                Sim me = (Sim)(object)this;
+                RwIdleBefore(me);
+                if (!NpIdleBefore(me))
+                {
+                    if (me.BridgeOrigin != null) BgLoopIdle(me, ShortcutOn("bridgeguard"));  // BridgeGuard.cs, before the bridge is read
+                    BridgeOrigin bo = me.BridgeOrigin;  // read after the steps above, as the bridge hook did
+                    if (bo == null) IdleOrig();
+                    else
+                    {
+                        try { IdleOrig(); }
+                        catch (SacsErrorException e) { if (!LiDropped(me, bo, e)) throw; }
+                    }
+                }
+                QwIdleAfter(me);
+            }
+
             public void IdleOrig() { }  // receives Sim.LoopIdle's original body
         }
     }

@@ -449,6 +449,21 @@ namespace Ts3Fixes
                 return s;
             }
 
+            // BuRouteHook.RouteBlocked as released in v0.3.4, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap,
+            // docs/handoff/old-hook-bodies-1214.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            int RouteBlocked_v034(Route r, bool afterWalk)
+            {
+                Sim sim = OwnerSim;
+                int s = RouteUse(sim, r, afterWalk);
+                if (s == kStNext) s = RouteReach(sim, r, afterWalk);
+                if (s == kStNext) s = RouteReach2(sim, r, afterWalk);
+                if (s == kStNext) s = RouteView(sim, r, afterWalk);
+                if (s == kStNext) s = RouteSocial(sim, r, afterWalk);
+                if (s == kStStuck) s = RouteStuck(r);  // a failed plan the rules above leave to the game: unstuck's look first (Unstuck.cs)
+                if (s == kStEa) s = afterWalk ? kStNo : kStOrig;
+                return s;
+            }
+
             // socialjigclip (SocialJigClip.cs, docs/761): a plan that only another pair's social jig blocks. After the grace
             // the Sim walks with that jig's footprint ignored (Sims, objects, walls and doors still block); a goal inside
             // the jig keeps the game's answer. No catch round the walk.
@@ -507,6 +522,49 @@ namespace Ts3Fixes
                 try
                 {
                     if (walked && (k.Assist == null || k.Assist.ClipWalk)) BuRemember(sim, k, false);  // a normal walk (reachplay's no-clip slots) needs no way out
+                    else PatchCounters()[kBuClipStopped]++;
+                }
+                catch (ResetException) { throw; }
+                catch (Exception e) { BuError(4, e); }
+                return walked ? kStYes : kStNo;
+            }
+
+            // BuRouteHook.RouteUse as released in v0.3.4, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap,
+            // docs/handoff/old-hook-bodies-1214.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            int RouteUse_v034(Sim sim, Route r, bool afterWalk)
+            {
+                // woohoosnap / pairsnap (WooHooSnap.cs, docs/686 §20): a WooHoo partner's or a paired social's failed plan
+                WhsCase w = null;
+                try { w = WhsBegin(sim, r, afterWalk); }
+                catch (ResetException) { throw; }
+                catch (Exception e) { WhsError(false, 0, e); }
+                if (w != null) return RouteSnap(sim, r, w);
+                BuCase k = null;
+                try { k = BuBegin(sim, r); }
+                catch (ResetException) { throw; }
+                catch (Exception e) { BuError(0, e); }
+                if (k == null) return kStNext;
+                if (k.Near != null && !RouteOrig(k.Near))
+                {
+                    PatchCounters()[kBuNearStopped]++;  // cancelled or stopped on the way: the game's answer for the failed plan
+                    return kStStuck;
+                }
+                int step = BlockedUseCore.kKeep;
+                try { step = BuApproach(sim, r, k); }
+                catch (ResetException) { throw; }
+                catch (Exception e)
+                {
+                    BuError(1, e);
+                    try { BuRestoreOptions(r, k); r.PlanResult = k.Saved; } catch (Exception) { }
+                }
+                if (step == BlockedUseCore.kSnap) return kStYes;
+                if (step != BlockedUseCore.kClip) return kStStuck;
+                bool walked;
+                try { walked = RouteOrig(r); }
+                finally { BuRestoreOptions(r, k); }
+                try
+                {
+                    if (walked) BuRemember(sim, k, false);
                     else PatchCounters()[kBuClipStopped]++;
                 }
                 catch (ResetException) { throw; }

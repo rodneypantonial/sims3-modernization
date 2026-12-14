@@ -33,16 +33,9 @@ const LANDING = `        public class VnInst
         }
 `;
 
-// GetMethodChecksum 0xD83680 (1.67) [verified]: FNV-1 over the IL without metadata tokens; the last byte is never read
-export function ilSum(il: Buffer): number {
-  let h = 0x50c5d1e;
-  for (const i of decodeAll(il, 0, il.length).ins) {
-    if (il.length - i.at <= 1) break;
-    const end = i.tok ? i.next - 4 : i.next;
-    for (let p = i.at; p < end; p++) h = (Math.imul(h, 0x1000193) ^ il[p]) >>> 0;
-  }
-  return h;
-}
+// GetMethodChecksum: FNV-1 over the IL without metadata tokens (tools/il-checksum.ts, shared with tools/selftest/ssremap)
+import { ilSum } from '../../il-checksum.ts';
+export { ilSum };
 
 type Dll = { old: Map<string, number>; vn: Map<string, number>; frame: Map<string, string>; dup: (sum: number) => string[]; hookUsers: string[]; apply: string[]; tuning?: string };
 function bodies(file: string): Dll {

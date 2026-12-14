@@ -349,6 +349,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/local-re/prep.ts': 'one-off pilot data prep (docs/871); needs game copy + packets',
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
   'tools/selftest/csc-shim.ts': 'library imported by the C# self-check runners (they exercise it); no entry point',
+  'tools/il-checksum.ts': 'library (the game IL checksum); tools/selftest/savedlanding and tools/selftest/ssremap exercise it',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
   'tools/imposter-count.ts': 'read-only report over the installed game .world files (docs/382); needs the game install',
   'tools/ai-usage.ts': 'appends the local Claude usage file to docs/ai-usage.md; no logic to test',
