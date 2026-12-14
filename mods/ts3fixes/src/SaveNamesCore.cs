@@ -30,6 +30,17 @@ namespace Ts3Fixes
             return "savenames: methods=" + Count + ", written=" + Hits + ", mapped=" + Mapped + ", unresolved=" + Unresolved + ", errors=" + Errors;
         }
 
+        static int sHits0, sMapped0, sUnresolved0, sErrors0;
+
+        // The counts since the last call (one save, or one load), null when nothing happened. The totals stay.
+        public static string Since(string what)
+        {
+            int h = Hits - sHits0, m = Mapped - sMapped0, u = Unresolved - sUnresolved0, e = Errors - sErrors0;
+            sHits0 = Hits; sMapped0 = Mapped; sUnresolved0 = Unresolved; sErrors0 = Errors;
+            if ((h | m | u | e) == 0) return null;
+            return "savenames " + what + ": written=" + h + ", mapped=" + m + ", unresolved=" + u + ", errors=" + e;
+        }
+
         public static int Count { get { return sByHandle.Count; } }
         public static IEnumerable<Target> All { get { return sByHandle.Values; } }
 
@@ -163,3 +174,22 @@ namespace Ts3Fixes
         }
     }
 }
+// tools/selftest/savenames/run.ts
+// mutant: ["second record wins","if (!sByHandle.TryGetValue(m.MethodHandle.Value, out t))","sByHandle.TryGetValue(m.MethodHandle.Value, out t);"]
+// mutant: ["second hook not recorded","if (!t.Hooks.Contains(hook)) t.Hooks.Add(hook);","if (t.Hooks.Count == 0) t.Hooks.Add(hook);"]
+// mutant: ["hooked method written as it is","return t.Saved;","return m;"]
+// mutant: ["write error not counted","catch (Exception) { Errors++; return m; }","catch (Exception) { return m; }"]
+// mutant: ["write error loses the method","catch (Exception) { Errors++; return m; }","catch (Exception) { Errors++; return null; }"]
+// mutant: ["hook class named in the save","public override Type DeclaringType { get { return mOwner; } }","public override Type DeclaringType { get { return mLive.DeclaringType; } }"]
+// mutant: ["hook's parameter types in the save","mParams[i] = new Param(t.Types[i]);","mParams[i] = new Param(TypesOf(t.Live)[i]);"]
+// mutant: ["old name by the game's types only","if (Same(types, t.Types) || Same(types, TypesOf(t.Live)))","if (Same(types, t.Types))"]
+// mutant: ["name by the hook's types only","if (Same(types, t.Types) || Same(types, TypesOf(t.Live)))","if (Same(types, TypesOf(t.Live)))"]
+// mutant: ["any class resolves","t.Owner != null && t.Owner.FullName == cls","t.Owner != null"]
+// mutant: ["hook class ignored","if (t.Hooks.Contains(cls))","if (false)"]
+// mutant: ["two candidates: the last one","if (n == 1) return hit.Live;","if (n >= 1) return hit.Live;"]
+// mutant: ["changed types lost","if (n == 0 && byHook && of.Count == 1 &&","if (false &&"]
+// mutant: ["changed types for any class","if (n == 0 && byHook && of.Count == 1 &&","if (n == 0 && of.Count == 1 &&"]
+// mutant: ["parameter count ignored","(types == null || types.Length == of[0].Types.Length)","true"]
+// mutant: ["cut names not indexed","if (w != t.Name) Index(sAnon, w, t);",""]
+// mutant: ["log line counts the session","sHits0 = Hits; sMapped0","sMapped0"]
+// mutant: ["empty log line","if ((h | m | u | e) == 0) return null;",""]

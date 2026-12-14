@@ -320,10 +320,33 @@ namespace Ts3Fixes
                 try { init(); }
                 finally { sSwRunning = false; }
             };
-            AlarmHandle h = am.AddAlarm(1f, TimeUnit.Minutes, later, "Ts3Fixes socialworkeronlot", AlarmType.DeleteOnReset, worker);
+            AlarmHandle h = am.AddAlarm(1f, TimeUnit.Minutes, later, "Ts3Fixes socialworkeronlot", AlarmType.NeverPersisted, worker); // our code: never in a save, SocialWorkerWorldLoad sets it again
             am.AlarmWillYield(h);
             PatchCounters()[383]++;
             return true;
+        }
+
+        // World load: a visit saved in the minute before its deferred Init. The worker is on the lot with an empty queue, so
+        // nothing else moves the visit on. Init goes through the hook, which defers it again.
+        public static void SocialWorkerWorldLoad()
+        {
+            if (!ShortcutOn("socialworkeronlot")) return;
+            foreach (SocialWorkerChildAbuseSituation s in Situation.GetSituations<SocialWorkerChildAbuseSituation>())
+            { SocialWorkerChildAbuseSituation.RouteToLot r = SwStuck(s) as SocialWorkerChildAbuseSituation.RouteToLot; if (r != null) r.Init(s); }
+            foreach (SocialWorkerAdoptionSituation s in Situation.GetSituations<SocialWorkerAdoptionSituation>())
+            { SocialWorkerAdoptionSituation.RouteToLot r = SwStuck(s) as SocialWorkerAdoptionSituation.RouteToLot; if (r != null) r.Init(s); }
+            foreach (SocialWorkerPetAdoptionSituation s in Situation.GetSituations<SocialWorkerPetAdoptionSituation>())
+            { SocialWorkerPetAdoptionSituation.RouteToLot r = SwStuck(s) as SocialWorkerPetAdoptionSituation.RouteToLot; if (r != null) r.Init(s); }
+            foreach (SocialWorkerPetPutUpSituation s in Situation.GetSituations<SocialWorkerPetPutUpSituation>())
+            { SocialWorkerPetPutUpSituation.RouteToLot r = SwStuck(s) as SocialWorkerPetPutUpSituation.RouteToLot; if (r != null) r.Init(s); }
+        }
+
+        static Situation SwStuck(ServiceSituation s)
+        {
+            if (s == null || s.SituationExited || s.Child == null || s.Lot == null) return null;
+            Sim w = s.Worker;
+            if (w == null || w.HasBeenDestroyed || w.LotCurrent != s.Lot || w.InteractionQueue == null || w.InteractionQueue.Count > 0) return null;
+            return s.Child;
         }
 
         public class SwAbuseHook

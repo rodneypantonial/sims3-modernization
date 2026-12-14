@@ -186,6 +186,13 @@ namespace Ts3Fixes
             return m;
         }
 
+        // One line per save and per world load that met a swapped method's name.
+        public static void SaveNamesLog(string what)
+        {
+            string line = SaveNames.Since(what);
+            if (line != null) ShortcutLog(line);
+        }
+
         static readonly List<string> sSnLost = new List<string>();  // first 64 different lines
 
         static void SnLost(bool unresolved, string what, string name)
@@ -198,3 +205,19 @@ namespace Ts3Fixes
         }
     }
 }
+// tools/selftest/savenames/run.ts
+// mutant: ["reader drops the result of the game","return r != null ? r : SnReread(reader, pr, type, at, 1, null);","return SnReread(reader, pr, type, at, 1, null);"]
+// mutant: ["single not read again","return r != null ? r : SnReread(reader, pr, type, at, 1, null);","return r;"]
+// mutant: ["list not read again","if (n == (r == null ? 0 : ((Delegate)r).GetInvocationList().Length)) return r;","if (n >= 0) return r;"]
+// mutant: ["partial list not completed","if (n == (r == null ? 0 : ((Delegate)r).GetInvocationList().Length)) return r;","if (r != null) return r;"]
+// mutant: ["writer ignores the switch","ShortcutOn(\"swapdelegates\") ? SaveNames.ForSave(m) : m","SaveNames.ForSave(m)"]
+// mutant: ["reader ignores the switch","if (!ShortcutOn(\"swapdelegates\")) return had;",""]
+// mutant: ["stream left where our read ended","finally { reader.Seek(end, 0); }","finally { }"]
+// mutant: ["static callbacks dropped","if (m == null || (target == null && !m.IsStatic)) continue;","if (m == null || target == null) continue;"]
+// mutant: ["wrong signature not counted","SnLost(true, \"signature\", m.Name); continue;","continue;"]
+// mutant: ["read error not counted","SaveNames.Errors++; SnLost(false, \"read error\"","SnLost(false, \"read error\""]
+// mutant: ["unresolved not counted","if (unresolved) SaveNames.Unresolved++;",""]
+// mutant: ["unresolved logged every time","if (sSnLost.Count >= 64 || sSnLost.Contains(line)) return;",""]
+// mutant: ["mapped not counted","if (m != null) SaveNames.Mapped++;","if (m != null) { }"]
+// mutant: ["retired hooks forgotten","if (m.Name == method) SaveNames.Record(","if (false) SaveNames.Record("]
+// mutant: ["list written in one piece","ScriptCore.Persist.WriteCompressedUint(writer, (uint)list.Length);","ScriptCore.Persist.WriteCompressedUint(writer, 1);"]

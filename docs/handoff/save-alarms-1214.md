@@ -1,6 +1,6 @@
 # Save alarms: handoff (2026-12-14, third agent)
 
-State: the code for one general rule is written. **Not compiled, no C# self test, nothing run in the game.**
+State: the code for one general rule is written. **Not compiled against the game, nothing run in the game.**
 
 ## What is there
 - `mods/ts3fixes/src/SaveNamesCore.cs` (no game types): `Record` keeps the game's class, name and parameter types of every method `Patch` is asked to hook, before the first swap (first owner wins). `ForSave` gives the writer a `SavedMethod` (derives from `MethodInfo`), or the method itself on any error. `Resolve(class, name, types)` finds the hooked method by a hook class or by the game's class.
@@ -15,13 +15,20 @@ State: the code for one general rule is written. **Not compiled, no C# self test
 - The writer takes the wrapper: type code 24 is given to any class assignable to `MethodInfo` that is no enum, array or value type. It reads `DeclaringType`, `Name`, `GetParameters` and `IsGenericMethod`.
 - Object entry 24: class reference, name reference, types reference, generic arguments. Entry 26 (a type): compressed class index plus 1.
 
+## Done by the fourth agent
+- Suite `tools/selftest/savenames/run.ts`: 178 checks pass (fakes of the game's reader and writer; not the real ones).
+- 33 mutant lines in the two source files, **not run yet**.
+- `tools/saved-hook-names.ts` and the suite are entered in `selftest-all.ts` and `selftest-pure.txt`.
+- One log line per save and per load (`SaveNamesLog`), only when something was counted.
+- Alarms that call our code: EaFixes `later` and EaVacation `f` were saved, now `NeverPersisted`; `SocialWorkerWorldLoad` and `VacationWorldLoad` set them again. EaSpread `change` calls the game's own Lot.ChangeSeason: no change needed.
+
 ## Open, in this order
-1. Compile EA 1.69 and Steam 1.67: `sal/b-ea.sh` and `sal/b-steam.sh` in the scratchpad, through `capped.ps1` (they wait with `waitfor.ts`; the hook refuses sleep loops).
-2. `tools/selftest/savenames/run.ts` (CSC class in `selftest-all.ts`): compile both SaveNames files with small fakes of the stream, `IPersistReader`/`IPersistWriter` and `Fixes`. Cases: write and read back, an old hook name, two hooks on one method, one hook with two owners, different parameter types, an error at the write gives the old result, an unresolved name is counted and logged, the stream position after the read. Mutants for each.
-3. Enter `tools/saved-hook-names.ts` (check and `--self-check`) in `selftest-all.ts`; add mutants.
-4. Counts per save (the task asks for that): reset or log the difference at each save.
-5. `docs/index.md`, `PLAN.md`, README line, then the related suites.
+1. Results of the line `sal/line.sh b-ea.sh b-steam.sh`: `sal/b-ea.log`, `sal/b-steam.log` in the scratchpad. The code has not compiled against the game's assemblies before that.
+2. Mutants: `bash sal/line.sh mut.sh`, result in `sal/mut.log`.
+3. `selftest-all.ts --only` for the suites of swapped delegates, Patch and saving, then all.
+4. `SocialWorkerWorldLoad` has no self test and no game run: it takes an empty interaction queue at world load as the sign of a stuck visit [inferred].
+5. `docs/index.md`, `PLAN.md`, README line.
 
 ## Can still be lost
-- Alarms whose callback is a method of our own code and that are not `NeverPersisted` (EaFixes `later`, EaSpread `change`, EaVacation `f`): without the mod nothing can run them. Not traced further.
+- Saved in the minute before a deferred social worker visit, or while a vacation check waits, and then played without the mod: that visit or trip stays stuck. With the switch `vacstoreguard` off, the teen check is not set again at load.
 - Alarms already dropped by an earlier load and save.

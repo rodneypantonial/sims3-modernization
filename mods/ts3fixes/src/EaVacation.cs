@@ -109,7 +109,7 @@ namespace Ts3Fixes
         static void VacLater(Lot owner, float minutes, string name, AlarmTimerCallback f)
         {
             AlarmManager am = AlarmManager.Global;
-            AlarmHandle h = am.AddAlarm(minutes, TimeUnit.Minutes, f, name, AlarmType.DeleteOnReset, owner);
+            AlarmHandle h = am.AddAlarm(minutes, TimeUnit.Minutes, f, name, AlarmType.NeverPersisted, owner); // our code: never in a save, VacationWorldLoad checks again
             am.AlarmWillYield(h); // the return instantiates Sims, like EA's own bring-back alarm
         }
 

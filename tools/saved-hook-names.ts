@@ -3,7 +3,7 @@
 // disappear from mods/ts3fixes/src.
 //   node tools/saved-hook-names.ts               check the source against docs/data/saved-hook-names.txt (exit 1 on a lost name)
 //   node tools/saved-hook-names.ts --add <tag>   add the names of a release tag (at every release)
-//   node tools/saved-hook-names.ts --self-check  fixtures
+//   node tools/saved-hook-names.ts --self-check  fixtures, then the check (selftest-all.ts runs this)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -42,7 +42,6 @@ function main(args: string[]): void {
       && lost(['YHook\tGo'], src.replace('"Go"', '"Gone"')).length === 1;
     console.log(`saved-hook-names self-check: ${ok ? 'ok' : 'FAIL'}`);
     if (!ok) process.exit(1);
-    return;
   }
   if (args[0] === '--add') {
     const tag = args[1];
