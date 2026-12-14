@@ -305,6 +305,15 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  // docs/2016 household things hold the lot
+  ['owned hold: unknown owner may go', 'if (!ownerKnown) return true;\n            if (onOwnerLot)', 'if (!ownerKnown) return false;\n            if (onOwnerLot)'],
+  ['owned hold: own lot holds itself', 'if (onOwnerLot) return false;', ''],
+  ['owned hold: unknown active household lets go', 'if (ownerHasHousehold) return !activeKnown || ownerActive;', 'if (ownerHasHousehold) return ownerActive;'],
+  ['owned hold: other families hold too', 'if (ownerHasHousehold) return !activeKnown || ownerActive;', 'if (ownerHasHousehold) return true;'],
+  ['owned hold: an empty home lets go', 'return ownerIsHome || ownerBought;', 'return ownerBought;'],
+  ['owned hold: a bought lot lets go', 'return ownerIsHome || ownerBought;', 'return ownerIsHome;'],
+  ['grave hold: any grave', 'original != 0 && (!activeKnown || original == active)', 'original != 0'],
+  ['grave hold: no-household grave', 'original != 0 && (!activeKnown || original == active)', '(!activeKnown || original == active)'],
   // docs/370 §224 keep row beside a hold KeepPlan never saw
   ['keep pins: any lot key counts as checked', 'if (checkedKeys == null || !checkedKeys.Contains(k)) return false;', ';'],
   ['keep pins: one checked key covers the lot', 'if (checkedKeys == null || !checkedKeys.Contains(k)) return false;', 'if (checkedKeys != null && checkedKeys.Contains(k)) return true;'],

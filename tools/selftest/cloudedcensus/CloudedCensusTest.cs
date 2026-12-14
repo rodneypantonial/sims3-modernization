@@ -150,6 +150,17 @@ static class CloudedCensusTest
         Check(CloudedCore.WbdLateKill(false, false, true) && !CloudedCore.WbdLateKill(false, false, false), "origin unknown: the strict surplus rule (§93)");
         Check(CloudedCore.ForeignOwnedOut(true, true, false), "NPC-owned object parked on the lot: foreign, out of the count (kept in the world)");
         Check(!CloudedCore.ForeignOwnedOut(true, true, true), "household-owned (or unknown active household outside Play Flow) foreign object: counted (strict)");
+        // docs/2016: (ownerKnown, onOwnerLot, ownerHasHousehold, activeKnown, ownerActive, ownerIsHome, ownerBought)
+        Check(CloudedCore.OwnedHold(true, false, true, true, true, true, false), "owned hold: the household's guitar on a park stays");
+        Check(!CloudedCore.OwnedHold(true, false, true, true, false, true, false), "owned hold: another family's object may go");
+        Check(CloudedCore.OwnedHold(true, false, true, false, false, true, false), "owned hold: active household unknown, any household's object stays");
+        Check(CloudedCore.OwnedHold(false, false, false, true, false, false, false), "owned hold: no owner lot = unknown = household");
+        Check(!CloudedCore.OwnedHold(true, true, true, false, false, true, true), "owned hold: an object on its own lot never holds it");
+        Check(CloudedCore.OwnedHold(true, false, false, true, false, true, false), "owned hold: owner home empty (moved out): unknown, stays");
+        Check(CloudedCore.OwnedHold(true, false, false, true, false, false, true), "owned hold: owner lot bought by the household: stays");
+        Check(!CloudedCore.OwnedHold(true, false, false, true, false, false, false), "owned hold: a community lot's own object elsewhere may go");
+        Check(CloudedCore.GraveHold(true, 7, 7) && !CloudedCore.GraveHold(true, 7, 8) && !CloudedCore.GraveHold(true, 0, 8), "grave hold: the household's grave stays, others may go");
+        Check(CloudedCore.GraveHold(false, 7, 0) && !CloudedCore.GraveHold(false, 0, 0), "grave hold: active household unknown, any household's grave stays");
         Check(!CloudedCore.ForeignOwnedOut(false, true, false) && !CloudedCore.ForeignOwnedOut(true, false, false), "owner unresolved or this lot: counted");
         Check(CloudedCore.WbdReplayDue(0) && CloudedCore.WbdReplayDue(CloudedCore.kFlagWbData) && !CloudedCore.WbdReplayDue(CloudedCore.kFlagPaged | CloudedCore.kFlagWbData), "world-builder step: born rows only, a re-cloud row keeps its data objects");
         // §63 Piano: off a community lot no role-giver pin (EA's RoleManagerTask skips it); on one the key is "role giver" (proxy serves it)

@@ -2553,6 +2553,18 @@ namespace Ts3Fixes
         {
             return ownerKnown && ownerIsOtherLot && !ownerHouseholdExempt;
         }
+        // docs/2016: an object standing on a lot is a household thing. No owner lot: unknown, so household. Owned by the lot it stands on: no.
+        // Owner lot with a household: the active one, or any while the active one is unknown. Owner lot without one: an empty home (the
+        // household may have moved out of it) or a property the household bought; a community lot's own things are nobody's.
+        public static bool OwnedHold(bool ownerKnown, bool onOwnerLot, bool ownerHasHousehold, bool activeKnown, bool ownerActive, bool ownerIsHome, bool ownerBought)
+        {
+            if (!ownerKnown) return true;
+            if (onOwnerLot) return false;
+            if (ownerHasHousehold) return !activeKnown || ownerActive;
+            return ownerIsHome || ownerBought;
+        }
+        // a grave of the household: a Sim who died on the lot leaves one whose owner lot is that lot (Urnstone.mOriginalHouseholdId, 0 = none)
+        public static bool GraveHold(bool activeKnown, ulong original, ulong active) { return original != 0 && (!activeKnown || original == active); }
         public static bool CheckAfterReplay(int passes, int dataObjectsLeft)
         {
             return dataObjectsLeft <= 0 || passes >= kWbdMaxPasses;

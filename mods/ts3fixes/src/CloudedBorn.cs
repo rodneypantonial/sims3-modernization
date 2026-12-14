@@ -768,7 +768,7 @@ namespace Ts3Fixes
         {
             try
             {
-                bool sim = false, suitcase = false, car = false, owned = false;
+                bool sim = false, suitcase = false, car = false, owned = false, oh = OhOn();
                 foreach (Sim s in lot.GetObjects<Sim>()) if (s != null && IsPlayerSim(s)) sim = true;
                 foreach (GameObject g in lot.GetObjects<GameObject>())
                 {
@@ -779,7 +779,9 @@ namespace Ts3Fixes
                         Lot o = g.GetOwnerLot();
                         if (o != null && o.Household != null && (hh == null || o.Household == hh)) car = true;
                     }
-                    else if (OhOn() && OhHousehold(g, lot)) owned = true;   // docs/2016 cloudedownedhold: any household-owned object off its own lot holds the lot
+                    // docs/2016 cloudedownedhold: any household thing holds the lot. No owner lot is left to the take-out (RcObjectsRefusal):
+                    // at the load mark an object may not have started, and EA sets the owner lot at its start
+                    if (oh && !owned && g.GetOwnerLot() != null && OhHousehold(g, lot, hh)) owned = true;
                 }
                 return CloudedCore.Held(sim, suitcase, car || owned);
             }

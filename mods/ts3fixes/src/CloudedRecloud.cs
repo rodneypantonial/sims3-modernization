@@ -875,6 +875,7 @@ namespace Ts3Fixes
             if (fest != null) return fest;
             string warp = CbWarpRefusal(lot, false);   // docs/370 §234: RecloudDecide reads no object pin
             if (warp != null) return warp;
+            bool oh = OhOn(); Household ah = Household.ActiveHousehold;   // read once, not per object
             Dictionary<ulong, bool> idSet = null;   // docs/389 S3: ids as a set for the effect-owner test, built at the first effect
             foreach (ulong id in ids)
             {
@@ -912,7 +913,6 @@ namespace Ts3Fixes
                 if (g.HasBeenDestroyed) return at + "already destroyed";
                 if (g.LotCurrent != lot) return at + "its current lot is another lot";
                 if (g.InUse) return at + "in use";
-                if (OhOn() && OhHousehold(g, lot)) return at + "owned by a household lot";   // docs/2016 cloudedownedhold: a household thing stays
                 int hops = 0;
                 for (IGameObject q = g.Parent; q != null; q = q.Parent)
                 {
@@ -921,6 +921,7 @@ namespace Ts3Fixes
                 }
                 if (g.ItemComp != null && g.ItemComp.InventoryParent != null && g.ItemComp.InventoryParent.Owner is Sim) return at + "in a Sim's inventory";
                 if (generic) { CloudedCore.Behaviour b = GnJudge(g, lot, true); if (b.Pins) return at + "generic " + b.Why; }   // docs/376 GC-2
+                if (oh && OhHousehold(g, lot, ah)) return at + "owned by a household lot";   // docs/2016 cloudedownedhold: a household thing stays
             }
             return null; // objects outside the vector are kept live by the page set, never a reason to refuse
         }

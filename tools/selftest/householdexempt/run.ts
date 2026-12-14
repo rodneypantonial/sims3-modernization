@@ -113,6 +113,10 @@ const SHAPES: [string, string][] = [
   ['CloudedHomesAtLoad.cs', 'return CloudedHomesCore.Required(n, ex, pl);'],
   ['CloudedHomesAtLoad.cs', 'if (!HlOn() || !GameStates.IsTravelling) return;'],
   ['CloudedBorn.cs', 'if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));'],
+  // docs/2016: household things hold the lot, at the held check and as the last test per object of a take-out
+  ['CloudedBorn.cs', 'if (oh && !owned && g.GetOwnerLot() != null && OhHousehold(g, lot, hh)) owned = true;'],
+  ['CloudedBorn.cs', 'return CloudedCore.Held(sim, suitcase, car || owned);'],
+  ['CloudedRecloud.cs', 'if (oh && OhHousehold(g, lot, ah)) return at + "owned by a household lot";'],
   ['CloudedBorn.cs', 'return lot.IsResidentialLot && t != WorldType.Base && t != WorldType.Downtown;'],
   ['CloudedBorn.cs', 'if (r == CloudedCore.kCloudable) { r = CloudedCore.HeldGate(r, CldHeld(lot, hh)); if (r != CloudedCore.kCloudable) CbHeldBorn(id, r); }'],
   ['CloudedCensus.cs', 'if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));'],
