@@ -47,18 +47,25 @@ need(/if \(left <= 0\) return false;\s+try \{ CslLoadNowLeft\(\); \} catch \(Exc
 need(/if \(!spi && CslKeepLoaded\(id, why\)\) return true;/.test(born) && born.split('sCslNoReader.Clear();').length === 3, 'a lot whose saved objects are in and has no reader is never loaded again');
 need(/bool blind = !spi && k\.Defer && sCslReader == null;/.test(born) && /SgPageInEnd\(k, rc\);\s+try \{ CslBlindIn\(id, blind, rc\); \}/.test(born), 'a page-in without its reader is marked after its result');
 need(/bool refuse = SgOutRefuse\(ids, ignored, why\);\s+if \(ids != null\) left = ids\.Count;/.test(src('CloudedSaveLoad.cs')), 'the refusal names the lots without scripts');
-need(/ClSavePost\(r, SwMarkFile\(g_swTravel, /.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8')), 'a travel save writes a list without a mark');
+need(/ClSavePost\(r, SwMarkFile\(g_swTravel, |const wchar_t\* const done = SwMarkFile\(g_swTravel, g_swNhd\);\s+ClSavePost\(r, done\);/.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8')), 'a travel save writes a list without a mark');
+need(born.split('sCbEnsureBase.Clear();').length === 3, 'both world resets clear the re-cloud bases');
+need(/List<ulong> nativeOnly = RcNativeOnly\(id, vector\);\s+int rcEnsure = CbEnsureCount\(nativeOnly\);/.test(src('CloudedRecloud.cs')) && /sl\.FxSlots = fxSlots;[^\n]*\n\s+sCbEnsureBase\[id\] = rcEnsure;/.test(src('CloudedRecloud.cs')), 'the re-cloud page-out records the gate base after its last refusal, before the keep drop');
 if (fails.length) { fails.forEach(f => console.log('FAIL wiring: ' + f)); process.exit(1); }
 
 const mutants: [string, string, string][] = [
   ['the old code: EA\'s step whatever the state (the reported failure)', 'if (st != CloudedCore.kEnsureReady)', 'if (false)'],
   ['queued start-ups taken for ready', 'int nat, n, vis = CbStarted(lot, id, out nat);\n            ns = 0;', 'int nat, n, vis = CbStarted(lot, id, out nat); vis = nat;\n            ns = 0;'],
-  ['script-less objects not counted', '!CbTransientNative(o)) ns++;', '!CbTransientNative(o)) { }'],
-  ['effects hold the lot', 'if (!CloudedCore.NativeOnlyOut(kt) && ', 'if ('],
-  ['transients hold the lot', ' && !CbTransientNative(o)) ns++;', ') ns++;'],
-  ['a queued start-up counted as script-less', ' || Simulator.GetProxyPreInit(g) != null) continue;', ') continue;'],
-  ['the mark\'s script-less objects ignored', 'mark != null ? mark.Count : -1', 'mark != null ? -1 : -1'],
-  ['no mark allows any', 'mark != null ? mark.Count : -1', 'mark != null ? mark.Count : 99'],
+  ['script-less objects not counted', 'if (CbEnsureNoScript(o)) ns++;', 'if (CbEnsureNoScript(o)) { }'],
+  ['effects hold the lot', 'return !CloudedCore.NativeOnlyOut(kt) && !CbTransientNative(o);', 'return !CbTransientNative(o);'],
+  ['transients hold the lot', 'return !CloudedCore.NativeOnlyOut(kt) && !CbTransientNative(o);', 'return !CloudedCore.NativeOnlyOut(kt);'],
+  ['a queued start-up counted as script-less', ' || Simulator.GetProxyPreInit(g) != null) return false;', ') return false;'],
+  ['the mark\'s script-less objects ignored', '{ via = "mark"; return mark.Count; }', '{ via = "mark"; return -1; }'],
+  ['no mark allows any', 'via = "none"; return -1;', 'via = "none"; return 99;'],
+  ['re-cloud base ignored (AW27: the NPC home held all session)', 'if (sCbEnsureBase.TryGetValue(id, out b)) { via', 'if (sCbEnsureBase.TryGetValue(id, out b) && false) { via'],
+  ['re-cloud base allows any', '{ via = "recloud"; return b; }', '{ via = "recloud"; return 99; }'],
+  ['the mark wins over the newer re-cloud base', '            if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }\n            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }', '            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }\n            if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }'],
+  ['page-out count by another rule', 'foreach (ulong o in ids) if (CbEnsureNoScript(o)) n++;', 'foreach (ulong o in ids) n++;'],
+  ['hold line without its base', ' + " base=" + bse + " via=" + via);', ');'],
   ['not held', '                sCbEnsureHeld[id] = st;\n', ''],
   ['hold never ends', 'if (held) { sCbEnsureHeld.Remove(id); DiagLine(', 'if (held) { DiagLine('],
   ['hold line every look', 'if (!held || was != st) DiagLine(', 'DiagLine('],

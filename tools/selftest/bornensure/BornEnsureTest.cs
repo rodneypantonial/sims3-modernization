@@ -63,7 +63,7 @@ namespace Ts3Fixes
         static int Fails;
         static void Ok(bool c, string what) { if (!c) { Fails++; Console.WriteLine("FAIL: " + what); } }
         static L Mk(ulong id, int script, params string[] cls) { L l = new L(); foreach (string c in cls) l.List.Add(new O { Id = NextId++, Class = c, Script = script }); W[id] = l; return l; }
-        static void Reset() { W.Clear(); sCbMarkNoScript.Clear(); sCbEnsureHeld.Clear(); sCbEnsureTick = 0; Log.Clear(); }
+        static void Reset() { W.Clear(); sCbMarkNoScript.Clear(); sCbEnsureBase.Clear(); sCbEnsureHeld.Clear(); sCbEnsureTick = 0; Log.Clear(); }
         static bool Pair(L l) { return l.Count("Mailbox") == 1 && l.Count("TrashcanOutside") == 1; }
 
         static int Main()
@@ -124,6 +124,33 @@ namespace Ts3Fixes
             Ok(CbEnsure(new Lot { Id = 1 }, 1, "check"), "a script-less object the mark also had: ready");
             sCbMarkNoScript.Clear(); a.Ensures = 0;
             Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 0, "the same object with no mark in this session: held (unknown counts as not ready)");
+            Ok(Log.Exists(s => s.Contains("state=unbound noscript=1 base=-1 via=none")), "a hold with no base says so");
+
+            // docs/handoff/ensure-unbound-1214 (AW27, sv-mbx-guid 0x6C11001ADE9027C0 noscript=5): an inhabited NPC home has no born mark and
+            // leaves by the live re-cloud; its world-file objects without a script page out and come back without one
+            Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside", "Car");
+            for (int i = 0; i < 5; i++) a.List.Add(new O { Id = NextId++, Class = "plain" });
+            O fx = new O { Id = NextId++, Class = "fx", Fx = true }, sp = new O { Id = NextId++, Class = "spirit", Transient = true }; a.List.Add(fx); a.List.Add(sp);
+            List<ulong> outIds = new List<ulong>(); foreach (O o in a.List) outIds.Add(o.Id);
+            Ok(CbEnsureCount(outIds) == 5 && CbEnsureCount(null) == 0, "page-out count: the gate's rule (no scripted object, effect or transient)");
+            sCbEnsureBase[1] = CbEnsureCount(outIds);
+            Ok(CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 1 && Pair(a) && Log.Count == 0, "re-cloud row back with the script-less objects it left with: ready, no line");
+            // the same lot with one script-less object more than it left with (a saved script that did not bind) is still held
+            Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "plain" }); a.List.Add(new O { Id = NextId++, Class = "plain" });
+            sCbEnsureBase[1] = 1;
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 0, "one more than its page-out: held");
+            Ok(Log.Exists(s => s.Contains("state=unbound noscript=2 base=1 via=recloud")), "the hold names the re-cloud base");
+            // the re-cloud base is newer than the mark and wins either way
+            Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "plain" }); a.List.Add(new O { Id = NextId++, Class = "plain" });
+            sCbMarkNoScript[1] = new List<string>(); sCbEnsureBase[1] = 2;
+            Ok(CbEnsure(new Lot { Id = 1 }, 1, "check"), "mark 0, re-cloud page-out 2, back with 2: ready");
+            Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "plain" }); a.List.Add(new O { Id = NextId++, Class = "plain" });
+            sCbMarkNoScript[1] = new List<string> { "k", "k" }; sCbEnsureBase[1] = 1;
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check"), "mark 2, re-cloud page-out 1, back with 2: held");
+            // a page-in that is pending stays pending whatever the base
+            Reset(); a = Mk(1, 2, "Mailbox", "TrashcanOutside"); sCbEnsureBase[1] = 9;
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && Log.Exists(s => s.Contains("state=pending")), "queued start-ups: pending, the base does not help");
+
             // an object whose key cannot be read counts as script-less
             Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "odd", Fx = true, KeyThrows = true });
             Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 0, "unreadable key: held");

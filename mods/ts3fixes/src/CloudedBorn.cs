@@ -536,7 +536,7 @@ namespace Ts3Fixes
             EtcWorldQuit();
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); SgShortReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -553,7 +553,7 @@ namespace Ts3Fixes
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
             try { CloudedIc.Quit(); } catch (Exception) { }
-            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCslNoReader.Clear();
+            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear();
         }
 
         // the skip list of this world file (native refuses a save load: no world-file source)
@@ -2173,27 +2173,49 @@ namespace Ts3Fixes
             if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);
         }
 
+        // ensure gate mutants (docs/handoff/ensure-unbound-1214; check: node tools/selftest/bornensure/run.ts)
+        // mutant: ["re-cloud base ignored (AW27: the NPC home held all session)","if (sCbEnsureBase.TryGetValue(id, out b)) { via","if (sCbEnsureBase.TryGetValue(id, out b) && false) { via"]
+        // mutant: ["re-cloud base allows any","{ via = \"recloud\"; return b; }","{ via = \"recloud\"; return 99; }"]
+        // mutant: ["no base allows any","via = \"none\"; return -1;","via = \"none\"; return 99;"]
+        // mutant: ["page-out count by another rule","foreach (ulong o in ids) if (CbEnsureNoScript(o)) n++;","foreach (ulong o in ids) n++;"]
         // ---- docs/370 sec. 233: the ensure gate (this block runs on a model world in tools/selftest/bornensure) ----
         // lots whose EnsureLotObjects is held back, with the state at the last look. Session only, never saved.
         static readonly Dictionary<ulong, int> sCbEnsureHeld = new Dictionary<ulong, int>();
         static int sCbEnsureTick;
         static bool CbEnsureHeld(ulong id) { return sCbEnsureHeld.ContainsKey(id) || sCslNoReader.ContainsKey(id); }
 
+        // docs/handoff/ensure-unbound-1214: the script-less objects a lot may hold when it comes back. A born row: what its mark read. A lot
+        // the re-cloud sent out (an inhabited NPC home has no born row, sec. 216, and leaves by the live re-cloud, sec. 217.5): what its
+        // last page-out read by this gate's rule, kept objects included (newer than any mark). -1 = neither, none allowed. Session only.
+        static readonly Dictionary<ulong, int> sCbEnsureBase = new Dictionary<ulong, int>();
+        static int CbEnsureBase(ulong id, out string via)
+        {
+            int b; List<string> mark;
+            if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }
+            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }
+            via = "none"; return -1;
+        }
+
+        // one entry of a lot's own list the gate counts: no started and no queued script, no effect, no recorded transient
+        static bool CbEnsureNoScript(ulong o)
+        {
+            ObjectGuid g = new ObjectGuid(o);
+            if (Simulator.GetProxy(g) != null || Simulator.GetProxyPreInit(g) != null) return false;
+            uint kt = 0;
+            try { kt = World.ObjectGetProductKey(g).TypeId; } catch (Exception) { }   // unreadable counts as script-less (no ensure)
+            return !CloudedCore.NativeOnlyOut(kt) && !CbTransientNative(o);
+        }
+        // the re-cloud's page-out (RcOutIter): its native-only objects by the same rule
+        static int CbEnsureCount(List<ulong> ids) { int n = 0; if (ids != null) foreach (ulong o in ids) if (CbEnsureNoScript(o)) n++; return n; }
+
         // ns = objects of the lot's own list with no started and no queued script that are no effect and no recorded transient
         static int CbEnsureState(Lot lot, ulong id, out int ns)
         {
             int nat, n, vis = CbStarted(lot, id, out nat);
             ns = 0;
-            foreach (ulong o in CbLotIds(id, out n))
-            {
-                ObjectGuid g = new ObjectGuid(o);
-                if (Simulator.GetProxy(g) != null || Simulator.GetProxyPreInit(g) != null) continue;
-                uint kt = 0;
-                try { kt = World.ObjectGetProductKey(g).TypeId; } catch (Exception) { }   // unreadable counts as script-less (no ensure)
-                if (!CloudedCore.NativeOnlyOut(kt) && !CbTransientNative(o)) ns++;
-            }
-            List<string> mark;
-            return CloudedCore.EnsureState(vis, nat, ns, sCbMarkNoScript.TryGetValue(id, out mark) && mark != null ? mark.Count : -1);
+            foreach (ulong o in CbLotIds(id, out n)) if (CbEnsureNoScript(o)) ns++;
+            string via;
+            return CloudedCore.EnsureState(vis, nat, ns, CbEnsureBase(id, out via));
         }
 
         // EA's post-load step for one lot, only when its objects are known ready. True = it ran. Else the lot is held: it stays
@@ -2204,7 +2226,8 @@ namespace Ts3Fixes
             bool held = sCbEnsureHeld.TryGetValue(id, out was);
             if (st != CloudedCore.kEnsureReady)
             {
-                if (!held || was != st) DiagLine("cloudedborn: ensure-held lot=0x" + id.ToString("X16") + " at=" + at + " state=" + CloudedCore.EnsureName(st) + " noscript=" + ns);
+                string via; int bse = CbEnsureBase(id, out via);
+                if (!held || was != st) DiagLine("cloudedborn: ensure-held lot=0x" + id.ToString("X16") + " at=" + at + " state=" + CloudedCore.EnsureName(st) + " noscript=" + ns + " base=" + bse + " via=" + via);
                 sCbEnsureHeld[id] = st;
                 return false;
             }
