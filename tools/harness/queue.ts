@@ -1730,6 +1730,8 @@ function publishAtEnd(queueName: string): void {
 // Preflight (2026-11-30, before the game is touched, --dry-run too): game-copy junction in a worktree, every pinned build file, every repro id.
 // One line per problem, the whole queue refused up front (a worktree without its junction failed job by job: "asi missing: game-copy/ts3native.asi.x").
 export const PIN_FILE_KEYS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'] as const;
+// names a repro's save_game steps write (the dry run counts them as present for later jobs of the same queue)
+export function savesWrittenBy(steps: any[] | undefined): string[] { return (steps ?? []).filter(s => s.cmd === 'save_game' && s.args?.name).map(s => String(s.args.name)); }
 export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void }): string[] {
   const out: string[] = [], gc = resolve(o.root, 'game-copy'), mainGc = resolve(o.mainRoot, 'game-copy'), wt = resolve(o.root) !== resolve(o.mainRoot);
   // 2026-12-05: 62 worktrees lost their game-copy junction, 26 their build/ -> every job died in 0 min on copyfile. Heal both before the first job.
@@ -1762,6 +1764,9 @@ if (values['self-check']) {
     const mk = (extra: Record<string, unknown>) => ({ id: 'j', asi: 'game-copy/ts3native.asi.ok', save: 'S', run: { repro: 'r1' }, ...extra }) as unknown as Job;
     const o = (root: string, ex: Set<string>) => ({ root, mainRoot: '/main', exists: (p: string) => ex.has(norm(p)), link: (t: string, p: string) => { made.push(norm(p)); ex.add(norm(p)); }, reproIds: (j: Job) => [j.run.repro ?? ''].filter(Boolean), knownRepros: new Set(['r1']) });
     assert.deepEqual(preflightProblems([mk({})], o('/main', new Set(have))), []);
+    assert.deepEqual(savesWrittenBy([{ cmd: 'save_game', args: { name: 'X' } }, { cmd: 'save_game' }, { cmd: 'load_save', args: { name: 'Y' } }]), ['X'], 'only save_game with a name');
+    assert.deepEqual(savesWrittenBy(undefined), []);
+    assert.deepEqual(preflightProblems([mk({ asi: 'game-copy/missing.asi' })], o('/main', new Set(have))), ['j: asi missing: game-copy/missing.asi'], 'a missing asi still refuses');
     assert.deepEqual(preflightProblems([mk({ asi: 'none', ourMods: false })], o('/main', new Set(have))), [], 'asi none is no file');
     const wt = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok']), r1 = preflightProblems([mk({})], { ...o('/main/wt', wt), exists: (p: string) => wt.has(norm(p)) || norm(p) === '/main/wt/game-copy/ts3native.asi.ok' });
     assert.deepEqual(r1, []); assert.deepEqual(made, ['/main/wt/game-copy'], 'junction created in the worktree');
@@ -3270,7 +3275,7 @@ if (values['dry-run']) {
         console.log(`reach: ${r.level} ${j.id}${id ? ` (${id})` : ''}: ${r.msg}`); if (r.level === 'ERROR' && !(pinsOptional && /^world .* not installed/.test(r.msg))) errs++;
       }
     }
-    for (const id of ids) for (const s of REPROS.find(x => x.id === id)?.steps ?? []) if (s.cmd === 'save_game' && s.args?.name) made.add(saveFile(s.args.name));
+    for (const id of ids) for (const n of savesWrittenBy(REPROS.find(x => x.id === id)?.steps)) made.add(saveFile(n));
   }
   console.log(`reach: ${errs} error(s)`); if (errs) process.exit(2);
 }

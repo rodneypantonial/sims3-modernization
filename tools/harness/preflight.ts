@@ -344,7 +344,8 @@ function selfCheck() {
     const run = (jobs: any[], top: any = {}) => preflight((writeFileSync(join(d, 'q.json'), JSON.stringify({ ...top, jobs })), join(d, 'q.json')), { cwd: d, atlasRepo: d });
     { const rr = preflight((writeFileSync(join(d, 'q2.json'), JSON.stringify({ agentPackage: 'game-copy/ts3agent.package.zz', jobs: [{ id: 'p', asi: 'tested' }] })), join(d, 'q2.json')), { cwd: d, atlasRepo: d });
       assert.ok(rr.some(r => r.level === 'FAIL' && /pin: agentPackage game-copy\/ts3agent\.package\.zz not reachable/.test(r.what)), 'unreachable pinned package refuses');
-      assert.ok(!preflight((writeFileSync(join(d, 'q3.json'), JSON.stringify({ jobs: [{ id: 'n', asi: 'none', ourMods: false }] })), join(d, 'q3.json')), { cwd: d, atlasRepo: d }).some(r => /pin: asi/.test(r.what)), 'asi none is no file'); }
+      assert.ok(!preflight((writeFileSync(join(d, 'q3.json'), JSON.stringify({ jobs: [{ id: 'n', asi: 'none', ourMods: false }] })), join(d, 'q3.json')), { cwd: d, atlasRepo: d }).some(r => /pin: asi/.test(r.what)), 'asi none is no file');
+      assert.ok(preflight((writeFileSync(join(d, 'q4.json'), JSON.stringify({ jobs: [{ id: 'm', asi: 'game-copy/zz.asi' }] })), join(d, 'q4.json')), { cwd: d, atlasRepo: d }).some(r => r.level === 'FAIL' && /pin: asi game-copy\/zz\.asi/.test(r.what)), 'a missing asi still refuses'); }
     const lv = (rows: Row[], what: RegExp) => rows.find(r => what.test(r.what))?.level;
     const r1 = run([job({ logRequire: {
       '^atlas 0\\.3\\.21 p1=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$': 1,   // stale: commit field appended
