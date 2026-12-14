@@ -38,18 +38,6 @@ namespace Ts3Fixes
         // EA's filter of GetRandomBuffOfGivenCategoryAndPolarity with "listed as Mental" for "category == Mental".
         public static bool MentalPick(bool perma, bool negative, bool listed) { return !perma && negative && listed; }
 
-        // ---- 4. cozyfirerestore ----
-        public const int kCozyEa = 0, kCozyDrop = 1, kCozyReAdd = 2, kCozyReAddPaused = 3;
-
-        // What Warmed's removal does with the fireplace's ref-count entry: EA's method (switch off, no entry), drop the
-        // entry (the Sim is being stored for travel), or EA's own re-add from the list (RemoveElement(guid, id)'s branch).
-        public static int CozyMode(bool applies, int activeCount, bool storingForTravel, int countOther)
-        {
-            if (!applies || activeCount <= 0) return kCozyEa;
-            if (storingForTravel) return kCozyDrop;
-            return countOther > 0 ? kCozyReAdd : kCozyReAddPaused;
-        }
-
         // ---- 5. singedreact ----
         // A witness EA's loop in BuffSinged.OnAddition skips (it asks for Service != null) and the fix adds: EA's other
         // tests, a Sim that is not a service Sim, humans only (EA's set never had a pet).
@@ -63,3 +51,9 @@ namespace Ts3Fixes
         public static bool TravelSkip(bool storingThisManager, bool applies) { return storingThisManager && applies; }
     }
 }
+// mutant: ["hh gate open to household Sims", "return on && (hhOn || !player);", "return on;"]
+// mutant: ["zero mood set over the caller's own value", "if (moodValue != int.MaxValue || dataValue != 0 || eaValue <= 0) return moodValue;", "if (dataValue != 0 || eaValue <= 0) return moodValue;"]
+// mutant: ["perma moodlet picked", "return !perma && negative && listed;", "return negative && listed;"]
+// mutant: ["service Sim reacts twice", "return !self && sameRoom && childOrAbove && human && !service;", "return !self && sameRoom && childOrAbove && human;"]
+// mutant: ["normal removal skipped", "return storingThisManager && applies;", "return applies;"]
+// mutant: ["switch off still skips on travel", "return storingThisManager && applies;", "return storingThisManager;"]

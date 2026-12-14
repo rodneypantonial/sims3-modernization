@@ -6,15 +6,13 @@ using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
-using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace.CAS;
 
 namespace Ts3Fixes
 {
-    // Service NPC fixes (docs/2040). Eight EA defects in the police, burglar, maid, repo man, butler and firefighter
-    // code; simler90's core has the same code in every place [verified, decompiled]. A fix that can act on the played
+    // Service NPC fixes (docs/2040). Six EA defects in the police, burglar, maid and repo man code; simler90's core has the same code in every place [verified, decompiled]. A fix that can act on the played
     // household has a base switch (never a household, selected or unknown-scope Sim or household) and an `...hh` switch
     // that widens it; the others act on service NPCs and their situations only. Rules: ServiceFixCore.cs,
     // tools/selftest/servicefix. No counter slots, nothing saved; the numbers are statics read by ServiceFixCheck.
@@ -24,9 +22,6 @@ namespace Ts3Fixes
     //    prankster (or, when the prankster left the lot, the nearest household adult) and charges the victim household
     //    the police fee (or steals an object). For a prank request the officer takes EA's prankster path instead:
     //    RoundUpTeens, which picks the prankster up and drives them home (no charge on that path).
-    // 5. policeprankcurfew: RoundUpTeens takes the prankster only outside curfew hours; at curfew hours it rounds up
-    //    unsupervised teens of the active household and the prankster goes free. For a prank request whose requester
-    //    the curfew loop would not take, EA's day branch runs (B13RuHook in Batch593Logic.cs calls SvfNightPrank).
     // 2. burglarcriminal: Burglar.CanSimBeAssignedToLot refuses every burglar for a household with a Criminal, but
     //    Service.FindSimForAssignment then makes a new burglar without the test. Burglar.NeedsAssignment applies EA's
     //    household test and drops the request through EA's ClearServiceForLot.
@@ -40,35 +35,22 @@ namespace Ts3Fixes
     //    of the debt first (CheckIfHouseholdIsPathetic); Init's "nothing to take" path, which every repossession routed
     //    through RepoWhileRoutingThrough / RepoTeleport also ends in, does not, so the debt stays and adds to the next
     //    one. The hook settles before every leave; EA's own second call then finds no debt.
-    // 6. butlerweeklyactive: ButlerSituation.ChargeForServiceWhileActive shows the weekly payment notice for any
-    //    household. EA's body runs with the notice left out for a household that is not the player's.
     // 7. carpoolreset: ServiceSituation.RouteToLot.OnRouteSucceeded moves every worker of the service on the lot to the
     //    next state, so a second maid's arrival starts the first maid's StartCleaning again, and OnStartCleaning
     //    overwrites mTimeToFinishHandle with a new alarm, the old one still live. A finish alarm that still runs is kept.
     // 8. maidbonehildaquit: QuitCauseOfBonehilda ends the maid with Service.EndService, which drops her from the pool
     //    without EA's FireSim hand-off (preferred maid entry, FakeMetaAutonomy ownership). After EA's Init the hook
     //    calls EA's FireSim for her.
-    // 9. firefightercharge1: FirefighterSituation.ChargeForService hands the callback to the base charge on a false
-    //    alarm, then runs it again itself. EA's body runs with its last line skipped when the base charge had it.
     public static partial class Fixes
     {
-        static readonly FieldInfo sSvfPrankFlag = typeof(PoliceSituation).GetField("mPickingUpPrankster", kInstAll);
-        static readonly Type sSvfCallOverType = typeof(PoliceSituation).GetNestedType("CallOverTeens", BindingFlags.Public | BindingFlags.NonPublic);
-        static readonly FieldInfo sSvfCallOver = sSvfCallOverType == null ? null : sSvfCallOverType.GetField("Singleton", kStaticAll);
-        static readonly MethodInfo sSvfCalledOver = typeof(PoliceSituation.RoundUpTeens).GetMethod("OnCalledOver", kInstAll);
         static readonly MethodInfo sSvfPathetic = typeof(RepomanSituation.RepoWithRegularRouting).GetMethod("CheckIfHouseholdIsPathetic", kInstAll);
         static readonly FieldInfo sSvfFinish = typeof(MaidSituation).GetField("mTimeToFinishHandle", kInstAll);
-        static readonly MethodInfo sSvfExtinguish = typeof(FirefighterSituation).GetMethod("SetStateExtinguishSim", kInstAll);
-        static readonly MethodInfo sSvfRemoveFires = typeof(Lot).GetMethod("RemoveAllFires", kInstAll, null, Type.EmptyTypes, null);
-        static int sSvfPrank, sSvfNight, sSvfBurglar, sSvfMaid, sSvfMaidCap, sSvfRepo, sSvfButler, sSvfTimer, sSvfQuit, sSvfFire, sSvfErrors;
+        static int sSvfPrank, sSvfBurglar, sSvfMaid, sSvfMaidCap, sSvfRepo, sSvfTimer, sSvfQuit, sSvfErrors;
 
         static void ApplyServiceFix()
         {
-            if (sSvfPrankFlag == null || sSvfCallOver == null || sSvfCalledOver == null)
-                AppliedLog().Add("policeprankcurfew: not found: PoliceSituation.mPickingUpPrankster / CallOverTeens.Singleton / RoundUpTeens.OnCalledOver (off)");
             Patch(typeof(PoliceSituation.LectureSim), "Init", new Type[] { typeof(PoliceSituation) }, typeof(SvfLectureHook), "InitHook", "InitOrig");
             Patch(typeof(Maid), "NeedsAssignment", new Type[] { typeof(Lot) }, typeof(SvfMaidHook), "NeedsHook", "NeedsOrig");
-            Patch(typeof(ButlerSituation), "ChargeForServiceWhileActive", Type.EmptyTypes, typeof(SvfButlerHook), "ChargeHook", "ChargeOrig");
             Patch(typeof(MaidSituation.QuitCauseOfBonehilda), "Init", new Type[] { typeof(MaidSituation) }, typeof(SvfQuitHook), "InitHook", "InitOrig");
             Type burglar = typeof(Service).Assembly.GetType("Sims3.Gameplay.Services.Burglar");  // internal class
             if (burglar != null) Patch(burglar, "NeedsAssignment", new Type[] { typeof(Lot) }, typeof(SvfBurglarHook), "NeedsHook", "NeedsOrig");
@@ -77,8 +59,6 @@ namespace Ts3Fixes
             else AppliedLog().Add("repoarrivesettle: not found: RepoWithRegularRouting.CheckIfHouseholdIsPathetic");
             if (sSvfFinish != null) Patch(typeof(MaidSituation), "OnStartCleaning", Type.EmptyTypes, typeof(SvfCleanHook), "StartHook", "StartOrig");
             else AppliedLog().Add("carpoolreset: not found: MaidSituation.mTimeToFinishHandle");
-            if (sSvfExtinguish != null && sSvfRemoveFires != null) Patch(typeof(FirefighterSituation), "ChargeForService", new Type[] { typeof(Callback) }, typeof(SvfFireHook), "ChargeHook", "ChargeOrig");
-            else AppliedLog().Add("firefightercharge1: not found: FirefighterSituation.SetStateExtinguishSim / Lot.RemoveAllFires");
         }
 
         // A household's scope (ServiceFixCore.PlayerHousehold): the active household, or unknown.
@@ -121,48 +101,6 @@ namespace Ts3Fixes
                 else InitOrig(parent);
             }
             public void InitOrig(PoliceSituation parent) { } // receives PoliceSituation.LectureSim.Init's original header
-        }
-
-        // ---- 5. policeprankcurfew ----------------------------------------------------------------------------------
-        // B13RuHook.InitHook (Batch593Logic.cs), before EA's RoundUpTeens.Init: true = handled, EA's day branch ran here.
-        static bool SvfNightPrank(PoliceSituation.RoundUpTeens me, PoliceSituation parent)
-        {
-            Sim rs = null;
-            InteractionDefinition callOver = null;
-            Callback calledOver = null;
-            try
-            {
-                if (parent == null || !ShortcutOn("policeprankcurfew") || sSvfPrankFlag == null || sSvfCallOver == null || sSvfCalledOver == null) return false;
-                bool night = SimClock.IsTimeBetweenTimes(Sim.TeenBreakCurfewHour, Sim.TeenEndCurfewHour);
-                if (!night) return false;  // EA's own prankster branch
-                rs = SvfPrankster(parent);
-                if (rs == null) return false;
-                Sim active = Sim.ActiveActor;
-                bool ours = active != null && rs.Household != null && rs.Household == active.Household;
-                bool teen = rs.SimDescription.Age == CASAgeGenderFlags.Teen;
-                bool takes = ServiceFixCore.CurfewTakes(ours, teen, ours && teen && rs.IsSupervised());
-                if (!ServiceFixCore.NightPrank(night, true, takes)) return false;
-                if (!ServiceFixCore.Applies(ShortcutOn("policeprankcurfew"), ShortcutOn("policeprankcurfewhh"), IsPlayerSim(rs))) return false;
-                callOver = sSvfCallOver.GetValue(null) as InteractionDefinition;
-                calledOver = (Callback)Bind(typeof(Callback), me, sSvfCalledOver);
-                if (callOver == null || calledOver == null) return false;
-            }
-            catch (Exception) { sSvfErrors++; return false; }
-            try
-            {
-                // EA's day branch and the end of RoundUpTeens.Init
-                parent.AddTeen(rs);
-                sSvfPrankFlag.SetValue(parent, true);
-                sSvfNight++;
-                if (parent.Teens.Count == 0) parent.SetState(new PoliceSituation.Leave(parent));
-                else me.ForceSituationSpecificInteraction(parent.Teens[0], parent.Worker, callOver, null, calledOver, calledOver);
-            }
-            catch (Exception)
-            {
-                sSvfErrors++;
-                try { parent.SetState(new PoliceSituation.Leave(parent)); } catch (Exception) { }
-            }
-            return true;
         }
 
         // ---- 2. burglarcriminal ------------------------------------------------------------------------------------
@@ -275,39 +213,6 @@ namespace Ts3Fixes
             public void LeaveOrig() { } // receives RepomanSituation.RepoWithRegularRouting.SetStateToLeave's original header
         }
 
-        // ---- 6. butlerweeklyactive ---------------------------------------------------------------------------------
-        static bool SvfButlerQuiet(ButlerSituation me)
-        {
-            if (!ShortcutOn("butlerweeklyactive")) return false;
-            Lot lot = me.Lot;
-            return !ServiceFixCore.ButlerNotice(true, SvfPlayerHh(lot == null ? null : lot.Household));
-        }
-
-        public class SvfButlerHook
-        {
-            public bool ChargeHook()
-            {
-                ButlerSituation me = (ButlerSituation)(object)this;
-                bool quiet = false;
-                try { quiet = SvfButlerQuiet(me); } catch (Exception) { sSvfErrors++; quiet = false; }
-                if (!quiet) return ChargeOrig();
-                // EA's ButlerSituation.ChargeForServiceWhileActive without the WeeklyPayment:Butler notice
-                int num = me.CostTotal();
-                if (num > 0)
-                {
-                    if (me.Lot.Household.FamilyFunds < num)
-                    {
-                        me.SetToFire(me.Worker, me.Worker);
-                        return false;
-                    }
-                    me.Lot.Household.ModifyFamilyFunds(-num);
-                    sSvfButler++;
-                }
-                return true;
-            }
-            public bool ChargeOrig() { return false; } // receives ButlerSituation.ChargeForServiceWhileActive's original header
-        }
-
         // ---- 7. carpoolreset ---------------------------------------------------------------------------------------
         static bool SvfKeepTimer(MaidSituation me)
         {
@@ -354,75 +259,24 @@ namespace Ts3Fixes
             public void InitOrig(MaidSituation parent) { } // receives MaidSituation.QuitCauseOfBonehilda.Init's original header
         }
 
-        // ---- 9. firefightercharge1 ---------------------------------------------------------------------------------
-        static bool SvfFireOn(ServiceSituation me) { return ShortcutOn("firefightercharge1") && !IsPlayerSim(me.Worker); }
-
-        // Derives from FirefighterSituation's base class only so that base.ChargeForService is EA's ServiceSituation charge
-        // called directly, as FirefighterSituation's body calls it. Abstract, never instantiated.
-        public abstract class SvfFireHook : LimitedAutonomyServiceSituation
-        {
-            public void ChargeHook(Callback callbackOnCompletion)
-            {
-                bool fix = false;
-                try { fix = SvfFireOn(this); } catch (Exception) { sSvfErrors++; fix = false; }
-                if (!fix) { ChargeOrig(callbackOnCompletion); return; }
-                // EA's FirefighterSituation.ChargeForService; its last line is skipped when the base charge had the callback
-                bool handed = false;
-                Firefighter.FirefighterInformation value = null;
-                if (Firefighter.sFirefighterDictionary.TryGetValue(Lot.LotId, out value))
-                {
-                    if (!value.KnownUnreachableFiresLeftOnLot && FirefighterSituation.DoesFireExistOnLot(Lot))
-                    {
-                        sSvfExtinguish.Invoke(this, new object[] { null });  // SetStateExtinguishSim(null)
-                        value.ValidFirefighterRequest = true;
-                        return;
-                    }
-                    if (value.FirefightersActiveOnLot.Remove(Worker) && value.FirefightersActiveOnLot.Count == 0)
-                    {
-                        if (!value.ValidFirefighterRequest)
-                        {
-                            base.ChargeForService(callbackOnCompletion);
-                            handed = true;
-                        }
-                        value.HasBeenRequestedOnce = false;
-                        if (value.KnownUnreachableFiresLeftOnLot)
-                        {
-                            sSvfRemoveFires.Invoke(Lot, null);  // Lot.RemoveAllFires (internal)
-                            value.KnownUnreachableFiresLeftOnLot = false;
-                        }
-                    }
-                }
-                if (!ServiceFixCore.FireTail(true, handed)) { sSvfFire++; return; }
-                if (callbackOnCompletion != null) callbackOnCompletion(Worker, 0f);
-            }
-            public void ChargeOrig(Callback callbackOnCompletion) { } // receives FirefighterSituation.ChargeForService's original header
-        }
-
         // ---- check -------------------------------------------------------------------------------------------------
         static string SvfSw(string name, bool hh) { return (ShortcutOn(name) ? "1" : "0") + (hh ? (ShortcutOn(name + "hh") ? "1" : "0") : ""); }
 
-        // 'status': hooks in place (9 on a full install: the 8 swaps of ApplyServiceFix and B13RuHook, which runs
-        // policeprankcurfew) and, per fix, how often it acted this session: prank lectures turned into a pick-up, night
-        // pranksters picked up, burglar requests dropped, maid checks held (maidactiveonlycap: maid waits that reached the
-        // cap), debts settled on leaving, butler notices left out, maid finish alarms kept, quit maids handed off,
-        // firefighter callbacks not run twice.
+        // 'status': hooks in place (6 on a full install) and, per fix, how often it acted this session: prank lectures
+        // turned into a pick-up, burglar requests dropped, maid checks held (maidactiveonlycap: maid waits that reached the
+        // cap), debts settled on leaving, maid finish alarms kept, quit maids handed off.
         public static string ServiceFixCheck(string op)
         {
             if (op != "status") return "servicefix <status>";
-            int hooks = EpSwapCount(typeof(SvfLectureHook)) + EpSwapCount(typeof(B13RuHook)) + EpSwapCount(typeof(SvfBurglarHook)) + EpSwapCount(typeof(SvfMaidHook))
-                + EpSwapCount(typeof(SvfRepoHook)) + EpSwapCount(typeof(SvfButlerHook)) + EpSwapCount(typeof(SvfCleanHook)) + EpSwapCount(typeof(SvfQuitHook))
-                + EpSwapCount(typeof(SvfFireHook));
-            string missing = (sSvfPrankFlag == null ? " PoliceSituation.mPickingUpPrankster" : "") + (sSvfCallOver == null ? " CallOverTeens.Singleton" : "")
-                + (sSvfCalledOver == null ? " RoundUpTeens.OnCalledOver" : "") + (sSvfPathetic == null ? " CheckIfHouseholdIsPathetic" : "")
-                + (sSvfFinish == null ? " MaidSituation.mTimeToFinishHandle" : "") + (sSvfExtinguish == null ? " SetStateExtinguishSim" : "")
-                + (sSvfRemoveFires == null ? " Lot.RemoveAllFires" : "");
-            return "servicefix: status hooks=" + hooks + "/9 policeprank=" + sSvfPrank + " policeprankcurfew=" + sSvfNight + " burglarcriminal=" + sSvfBurglar
-                + " maidactiveonly=" + sSvfMaid + " maidactiveonlycap=" + sSvfMaidCap + " repoarrivesettle=" + sSvfRepo + " butlerweeklyactive=" + sSvfButler + " carpoolreset=" + sSvfTimer
-                + " maidbonehildaquit=" + sSvfQuit + " firefightercharge1=" + sSvfFire + " errors=" + sSvfErrors
+            int hooks = EpSwapCount(typeof(SvfLectureHook)) + EpSwapCount(typeof(SvfBurglarHook)) + EpSwapCount(typeof(SvfMaidHook))
+                + EpSwapCount(typeof(SvfRepoHook)) + EpSwapCount(typeof(SvfCleanHook)) + EpSwapCount(typeof(SvfQuitHook));
+            string missing = (sSvfPathetic == null ? " CheckIfHouseholdIsPathetic" : "") + (sSvfFinish == null ? " MaidSituation.mTimeToFinishHandle" : "");
+            return "servicefix: status hooks=" + hooks + "/6 policeprank=" + sSvfPrank + " burglarcriminal=" + sSvfBurglar
+                + " maidactiveonly=" + sSvfMaid + " maidactiveonlycap=" + sSvfMaidCap + " repoarrivesettle=" + sSvfRepo + " carpoolreset=" + sSvfTimer
+                + " maidbonehildaquit=" + sSvfQuit + " errors=" + sSvfErrors
                 + " not-found=" + (missing.Length == 0 ? "none" : missing.Trim())
-                + " switches=" + SvfSw("policeprank", true) + SvfSw("policeprankcurfew", true) + SvfSw("burglarcriminal", true) + SvfSw("maidactiveonly", true)
-                + SvfSw("repoarrivesettle", true) + SvfSw("butlerweeklyactive", false) + SvfSw("carpoolreset", false) + SvfSw("maidbonehildaquit", false)
-                + SvfSw("firefightercharge1", false);
+                + " switches=" + SvfSw("policeprank", true) + SvfSw("burglarcriminal", true) + SvfSw("maidactiveonly", true)
+                + SvfSw("repoarrivesettle", true) + SvfSw("carpoolreset", false) + SvfSw("maidbonehildaquit", false);
         }
     }
 }

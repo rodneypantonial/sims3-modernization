@@ -1,13 +1,14 @@
-# 2041: six EA buff and moodlet defects
+# 2041: five EA buff and moodlet defects
 
-2026-12-14. Static: decompiled game code (the same in simler90's core) and the shipped buff table. Built, not run in game.
+2026-12-14. Static: decompiled game code (the same in simler90's core) and the shipped buff table. In-game
+results: section 8. Section number 4 is not used.
 
 Marks: **[verified]** = code read end to end; **[inferred]** = follows from the code, not checked in game.
 
-Switches, one pair per fix (base / `hh`): `fulfilledaxis` on/on, `zeromoodbuffs` on/on, `meditatementalcat` off/off,
-`cozyfirerestore` on/on, `singedreact` on/off, `travelbuffsideeffects` on/on. The base switch never acts for a household,
+Switches, one pair per fix (base / `hh`): `fulfilledaxis` on/off, `zeromoodbuffs` on/off, `meditatementalcat` off/off,
+`singedreact` on/off, `travelbuffsideeffects` on/on. The base switch never acts for a household,
 selected or unknown-scope Sim; the `hh` switch widens it to them. Code: `mods/ts3fixes/src/BuffFix.cs`, rules in
-`BuffFixCore.cs`, self-check `tools/selftest/bufffix` (41 rows), repro `bufffix-check`, status op `BuffFixCheck`. The
+`BuffFixCore.cs`, self-check `tools/selftest/bufffix` (36 rows), repro `bufffix-check`, status op `BuffFixCheck`. The
 add-time parts of §1 and §2 ride on the two `BuffManager.AddBuff` swaps that `WriterMemos.cs` already has (decaymemo);
 no method is swapped twice. No counters, nothing saved (see §1 for the one field value a save keeps).
 
@@ -79,22 +80,6 @@ Tunable values below are the C# defaults; a shipped tuning XML may differ **[inf
 - **Default OFF** (`meditatementalcat` and `...hh`): EA never shipped the categories, so the list is ours.
 - Scope: the meditating Sim.
 
-## 4. `cozyfirerestore`: Warm Self loses the fireplace's Cozy Fire [verified]
-
-- `Fireplace` Warm Self adds Warmed (+25, 180 minutes). `BuffWarmed.OnAddition` calls `RemoveElement(CozyFire)`, which
-  is `RemoveElement(guid, clearRefCounts: true)`: the fireplace's source entry is deleted with the buff. Cozy Fire's
-  `ShouldAdd` refuses it while Warmed is on.
-- `BuffWarmed.OnRemoval` re-adds only when `BuffActiveCount(CozyFire) > 0`, through `AddElementFromList`, which is
-  `AddElement(guid, origin)`: the data default, and Cozy Fire has no value. So after Warm Self the Sim by the fire has
-  no Cozy Fire, or (when a fire pulse re-created the entry meanwhile) Cozy Fire at 0.
-- Fix: `OnAddition` runs EA's line with `clearRefCounts: false`, so the entry stays. `OnRemoval` with an entry does what
-  `RemoveElement(guid, id)` does after a source goes: `TimeoutSources(0)`, then `AddElementIgnoreDelay(guid, Mood,
-  MaxTimeout, SourceOrigin)`, or `AddElementPaused` with paused sources only. Leaving the fire still removes it
-  (`RemoveElement(CozyFire, id)`), entry and all.
-- Travel: when Warmed is removed by `StoreBuffsForTravel` the kept entry is dropped instead of re-added (the store
-  would take the buff off again and fire a second Got Buff event).
-- Scope: the warmed Sim. `buffsrcempty` (docs/622 §6) drops only entries with no source, so it leaves this one.
-
 ## 5. `singedreact`: only service Sims react to a singed Sim [verified; intent from the tuning comment]
 
 - `BuffSinged.OnAddition`: every Sim within `kDistanceForOtherSimsToReact` (10) with `sim != actor`, the same room,
@@ -106,7 +91,7 @@ Tunable values below are the C# defaults; a shipped tuning XML may differ **[inf
 - Scope: the witness. **`singedreacthh` default OFF**: household witnesses would drop what they do and route over;
   that needs an A/B first. The base switch covers visitors and townies.
 
-## 6. `travelbuffsideeffects`: leaving for travel runs three removal side effects [mechanism verified; impact inferred]
+## 6. `travelbuffsideeffects`: leaving for travel runs removal side effects [mechanism verified; impact inferred]
 
 - `StoreBuffsForTravel` keeps the Travel buffs and calls `RemoveAllElements`, which runs every buff's `OnRemoval`:
   - `BuffPowerNap.OnRemoval` sets six motives to max (a free refill on the way out);
@@ -115,13 +100,15 @@ Tunable values below are the C# defaults; a shipped tuning XML may differ **[inf
     not). Botinitus is a Travel buff, so it is also re-added on arrival and runs out there.
 - Callers: `TravelUtil`, `GameStates` (two), `FreeVacationPickupSituation`, `Passport` upload, and the repo's own
   `EaVacation.cs` (vacexport). All go through the one method.
-- Fix: a marker on the buff manager while `StoreBuffsForTravel` runs; the three `OnRemoval` methods return without
-  their side effect inside it. Every other removal (timeout, cure, reset) runs EA's method.
+- Fix: a marker on the buff manager while `StoreBuffsForTravel` runs; the `OnRemoval` methods of Power Nap and
+  Botinitus return without their side effect inside it. Every other removal (timeout, cure, reset) runs EA's method.
 - Existing hooks: none of these four methods was swapped before. `BuffSharedState.cs` hooks `OnAddition` of other buffs
-  for the travel re-add; `EaVacation.cs` only calls the method. §4 uses the same marker.
+  for the travel re-add; `EaVacation.cs` only calls the method.
 - Scope: the leaving Sim (mostly household Sims, so the `hh` switch does most of the work).
-- **[inferred]** A witch with Depleted Magic arrives with MagicFatigue where it was; the motive's own buffs may add
-  Low on Magic there.
+- **Depleted Magic stays EA's** (no hook). The moodlet has no Travel flag, so it is gone on arrival. Read in the IL: EA
+  sets the witch's magic value in the moodlet's removal and the set-up of a witch when her Sim is
+  created (there to the motive's minimum) **[verified]**; the spells change it. Whether a value left over from the trip
+  comes back by itself was not settled, so the fix leaves the moodlet out and the trip cures it as in vanilla.
 
 ## 7. Looked at, not built
 
@@ -133,16 +120,20 @@ Tunable values below are the C# defaults; a shipped tuning XML may differ **[inf
 
 ## 8. Checks
 
-- `node tools/selftest/bufffix/run.ts`: 41 rows (household gate, each rule, EA's paths as mutants).
-- Repro `bufffix-check`: base switches off (`hh` on), `BuffFixCheck status`, all on, `status`. Expected: `hooks=11/11
-  errors=0 not-found=none`, switches `010101010101` then `111111111111`.
+- `node tools/selftest/bufffix/run.ts`: 36 rows (household gate, each rule, EA's paths as mutants), and a check that
+  only Power Nap's and Botinitus' removals are hooked. Mutants: `// mutant:` lines in `BuffFixCore.cs`.
+- Repro `bufffix-check`: base switches off (`hh` on), `BuffFixCheck status`, all on, `status`. Expected: `hooks=8/8
+  errors=0 not-found=none`, switches `0101010101` then `1111111111`.
 - `BuffFixCheck status`: per fix, how often it acted this session.
+- In game (contributor's forced repro on Baseline-BP-Spring, PR #1116, switch off against on; it shows the outcome, not a
+  counter): `fulfilledaxis` (Rare Delicacy and Shared Great Idea land on Happy), `zeromoodbuffs` (0 against 10),
+  `singedreact` (0 against 3 reactions, base switch), `meditatementalcat` (none against Scared),
+  `travelbuffsideeffects` (a household Sim with Power Nap and Energy -50: 100 against -50). Only the travel result names
+  a household Sim, so only `travelbuffsideeffectshh` is on. Botinitus was not run.
 
 ## 9. Still inferred
 
-- The in-game effect of all six fixes: nothing was run in game.
-- That each swap goes in (`hooks=11/11`): the targets resolve at build time, the swap itself runs in game.
 - The tunable values (C# defaults) and the shipped buff table read from one extracted copy.
 - §1 at load: who counts as household before the active household is set.
 - §5: household witnesses' routed reactions (why `hh` is off).
-- §6: what the destination world does with Depleted Magic's motive.
+- §6: whether a witch's magic value recovers without the moodlet; the Botinitus part in game.
