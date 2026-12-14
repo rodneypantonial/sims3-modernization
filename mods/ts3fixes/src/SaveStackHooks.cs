@@ -6,14 +6,84 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
+    // savestackmap (docs/1016 §9, off by default): a Sim that sleeps inside a hooked method is saved with the stack the game
+    // without the mod would have, so a load without the mod goes on instead of starting the Sim over. Only what the save gets
+    // is changed: the running stacks are never touched. Doubt or an error = the game's own writer, as before.
+    // Household Sims are not exempt: the target is the unmodded game's own save, for everyone.
     public static partial class Fixes
     {
         static bool sSmWriting;  // EA's task writer runs: only then do the hooks below do anything
+        static SmSave sSmSave;   // the running save, null = the switch is off, or a hook did not go in
+
+        class SmSave
+        {
+            public readonly Dictionary<ulong, SaveStackMap.Result> Plans = new Dictionary<ulong, SaveStackMap.Result>();  // task -> its written form
+            public readonly Dictionary<IntPtr, MethodInfo> Stubs = new Dictionary<IntPtr, MethodInfo>();  // stub in a written stack -> the game's name for it
+            public readonly Dictionary<IntPtr, SmMethod> Methods = new Dictionary<IntPtr, SmMethod>();
+        }
+
+        // A method as it looks on a stack.
+        class SmMethod
+        {
+            public bool Ours, Top, Same = true;
+            public int Target, Level, Args;
+            public bool HasThis;
+            public Type[] Types;
+            public SmTarget On;  // stub or hooked method: the record
+        }
+
+        // Filled by Patch, before the swap.
+        class SmTarget
+        {
+            public int Id, Hooks;
+            public MethodInfo Live;
+            public Type Return;  // the game's
+            public bool Reviewed = true, Route;
+        }
+        class SmStub { public SmTarget On; public int Level; public bool Same; }
+
+        static readonly Dictionary<IntPtr, SmTarget> sSmTargets = new Dictionary<IntPtr, SmTarget>();
+        static readonly Dictionary<IntPtr, SmStub> sSmStubs = new Dictionary<IntPtr, SmStub>();
+
+        // Hooks whose code after the game's body may be skipped once (docs/1016 §9.4 says why for each). Every other hook: "not reviewed".
+        static readonly Type[] sSmAllowed =
+        {
+            typeof(VnInst), typeof(FvRouteHook), typeof(RwRadialHook), typeof(SfHook), typeof(LoopIdleHook), typeof(SrSetupHook),
+            typeof(ReceiveHook), typeof(SyncWaitHook), typeof(BuRouteHook)
+        };
 
         static void ApplySaveStacks()
         {
             if (!Patch(typeof(TaskStateCollection), "Write", null, typeof(SmWriteHook), "WriteHook", "WriteOrig")) SaveStackMap.Refused++;
             if (!Patch(typeof(TaskControl), "GetTaskContext", null, typeof(SmReadHook), "ContextHook", "ContextOrig")) SaveStackMap.Refused++;
+            if (!Patch(typeof(TaskControl), "GetFieldValue", null, typeof(SmReadHook), "ValueHook", "ValueOrig")) SaveStackMap.Refused++;
+            if (!Patch(typeof(TaskControl), "ResolveFieldReference", null, typeof(SmReadHook), "ResolveHook", "ResolveOrig")) SaveStackMap.Refused++;
+        }
+
+        // Called by Patch right before its swaps: afterwards reflection on t and the stub gives other answers. ea = the game's
+        // parameter types, null = not known. A record without a swap is harmless: its body is then never found on a stack.
+        static void SmRecord(MethodInfo t, Type hook, MethodInfo stub, Type[] ea)
+        {
+            SmTarget r;
+            if (!sSmTargets.TryGetValue(t.MethodHandle.Value, out r))
+            {
+                r = new SmTarget();
+                r.Id = sSmTargets.Count + 1;
+                r.Live = t;
+                r.Return = t.ReturnType;
+                sSmTargets[t.MethodHandle.Value] = r;
+            }
+            if (Array.IndexOf(sSmAllowed, hook) < 0) r.Reviewed = false;
+            if (hook == typeof(BuRouteHook)) r.Route = true;
+            if (stub != null)
+            {
+                SmStub s = new SmStub();
+                s.On = r;
+                s.Level = r.Hooks;
+                s.Same = stub.ReturnType == r.Return && SaveNames.Same(SaveNames.TypesOf(stub), ea);
+                sSmStubs[stub.MethodHandle.Value] = s;
+            }
+            r.Hooks++;
         }
 
         public class SmWriteHook : TaskStateCollection
@@ -21,10 +91,56 @@ namespace Ts3Fixes
             public void WriteOrig(FastStreamWriter writer, IPersistWriter pw) { }  // receives EA's Write (docs/242)
             public void WriteHook(FastStreamWriter writer, IPersistWriter pw)
             {
+                SmSave outer = sSmSave, s = null;
+                bool nested = sSmWriting;
+                if (nested) SaveStackMap.Nested++;  // a save inside a save: written as today, the outer one goes on after it
+                else s = SmBegin();
+                sSmSave = s;
                 sSmWriting = true;
-                try { WriteOrig(writer, pw); }
-                finally { sSmWriting = false; }
+                try { WriteOrig(writer, s == null ? pw : new SmWriter(pw, s)); }
+                finally
+                {
+                    sSmSave = outer;
+                    sSmWriting = nested;
+                    if (s != null) SmLog();
+                }
             }
+        }
+
+        static SmSave SmBegin()
+        {
+            try
+            {
+                if (!ShortcutOn("savestackmap") || SaveStackMap.Refused != 0) return null;
+                SaveStackMap.StartSave();
+                return new SmSave();
+            }
+            catch (Exception) { return null; }
+        }
+
+        static void SmLog()
+        {
+            try { DiagLine(SaveStackMap.Line()); }
+            catch (Exception) { }  // the save itself is done
+        }
+
+        // The method table names a stub by its own class; the game without the mod needs the hooked method's name.
+        class SmWriter : IPersistWriter
+        {
+            readonly IPersistWriter mPw;
+            readonly SmSave mSave;
+            public SmWriter(IPersistWriter pw, SmSave s) { mPw = pw; mSave = s; }
+            public bool WriteReference(object o) { return mPw.WriteReference(SmName(mSave, o)); }
+            public void WriteField(object o, Type t) { mPw.WriteField(o, t); }
+            public bool WriteTypedField(object o) { return mPw.WriteTypedField(o); }
+        }
+
+        static object SmName(SmSave s, object o)
+        {
+            MethodBase m = o as MethodBase;
+            if (m == null || s.Stubs.Count == 0 || m is SaveNames.SavedMethod) return o;
+            MethodInfo ea;
+            return s.Stubs.TryGetValue(m.MethodHandle.Value, out ea) ? ea : o;
         }
 
         public class SmReadHook
@@ -33,9 +149,210 @@ namespace Ts3Fixes
             public static bool ContextHook(ulong id, bool methodsOnly, out TaskContext c)
             {
                 bool ok = ContextOrig(id, methodsOnly, out c);
-                if (ok && sSmWriting && !methodsOnly) SaveStackDump(id, ref c);
+                if (ok && sSmWriting && !methodsOnly)
+                {
+                    SaveStackDump(id, ref c);
+                    if (sSmSave != null) SmMap(sSmSave, id, ref c);
+                }
                 return ok;
             }
+
+            // The writer asks for fields by the frame numbers it was given; the task still has the real ones.
+            public static object ValueOrig(ulong id, TaskFieldReference r) { return null; }  // receives EA's GetFieldValue
+            public static object ValueHook(ulong id, TaskFieldReference r)
+            {
+                SaveStackMap.Result p = SmPlan(id, r.mFrameIndex);
+                if (p != null) r.mFrameIndex = p.Kept[r.mFrameIndex];
+                return ValueOrig(id, r);
+            }
+
+            public static bool ResolveOrig(ulong id, ref TaskFieldReference r) { return false; }  // receives EA's ResolveFieldReference
+            public static bool ResolveHook(ulong id, ref TaskFieldReference r)
+            {
+                SaveStackMap.Result p = SmPlan(id, r.mFrameIndex);
+                if (p == null) return ResolveOrig(id, ref r);
+                TaskFieldReference to = r;
+                to.mFrameIndex = p.Kept[r.mFrameIndex];
+                if (!ResolveOrig(id, ref to)) return false;
+                to.mFrameIndex = p.Written(to.mFrameIndex);  // always found: the plan was refused otherwise (Reason.Reference)
+                r = to;
+                return true;
+            }
+        }
+
+        static SaveStackMap.Result SmPlan(ulong id, int frame)
+        {
+            SaveStackMap.Result p;
+            if (sSmSave == null || !sSmSave.Plans.TryGetValue(id, out p)) return null;
+            return frame >= 0 && frame < p.Kept.Length ? p : null;
+        }
+
+        // c is replaced by the last statement only: whatever fails before it leaves the game's context.
+        static void SmMap(SmSave s, ulong id, ref TaskContext c)
+        {
+            TaskFrame[] fs = c.mFrames;
+            s.Plans.Remove(id);
+            if (fs == null || fs.Length == 0) return;
+            SaveStackMap.Result r = null;
+            try
+            {
+                SaveStackMap.Frame[] f = SmFrames(s, id, ref c);
+                SaveStackMap.Reason why;
+                r = SaveStackMap.Decide(f, out why);
+                if (r == null) return;
+                TaskFrame[] w = new TaskFrame[r.Kept.Length];
+                for (int k = 0; k < w.Length; k++)
+                {
+                    w[k] = fs[r.Kept[k]];
+                    w[k].mRetValOffset = checked((uint)r.Ret[k]);
+                    w[k].mArgsOffset = checked((uint)r.Args[k]);
+                    w[k].mEvalStack = SmStack(w[k].mEvalStack, r);
+                    SmStub stub;
+                    IntPtr h = w[k].mMethodHandle.Value;
+                    if (!sSmStubs.TryGetValue(h, out stub) || s.Stubs.ContainsKey(h)) continue;
+                    MethodInfo ea = SaveNames.ForSave(stub.On.Live);
+                    if (!(ea is SaveNames.SavedMethod)) throw new InvalidOperationException("no name");
+                    s.Stubs[h] = ea;
+                }
+                s.Plans[id] = r;
+                c.mFrames = w;
+            }
+            catch (Exception) { SaveStackMap.Failed(r != null); }
+        }
+
+        // References on the evaluation stack carry frame numbers too. A copy: the array is the game's.
+        static object[] SmStack(object[] stack, SaveStackMap.Result r)
+        {
+            if (stack == null) return null;
+            object[] w = (object[])stack.Clone();
+            for (int i = 0; i < w.Length; i++)
+            {
+                if (!(w[i] is TaskFieldReference)) continue;
+                TaskFieldReference to = (TaskFieldReference)w[i];
+                to.mFrameIndex = r.Written(to.mFrameIndex);
+                w[i] = to;
+            }
+            return w;
+        }
+
+        static SaveStackMap.Frame[] SmFrames(SmSave s, ulong id, ref TaskContext c)
+        {
+            TaskFrame[] fs = c.mFrames;
+            SaveStackMap.Frame[] f = new SaveStackMap.Frame[fs.Length];
+            SmMethod[] ms = new SmMethod[fs.Length];
+            bool hooked = false;
+            for (int i = 0; i < fs.Length; i++)
+            {
+                SmMethod m = ms[i] = SmMethodOf(s, fs[i].mMethodHandle);
+                SaveStackMap.Frame x = f[i] = new SaveStackMap.Frame();
+                x.Ours = m.Ours;
+                x.Target = m.Target;
+                x.Level = m.Level;
+                x.Top = m.Top;
+                x.Reviewed = m.On == null || m.On.Reviewed;
+                x.SameSignature = m.Same;
+                x.Params = m.Types == null ? 0 : m.Types.Length;
+                x.HasThis = m.HasThis;
+                x.ArgArea = m.Args;
+                x.This = fs[i].mThisObj;
+                x.Depth = fs[i].mSPOffset;
+                x.Ret = fs[i].mRetValOffset;
+                x.Args = fs[i].mArgsOffset;
+                hooked |= m.Top;
+            }
+            if (!hooked) return f;  // a save can hold thousands of tasks: values are read only where they count
+            for (int i = 0; i < fs.Length; i++)
+            {
+                if (ms[i].Ours && ms[i].Target == 0) continue;  // a helper of ours is never written
+                SmValues(id, i, ref fs[i], ms[i], f[i]);
+                if (ms[i].On != null && !ms[i].Top && ms[i].Level == 0) f[i].Twin = !SsFinds(fs[i].mMethodHandle, fs[i].mMethodChecksum);
+            }
+            // what the task waits on belongs to the last frame, and the last frame is always written
+            if (SmOurs(c.mYieldCallback)) f[f.Length - 1].HasOurs = true;
+            if (c.mYieldedMethodHandle.Value != IntPtr.Zero && SmOursMethod(MethodBase.GetMethodFromHandle(c.mYieldedMethodHandle))) f[f.Length - 1].HasOurs = true;
+            return f;
+        }
+
+        // Field number = parameter number, the locals come after the parameters.
+        static void SmValues(ulong id, int frame, ref TaskFrame t, SmMethod m, SaveStackMap.Frame x)
+        {
+            List<int> refs = new List<int>();
+            x.HasOurs = SmOurs(t.mThisObj);
+            for (int k = 0; t.mFields != null && k < t.mFields.Length; k++)
+            {
+                TaskFieldReference r = new TaskFieldReference();
+                r.mFrameIndex = frame;
+                r.mFieldIndex = k;
+                if (Type.GetTypeFromHandle(t.mFields[k].mTypeHandle).IsByRef)
+                {
+                    refs.Add(SmReadHook.ResolveOrig(id, ref r) ? r.mFrameIndex : -1);
+                    continue;
+                }
+                object v = SmReadHook.ValueOrig(id, r);
+                if (SmOurs(v)) x.HasOurs = true;
+                if (k >= x.Params) continue;
+                if (v != null && !m.Types[k].IsInstanceOfType(v)) x.TypesFit = false;
+                if (m.Top && m.On.Route && v is Route && !((Route)v).DoRouteFail) x.Held = true;  // BuRouteHook puts it back after the body
+            }
+            for (int k = 0; t.mEvalStack != null && k < t.mEvalStack.Length; k++)
+            {
+                object v = t.mEvalStack[k];
+                if (v is TaskFieldReference) refs.Add(((TaskFieldReference)v).mFrameIndex);
+                else if (SmOurs(v)) x.HasOurs = true;
+            }
+            x.Refs = refs.ToArray();
+        }
+
+        static SmMethod SmMethodOf(SmSave s, RuntimeMethodHandle h)
+        {
+            SmMethod m;
+            if (s.Methods.TryGetValue(h.Value, out m)) return m;
+            m = new SmMethod();
+            MethodBase b = null;
+            try { b = MethodBase.GetMethodFromHandle(h); }
+            catch (Exception) { }  // a method of a generic class
+            SmStub stub;
+            if (b == null) { m.Ours = true; m.Target = -1; }  // doubt: no hook's, so no plan passes it
+            else
+            {
+                ParameterInfo[] ps = b.GetParameters();
+                m.Types = new Type[ps.Length];
+                for (int i = 0; i < ps.Length; i++) m.Types[i] = ps[i].ParameterType;
+                m.HasThis = !b.IsStatic;
+                m.Args = SaveStackMap.ArgArea(ps);
+                if (sSmStubs.TryGetValue(h.Value, out stub)) { m.On = stub.On; m.Level = stub.Level; m.Same = stub.Same; }
+                else if (sSmTargets.TryGetValue(h.Value, out m.On)) { m.Top = true; m.Level = m.On.Hooks; }
+                if (m.On != null) { m.Ours = true; m.Target = m.On.Id; }
+                else m.Ours = SmOursMethod(b);
+            }
+            s.Methods[h.Value] = m;
+            return m;
+        }
+
+        // Is this value something the unmodded game cannot load? Lists and the like are not searched.
+        static bool SmOurs(object o)
+        {
+            if (o == null) return false;
+            Delegate d = o as Delegate;
+            if (d != null)
+                foreach (Delegate x in d.GetInvocationList())
+                    if (SmOursMethod(x.Method) || SmOurs(x.Target)) return true;
+            return SmOursType(o.GetType());
+        }
+
+        // A hooked method of the game reads as ours after the swap, but a save names it as the game's (SaveNames).
+        static bool SmOursMethod(MethodBase m)
+        {
+            if (sSmTargets.ContainsKey(m.MethodHandle.Value)) return false;
+            return m.DeclaringType == null || SmOursType(m.DeclaringType);
+        }
+
+        static bool SmOursType(Type t)
+        {
+            while (t.HasElementType) t = t.GetElementType();
+            if (t.Assembly == typeof(Fixes).Assembly) return true;
+            if (t.IsGenericType) foreach (Type a in t.GetGenericArguments()) if (SmOursType(a)) return true;
+            return false;
         }
     }
 }

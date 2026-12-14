@@ -120,7 +120,7 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.Autonomy.CommodityInteractionMap), "RemoveObject", new Type[] { typeof(Sims3.Gameplay.Interfaces.IGameObject) }, typeof(CmfHook), "RemoveHook", "RemoveOrig");
             ApplyRefTable();
             ApplySaveNames();  // before ApplyCachedReflection: its probe compiles the serializer
-            ApplySaveStacks();  // savestackdump (SaveStackHooks.cs, docs/1016): the task writer and its reader
+            ApplySaveStacks();  // savestackmap, savestackdump (SaveStackHooks.cs, docs/1016): the task writer and its readers
             ApplyCachedReflection();
             ApplyUiCaches();
             ApplyBuffGridTick();
@@ -2254,6 +2254,7 @@ namespace Ts3Fixes
         {
             switch (name)
             {
+                case "savestackmap": return false;  // SaveStackHooks.cs (docs/1016 §9): off until its game tests have passed
                 case "gohome": return Instantiator.kGoHomeShortcut;
                 case "visitarrive": return Instantiator.kVisitArrive;
                 case "visitonlot": return Instantiator.kVisitOnLot;
@@ -3670,6 +3671,8 @@ namespace Ts3Fixes
                 Type sdOwner = sn != null ? sn.Owner : t.DeclaringType;  // docs/576 §1: the class the save must name (SwapMethod moves the class word)
                 string swName = AutShadowCore.MemberName(t);  // G-M6: callers' IL hashes name t as before the swap
                 if (swName != null) AutShadowCore.SwapNames[t.MethodHandle.Value] = swName;
+                try { SmRecord(t, hook, stub != null ? hook.GetMethod(stub, all) : null, sn != null ? sn.Types : null); }  // savestackmap
+                catch (Exception e) { AppliedLog().Add("savestackmap: " + TypeName(target) + "." + method + ": " + e.Message); }
                 if (stub != null) { MethodInfo s = hook.GetMethod(stub, all); SwapMethod(s, t); StubDirect(s); }
                 SwapMethod(t, r);
                 sStubs.Add(t);  // docs/242: a frame in the hook's body saves as the hook's class, which often cannot find it again

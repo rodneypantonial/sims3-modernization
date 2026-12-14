@@ -54,9 +54,16 @@ namespace Ts3Fixes
             else sStubBySum[sum] = m.MethodHandle;
         }
 
-        static void SsRemap(TaskStateCollection ts)
+        // Does a load find this very body by its sum? No for two bodies with one sum (savestackmap).
+        static bool SsFinds(RuntimeMethodHandle h, uint sum)
         {
-            int[] c = PatchCounters();
+            SsTable(PatchCounters());
+            RuntimeMethodHandle had;
+            return sStubBySum.TryGetValue(sum, out had) && had.Value == h.Value;
+        }
+
+        static void SsTable(int[] c)
+        {
             if (sStubBySum == null || sStubsSummed != sStubs.Count)
             {
                 sStubBySum = new Dictionary<uint, RuntimeMethodHandle>();
@@ -77,6 +84,12 @@ namespace Ts3Fixes
                     }
                 }
             }
+        }
+
+        static void SsRemap(TaskStateCollection ts)
+        {
+            int[] c = PatchCounters();
+            SsTable(c);
             IList list = (IList)sSsMethodList.GetValue(ts);
             for (int i = 0; i < list.Count; i++)
             {

@@ -563,6 +563,7 @@ namespace Ts3Fixes
                 case "sarcmummynpc": return EpLive(typeof(SmHook), 1, "sSmMummy", sSmMummy, null);
                 case "saunawoohoopreg": return EpLive(typeof(E500SaunaHook), 1);
                 case "savedstacks": return EpLive(typeof(SavedStackHook), 1);
+                case "savestackmap": case "savestackdump": return EpJoin(EpLive(typeof(SmWriteHook), 1), EpLive(typeof(SmReadHook), 3));
                 case "scarepriority": return EpJoin(EpJoin(EpLive(typeof(SpMegaHook), 0), EpLive(typeof(SpScareHook), 0)), EpLive(typeof(SpShockHook), 0));
                 case "scavengernolot": return EpLive(typeof(BScHook), 1);
                 case "sciencefxstop": return EpLive(typeof(B12SfHook), 1, "sSfSet", sSfSet, null, "sSfStop", sSfStop, 0);

@@ -198,9 +198,20 @@ namespace Ts3Fixes
             return at == 0 ? -1 : Up(at, most);
         }
 
-        // Stacks seen per reason in this session; [Mapped] = written in the game's own form.
+        // Stacks seen per reason in the last save; [Mapped] = written in the game's own form.
         public static readonly int[] Seen = new int[(int)Reason.Count];
         public static int Refused;  // hooks on the writer that did not go in: every stack is then written as before
+
+        public static int Nested;   // saves started inside a save: written as before
+
+        public static void StartSave() { Array.Clear(Seen, 0, Seen.Length); Nested = 0; }
+
+        // The writer could not use or make a plan: counted says Decide had already counted the stack as mapped.
+        public static void Failed(bool counted)
+        {
+            if (counted) Seen[(int)Reason.Mapped]--;
+            Seen[(int)Reason.Error]++;
+        }
 
         public static string Line()
         {
@@ -210,6 +221,7 @@ namespace Ts3Fixes
             int left = all - Seen[(int)Reason.Mapped] - Seen[(int)Reason.Plain];
             s += ", left as today=" + left;
             for (int i = (int)Reason.Plain + 1; i < Seen.Length; i++) if (Seen[i] != 0) s += ", " + Names[i] + "=" + Seen[i];
+            if (Nested != 0) s += ", nested=" + Nested;
             return s + ", refused=" + Refused;
         }
     }
