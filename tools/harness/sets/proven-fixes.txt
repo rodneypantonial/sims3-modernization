@@ -259,6 +259,10 @@ reachmemofirehh
 #   houseboatwait houseboatwaitlog
 # built 2026-12-10 from code (player log 1210c, docs/699), default off, NOT RUN in game; needs ts3native [LevelPin] Enabled=1 (native built by CI):
 #   levelpin levelpinhh
+# service fixes (docs/2040, #1115), default off: maidactiveonly by design (the hh variant has no effect on the maid), carpoolreset and maidbonehildaquit without an in-game result:
+#   maidactiveonly maidactiveonlyhh carpoolreset maidbonehildaquit
+# singedreacthh (docs/2041, #1116), default off: household witnesses' routed reactions are not checked in game:
+#   singedreacthh
 # reachmemofire (docs/721), NPC gate of reachmemofirehh (same hook), not proven yet (no gain shown), off:
 #   reachmemofire
 # reachmemodish (docs/721 §6, #1025) proven in game s2665 (repro reachmemo-dish), moved to default ON in v0.3.5; the household variant was not run, off:
