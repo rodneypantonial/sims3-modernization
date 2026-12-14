@@ -2,9 +2,9 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
-## v0.3.5 (unreleased, contributor release)
+## v0.3.5 (2026-12-15, contributor release)
 
-A contributor release on top of v0.3.4. It adds the contributor fixes that have in-game proof (a check that shows the bug with the switch off and gone with it on, or a natural run where the fix fired); fixes without that proof ship off. The lot clouding code still ships off.
+A contributor release on top of v0.3.4, with two fixes for our own bugs: children go to school again, and plants and food keep going after you remove the mod. The contributor fixes that are on have in-game proof: a check that shows the bug with the switch off and gone with it on, or a normal run where the fix did its work. Fixes without that proof ship off. The lot clouding code still ships off. There is no new speed number in this release; the table in the README is from v0.3.1.
 
 ### Download
 
@@ -12,7 +12,12 @@ A contributor release on top of v0.3.4. It adds the contributor fixes that have 
 - `ts3native-ea169-v0.3.5.zip` (EA app 1.69.47): `ts3native.asi`, `ts3native.ini` and an EA `ts3fixes.package`; replace all three.
 - `ts3fixes.package`: replace the v0.3.4 file.
 - Same setup as before (Apex Radiance with its RTX Remix bridge recommended).
-- **Your save and our mod.** We put no data of our own into your save. Earlier notes said that nothing of ours is written into it, and that was not quite right: a save could hold the names of some of our functions, in timers and for Sims who were in the middle of something. From this version on, timers are saved under the game's own names. A busy Sim can still be saved with one of our names. So if you remove the mod, and sometimes after an update, some Sims may stop what they were doing and start over once.
+- **Before you update or remove the mod,** back up `Documents\Electronic Arts\The Sims 3\Saves`. We put no data of our own in your save, but a save can hold the names of some of our functions. Earlier notes said that nothing of ours is written into it; that was not quite right.
+
+### Fixes for our own bugs
+
+- **Children and teens go to school again (our bug, in v0.3.0 to v0.3.4).** A fix of ours (`kGoToWorkStale`) wrongly dropped the game's "time to go to school" call. Neighbourhood children and teens, and any child of yours without a school bus, stayed at home. Children picked up by the school bus were not affected.
+- **Plants and food:** plants no longer stop growing, and food goes bad again as it should, after you remove the mod. If your plants have already stopped, load the save with v0.3.5 and they grow again. If you're coming from an older version and want to remove the mod, load and save once with v0.3.5 first. Checked in the game on the EA app edition.
 
 ### New, on by default (by Dalexlol unless named)
 
@@ -27,18 +32,14 @@ A contributor release on top of v0.3.4. It adds the contributor fixes that have 
 - **Service Sims (PRs #1047, #1052).** Fade-out walks of service Sims check that the Sim is in the world; leaving service Sims and timer alarms no longer leave data behind.
 - **Upper bunk beds (PR #1059).** "Make Bed" on the upper bunk now walks to the bed and finishes instead of never starting. EA bug fix, for every Sim including your household (`kBunkMakeBed`, `kBunkMakeBedHousehold`).
 - **Buffs held by inventory items (PR #1057).** A buff that the game keeps paused while an inventory item is carried is released when the item is gone; this runs for NPCs. Your household is left to the game (`kInventoryBuffSweep`).
-- **Wishes (PR #1013).** Ten EA wish bugs fixed, each with an in-game check (off broken, on fixed): empty-liking wishes, trait roots, the nurturing tree, photo sales, the full-moon listener, the school gate, promise decay, the geyser rift wish, learn-skill zero checks and wish-list nodes. They repair wish state the game already gets wrong; household Sims get the repair, nothing is skipped, capped or faked (`kWishLikingEmpty`, `kWishTraitRootHh`, `kWishNurturingHh`, `kWishPhotoSaleHh`, `kWishFullMoonHh`, `kWishSchoolGateHh`, `kWishPromiseDecayHh`, `kWishGeyserRiftHh`, `kWishLearnSkillHh`, `kWishNoListHh`).
+- **Wishes (PR #1013).** Ten EA wish bugs fixed, each checked in the game: empty-liking wishes, trait roots, the nurturing tree, photo sales, the full-moon listener, the school gate, promise decay, the geyser rift wish, learn-skill zero checks and wish-list nodes. Your household gets these repairs too (`kWishLikingEmpty`, `kWishTraitRootHh`, `kWishNurturingHh`, `kWishPhotoSaleHh`, `kWishFullMoonHh`, `kWishSchoolGateHh`, `kWishPromiseDecayHh`, `kWishGeyserRiftHh`, `kWishLearnSkillHh`, `kWishNoListHh`).
 - **Reach: cheer, scare, come and see, dance (PRs #997, #1003, #1004).** An NPC whose walk to a ring round a Sim is closed by objects (birthday cheer, scare), to come and see something, or to a stereo, jukebox, speaker, DJ booth or karaoke while dancing, now gets as close as the game allows after a short grace. Your household and selected Sim are never moved (`kReachMore`, `kReachProp`, `kReachPlay`).
 - **Doors (PR #1007).** An NPC walking to a door, arch or gate no longer stops dead for every Sim in the way. Your household keeps the game's own behaviour (`kDoorStop`).
 - **Social jigs (PR #1022).** An NPC whose route is blocked only by another pair's social jig walks through the jig after the grace. Your household is left to the game (`kSocialJigClip`).
-- **Children and teens go to school again (our bug, in v0.3.0 to v0.3.4).** Children and teens in town go to school again. A fix of ours kept them at home since v0.3.0. The cause: a fix of ours (`kGoToWorkStale`) wrongly dropped the game's "time to go to school" call. Neighbourhood children and teens, and any child of yours without a school bus, were not sent to school. Children picked up by the school bus were not affected. The fix still stops calls for a job the Sim has left.
-- **Timers in your save (our bug, in v0.3.0 to v0.3.4).** The game stores its timers in your save: plants growing each day, food spoiling, beehives, some wish timers and work trips. For the timers our mod changes, the save held our name instead of the game's. If you then played that save without our mod, the game could not find them and dropped them without a message. New saves now hold the game's own names, and timers in older saves that still hold our names work again when you load them with this version (switch `swapdelegates`). Not yet tested in the game.
-- **Plants that stopped growing.** Plants that already lost their daily growth timer this way get it back when you load the save with this version, your household's garden included. They go on growing from that day; the lost days are not made up (`kPlantAlarmRepair`). Not yet tested in the game.
-- **Sims who start over after you remove or update the mod (our bug, in v0.3.4).** In v0.3.4 one of our hooks ran around almost everything a Sim does, so a save could hold our name for every busy Sim, and those Sims stopped and started over once when you loaded the save without the mod. That hook now sits where no Sim waits, and it is only there when the lot clouding switch for venues is on (it is off). A few Sims can still start over once. Saves from v0.3.4 still load. Not yet tested in the game.
-- **Waiting social worker.** A social worker who arrives on the lot now waits on the game's own saved timer, so the visit goes on if you save in that minute and play on without the mod. Not yet tested in the game.
+- **Waiting social worker (ours).** A social worker who arrives on the lot now waits on a timer that the game saves, so the visit goes on if you save in that minute. Not yet tested in the game.
 - **Door greetings (PR #1039).** The front-door greeting step also runs in the pre-planned route callback, so an NPC visitor is not left ungreeted at the door (`kPrePlanCallbackGreet`).
-- **Finished routes (PR #1040).** A Sim whose route is already worked out no longer waits for other Sims' route jobs before it sets off (`kReadyOwnDone`, works with `kJobYieldReady`). The route itself is the same, only the wait is shorter. Checked in game on the EA edition: with it on, finished routes were collected while other jobs ran, and six routes planned for the selected Sim were identical with it on and off. Needs both files of this release.
-- **Moodlet panel (PRs #1078, #1079).** Adding or removing a mood moodlet no longer rebuilds the whole moodlet panel at once: changes in one frame rebuild once (`kBuffGridTick`), and a rebuild keeps the cells of moodlets that stay (`kBuffGridReuse`). Selected Sim HUD only; nothing in the world or save changes. In his in-game A/B an add or remove cost about 4-6 ms before and under 0.5 ms after (tick), and a rebuild 4.6-7.3 ms before and 1.7-2.4 ms after (reuse).
+- **Finished routes (PR #1040).** A Sim whose route is already worked out no longer waits for other Sims' routes before it sets off. The route itself is the same, only the wait is shorter (`kReadyOwnDone`, works with `kJobYieldReady`). Checked in the game on the EA app edition. Needs both files of this release.
+- **Moodlet panel (PRs #1078, #1079).** Adding or removing a moodlet no longer rebuilds the whole moodlet panel each time: changes in one frame rebuild it once, and moodlets that stay keep their place (`kBuffGridTick`, `kBuffGridReuse`). This only changes the panel of the selected Sim, nothing in the world or in the save.
 
 ### Still off
 
@@ -65,7 +66,7 @@ A contributor release on top of v0.3.3. It adds the contributor fixes that have 
 - `ts3native-v0.3.4.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.338-rc1211b`.
 - `ts3native-ea169-v0.3.4.zip` (EA app 1.69.47): `ts3native.asi`, `ts3native.ini` and an EA `ts3fixes.package`; replace all three.
 - `ts3fixes.package`: replace the v0.3.3 file.
-- Same setup as before (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
+- Same setup as before (Apex Radiance with its RTX Remix bridge recommended).
 
 ### New, on by default (by Dalexlol)
 
@@ -118,7 +119,7 @@ A stable release on top of v0.3.2: all eight parts of the script compiler are no
 - `ts3native-v0.3.3.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.310-m1203d`.
 - `ts3native-ea169-v0.3.3.zip` (EA app 1.69.47, `TS3.exe`): `ts3native.asi`, `ts3native.ini` and an EA `ts3fixes.package`; replace all three. EA app (1.69) players: use `ts3native-ea169-v0.3.3.zip`. It includes its own ts3fixes.package built for EA; use it instead of the Steam one.
 - `ts3fixes.package`: replace the v0.3.2 file.
-- Same setup as before (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
+- Same setup as before (Apex Radiance with its RTX Remix bridge recommended).
 
 ### New
 
@@ -170,7 +171,7 @@ A maintenance release on top of v0.3.1: mostly fixes for stuck Sims, crashes and
 - `ts3native-v0.3.2.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.305-m1124d`.
 - `ts3native-ea169-v0.3.2.zip` (EA app 1.69.47, `TS3.exe`): `ts3native.asi` and `ts3native.ini`; replace both.
 - `ts3fixes.package` (sha256 starts `f7c58a9c`): replace the v0.3.1 file.
-- Same setup as before (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
+- Same setup as before (Apex Radiance with its RTX Remix bridge recommended).
 
 ### Fixed
 
@@ -233,7 +234,7 @@ A small fix release on top of v0.3.0: the fix for the game staying paused after 
 - `ts3native-v0.3.1.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.295a`.
 - `ts3native-ea169-v0.3.1.zip` (EA app 1.69.47, `TS3.exe`): `ts3native.asi` and `ts3native.ini`; replace both.
 - `ts3fixes.package` (sha256 starts `0662ff4a`): new in this release, replace the v0.3.0 file.
-- Everything else is as in v0.3.0: same settings switched on, same setup (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
+- Everything else is as in v0.3.0: same settings switched on, same setup (Apex Radiance with its RTX Remix bridge recommended).
 
 ### Fixed
 
@@ -262,7 +263,7 @@ The biggest release so far. On Steam the game's busiest script methods now run a
 - `ts3fixes.package`: new in this release; replace the old one. Use it together with this `ts3native` (sha256 starts `3f894ade`).
 - `ts3native-ea169-v0.3.0.zip` (EA app 1.69.47, `TS3.exe`): `ts3native.asi` and `ts3native.ini`, same `ts3fixes.package` as Steam. Tested on our EA app laptop (play, save, CAS and Buy, restart and load: all passed, no crash; asi sha256 starts `b37557e6`, ini `3c5133ca`).
 - **Recommended setup:** [Apex Radiance](https://github.com/loinyx/Sims3-ApexRadiance) with its RTX Remix bridge, plus this release. Plain DXVK still works but is best effort: no DXVK test run for this release.
-- Old saves load, and saves made with v0.3.0 load in v0.2.12 and in the unmodded game (tested, see below). Nothing of ours is written into your save.
+- Old saves load, and saves made with v0.3.0 load in v0.2.12 and in the unmodded game (tested, see below).
 
 ### Changed (switched on)
 
