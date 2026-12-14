@@ -22,6 +22,7 @@ Third object: five lots (stage lines `objects=2 native=3 random=1 late=1`), take
 3. Point 3 of the task is only half done. Looked at: the argument order in `ClPageInPrep` / `ClPageInEnd` / `ClLoadNowImpl` (no second case found). Not looked at: whether `CbWorldLoaded` clearing `sCbHhBorn`, `sCbMust`, `sCbFails` loses a protection set during the load.
 4. Queue `save-savedefer-1214-ea.json`: in `sv-mbx-guid` only, move `defer-match NO` from forbid to require (the job swaps the guid) with a regex case; the other jobs keep the forbid. Order: guid, workday-resave-on, smoke, twogames. Forbid `saveload ids-differ` and `saved-ids lost=`.
 5. Repin the queue to `savedefer2-1214-ea169` (asi version read-back too), then selftest-all and `gate-check --base d36df9111`.
+6. Which test builds that were given out contain 1 and 2 (1212e, 1214, fs16): not checked.
 7. Open from handoff 1: the +41 / +31 objects between the kept MbxA saves are not explained and the workday saves are not compared, so "no save damaged" is not shown.
 
 Assisted with AI
