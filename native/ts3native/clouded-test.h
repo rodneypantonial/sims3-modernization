@@ -749,7 +749,7 @@ static void TestClouded() {
                 static DWORD ob[4][4], ov[4];
                 const DWORD o14 = CL_RD(L + 0x14), o18 = CL_RD(L + 0x18);
                 CL_WM_PP = (DWORD)(uintptr_t)&wpp, CL_RD(W + 0x9C) = (DWORD)(uintptr_t)wl, CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1);
-                auto lot = [&](std::initializer_list<ClU64> ids) {
+                auto onLot = [&](std::initializer_list<ClU64> ids) {
                     int n = 0;
                     for (ClU64 v : ids) ob[n][2] = (DWORD)v, ob[n][3] = (DWORD)(v >> 32), ov[n] = (DWORD)(uintptr_t)ob[n], n++;
                     CL_RD(L + 0x14) = (DWORD)(uintptr_t)ov, CL_RD(L + 0x18) = (DWORD)(uintptr_t)(ov + n), ClLmDrop();
@@ -759,12 +759,12 @@ static void TestClouded() {
                 const ClU64 a = g_clDefIdV[g_clDefOff[0]], b = g_clDefIdV[g_clDefOff[0] + 1];
                 for (DWORD c = 1; c < 4; c++) {
                     g_clSet[0].count = c;
-                    lot({a, b}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);
-                    lot({b, a}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);
-                    lot({a}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);           // lost
-                    lot({a, b + 1}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);    // lost, and another one in its place
-                    lot({a, b, 99}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);    // one too many
-                    lot({a, b}), assert(ClPageInEnd(lotId, dp, 0, 1, 0) == -20 && ClPageInEnd(lotId, dp, 1, 0, 0) == -20 && ClPageInEnd(lotId, dp, 1, 1, -9) == -9);
+                    onLot({a, b}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);
+                    onLot({b, a}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);
+                    onLot({a}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);           // lost
+                    onLot({a, b + 1}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);    // lost, and another one in its place
+                    onLot({a, b, 99}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);    // one too many
+                    onLot({a, b}), assert(ClPageInEnd(lotId, dp, 0, 1, 0) == -20 && ClPageInEnd(lotId, dp, 1, 0, 0) == -20 && ClPageInEnd(lotId, dp, 1, 1, -9) == -9);
                 }
                 g_clDefCnt[0] = -1, g_clSet[0].count = 2, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);  // no id line: the row's count, as before
                 g_clSet[0].count = 3, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21), g_clDefCnt[0] = 2;
