@@ -14,14 +14,14 @@ namespace Ts3Fixes
         // plantalarmrepair: a save made with v0.3.0 to v0.3.4 and then played without the mod has lost the daily growth alarm of its
         // plants for good (docs/handoff/save-alarms-1214.md). EA sets it once, when the plant is made, and nothing removes it; so a
         // plant whose handle no alarm manager knows gets the same alarm again. Household plants too: this only restores EA's game.
-        static readonly FieldInfo sPaAlarm = typeof(Plant).GetField("mDailyEvaluatePlantGrowthAlarm", kInstAll);
+        static readonly FieldInfo sPaDaily = typeof(Plant).GetField("mDailyEvaluatePlantGrowthAlarm", kInstAll);
         static readonly FieldInfo sPaLast = typeof(Plant).GetField("mLastEvaluationTime", kInstAll);
         static readonly FieldInfo sPaVariance = typeof(Plant).GetField("kDailyEvaluatePlantGrowthVarianceInSimMinutes", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
         static readonly FieldInfo sPaTimers = typeof(AlarmManager).GetField("mTimers", kInstAll);
 
         static bool PaMissing(Plant p, List<IDictionary> timers)
         {
-            AlarmHandle h = (AlarmHandle)sPaAlarm.GetValue(p);
+            AlarmHandle h = (AlarmHandle)sPaDaily.GetValue(p);
             if (h == AlarmHandle.kInvalidHandle) return false;  // EA never set one
             foreach (IDictionary t in timers) if (t.Contains(h)) return false;
             return true;
@@ -41,7 +41,7 @@ namespace Ts3Fixes
                     if (p.HasBeenDestroyed || !PaMissing(p, timers)) continue;
                     // as Plant.OnCreation; the time too, or the first evaluation counts the whole lost time at once
                     AlarmHandle h = p.AddAlarmDay(5f + RandomUtil.GetFloat((float)sPaVariance.GetValue(null) / 60f), DaysOfTheWeek.All, p.EvaluatePlantGrowth, "PlantGrowth: " + p, AlarmType.AlwaysPersisted);
-                    sPaAlarm.SetValue(p, h);
+                    sPaDaily.SetValue(p, h);
                     sPaLast.SetValue(p, SimClock.ElapsedTime(TimeUnit.Hours));
                     repaired++;
                 }
@@ -58,7 +58,7 @@ namespace Ts3Fixes
 // mutant: ["alarms of the lots not seen","foreach (Lot l in LotManager.AllLots) timers.Add((IDictionary)sPaTimers.GetValue(l.AlarmManager));",""]
 // mutant: ["destroyed plant","p.HasBeenDestroyed || ",""]
 // mutant: ["healthy plants too"," || !PaMissing(p, timers)",""]
-// mutant: ["handle not kept","sPaAlarm.SetValue(p, h);",""]
+// mutant: ["handle not kept","sPaDaily.SetValue(p, h);",""]
 // mutant: ["lost time counted at once","sPaLast.SetValue(p, SimClock.ElapsedTime(TimeUnit.Hours));",""]
 // mutant: ["last evaluation in other units","ElapsedTime(TimeUnit.Hours)","ElapsedTime(TimeUnit.Minutes)"]
 // mutant: ["no random part","5f + RandomUtil.GetFloat((float)sPaVariance.GetValue(null) / 60f)","5f"]
