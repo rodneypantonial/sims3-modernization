@@ -44,6 +44,10 @@ What is known about the alarm:
 
 ## Open
 
+- **Next (sixth agent stopped at its context limit, 635bafc8e):** the plant repair is not compiled against the game's assemblies yet, and none of its 16 mutants was run. Offline suites pass: plantalarms 81 checks, savenames 194. The two old survivors below now have cases (read with the switch off; two overloads of one hook class), their mutants were not run again.
+  1. Wait until the checks of `bugfix/vninst-stack-1214` and the gate of `test/save-removal-1214` are done (they go first) and no timing job runs.
+  2. `bash <scratchpad>/sal/line.sh pb.sh` (free slot, capped): both builds to the new folders `game-copy/save-alarms-1214b-ea169` and `-steam167` (stops when one exists), suites, mutants of the four files, `selftest-all.ts`. Results in `sal/pb.log`.
+  3. Check that `git status` shows no leftover mutant. Register both packages in `builds.json` as `ts3fixes.package.save-alarms-1214b-<edition>` (`sal/reg.mjs` did it for the old names), then commit and push with `sal/push.sh`. The packages of 1f392bf6b stay as they are: a game test uses them.
 - Packages from 1f392bf6b: `ts3fixes.package.save-alarms-1214-ea169` (sha256 1487176ba5f6, build name in the tuning `save-alarms-1214-ea169`) and `ts3fixes.package.save-alarms-1214-steam167` (sha256 bff0ed3c34c4, build name in the tuning `save-alarms-1214-steam167`). They replace the "Open" builds above; the version line is that build name.
 - Mutants: SwOnLot 24 of 24 killed, SaveNames 19 of 20, SaveNamesCore 20 of 21. Two survivors, not judged yet: "reader drops the result of the game" and "old name by the game's types only". Each needs a case or a proof that it changes nothing.
 - `selftest-all.ts` was not run on this state. The four visit types have no forced repro in the game.
