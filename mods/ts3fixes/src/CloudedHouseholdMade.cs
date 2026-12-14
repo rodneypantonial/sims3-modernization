@@ -186,7 +186,7 @@ namespace Ts3Fixes
             return CloudedCore.UnknownOrigin(sHmWhole, true, shelf, spawned.ContainsKey(g.ObjectId.Value));
         }
 
-        // DisposeSpread.cs, after a save that returned true. ts3native adds the mark of the file that save wrote
+        // CbSaveHook.SaveGameHook (CloudedBorn.cs), right after a write that worked. ts3native adds the mark of the file that save wrote
         static void HmSave()
         {
             HmLoad();

@@ -201,7 +201,6 @@ namespace Ts3Fixes
                 try { FarSaveDone(saved); } catch (Exception) { } // far sidecar block of this save (FarSidecar.cs)
                 try { BuSaveDetach(); } catch (Exception) { } // no-op while EA's save is still in progress (CbStep detaches later)
                 try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)
-                try { if (saved) HmSave(); } catch (Exception) { } // docs/2016: household things on foreign lots into the same sidecar (CloudedHouseholdMade.cs)
                 try { if (saved) StoneSidecarSave(); } catch (Exception) { } // docs/924 §4: the stone lot into the same per-save sidecar (CloudedWeatherStone.cs)
                 return saved;
             }

@@ -248,7 +248,7 @@ static void PlLine(const char* s) {
             g_plOwnNhd = g_plOwnOver ? 0 : mark;  // a cut list must not pass for a whole one: the next load treats it as missing
             if (g_plOwnOver) Log("played: over %d household things on foreign lots, the list does not count as whole", kPlOwnMax);
             if (g_plOpen && !PlUnsaved(g_plKey)) PlSave();
-        } else Log("played: no save file written (travel save, or still being written): the stored list of household things stays");
+        } else Log("played: no save file written (travel save, or the file cannot be read): the stored list of household things stays");
         g_plOwnNewN = 0;
         g_plOwnOver = false;
     } else if (!strncmp(s, "ownhas ", 7) && PlParseId(s + 7, s + strlen(s), &id)) {

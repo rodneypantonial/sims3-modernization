@@ -1895,7 +1895,14 @@ namespace Ts3Fixes
                 // a travel save (SaveTravel has its own hook). Unknown counts as travel (the old, snapshot-less path).
                 bool travel = bIsTravelling;
                 try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }
-                return SbRun(travel, travel ? "travel save" : SgSaveKind(), delegate { return SaveGameOrig(info, bIsTravelling); });
+                return SbRun(travel, travel ? "travel save" : SgSaveKind(), delegate
+                {
+                    uint r = SaveGameOrig(info, bIsTravelling);
+                    // docs/2016: right after EA's write, as the clouded set's own list. OptionsModel.SaveGame only queues a task when it is
+                    // not synchronous and returns before the file exists
+                    if (r == 0 && !travel) try { PlayedSyncKey(); HmSave(); } catch (Exception) { }
+                    return r;
+                });
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
             // docs/370 §205: the travel save skips DisposeSaveHook; the barrier freezes here and stays frozen until World.OnWorldQuit
