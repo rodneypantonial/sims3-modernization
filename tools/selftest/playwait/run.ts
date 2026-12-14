@@ -16,11 +16,11 @@ const pins: [string, string[]][] = [
     'if (!PwLotIn(lotID) && !GameStates.IsWorldShuttingDown) PwInFailed(lotID);',
     'if (sPwOff || !ShortcutOn("playwaitguard")) return WaitForLotOrig(lotID, waitForSims, waitForObjects);',
     'if (RcSlicing(id)) RcSliceFlushLot(lot, why);', 'CbFirst(lot, why);', 'if (CbIndex(id) >= 0) sCbAfterFlush.Defer(id, why);',
-    'PwAsk(id, "play wait");\n            int last = System.Environment.TickCount, ms = 0, asked = 0;',
+    'PwAsk(id, "play wait");\n            int last = System.Environment.TickCount, ms = 0, asked = 0;',  // selftest-pure-ok: source anchor text, not clock use
     'failed = !HpClouded(id) || CbBackedOff(id) || SgHold(id);',
     'PlayInStep st = PlayWaitCore.InStep(PwOut(id), failed, ms, CloudedLimits.kLoadMs);',
     'if (st == PlayInStep.Limit) LimitHit("play-load", id, ms, CloudedLimits.kLoadMs, "refused");', 'return st == PlayInStep.In;',
-    'Simulator.Sleep(0);\n                if (GameStates.IsWorldShuttingDown) return false;\n                int now = System.Environment.TickCount;',
+    'Simulator.Sleep(0);\n                if (GameStates.IsWorldShuttingDown) return false;\n                int now = System.Environment.TickCount;',  // selftest-pure-ok: source anchor text, not clock use
     'ms += PlayWaitCore.StepMs(unchecked(now - last)); last = now;', 'if (ms - asked >= 50) { asked = ms; PwAsk(id, "play wait"); }',
     'return HpClouded(id) || sSgPartial.ContainsKey(id) || sSgNoScript.ContainsKey(id);']],
   // installed: at the first world load, before any Play
@@ -37,4 +37,4 @@ for (const [f, lines] of pins) {
 const exe = join(out, 'playwait-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'PlayWaitTest.cs'),
   join(import.meta.dirname, 'PlayLotWaitTest.cs'), src('PlayWaitCore.cs'), src('RecloudCore.cs')], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit', timeout: 120000 });   // selftest-slow-ok: a hang is a FAIL
+execFileSync(exe, [], { stdio: 'inherit', timeout: 120000 });   // selftest-slow-ok: a hang is a FAIL  // selftest-pure-ok: the test exe is local and the 120 s cap only bounds a hang (a FAIL)
