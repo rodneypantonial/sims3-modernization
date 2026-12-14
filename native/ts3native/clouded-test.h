@@ -919,10 +919,10 @@ static void TestClouded() {
     {  // lot race (G1, G3, G5): one load at a time, and only its own end frees the slot
         const ClU64 mark = g_clInPageIn;
         // both lots are in the world: a row whose lot is gone ends with any result (ClRowEnds)
-        static __declspec(align(16)) u8 rw[0xC0], rl[2][0x420];
+        static __declspec(align(16)) u8 rw[0xC0], raceLot[2][0x420];
         static DWORD rwp, rv[2];
         const DWORD rpp = CL_WM_PP;
-        for (int i = 0; i < 2; i++) rv[i] = (DWORD)(uintptr_t)rl[i], CL_RD(rv[i]) = CL_LOT_VT, CL_RD(rv[i] + 0x48) = i ? 0x99 : 0x4F3A21;
+        for (int i = 0; i < 2; i++) rv[i] = (DWORD)(uintptr_t)raceLot[i], CL_RD(rv[i]) = CL_LOT_VT, CL_RD(rv[i] + 0x48) = i ? 0x99 : 0x4F3A21;
         rwp = (DWORD)(uintptr_t)rw, CL_RD(rwp + 0x9C) = (DWORD)(uintptr_t)rv, CL_RD(rwp + 0xA0) = (DWORD)(uintptr_t)(rv + 2);
         CL_WM_PP = (DWORD)(uintptr_t)&rwp, ClLmDrop();
         g_clInPageIn = 0x4F3A21, g_clReq = 0x4F3A21;
