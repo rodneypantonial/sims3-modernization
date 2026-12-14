@@ -39,7 +39,7 @@ namespace Ts3Fixes
             public int Id, Hooks;
             public MethodInfo Live;
             public Type Return;  // the game's
-            public bool Reviewed = true, Route, Helpers = true;
+            public bool Reviewed = true, Route, Helpers = true, Walk;  // Walk: GoHomeHook / VirtualHomeHook, whose finally releases a walk style
             // for the log line per stack only (savestackmap stack:): the game's class and name, taken before the swap; the hooks on
             // it in the order they went in (the last runs first); the first hook not on sSmAllowed, the first not on sSmHelpers,
             // and the hook that holds a change while the body runs (BuRouteHook: Route.DoRouteFail)
@@ -92,7 +92,12 @@ namespace Ts3Fixes
             typeof(PrHook),               // paparazziradius: `return RouteOrig()` or our own copy of the walk, nothing after the body
             // the receiver step log (§14.3): SwStep after SetupTwoPersonSocial and three more social steps, a log and synctime's step
             // record in our memory. Installed always (ApplySocialReplanLog), so without it SrSetupHook's method was never reviewed
-            typeof(SwStepHook)
+            typeof(SwStepHook),
+            // walks home (docs/1016 §15): after EA's Run, the finally releases the walk style EA's Run requested (gohomewalk /
+            // vhomewalk); GoHomeHook's HgrRun is houseboatgangwayrescue (never IsPlayerSim), VirtualHomeHook's VfwLeave forgets
+            // vhomefadewalk's memo (cleared at world quit). A stack is mapped only after the request was handed to the interaction
+            // at the save's start (WalkHand.cs), so EA's Cleanup releases it; else "hook holds a change" (SmWalkFree)
+            typeof(GoHomeHook), typeof(VirtualHomeHook)
         };
 
         // Of those, the hooks whose helpers between the hook and the game's body pass the hook's own arguments on and return the
@@ -159,6 +164,7 @@ namespace Ts3Fixes
             if (r.Unlisted == null && Array.IndexOf(sSmAllowed, hook) < 0) r.Unlisted = hook;
             if (r.NoHelper == null && Array.IndexOf(sSmHelpers, hook) < 0) r.NoHelper = hook;
             if (hook == typeof(BuRouteHook)) r.Holds = hook;
+            if (hook == typeof(GoHomeHook) || hook == typeof(VirtualHomeHook)) { r.Walk = true; if (r.Holds == null) r.Holds = hook; }
             if (stub != null)
             {
                 SmStub s = new SmStub();
@@ -396,6 +402,7 @@ namespace Ts3Fixes
             {
                 if (ms[i].Ours && ms[i].Target == 0) continue;  // a helper of ours is never written
                 SmValues(id, i, ref fs[i], ms[i], f[i]);
+                if (ms[i].Top && ms[i].On.Walk && !SmWalkFree(fs[i].mThisObj)) f[i].Held = true;  // the finally still has a walk style to release
                 if (ms[i].On != null && !ms[i].Top && ms[i].Level == 0) f[i].Twin = !SsFinds(fs[i].mMethodHandle, fs[i].mMethodChecksum);
             }
             // what the task waits on belongs to the last frame, and the last frame is always written
@@ -600,10 +607,15 @@ namespace Ts3Fixes
 // mutant: ["SvcRunHook not reviewed","typeof(SvcRunHook),",""]
 // mutant: ["SncPlayHook not reviewed","typeof(SncPlayHook),",""]
 // mutant: ["PrHook not reviewed","typeof(PrHook),",""]
-// mutant: ["SwStepHook not reviewed","typeof(SwStepHook)\n        };","typeof(PrHook)\n        };"]
+// mutant: ["SwStepHook not reviewed","typeof(SwStepHook),\n            // walks home","typeof(PrHook),\n            // walks home"]
 // mutant: ["TsRouteHook may have helpers (TcRoute)","typeof(SyncWaitHook) };","typeof(SyncWaitHook), typeof(TsRouteHook) };"]
 // mutant: ["VisitCommunityLotHook may have helpers (Arrive)","typeof(SyncWaitHook) };","typeof(SyncWaitHook), typeof(VisitCommunityLotHook) };"]
 // mutant: ["slotretry reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(SlrSlotsHook),"]
-// mutant: ["gohome reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(GoHomeHook),"]
 // mutant: ["plan hooks reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(RouteBackoffHook),"]
-// mutant: ["vhome reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(VirtualHomeHook),"]
+// mutant: ["GoHomeHook not reviewed","typeof(GoHomeHook), typeof(VirtualHomeHook)\n        };","typeof(VirtualHomeHook)\n        };"]
+// mutant: ["VirtualHomeHook not reviewed","typeof(GoHomeHook), typeof(VirtualHomeHook)\n        };","typeof(GoHomeHook)\n        };"]
+// mutant: ["walk hold ignored","if (ms[i].Top && ms[i].On.Walk && !SmWalkFree(fs[i].mThisObj)) f[i].Held = true;",""]
+// mutant: ["walk hold on any hook","if (ms[i].Top && ms[i].On.Walk && !SmWalkFree","if (ms[i].Top && !SmWalkFree"]
+// mutant: ["GoHomeHook not marked","hook == typeof(GoHomeHook) || hook == typeof(VirtualHomeHook)","hook == typeof(VirtualHomeHook)"]
+// mutant: ["VirtualHomeHook not marked","hook == typeof(GoHomeHook) || hook == typeof(VirtualHomeHook)","hook == typeof(GoHomeHook)"]
+// mutant: ["line: walk hold not named","if (r.Holds == null) r.Holds = hook;",""]
