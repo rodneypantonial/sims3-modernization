@@ -918,6 +918,13 @@ static void TestClouded() {
     assert(g_clSetN == 2 && (g_clSet[0].flags & CL_FOREIGN));
     {  // lot race (G1, G3, G5): one load at a time, and only its own end frees the slot
         const ClU64 mark = g_clInPageIn;
+        // both lots are in the world: a row whose lot is gone ends with any result (ClRowEnds)
+        static __declspec(align(16)) u8 rw[0xC0], rl[2][0x420];
+        static DWORD rwp, rv[2];
+        const DWORD rpp = CL_WM_PP;
+        for (int i = 0; i < 2; i++) rv[i] = (DWORD)(uintptr_t)rl[i], CL_RD(rv[i]) = CL_LOT_VT, CL_RD(rv[i] + 0x48) = i ? 0x99 : 0x4F3A21;
+        rwp = (DWORD)(uintptr_t)rw, CL_RD(rwp + 0x9C) = (DWORD)(uintptr_t)rv, CL_RD(rwp + 0xA0) = (DWORD)(uintptr_t)(rv + 2);
+        CL_WM_PP = (DWORD)(uintptr_t)&rwp, ClLmDrop();
         g_clInPageIn = 0x4F3A21, g_clReq = 0x4F3A21;
         assert(ClPageInImpl(0x99) == -2 && g_clInPageIn == 0x4F3A21);  // a script of lot A asks for lot B: refused, A keeps its mark
         ClDoneImpl(0x99, -2, 1);
@@ -933,6 +940,7 @@ static void TestClouded() {
         g_clOut.pkg = 1;  // between OutBegin and OutWrite
         assert(ClPageInImpl(0x99) == -2 && g_clSetN == 2);
         g_clOut.pkg = pkg0, g_clInPageIn = mark;
+        ClLmDrop(), CL_WM_PP = rpp;
     }
     {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
         const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
