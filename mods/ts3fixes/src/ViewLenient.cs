@@ -55,7 +55,7 @@ namespace Ts3Fixes
 
         sealed class VlCase
         {
-            public Route Near; public Vector3 Goal, Eye, Fwd; public int Kind; public float Range; public ulong LotId; public bool Quiet; public string Head, Why; public Sim Who;
+            public Route Near, Route; public Vector3 Goal, Eye, Fwd; public int Kind; public float Range; public ulong LotId; public bool Quiet; public string Head, Why; public Sim Who;
         }
 
         static readonly Dictionary<ulong, long> sVlCool = new Dictionary<ulong, long>();  // Sim ^ target tile -> ticks of the last search that found no place
@@ -148,7 +148,7 @@ namespace Ts3Fixes
             RoutePlanResult pr = r.PlanResult;
             IGameObject target = ia.Target;
             int mode = ViewLenientCore.Mode(kind, ViewLenientCore.PlanKind((int)pr.mType), BuSimOk(sim), r.DoRouteFail, BuIsSlotRoute(r));
-            VlCase v = new VlCase(); v.Who = sim;
+            VlCase v = new VlCase(); v.Who = sim; v.Route = r;
             v.Kind = kind;
             Vector3 goal = r.GetApproximateOriginalDestination();
             bool known = BuValid(goal);
@@ -227,9 +227,12 @@ namespace Ts3Fixes
             return true;
         }
 
-        // No place to look from: counted; the caller gives the game's answer without the balloon.
+        // No place to look from: counted; the caller gives the game's answer without the balloon. Before a walk that is
+        // RouteHook's quiet walk: savestackmap notes its route here (SaveStackHooks.cs SmQuietNote), not in RouteHook, whose IL
+        // stays as released; this helper returns before any body runs, so it is never on a saved stack (docs/1016 §14.2).
         static void VlQuietEnd(Sim sim, VlCase v, bool afterWalk)
         {
+            if (!afterWalk) SmQuietNote(v.Route);
             int[] c = PatchCounters();
             c[VlKindCounter(v.Kind)]++;
             c[kVlQuiet]++;

@@ -102,23 +102,23 @@ namespace Ts3Fixes
         static readonly Type[] sSmHelpers = { typeof(ReceiveHook), typeof(SyncWaitHook) };
 
         // BuRouteHook's quiet walk (BlockedUse.cs, viewlenient's kStQuiet) clears Route.DoRouteFail for the body and puts it back
-        // after it: those routes, by reference, while the body runs (docs/1016 §14.2). A route whose flag the game cleared itself
-        // (a fail-path plan, a caller's choice) has nothing of ours to put back and is mapped. Kept for every Sim and with the switch
-        // off, so a save right after the switch goes on knows them. More than kSmQuiet at once (tasks that died in the body skip
-        // finally): every cleared flag counts as held again, the rule before 2026-12-14, until the session ends.
+        // after it: those routes, by reference (docs/1016 §14.2). A route whose flag the game cleared itself (a fail-path plan, a
+        // caller's choice) has nothing of ours to put back and is mapped. Noted by ViewLenient.cs VlQuietEnd, where the quiet end
+        // is decided, with the flag still set: never from RouteHook or a method that walks, as those can sleep on a saved stack and
+        // must keep their IL as released. There is no end call: RouteHook's finally sets the flag again, and entries with the flag
+        // set are dropped whenever a new one is noted. A stale entry whose flag stays off (a task that died in the body) only holds
+        // its stack, the rule before 2026-12-14. Kept for every Sim and with the switch off, so a save right after the switch goes
+        // on knows them. More than kSmQuiet with the flag off: every cleared flag counts as held again until the session ends.
         const int kSmQuiet = 64;
         static readonly List<Route> sSmQuiet = new List<Route>();
         static bool sSmQuietLost;
 
-        static void SmQuietBegin(Route r)
+        static void SmQuietNote(Route r)
         {
+            if (r == null || !r.DoRouteFail) return;  // only the case RouteHook puts back (`show`)
+            for (int i = sSmQuiet.Count - 1; i >= 0; i--) if (sSmQuiet[i].DoRouteFail) sSmQuiet.RemoveAt(i);  // finished walks
             if (sSmQuiet.Count < kSmQuiet) sSmQuiet.Add(r);
             else sSmQuietLost = true;
-        }
-
-        static void SmQuietEnd(Route r)
-        {
-            for (int i = sSmQuiet.Count - 1; i >= 0; i--) if (ReferenceEquals(sSmQuiet[i], r)) { sSmQuiet.RemoveAt(i); return; }
         }
 
         static bool SmHeld(Route r)
@@ -544,7 +544,9 @@ namespace Ts3Fixes
 // mutant: ["held route of any hook","m.Top && m.On.Route && v is Route","v is Route"]
 // mutant: ["quiet route not kept","if (sSmQuiet.Count < kSmQuiet) sSmQuiet.Add(r);","if (sSmQuiet.Count < kSmQuiet) { }"]
 // mutant: ["quiet list never full","else sSmQuietLost = true;",""]
-// mutant: ["quiet route kept after the body","if (ReferenceEquals(sSmQuiet[i], r)) { sSmQuiet.RemoveAt(i); return; }","if (ReferenceEquals(sSmQuiet[i], r)) return;"]
+// mutant: ["finished walks not pruned","if (sSmQuiet[i].DoRouteFail) sSmQuiet.RemoveAt(i);",";"]
+// mutant: ["running walks pruned","if (sSmQuiet[i].DoRouteFail) sSmQuiet.RemoveAt(i);","sSmQuiet.RemoveAt(i);"]
+// mutant: ["a cleared flag noted","if (r == null || !r.DoRouteFail) return;","if (r == null) return;"]
 // mutant: ["full list ignored","if (sSmQuietLost) return true;",""]
 // mutant: ["set flag held","if (r.DoRouteFail) return false;",""]
 // mutant: ["every cleared flag held","            return false;\n        }\n\n        static void ApplySaveStacks()","            return true;\n        }\n\n        static void ApplySaveStacks()"]

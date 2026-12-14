@@ -159,6 +159,9 @@ namespace Ts3Fixes
         static TaskFieldReference Ref(int frame, int field) { TaskFieldReference r = new TaskFieldReference(); r.mFrameIndex = frame; r.mFieldIndex = field; return r; }
 
         static int sCases, sFailed;
+        // a quiet walk as the mod runs it: ViewLenient.cs VlQuietEnd notes the route with its flag set, then BuRouteHook.RouteHook
+        // clears the flag for the body and sets it again in its finally (the test does that by hand when the walk ends)
+        static void QuietWalk(Route r) { SmQuietNote(r); r.DoRouteFail = false; }
         static void Ok(bool ok, string what) { sCases++; if (!ok) { sFailed++; Console.WriteLine("FAIL " + what); } }
 
         static readonly Sim Me = new Sim();
@@ -456,18 +459,30 @@ namespace Ts3Fixes
             Route held = new Route(); held.DoRouteFail = false;
             // docs/1016 §14.2: only a flag BuRouteHook's quiet walk cleared is held; one the game cleared has nothing of ours to put back
             Mapped(Walk(1, true, held, "who"), Walk(1, false, held, "who"), "a flag the game cleared");
-            SmQuietBegin(held);
+            SmQuietNote(held);  // a flag already off: nothing of ours to put back, not noted
+            Ok(sSmQuiet.Count == 0, "a cleared flag is not noted");
+            Mapped(Walk(1, true, held, "who"), Walk(1, false, held, "who"), "a flag the game cleared, seen by the quiet end");
+            held.DoRouteFail = true;
+            QuietWalk(held);
             Left(Walk(1, true, held, "who"), "hook holds a change");
             Mapped(Wait(1, true, held, 5), Wait(1, false, held, 5), "a quiet route under another hook");
-            held.DoRouteFail = true;
+            Route other = new Route();
+            QuietWalk(other);  // a second quiet walk while the first still runs: both are held
+            Left(Walk(1, true, held, "who"), "hook holds a change");
+            Left(Walk(1, true, other, "who"), "hook holds a change");
+            held.DoRouteFail = true;  // RouteHook's finally: the walk ended
             Mapped(Walk(1, true, held, "who"), Walk(1, false, held, "who"), "a quiet route whose flag is set again");
-            held.DoRouteFail = false;
-            SmQuietEnd(held);
-            Mapped(Walk(1, true, held, "who"), Walk(1, false, held, "who"), "a quiet walk that ended");
-            // more quiet walks at once than the list holds (tasks that died in the body): every cleared flag is held again
-            for (int i = 0; i < kSmQuiet; i++) SmQuietBegin(new Route());
-            Ok(!sSmQuietLost, "the list holds kSmQuiet routes");
-            SmQuietBegin(new Route());
+            QuietWalk(new Route());  // the next quiet walk drops the finished one
+            Ok(sSmQuiet.Count == 2 && !sSmQuiet.Contains(held) && sSmQuiet.Contains(other), "a finished walk is dropped at the next note: " + sSmQuiet.Count);
+            held.DoRouteFail = false;  // the game clears the same route's flag later, for a walk of its own
+            Mapped(Walk(1, true, held, "who"), Walk(1, false, held, "who"), "a quiet walk that ended, its flag cleared by the game later");
+            // a quiet walk that died in the body (no finally): its flag stays off, its stack stays held (the old rule, conservative)
+            Left(Walk(1, true, other, "who"), "hook holds a change");
+            sSmQuiet.Clear();
+            // more quiet walks at once than the list holds: every cleared flag is held again
+            for (int i = 0; i < kSmQuiet; i++) QuietWalk(new Route());
+            Ok(!sSmQuietLost && sSmQuiet.Count == kSmQuiet, "the list holds kSmQuiet routes");
+            QuietWalk(new Route());
             Left(Walk(1, true, held, "who"), "hook holds a change");
             sSmQuiet.Clear(); sSmQuietLost = false;
             Mapped(Walk(1, true, null, "who"), Walk(1, false, null, "who"), "no route");
@@ -579,10 +594,12 @@ namespace Ts3Fixes
             Rehook();
             // holds a change, our helper calls the body, our code in the stack
             Route held = new Route(); held.DoRouteFail = false;
-            SmQuietBegin(held);  // docs/1016 §14.2: only a quiet walk's route is held
+            held.DoRouteFail = true;
+            QuietWalk(held);  // docs/1016 §14.2: only a quiet walk's route is held
             Set(Walk(1, true, held, "who"), WalkVia(3, new Route()), Task(4, Outer(), new F(typeof(Mine), "Say", 1, new Mine(), 0, "x")));
             Save();
-            SmQuietEnd(held);
+            held.DoRouteFail = true;
+            sSmQuiet.Clear();
             Ok(Stack(2) == "savestackmap stack: n=1 sim=Bo SaveSm scope=household method=Sim.Walk hooks=BuRouteHook result=hook holds a change by=BuRouteHook", Stack(2));
             Ok(Stack(1) == "savestackmap stack: n=2 sim=Pat Town scope=other method=Sim.Walk hooks=BuRouteHook result=our helper calls the body by=BuRouteHook", Stack(1));
             Ok(Stack(0) == "savestackmap stack: n=3 sim=? scope=unknown method=Sim.Loop hooks=none result=our code in the stack by=none", Stack(0));
