@@ -8,6 +8,7 @@
 // The judged load must have the counter for Sims that start over armed (queue job key "agentArm": "sim_gone_load"), else no verdict.
 // --timers (queue 3, repros save-removal-timers-*): the food and the pregnancy must be in the save with their alarm, in both arms, and the
 // food going bad, pregnancy hour 71 and the birth must come as long after the making as in the reference arm (TOLERANCE, docs/1017).
+// The meal must be the same one before and after the wait for it to go bad (platter ids of the home lot and the object the IsSpoiled reads use).
 // An event counts only when its value was read back as true; its time is the next `time` answer. With --expect-lost a missing or late
 // event is printed, not judged; a save without the food or the pregnancy fails there too.
 // Exit: 0 PASS, 1 FAIL, 2 no verdict (a census is missing or cut, or that counter was not armed).
@@ -34,6 +35,9 @@ import { readFileSync } from 'node:fs';
 // mutant: ["late event passes","Math.abs(a - r) > TOLERANCE[e]","false"]
 // mutant: ["early event passes","Math.abs(a - r) > TOLERANCE[e]","a - r > TOLERANCE[e]"]
 // mutant: ["fresh food counts as bad","IsSpoiled\"[^}]*\\}: true$","IsSpoiled\"[^}]*\\}: "]
+// mutant: ["another meal passes","new Set(v).size !== 1","false"]
+// mutant: ["meal read only once passes","v.length !== 2 ||",""]
+// mutant: ["other meal not judged","if (!x.sameMeal) late.push","if (false) late.push"]
 // mutant: ["late events not judged","if (!expectLost) bad.push(...late)","if (!expectLost) void 0"]
 
 type Plant = { id: string; household: boolean; state_n: number; progress: number };
@@ -70,7 +74,13 @@ export function seenAt(log: string): Record<string, number> {
   }
   return at;
 }
-export type Timers = { kinds: { food: boolean; pregnancy: boolean }; after: Partial<Record<Event, number>> };
+// the answers before and after the wait for the meal to go bad: two of each, and equal
+const MEAL = [/\bstep add_platter \{"census":true\}: \{.*"platters":(\[\{.*?\}\])/, /\bstep reflect_get \{[^}]*ServingContainerGroup\.ObjectId"[^}]*\}: (?!ERROR)(.+)$/];
+export const sameMeal = (day: string) => MEAL.every(re => {
+  const v = day.split(/\r?\n/).flatMap(l => { const m = re.exec(l); return m ? [(m[1].match(/"id":"\d+"/g) ?? [m[1]]).sort().join()] : []; });
+  return !(v.length !== 2 || new Set(v).size !== 1);
+});
+export type Timers = { sameMeal: boolean; kinds: { food: boolean; pregnancy: boolean }; after: Partial<Record<Event, number>> };
 export function timers(make: string, day: string): Timers {
   const [c] = censuses(make), m = seenAt(make), d = seenAt(day), after: Timers['after'] = {};
   if (!c) throw new Error('no census in the make log');
@@ -79,7 +89,7 @@ export function timers(make: string, day: string): Timers {
     if (from === undefined) throw new Error(`the make log has no start time for: ${e}`);
     if (d[e] !== undefined) after[e] = Math.round(d[e] - from);
   }
-  return { kinds: { food: c.household_food_spoil_alarms > 0, pregnancy: c.pregnant.some(p => p.household && p.alarms.length > 0) }, after };
+  return { sameMeal: sameMeal(day), kinds: { food: c.household_food_spoil_alarms > 0, pregnancy: c.pregnant.some(p => p.household && p.alarms.length > 0) }, after };
 }
 export function judgeTimers(van: Timers, x: Timers, expectLost = false): { bad: string[]; lines: string[] } {
   const bad: string[] = [], late: string[] = [], lines: string[] = [];
@@ -92,6 +102,8 @@ export function judgeTimers(van: Timers, x: Timers, expectLost = false): { bad: 
     if (a === undefined) late.push(`'${e}' did not happen`);
     else if (r !== undefined && Math.abs(a - r) > TOLERANCE[e]) late.push(`'${e}' ${a - r} Sim minutes off`);
   }
+  if (!van.sameMeal) bad.push('the reference does not show the same meal before and after the wait');
+  if (!x.sameMeal) late.push('not the same meal before and after the wait');
   if (!expectLost) bad.push(...late);
   else if (late.length) lines.push(`reported, not judged: ${late.join('; ')}`);
   return { bad, lines };
@@ -174,9 +186,10 @@ function selfCheck() {
   const size = (n: number) => `12:00:00 step reflect_get {"path":"@household.NumMembers"}: ${n}\n`;
   const left = (n: number) => `12:00:00   until met after 5 s: {"pregnant":[{"alarms":["Pregnancy.HourlyCallback"],"hours_left":1,"household":false,"sim":"Ann Town"},{"alarms":["Pregnancy.HourlyCallback"],"hours_left":${n},"household":true,"sim":"Gale SaveRm"}]}\n`;
   const mk = (o: any = {}) => `12:00:00 step add_platter {"near":"@sim"}: {"servings":8}\n${clock(100)}${spoil(false)}12:00:00 step pregnancy_advance {"to":"pregnant"}: {"hour":0}\n${clock(110)}${line(c(o))}`;
-  const dy = (f = 580, h = 770, b = 900) => spoil(false) + clock(500) + spoil(true) + clock(f) + left(2) + left(1) + clock(h) + size(3) + clock(b) + clock(1500);
+  const meal = (id = '18433797282654942336', obj = '<ObjectGuid> 0xffd1') => `12:00:00 step add_platter {"census":true}: {"plates":[],"plate_count":0,"platters":[{"in_use":false,"servings":8,"id":"${id}","line":0,"type":"BowlLarge"}]}\n12:00:00 step reflect_get {"path":"@type:ServingContainerGroup.ObjectId","depth":0}: "${obj}"\n`;
+  const dy = (f = 580, h = 770, b = 900) => spoil(false) + meal() + clock(500) + spoil(true) + clock(f) + meal() + left(2) + left(1) + clock(h) + size(3) + clock(b) + clock(1500);
   const ref = timers(mk(), dy()), T = (x: Timers, lost = false, v = ref) => judge(van, lost ? gone : ok, lost, { van: v, x });
-  assert.deepEqual(ref, { kinds: { food: true, pregnancy: true }, after: { 'food went bad': 480, 'pregnancy hour 71': 660, 'birth': 790 } });
+  assert.deepEqual(ref, { sameMeal: true, kinds: { food: true, pregnancy: true }, after: { 'food went bad': 480, 'pregnancy hour 71': 660, 'birth': 790 } });
   assert.ok(T(timers(mk(), dy(595, 755, 960))).pass, 'inside the tolerance on both sides');
   for (const [x, why] of [[dy(596), /'food went bad' 16 /], [dy(564), /'food went bad' -16 /], [dy(580, 786), /hour 71' 16 /], [dy(580, 770, 961), /'birth' 61 /],
     [dy().replace(spoil(true), spoil(false)), /'food went bad' did not happen/], [dy().replace(left(1), left(9)), /hour 71' did not happen/], [dy().replace(size(3), size(2)), /'birth' did not happen/]] as const) {
@@ -184,6 +197,14 @@ function selfCheck() {
     assert.ok(T(timers(mk(), x), true).pass, '--expect-lost reports a late or missing event'); assert.match(T(timers(mk(), x), true).lines.join('\n'), /reported, not judged: /);
     if (/not happen/.test(String(why))) assert.match(T(ref, false, timers(mk(), x)).lines.at(-1)!, /the reference has no event/);
   }
+  // the meal: another one, another object read, or seen only once
+  const [m1, m2] = [dy().indexOf(meal()), dy().lastIndexOf(meal())], second = (s: string) => dy().slice(0, m2) + s + dy().slice(m2 + meal().length);
+  assert.ok(m1 >= 0 && m2 > m1);
+  for (const d of [second(meal('18433797282654942337')), second(meal(undefined, '<ObjectGuid> 0xffd2')), second('')]) {
+    assert.match(T(timers(mk(), d)).lines.at(-1)!, /FAIL: not the same meal/); assert.ok(T(timers(mk(), d), true).pass, 'reported for --expect-lost'); assert.match(T(ref, false, timers(mk(), d)).lines.at(-1)!, /the reference does not show the same meal/);
+  }
+  // hour 71 inside the polls for the meal is timed by the next clock answer, not at their end
+  assert.equal(timers(mk(), spoil(true) + clock(580) + left(1) + spoil(true) + clock(640) + left(0) + clock(700) + size(3) + clock(900)).after['pregnancy hour 71'], 530);
   for (const [o, why] of [[{ household_food_spoil_alarms: 0 }, /no food alarm before the save in /], [{ pregnant: [] }, /no pregnancy alarm before the save in /],
     [{ pregnant: [{ household: true, alarms: [] }] }, /no pregnancy alarm/], [{ pregnant: [{ household: false, alarms: ['a'] }] }, /no pregnancy alarm/]] as const) {
     const x = timers(mk(o), dy());
@@ -202,6 +223,14 @@ function selfCheck() {
   assert.ok(!met(last, census({ plants: [Object.fromEntries(Object.entries(row(0, 0)).reverse())] })), 'keys in another order');
   for (const g of [first, last]) for (const o of [{ household_plants: 3 }, { household_plants: 5 }, { household_plants: 0 }, { household_plants_no_alarm: 1 }, { plants_double: 1 }]) assert.ok(!met(g, census({ ...o })), JSON.stringify(o));
   for (const g of gates('save-removal-timers-day-lost')) { assert.ok(met(g, census({ household_plants_no_alarm: 4 }))); assert.ok(!met(g, census({}))); assert.ok(!met(g, census({ household_plants: 3, household_plants_no_alarm: 3 }))); }
+  // the meal goes bad 600 Sim minutes after it was made, 562 after the fast wait starts (run 2026-12-14): the fast wait ends before, the polls at least 30% after;
+  // both day repros poll alike, so that an event seen late in one is seen as late in the other
+  const polls = ['save-removal-timers-day', 'save-removal-timers-day-lost'].map(id => {
+    const s = repro(id).steps, fast = s.find(x => x.waitUntil)!.waitUntil.simMinutes, p = s.filter(x => x.waitUntil?.simMinutes === 5);
+    assert.ok(fast < 562 - 30 && (562 - fast) / (5 * p.length) <= 0.7, `${id}: ${fast} + ${p.length} x 5`);
+    return JSON.stringify([fast, p]);
+  });
+  assert.equal(polls[0], polls[1]);
   assert.ok(gates('save-removal-timers-resave').length === 1 && !met(gates('save-removal-timers-resave')[0], census({ household_plants: 3 })));
   console.log('save-removal-verdict self-check ok');
 }
