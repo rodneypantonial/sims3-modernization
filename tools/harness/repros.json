@@ -247178,5 +247178,58 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "save-stack-dump",
+    "bug": "a save holds our hook frames on sleeping Sim stacks (docs/1016): without our package those Sims are reset once at load",
+    "fix": "savestackdump (log only, default off): first step of savestackmap, compares the saved positions of real stacks with the formula the map will use",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Correctness only, one save. Two Sim hours at normal speed so that Sims sleep in real interactions, then one save as SaveStackDump; the base save is only read. Nothing is forced.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackdump": true
+        },
+        "waitS": 1,
+        "note": "the switch of the dump, off by default"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 125,
+        "note": "two Sim hours of normal play (about one Sim minute a second)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveStackDump"
+        },
+        "waitS": 60,
+        "note": "the save whose stacks are logged"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackdump": false
+        },
+        "waitS": 1,
+        "note": "switch back"
+      }
+    ],
+    "expect": "ts3native.log holds savestackdump lines of frames other than #0 that fit, none that is OFF, and session totals with off=0"
   }
 ]

@@ -51,3 +51,30 @@ Open: `ActSync(me, true)` is a mark in our own memory. Check that the table behi
 ## Step 2 (game)
 
 The removal queues of `test/save-removal-1214` per edition with the switch on: save with the mod, load without it (no reset Sims among the mapped ones), load with it, and one load of a v0.3.4 save. Pass: `mapped` above 0, `wrong position`, `position not checkable` and `error` read and explained, no new script errors, household Sims go on with their interaction. Runs wait until all v0.3.5 jobs and the save fix are done; one heavy job at a time.
+
+## Part 1c: A is done, B and C are not started (2026-12-14)
+
+**A, the dump** (65893fe91 and the commit of this text):
+
+- `SaveStackHooks.cs`: hooks on `TaskStateCollection.Write` (marks that the writer runs) and `TaskControl.GetTaskContext` (calls `SaveStackDump` after the game's body, `methodsOnly` false only). `ApplySaveStacks()` runs right after `ApplySaveNames()`. Not proven in the game: that both swaps go in (a method already compiled is refused; `SaveStackMap.Refused` counts it, no log line of its own yet, the `applied` list of `patches` names it).
+- Builds `ts3fixes.package.save-stack-dump-1214-ea169` and `-steam167`, registered. Both compile. The refs check inside the build skipped itself.
+- Queues `save-stack-dump-1214-ea.json` and `-steam.json` (RUN FIRST, about 8 min each), repro `save-stack-dump`. Dry runs clean, fix-repro-check ok, saved-hook-names 0 lost, realism self-check ok. They use the released v0.3.4 asi and the agent `save-removal-1214`; its switch list lacks `savestackdump`, but names not in the list are passed on and reported under `unlisted` [read in `PatchHandlers.cs`].
+- `UserDiag.LinesPerPrefix` is 8000 in the queues: the default of 400 would cut the dump.
+- Not run: `selftest-all`, the native self-test, the swap audit (needs rows for the two new hooks), savestackmap, savenames and savedlanding suites on this code. Run them before the merge.
+
+**What B can rely on** (read in the IL of ScriptCore 1.69, Steam has the same lines):
+
+- `Write` writes all tasks first and the method table after them, so the set of mapped stubs is complete when the table is written. The table and the yielded method go through `IPersistWriter.WriteReference`; the interface has only `WriteReference`, `WriteField(object, Type)` and `WriteTypedField`, and nothing casts the writer back.
+- One table entry is shared by all tasks. A stub that is mapped in one task and left as today in another gets the game's name for both; a load finds it by checksum either way (`SsRemap`) [inferred, not run].
+- Field number = parameter number, the locals come after the parameters (the game's own stack trace reads them so): use it for `TypesFit` and for the `Route` argument of `BuRouteHook`.
+- The three readers are 8 to 9 bytes of IL around a native call, not one of the shapes the game inlines.
+- Level: hook k on a method gives the stub level k-1 and the method level k. A hook without a stub also counts; the game's body is then never found and the stack stays as today. `UiCaches.cs` swaps without `Patch`: no record, so "our code in the stack".
+- A save can hold thousands of tasks (10,784 in one BP save): keep the facts per method in a cache and read fields only when a hooked method is in the stack.
+- A method of a generic class makes `GetMethodFromHandle` throw: treat it as doubt, not as the game's.
+- `ActSync`: `sAct` is created once while the delay probe is on and no clearing at world load was found in the assignments; it holds times only. Read `ActDelayCore.SyncBegin`/`SyncEnd` before `ReceiveHook` and `SyncWaitHook` go on the list, else leave both out.
+
+**Why household Sims are not exempt** (put this in the design doc with B): the map makes the save equal to the one the unmodded game writes for the same stack. Leaving household Sims out would keep exactly the fault for the Sims the player cares about most (reset at load without the mod). The running stack is not touched. The rule applies to changes of behaviour; here vanilla is the target.
+
+The design text (docs/1016 §9 to §11) is on `bugfix/v035-saves-1214`, not on this branch.
+
+Build script: `ssd/build.sh` in the session scratch folder, package prefix in `ssd/name.txt`; wait for the machine's slot first (`waitfor.ts no-proc capped.ps1`).
