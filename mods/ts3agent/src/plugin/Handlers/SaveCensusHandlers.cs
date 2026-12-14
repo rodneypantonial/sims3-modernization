@@ -15,7 +15,7 @@ namespace Ts3Agent
 {
     // save_census (read only; docs/1016 §5 and §7): what a save keeps when our mod is removed. Adds no alarm, hook or object, so
     // nothing of the agent gets into the save. Sims reset by the load need sim_gone_load armed before it (queue key agentArm).
-    //   save_census {}
+    //   save_census {clock?: true}   minutes_run: game minutes since the first call in this game; clock: only the time, for waits
     //   alarms.by: callback -> [count, household]. A callback whose declaring class is ours is listed under the game class that
     //     declares the method, so arms with and without the mod compare by the same name; alarms.ours counts those.
     //   plants / food / pregnant: one row each with the alarms that point at it. *_no_alarm and *_double: rows with 0 and with more
@@ -64,9 +64,19 @@ namespace Ts3Agent
             return n;
         }
 
+        static double sScFirst = -1;
+
         static object SaveCensus(Args a)
         {
             RequireLive();
+            double now = Math.Round(SimClock.ConvertFromTicks(SimClock.CurrentTicks, TimeUnit.Minutes), 1);
+            if (sScFirst < 0) sScFirst = now;
+            if (a.Bool("clock", false))
+            {
+                Dictionary<string, object> c = Util.Obj();
+                c["minutes_total"] = now; c["minutes_run"] = now - sScFirst;
+                return c;
+            }
             Dictionary<string, object> r = Util.Obj(), by = Util.Obj(), alarms = Util.Obj();
             Dictionary<string, int> count = new Dictionary<string, int>(), hh = new Dictionary<string, int>(), own = new Dictionary<string, int>();
             Dictionary<object, List<string>> byTarget = new Dictionary<object, List<string>>();
@@ -109,7 +119,7 @@ namespace Ts3Agent
             alarms["ours_by"] = LcTop(own, 60);
             alarms["by"] = by;
 
-            r["minutes_total"] = Math.Round(SimClock.ConvertFromTicks(SimClock.CurrentTicks, TimeUnit.Minutes), 1);
+            r["minutes_total"] = now; r["minutes_run"] = now - sScFirst;
             ScPlants(r, byTarget);
             ScFood(r, byTarget);
             ScPregnant(r, byTarget);
