@@ -21,7 +21,7 @@ During our 10-minute teen check EA's own return alarm is still in the save (`mNo
 
 ## Fifth agent: the wait on the lot
 
-- `SwOnLot.cs`: when the minute ends our own alarm (`SwStart.Run`, never saved) starts EA's on-lot step, without EA's off-lot checks, for all four visit types. EA's saved alarm (`TimeToRoute`, 30 sim-minutes) stays behind it only for a save made in that minute; it is known by `RepeatLength` = 1, a field EA does not read on an alarm that does not repeat [verified, IL]. `SocialWorkerWorldLoad` sets our alarm again, whatever the switch says. This replaces point 1 above where they differ.
+- `SwOnLot.cs`: when the minute ends our own alarm (`SwRouteStart.Run`, never saved) starts EA's on-lot step, without EA's off-lot checks, for all four visit types. EA's saved alarm (`TimeToRoute`, 30 sim-minutes) stays behind it only for a save made in that minute; it is known by `RepeatLength` = 1, a field EA does not read on an alarm that does not repeat [verified, IL]. `SocialWorkerWorldLoad` sets our alarm again, whatever the switch says. This replaces point 1 above where they differ.
 - Left over: a save made in that minute and then played WITHOUT the mod. The visit goes on through `TimeToRoute` after up to 30 sim-minutes, with EA's off-lot checks (adoption and put-up types). Also, the visit starts one sim-minute later than EA's; that is the fix itself (#87).
 - `SaveNames.cs`: plain `Patch` calls again, so that check-live-map and the swap audit see the four formatter hooks.
 - Swap audit: eight rows added and read by hand (four waits, four formatter hooks).

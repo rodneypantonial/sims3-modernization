@@ -17,8 +17,8 @@ namespace Ts3Fixes
             Type one = sc.GetType("ScriptCore.DelegateFormatter"), many = sc.GetType("ScriptCore.MulticastDelegateFormatter");
             if (one == null || many == null) { SaveNames.Refused = 4; AppliedLog().Add("savenames: formatter hook refused: delegate formatters not found"); return; }
             // plain Patch calls: the hook audits read them from the source
-            if (!Patch(one, "Write", null, typeof(SnOneHook), "WriteHook", null)) SnRefused(one, "Write");
-            if (!Patch(many, "Write", null, typeof(SnManyHook), "WriteHook", null)) SnRefused(many, "Write");
+            if (!Patch(one, "Write", null, typeof(SnOneHook), "WriteHook", "WriteOrig")) SnRefused(one, "Write");
+            if (!Patch(many, "Write", null, typeof(SnManyHook), "WriteHook", "WriteOrig")) SnRefused(many, "Write");
             if (!Patch(one, "Precreate", null, typeof(SnOneHook), "PrecreateHook", "PrecreateOrig")) SnRefused(one, "Precreate");
             if (!Patch(many, "Precreate", null, typeof(SnManyHook), "PrecreateHook", "PrecreateOrig")) SnRefused(many, "Precreate");
             // hooks of released builds that a later build merged or moved (tools/saved-hook-names.ts finds them)
@@ -84,6 +84,7 @@ namespace Ts3Fixes
 
         public class SnOneHook
         {
+            public void WriteOrig(object obj, FastStreamWriter writer, IPersistWriter pw) { } // receives EA's Write (docs/242)
             public void WriteHook(object obj, FastStreamWriter writer, IPersistWriter pw)
             {
                 Delegate d = (Delegate)obj;
@@ -104,6 +105,7 @@ namespace Ts3Fixes
 
         public class SnManyHook
         {
+            public void WriteOrig(object obj, FastStreamWriter writer, IPersistWriter pw) { } // receives EA's Write (docs/242)
             public void WriteHook(object obj, FastStreamWriter writer, IPersistWriter pw)
             {
                 Delegate[] list = ((MulticastDelegate)obj).GetInvocationList();

@@ -153,7 +153,7 @@ static class Test
             bad = M(typeof(SecondHook), "Bad"), mine = M(typeof(Own), "Mine"), plain = M(E, "Plain");
 
         Fixes.Apply();
-        Is("DelegateFormatter.Write=SnOneHook.WriteHook, MulticastDelegateFormatter.Write=SnManyHook.WriteHook, DelegateFormatter.Precreate=SnOneHook.PrecreateHook/PrecreateOrig, MulticastDelegateFormatter.Precreate=SnManyHook.PrecreateHook/PrecreateOrig",
+        Is("DelegateFormatter.Write=SnOneHook.WriteHook/WriteOrig, MulticastDelegateFormatter.Write=SnManyHook.WriteHook/WriteOrig, DelegateFormatter.Precreate=SnOneHook.PrecreateHook/PrecreateOrig, MulticastDelegateFormatter.Precreate=SnManyHook.PrecreateHook/PrecreateOrig",
             string.Join(", ", Fixes.Patched.ToArray()), "the four formatter methods are hooked");
         Is(M(typeof(Sims3.Gameplay.Actors.Sim), "LoopIdle"), SaveNames.Resolve("Ts3Fixes.Fixes+RwIdleHook", "LoopIdle", Type.EmptyTypes), "a retired hook class leads to the game's method");
 

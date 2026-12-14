@@ -60,13 +60,13 @@ namespace Ts3Fixes
         static void SwStartSoon(Situation wait, Situation parent, Sim worker)
         {
             AlarmManager am = AlarmManager.Global;
-            SwStart start = new SwStart();
+            SwRouteStart start = new SwRouteStart();
             start.Wait = wait; start.Visit = parent; start.Worker = worker;
             am.AlarmWillYield(am.AddAlarm(kSwMinute, TimeUnit.Minutes, start.Run, "Ts3Fixes socialworkeronlot", AlarmType.NeverPersisted, null));
         }
 
         // Named, not a lambda: child abuse can sleep below Run, and a save then names this frame.
-        public class SwStart
+        public class SwRouteStart
         {
             public Situation Wait, Visit;
             public Sim Worker;
