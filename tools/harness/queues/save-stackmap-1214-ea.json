@@ -2,7 +2,7 @@
   "note": "save-stackmap-1214-ea (2026-12-14): does a save made with savestackmap on go on without our mod as an unmodded save does? Correctness only. The switch-off pair runs first: without a frame of ours on a household stack the queue ends after 2 of 8 jobs. A green queue alone is no PASS: run node tools/harness/save-stackmap-verdict.ts with the eight job logs (its own order, not the job order) and the ts3native logs of make-off and make-on; after job 1, --dump shows our frames. Minimum 8 mapped stacks and 8 frames of ours: docs/242 section 7 measured 12 (IP) and 35 (BP) stacks refused after the mod was removed; the lower one less 30 percent. Limits: make 15 min (a like job took 5.5 at most on 2026-12-14, plus 2.1 min of play here = 7.6), load 13 min (est 5, a like load with a save took 3.6).",
   "edition": "ea",
   "stopQueueOnFail": true,
-  "gateBranch": "test/stack-map-hooks-1215",
+  "gateBranch": "duet/stack-map-walk",
   "agentPackage": "game-copy/ts3agent.package.save-stack-map3-1214-ea169",
   "rewind": "off",
   "regexCases": {
