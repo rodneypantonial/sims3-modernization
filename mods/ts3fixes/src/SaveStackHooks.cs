@@ -46,11 +46,29 @@ namespace Ts3Fixes
         static readonly Dictionary<IntPtr, SmTarget> sSmTargets = new Dictionary<IntPtr, SmTarget>();
         static readonly Dictionary<IntPtr, SmStub> sSmStubs = new Dictionary<IntPtr, SmStub>();
 
-        // Hooks whose code after the game's body may be skipped once (docs/1016 §9.4 says why for each). Every other hook: "not reviewed".
+        // Hooks whose code after the game's body may be skipped once (docs/1016 §12 and §13 say why for each). Every other hook:
+        // "not reviewed". A mapped stack resumes in the game's body and returns to the game's caller: the hook's lines after the
+        // body do not run that one time. Each entry below: what those lines are, and why a household Sim loses nothing by it.
         static readonly Type[] sSmAllowed =
         {
             typeof(VnInst), typeof(FvRouteHook), typeof(RwRadialHook), typeof(SfHook), typeof(LoopIdleHook), typeof(SrSetupHook),
-            typeof(ReceiveHook), typeof(SyncWaitHook), typeof(BuRouteHook)
+            typeof(ReceiveHook), typeof(SyncWaitHook), typeof(BuRouteHook),
+            // every walk (docs/1016 §13.1): only UfFinishPlace, which acts on a route action in sUfFinishing; that list holds
+            // unseen Sims only (flagged with UfWhy 0, which IsPlayerSim never gives) and is emptied at each world load
+            typeof(UfFinishActionHook),
+            typeof(SflRouteHook),        // `return PerformOrig(...)`: nothing after the body
+            // Tend Garden (§13.1): counters and tendskip's memo (TsAfter, keyed by the running interaction, not saved): without
+            // the entry the next plant is planned as the game does; TcRoute runs the body from a helper, so that stack is refused
+            typeof(TsRouteHook),
+            // doors, stairs, lanes (§13.2): counters, logs, memos and never-persisted alarms of our own (none saved);
+            // answers changed only for Sims in scope (household only with its hh switch); portaladaptorleak's unsubscribe
+            // after DoPortal is missed once (EA's own leak). Skipped = the game's answer, for every Sim
+            typeof(LaneSnapHook), typeof(LaneSnapTraversalHook), typeof(PortalAdaptorHook), typeof(ShlLaneHook), typeof(ShlAcquireHook),
+            typeof(LdsQueueHook), typeof(SwePortalHook), typeof(LkpHook), typeof(SnrBlockedHook), typeof(PortalReplanHook),
+            // trips (§13.3): `return RunOrig()` after our lines before it; VisitCommunityLotHook's visitwalkfinish arrival is
+            // unseen NPCs only (VisitTripBegin returns null for IsPlayerSim) and its finally forgets our own trip records
+            typeof(VisitLotHook), typeof(GoToLotHook), typeof(GoToCommunityLotHook), typeof(VisitCommunityLotHook),
+            typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2), typeof(VclSubHook3), typeof(VclSubHook4), typeof(VclSubHook5)
         };
 
         // Of those, the hooks whose helpers between the hook and the game's body pass the hook's own arguments on and return the
@@ -430,3 +448,31 @@ namespace Ts3Fixes
 // mutant: ["hooked method is ours","if (sSmTargets.ContainsKey(m.MethodHandle.Value)) return false;",""]
 // mutant: ["array of ours","while (t.HasElementType) t = t.GetElementType();",""]
 // mutant: ["list of ours","if (SmOursType(a)) return true;",";"]
+// mutant: ["UfFinishActionHook not reviewed","typeof(UfFinishActionHook),",""]
+// mutant: ["SflRouteHook not reviewed","typeof(SflRouteHook),",""]
+// mutant: ["TsRouteHook not reviewed","typeof(TsRouteHook),",""]
+// mutant: ["LaneSnapHook not reviewed","typeof(LaneSnapHook),",""]
+// mutant: ["LaneSnapTraversalHook not reviewed","typeof(LaneSnapTraversalHook),",""]
+// mutant: ["PortalAdaptorHook not reviewed","typeof(PortalAdaptorHook),",""]
+// mutant: ["ShlLaneHook not reviewed","typeof(ShlLaneHook),",""]
+// mutant: ["ShlAcquireHook not reviewed","typeof(ShlAcquireHook),",""]
+// mutant: ["LdsQueueHook not reviewed","typeof(LdsQueueHook),",""]
+// mutant: ["SwePortalHook not reviewed","typeof(SwePortalHook),",""]
+// mutant: ["LkpHook not reviewed","typeof(LkpHook),",""]
+// mutant: ["SnrBlockedHook not reviewed","typeof(SnrBlockedHook),",""]
+// mutant: ["PortalReplanHook not reviewed","typeof(PortalReplanHook),",""]
+// mutant: ["VisitLotHook not reviewed","typeof(VisitLotHook),",""]
+// mutant: ["GoToLotHook not reviewed","typeof(GoToLotHook),",""]
+// mutant: ["GoToCommunityLotHook not reviewed","typeof(GoToCommunityLotHook),",""]
+// mutant: ["VisitCommunityLotHook not reviewed","typeof(VisitCommunityLotHook),",""]
+// mutant: ["VclSubHook0 not reviewed","typeof(VclSubHook0),",""]
+// mutant: ["VclSubHook1 not reviewed","typeof(VclSubHook1),",""]
+// mutant: ["VclSubHook2 not reviewed","typeof(VclSubHook2),",""]
+// mutant: ["VclSubHook3 not reviewed","typeof(VclSubHook3),",""]
+// mutant: ["VclSubHook4 not reviewed","typeof(VclSubHook4),",""]
+// mutant: ["VclSubHook5 not reviewed",", typeof(VclSubHook5)",""]
+// mutant: ["TsRouteHook may have helpers (TcRoute)","typeof(SyncWaitHook) };","typeof(SyncWaitHook), typeof(TsRouteHook) };"]
+// mutant: ["VisitCommunityLotHook may have helpers (Arrive)","typeof(SyncWaitHook) };","typeof(SyncWaitHook), typeof(VisitCommunityLotHook) };"]
+// mutant: ["slotretry reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(SlrSlotsHook),"]
+// mutant: ["gohome reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(GoHomeHook),"]
+// mutant: ["plan hooks reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(RouteBackoffHook),"]

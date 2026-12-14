@@ -20,6 +20,34 @@ namespace Ts3Fixes
         public class BadHook { public bool H(object who) { return true; } public bool Orig(object who) { return true; } }
         public class OddHook { public bool H(object who) { return true; } public bool Orig(string who) { return true; } public int Orig2(object who) { return 1; } }
         public class Mine { public void Say(object o) { } public static void Swapped(object o) { } }
+        // The hooks reviewed in docs/1016 §13 (SaveStackHooks.cs sSmAllowed): one body stub and one helper each, on Sim.Go.
+        public class UfFinishActionHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class SflRouteHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class TsRouteHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class LaneSnapHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class LaneSnapTraversalHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class PortalAdaptorHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class ShlLaneHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class ShlAcquireHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class LdsQueueHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class SwePortalHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class LkpHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class SnrBlockedHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class PortalReplanHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VisitLotHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class GoToLotHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class GoToCommunityLotHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VisitCommunityLotHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VclSubHook0 { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VclSubHook1 { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VclSubHook2 { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VclSubHook3 { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VclSubHook4 { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VclSubHook5 { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        // Not reviewed (docs/1016 §13.4): a stack under them stays as today.
+        public class SlrSlotsHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class GoHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class RouteBackoffHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class MySim : Sim { }
 
         static bool sOn, sSwitchThrows, sLogThrows, sTwin, sFindThrows, sNamesThrow;
@@ -284,6 +312,7 @@ namespace Ts3Fixes
 
             Nested();
             Both();
+            Reviewed();
             Reasons();
             Faults();
 
@@ -333,6 +362,50 @@ namespace Ts3Fixes
                 sNamesThrow = true; Ok(Save() == vanilla && SaveNames.Errors > errors && Last().Contains("mapped=1") && Clean(), at + "an error in savenames"); sNamesThrow = false;
             }
             sDelegates = sNames = sInner = false;
+            Rehook();
+        }
+
+        // A Sim asleep in EA's body of Sim.Go under one hook: mapped for each class of docs/1016 §13, left as today for the classes
+        // §13.4 leaves out. A helper of ours between the hook and the body is refused for all of them (none is on sSmHelpers).
+        static FakeTask Go(ulong id, Type hook, bool helper)
+        {
+            F inner = new F(typeof(Sim), "Called", 31, Me, 0, "x");
+            F body = new F(hook ?? typeof(Sim), hook != null ? "Orig" : "Go", 300, Me, 1, "who", 7).On(7);
+            if (hook == null) return Task(id, Outer(), body, inner);
+            F top = new F(typeof(Sim), "Go", 907, Me, 0, "who");
+            return helper ? Task(id, Outer(), top, new F(hook, "Helper", 908, Me, 0, "who"), body, inner) : Task(id, Outer(), top, body, inner);
+        }
+        static void Reviewed()
+        {
+            Type[] listed = { typeof(UfFinishActionHook), typeof(SflRouteHook), typeof(TsRouteHook), typeof(LaneSnapHook), typeof(LaneSnapTraversalHook),
+                typeof(PortalAdaptorHook), typeof(ShlLaneHook), typeof(ShlAcquireHook), typeof(LdsQueueHook), typeof(SwePortalHook), typeof(LkpHook),
+                typeof(SnrBlockedHook), typeof(PortalReplanHook), typeof(VisitLotHook), typeof(GoToLotHook), typeof(GoToCommunityLotHook),
+                typeof(VisitCommunityLotHook), typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2), typeof(VclSubHook3), typeof(VclSubHook4),
+                typeof(VclSubHook5) };
+            Type[] not = { typeof(SlrSlotsHook), typeof(GoHomeHook), typeof(RouteBackoffHook) };
+            foreach (Type h in listed)
+            {
+                sSmTargets.Clear(); sSmStubs.Clear();
+                Hook("Go", h, "Orig");
+                Mapped(Go(1, h, false), Go(1, null, false), h.Name);
+                Left(Go(1, h, true), "our helper calls the body");
+            }
+            foreach (Type h in not)
+            {
+                sSmTargets.Clear(); sSmStubs.Clear();
+                Hook("Go", h, "Orig");
+                Left(Go(1, h, false), "hook not reviewed");
+            }
+            // two reviewed hooks on one walk (UfFinishActionHook over the route action, SflRouteHook over PerformRoute): both mapped
+            sSmTargets.Clear(); sSmStubs.Clear();
+            Hook("Go", typeof(UfFinishActionHook), "Orig");
+            Hook("Wait", typeof(SflRouteHook), "Orig");
+            F waitBody = new F(typeof(SflRouteHook), "Orig", 200, Me, 1, "who", 5).On(5), go = new F(typeof(UfFinishActionHook), "Orig", 300, Me, 1, "who", 7).On(7);
+            FakeTask both = Task(1, Outer(), new F(typeof(Sim), "Go", 907, Me, 0, "who"), go, new F(typeof(Sim), "Wait", 909, Me, 0, "who"), waitBody,
+                new F(typeof(Sim), "Called", 31, Me, 0, "x"));
+            FakeTask plain = Task(1, Outer(), new F(typeof(Sim), "Go", 300, Me, 1, "who", 7).On(7), new F(typeof(Sim), "Wait", 200, Me, 1, "who", 5).On(5),
+                new F(typeof(Sim), "Called", 31, Me, 0, "x"));
+            Mapped(both, plain, "a walk under two reviewed hooks");
             Rehook();
         }
 
