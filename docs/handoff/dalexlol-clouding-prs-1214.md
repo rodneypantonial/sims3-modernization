@@ -45,7 +45,7 @@ Cost: `OhRefusal` runs last in the pre-decide, before the freeze resets anything
 - `savewrite.cpp` `SaveGameHook`: after `ClSavePost`, keep the path in `g_swDone` when the result is 0 and `SwMarkFile` gives one, else empty it.
 - `clouded.cpp` `ClWhy`: for every save load note the source .nhd in `g_clLoadNhd`, before the `return 4` line (that line also leaves when SaveLoad is off). `ClSavedMark()` and `ClLoadedMark()` hash the two; the second empties its path. The retail half (`#else`, Steam 1.67) needs stubs that return 0.
 - `played.cpp`: `ownend` without a number stores `# ownnhd <mark>` in place of `# ownat`; mark 0 (travel save, failed save) keeps the stored list as it is; a cut list stores 0. `ownsame` replaces `ownat`: stored mark not 0 and equal to the loaded file's. Update played-test.h. The slim worker rewrites only the ExportDB, so the .nhd is final here.
-- `DisposeSpread.cs`: drop `hmTicks`, call `HmSave()`; same text in `householdexempt`.
+- `DisposeSpread.cs`: drop `hmTicks`, call `HmSave()`; same text in `householdexempt`. Replaced: the call now stands in `CbSaveHook.SaveGameHook`, see "Red tests" below.
 - `HmLoad`: read the visits only when `Household.ActiveHousehold` is known, and again from `WbCompleteHook` after `sCbWorldStarted = true` (no sim time has passed). Not later: a late first look would count household things as already there. `HmSave` must then also settle a foreign lot that has no first look but has a household Sim on it.
 - Known cost: after a travel save the record does not count as whole, so more lots stay in. The same on a first visit to a vacation world.
 
@@ -70,3 +70,13 @@ No text conflicts (7d2f1772b with f76ba6224). The merged code was not compiled. 
 ## #1094, #1095, #1096, #1097: not reviewed
 
 Only title, commits and file list were read. No verdict and no help text for the two failing ones yet. Heads fetched as `refs/pr/<n>`. #1097 is stacked on #1096.
+
+## Red tests (bugfix/household-objects-1214 after cb5d8835f): fixes written, NOT yet confirmed by a run
+
+1. `recloud`, 1 mutant not caught ("lot-race: late counts from the deadline only"): a case was missing, its text had not moved. It is on the base 1295f52e4 too. The test line is taken word for word from 9065e3f02 (`RecloudTest.cs`).
+2. Native selftest, `clouded-test.h` `g_clReq == 0x4F3A21 && g_clSetN == 2`: test code from the base (b51b33e8d, whose message says it was never compiled or run), not from this branch. By reading: the test had no world, so `ClFindLot` found no lot, `ClRowEnds` took the lot for gone and its row ended. That is the rule for a lot that is gone, so the product stays as it is. The test now has a small world holding both lots. The same fix is needed on feature/chain-lots-1214 and feature/chain-order-1214 (same test text).
+3. `recloudtrigger` and `frozenpageout` ran WITHOUT their mutants: both need `--mutate`. The corrected texts are not proven until that run.
+4. A save still running when `OptionsModel.SaveGame` returns: possible (docs/412 G1: a save that is not synchronous is only queued). The list then got no mark, and more lots stayed in after the next load. Now `HmSave` runs in `CbSaveHook.SaveGameHook` right after EA's write, the moment at which `ClSavePost` writes the clouded set's own list. Checks and three mutants in `householdexempt`.
+   Open: on Save As, if `GetCurrentSaveGameInfo` still gives the old name at that moment, the old save's list gets the new file's mark until the key follows. Loading the old save then keeps more lots in (safe side).
+
+Still to run, one at a time: native selftest (EA), fixes for EA 1.69 and Steam 1.67, `householdexempt`, `recloud`, `savebarrier`, `recloudtrigger --mutate`, `frozenpageout --mutate`, `cloudedcensus`, and the native mutants of the save mark and the lot race (8). Not ready to merge before that.
