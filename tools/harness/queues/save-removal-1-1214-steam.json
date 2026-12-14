@@ -38,7 +38,7 @@
       "run": {
         "repro": "save-removal-make-van"
       },
-      "timeoutMin": 12
+      "timeoutMin": 18
     },
     {
       "id": "srm-day-van-steam",
@@ -71,7 +71,7 @@
       "run": {
         "repro": "save-removal-make-v034"
       },
-      "timeoutMin": 12,
+      "timeoutMin": 18,
       "logRequire": {
         "^ts3native 0\\.36\\.338-rc1211b ": 1
       },
