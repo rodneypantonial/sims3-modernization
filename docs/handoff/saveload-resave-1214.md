@@ -12,6 +12,16 @@ Branch `bugfix/saveload-resave-1214` from d36df9111. State: `savedefer2` sets bu
 - Order from the coordinator: F1 to F3 of the review (dev PR 3) are written on `duet/saveload-fixes`; after its sha merge, build once, gate once. No gate and no registration before.
 - `test/saveload-resave-queue-1214` (d843f7118): put it on the commit that comes out of that merge and repin its set names. Under the dry run rules of 43304cdca and b703607bb (static check with `ignoredKeys`, no dry run): the two workday repros pass; `save-mbx-guid-sv`, `-smoke-sv`, `-twogames-sv` and `-npchome-sv` are refused, "step 1 game_state until: progress". This branch's runner does support `progress` (11a817812), the one of test/save-removal-3-1214 does not. When both lines meet, keep the support and add `progress` to `UNTIL_KEYS`; do not take the guard out of the repros. No `make_household` step in any of the six.
 
+## Review fixes on `duet/saveload-fixes` (2026-12-14, not compiled, not run)
+Rule from Rodney via the team: warn, make a full copy of the save, then save; every wait has a maximum.
+- F2: a deferred lot with one object too many (native -21 with every saved id there) is refused like a short one (`SgRowExtra`, asked right after native's count; load-now too).
+- F3: `sSgSaved` is dropped at world quit (`SgShortReset`).
+- F1: before, the second save of a short lot was written with log lines only; the only copy was EA's `.backup`, which the next save replaces. Now the first refusal shows a notice, and the save that writes the lot shows a notice and has native copy the old save whole to `<name>.sims3.keep-<UTC>` at the info step, before anything is written (`SgKeepWrite`, savewrite.cpp `SwKeepCopy`, ClIcCarry ops 12/13). Once per lot; a failed copy is tried again at the next save; never written over or removed. Without the save hooks or with an older native the save goes on and the notice says no copy was made.
+- F4: a lot without its saved scripts refuses the player's save once (notice), then saves go on after the notice and the copy. The travel hold and a town move do not wait for it; a travel save copies the save too, since the next save after the trip writes its working copy [guess: a travel save's info step holds the save's path].
+- F6: a short household or unknown-scope lot is checked too: refused once, then written after the copy, also with `kCloudedSaveRefuseShort` (never refused for good).
+- F7: a load-now row of a lot that neither native nor the scripts can find ends with one line and no entry.
+- Still refused at every save: a lot that is out for good (would be written empty), household-born ones included.
+
 ## Written
 1. **Binds read before the call** (`clouded.cpp` `ClLoadNowImpl`): the page-in call is on its own line. Case and mutant are in.
 2. **The guard's lists** (`CloudedSaveBarrier.cs`, `CloudedBorn.cs`): `SgShortReset` runs only in `CbWorldQuit`, no longer in `SbReset`, which `CbWorldLoaded` also reaches. Save, Save As, queued and travel saves pass the one barrier write that asks the guard. New gap found and closed: `ThWork` / `ThLeft` (`CloudedTravelHold.cs`) did not count `sSgNoScript`, so a trip or town move was not held for such a lot. A travel save itself is still written once EA runs it (existing rule, unchanged).
