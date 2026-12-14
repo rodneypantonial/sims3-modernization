@@ -159,6 +159,7 @@ tools/selftest/overwatchnotice/run.ts
 tools/selftest/owelevidle/run.ts
 tools/selftest/ownbugs/run.ts
 tools/selftest/owprobe/run.ts
+tools/selftest/pageincollections/run.ts
 tools/selftest/paparazzicooldown/run.ts
 tools/selftest/partnerpull/run.ts
 tools/selftest/perfjobmissedlistener/run.ts
