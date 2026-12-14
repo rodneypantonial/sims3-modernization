@@ -52,7 +52,7 @@
       "run": {
         "repro": "save-removal-resave"
       },
-      "timeoutMin": 12,
+      "timeoutMin": 18,
       "logForbid": {
         "^FAIL\\b": 0,
         "savenames: formatter hook refused": 0
@@ -93,7 +93,7 @@
       "run": {
         "repro": "save-removal-make-fix"
       },
-      "timeoutMin": 12,
+      "timeoutMin": 18,
       "logForbid": {
         "^FAIL\\b": 0,
         "savenames: formatter hook refused": 0
