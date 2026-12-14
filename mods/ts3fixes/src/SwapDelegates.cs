@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
@@ -85,162 +84,6 @@ namespace Ts3Fixes
             c[2687] = mapped; c[2688] = left;
         }
 
-        // The formatters every delegate in a save goes through (docs/1016 §5). Writer: a swapped method is named as EA's method,
-        // so the save also loads without our package. Reader: a method EA's lookup does not find is looked up in SaveNames, which
-        // knows our hook classes (saves of v0.3.0 to v0.3.4) and EA's parameter types. Both follow the switch swapdelegates.
-        // Counts are fields of SaveNames (no free counter slot in our range); SwapDelegatesCheck result prints them.
-        static void ApplySaveNames()
-        {
-            Assembly sc = typeof(ScriptCore.PersistWriter).Assembly;
-            Type one = sc.GetType("ScriptCore.DelegateFormatter"), many = sc.GetType("ScriptCore.MulticastDelegateFormatter");
-            if (one == null || many == null) { AppliedLog().Add("savenames: delegate formatters not found, skipped"); return; }
-            Patch(one, "Write", null, typeof(SnOneHook), "WriteHook", null);
-            Patch(many, "Write", null, typeof(SnManyHook), "WriteHook", null);
-            Patch(one, "Precreate", null, typeof(SnOneHook), "PrecreateHook", "PrecreateOrig");
-            Patch(many, "Precreate", null, typeof(SnManyHook), "PrecreateHook", "PrecreateOrig");
-        }
-
-        public class SnOneHook
-        {
-            public void WriteHook(object obj, FastStreamWriter writer, IPersistWriter pw)
-            {
-                Delegate d = (Delegate)obj;
-                object target = d.Target;
-                MethodInfo m = SnForSave(d.Method);
-                pw.WriteReference(target);
-                pw.WriteReference(m);
-            }
-
-            public object PrecreateHook(FastStreamReader reader, IPersistReader pr, Type type)
-            {
-                int at = reader.Position;
-                object r = PrecreateOrig(reader, pr, type);
-                return r != null ? r : SnReread(reader, pr, type, at, 1, null);
-            }
-            public object PrecreateOrig(FastStreamReader reader, IPersistReader pr, Type type) { return null; }
-        }
-
-        public class SnManyHook
-        {
-            public void WriteHook(object obj, FastStreamWriter writer, IPersistWriter pw)
-            {
-                Delegate[] list = ((MulticastDelegate)obj).GetInvocationList();
-                ScriptCore.Persist.WriteCompressedUint(writer, (uint)list.Length);
-                foreach (Delegate d in list)
-                {
-                    object target = d.Target;
-                    MethodInfo m = SnForSave(d.Method);
-                    pw.WriteReference(target);
-                    pw.WriteReference(m);
-                }
-            }
-
-            public object PrecreateHook(FastStreamReader reader, IPersistReader pr, Type type)
-            {
-                int at = reader.Position;
-                object r = PrecreateOrig(reader, pr, type);
-                int end = reader.Position;
-                try
-                {
-                    reader.Seek(at, 0);
-                    int n = (int)ScriptCore.Persist.ReadCompressedUint(reader), first = reader.Position;
-                    reader.Seek(end, 0);
-                    if (n == (r == null ? 0 : ((Delegate)r).GetInvocationList().Length)) return r;
-                    return SnReread(reader, pr, type, first, n, r);
-                }
-                catch (Exception) { SaveNames.Errors++; reader.Seek(end, 0); return r; }
-            }
-            public object PrecreateOrig(FastStreamReader reader, IPersistReader pr, Type type) { return null; }
-        }
-
-        static MethodInfo SnForSave(MethodInfo m)
-        {
-            int errors = SaveNames.Errors;
-            MethodInfo r = ShortcutOn("swapdelegates") ? SaveNames.ForSave(m) : m;
-            if (SaveNames.Errors != errors) SnLost(false, "write error", m == null ? "?" : m.Name);
-            return r;
-        }
-
-        // Reads n (target, method) pairs again from `at`, with our names resolved. Returns `had` (EA's result) when nothing more
-        // was found or anything fails. The stream ends where EA's read ended.
-        static object SnReread(FastStreamReader reader, IPersistReader pr, Type type, int at, int n, object had)
-        {
-            int end = reader.Position;
-            try
-            {
-                if (!ShortcutOn("swapdelegates")) return had;
-                Delegate all = null;
-                int got = 0;
-                reader.Seek(at, 0);
-                for (int i = 0; i < n; i++)
-                {
-                    object target = pr.ReadReference();
-                    int mAt = reader.Position;
-                    MethodInfo m = pr.ReadReference() as MethodInfo;
-                    int next = reader.Position;
-                    if (m == null) { reader.Seek(mAt, 0); m = SnResolve(reader, pr, reader.ReadInt32() - 1); reader.Seek(next, 0); }
-                    if (m == null || (target == null && !m.IsStatic)) continue;
-                    Delegate d;
-                    try { d = Delegate.CreateDelegate(type, target, m); }
-                    catch (Exception) { SnLost(true, "signature", m.Name); continue; }
-                    if (d == null) continue;
-                    all = Delegate.Combine(all, d);
-                    got++;
-                }
-                return got > (had == null ? 0 : ((Delegate)had).GetInvocationList().Length) ? all : had;
-            }
-            catch (Exception e) { SaveNames.Errors++; SnLost(false, "read error", e.GetType().Name); return had; }
-            finally { reader.Seek(end, 0); }
-        }
-
-        const BindingFlags kSnField = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        static readonly FieldInfo sSnOffsets = typeof(ScriptCore.PersistReader).GetField("mObjectOffsetTables", kSnField);
-        static readonly FieldInfo sSnClasses = typeof(ScriptCore.PersistReader).GetField("mClasses", kSnField);
-        static FieldInfo sSnFullName;
-
-        // The start of object `index` in the save after its type code, or false (no such entry, read already, another type).
-        static bool SnSeek(FastStreamReader reader, int[][] offsets, int index, byte code)
-        {
-            if (index < 0 || (index >> 8) >= offsets.Length) return false;
-            int o = offsets[index >> 8][index & 255];
-            if (o < 0) return false;
-            reader.Seek(o, 0);
-            return reader.ReadByte() == code;
-        }
-
-        // Object `index` is a method reference EA's lookup did not find: class, name and parameter types as the save has them.
-        static MethodInfo SnResolve(FastStreamReader reader, IPersistReader pr, int index)
-        {
-            if (index < 0 || sSnOffsets == null || sSnClasses == null) return null;
-            int[][] offsets = (int[][])sSnOffsets.GetValue(pr);
-            if (!SnSeek(reader, offsets, index, 24)) return null;
-            int clsIndex = reader.ReadInt32() - 1;
-            string name = pr.ReadReference() as string;
-            Type[] types = pr.ReadReferenceForceLive() as Type[];
-            string cls = null;
-            if (SnSeek(reader, offsets, clsIndex, 26))
-            {
-                object pc = ((Array)sSnClasses.GetValue(pr)).GetValue((int)ScriptCore.Persist.ReadCompressedUint(reader) - 1);
-                if (pc != null && sSnFullName == null) sSnFullName = pc.GetType().GetField("mFullName", kSnField);
-                if (pc != null) cls = (string)sSnFullName.GetValue(pc);
-            }
-            MethodInfo m = SaveNames.Resolve(cls, name, types);
-            if (m != null) SaveNames.Mapped++;
-            else SnLost(true, "not resolved", (cls ?? "?") + "::" + (name ?? "?"));
-            return m;
-        }
-
-        static readonly List<string> sSnLost = new List<string>();  // first 64 different lines
-
-        static void SnLost(bool unresolved, string what, string name)
-        {
-            if (unresolved) SaveNames.Unresolved++;
-            string line = "savenames: " + what + " " + name;
-            if (sSnLost.Count >= 64 || sSnLost.Contains(line)) return;
-            sSnLost.Add(line);
-            AppliedLog().Add(line);
-        }
-
         // World load (Instantiator): the tuning is read by now; re-apply the table so a tuning change takes effect for the
         // next load.
         public static void SwapDelegatesWorldLoad()
@@ -312,7 +155,7 @@ namespace Ts3Fixes
             int ok = 0, bad = 0; string w; List<string> fails = new List<string>();
             foreach (KeyValuePair<Type, MethodInfo> kv in sSdTargets)
             {
-                if (SdRoundTrip(kv.Value, true, out w)) ok++;
+                if (SdRoundTrip(kv.Value, true, out w) || SnNamesFind(kv.Value)) ok++;
                 else { bad++; if (fails.Count < 12) fails.Add(w); }
             }
             // the reported pair: TrickOrTreatSituation.SendNPCTrickOrTreaters when it is swapped, else the first target

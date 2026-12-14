@@ -49,7 +49,7 @@ namespace Ts3Fixes
         }
 
         // Before every swap of m by hook, also one that is refused later: an older build may have made it.
-        public static Target Record(MethodInfo m, Type hook)
+        public static Target Record(MethodInfo m, string hook)
         {
             Target t;
             if (!sByHandle.TryGetValue(m.MethodHandle.Value, out t))
@@ -61,7 +61,7 @@ namespace Ts3Fixes
                 string w = Written(t.Name);
                 if (w != t.Name) Index(sAnon, w, t);
             }
-            if (!t.Hooks.Contains(hook.FullName)) t.Hooks.Add(hook.FullName);
+            if (!t.Hooks.Contains(hook)) t.Hooks.Add(hook);
             return t;
         }
 
