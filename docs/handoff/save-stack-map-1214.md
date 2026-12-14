@@ -116,9 +116,18 @@ Done on `feature/save-stack-map-b-1214`:
 5. The counter for Sims that start over works without our mod [read in the code, not run]: `sim_gone_load` in the test agent subscribes to the game's own `ObjectStackLoadFailed` event before the load and uses nothing of ts3fixes; a failed arming stops the job (`cycle.ts`), and `save-stackmap-verdict.ts` gives no verdict when any load reports `resets_armed` false (mutant "unarmed reset count accepted"). `save-removal-verdict.ts` (test/save-removal-1214) judges household resets only when the counter is armed: an unarmed one passes there.
 6. Design doc: docs/1018.
 
-**Not built yet (14:40).** `bash S/ssc-wait.sh build suites core glue names` (`S` = the session scratch folder) waits for a slot since 14:31, behind the v0.3.5 candidate's parts. Each part waits, runs through `capped.ps1` and gives the slot up again. Log with the start and every exit: `S/ssc-all.log`, last lines `ALL PARTS DONE` and `line exit rc=0`; a failed part says `<part> failed`. If no `line exit` line stands there and no `ssc-wait.sh` process runs, start it again with the parts that are missing. Parts `core`, `glue` and `names` change source files in this worktree while they run: commit only named files then.
+Built from 86d0af04c, both rows in `builds.json` (`savestackmap` and `savestackdump` off by default):
 
-After the build: commit `docs/data/builds.json` (both rows), run the dry runs of the six queues without `--no-preflight`, put hashes and mutant numbers here and in PLAN.md. So far, without the packages: the dry run of `save-matrix-stackmap-1214-ea` has only "fixesPackage missing" left; the changed dump queues have not been dry run. `savestackglue`: 172 checks pass, its mutants (with the two new ones in `Fixes.cs`) have not run on this code. `save-matrix.ts`: self-check ok, 1 of 1 mutant killed.
+- `ts3fixes.package.save-stack-map-1214-ea169` 48456b36b285, `-steam167` 3c52e4934325. Refs check 0 unresolved.
+- Suites pass: savestackglue 172, savestackmap 205168, savenames 246, savedlanding, socialworker 409, plantalarms 81, vacation; swap audit ok; 0 of 1418 hook names lost.
+- Mutants, all killed: core 61, glue 59, order in `Fixes.cs` 2, `SaveNames.cs` 31.
+
+Open before the gate:
+
+1. `fix-repro-check.ts` fails: the switch `plantalarmrepair` (from the saves branch) is missing from the agent's names list in `PatchHandlers.cs`.
+2. `builds.ts --self-check` fails: the row `save-stack-dump-1214-ea169` has no `tuningDigest` (the Steam row was not reached). Nothing uses those two packages any more.
+3. Dry runs with the real packages: `save-matrix-stackmap-1214-ea` complete, rc 0. The two dump and two removal queues passed the preflight and were then cut by a 30 s limit: run them again with more time.
+4. The build regenerated `CheckLiveMap.cs` without the row for `savestackmap` and `savestackdump`; reason not checked.
 
 ### For the gate agent
 
