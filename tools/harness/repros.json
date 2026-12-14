@@ -248041,6 +248041,639 @@
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
   },
   {
+    "id": "save-stackmap-make-van",
+    "bug": "a save made with our mod holds our hook frames on the stacks of sleeping Sims (docs/1016): without our package those Sims start over at the load",
+    "fix": "savestackmap (default off): the save gets the stack the unmodded game would write",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "The unmodded reference. Setup shortcuts: make_household, clock_hour, garden_plant, set_motive. The base save is only read.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveSm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveSm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveSm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveSm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 11
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "same clock in every arm, the town is awake"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "the household does only what it is told"
+      },
+      {
+        "cmd": "garden_plant",
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "setup": true,
+        "max": 1500,
+        "waitS": 2,
+        "note": "work for the household Sim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 125,
+        "note": "two Sim hours of normal play: the town Sims sleep in real interactions"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "nothing moves between the count and the save"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "restart counts of the load (sim_gone_load)"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "every Sim and what it does"
+      },
+      {
+        "cmd": "object_types",
+        "args": {},
+        "max": 20000,
+        "waitS": 1,
+        "note": "number of objects in the town"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveSm-van"
+        },
+        "waitS": 60,
+        "note": "the save under test"
+      }
+    ],
+    "expect": "every step answers and the save SaveSm-van is written; the loads are compared by save-stackmap-verdict.ts"
+  },
+  {
+    "id": "save-stackmap-make-off",
+    "bug": "a save made with our mod holds our hook frames on the stacks of sleeping Sims (docs/1016): without our package those Sims start over at the load",
+    "fix": "savestackmap (default off): the save gets the stack the unmodded game would write",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Our mod, switch off: what a save holds today. Same steps as the reference.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackmap": false,
+          "savestackdump": false
+        },
+        "max": 2000,
+        "waitS": 1,
+        "note": "the switch under test"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveSm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveSm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveSm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveSm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 11
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "same clock in every arm, the town is awake"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "the household does only what it is told"
+      },
+      {
+        "cmd": "garden_plant",
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "setup": true,
+        "max": 1500,
+        "waitS": 2,
+        "note": "work for the household Sim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 125,
+        "note": "two Sim hours of normal play: the town Sims sleep in real interactions"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "nothing moves between the count and the save"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "restart counts of the load (sim_gone_load)"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "every Sim and what it does"
+      },
+      {
+        "cmd": "object_types",
+        "args": {},
+        "max": 20000,
+        "waitS": 1,
+        "note": "number of objects in the town"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveSm-off"
+        },
+        "waitS": 60,
+        "note": "the save under test"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackmap": false,
+          "savestackdump": false
+        },
+        "waitS": 1,
+        "note": "switches back"
+      }
+    ],
+    "expect": "every step answers and the save SaveSm-off is written; the loads are compared by save-stackmap-verdict.ts"
+  },
+  {
+    "id": "save-stackmap-make-on",
+    "bug": "a save made with our mod holds our hook frames on the stacks of sleeping Sims (docs/1016): without our package those Sims start over at the load",
+    "fix": "savestackmap (default off): the save gets the stack the unmodded game would write",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Our mod, switch on. The dump (log only) compares every position with the real save in the same run. Same steps as the reference.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackmap": true,
+          "savestackdump": true
+        },
+        "max": 2000,
+        "waitS": 1,
+        "note": "the switch under test"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveSm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveSm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveSm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveSm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 11
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "same clock in every arm, the town is awake"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "the household does only what it is told"
+      },
+      {
+        "cmd": "garden_plant",
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "setup": true,
+        "max": 1500,
+        "waitS": 2,
+        "note": "work for the household Sim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 125,
+        "note": "two Sim hours of normal play: the town Sims sleep in real interactions"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "nothing moves between the count and the save"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "restart counts of the load (sim_gone_load)"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "every Sim and what it does"
+      },
+      {
+        "cmd": "object_types",
+        "args": {},
+        "max": 20000,
+        "waitS": 1,
+        "note": "number of objects in the town"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveSm-on"
+        },
+        "waitS": 60,
+        "note": "the save under test"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackmap": false,
+          "savestackdump": false
+        },
+        "waitS": 1,
+        "note": "switches back"
+      }
+    ],
+    "expect": "every step answers and the save SaveSm-on is written; the loads are compared by save-stackmap-verdict.ts"
+  },
+  {
+    "id": "save-stackmap-load",
+    "bug": "a save made with our mod holds our hook frames on the stacks of sleeping Sims (docs/1016): without our package those Sims start over at the load",
+    "fix": "savestackmap (default off): the save gets the stack the unmodded game would write",
+    "save": "any SaveSm-<arm> save (the queue job names it)",
+    "memory": false,
+    "note": "Needs the job key agentArm sim_gone_load: it counts the Sims the load starts over. Compared by save-stackmap-verdict.ts, not here.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3,
+        "note": "nothing moves while the town is counted"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "restart counts of the load (sim_gone_load)"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "every Sim and what it does"
+      },
+      {
+        "cmd": "object_types",
+        "args": {},
+        "max": 20000,
+        "waitS": 1,
+        "note": "number of objects in the town"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one Sim hour: the loaded stacks run on (script errors, crashes)"
+      }
+    ],
+    "expect": "every step answers, no new script error in the hour after the load"
+  },
+  {
     "id": "save-stack-dump",
     "bug": "a save holds our hook frames on sleeping Sim stacks (docs/1016): without our package those Sims are reset once at load",
     "fix": "savestackdump (log only, default off): first step of savestackmap, compares the saved positions of real stacks with the formula the map will use",

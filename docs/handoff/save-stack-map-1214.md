@@ -96,3 +96,11 @@ Done, offline only:
 3. Not proven until a game run: `SwapMovesLayout` may refuse `ValueHook` or `ResolveHook` as too small. `refused=` is then above 0 and nothing is mapped; the `applied` list of `patches` names the hook. With the switch on and a refusal there is NO `savestackmap:` line at all, so a queue must check that the line is there.
 4. The game queues (EA and Steam): save with the mod and the switch on, load without the mod and with it, count Sims that start over, against a run with the switch off. Copy the shape of `save-stack-dump-1214-*.json` and the removal queues of `test/save-removal-1214`; repro entry, regex cases, fix-repro-check, dry run. The dump queue must have run first: the position formula is still [inferred].
 5. Merge with `bugfix/v035-saves-1214`: docs/1016 §9 to §11 are there, §12 is here.
+
+## Part 1c, C: removal queues (2026-12-14, written, not run)
+
+- `save-stackmap-1214-ea.json` and `-steam.json`, 8 loads each, about 46 min [estimate]: unmodded reference (make, load), switch off (make, load without the mod, load with it), switch on (the same three). Repros `save-stackmap-make-van|off|on` and `save-stackmap-load`. Run them only after `save-stack-dump-1214-*` has shown off=0.
+- The queue fails by itself on: no `savestackmap:` line with `mapped` above 0 and `refused=0`, a `wrong position`, `position not checkable` or `error` count, an `OFF` or exception line of the dump (it runs in the same save), a script error in an arm with the switch on.
+- `tools/harness/save-stackmap-verdict.ts` with the eight job logs (order in its header) compares the loads: household Sims that start over although the unmodded game keeps them, missing Sims and objects, other Sims not fewer than with the switch off, anybody who starts over with the mod. Exit 2 = no verdict: fewer than 20 busy Sims, or the switch-off save restarts nobody. 10 of 10 mutants killed.
+- The restart count comes from `sim_gone_load` (the game's own `ObjectStackLoadFailed` event). The dry run accepts it in jobs without our mod; that it counts there is [inferred, not run]. An unarmed counter gives no verdict.
+- Limits: object types are not compared, only the total; the load of an old v0.3.4 save is in the queues of `test/save-removal-1214`, not here.
