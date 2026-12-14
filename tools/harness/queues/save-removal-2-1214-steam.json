@@ -1,0 +1,115 @@
+{
+  "note": "save-removal-2-steam (2026-12-14): the build with the save fix loses nothing when the mod is removed, also for an old v0.3.4 save that it loaded and saved once. NOT READY: replace game-copy/PLACEHOLDER-savefix-* by the registered set with the fix and add its version line to logRequire and regexCases. Needs SaveRm-v034 and the SaveRm-van logs of queue 1. Afterwards: save-removal-verdict.ts (docs/handoff/save-removal-1214.md).",
+  "edition": "steam",
+  "stopQueueOnFail": true,
+  "gateBranch": "test/save-removal-1214",
+  "agentPackage": "game-copy/ts3agent.package.save-removal-1214-steam167",
+  "rewind": "off",
+  "regexCases": {
+    "^FAIL\\b": {
+      "match": [
+        "FAIL detour Route_GetOption"
+      ],
+      "noMatch": [
+        "OK   detour Route_GetOption at 0x0074DF80"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "srm-resave-up-steam",
+      "note": "[est 5 min] v0.3.4 save loaded by the fixed build and saved again",
+      "asi": "game-copy/PLACEHOLDER-savefix-steam/ts3native.asi",
+      "iniBase": "game-copy/PLACEHOLDER-savefix-steam/ts3native.ini",
+      "fixesPackage": "game-copy/PLACEHOLDER-savefix-steam/ts3fixes.package",
+      "pinReason": "PLACEHOLDER: the set with the save fix",
+      "releaseDefaults": true,
+      "save": "SaveRm-v034",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "save-removal-resave"
+      },
+      "timeoutMin": 12,
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "agentArm": "sim_gone_load"
+    },
+    {
+      "id": "srm-day-up-removed-steam",
+      "note": "[est 6 min] that save without our mod, one game day: 0 lost",
+      "asi": "none",
+      "ourMods": false,
+      "save": "SaveRm-up",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "save-removal-day"
+      },
+      "timeoutMin": 16
+    },
+    {
+      "id": "srm-make-fix-steam",
+      "note": "[est 6 min] save made with the fixed build",
+      "asi": "game-copy/PLACEHOLDER-savefix-steam/ts3native.asi",
+      "iniBase": "game-copy/PLACEHOLDER-savefix-steam/ts3native.ini",
+      "fixesPackage": "game-copy/PLACEHOLDER-savefix-steam/ts3fixes.package",
+      "pinReason": "PLACEHOLDER: the set with the save fix",
+      "releaseDefaults": true,
+      "save": "Baseline-BP",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "save-removal-make-fix"
+      },
+      "timeoutMin": 12,
+      "logForbid": {
+        "^FAIL\\b": 0
+      }
+    },
+    {
+      "id": "srm-day-fix-removed-steam",
+      "note": "[est 6 min] fixed save without our mod, one game day: 0 lost",
+      "asi": "none",
+      "ourMods": false,
+      "save": "SaveRm-fix",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "save-removal-day"
+      },
+      "timeoutMin": 16
+    },
+    {
+      "id": "srm-day-fix-kept-steam",
+      "note": "[est 6 min] fixed save with the mod, one game day: 0 lost, no household Sim reset",
+      "asi": "game-copy/PLACEHOLDER-savefix-steam/ts3native.asi",
+      "iniBase": "game-copy/PLACEHOLDER-savefix-steam/ts3native.ini",
+      "fixesPackage": "game-copy/PLACEHOLDER-savefix-steam/ts3fixes.package",
+      "pinReason": "PLACEHOLDER: the set with the save fix",
+      "releaseDefaults": true,
+      "save": "SaveRm-fix",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "save-removal-day"
+      },
+      "timeoutMin": 16,
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "agentArm": "sim_gone_load"
+    }
+  ]
+}

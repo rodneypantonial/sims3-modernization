@@ -1,6 +1,16 @@
 # Mod-removal save test: handoff (2026-12-14)
 
-State: the agent command is written, **not built and not run**. Repros, queues and the verdict script do not exist yet.
+State: repros, queues and the verdict script are written; **no game run yet**. The test agent package still has to be built.
+
+Ready
+- Queue 1: `save-removal-1-1214-ea.json` (Steam twin `-steam`): five loads, about 30 min [estimate]. It shows the loss of the released v0.3.4 against the unmodded reference. It stops at the first FAIL, because later jobs load the saves of earlier ones.
+- Queue 2: `save-removal-2-1214-ea.json` (Steam twin `-steam`): needs the save `SaveRm-v034` and the two `srm-*-van` logs of queue 1. Replace `game-copy/PLACEHOLDER-savefix-*` by the registered set with the fix and add its version line to `logRequire` and `regexCases`.
+- `save-removal-verdict.ts <van make log> <van day log> <arm make log> <arm day log> [--expect-lost]`: `--expect-lost` only for v0.3.4 without the mod. For the healed old save the make log is the log of `srm-resave-up`. The repro gates only cover plants and pregnancy alarms; the other alarm names are judged here.
+- After the queue also run `save-names.ts` on each `SaveRm-*` save.
+- A start needs a gate pass for this branch (`gate-check.ts`), because of `gateBranch`.
+- Sim resets are counted only in jobs with the mod: `queue.ts` refuses `agentArm` without our mod. The verdict script lists them as not covered for the other jobs.
+- Left out of queue 1 and 2: nothing, but food and pregnancy are optional setup steps; the verdict script says when they are not covered.
+- The harness was changed for this: the preflight accepts `"asi": "none"`, and the dry run accepts a save that an earlier job of the same queue writes.
 
 Done
 - `save_census` (`mods/ts3agent/src/plugin/Handlers/SaveCensusHandlers.cs`), read only. `{clock:true}` returns only `minutes_run` (game minutes since the first call in this game). Fields: `alarms.by` (game class.method -> [count, household]), `alarms.ours_by`, `household_plants`, `household_plants_no_alarm`, `plants_double`, `plants[]` (state_n, progress, evaluated, alarms), `household_food`, `household_food_spoil_alarms`, `pregnant[]`, `household_pregnant_no_alarm`, `reset_household`, `reset_other`. Resets need job key `"agentArm": "sim_gone_load"`.
