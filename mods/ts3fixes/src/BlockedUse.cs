@@ -419,8 +419,9 @@ namespace Ts3Fixes
                 if (s != kStQuiet) return s == kStYes;
                 bool show = r.DoRouteFail;  // viewlenient: the game's answer for a failed plan, its balloon switched off
                 r.DoRouteFail = false;
+                if (show) SmQuietBegin(r);  // savestackmap: this stack holds a change (SaveStackHooks.cs SmHeld)
                 try { return RouteOrig(r); }
-                finally { r.DoRouteFail = show; }
+                finally { r.DoRouteFail = show; if (show) SmQuietEnd(r); }
             }
 
             public bool RouteOrig(Route r) { return false; }  // receives DoRoute's original body

@@ -44,10 +44,20 @@ namespace Ts3Fixes
         public class VclSubHook3 { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class VclSubHook4 { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class VclSubHook5 { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
-        // Not reviewed (docs/1016 §13.4): a stack under them stays as today.
+        // reviewed in docs/1016 §14
+        public class BouncerRunHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VehicleLegHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VlGetInCarHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class PpcHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class SvcRunHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class SncPlayHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class PrHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class SwStepHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        // Not reviewed (docs/1016 §13.4, §14): a stack under them stays as today.
         public class SlrSlotsHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class GoHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class RouteBackoffHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VirtualHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class MySim : Sim { }
 
         static bool sOn, sSwitchThrows, sLogThrows, sTwin, sFindThrows, sNamesThrow;
@@ -394,8 +404,9 @@ namespace Ts3Fixes
                 typeof(PortalAdaptorHook), typeof(ShlLaneHook), typeof(ShlAcquireHook), typeof(LdsQueueHook), typeof(SwePortalHook), typeof(LkpHook),
                 typeof(SnrBlockedHook), typeof(PortalReplanHook), typeof(VisitLotHook), typeof(GoToLotHook), typeof(GoToCommunityLotHook),
                 typeof(VisitCommunityLotHook), typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2), typeof(VclSubHook3), typeof(VclSubHook4),
-                typeof(VclSubHook5) };
-            Type[] not = { typeof(SlrSlotsHook), typeof(GoHomeHook), typeof(RouteBackoffHook) };
+                typeof(VclSubHook5), typeof(BouncerRunHook), typeof(VehicleLegHook), typeof(VlGetInCarHook), typeof(PpcHook), typeof(SvcRunHook),
+                typeof(SncPlayHook), typeof(PrHook), typeof(SwStepHook) };
+            Type[] not = { typeof(SlrSlotsHook), typeof(GoHomeHook), typeof(RouteBackoffHook), typeof(VirtualHomeHook) };
             foreach (Type h in listed)
             {
                 sSmTargets.Clear(); sSmStubs.Clear();
@@ -443,7 +454,22 @@ namespace Ts3Fixes
             Ok(Count(s, "frame ") == 3 + 4, "mapped beside refused: " + Count(s, "frame ") + " frames");
 
             Route held = new Route(); held.DoRouteFail = false;
+            // docs/1016 §14.2: only a flag BuRouteHook's quiet walk cleared is held; one the game cleared has nothing of ours to put back
+            Mapped(Walk(1, true, held, "who"), Walk(1, false, held, "who"), "a flag the game cleared");
+            SmQuietBegin(held);
             Left(Walk(1, true, held, "who"), "hook holds a change");
+            Mapped(Wait(1, true, held, 5), Wait(1, false, held, 5), "a quiet route under another hook");
+            held.DoRouteFail = true;
+            Mapped(Walk(1, true, held, "who"), Walk(1, false, held, "who"), "a quiet route whose flag is set again");
+            held.DoRouteFail = false;
+            SmQuietEnd(held);
+            Mapped(Walk(1, true, held, "who"), Walk(1, false, held, "who"), "a quiet walk that ended");
+            // more quiet walks at once than the list holds (tasks that died in the body): every cleared flag is held again
+            for (int i = 0; i < kSmQuiet; i++) SmQuietBegin(new Route());
+            Ok(!sSmQuietLost, "the list holds kSmQuiet routes");
+            SmQuietBegin(new Route());
+            Left(Walk(1, true, held, "who"), "hook holds a change");
+            sSmQuiet.Clear(); sSmQuietLost = false;
             Mapped(Walk(1, true, null, "who"), Walk(1, false, null, "who"), "no route");
             Mapped(Wait(1, true, held, 5), Wait(1, false, held, 5), "a route under another hook");
             // F1: BuRouteHook's rules run DoRoute's body from a helper of ours, on a route of their own (Near, Walk, Out) or on the
