@@ -80,3 +80,8 @@ Only title, commits and file list were read. No verdict and no help text for the
    Open: on Save As, if `GetCurrentSaveGameInfo` still gives the old name at that moment, the old save's list gets the new file's mark until the key follows. Loading the old save then keeps more lots in (safe side).
 
 Still to run, one at a time: native selftest (EA), fixes for EA 1.69 and Steam 1.67, `householdexempt`, `recloud`, `savebarrier`, `recloudtrigger --mutate`, `frozenpageout --mutate`, `cloudedcensus`, and the native mutants of the save mark and the lot race (8). Not ready to merge before that.
+
+### Run results (42ce2fec8)
+
+Green: native selftest (EA) with the save mark tests, native mutants 8/8, fixes for EA 1.69 and Steam 1.67, householdexempt 112/112, recloud 182/182, savebarrier 7/7, cloudedcensus.
+Red, not looked into (nor whether the base has them): recloudtrigger 171 killed, 1 survived (killed mutation: far anchor dropped); frozenpageout 299/300, anchor missing: "slice throw keeps the freeze". Not ready to merge.
