@@ -152,7 +152,7 @@ namespace Ts3Fixes
                 bool ok = ContextOrig(id, methodsOnly, out c);
                 if (ok && sSmWriting && !methodsOnly)
                 {
-                    SaveStackDump(id, ref c);
+                    Fixes.SaveStackDump(id, ref c);  // Fixes.: check-live-map.ts finds the switch there
                     if (sSmSave != null) SmMap(sSmSave, id, ref c);
                 }
                 return ok;
