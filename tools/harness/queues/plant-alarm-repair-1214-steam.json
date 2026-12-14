@@ -2,7 +2,7 @@
   "note": "plant-alarm-repair-1214 (2026-12-14, written, NOT RUN): the v0.3.5 candidate gives plants back the growth alarm that v0.3.0 to v0.3.4 lost (docs/1016 §9). Correctness only, about 15 minutes.",
   "edition": "steam",
   "stopQueueOnFail": true,
-  "gateBranch": "bugfix/v035-saves-1214",
+  "gateBranch": "test/v035-saves-steam-1214",
   "agentPackage": "game-copy/ts3agent.package.plant-alarm-1214-steam167",
   "rewind": "off",
   "regexCases": {
