@@ -149,3 +149,122 @@ Suppose a player reports a broken save after v0.3.5. The likely causes, and what
 - `EaVacation.cs`: with only `vacteendelete` on, a load sets the teen check again for a trip with no teen left. A teen deleted while the parents were still leaving looks the same in the save, so there the parents come back earlier than in the game without our fix.
 - `PlantAlarms.cs` skips a plant that never had a timer. It covers household plants on purpose: it puts back what the game had set, and does nothing else.
 - Not proven by reading: the order of the load steps in a real game, and the size and time of a large save. The save matrix (`save-matrix-v035-saves-1214.json`) has to answer that. It has not run.
+
+## 12. savestackmap: who it applies to, and what is skipped (2026-12-14, not run in the game)
+
+**No household exemption, on purpose.** The exemption protects controlled Sims from results that differ from vanilla. Here vanilla is the target for everyone: the map gives the save the stack the unmodded game writes for the same Sim. Leaving household Sims out would keep the fault (the Sim starts over at a load without the mod) for exactly the Sims the player cares about most. The running stacks are not touched, so nothing changes in the session that saves.
+
+**What a load with the mod skips, once per mapped stack.** The Sim wakes up in the game's body and returns to the game's caller. The rest of the hook, after the game's body, does not run that one time. Per allowed class [read in the code]:
+
+| Hook | Skipped once | Meaning |
+|---|---|---|
+| `VnInst`, `FvRouteHook`, `RwRadialHook` | nothing | none |
+| `SfHook` | a log line, only with `synctime` | none |
+| `LoopIdleHook` | error fallback, `QwIdleAfter` | one idle round without our queue wake; the next round has it |
+| `SrSetupHook` | our second placement after a failed one | that social fails as in vanilla |
+| `ReceiveHook` | `ActSync` end mark, `RfReceiveDone` | a failed receive ends as in vanilla |
+| `SyncWaitHook` | `ActSync` end mark, a log entry | none; a wait with a callback of ours is not mapped ("object of ours") |
+| `BuRouteHook` | the `RouteEnded` fallback | a blocked route ends as in vanilla; not mapped while `Route.DoRouteFail` is false, because the hook must put it back; mapped only when `RouteHook` itself runs the body (see below) |
+
+`ActSync`: the open marks live in our own memory and `ActDelayWorldLoad` clears them at a world load (`ActDelay.cs`, `UserDiag.cs`); an end mark without a start does nothing (`ActDelayCore.SyncEnd`) [read in the code]. So both hooks are on the list. Every other hook class: "hook not reviewed", the stack is written as before.
+
+**Helpers between the hook and the body (review F1, 2026-12-14).** A helper of ours between the hook frame and the game's body is left out only for hooks on `sSmHelpers` (`SaveStackHooks.cs`): `SyncWaitHook` (`WaitFixes` passes the hook's own arguments on, except the pet callback of `PpwCallback`, which is ours and refused as "object of ours", and returns the body's answer as it is) and `ReceiveHook` (`RecvFixes`, no arguments) [read in the code]. Every other hook with a helper between is written as today ("our helper calls the body"). `BuRouteHook` is not on it: its rules run DoRoute's body from helpers on a route of their own (`RouteUse`, `RouteSnap`, `RouteReach`, `RouteReach2`, `RouteView`, `RouteSocial`, `RouteStuck` in `BlockedUse.cs`) and act on that walk's answer, so the save would hand another walk's answer to DoRoute's caller. The same rule removes the three restores after a helper's body (`SjcUnignore` in `RouteJig`, `BuRestoreOptions` in `RouteUse`, `RaRestore` in `RouteReach2`, review F2): their stacks are never mapped. A stack is mapped under `BuRouteHook` only when `RouteHook` runs the body itself; nothing of ours runs after it there but the `RouteEnded` fallback and the `DoRouteFail` restore ("hook holds a change").
+
+`VnInst` is on the list but is no longer installed since v035-saves2-1214: the class is only the landing place for saves by v0.3.4 and older, and the venue hook now sits on two methods that cannot yield. The map therefore never names it, and a stack that still holds an old `VnInst` frame is not mapped [read in the code].
+
+## 13. More hooks on the reviewed list (2026-12-14, branch `duet/stack-map-hooks`, static, not run in the game)
+
+Answers the gaps table of our answer 7701942153 (gaps 1, 2, 4, 5). The rule is the one of §12: a mapped stack resumes in EA's body and returns to EA's caller, so the hook's lines after the body do not run that one time, after a load with the mod. A hook class joins `sSmAllowed` only when those lines do nothing that matters for a household Sim. As before, a helper of ours between the hook and the body refuses the stack (none of the classes below is on `sSmHelpers`), and a by-reference argument that points into the hook's frame refuses it ("reference into a left-out frame"). Statics of ours are never written into a save (none of those below has `[PersistableStatic]`) [read in the code]. Every proof below is [read in the code] unless marked.
+
+### 13.1 Gaps 1 and 2: every walk, Tend Garden
+
+| Hook (target) | After EA's body | Household Sim |
+|---|---|---|
+| `UfFinishActionHook` (`FollowSubPathRouteAction.PerformAction`) | `sUfFinishing.Count == 0 ? r : UfFinishPlace(this, r)`; `UfFinishPlace` acts only on a route action in `sUfFinishing` | never in that list: entries come only from `UfFinishCheck`, for records of `sUfFinish`, made only for Sims in `sUfFinishFlagged`, flagged only with `UfWhy` 0; `UfWhyBody` gives `kHousehold` for `IsPlayerSim`, and `UfFinishCheck` asks `UfWhy` again before the kill. The lists are cleared at each world load (`UfFinishReset` from `StartUfSitesPush`), so after a load the hook's own line returns `r` for every Sim: skipping it is what the hook does anyway |
+| `SflRouteHook` (`FollowRouteAction.PerformRoute`) | nothing: `return PerformOrig(flags)` is the last statement | the flag change (no stop animation) happens before the body, and only for actions `SflBefore` marked (household only with `stairflowhh`); the body's frame holds the flags it was given |
+| `TsRouteHook` (`Plant.DoPlantRouteAndCheckInUse`) | two counters (tendclip would / exempt) and `TsAfter`: tendskip's memo (`sTs`), keyed by Sim, the running Tend Garden interaction and the plant | `TsBefore` gives `kExempt` for household Sims with `tendskiphh` off, so the memo is never used for them; for any Sim a missing entry means the plant is planned again, as EA does. tendclip's `TcRoute` runs `DoRoute` from a helper, not `RouteOrig`: that stack is refused (case and mutant) |
+
+**`UfFinishActionHook` is installed only with `unseenfbfinish` on at load** (`ApplyUfFinishHook`, from `ApplyTuned`, so the package tuning is read; default off). With it off a walk has no frame of ours under `PerformAction`. Builds up to v0.3.5 had the hook in always, so their saves hold its frame: `ApplyUfFinish` (from `Apply`) now only enters `FollowSubPathRouteAction.PerformAction` as a landing place (`VnOldFrame`, as for the venue hooks), and `SaveNames.cs` lists the class with `SnRetired`. Class name, method names and body stay unchanged. Switched on later in a session, the finish stays inert (`UfFinishable` needs the patch) and ts3native holds nobody, since only flagged Sims are held [inferred from `UfSitesPush`].
+
+### 13.2 Gap 4: doors, stairs, lanes
+
+| Hook (target) | After EA's body | Household Sim |
+|---|---|---|
+| `LaneSnapHook`, `LaneSnapTraversalHook` (`PortalAction.PerformAction`, `PortalTraversalAction.PerformAction`) | `LaneSnapAfter`: only on `ContinueAndPopPathAndReplan` with `unseenlanesnap`; snaps or keeps the path | `LaneSnapUnseen` is false for `IsPlayerSim`: counters only |
+| `PortalAdaptorHook` (`PortalAnimateThroughAction.DoPortal`) | `StpKilled` (counters, a log text), `SflAfter` (stairtimelog record; `sSflUseOf` is cleared at world quit), portaladaptorleak's unsubscribe of the adaptor DoPortal made | skipped once, that one callback stays on the Sim, EA's own leak (the opt-in save cleanup, step (d), removes stale ones); the rest is logs |
+| `ShlLaneHook` (`PortalComponent.GetFreeRoutingLane`, `WaitForLaneAndPlantToItRouteInterruptCallback`, `GetPathToLane`) | lane sharing after EA refused a lane; `LwsAfterWait` (lanewaitspot); nothing after `GetPathToLane` | sharing and lanewaitspot reach household Sims only with their hh switches (`ShlScope`); skipped = EA's refusal and EA's walk to the waiting spot. angleentry's changed lane copy is a local of the hook frame passed by reference: that stack is refused |
+| `ShlAcquireHook` (`PortalComponent.AcquireLaneRouteAction.PerformAction`) | `ShlWaitEnd` (log, counters), `LwsWaitEnd` (counters) | logs only |
+| `LdsQueueHook` (`SimQueue.WaitForTurn`) | `LswEnd`, `SflLineGot`, `OjsLineWaitEnd` (records, logs, counters), fridgeline's retry (`FglRetry`), `FglEnd`, `LstGranted` and `UnsSlideGranted` (memos of the line's head) | the retry runs only for a Sim in `sFglWaits` with a soft fail (fridgeline / fridgelinehh), a static cleared at world quit (`UserDiag.cs`), so after a load the hook itself would not retry either; a missing memo leaves that line to the game |
+| `SwePortalHook` (`StairsPortalComponent.OnPortalStart`) | `finally`: removes its two alarms (stairwaitend, stairreset), both `AlarmType.NeverPersisted`; `SnrCameraAfter` only when the body threw (a reset) | after a load those alarms do not exist; nothing else |
+| `LkpHook` (`PortalAnimateThroughAction.ForceReplan`) | nothing: `ForceOrig(load)` is last | none |
+| `SnrBlockedHook` (`PortalComponent.IsFullyBlocked`) | stairobjpass may answer "not blocked" | household only with `stairobjpasshh` (`SnrDecide`); skipped = EA's answer |
+| `PortalReplanHook` (`PortalRouteThroughAction.ForceReplan`) | nothing: every path ends with the body or does not call it | none |
+
+### 13.3 Gap 5: trips
+
+| Hook (target) | After EA's body | Household Sim |
+|---|---|---|
+| `VisitLotHook`, `GoToLotHook`, `GoToCommunityLotHook` (`Run`) | nothing: `return RunOrig()` is last | none (the shortcut before it is for unseen townies only) |
+| `VisitCommunityLotHook` (`VisitCommunityLot.Run`) | visitwalkfinish's arrival tail when the trip finished on the lot; `finally` `VisitTripEnd` forgets our trip records | `VisitTripBegin` returns no trip for `IsPlayerSim`, so the tail never runs for them; `Arrive()` runs the body from a helper: that stack is refused |
+| `VclSubHook0` to `VclSubHook5` (another mod's `VisitCommunityLot` subclass `Run`, at world load) | nothing: `Shortcut(); return RunOrig();` | none; the map writes the mod's own `Run`, which a load without our mod finds |
+
+### 13.4 Not on the list (one line each)
+
+- `SlrSlotsHook`, `SlrPartsHook` (slotretry, ON): they hold a change, `PlayRouteFailFrequency = NeverPlayRouteFail` during the body, put back in `finally`, then retry the other slots, household included. A mapped stack would leave the Sim without route-fail balloons for good. Also a finding: a save written while such a body sleeps holds the changed field whatever the map does; it is put back only when the frame resumes with the mod [inferred: that the field is saved is not read].
+- `GoHomeHook` (always): gohomewalk (ON, every Sim) releases after the body the walk style EA's `Run` requested and never releases; skipped, that Sim keeps it (runs) for good. `HgrAfterGoHome` (houseboat rescue) also runs after it.
+- `PwHook`: our own wait, own-waits (docs/1019 row 22).
+- `RouteBackoffHook` plan hooks: our own sleeps under the hook (`AsyncWait`, `StepAside`), gap 3: design in `docs/handoff/stack-map-plan-waits-1214.md`; `docs/data/swap-stack-audit.csv` now marks the four as yielding.
+- `BuRouteHook` with woohoosnaphh / pairsnaphh: the near walk runs from `RouteSnap`, a helper; gap 6: proposal in the same handoff.
+- Hooks of `duet/own-waits-6` that will sit above EA's sleeping body (`FwBasketHook`, `PenPickHook`, `PenPlayingHook`, `PenSocialHook`, `PenWkPickHook`, `BCsHook`): not on this branch, reviewed when it merges.
+
+### 13.5 Tests and what is not known
+
+`tools/selftest/savestackglue` (`Reviewed`): each class of 13.1 to 13.3 is mapped with EA's body asleep under it and refused with a helper of ours between; `SlrSlotsHook`, `GoHomeHook` and `RouteBackoffHook` stay "hook not reviewed"; a walk under two reviewed hooks (`UfFinishActionHook` above `SflRouteHook`) is mapped. Mutants in `SaveStackHooks.cs`: one per list entry, two that put `TsRouteHook` / `VisitCommunityLotHook` on `sSmHelpers`, three that list the refused classes. Not known: whether the position and twin checks pass for these hooks on real stacks (a `savestackdump` run), and the frames of the household stack that was refused in the 05:30 save.
+
+## 14. The EA laptop's dump: ten more hooks, the held routes, hooks that share a method (2026-12-14, branch `duet/stack-map-hooks-2`, static, not run in the game)
+
+Answers items 2 to 4 of the request after the 2026-12-14 run (`written=124, mapped=5, no hook frame=86, hook not reviewed=25, hook holds a change=8`). Rule and checks as in §13. Every line is [read in the code] unless marked.
+
+### 14.1 The ten unlisted hooks
+
+| Hook (file:line, target) | After EA's body | Verdict |
+|---|---|---|
+| `GoHomeHook` (`Fixes.cs:3696`, `GoHome.Run`) | `finally`: gohomewalk (ON) releases the walk style EA's `Run` requested; `HgrRun` (houseboat rescue) | out, as in §13.4: skipped, that Sim (household included) keeps running for good |
+| `BouncerRunHook` (`RouteSources.cs:348`, `VelvetRopes+WatchDoor.Run`) | nothing: bouncerplace runs before, `return RunOrig()` | **on the list** |
+| `VlGetInCarHook` (`VehicleLeaks.cs:378`, `GetInVehicleRouteAction.PerformAction`) | `VlGiExit` / `VlGiLeft`: vehgetinleak's count in `sVlGiActive` (our memory, keyed by this session's Sim object) and its fix task, never for a player Sim | **on the list**: after a load the hook's own lines find no entry and do nothing either |
+| `VehicleLegHook` (`RouteSources.cs:218`, `VehicleFollowSubPathRouteAction.PerformAction`) | `CtAfter` (cartrip: `CtBegin` tracks no `IsPlayerSim`), `LegEnd` (legreplanskip / unseenlegsnap on `ContinueAndPopPathAndReplan`; the snap is `LaneSnapUnseen` only) | **on the list**: skipped = EA's leg result and EA's replan; an unseen NPC's cut drive keeps the car where EA stopped it |
+| `RouteBackoffHook` (`RouteBackoff.cs:31`, `Route.Plan`, `Replan`, `PlanFromPoint`, `ReplanFromPoint`; `BlockedUse.cs:94-95`) | our own sleeps under the hook (`AsyncWait`, `StepAside`) | out: our own wait, design only (`docs/handoff/stack-map-plan-waits-1214.md`) |
+| `PpcHook` (`PaparazziCooldown.cs:105`, `FollowCelebrity.Run`, `PaparazziLoopCallback`) | `Run`: `PpcAfterRun` starts the cooldown, never for an exempt pair; the callback: nothing | **on the list**: skipped, that NPC pair gets no cooldown once (EA's behaviour) |
+| `VirtualHomeHook` (`RouteFixes.cs:56`, `GoToVirtualHomeInternal.Run`) | `finally`: `VfwLeave` (vhomefadewalk memo), `VhRelease` (vhomewalk's walk-style release) | out: the same loss as `GoHomeHook` when vhomewalk is on, and `WalkStyleLeak77.cs` names an active-household return through this `Run` |
+| `SvcRunHook` (`UnseenService88.cs:457`, `BarAdvanced+BarInteraction.Run`) | the answer of an order our code served (`sSvcDone`, our memory; tier 0, never a player's order) | **on the list**: `sSvcDone` is set right before `Run` returns, so an asleep body has no entry, and a load finds none [the "returns right after" is from our comment, inferred] |
+| `SncPlayHook` (`ShuffleboardNpcCap.cs:116`, `Shuffleboard+Play.Run`) | nothing: the cut runs before, `return RunOrig()` | **on the list** |
+| `PrHook` (`PaparazziRadius.cs:41`, `FollowCelebrity.RouteCloseToSim`) | nothing: `return RouteOrig()`; the switch path walks our own copy from the hook (no body under it: "another method between" or "our code sleeps") | **on the list** |
+
+None of the seven has a helper between the hook and its stub, a by-reference argument, or a `[PersistableStatic]`; none goes on `sSmHelpers`. Stays out: `GoHomeHook` and `VirtualHomeHook` (the walk-style release must run after the body; moving it to the interaction's `Cleanup`, which runs whether or not our frame is there, would let both join: about 1-2 h with suites, one save run), `RouteBackoffHook` (our own sleeps, gap 3).
+
+### 14.2 The 8 stacks that hold a change
+
+"hook holds a change" has one source: `SmValues` marks the top frame of a target that carries `BuRouteHook` (`SimRoutingComponent.DoRoute`) when its `Route` argument has `DoRouteFail` false. So all 8 are `DoRoute` frames under `BuRouteHook`, and every hook frame above them on the stack passed (the plan walks the frames from the outermost, the first refusal decides). The frame list sent does not name `BuRouteHook` [open: was it left out of the list?].
+
+Which flag: the rule before this branch held every route with the flag off, but only one case of ours puts it back after the body: `BuRouteHook`'s quiet walk (viewlenient, a failed plan: `r.DoRouteFail = false` around `RouteOrig`, back in `finally`). The game clears the flag itself (its fail-path plan, `FailReplanBoat.cs` comment; VisitLot's mailbox route had it off, docs/783), and our `ReachCache` (`RcActed`) and failreplanboat clear it for good on the game's route; no other code of ours clears it on the game's route and puts it back [read in every `DoRouteFail =` of `mods/ts3fixes/src`]. A quiet walk needs a failed plan and sleeps only through the fail behaviour, so most of the 8 are likely flags the game cleared [inferred].
+
+| Case | Save writes EA's value? | Finish before the save? | Now |
+|---|---|---|---|
+| the game's own cleared flag, ReachCache, failreplanboat | already EA's value (nothing of ours to undo) | nothing to finish | **mapped** (code below) |
+| `BuRouteHook` quiet walk | possible: set `show` back during `TaskStateCollection.Write` and clear it again after, only if the `Route` is written inside `Write` [not known] | no: the body is asleep | stays "hook holds a change"; design about 1 h plus one save run that reads where the route is written |
+
+Code (2026-12-15, branch `test/stack-map-round2-1215`; the first version recorded the route in `RouteHook` and is gone): nothing is recorded. `SmValues` reads `RouteHook`'s own frame: the stack is held when the route's flag is off and a bool local of the frame is true. While the body is asleep `show` is true only in the quiet walk; the other bool holds the return value and is set only on the way out [read in the code; the frame's locals are `Int32, Boolean, Boolean` in all 62 dumped frames, verified]. The IL of `RouteHook` is the v0.3.5 one: checksum `0x5b1b0574` in both packages and in the dump [verified], so a save of v0.3.5 finds the frame of every walking Sim. A quiet walk that came with a loaded save is known too. No stack is held that the rule before did not hold. Suite cases: a flag the game cleared is mapped, a quiet one is held, one whose flag is set again is mapped.
+
+Checked the same way: every method of the v0.3.5 package (`429e60cb16`, 14674 methods) against this build, checksum as the game's (no metadata tokens). Of the hook classes only `BuffAddHook` differs and the `Bfx*` / `Svf*` hooks are missing: this branch starts before `BuffFix.cs` and `ServiceFix.cs`, nothing of the stack map work. Against the build of the 2026-12-14 run no hook method differs.
+
+### 14.3 Hooks that share a method
+
+`SmRecord` marks a method not reviewed when any hook on it is unlisted. From every `Patch(...)` of the mod, the methods of listed hooks that carry a second hook:
+
+| Method | Listed | Unlisted | Installed |
+|---|---|---|---|
+| `SocialInteraction.SetupTwoPersonSocial` | `SrSetupHook` | `SwStepHook` (`SyncWaitLog.cs:87`, from `ApplySocialReplanLog`, `Fixes.cs:231`) | always: every stack asleep in a two-person social setup was "not reviewed" |
+
+Every other listed target, the seven of 14.1 included, carries one hook of ours. `SwStepHook` logs the receiver's step after the body (`SwStep`: socialreplanlog's trail and synctime's step record, our memory, 200 Sims at most): it joins the list, which reviews `SetupTwoPersonSocial` and its three log-only targets (`SimsNeedToRoute`, `SetupGroupSocial`, `PlaceSocial`). Not seen by this search: hooks swapped without `Patch` (they are not recorded by `SmRecord` either).
+
+So the pairs do **not** explain the stacks with `LaneSnapHook` or `VclSubHook0`: `PortalAction.PerformAction` and the other mod's `VisitCommunityLot` subclass `Run` carry one hook each. Those stacks were decided by an unlisted hook on another method of the same stack [inferred from the counts: trips in a car pass `VlGetInCarHook` and `VehicleLegHook`, 3 frames each, now listed; walks home pass `GoHomeHook`, 9; plans pass `RouteBackoffHook`, 2]. The per-stack log line (item 1, another branch) names the deciding hook.
