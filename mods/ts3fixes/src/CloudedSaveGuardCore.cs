@@ -22,11 +22,12 @@ using System.Globalization;
 // mutant: ["what EA removed is lost", "foreach (ulong g in gone) now[g] = true;", ""]
 // mutant: ["effect line counts", "line.Substring(0, 16), Num", "line.Substring(2, 14), Num"]
 // mutant: ["what left later is lost", "lost.FindAll(before.Contains)", "lost"]
-// mutant: ["travel is refused", "isShort && !travel && !exempt", "isShort && !exempt"]
-// mutant: ["household or unknown scope is refused", "isShort && !travel && !exempt", "isShort && !travel"]
+// mutant: ["travel is refused", "isShort && !travel && (", "isShort && ("]
+// mutant: ["household or unknown scope is refused at every save", "always && !exempt)", "always)"]
+// mutant: ["household or unknown scope is never refused (review F6)", "(!asked || always && !exempt)", "!exempt && (!asked || always)"]
 // mutant: ["short lot is written", "return isShort && !travel", "return false && !travel"]
-// mutant: ["never refused", "(always || !asked)", "always"]
-// mutant: ["the setting refuses no more than once", "(always || !asked)", "!asked"]
+// mutant: ["never refused", "(!asked || always && !exempt)", "always && !exempt"]
+// mutant: ["the setting refuses no more than once", "(!asked || always && !exempt)", "!asked"]
 // mutant: ["town move looks like a normal save", "if (f.EndsWith(\".MovingWorldUtil.SaveGameForWorldMove\")) return kMove;", ""]
 // mutant: ["modal and Passport saves are the player's", "f.EndsWith(\".SaveWhenModalExits\") || ", ""]
 // mutant: ["the soak test's saves are the player's", " || f.Contains(\".AutoSave.\")", ""]
@@ -46,7 +47,7 @@ using System.Globalization;
 // mutant: ["a throw after the load leaves the lot as loaded", "!judged && (rc == 0 || rc == -21) ? -99 : rc", "rc"]
 // mutant: ["a throw at native's count-differs result stays loaded", "!judged && (rc == 0 || rc == -21)", "!judged && rc == 0"]
 // mutant: ["a throw after the verdict takes a whole lot out", "!judged && (rc == 0", "(rc == 0"]
-// mutant: ["refused at every save", "(always || !asked)", "true"]
+// mutant: ["refused at every save", "(!asked || always && !exempt)", "true"]
 namespace Ts3Fixes
 {
     // docs/handoff/save-empty-lot-1212.md: no lot is written while only our page (or the world file / the old save) holds its content.
@@ -204,9 +205,11 @@ namespace Ts3Fixes
         // the town move never wait for it. asked = an earlier player's save was refused for it.
         public static bool NoScriptRefuses(bool ignored, string kind, bool asked) { return !ignored && !asked && (kind == kGame || kind == kBackground); }
 
-        // a household or unknown-scope lot (the player may edit it) and a travel save (EA ignores the result) only log.
-        // asked = an earlier save was refused for this lot: written now, unless always (kCloudedSaveRefuseShort).
+        // a travel save (EA ignores the result) only logs. asked = an earlier save was refused for this lot: written now (after a notice and
+        // a full copy, SgKeepWrite), unless always (kCloudedSaveRefuseShort). Review F6: a household or unknown-scope lot is checked the same
+        // way (exempt means we do not cloud it, not that we do not check it): refused once, then written, also with the test setting, so
+        // the household can always save.
         // A lot that is still out: refused at every save, whatever the setting (SgOutRefuse).
-        public static bool Refuses(bool isShort, bool travel, bool exempt, bool asked, bool always) { return isShort && !travel && !exempt && (always || !asked); }
+        public static bool Refuses(bool isShort, bool travel, bool exempt, bool asked, bool always) { return isShort && !travel && (!asked || always && !exempt); }
     }
 }
