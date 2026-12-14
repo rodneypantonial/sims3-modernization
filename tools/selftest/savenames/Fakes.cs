@@ -34,6 +34,7 @@ namespace Sims3.Gameplay.ActorSystems { public class InteractionQueue { public v
 namespace Sims3.Gameplay.Services { public class Service { public void CreateSituation() { } } public class ServiceSituation { public void DoRouteToLot() { } } }
 namespace Sims3.Gameplay.UI { public class RealEstateModel { public void GetPropertiesForSale() { } } }
 namespace Sims3.Gameplay.Careers { public class Gig { public void PrepareVenueForShow() { } } }
+namespace Sims3.Gameplay.Routing { public class FollowSubPathRouteAction { public void PerformAction() { } } }
 namespace Sims3.Gameplay.Abstracts { public class RabbitHole { public void RouteNearEntranceAndEnterRabbitHole() { } } }
 namespace Sims3.Gameplay.DreamsAndPromises { public class ActiveTimerNode { public void RemoveListenerFromTracker() { } } }
 
