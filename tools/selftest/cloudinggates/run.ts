@@ -203,7 +203,7 @@ const PINS: [string, string, string][] = [
   ['native defer: extended counter from the core', 'CloudedVenues.cs', 'if (CloudedVenuesCore.ExtendedSrc(sCbNativeEv.Src)) PatchCounters()[kNevExtended]++;\r\n            if (sNevPaged'],
   ['native defer: CbPageIn defers before any flush', 'CloudedBorn.cs', 'if (nev && ((CbCount() > 0 && CbIndex(id) >= 0) || RcSlicing(id) || sSpiFlight == id) && NevDeferPageIn(id, why)) return false;'],
   ['native defer: SpiBeforeSync only outside the event', 'CloudedBorn.cs', 'bool nested = !nev && !SpiBeforeSync(id);'],
-  ['lot race: a refused flush keeps the flight', 'CloudedSliced.cs', 'if (rc > 0) return false;\n            SpiFinishFlight(rc, why);'],
+  ['lot race: a refused flush keeps the flight', 'CloudedSliced.cs', 'if (rc > 0) return false;\r\n            SpiFinishFlight(rc, why);'],
   ['lot race: no load inside a load', 'CloudedSliced.cs', 'if (sCbNow != 0) return false;'],
   ['lot race: the save guard sees a half lot', 'CloudedSaveGuard.cs', 'new ulong[] { sSpiFlight, sCbNow, sRcSlice == null ? 0 : sRcSlice.Id }'],
   ['lot race: a paused drop of another lot is not busy', 'PlayWait.cs', 'sRcSlice.Id == lotId || !RcPaused()'],
