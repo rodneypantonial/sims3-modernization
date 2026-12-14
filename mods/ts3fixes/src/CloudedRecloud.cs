@@ -926,6 +926,7 @@ namespace Ts3Fixes
             return null; // objects outside the vector are kept live by the page set, never a reason to refuse
         }
 
+        // mutant: ["ensure base not recorded at the page-out","            sCbEnsureBase[id] = rcEnsure;   // the row","            // sCbEnsureBase[id] = rcEnsure;   // the row"]
         // docs/376 §11.10: the vector's native-only objects (no proxy, not even pre-init), each logged once per op with its product
         // key (names CC / store / EA content); EA's writer pages them, the drop removes them by id (RcOut)
         static List<ulong> RcNativeOnly(ulong lot, List<ulong> vector)
@@ -1589,6 +1590,7 @@ namespace Ts3Fixes
             if (acRun != null) { if (rkKept != null) CloudedIc.RcKeep(1, Lo(id), Hi(id), 0, 0); c[kRcRefused]++; string al = "recloud refused lot=0x" + id.ToString("X16") + ": " + acRun; DiagLine(al); ans[0] = "recloud: " + al; yield break; }
             List<string> keptLayout = RcLayout(kept);
             List<ulong> nativeOnly = RcNativeOnly(id, vector);
+            int rcEnsure = CbEnsureCount(nativeOnly);   // docs/handoff/ensure-unbound-1214: the ensure gate's base at this lot's page-in (kept ones too)
             List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);   // §98: out of `before` before its hash goes in the row
             Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);   // §217.7: slotted native-only effects, re-slotted at the page-in
             List<string> born;
@@ -1682,6 +1684,7 @@ namespace Ts3Fixes
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
             sl.OutsideDead = RcDeadOutside();
             sl.FxSlots = fxSlots;   // docs/370 §217.7
+            sCbEnsureBase[id] = rcEnsure;   // the row is written from here on: its page-in brings these back without script, as they left
             try { RcFxDiag(id, fieldRefs, "out"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
             RcSliceIndex(sl);   // docs/384 §4.1: the absorb's index, once per lot drop
             RcRingStart(sl);   // docs/384 §4.1 r2k: the destroy ring from here (off: the full walk)
