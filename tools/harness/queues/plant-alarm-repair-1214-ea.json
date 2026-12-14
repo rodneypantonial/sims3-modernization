@@ -1,9 +1,9 @@
 {
-  "note": "plant-alarm-repair-1214 (2026-12-14, written, NOT RUN): the v0.3.5 candidate gives plants back the growth alarm that v0.3.0 to v0.3.4 lost (docs/1016 §9). Correctness only, about 15 minutes.",
+  "note": "plant-alarm-repair-1214 (2026-12-14, second version: first run failed on a wrong test limit, this one NOT RUN): the v0.3.5 candidate gives plants back the growth alarm that v0.3.0 to v0.3.4 lost (docs/1016 §9). Correctness only, about 10 minutes.",
   "edition": "ea",
   "stopQueueOnFail": true,
-  "gateBranch": "test/save-removal-3-1214",
-  "agentPackage": "game-copy/ts3agent.package.removal-plant-1214-ea169",
+  "gateBranch": "test/plant-alarm-2-1214",
+  "agentPackage": "game-copy/ts3agent.package.plant-control-1214-ea169",
   "rewind": "off",
   "regexCases": {
     "^FAIL\\b": {
@@ -27,7 +27,7 @@
   "jobs": [
     {
       "id": "plant-alarm-repair-ea",
-      "note": "[est 15 min] forced loss on one household and one NPC plant; control load with the switch off, repair load, second load",
+      "note": "[est 10 min] forced loss on one household and one NPC plant; control load with the switch off, repair load, second load",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
       "fixesPackage": "game-copy/ts3fixes.package.v035-saves3-1214-ea169",
