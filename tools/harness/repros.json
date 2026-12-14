@@ -243994,6 +243994,884 @@
     ]
   },
   {
+    "id": "plant-alarm-repair",
+    "bug": "a save made with v0.3.0 to v0.3.4 and then played without the mod has lost the daily growth alarm of its plants for good: they never grow again (docs/1016 §9)",
+    "fix": "ts3fixes PlantAlarms.cs: plantalarmrepair (default on), one pass per world load",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "FORCED: the test agent takes the alarm of one household plant and one NPC plant out of its alarm manager (the plant keeps its handle, the timer is gone, the last evaluation lies ten days back). A second plant beside each stays healthy. Household, plants, clock and season are setup shortcuts. One game session: the switch and the mark must live through the reloads. Writes PlantAlarm-lost and PlantAlarm-fixed; the base save is only read.",
+    "expect": "switch off: after the load and after a morning both plants have no alarm and were not evaluated, the healthy ones were. Switch on, same save: each has exactly one new alarm, the log line counts 2, no healthy plant changed; after the next morning both were evaluated, the household plant has grown, neither by more than one stage. Saved and loaded again: same alarms, nothing repaired.",
+    "regexCases": {
+      "^\\[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0(, lots without alarms=\\d+)?\"\\]$": {
+        "match": [
+          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0\"]",
+          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0, lots without alarms=3\"]"
+        ],
+        "noMatch": [
+          "[]",
+          "[\"plantalarmrepair: daily growth alarm set again for 1 plants, errors=0\"]",
+          "[\"plantalarmrepair: daily growth alarm set again for 12 plants, errors=0\"]",
+          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=1\"]",
+          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0\",\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0\"]"
+        ]
+      },
+      "^(\\[\\]|\\[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=\\d+\"\\])$": {
+        "match": [
+          "[]",
+          "[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=3\"]"
+        ],
+        "noMatch": [
+          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0\"]",
+          "[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0\"]",
+          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0, lots without alarms=3\"]",
+          "[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=1, lots without alarms=3\"]"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "plantalarmrepair": false
+        },
+        "waitS": 1,
+        "note": "off for the control load"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 240
+        },
+        "note": "warm up as make-spring-bp does"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "PlantAlarm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "PlantAlarm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "PlantAlarm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight, long after the evaluation"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody touches the plants"
+      },
+      {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale PlantAlarm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "onto the home lot: garden_plant needs the selected Sim on a lot"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": false,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "two household plants"
+      },
+      {
+        "cmd": "plant_alarm",
+        "args": {
+          "op": "drop",
+          "lost_hours": 240
+        },
+        "waitS": 1,
+        "max": 3000,
+        "note": "FORCED: the first one loses its alarm"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              1,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": false,
+          "npc_lot": true
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "two plants on the home of an NPC household"
+      },
+      {
+        "cmd": "plant_alarm",
+        "args": {
+          "op": "drop",
+          "lost_hours": 240
+        },
+        "waitS": 1,
+        "max": 3000,
+        "note": "FORCED: the first one loses its alarm"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "PlantAlarm-lost"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save with two lost alarms"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "PlantAlarm-lost.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "PlantAlarm-lost.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "control: loaded with the switch off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "max": 300,
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "plantalarmrepair",
+              "equals": false
+            }
+          ],
+          "show": "plantalarmrepair",
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "the switch is still off after the load"
+      },
+      {
+        "cmd": "plant_alarm",
+        "args": {
+          "op": "mark"
+        },
+        "waitS": 1,
+        "max": 3000,
+        "until": {
+          "cmd": "plant_alarm",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "missing",
+              "equals": 2
+            },
+            {
+              "path": "doubled",
+              "equals": 0
+            },
+            {
+              "path": "lost",
+              "equals": 2
+            },
+            {
+              "path": "home_lost",
+              "equals": 1
+            },
+            {
+              "path": "npc_lost",
+              "equals": 1
+            },
+            {
+              "path": "healthy",
+              "atLeast": 2
+            },
+            {
+              "path": "home.alarms",
+              "equals": 0
+            },
+            {
+              "path": "home.evaluated_hours_ago",
+              "atLeast": 239
+            },
+            {
+              "path": "npc.alarms",
+              "equals": 0
+            },
+            {
+              "path": "npc.evaluated_hours_ago",
+              "atLeast": 239
+            },
+            {
+              "path": "repair_log",
+              "matches": "^(\\[\\]|\\[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=\\d+\"\\])$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        },
+        "note": "control: both alarms are lost, all other plants have theirs"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody touches the plants"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "after every load: frost makes plants dormant, then they are not evaluated"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 4
+        },
+        "waitS": 2,
+        "note": "the plants are evaluated between 5 and 6 in the morning"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "plant_alarm",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "hour",
+              "atLeast": 7
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 60
+        },
+        "note": "past the next daily evaluation"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "plant_alarm",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 1,
+        "max": 3000,
+        "until": {
+          "cmd": "plant_alarm",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "missing",
+              "equals": 2
+            },
+            {
+              "path": "home.alarms",
+              "equals": 0
+            },
+            {
+              "path": "home.stages",
+              "equals": 0
+            },
+            {
+              "path": "home.evaluated_hours_ago",
+              "atLeast": 240
+            },
+            {
+              "path": "npc.alarms",
+              "equals": 0
+            },
+            {
+              "path": "npc.stages",
+              "equals": 0
+            },
+            {
+              "path": "npc.evaluated_hours_ago",
+              "atLeast": 240
+            },
+            {
+              "path": "healthy_evaluated",
+              "atLeast": 2
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        },
+        "note": "control: a morning later still no alarm, no evaluation and no growth; the healthy plants were evaluated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "plantalarmrepair": true
+        },
+        "waitS": 1,
+        "note": "on"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "PlantAlarm-lost.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "PlantAlarm-lost.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the same save with the switch on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "plant_alarm",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 1,
+        "max": 3000,
+        "until": {
+          "cmd": "plant_alarm",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "missing",
+              "equals": 0
+            },
+            {
+              "path": "doubled",
+              "equals": 0
+            },
+            {
+              "path": "home_lost",
+              "equals": 1
+            },
+            {
+              "path": "npc_lost",
+              "equals": 1
+            },
+            {
+              "path": "home.alarms",
+              "equals": 1
+            },
+            {
+              "path": "home.new_handle",
+              "equals": true
+            },
+            {
+              "path": "home.stages",
+              "equals": 0
+            },
+            {
+              "path": "home.evaluated_hours_ago",
+              "atLeast": 0
+            },
+            {
+              "path": "home.evaluated_hours_ago",
+              "atMost": 1
+            },
+            {
+              "path": "npc.alarms",
+              "equals": 1
+            },
+            {
+              "path": "npc.new_handle",
+              "equals": true
+            },
+            {
+              "path": "npc.stages",
+              "equals": 0
+            },
+            {
+              "path": "npc.evaluated_hours_ago",
+              "atLeast": 0
+            },
+            {
+              "path": "npc.evaluated_hours_ago",
+              "atMost": 1
+            },
+            {
+              "path": "healthy_new_handle",
+              "equals": 0
+            },
+            {
+              "path": "healthy_evaluated",
+              "equals": 0
+            },
+            {
+              "path": "gone",
+              "equals": 0
+            },
+            {
+              "path": "added",
+              "equals": 0
+            },
+            {
+              "path": "repair_log",
+              "matches": "^\\[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0(, lots without alarms=\\d+)?\"\\]$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        },
+        "note": "repaired: exactly one new alarm each, counted from now on; no healthy plant changed"
+      },
+      {
+        "cmd": "plant_alarm",
+        "args": {
+          "op": "keep"
+        },
+        "waitS": 1,
+        "max": 3000,
+        "note": "the new handles are remembered, the log line is taken"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody touches the plants"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "after every load: frost makes plants dormant, then they are not evaluated"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 4
+        },
+        "waitS": 2,
+        "note": "the plants are evaluated between 5 and 6 in the morning"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "plant_alarm",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "hour",
+              "atLeast": 7
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 60
+        },
+        "note": "past the next daily evaluation"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "plant_alarm",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 1,
+        "max": 3000,
+        "until": {
+          "cmd": "plant_alarm",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "missing",
+              "equals": 0
+            },
+            {
+              "path": "doubled",
+              "equals": 0
+            },
+            {
+              "path": "home.alarms",
+              "equals": 1
+            },
+            {
+              "path": "home.new_handle",
+              "equals": false
+            },
+            {
+              "path": "home.evaluated_hours_ago",
+              "atMost": 4
+            },
+            {
+              "path": "home.stages",
+              "atLeast": 0
+            },
+            {
+              "path": "home.stages",
+              "atMost": 1
+            },
+            {
+              "path": "npc.alarms",
+              "equals": 1
+            },
+            {
+              "path": "npc.new_handle",
+              "equals": false
+            },
+            {
+              "path": "npc.evaluated_hours_ago",
+              "atMost": 4
+            },
+            {
+              "path": "npc.stages",
+              "atLeast": 0
+            },
+            {
+              "path": "npc.stages",
+              "atMost": 1
+            },
+            {
+              "path": "home.dormant",
+              "equals": false
+            },
+            {
+              "path": "home.grown",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        },
+        "note": "the next evaluation came for both; the household plant has grown, no stage was skipped"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "PlantAlarm-fixed"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the repaired save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "PlantAlarm-fixed.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "PlantAlarm-fixed.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "second load, switch on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "plant_alarm",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 1,
+        "max": 3000,
+        "until": {
+          "cmd": "plant_alarm",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "missing",
+              "equals": 0
+            },
+            {
+              "path": "doubled",
+              "equals": 0
+            },
+            {
+              "path": "home_lost",
+              "equals": 1
+            },
+            {
+              "path": "npc_lost",
+              "equals": 1
+            },
+            {
+              "path": "home.alarms",
+              "equals": 1
+            },
+            {
+              "path": "home.new_handle",
+              "equals": false
+            },
+            {
+              "path": "npc.alarms",
+              "equals": 1
+            },
+            {
+              "path": "npc.new_handle",
+              "equals": false
+            },
+            {
+              "path": "healthy_new_handle",
+              "equals": 0
+            },
+            {
+              "path": "repair_log",
+              "matches": "^(\\[\\]|\\[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=\\d+\"\\])$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        },
+        "note": "nothing to repair: the same alarms, one each"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -247178,883 +248056,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "plant-alarm-repair",
-    "bug": "a save made with v0.3.0 to v0.3.4 and then played without the mod has lost the daily growth alarm of its plants for good: they never grow again (docs/1016 §9)",
-    "fix": "ts3fixes PlantAlarms.cs: plantalarmrepair (default on), one pass per world load",
-    "save": "Baseline-BP",
-    "memory": false,
-    "note": "FORCED: the test agent takes the alarm of one household plant and one NPC plant out of its alarm manager (the plant keeps its handle, the timer is gone, the last evaluation lies ten days back). A second plant beside each stays healthy. Household, plants, clock and season are setup shortcuts. One game session: the switch and the mark must live through the reloads. Writes PlantAlarm-lost and PlantAlarm-fixed; the base save is only read.",
-    "expect": "switch off: after the load and after a morning both plants have no alarm and were not evaluated, the healthy ones were. Switch on, same save: each has exactly one new alarm, the log line counts 2, no healthy plant changed; after the next morning both were evaluated, the household plant has grown, neither by more than one stage. Saved and loaded again: same alarms, nothing repaired.",
-    "regexCases": {
-      "^\\[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0(, lots without alarms=\\d+)?\"\\]$": {
-        "match": [
-          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0\"]",
-          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0, lots without alarms=3\"]"
-        ],
-        "noMatch": [
-          "[]",
-          "[\"plantalarmrepair: daily growth alarm set again for 1 plants, errors=0\"]",
-          "[\"plantalarmrepair: daily growth alarm set again for 12 plants, errors=0\"]",
-          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=1\"]",
-          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0\",\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0\"]"
-        ]
-      },
-      "^(\\[\\]|\\[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=\\d+\"\\])$": {
-        "match": [
-          "[]",
-          "[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=3\"]"
-        ],
-        "noMatch": [
-          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0\"]",
-          "[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0\"]",
-          "[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0, lots without alarms=3\"]",
-          "[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=1, lots without alarms=3\"]"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "autopilot",
-        "args": {
-          "enabled": true,
-          "speed": "none",
-          "dialogs": true
-        },
-        "waitS": 2,
-        "note": "popups cleared as they open; no forced speed"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "plantalarmrepair": false
-        },
-        "waitS": 1,
-        "note": "off for the control load"
-      },
-      {
-        "cmd": "test_env",
-        "setup": true,
-        "args": {
-          "mode": "fixed",
-          "season": "summer",
-          "moon_phase": 4,
-          "weather_hours": 72
-        },
-        "waitS": 5,
-        "note": "Baseline-BP is in winter: frost makes plants dormant"
-      },
-      {
-        "cmd": "set_speed",
-        "setup": true,
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "test_env",
-          "args": {
-            "mode": "read"
-          },
-          "all": [
-            {
-              "path": "temperature",
-              "atLeast": 35
-            },
-            {
-              "path": "snow_level",
-              "equals": "None"
-            },
-            {
-              "path": "weather",
-              "equals": "Sunny"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 240
-        },
-        "note": "warm up as make-spring-bp does"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 3
-      },
-      {
-        "cmd": "make_household",
-        "args": {
-          "name": "PlantAlarm",
-          "empty_lot": true,
-          "sims": [
-            {
-              "key": "a",
-              "first": "Gale",
-              "last": "PlantAlarm",
-              "age": "YoungAdult",
-              "gender": "Female",
-              "traits": []
-            }
-          ]
-        },
-        "timeoutS": 60,
-        "waitS": 5,
-        "note": "Edit Town: household on a vacant empty lot"
-      },
-      {
-        "cmd": "switch_household",
-        "args": {
-          "household": "PlantAlarm"
-        },
-        "timeoutS": 60,
-        "waitS": 30,
-        "note": "Edit Town: Change Active Household"
-      },
-      {
-        "cmd": "clock_hour",
-        "setup": true,
-        "args": {
-          "hour": 11
-        },
-        "waitS": 1,
-        "note": "daylight, long after the evaluation"
-      },
-      {
-        "cmd": "autonomy",
-        "setup": true,
-        "args": {
-          "sim": "household",
-          "enabled": false
-        },
-        "waitS": 1,
-        "note": "nobody touches the plants"
-      },
-      {
-        "cmd": "setup_sims",
-        "setup": true,
-        "args": {
-          "sims": [
-            "Gale PlantAlarm"
-          ],
-          "near": "@household.LotHome",
-          "motives": false,
-          "moodlets": false,
-          "autonomy": false
-        },
-        "waitS": 10,
-        "note": "onto the home lot: garden_plant needs the selected Sim on a lot"
-      },
-      {
-        "cmd": "garden_plant",
-        "setup": true,
-        "args": {
-          "tiles": [
-            [
-              5,
-              5
-            ],
-            [
-              7,
-              5
-            ]
-          ],
-          "seed": "Tomato",
-          "weeds": false,
-          "skill": 3
-        },
-        "max": 1500,
-        "waitS": 2,
-        "note": "two household plants"
-      },
-      {
-        "cmd": "plant_alarm",
-        "args": {
-          "op": "drop",
-          "lost_hours": 240
-        },
-        "waitS": 1,
-        "max": 3000,
-        "note": "FORCED: the first one loses its alarm"
-      },
-      {
-        "cmd": "garden_plant",
-        "setup": true,
-        "args": {
-          "tiles": [
-            [
-              1,
-              1
-            ],
-            [
-              3,
-              1
-            ]
-          ],
-          "seed": "Tomato",
-          "weeds": false,
-          "npc_lot": true
-        },
-        "max": 1500,
-        "waitS": 2,
-        "note": "two plants on the home of an NPC household"
-      },
-      {
-        "cmd": "plant_alarm",
-        "args": {
-          "op": "drop",
-          "lost_hours": 240
-        },
-        "waitS": 1,
-        "max": 3000,
-        "note": "FORCED: the first one loses its alarm"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "PlantAlarm-lost"
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "save_in_progress",
-              "equals": false
-            }
-          ],
-          "everyS": 2,
-          "maxS": 180
-        },
-        "note": "the save with two lost alarms"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "PlantAlarm-lost.sims3",
-          "reload": true
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "load_file",
-              "equals": "PlantAlarm-lost.sims3"
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "control: loaded with the switch off"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 3
-      },
-      {
-        "cmd": "patches",
-        "args": {},
-        "waitS": 1,
-        "max": 300,
-        "until": {
-          "cmd": "patches",
-          "all": [
-            {
-              "path": "plantalarmrepair",
-              "equals": false
-            }
-          ],
-          "show": "plantalarmrepair",
-          "everyS": 2,
-          "maxS": 10
-        },
-        "note": "the switch is still off after the load"
-      },
-      {
-        "cmd": "plant_alarm",
-        "args": {
-          "op": "mark"
-        },
-        "waitS": 1,
-        "max": 3000,
-        "until": {
-          "cmd": "plant_alarm",
-          "args": {
-            "op": "read"
-          },
-          "all": [
-            {
-              "path": "missing",
-              "equals": 2
-            },
-            {
-              "path": "doubled",
-              "equals": 0
-            },
-            {
-              "path": "lost",
-              "equals": 2
-            },
-            {
-              "path": "home_lost",
-              "equals": 1
-            },
-            {
-              "path": "npc_lost",
-              "equals": 1
-            },
-            {
-              "path": "healthy",
-              "atLeast": 2
-            },
-            {
-              "path": "home.alarms",
-              "equals": 0
-            },
-            {
-              "path": "home.evaluated_hours_ago",
-              "atLeast": 239
-            },
-            {
-              "path": "npc.alarms",
-              "equals": 0
-            },
-            {
-              "path": "npc.evaluated_hours_ago",
-              "atLeast": 239
-            },
-            {
-              "path": "repair_log",
-              "matches": "^(\\[\\]|\\[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=\\d+\"\\])$"
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        },
-        "note": "control: both alarms are lost, all other plants have theirs"
-      },
-      {
-        "cmd": "autonomy",
-        "setup": true,
-        "args": {
-          "sim": "household",
-          "enabled": false
-        },
-        "waitS": 1,
-        "note": "nobody touches the plants"
-      },
-      {
-        "cmd": "test_env",
-        "setup": true,
-        "args": {
-          "mode": "fixed",
-          "season": "summer",
-          "moon_phase": 4,
-          "weather_hours": 72
-        },
-        "waitS": 5,
-        "note": "after every load: frost makes plants dormant, then they are not evaluated"
-      },
-      {
-        "cmd": "clock_hour",
-        "setup": true,
-        "args": {
-          "hour": 4
-        },
-        "waitS": 2,
-        "note": "the plants are evaluated between 5 and 6 in the morning"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 1,
-        "until": {
-          "cmd": "plant_alarm",
-          "args": {
-            "op": "read"
-          },
-          "all": [
-            {
-              "path": "hour",
-              "atLeast": 7
-            }
-          ],
-          "everyS": 2,
-          "maxS": 180,
-          "sameMaxS": 60
-        },
-        "note": "past the next daily evaluation"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 1
-      },
-      {
-        "cmd": "plant_alarm",
-        "args": {
-          "op": "read"
-        },
-        "waitS": 1,
-        "max": 3000,
-        "until": {
-          "cmd": "plant_alarm",
-          "args": {
-            "op": "read"
-          },
-          "all": [
-            {
-              "path": "missing",
-              "equals": 2
-            },
-            {
-              "path": "home.alarms",
-              "equals": 0
-            },
-            {
-              "path": "home.stages",
-              "equals": 0
-            },
-            {
-              "path": "home.evaluated_hours_ago",
-              "atLeast": 240
-            },
-            {
-              "path": "npc.alarms",
-              "equals": 0
-            },
-            {
-              "path": "npc.stages",
-              "equals": 0
-            },
-            {
-              "path": "npc.evaluated_hours_ago",
-              "atLeast": 240
-            },
-            {
-              "path": "healthy_evaluated",
-              "atLeast": 2
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        },
-        "note": "control: a morning later still no alarm, no evaluation and no growth; the healthy plants were evaluated"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "plantalarmrepair": true
-        },
-        "waitS": 1,
-        "note": "on"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "PlantAlarm-lost.sims3",
-          "reload": true
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "load_file",
-              "equals": "PlantAlarm-lost.sims3"
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "the same save with the switch on"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 3
-      },
-      {
-        "cmd": "plant_alarm",
-        "args": {
-          "op": "read"
-        },
-        "waitS": 1,
-        "max": 3000,
-        "until": {
-          "cmd": "plant_alarm",
-          "args": {
-            "op": "read"
-          },
-          "all": [
-            {
-              "path": "missing",
-              "equals": 0
-            },
-            {
-              "path": "doubled",
-              "equals": 0
-            },
-            {
-              "path": "home_lost",
-              "equals": 1
-            },
-            {
-              "path": "npc_lost",
-              "equals": 1
-            },
-            {
-              "path": "home.alarms",
-              "equals": 1
-            },
-            {
-              "path": "home.new_handle",
-              "equals": true
-            },
-            {
-              "path": "home.stages",
-              "equals": 0
-            },
-            {
-              "path": "home.evaluated_hours_ago",
-              "atLeast": 0
-            },
-            {
-              "path": "home.evaluated_hours_ago",
-              "atMost": 1
-            },
-            {
-              "path": "npc.alarms",
-              "equals": 1
-            },
-            {
-              "path": "npc.new_handle",
-              "equals": true
-            },
-            {
-              "path": "npc.stages",
-              "equals": 0
-            },
-            {
-              "path": "npc.evaluated_hours_ago",
-              "atLeast": 0
-            },
-            {
-              "path": "npc.evaluated_hours_ago",
-              "atMost": 1
-            },
-            {
-              "path": "healthy_new_handle",
-              "equals": 0
-            },
-            {
-              "path": "healthy_evaluated",
-              "equals": 0
-            },
-            {
-              "path": "gone",
-              "equals": 0
-            },
-            {
-              "path": "added",
-              "equals": 0
-            },
-            {
-              "path": "repair_log",
-              "matches": "^\\[\"plantalarmrepair: daily growth alarm set again for 2 plants, errors=0(, lots without alarms=\\d+)?\"\\]$"
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        },
-        "note": "repaired: exactly one new alarm each, counted from now on; no healthy plant changed"
-      },
-      {
-        "cmd": "plant_alarm",
-        "args": {
-          "op": "keep"
-        },
-        "waitS": 1,
-        "max": 3000,
-        "note": "the new handles are remembered, the log line is taken"
-      },
-      {
-        "cmd": "autonomy",
-        "setup": true,
-        "args": {
-          "sim": "household",
-          "enabled": false
-        },
-        "waitS": 1,
-        "note": "nobody touches the plants"
-      },
-      {
-        "cmd": "test_env",
-        "setup": true,
-        "args": {
-          "mode": "fixed",
-          "season": "summer",
-          "moon_phase": 4,
-          "weather_hours": 72
-        },
-        "waitS": 5,
-        "note": "after every load: frost makes plants dormant, then they are not evaluated"
-      },
-      {
-        "cmd": "clock_hour",
-        "setup": true,
-        "args": {
-          "hour": 4
-        },
-        "waitS": 2,
-        "note": "the plants are evaluated between 5 and 6 in the morning"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 1,
-        "until": {
-          "cmd": "plant_alarm",
-          "args": {
-            "op": "read"
-          },
-          "all": [
-            {
-              "path": "hour",
-              "atLeast": 7
-            }
-          ],
-          "everyS": 2,
-          "maxS": 180,
-          "sameMaxS": 60
-        },
-        "note": "past the next daily evaluation"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 1
-      },
-      {
-        "cmd": "plant_alarm",
-        "args": {
-          "op": "read"
-        },
-        "waitS": 1,
-        "max": 3000,
-        "until": {
-          "cmd": "plant_alarm",
-          "args": {
-            "op": "read"
-          },
-          "all": [
-            {
-              "path": "missing",
-              "equals": 0
-            },
-            {
-              "path": "doubled",
-              "equals": 0
-            },
-            {
-              "path": "home.alarms",
-              "equals": 1
-            },
-            {
-              "path": "home.new_handle",
-              "equals": false
-            },
-            {
-              "path": "home.evaluated_hours_ago",
-              "atMost": 4
-            },
-            {
-              "path": "home.stages",
-              "atLeast": 0
-            },
-            {
-              "path": "home.stages",
-              "atMost": 1
-            },
-            {
-              "path": "npc.alarms",
-              "equals": 1
-            },
-            {
-              "path": "npc.new_handle",
-              "equals": false
-            },
-            {
-              "path": "npc.evaluated_hours_ago",
-              "atMost": 4
-            },
-            {
-              "path": "npc.stages",
-              "atLeast": 0
-            },
-            {
-              "path": "npc.stages",
-              "atMost": 1
-            },
-            {
-              "path": "home.dormant",
-              "equals": false
-            },
-            {
-              "path": "home.grown",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        },
-        "note": "the next evaluation came for both; the household plant has grown, no stage was skipped"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "PlantAlarm-fixed"
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "save_in_progress",
-              "equals": false
-            }
-          ],
-          "everyS": 2,
-          "maxS": 180
-        },
-        "note": "the repaired save"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "PlantAlarm-fixed.sims3",
-          "reload": true
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "load_file",
-              "equals": "PlantAlarm-fixed.sims3"
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "second load, switch on"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 3
-      },
-      {
-        "cmd": "plant_alarm",
-        "args": {
-          "op": "read"
-        },
-        "waitS": 1,
-        "max": 3000,
-        "until": {
-          "cmd": "plant_alarm",
-          "args": {
-            "op": "read"
-          },
-          "all": [
-            {
-              "path": "missing",
-              "equals": 0
-            },
-            {
-              "path": "doubled",
-              "equals": 0
-            },
-            {
-              "path": "home_lost",
-              "equals": 1
-            },
-            {
-              "path": "npc_lost",
-              "equals": 1
-            },
-            {
-              "path": "home.alarms",
-              "equals": 1
-            },
-            {
-              "path": "home.new_handle",
-              "equals": false
-            },
-            {
-              "path": "npc.alarms",
-              "equals": 1
-            },
-            {
-              "path": "npc.new_handle",
-              "equals": false
-            },
-            {
-              "path": "healthy_new_handle",
-              "equals": 0
-            },
-            {
-              "path": "repair_log",
-              "matches": "^(\\[\\]|\\[\"plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=\\d+\"\\])$"
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        },
-        "note": "nothing to repair: the same alarms, one each"
-      }
-    ]
   }
 ]
