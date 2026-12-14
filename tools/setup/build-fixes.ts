@@ -358,7 +358,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWindowReachMemo value="True" />
     <kWindowReachMemoHh value="False" />
     <kWindowReachMemoMinutes value="30" />
-    <kReachMemoFire value="True" />
+    <kReachMemoFire value="False" />
     <kReachMemoFireHh value="False" />
     <kReachMemoDish value="True" />
     <kReachMemoDishHh value="False" />
@@ -532,8 +532,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFulfilledAxisHh value="True" />
     <kZeroMoodBuffs value="True" />
     <kZeroMoodBuffsHh value="True" />
-    <kMeditateMentalCat value="False" />
-    <kMeditateMentalCatHh value="False" />
+    <kMeditateMentalCat value="True" />
+    <kMeditateMentalCatHh value="True" />
     <kSingedReact value="True" />
     <kSingedReactHh value="False" />
     <kTravelBuffSideEffects value="True" />

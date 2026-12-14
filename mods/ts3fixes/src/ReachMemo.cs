@@ -28,7 +28,7 @@ namespace Ts3Fixes
     //   reachmemodish / reachmemodishhh: Sink / SinkCounter.CanRouteToSink, Dishwasher.CanRouteToDishwasher (ReachMemoDish.cs).
     //   reachmemopuddle / reachmemopuddlehh: Sim.AutonomousSplashInPuddle (ReachMemoPuddle.cs).
     //
-    // reachmemofire / reachmemofirehh (tunings kReachMemoFire, kReachMemoFireHh, kReachMemoMinutes 30; reachmemofire ON since v0.3.5, reachmemofirehh off).
+    // reachmemofire / reachmemofirehh (tunings kReachMemoFire, kReachMemoFireHh, kReachMemoMinutes 30; default off).
     // [verified, decompiled] ExtinguishBase.RemoveFire (the extinguish interactions of household Sims and firefighters)
     // walks every IExtinguishable on the lot closest first and plans Fire.PlanRouteToExtinguish (two sync plans: a 0.5-2.5 m
     // ring in the fire's room, then 0-2.5 m) until one succeeds; a fire whose plan fails gets StartExtinguishAlarm, which

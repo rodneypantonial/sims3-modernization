@@ -26,7 +26,7 @@ namespace Ts3Fixes
     //    moodlet is worth 0: Jukebox and portable MP3 player Enjoying Music, the science test subject's Rejuvenated, the
     //    pet bed's Comfy. The add gets EA's own value for that source (BuffEnjoyingMusic.IncreasedMoodScore, DaySpa's
     //    smallest treatment boost, PetHouse.kComfyScore). Also in BuffAddHook.
-    // 3. meditatementalcat (off/off): Meditate removes a random negative Mental moodlet every 15 minutes, but no buff
+    // 3. meditatementalcat (on/on): Meditate removes a random negative Mental moodlet every 15 minutes, but no buff
     //    row has a Category, so EA's pick is always null. When EA finds none, our list of mental moodlets is used.
     // 5. singedreact (on/off): BuffSinged.OnAddition makes only service Sims run over and react (Service != null). After
     //    EA's method the other human witnesses react. hh off: household Sims would get routed reactions (A/B first).

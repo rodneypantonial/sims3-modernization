@@ -259,6 +259,8 @@ reachmemofirehh
 #   houseboatwait houseboatwaitlog
 # built 2026-12-10 from code (player log 1210c, docs/699), default off, NOT RUN in game; needs ts3native [LevelPin] Enabled=1 (native built by CI):
 #   levelpin levelpinhh
+# reachmemofire (docs/721), NPC gate of reachmemofirehh (same hook), not proven yet (no gain shown), off:
+#   reachmemofire
 # reachmemodish (docs/721 §6, #1025) proven in game s2665 (repro reachmemo-dish), moved to default ON in v0.3.5; the household variant was not run, off:
 #   reachmemodishhh
 # windowreachmemo (docs/714, #1019) proven in game s2591 (forced probe repro), moved to default ON in v0.3.5; the household variant was not run, off:

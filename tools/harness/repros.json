@@ -94651,7 +94651,7 @@
     "bug": "none: release smoke of the v0.3.5 package with the service and moodlet fixes (docs/2040, docs/2041)",
     "fix": "ts3fixes ServiceFix.cs and BuffFix.cs with the shipped defaults; no switch is set",
     "save": "Baseline-BP-Spring",
-    "note": "Load, status read-back, 2 min fast play, save, load again, status read-back, 1 min fast play. No patches step: the switches= string is the shipped default (servicefix 1111001100, bufffix 1111001011). No case of a fix is forced: this proves load, hooks and save, not the fixes.",
+    "note": "Load, status read-back, 2 min fast play, save, load again, status read-back, 1 min fast play. No patches step: the switches= string is the shipped default (servicefix 1111001100, bufffix 1111111011). No case of a fix is forced: this proves load, hooks and save, not the fixes.",
     "expect": "both status lines before and after the reload: hooks complete, errors=0, not-found=none, shipped switches; the save finishes and loads; 0 script errors",
     "steps": [
       {
@@ -94675,7 +94675,7 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111001011",
+        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111111011",
         "note": "hooks and shipped switches"
       },
       {
@@ -94762,7 +94762,7 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111001011",
+        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111111011",
         "note": "same after the reload, errors still 0"
       }
     ]
@@ -114826,7 +114826,7 @@
   {
     "id": "bufffix-check",
     "bug": "docs/2041: five EA buff and moodlet defects: Fulfilled-axis moodlets never move the mood bar (EA's mood sums stop at axis 4); Jukebox / MP3 player Enjoying Music, the science test subject's Rejuvenated and the pet bed's Comfy are worth 0; Meditate never takes off a negative mental moodlet (no buff has a category); only service Sims react to a singed Sim; storing buffs for travel runs Power Nap's motive refill and Botinitus' Become Plant Sim",
-    "fix": "ts3fixes BuffFix.cs (+ WriterMemos.cs AddBuff hooks): travelbuffsideeffects (on/on), fulfilledaxis, zeromoodbuffs, singedreact (on, hh off), meditatementalcat (off/off), docs/2041",
+    "fix": "ts3fixes BuffFix.cs (+ WriterMemos.cs AddBuff hooks): travelbuffsideeffects (on/on), fulfilledaxis, zeromoodbuffs, singedreact (on, hh off), meditatementalcat (on/on), docs/2041",
     "save": "any world (arm and status check)",
     "note": "BuffFixCheck 'status' prints the hooks in place and how often each fix acted this session. The five fixes are only armed here: no step forces a case. The harness does not save.",
     "expect": "both status lines: hooks=8/8 errors=0 not-found=none; the first ends switches=0101010101, the second switches=1111111111. 0 script errors.",
@@ -114895,8 +114895,8 @@
           "fulfilledaxishh": true,
           "zeromoodbuffs": true,
           "zeromoodbuffshh": true,
-          "meditatementalcat": false,
-          "meditatementalcathh": false,
+          "meditatementalcat": true,
+          "meditatementalcathh": true,
           "singedreact": true,
           "singedreacthh": false,
           "travelbuffsideeffects": true,
