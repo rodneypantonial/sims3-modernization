@@ -481,7 +481,7 @@ namespace Ts3Fixes
             if (!CbLive()) return;
             SgLoadLine();
             CslArm();   // docs/370 §10.1: native defers a save load only while armed
-            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbFillLastUs = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sNevPaged.Clear(); sNevFlush.Clear(); sVnArrivals.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbHeldBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset(); RzReset();
+            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbFillLastUs = 0; sCbBackoff.Clear(); foreach (ulong id in sSgPartial.Keys) SgBackoff(id); /* given up on during this load: stays so */ sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sNevPaged.Clear(); sNevFlush.Clear(); sVnArrivals.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbHeldBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset(); RzReset();
             // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
             // c1205c13: 20 of 28). Their checks, kept / arch lists and data-object notes stay (CbWorldQuit drops the last world's);
             // EA's world start still runs on those lots, so their check skips our replay of it. sCbPageIn holds this load's checks only.
@@ -1046,6 +1046,7 @@ namespace Ts3Fixes
             return h;
         }
 
+        // mutant: ["the world load retries a lot given up on", "foreach (ulong id in sSgPartial.Keys) SgBackoff(id);", ""]
         // mutant: ["without a household no other Sim's queue counts","if (!anySimIsPlayers) return false;","return false;"]
         // mutant: ["a placeholder in use by a Sim on the lot is destroyed","if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return true;","if (false) return true;"]
         // mutant: ["a placeholder somebody walks to is destroyed","q.Target == g) return true;","q.Target == null) return true;"]

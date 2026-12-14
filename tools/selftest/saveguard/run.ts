@@ -44,6 +44,7 @@ const shape: [string, boolean][] = [
   ['short page-in: the wait and the last backoff are asked, sliced page-ins too', /!spi && \(SgHold\(id\) \|\| SgWait\(id\)\)/.test(born) && /5 s doubling to 5 min\n\s*SgBackoff\(id\);/.test(born) && /\|\| SgHold\(id\) \|\| SgWait\(id\) \|\| RcDropStuck\(id\)\) return;/.test(rd('CloudedSliced.cs'))],
   ['short page-in: the page\'s own objects and all of a household lot stay', /if \(hhLot && !half\) \{/.test(born) && /if \(half\) e\.RemoveAll\(g => hhLot \|\| SgOnPage\(id, g\.ObjectId\.Value\)\);/.test(born)],
   ['a stuck drop leaves the sliced queue, it would hold back every other lot', /if \(!RcDropStuck\(id\)\) sSpiQueue\.Add\(w\); return false;/.test(rd('CloudedSliced.cs')) && /r\.PendTold && RcDropPending\(id\); \}/.test(rc)],
+  ['the world load keeps a lot given up on out of the background fill', /static void CbWorldLoaded\([^]{0,900}sCbBackoff\.Clear\(\); foreach \(ulong id in sSgPartial\.Keys\) SgBackoff\(id\);/.test(born)],
   ['short page-in: every drop end is named', /NoteFlush\([^\n]*1 of 22 objects\)\n\s*sRcDropEnd\[id\] = /.test(rc)],
 ];
 const bad = shape.filter(([, ok]) => !ok);
