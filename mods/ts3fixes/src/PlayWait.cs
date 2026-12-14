@@ -18,6 +18,16 @@ namespace Ts3Fixes
     // Household rule: the chosen lot is the household's own. Before that point the result is EA's; at that point EA would wait
     // on. HouseholdToo does not apply: no exemption is lifted.
     // Counters: [9374] lines, [9375] longest Play wait in ms, [9376] waits the guard ended.
+    // The chosen lot's wait (PwLotIn, 15 s) is modelled in tools/selftest/playwait/PlayLotWaitTest.cs; run.ts pins the lines it mirrors.
+    // mutant: ["play wait: no limit", "PlayWaitCore.InStep(PwOut(id), failed, ms, CloudedLimits.kLoadMs)", "PlayWaitCore.InStep(PwOut(id), failed, ms, int.MaxValue)"]
+    // mutant: ["play wait: the clock is not fed", "ms += PlayWaitCore.StepMs(unchecked(now - last)); last = now;", "last = now;"]
+    // mutant: ["play wait: asked once only", "if (ms - asked >= 50) { asked = ms; PwAsk(id, \"play wait\"); }", ""]
+    // mutant: ["play wait: a running drop is not ended", "if (RcSlicing(id)) RcSliceFlushLot(lot, why);", ""]
+    // mutant: ["play wait: a lot still out is not queued for later", "if (CbIndex(id) >= 0) sCbAfterFlush.Defer(id, why);", ""]
+    // mutant: ["play wait: a failed page-in is waited for", "failed = !HpClouded(id) || CbBackedOff(id) || SgHold(id);", "failed = false;"]
+    // mutant: ["play wait: no failure message", "if (!PwLotIn(lotID) && !GameStates.IsWorldShuttingDown) PwInFailed(lotID);", "PwLotIn(lotID);"]
+    // mutant: ["play wait: also outside a loading screen", "if (!load) return WaitForLotOrig(", "if (false) return WaitForLotOrig("]
+    // mutant: ["play wait: a half loaded lot counts as in", "return HpClouded(id) || sSgPartial.ContainsKey(id) || sSgNoScript.ContainsKey(id);", "return HpClouded(id);"]
     public static partial class Fixes
     {
         static ulong sPwLot;                   // the lot of the running WaitForLot
