@@ -3,7 +3,7 @@
   "edition": "steam",
   "stopQueueOnFail": true,
   "gateBranch": "feature/save-stack-map-b-1214",
-  "agentPackage": "game-copy/ts3agent.package.save-removal-1214-steam167",
+  "agentPackage": "game-copy/ts3agent.package.save-stack-map2-1214-steam167",
   "rewind": "off",
   "regexCases": {
     "^ts3native 0\\.36\\.338-rc1211b ": {
@@ -89,7 +89,7 @@
   "jobs": [
     {
       "id": "ssm-make-van-steam",
-      "note": "[est 7 min] reference: save made without our mod",
+      "note": "[est 9 min] reference: save made without our mod",
       "asi": "none",
       "ourMods": false,
       "save": "Baseline-BP",
@@ -120,10 +120,10 @@
     },
     {
       "id": "ssm-make-off-steam",
-      "note": "[est 7 min] save made with our mod, savestackmap off",
+      "note": "[est 9 min] save made with our mod, savestackmap off",
       "asi": "game-copy/rel034-steam/ts3native.asi",
       "iniBase": "game-copy/rel034-steam/ts3native.ini",
-      "fixesPackage": "game-copy/save-stack-map-1214-steam167/ts3fixes.package",
+      "fixesPackage": "game-copy/save-stack-map2-1214-steam167/ts3fixes.package",
       "pinReason": "script-only change: the savestackmap package on the released v0.3.4 asi and ini",
       "releaseDefaults": true,
       "save": "Baseline-BP",
@@ -164,7 +164,7 @@
       "note": "[est 5 min] that save with our mod",
       "asi": "game-copy/rel034-steam/ts3native.asi",
       "iniBase": "game-copy/rel034-steam/ts3native.ini",
-      "fixesPackage": "game-copy/save-stack-map-1214-steam167/ts3fixes.package",
+      "fixesPackage": "game-copy/save-stack-map2-1214-steam167/ts3fixes.package",
       "pinReason": "script-only change: the savestackmap package on the released v0.3.4 asi and ini",
       "releaseDefaults": true,
       "save": "SaveSm-off",
@@ -186,10 +186,10 @@
     },
     {
       "id": "ssm-make-on-steam",
-      "note": "[est 7 min] save made with our mod, savestackmap and the dump on",
+      "note": "[est 9 min] save made with our mod, savestackmap and the dump on",
       "asi": "game-copy/rel034-steam/ts3native.asi",
       "iniBase": "game-copy/rel034-steam/ts3native.ini",
-      "fixesPackage": "game-copy/save-stack-map-1214-steam167/ts3fixes.package",
+      "fixesPackage": "game-copy/save-stack-map2-1214-steam167/ts3fixes.package",
       "pinReason": "script-only change: the savestackmap package on the released v0.3.4 asi and ini",
       "releaseDefaults": true,
       "save": "Baseline-BP",
@@ -240,7 +240,7 @@
       "note": "[est 5 min] that save with our mod: nobody starts over",
       "asi": "game-copy/rel034-steam/ts3native.asi",
       "iniBase": "game-copy/rel034-steam/ts3native.ini",
-      "fixesPackage": "game-copy/save-stack-map-1214-steam167/ts3fixes.package",
+      "fixesPackage": "game-copy/save-stack-map2-1214-steam167/ts3fixes.package",
       "pinReason": "script-only change: the savestackmap package on the released v0.3.4 asi and ini",
       "releaseDefaults": true,
       "save": "SaveSm-on",

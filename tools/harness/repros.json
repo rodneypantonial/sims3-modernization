@@ -245996,6 +245996,49 @@
         "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
       },
       {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, and EA refuses Tend Garden on a dormant plant"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "warm up as make-spring-bp does"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -246183,6 +246226,49 @@
         "max": 2000,
         "waitS": 1,
         "note": "the switch under test"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, and EA refuses Tend Garden on a dormant plant"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "warm up as make-spring-bp does"
       },
       {
         "cmd": "set_speed",
@@ -246381,6 +246467,49 @@
         "max": 2000,
         "waitS": 1,
         "note": "the switch under test"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, and EA refuses Tend Garden on a dormant plant"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "warm up as make-spring-bp does"
       },
       {
         "cmd": "set_speed",

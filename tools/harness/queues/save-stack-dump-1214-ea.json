@@ -3,7 +3,7 @@
   "edition": "ea",
   "stopQueueOnFail": true,
   "gateBranch": "feature/save-stack-map-b-1214",
-  "agentPackage": "game-copy/ts3agent.package.save-removal-1214-ea169",
+  "agentPackage": "game-copy/ts3agent.package.save-stack-map2-1214-ea169",
   "rewind": "off",
   "regexCases": {
     "^ts3native 0\\.36\\.338-rc1211b ": {
@@ -82,7 +82,7 @@
       "ini": {
         "UserDiag.LinesPerPrefix": 8000
       },
-      "fixesPackage": "game-copy/save-stack-map-1214-ea169/ts3fixes.package",
+      "fixesPackage": "game-copy/save-stack-map2-1214-ea169/ts3fixes.package",
       "pinReason": "script-only change: the savestackmap package on the released v0.3.4 asi and ini",
       "releaseDefaults": true,
       "save": "Baseline-BP",

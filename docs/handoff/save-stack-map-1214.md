@@ -136,3 +136,24 @@ Open before the gate:
 - Order of the game jobs: dump (`off=0`), then removal queue with its verdict script, then the save matrix. `savestackmap` stays off by default until all three have passed.
 - `queue.ts --self-check` needs `TS3_LAUNCH` unset on this machine.
 - Do not rename files to get around the save rule (docs/1011 rule 25).
+
+## Part 1c, E: merged again, built as save-stack-map2-1214 (2026-12-14, read this section first)
+
+Replaces the pins, packages and gate base of part D.
+
+1. Merged `bugfix/v035-saves-1214` at 052cc15cd (gated) and `test/save-removal-3-1214` at c9088cb85 (corrected planting, one removal queue, no verdict when the counter for Sims that start over is not armed). The four points under "Open before the gate" in part D are done.
+2. Lost row in `CheckLiveMap.cs`: `check-live-map.ts` only read `Patch(...);`. The four hooks here are applied with `if (!Patch(...)) ...Refused++;`, which gave no row; hooks with `if (!Patch(...)) Call(...);` got a row with 0 swaps. Both forms count now (self check, two mutants). The earlier row was written by hand. `savestackdump` is found because the hook calls it as `Fixes.SaveStackDump`.
+3. Packages, built from 505cc8651 (both switches off by default, not run): `ts3fixes.package.save-stack-map2-1214-ea169` 127543fd7560, `-steam167` 14b07b0a3e44; test agent `ts3agent.package.save-stack-map2-1214-ea169` 26a4ae20119a, `-steam167` 8a9ac8bf6fc6.
+4. All five queues name these. The save matrix had an older test agent that does not know `savestackmap`, so it could not have turned the switch on.
+5. The three `save-stackmap-make-*` repros warm the world to summer first, with the steps of `save-removal-timers-make-van`: Baseline-BP is in winter, and EA's Tend Garden refuses a dormant plant [read in the EA 1.69 code]. That the plants there would have been dormant was not seen in a game.
+
+Order on the EA machine: `save-stack-dump-1214-ea` (one job, about 8 min), `save-stackmap-1214-ea` (8 jobs, about 52 min plus start and end), `save-matrix-stackmap-1214-ea`. Go on to the next one only when the one before has passed; the estimates are not measured. Gate base: `--base 052cc15cd`.
+
+Checked on this content: suites savestackglue 172, savestackmap 205168, savenames 249, savedlanding, socialworker 417, plantalarms 83, vacation, cloudedcensus; `builds.ts --self-check`, `fix-repro-check.ts`, `saved-hook-names.ts` (0 of 1418 lost), swap audit. Mutants with a record: SaveStackHooks 59, SaveStackMapCore 61, SaveNamesCore 21, selftest-all 14, check-live-map 2, Fixes 2, save-removal-verdict 21, save-stackmap-verdict 10; none survived. `registry.ts check` lists 10 problems, the same number as on the base branch.
+
+**Still to do, nothing of it was started:**
+
+1. Dry runs of all queues with the new pins and the changed repros (no short time limit).
+2. Light list checks: selftest-pure, docs index, `repros.json` order.
+3. `selftest-all.ts --defer-timing` and the gate with `--base 052cc15cd` on the branch head; commit nothing afterwards.
+4. Game runs only after Rodney's hold is gone.

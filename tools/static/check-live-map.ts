@@ -13,6 +13,8 @@
 //        node tools/static/check-live-map.ts --check    exit 1 when CheckLiveMap.cs is stale or a batch Check has the gap
 //        node tools/static/check-live-map.ts --self-check
 // EP and store checks (Ep*, Store*) build their EpLive calls by hand and are left out.
+// mutant: ["a counted refusal has no hook class","(p[1] ?? p[2])","(p[1] ?? '')"]
+// mutant: ["a counted refusal is conditional","const top = depth === 0 &&","const top = t.startsWith('Patch(') && depth === 0 &&"]
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
