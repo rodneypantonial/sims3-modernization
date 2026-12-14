@@ -244947,6 +244947,17 @@
         "note": "census right after the load"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds ultra: the game drops to normal speed on events"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -244955,7 +244966,19 @@
           "simMinutes": 1440
         },
         "maxS": 420,
-        "note": "one game day"
+        "note": "one game day",
+        "sameMaxS": 30
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "no forced speed while values are read"
       },
       {
         "cmd": "set_speed",
@@ -245048,6 +245071,17 @@
         "note": "census right after the load"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds ultra: the game drops to normal speed on events"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -245056,7 +245090,19 @@
           "simMinutes": 1440
         },
         "maxS": 420,
-        "note": "one game day"
+        "note": "one game day",
+        "sameMaxS": 30
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "no forced speed while values are read"
       },
       {
         "cmd": "set_speed",
@@ -245156,7 +245202,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -245454,7 +245501,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the save is finished"
       }
@@ -245518,7 +245566,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -245816,7 +245865,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the save is finished"
       }
@@ -245880,7 +245930,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -246178,7 +246229,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the save is finished"
       }
@@ -246276,15 +246328,38 @@
         "note": "after every load, in every arm in the same way: it is not known that the forced summer survives a load, and frost makes plants dormant"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds ultra: the game drops to normal speed on events"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
         },
         "waitUntil": {
-          "simMinutes": 400
+          "simMinutes": 370
         },
         "maxS": 180,
-        "note": "until shortly before the meal goes bad"
+        "note": "until about an hour before the meal goes bad (8 Sim hours after it was made, about 440 Sim minutes after the load)",
+        "sameMaxS": 30
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "no forced speed while values are read"
       },
       {
         "cmd": "set_speed",
@@ -246319,7 +246394,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the meal goes bad"
       },
@@ -246338,6 +246414,17 @@
         "note": "food went bad"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds ultra: the game drops to normal speed on events"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -246354,9 +246441,21 @@
             }
           ],
           "everyS": 1,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 30
         },
         "note": "pregnancy hour 70 (contractions)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "no forced speed while values are read"
       },
       {
         "cmd": "set_speed",
@@ -246375,7 +246474,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 30
         },
         "note": "pregnancy hour 71, read back in the \"until met\" line"
       },
@@ -246384,6 +246484,17 @@
         "args": {},
         "max": 400,
         "note": "pregnancy hour 71"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "fast",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds fast: the game drops to normal speed on events"
       },
       {
         "cmd": "set_speed",
@@ -246403,7 +246514,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "the birth"
       },
@@ -246420,6 +246532,17 @@
         "args": {},
         "max": 400,
         "note": "after the birth"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds ultra: the game drops to normal speed on events"
       },
       {
         "cmd": "set_speed",
@@ -246439,9 +246562,21 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 30
         },
         "note": "one game day since the first census (the clock answer is only polled: a logged one would count as a census)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "no forced speed while values are read"
       },
       {
         "cmd": "set_speed",
@@ -246571,15 +246706,38 @@
         "note": "after every load, in every arm in the same way: it is not known that the forced summer survives a load, and frost makes plants dormant"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds ultra: the game drops to normal speed on events"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
         },
         "waitUntil": {
-          "simMinutes": 400
+          "simMinutes": 370
         },
         "maxS": 180,
-        "note": "until shortly before the meal goes bad"
+        "note": "until about an hour before the meal goes bad (8 Sim hours after it was made, about 440 Sim minutes after the load)",
+        "sameMaxS": 30
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "no forced speed while values are read"
       },
       {
         "cmd": "set_speed",
@@ -247097,6 +247255,17 @@
         "note": "time of the answer above"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds ultra: the game drops to normal speed on events"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -247113,9 +247282,21 @@
             }
           ],
           "everyS": 1,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 30
         },
         "note": "pregnancy hour 70 (contractions)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "no forced speed while values are read"
       },
       {
         "cmd": "set_speed",
@@ -247134,7 +247315,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 30
         },
         "note": "pregnancy hour 71, read back in the \"until met\" line"
       },
@@ -247143,6 +247325,17 @@
         "args": {},
         "max": 400,
         "note": "pregnancy hour 71"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "fast",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds fast: the game drops to normal speed on events"
       },
       {
         "cmd": "set_speed",
@@ -247161,7 +247354,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 30
         },
         "note": "the birth"
       },
@@ -247178,6 +247372,17 @@
         "args": {},
         "max": 400,
         "note": "after the birth"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "holds ultra: the game drops to normal speed on events"
       },
       {
         "cmd": "set_speed",
@@ -247197,9 +247402,21 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 30
         },
         "note": "one game day since the first census (the clock answer is only polled: a logged one would count as a census)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "setup": true,
+        "waitS": 0,
+        "note": "no forced speed while values are read"
       },
       {
         "cmd": "set_speed",
@@ -247324,7 +247541,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the save is finished"
       }
