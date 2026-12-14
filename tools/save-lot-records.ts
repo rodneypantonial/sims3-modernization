@@ -24,7 +24,8 @@ export function readLot(r: Buffer, className: (i: number) => string): Lot {
     const hit: { name: string; at: number; v: number; stack: number }[] = [];
     if (has) for (let x = b; x + 17 <= to; x++) {
       if (r.readUInt32LE(x) !== 6) continue; const n = r.readUInt32LE(x + 4); if (x + 17 + n > to) continue;
-      const name = r.toString('latin1', x + 8, x + 8 + n); if (!/^[A-Za-z_][\w.+`]*$/.test(name)) continue;
+      const name = r.toString('latin1', x + 8, x + 8 + n);
+      if (n ? !/^[A-Za-z_][\w.+`]*$/.test(name) : r.readInt32LE(x + 9) !== -1 || r.readInt32LE(x + 13) !== -1) continue;  // some world-lot objects have a script part without a name, then both numbers are -1
       hit.push({ name, at: x + 9 + n, v: r.readInt32LE(x + 9 + n), stack: r.readInt32LE(x + 13 + n) });
     }
     if (hit.length !== +has) throw new Error(`object ${i}: ${hit.length} script parts`);
@@ -48,6 +49,15 @@ function selfCheck(): void {
   assert.equal(L.group, 9); assert.equal(L.end, 74); assert.equal(L.objs.length, 1); assert.equal(L.objs[0].at, 48); assert.equal(L.objs[0].script, null);
   assert.throws(() => readLot(rec(2), () => ''), /1 objects of 2/);
   assert.throws(() => readLot(Buffer.concat([rec(1), Buffer.alloc(1)]), () => ''), /bytes after/);
+  // a script part without a name: only with -1 for both numbers
+  const bare = (v: number, stack: number) => {
+    const b = Buffer.alloc(95); rec(1).copy(b, 0, 0, 74);
+    b.writeUInt32LE(47, 40); b.writeUInt32LE(0x23177498, 64); // span to 91, the object has a script part
+    b.writeUInt32LE(6, 74); b.writeInt32LE(v, 83); b.writeInt32LE(stack, 87); b.writeUInt16LE(0x101, 91);
+    return b;
+  };
+  assert.deepEqual(readLot(bare(-1, -1), () => '').objs[0].script, { name: '', at: 83, v: -1, stack: -1 });
+  for (const [v, k] of [[5, -1], [-1, 5]]) assert.throws(() => readLot(bare(v, k), () => ''), /0 script parts/);
   const old = rec(1); old.writeUInt32LE(19, 0);
   assert.throws(() => readLot(old, () => ''), /version/);
   console.log('save-lot-records self-check ok');
