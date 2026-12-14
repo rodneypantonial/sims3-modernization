@@ -28,7 +28,7 @@ if (!run(sa, '')) process.exit(1);
 const shape: [string, boolean][] = [
   ['switch default on', /\[Tunable\] public static bool kCloudedSaveComplete = true;/.test(inst) && bf.includes('<kCloudedSaveComplete value="True" />')],
   ['gate: cloudedborn + kCloudedSaveComplete', /static bool ScOn\(\) \{ return ShortcutOn\("cloudedborn"\) && Instantiator\.kCloudedSaveComplete; \}/.test(sa)],
-  ['game save: barrier settle pages in (ScPageInAll) then flushes, re-cloud queue after EA', /work \+= ScPageInAll\(paged\);[^]{0,300}work \+= CbSaveFlush\(travel, sSbPassN == 1\);/.test(sb) && /SaveGameOrig\(info, bIsTravelling\); \}\);/.test(born) && /try \{ ScAfterSave\(paged, travel, r, ms\); \}/.test(sb)],
+  ['game save: barrier settle pages in (ScPageInAll) then flushes, re-cloud queue after EA', /work \+= ScPageInAll\(paged\);[^]{0,300}work \+= CbSaveFlush\(travel, sSbPassN == 1\);/.test(sb) && /SaveGameOrig\(info, bIsTravelling\);[^]{0,400}return r;\s*\}\);/.test(born) && /try \{ ScAfterSave\(paged, travel, r, ms\); \}/.test(sb)],
   ['travel save: same barrier, no re-cloud', /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(born) && /travel \|\| !RecloudOn\(\)/.test(sa)],
   ['no page-out in the save window (one barrier flag)', /static void SaveFreeze\(string why\)[^\n]*sSaveBarrier = true;/.test(sb) && /static void SbReset\(\) \{ sSaveBarrier = false;/.test(sb) && /static void ScReset\(\) \{ SbReset\(\);/.test(sa)],
   ['re-cloud waits for saves, checks and the hold', /if \(sScQueue\.Count == 0 \|\| sScHold \|\| sRcJob != null \|\| sSaveBarrier \|\| SaveInProgress\(\)\) return;/.test(sa) && /if \(pending\) return;/.test(sa)],

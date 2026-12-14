@@ -69,7 +69,7 @@ need.push(
   [urn, 'd != null && d.IsPlayableGhost, UdOn(), CiRelPlayer(d));', 'ghost rule reads playable ghost + unloaddesim'],
   [urn, 'foreach (Urnstone u in ghosts) CiGhostOut(u);', 'ghost desims start after the urn loop'],
   [urn, 'bool onScreen = !alive || player || UcOnScreen(w.G);', 'ghost on-screen test (unknown = seen)'],
-  [rc, 'if (r != null && r.Contains(" in flight") && waited < 60000000L)', 're-cloud retries a ghost in flight'],
+  [rc, 'if (r != null && r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs))', 're-cloud retries a ghost in flight'],
   [urn, 'sCiGhostAlarm.SetValue(u, u.AddAlarm((float)idle, TimeUnit.Hours, u.CreateAlarmSpawnGhost,', 'page-in re-adds the required-idle alarm'],
   [src('UnloadDesim.cs'), 'if (CiGhostTake(s)) return true;', 'UnloadDesim hands urn ghosts to the ghost rule (no walk-off, no pop)'],
   [src('UnloadDesim.cs'), 'foreach (CiGhostWait w in sCiGhosts)', 'a waiting urn ghost holds its lot'],

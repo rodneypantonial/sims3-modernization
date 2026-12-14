@@ -16,14 +16,14 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // Order check on the game side (not compiled offline): the demote must take the reserved vehicle off the Sim before the one
 // Sim.Destroy, or EA's Sim.Dispose parks or sells it (2026-12-05: two held cars destroyed, the sale pays the active household).
-const t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
+const t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8').replace(/\r\n/g, '\n');
 const clear = t4.indexOf('s.SetReservedVehicle(null);'), destroy = t4.indexOf('s.Destroy();');
 if (clear < 0 || destroy < 0 || clear > destroy || t4.indexOf('s.Destroy();', destroy + 1) >= 0) {
   console.error('FAIL farsimt4: FarSimT4.cs must clear the reserved vehicle before its single s.Destroy()');
   process.exit(1);
 }
 // G3 (docs/handoff/far-gap-fix-1213.md): both flushes drop a placeholder record with no home first; a take or an unreadable one is kept.
-const dsv = readFileSync(join(SRC, 'DesimSave.cs'), 'utf8');
+const dsv = readFileSync(join(SRC, 'DesimSave.cs'), 'utf8').replace(/\r\n/g, '\n');
 for (const [src, part] of [[t4, 'else { Ft4DropHomeLost(); left = sFt4.Flush(sFt4Ops, save,'], [dsv, 'if (sFt4.Count > 0) { Ft4DropHomeLost(); placeholders = sFt4.Flush(sFt4Ops, true, sUhNoPh); }'],
   [t4, '!T4.HomeLost(!sUhNoPh.ContainsKey(id), d.Household != null, DsHome(d) != null)) return false;'], [t4, 'catch (Exception) { return false; }\n            });']] as [string, string][]) {
   if (!src.includes(part)) { console.error('FAIL farsimt4: G3 home-lost drop: ' + part); process.exit(1); }

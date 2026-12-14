@@ -330,7 +330,7 @@ namespace Ts3Fixes
                         return true;
                     }
                     // a preload that takes long or stands before a late load is no background work any more
-                    if (w.Preload && (CloudedLimits.Hurry(live, CloudedLimits.kLoadMs) || sSpiQueue.Exists(SpiLate))) { w.Preload = false; w.DeadlineUs = CbNowUs(); }
+                    if (w.Preload && (CloudedLimits.Hurry(live, CloudedLimits.kLoadMs) || SpiLateQueued())) { w.Preload = false; w.DeadlineUs = CbNowUs(); }
                 }
                 double left = Math.Max(0, SpiWorkMs(w.Id) - sSpiFlightRec.NativeMs);
                 double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)
@@ -369,6 +369,7 @@ namespace Ts3Fixes
             return SpiStart(n, tickMs, paused);
         }
 
+        static bool SpiLateQueued() { foreach (SpiWant q in sSpiQueue) if (SpiLate(q) && SpiPipeline(q.Id)) return true; return false; }   // stale entries (lot whole again) never count
         static bool SpiLate(SpiWant q) { return q.AskedUs != 0 && CloudedLimits.Late(q.Preload, q.AskedUs, q.DeadlineUs, CbNowUs()); }
         // once per request: the line, and its backoff ends now (never that of a lot the save guard gave up on)
         static void SpiLateNote(SpiWant q)
