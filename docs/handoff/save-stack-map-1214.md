@@ -116,7 +116,9 @@ Done on `feature/save-stack-map-b-1214`:
 5. The counter for Sims that start over works without our mod [read in the code, not run]: `sim_gone_load` in the test agent subscribes to the game's own `ObjectStackLoadFailed` event before the load and uses nothing of ts3fixes; a failed arming stops the job (`cycle.ts`), and `save-stackmap-verdict.ts` gives no verdict when any load reports `resets_armed` false (mutant "unarmed reset count accepted"). `save-removal-verdict.ts` (test/save-removal-1214) judges household resets only when the counter is armed: an unarmed one passes there.
 6. Design doc: docs/1018.
 
-Builds, suites and mutants: see `S/ssc-all.log` until the numbers stand here (`S` = the session scratch folder).
+**Not built yet (14:40).** `bash S/ssc-wait.sh build suites core glue names` (`S` = the session scratch folder) waits for a slot since 14:31, behind the v0.3.5 candidate's parts. Each part waits, runs through `capped.ps1` and gives the slot up again. Log with the start and every exit: `S/ssc-all.log`, last lines `ALL PARTS DONE` and `line exit rc=0`; a failed part says `<part> failed`. If no `line exit` line stands there and no `ssc-wait.sh` process runs, start it again with the parts that are missing. Parts `core`, `glue` and `names` change source files in this worktree while they run: commit only named files then.
+
+After the build: commit `docs/data/builds.json` (both rows), run the dry runs of the six queues without `--no-preflight`, put hashes and mutant numbers here and in PLAN.md. So far, without the packages: the dry run of `save-matrix-stackmap-1214-ea` has only "fixesPackage missing" left; the changed dump queues have not been dry run. `savestackglue`: 172 checks pass, its mutants (with the two new ones in `Fixes.cs`) have not run on this code. `save-matrix.ts`: self-check ok, 1 of 1 mutant killed.
 
 ### For the gate agent
 
