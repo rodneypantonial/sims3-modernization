@@ -6,6 +6,9 @@
     "tools/public-strip.json",
     "tools/public-strip-preview.json"
   ],
+  "removeMatch": [
+    "^(native/ts3native/out-[^/]+|out-master)/"
+  ],
   "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|\\banim_[bm][0-9]{2}_",
   "guard": {
     "text": [

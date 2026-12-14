@@ -596,6 +596,12 @@ function selfCheck(): void {
       assert.ok(existsSync(join(d, 'a.ts')) && !existsSync(join(d, 'b.ts')), 'extra removeNew: the public file stays, the new one goes');
       put(self);
       assert.throws(() => publicStrip(d, { removeNew: ['^a[.]ts$'] }, ['a.ts']), /removeNew .* matched nothing/, 'stale removeNew refused');
+      const real = join(ROOT, 'tools/public-strip.json'); // private: not in the public copy
+      if (existsSync(real)) {
+        const rx = ((JSON.parse(readFileSync(real, 'utf8')) as Strip).removeMatch ?? []).map(r => new RegExp(r)), off = (f: string) => rx.some(r => r.test(f));
+        assert.ok(off('native/ts3native/out-e1122/ts3native.map') && off('native/ts3native/out-new/ts3native.map'), 'old build folders with .map files stay private');
+        assert.ok(!off('native/ts3native/ts3native.cpp') && !off('native/ts3native/ts3native.ini') && !off('native/ts3native/output.h'), 'sources and the release ini stay public');
+      }
       put(self);
       assert.throws(() => publicStrip(d, { banned: 'hook' }), /banned text left in:\s+a\.ts/, 'extra banned counts');
     } finally { rmSync(d, { recursive: true, force: true }); }
