@@ -536,6 +536,12 @@ namespace Ts3Fixes
             return 0; // not tokenised by kind (statics are tokenised by their field)
         }
 
+        // AW25 (Isla Paradiso sweep 1212e: unresolved=284, the first a Sim token): the page-out by-ref token maps go only when no lot is
+        // out and no drop is in flight. A sliced drop's lot joins the out set at its drop end, after its seed filled the maps: a page-in
+        // check (or an aborted out) that ended meanwhile saw no lot out and dropped them, and every outside object or Sim that was gone at
+        // that lot's page-in then read unresolved. Token bookkeeping only (no Sim is touched; re-cloud never takes a household lot).
+        public static bool TokensIdle(int lotsOut, bool dropInFlight) { return lotsOut == 0 && !dropInFlight; }
+
         // ---- reflection walk steps (CloudedRecloud RcReach / RcDangling; pure, offline-tested) ----
 
         public static bool Leaf(object v)
@@ -990,3 +996,5 @@ namespace Ts3Fixes
 // mutant: ["page-in without the settle wait","return !flushedNow && sinceFlushUs >= kFlushSettleUs;","return !flushedNow;"]
 // mutant: ["a lost dead Sim is not reported","return isNull && !repaired && ident != \"VisualEffect\"","return false && ident != \"VisualEffect\""]
 // mutant: ["a repaired field is lost","return isNull && !repaired && ident","return isNull && ident"]
+// mutant: ["AW25 token maps dropped while a drop is in flight", "return lotsOut == 0 && !dropInFlight; }", "return lotsOut == 0; }"]
+// mutant: ["AW25 token maps dropped while a lot is out", "return lotsOut == 0 && !dropInFlight; }", "return !dropInFlight; }"]

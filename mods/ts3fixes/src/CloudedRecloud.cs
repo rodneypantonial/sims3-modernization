@@ -151,6 +151,12 @@ namespace Ts3Fixes
         }
 
         static void RcDropTokens() { sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = null; }
+        // AW25: a sliced drop's lot is in sRcLots only from its drop end; its seed already filled the maps (RecloudCore.TokensIdle)
+        static void RcDropTokensIdle()
+        {
+            if (RecloudCore.TokensIdle(sRcLots.Count, sRcSlice != null)) { RcDropTokens(); return; }
+            if (sRcLots.Count == 0 && sRcTokObject != null) DiagLine("recloud: tokens kept (drop in flight lot=0x" + sRcSlice.Id.ToString("X16") + ")");
+        }
 
         // ---- census ----
 
@@ -1626,7 +1632,7 @@ namespace Ts3Fixes
             {
                 rc = CloudedIc.OutAbort();
                 if (rkKept != null) CloudedIc.RcKeep(1, lo, hi, 0, 0);
-                RcDropTokens(); CiReattach(id);
+                RcDropTokensIdle(); CiReattach(id);   // AW25: another lot out or in its drop keeps the maps
                 if (rc == -99) sRcDamaged = true;
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail " + seeded + " (aborted " + rc + ", lot untouched)");
                 { ans[0] = "recloud: FAIL " + seeded; yield break; }
@@ -1635,7 +1641,7 @@ namespace Ts3Fixes
             if (rkArm != null)
             {
                 rc = CloudedIc.OutAbort();
-                RcDropTokens(); CiReattach(id);
+                RcDropTokensIdle(); CiReattach(id);   // AW25: another lot out or in its drop keeps the maps
                 if (rc == -99) sRcDamaged = true;
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " refused " + rkArm + " (aborted " + rc + ", lot untouched)");
                 { ans[0] = "recloud: refused " + rkArm; yield break; }
@@ -2188,7 +2194,7 @@ namespace Ts3Fixes
             if (why == null && lot != null) CxRecloud(lot, k.Id, r.OutT, rf, ra);
             HsFinish(k.Id, k.Rc);
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
-            if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
+            RcDropTokensIdle();   // nothing out and no drop in flight: no page-out reference is needed any more (AW25)
         }
 
         // docs/370 §114 item 1: each census line missing or extra after the page-in, one row each (up to 64 per kind) and a sum line
