@@ -21,6 +21,8 @@
 // mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
 // mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
 // mutant: ["giving up is silent", "round == 1 || wait < 0", "round == 1"]
+// mutant: ["a lot without scripts does not hold the trip", "SgOut().Count > 0 || sSgNoScript.Count > 0 || ", "SgOut().Count > 0 || "]
+// mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;

@@ -151,6 +151,10 @@ using Sims3.SimIFace;
 // mutant: ["the half load takes every object", "|| i++ % 3 != 0) continue;", ") continue;"]
 // mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = false; sSgHalf = 0; }", "sSgOff = sSgFailIn = false;"]
 // mutant: ["load line always", "if (ScOn()) return;", ""]
+// mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;", ""]
+// mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
+// mutant: ["a refused page-in is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (k.Defer) k.RowLost"]
+// mutant: ["load-now: a whole lot is judged by the count", "if (k.RowLost > 0) SgJudge(k, null, null, 0);", "SgJudge(k, null, null, 0);"]
 namespace Ts3Fixes
 {
     // Save guard (docs/handoff/save-empty-lot-1212.md): always on with clouding, no player switch. A normal save is refused as long as a

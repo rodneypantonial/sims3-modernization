@@ -21,6 +21,7 @@ using Sims3.SimIFace;
 // mutant: ["settle pass does not refresh", "sSbPassN++; SbAlive();", "sSbPassN++;"]
 // mutant: ["page-in does not refresh", "SbAlive(); if (!sSbPagedIn", "if (!sSbPagedIn"]
 // mutant: ["world quit keeps the gate", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; }"]
+// mutant: ["the world load clears the refusals", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; SgShortReset(); SaveGate.Reset(); ThReset(); }"]
 namespace Ts3Fixes
 {
     // docs/412 §3 (docs/370 §218): one save barrier in EA's two static save forwarders (LoadSaveManager.SaveGame / SaveTravel).

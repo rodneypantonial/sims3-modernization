@@ -36,6 +36,9 @@ namespace Ts3Fixes
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
         public static int LotCount(uint lo, uint hi) { if (Fixes.LineThrows) throw new InvalidOperationException(); return Fixes.OnLot; }
         public static ulong Id(int i) { return Fixes.Rows[i]; }
+        public static uint All, OnSaved, DefN; public static int V;   // the save's id list of a deferred lot: objects it names, of them on the lot now (~0 = not known), the row's count
+        public static int Version() { return V; }
+        public static uint DeferRow(uint lo, uint hi, int what) { return what == 5 ? All : what == 4 ? OnSaved : what == 0 ? DefN : what == 1 ? 1 : uint.MaxValue; }
         public static int PagedState(uint lo, uint hi) { return Fixes.Paged.Contains(((ulong)hi << 32) | lo) ? (int)CloudedCore.kFlagPaged : 0; }
     }
 
@@ -53,7 +56,7 @@ namespace Ts3Fixes
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
         // ---- stubs ----
-        class CbCheck { public int Rc; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
+        class CbCheck { public int Rc, RowLost; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
         static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
@@ -126,6 +129,7 @@ namespace Ts3Fixes
         {
             Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); Diag.Clear(); Classes = 1; How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
             Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
+            CloudedIc.All = CloudedIc.OnSaved = uint.MaxValue; CloudedIc.DefN = 3; CloudedIc.V = 19;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
             Instantiator.kCloudedSaveRefuseShort = true; SgShortReset(); SgBegin(); Log.Clear();
         }
@@ -189,6 +193,32 @@ namespace Ts3Fixes
             Stuck.Add(10); Ok(GravesAt(true, "travel save") == "1010" && Logged("ERROR graves lot=0x000000000000000A") && Logged("in no save"), "graves: a Sim without a live grave is named"); Stuck.Clear();
             Graves.Clear(); Graves.AddRange(Us(10, 20)); GraveThrows = true; Ok(GravesAt(true, "travel save") == "20" && Logged("graves threw"), "graves: a throw does not stop the next lot");
             Graves.Clear(); Back.Clear(); Reset();
+        }
+
+        // a deferred lot is judged by the ids its save names, not by a count that an extra object can fill up
+        static void SavedIds()
+        {
+            CbCheck k;
+            foreach (int rc in new int[] { 0, -21 })
+            {
+                Reset(); k = K(10, 3); k.Defer = true; Count = 3; CloudedIc.All = 3; CloudedIc.OnSaved = 2;
+                Ok(SgLoaded(k, rc, false) == rc && k.RowLost == 1, "saved ids: one lost, rc=" + rc); SgJudge(k, null, null, 0);
+                Ok(SgRefuse(false, "save") && Logged("saved-ids lost=1 source=3"), "saved ids: one lost behind an equal count is refused, rc=" + rc);
+                SgBegin(); CloudedIc.OnSaved = 1; Ok(SgRefuse(false, "save") && Logged("saved-ids lost=2 source=3"), "saved ids: asked again at every save");
+                SgBegin(); CloudedIc.OnSaved = 3; Ok(!SgRefuse(false, "save") && sSgShort.Count == 0, "saved ids: back again, the save goes on");
+            }
+            Reset(); k = K(10, 3); k.Defer = true; Count = 3; CloudedIc.All = CloudedIc.OnSaved = 3; SgLoaded(k, 0, false); SgJudge(k, null, null, 0);
+            Ok(k.RowLost == 0 && sSgShort.Count == 0 && Unjudged() == "" && !SgRefuse(false, "save"), "saved ids: the exact set passes");
+            CloudedIc.OnSaved = 2; SgJudge(k, null, null, 0); Ok(sSgShort.Count == 0 && !SgRefuse(false, "save"), "saved ids: what a Sim takes after the load is no loss");
+            CloudedIc.All = uint.MaxValue; Ok(SgRowLost(10) == 0, "saved ids: no id list (older save)"); CloudedIc.All = 3; CloudedIc.OnSaved = uint.MaxValue; Ok(SgRowLost(10) == 0, "saved ids: lot not readable");
+            CloudedIc.OnSaved = 2; CloudedIc.V = 18; Ok(SgRowLost(10) == 0, "saved ids: an older native does not know them"); CloudedIc.V = 19; Ok(SgRowLost(10) == 1, "saved ids: this one does");
+            CloudedIc.All = uint.MaxValue; k = K(10, 3); k.Defer = true; Count = 2; SgLoaded(k, 0, false); SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("objects=2 source=3"), "saved ids: an older save keeps the count rule");
+            Reset(); CloudedIc.All = 3; CloudedIc.OnSaved = 2; k = K(10, 3); SgLoaded(k, 0, false); Ok(k.RowLost == 0, "saved ids: a born row is not asked");
+            k.Defer = true; Ok(SgLoaded(k, -7, false) == -7 && k.RowLost == 0, "saved ids: a refused page-in is not asked");
+            // load-now: no check comes for the lot, the verdict is made there
+            Reset(); Count = 3; CloudedIc.All = 3; CloudedIc.OnSaved = 2; SgRowShort(10); Ok(sSgShort.Count == 1 && SgRefuse(false, "save") && Logged("saved-ids lost=1 source=3"), "load-now: a lost object is refused at the next save");
+            Reset(); Count = 2; CloudedIc.All = CloudedIc.OnSaved = 3; SgRowShort(10); Ok(sSgShort.Count == 0 && !SgRefuse(false, "save"), "load-now: every saved id in, nothing to judge");
+            Reset();
         }
 
         static void Game()
@@ -458,7 +488,7 @@ namespace Ts3Fixes
 
         public static int Main()
         {
-            Core(); Game();
+            Core(); SavedIds(); Game();
             Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
             return sBad == 0 ? 0 : 1;
         }

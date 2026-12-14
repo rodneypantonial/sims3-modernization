@@ -40,7 +40,9 @@ namespace Ts3Fixes
     {
         public static readonly List<string> How = new List<string>(), Diag = new List<string>();
         static object sCslReader;
-        static bool HoldFails, HoldThrows, Off, BookThrows;
+        static bool HoldFails, HoldThrows, Off, BookThrows, ShortThrows;
+        static readonly List<ulong> Judged = new List<ulong>();   // lots load-now asks the guard about
+        static void SgRowShort(ulong id) { Judged.Add(id); if (ShortThrows) throw new InvalidOperationException(); }
         static readonly Dictionary<ulong, int> sCbEnsureHeld = new Dictionary<ulong, int>(), sCbFails = new Dictionary<ulong, int>(), sCbSettle = new Dictionary<ulong, int>(), sCbBackoff = new Dictionary<ulong, int>();
         static readonly Dictionary<ulong, int> sSgPartial = new Dictionary<ulong, int>();
         static readonly Dictionary<ulong, string> sSgNoScript = new Dictionary<ulong, string>();
@@ -66,7 +68,7 @@ namespace Ts3Fixes
         static void World(params ulong[] rows)
         {
             CloudedIc.V = 19; CloudedIc.All = 2; sSgPartial.Clear(); sSgNoScript.Clear(); CloudedIc.Rows.Clear(); CloudedIc.Rows.AddRange(rows); CloudedIc.Refuse.Clear(); CloudedIc.On.Clear(); CloudedIc.Match = true; CloudedIc.LoadThrows = false;
-            How.Clear(); Diag.Clear(); sCslReader = null; HoldFails = HoldThrows = Off = BookThrows = false;
+            How.Clear(); Diag.Clear(); sCslReader = null; HoldFails = HoldThrows = Off = BookThrows = ShortThrows = false; Judged.Clear();
             sCslNoReader.Clear(); sCbEnsureHeld.Clear(); sCbFails.Clear();
         }
         static string EndLoad() { EndLoadHook(); return string.Join(",", How.ToArray()); }
@@ -79,6 +81,10 @@ namespace Ts3Fixes
             World(A, B); Ok(EndLoad() == "match,hold" && sCslReader != null && CslDeferred(A), "the same game: lots wait, the reader is held");
             How.Clear(); Ok(EndLoad() == "ea", "a hold exists: no second load-now");
             World(A, B); CloudedIc.Match = false; Ok(EndLoad() == "match,loadnow,ea" && CslDeferCount() == 0, "another game: every lot in, then EA's body");
+            Ok(Judged.Count == 2 && Judged.Contains(A) && Judged.Contains(B), "load-now: every lot it loaded is judged by its saved ids");
+            World(A, B); CloudedIc.Match = false; CloudedIc.Refuse.Add(B); EndLoad(); Ok(Judged.Count == 1 && Judged[0] == A, "load-now: a lot that is still out is not judged");
+            World(A, B); CloudedIc.Match = false; ShortThrows = true; Ok(EndLoad() == "match,loadnow,threw,threw,ea" && Judged.Count == 2, "load-now: a throw in one verdict does not stop the next lot or EA's load");
+            World(A, B); Ok(EndLoad() == "match,hold" && Judged.Count == 0, "no load-now: nothing to judge");
             World(A, B); Off = true; Ok(EndLoad() == "loadnow,ea" && CslDeferCount() == 0, "switch off: every lot in");
             World(A, B); CloudedIc.Match = false; CloudedIc.Refuse.Add(B);
             Ok(EndLoad() == "match,loadnow,hold" && sCslReader != null && CslDeferred(B) && !CslDeferred(A) && sSgNoScript.Count == 0 && Said("load-now left 1 deferred lots with the reader held"), "a refused lot keeps the reader, EA does not dispose it");
