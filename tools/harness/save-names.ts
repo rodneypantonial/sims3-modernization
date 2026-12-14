@@ -12,6 +12,17 @@
 // method is never written without its declaring type, and that one is checked.
 // The game writes a type with its namespace (`Ts3Fixes.Fixes+GoHomeHook`, read in a modded save of 2026-12-03), so a name EA also
 // uses (COMMON, EA_SAME) is skipped bare and still found with our namespace in front.
+// mutant: ["hook methods not collected","for (const m of t.matchAll(/\\b([A-Za-z_]\\w*Hook)\\s*\\(/g)) if (m[1].length >= 6) methods.add(m[1]);",""]
+// mutant: ["class names not collected","if (m[1].length >= 6 && !COMMON.has(m[1]) && !EA_SAME.has(m[1])) types.add(m[1]);","if (false) types.add(m[1]);"]
+// mutant: ["common names collected","&& !COMMON.has(m[1])",""]
+// mutant: ["EA names collected","&& !EA_SAME.has(m[1])",""]
+// mutant: ["UTF-16 not scanned","const texts = [buf.toString('latin1'), buf.toString('utf16le'), buf.subarray(1).toString('utf16le')];","const texts = [buf.toString('latin1')];"]
+// mutant: ["audit column wrong","l.split(/[.,]/)[0].trim()","l.split(/[.,]/)[1].trim()"]
+// mutant: ["any Fixes nested class a frame","return !!m && (m[1] === undefined || frames.has(m[1]));","return !!m;"]
+// mutant: ["our namespace not a frame","name === 'Ts3Fixes' ||",""]
+// mutant: ["non-DBPF read as DBPF","if (pkg.toString('latin1', 0, 4) !== 'DBPF') { yield [file, pkg]; return; }",""]
+// mutant: ["whole name not counted","for (const w of new Set([...m[0].split('.'), m[0]]))","for (const w of new Set([...m[0].split('.')]))"]
+// mutant: ["retired hook classes forgotten","...RETIRED]","]"]
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -108,6 +119,10 @@ function selfCheck() {
   assert.equal([...qualified(Buffer.from('Ts3Fixes.Fixes+RcLot', 'utf16le')).keys()].join(), 'Ts3Fixes.Fixes+RcLot');
   assert.ok(isFrame('VnInst', fr) && !isFrame('RcLot', fr) && !isFrame('Ts3Agent.Plugin', fr));
   const real = frameNames(readFileSync(AUDIT, 'utf8')); assert.ok(real.size > 500 && real.has('FvRouteHook') && real.has('VnInst') && !real.has('OrTestOrder'));
+  assert.ok(isFrame('Ts3Fixes', fr) && !isFrame('Ts3Fixes.Fixes+RcLot', fr), 'only known hook classes are frames');
+  const skip = namesFromSource(['class Mirror {} class Station {} class Definition {} class Keeper {}']).types;
+  assert.ok(!skip.has('Mirror') && !skip.has('Station') && !skip.has('Definition') && skip.has('Keeper'), 'EA and common names are not ours');
+  assert.equal(scanBuffer(Buffer.from('a Ts3Fixes.OrTestOrder b'), new Set(['Ts3Fixes.OrTestOrder'])).get('Ts3Fixes.OrTestOrder'), 1, 'a whole dotted name counts');
   assert.equal([...parts('f', dirty)].length, 1); // not DBPF: read whole
   console.log('save-names self-check ok (raw file and UTF-16 only; a DBPF resource goes through readIndex/refpack as in save-matrix.ts snapshot)');
 }
