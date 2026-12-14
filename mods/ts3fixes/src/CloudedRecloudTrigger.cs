@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Objects.Vehicles;
 using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interfaces;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes

@@ -57,7 +57,7 @@ namespace Ts3Fixes
                     GameObject g = ask[i];
                     HmContents(g, ask);
                     ulong id = g.ObjectId.Value;
-                    if (g is Sim || seen.Ids.ContainsKey(id)) continue;
+                    if (g is Sims3.Gameplay.Actors.Sim || seen.Ids.ContainsKey(id)) continue;
                     if (OhHousehold(g, lot, ah, ref spawned)) return "object " + id.ToString("X16") + ": owned by a household lot (" + g.GetType().Name + ")";
                     seen.Ids[id] = true;
                 }

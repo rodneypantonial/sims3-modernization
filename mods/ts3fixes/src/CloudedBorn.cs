@@ -225,7 +225,7 @@ namespace Ts3Fixes
         // dropped (lot out 78 s until npc move-in asked again); it is kept here and retried once the window is over. lot -> first why
         static readonly RecloudCore.AfterFlush sCbAfterFlush = new RecloudCore.AfterFlush();
         static readonly List<KeyValuePair<ulong, int>> sCbMust = new List<KeyValuePair<ulong, int>>();   // lot, must-load reason
-        static long sCbNow, sCbNextScan;
+        static long sCbClockUs, sCbNextScan;
         static string sCbMarkedWorld;   // the world this session's mark ran for (harness markworld / markforce)
         static bool sCbMarkPending;   // world loaded with no list: mark after EA's WorldBuilderData.StartupComplete (docs/370 §28)
         static uint sCbLastUs;
@@ -2320,7 +2320,7 @@ namespace Ts3Fixes
             if (lot != null) Ft4Orphans(lot, "page-in");   // G1 belt (FarSimT4.cs), after every check of this page-in
         }
 
-        static long CbNowUs() { uint u = SrcNowUs(); sCbNow += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbNow; }
+        static long CbNowUs() { uint u = SrcNowUs(); sCbClockUs += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbClockUs; }
 
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
 
