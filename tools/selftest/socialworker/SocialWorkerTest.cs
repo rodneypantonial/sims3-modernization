@@ -94,13 +94,15 @@ namespace Sims3.Gameplay.Services
     {
         protected void Start(Visit p, bool sleeps)
         {
+            p.OnServiceStarting();
             p.Started++;
             if (sleeps) p.Worker.EnableSocialsOnSim();
             if (sleeps && !AlarmManager.Yielding && p.Worker.LotCurrent == Lot) p.BadYields++;
         }
     }
-    public class Visit : Situation { public Sim Worker; public bool Refuse, NoTeen, Inactive; public int Checked, OffLot, Started, BadYields; }
-    public class SocialWorkerSituation : Visit { }
+    public class Visit : Situation { public Sim Worker; public bool Refuse, NoTeen, Inactive; public int Checked, OffLot, Started, BadYields; public virtual void OnServiceStarting() { } }
+    public class ServiceSituation : Visit { protected bool mbServiceStarted; public override void OnServiceStarting() { mbServiceStarted = true; } }
+    public class SocialWorkerSituation : ServiceSituation { }
 
     // What the swapped Init does in the game: the hook's method runs with the game's state as `this`.
     public static class Game
@@ -158,6 +160,18 @@ static class SocialWorkerTest
             foreach (int socials in new int[] { 0, 1 }) One(t, socials);
         Console.WriteLine(sFails == 0 ? "socialworker: " + sCases + " checks ok" : "socialworker: " + sFails + " of " + sCases + " FAILED");
         return sFails == 0 ? 0 : 1;
+    }
+
+    // A visit as v0.3.4 saved it: EA's RouteToLot set, Init not run.
+    static Visit Lost(Type t, Sim w, Lot home)
+    {
+        Situation.sAllSituations.Clear();
+        A.Clear();
+        Visit v = New(t, w, home, false);
+        A.Clear();
+        State r = (State)Activator.CreateInstance(t.GetNestedType("RouteToLot"), v);
+        v.Child = r; r.Up = v; r.Lot = home;
+        return v;
     }
 
     static void One(Type t, int socials)
@@ -276,6 +290,42 @@ static class SocialWorkerTest
         w.LotCurrent = away;
         v.SetState((Situation)Activator.CreateInstance(t.GetNestedType("WaitToRoute"), v));
         Check(v.Checked == 2 && A.Timers.Count == 1 && A.Timers[0].Minutes == 60f, "a later wait is EA's own");
+        A.Clear();
+
+        // a v0.3.4 save made in that minute: RouteToLot is there, its Init never ran and the alarm on our closure is lost.
+        // The worker can have left the lot and have something queued meanwhile: EA's Init drives him back
+        foreach (Lot at in new Lot[] { home, away })
+            for (int load = 1; load < 3; load++)
+            {
+                w = new Sim { LotCurrent = home, SocialsOff = socials };
+                v = Lost(t, w, home);
+                w.LotCurrent = at;
+                Fixes.On = load == 1; Fixes.SocialWorkerWorldLoad(); Fixes.On = true;
+                Check(v.Started == 0 && A.Timers.Count == 1 && A.Timers[0].Yields && A.Timers[0].Type == AlarmType.NeverPersisted, "a lost start gets our alarm, switch " + load);
+                A.Fire();
+                Check(v.Started == 1 && v.BadYields == 0 && !v.SituationExited && In(v, "RouteToLot") && A.Timers.Count == 0, "a lost start runs EA's Init once, switch " + load);
+                Check(w.SocialsOff == eaSocials, "the worker's socials after a lost start as without the mod");
+            }
+
+        // the visit started by itself in our minute (v0.3.4's alarm was not lost after all)
+        v = Lost(t, new Sim { LotCurrent = home }, home);
+        Fixes.SocialWorkerWorldLoad();
+        ((State)v.Child).Init(v);
+        A.Fire();
+        Check(v.Started == 1, "a start that ran after all is not run again");
+
+        // a healthy visit waits in RouteToLot, with any queue: never touched
+        v = New(t, new Sim { LotCurrent = home }, home, false);
+        A.Fire();
+        Situation route = v.Child;
+        Fixes.SocialWorkerWorldLoad();
+        Check(v.Started == 1 && v.Child == route && A.Timers.Count == 0, "a visit whose Init ran is left alone at load");
+
+        // a later state with a one-minute timer of its own
+        v.SetState((Situation)Activator.CreateInstance(t.GetNestedType("Later"), v));
+        route = v.Child;
+        Fixes.SocialWorkerWorldLoad();
+        Check(A.Timers.Count == 1 && v.Child == route, "a later state's minute timer is not ours");
         A.Clear();
 
         // two visits, the second one made before the first one's alarm

@@ -143,8 +143,9 @@ Suppose a player reports a broken save after v0.3.5. The likely causes, and what
 
 ### Static review (2026-12-14, read in the source)
 
-- `SaveNames.cs`: the writer and the reader both follow the switch `swapdelegates`. With it off, the writer names the method as it is and the reader returns what the game's own reader found. A formatter that is not found is logged, not patched blind.
+- `SaveNames.cs`: the writer and the reader both follow the switch `swapdelegates`. With it off, the writer names the method as it is and the reader returns what the game's own reader found. A formatter that is not found is logged, not patched blind. After the review (docs/handoff/duet-timers-1214.md): a delegate list without one of our methods is written by the game's own Write; an error in any entry also gives the whole list to the game; a name of ours is only written when the game's own lookup finds it.
 - `CloudedVenues.cs`: `ApplyVnInst` returns at once when `kCloudedVenues` is off. Both hooks call the original, and an exception in our part is caught before or after that call. `VnInst` is never installed; its names and body must not change, because old saves check them.
-- `SwOnLot.cs` replaces our own closure by the game's saved alarm. The old code saved a delegate of our class, which is the loss described in §5. It applies only with `socialworkeronlot`.
+- `SwOnLot.cs` replaces our own closure by the game's saved alarm. The old code saved a delegate of our class, which is the loss described in §5. It applies only with `socialworkeronlot`. The repair at load starts a visit again only when its `RouteToLot` state never ran `OnServiceStarting` (`mbServiceStarted` false), and it takes only the alarm of a `WaitToRoute` state.
+- `EaVacation.cs`: with only `vacteendelete` on, a load sets the teen check again for a trip with no teen left. A teen deleted while the parents were still leaving looks the same in the save, so there the parents come back earlier than in the game without our fix.
 - `PlantAlarms.cs` skips a plant that never had a timer. It covers household plants on purpose: it puts back what the game had set, and does nothing else.
 - Not proven by reading: the order of the load steps in a real game, and the size and time of a large save. The save matrix (`save-matrix-v035-saves-1214.json`) has to answer that. It has not run.

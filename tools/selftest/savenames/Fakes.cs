@@ -37,13 +37,16 @@ namespace ScriptCore
 {
     public static class Persist
     {
+        public static int EaWrites;  // how often the game's own Write ran
+        public static readonly Dictionary<string, Type> Names = new Dictionary<string, Type>();
+        public static Type GetTypeByUnqualifiedName(string n) { Type t; return Names.TryGetValue(n, out t) ? t : null; }
         public static void WriteCompressedUint(FastStreamWriter w, uint v) { while (v >= 128) { w.W.Write((byte)(v | 128)); v >>= 7; } w.W.Write((byte)v); }
         public static uint ReadCompressedUint(FastStreamReader r) { uint v = 0; int s = 0; byte b; do { b = r.ReadByte(); v |= (uint)(b & 127) << s; s += 7; } while (b >= 128); return v; }
     }
 
     public class DelegateFormatter
     {
-        public static void EaWrite(object obj, IPersistWriter pw) { Delegate d = (Delegate)obj; pw.WriteReference(d.Target); pw.WriteReference(d.Method); }
+        public static void EaWrite(object obj, IPersistWriter pw) { Persist.EaWrites++; Delegate d = (Delegate)obj; pw.WriteReference(d.Target); pw.WriteReference(d.Method); }
         public static object Ea(FastStreamReader r, IPersistReader pr, Type type)
         {
             object target = pr.ReadReference(); MethodInfo m = (MethodInfo)pr.ReadReference();
@@ -56,6 +59,7 @@ namespace ScriptCore
     {
         public static void EaWrite(object obj, FastStreamWriter w, IPersistWriter pw)
         {
+            Persist.EaWrites++;
             Delegate[] l = ((Delegate)obj).GetInvocationList();
             Persist.WriteCompressedUint(w, (uint)l.Length);
             foreach (Delegate d in l) { pw.WriteReference(d.Target); pw.WriteReference(d.Method); }
@@ -125,17 +129,17 @@ namespace ScriptCore
                 else if (o is Type)
                 {
                     string n = ((Type)o).FullName;
-                    if (!Classes.Contains(n)) Classes.Add(n);
+                    if (n != null && !Classes.Contains(n)) Classes.Add(n);
                     S.W.Write((byte)26);
                     Persist.WriteCompressedUint(S, (uint)Classes.IndexOf(n) + 1);
                 }
                 else if (o is string) { S.W.Write((byte)1); S.W.Write((string)o); }
                 else if (o is Type[]) { S.W.Write((byte)2); S.W.Write(((Type[])o).Length); foreach (Type t in (Type[])o) WriteReference(t); }
-                else if (o is Delegate || o is Raw)
+                else if (o is Delegate || o is Raw[])
                 {
                     S.W.Write((byte)5);
-                    Raw raw = o as Raw;
-                    if (raw != null) { if (!One) Persist.WriteCompressedUint(S, 1); WriteReference(raw.Target); WriteReference(raw.Method); }
+                    Raw[] raw = o as Raw[];
+                    if (raw != null) { if (!One) Persist.WriteCompressedUint(S, (uint)raw.Length); foreach (Raw x in raw) { WriteReference(x.Target); WriteReference(x.Method); } }
                     else if (!Mod) { if (One) DelegateFormatter.EaWrite(o, this); else MulticastDelegateFormatter.EaWrite(o, S, this); }
                     else if (One) new Fixes.SnOneHook().WriteHook(o, S, this);
                     else new Fixes.SnManyHook().WriteHook(o, S, this);
@@ -200,7 +204,7 @@ namespace ScriptCore
                 if (mode == 2) for (int k = 0; k < t.Length; k++) t[k] = (Type)ReadReference();
             }
             else if (code == 3) mObjects[i] = Ea.All[mReader.ReadInt32()];
-            else if (code == 26) mObjects[i] = mClasses[Persist.ReadCompressedUint(mReader) - 1].T;
+            else if (code == 26) { uint c = Persist.ReadCompressedUint(mReader); mObjects[i] = c == 0 ? null : mClasses[c - 1].T; }  // 0: no class
             else if (code == 24 && mode != 2)
             {
                 Type c = (Type)ReadReference();
@@ -241,12 +245,12 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
-        public static bool On = true;
+        public static bool On = true, ThrowOn, ThrowLog;
         public static string Refuse;  // a method whose swap is refused
         public static readonly List<string> Log = new List<string>(), Recent = new List<string>(), Patched = new List<string>();
-        static bool ShortcutOn(string n) { return n == "swapdelegates" && On; }
+        static bool ShortcutOn(string n) { if (ThrowOn) throw new InvalidOperationException("switch"); return n == "swapdelegates" && On; }
         static List<string> AppliedLog() { return Log; }
-        static void ShortcutLog(string line) { Recent.Add(line); }
+        static void ShortcutLog(string line) { if (ThrowLog) throw new InvalidOperationException("log"); Recent.Add(line); }
         static bool Patch(Type t, string method, Type[] args, Type hook, string body, string stub)
         {
             Patched.Add(t.Name + "." + method + "=" + hook.Name + "." + body + (stub == null ? "" : "/" + stub));
