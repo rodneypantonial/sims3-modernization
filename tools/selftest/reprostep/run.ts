@@ -26,4 +26,6 @@ assert.deepEqual(go({ cmd: 'spawn_sims', timeoutS: 5 }), ['agent', 'spawn_sims',
 const code2 = (f: string) => readFileSync(join(import.meta.dirname, '..', '..', 'harness', f), 'utf8').replace(/^\s*\/\/.*$/gm, '');
 assert.match(code2('profile-world.ts'), /const vf = verdictFail\(reproEntry\.expect, r\);\s*if \(vf\) await reproFail\(vf\);/);
 assert.match(code2('repro.ts'), /const vf = verdictFail\(r\.expect, resF\);\s*if \(vf\) await bad\(/);
+assert.match(code2('repro.ts'), /if \(same && await bad\(/);
+assert.match(code2('repro.ts'), /if \(!last\?\.ok\) seenSame\.since = undefined;/);
 console.log('reprostep selftest: ok');
