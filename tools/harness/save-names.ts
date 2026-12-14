@@ -12,11 +12,6 @@
 // method is never written without its declaring type, and that one is checked.
 // The game writes a type with its namespace (`Ts3Fixes.Fixes+GoHomeHook`, read in a modded save of 2026-12-03), so a name EA also
 // uses (COMMON, EA_SAME) is skipped bare and still found with our namespace in front.
-import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { parseArgs } from 'node:util';
-import { readIndex, refpack } from '../extract-assemblies.ts';
 // mutant: ["hook methods not collected","for (const m of t.matchAll(/\\b([A-Za-z_]\\w*Hook)\\s*\\(/g)) if (m[1].length >= 6) methods.add(m[1]);",""]
 // mutant: ["class names not collected","if (m[1].length >= 6 && !COMMON.has(m[1]) && !EA_SAME.has(m[1])) types.add(m[1]);","if (false) types.add(m[1]);"]
 // mutant: ["common names collected","&& !COMMON.has(m[1])",""]
@@ -27,6 +22,12 @@ import { readIndex, refpack } from '../extract-assemblies.ts';
 // mutant: ["our namespace not a frame","name === 'Ts3Fixes' ||",""]
 // mutant: ["non-DBPF read as DBPF","if (pkg.toString('latin1', 0, 4) !== 'DBPF') { yield [file, pkg]; return; }",""]
 // mutant: ["whole name not counted","for (const w of new Set([...m[0].split('.'), m[0]]))","for (const w of new Set([...m[0].split('.')]))"]
+// mutant: ["retired hook classes forgotten","...RETIRED]","]"]
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { readIndex, refpack } from '../extract-assemblies.ts';
 
 const AUDIT = join(import.meta.dirname, '..', '..', 'docs', 'data', 'swap-stack-audit.csv');
 const COMMON = new Set(['Definition', 'Singleton', 'Fixes', 'Instantiator', 'Tuning', 'Program', 'Helper', 'Logic', 'Check', 'Checks', 'Util', 'Args', 'Handlers']);
@@ -57,7 +58,9 @@ export function scanBuffer(buf: Buffer, wanted: Set<string>): Map<string, number
 }
 
 // the classes of our method swaps: first column of the audit, `Class.Method`
-export const frameNames = (csv: string) => new Set(csv.split('\n').slice(1).map(l => l.split(/[.,]/)[0].trim()).filter(Boolean));
+// hook classes no longer in the audit that saves by older versions still name (docs/1016: VnInst up to v0.3.4)
+const RETIRED = ['VnInst'];
+export const frameNames = (csv: string) => new Set([...csv.split('\n').slice(1).map(l => l.split(/[.,]/)[0].trim()).filter(Boolean), ...RETIRED]);
 // a name as scanBuffer / qualified give it: a frame = our namespace, the class Fixes itself, or a hook class nested in it
 export const isFrame = (name: string, frames: Set<string>) => {
   if (name === 'Ts3Fixes' || frames.has(name)) return true;
@@ -116,7 +119,7 @@ function selfCheck() {
   assert.deepEqual(q.filter(x => !isFrame(x, fr)), ['Ts3Fixes.Fixes+OrTestOrder+Definition', 'Ts3Fixes.FarSurfaceCore+Mirror']);
   assert.equal([...qualified(Buffer.from('Ts3Fixes.Fixes+RcLot', 'utf16le')).keys()].join(), 'Ts3Fixes.Fixes+RcLot');
   assert.ok(isFrame('VnInst', fr) && !isFrame('RcLot', fr) && !isFrame('Ts3Agent.Plugin', fr));
-  const real = frameNames(readFileSync(AUDIT, 'utf8')); assert.ok(real.size > 500 && real.has('FvRouteHook') && isFrame('VnInst', real) && isFrame('Ts3Fixes.Fixes+VnStart', real) && !real.has('OrTestOrder'));
+  const real = frameNames(readFileSync(AUDIT, 'utf8')); assert.ok(real.size > 500 && real.has('FvRouteHook') && real.has('VnInst') && isFrame('VnInst', real) && isFrame('Ts3Fixes.Fixes+VnStart', real) && !real.has('OrTestOrder'));
   assert.ok(isFrame('Ts3Fixes', fr) && !isFrame('Ts3Fixes.Fixes+RcLot', fr) && isFrame('Ts3Fixes.Fixes+VnStart', fr), 'only known hook classes are frames');
   const skip = namesFromSource(['class Mirror {} class Station {} class Definition {} class Keeper {}']).types;
   assert.ok(!skip.has('Mirror') && !skip.has('Station') && !skip.has('Definition') && skip.has('Keeper'), 'EA and common names are not ours');

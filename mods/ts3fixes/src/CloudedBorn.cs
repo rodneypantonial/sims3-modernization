@@ -815,11 +815,12 @@ namespace Ts3Fixes
                 CbSaveFlush(bIsTravelling);
                 double ms = (CbNowUs() - t0) / 1000.0;
                 uint r = SaveGameOrig(info, bIsTravelling);
+                SaveNamesLog("save");
                 ScAfterSave(sc, bIsTravelling, r, ms);
                 return r;
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
-            public static uint SaveTravelHook() { long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
+            public static uint SaveTravelHook() { long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); SaveNamesLog("save"); ScAfterSave(sc, true, r, ms); return r; }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
         }
 

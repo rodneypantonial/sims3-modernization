@@ -576,3 +576,9 @@ tools/selftest/wishcontent/run.ts PURE
 tools/harness/save-names.ts PURE
 tools/harness/save-removal-verdict.ts PURE
 tools/selftest/savedlanding/run.ts PURE
+tools/selftest/savenames/run.ts PURE
+tools/selftest/plantalarms/run.ts PURE
+tools/saved-hook-names.ts PURE
+tools/harness/save-names.ts PURE
+tools/selftest/savedlanding/run.ts PURE
+tools/selftest/socialworker/run.ts PURE

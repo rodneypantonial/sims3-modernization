@@ -19,6 +19,7 @@ namespace Ts3Agent
     //   tiles: lot tiles (as build_layout's origin + map tile); weeds: each plant gets weeds, so Tend Garden has two chores
     //   on it (weed, water); skill: the selected Sim's gardening level (cheat, setup only). Roots @plant0, @plant1: the
     //   plants in order, for do_interaction and reflect.
+    //   npc_lot: true: on the home of another household instead.
     //   box: {type: "LightFloorLamp", name: "lamp", plant: 0} (repro tendclip-check, docs/895 §2): the 8 tiles round that plant
     //   each get one object of that class (catalogue name hint first), set on the tile centre without a placement search,
     //   so the plant is closed in by objects, not walls. Answer "box": the objects placed; gate on its count (8).
@@ -38,6 +39,13 @@ namespace Ts3Agent
             Sim s = PlumbBob.SelectedActor;
             if (s == null) throw new McpException("no selected Sim");
             Lot lot = s.LotCurrent;
+            if (a.Bool("npc_lot", false))  // the occupied home with the lowest id that is not the active household's (repro plant-alarm-repair)
+            {
+                lot = null;
+                foreach (Lot l in LotManager.AllLots)
+                    if (l != null && l.IsResidentialLot && l.Household != null && l.Household != s.Household && (lot == null || l.LotId < lot.LotId)) lot = l;
+                if (lot == null) throw new McpException("no occupied NPC home");
+            }
             if (lot == null || lot.IsWorldLot) throw new McpException("the selected Sim is on no lot");
             string seedName = a.Str("seed", "Tomato");
             IngredientData data;
