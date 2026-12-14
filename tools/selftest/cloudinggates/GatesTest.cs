@@ -268,9 +268,14 @@ static class GatesTest
             Eq(3, d[0x42], "drop: a known lot keeps counting past the bound");
             Eq("clouded-create: dropped lot=0x000000000000002A n=7", CloudedCreateCore.DropLine(0x2A, 7), "drop line keys");
         }
-        Eq(true, CloudedCreateCore.PageOne(true, false), "clouded: page in");
-        Eq(false, CloudedCreateCore.PageOne(false, false), "paged in meanwhile: skip");
-        Eq(false, CloudedCreateCore.PageOne(true, true), "backed off: skip");
+        Eq(true, CloudedCreateCore.PageOne(true, false, false), "clouded: page in");
+        Eq(false, CloudedCreateCore.PageOne(false, false, false), "paged in meanwhile: skip");
+        Eq(false, CloudedCreateCore.PageOne(true, true, false), "backed off: skip");
+        Eq(false, CloudedCreateCore.PageOne(true, false, true), "only EA's placeholders: stays deferred (sv-mbx-smoke 1214: 11 of 11 lots paged in)");
+        Eq(true, CloudedCreateCore.Placeholders(true, false, true), "deferred lot with EA's mailbox and trash can");
+        Eq(false, CloudedCreateCore.Placeholders(false, false, true), "not a save-load deferred lot: as before");
+        Eq(false, CloudedCreateCore.Placeholders(true, true, true), "a household on the lot: pages in");
+        Eq(false, CloudedCreateCore.Placeholders(true, false, false), "another object on the lot: pages in");
 #endif
 #if SLICED
         // ---- venue hooks H1 / H2 on the sliced page-in (CloudedSlicedCore.cs) ----

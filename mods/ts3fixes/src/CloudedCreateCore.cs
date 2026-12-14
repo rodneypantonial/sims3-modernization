@@ -17,8 +17,12 @@ namespace Ts3Fixes
         public static bool VectorLook(bool baseline, int prev, int count) { return baseline || (prev >= 0 && count > prev); }
         // a fresh object on a rise: not in the last look and not ours / already reported
         public static bool Fresh(bool baseline, bool wasListed, bool seen) { return !baseline && !wasListed && !seen; }
-        // CdPageOne: a queued lot pages in only while still clouded and not backed off
-        public static bool PageOne(bool clouded, bool backedOff) { return clouded && !backedOff; }
+        // CdPageOne: a queued lot pages in only while still clouded, not backed off and holding more than EA's own placeholders
+        public static bool PageOne(bool clouded, bool backedOff, bool placeholders) { return clouded && !backedOff && !placeholders; }
+        // EA's world start runs Lot.EnsureLotObjects on every lot a save load deferred (empty by then) and makes a mailbox and trash
+        // can there: no reason to load the lot, CbClearEnsure removes them before the page-in. Only a deferred lot without a
+        // household; worldContentOnly false (another object, or one script does not see yet) still pages in.
+        public static bool Placeholders(bool deferred, bool hasHousehold, bool worldContentOnly) { return deferred && !hasHousehold && worldContentOnly; }
         // docs/370 §196: no silent loss. A create the detector could not judge (pending list full, or never placed by maxAge) is
         // counted per lot (the lot at its position, 0 = none known) and logged as `clouded-create: dropped lot= n=` at every summary.
         // shortcut: at most kDropLots distinct lots are kept (a few KB), the rest share lot 0xFFFFFFFFFFFFFFFF; raise it if that bucket shows up.

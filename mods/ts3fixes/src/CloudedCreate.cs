@@ -228,13 +228,20 @@ namespace Ts3Fixes
             }
         }
 
+        static bool CdPlaceholders(ulong id)
+        {
+            Lot lot = LotManager.GetLot(id);
+            return lot != null && CloudedCreateCore.Placeholders(CslDeferred(id), lot.Household != null,
+                CloudedCore.WorldContentOnly(CloudedIc.LotCount(Lo(id), Hi(id)), CbEnsureObjects(lot).Count, CbPonds(lot).Count));
+        }
+
         // inside CbStep's must-load section: one detector page-in per frame, before the background fill
         static bool CdPageOne()
         {
             while (sCdPage.Count > 0)
             {
                 ulong id = sCdPage[0]; sCdPage.RemoveAt(0);
-                if (!CloudedCreateCore.PageOne(CdClouded(id), CbBackedOff(id))) continue;
+                if (!CloudedCreateCore.PageOne(CdClouded(id), CbBackedOff(id), CdPlaceholders(id))) continue;   // a later create queues the lot again
                 if (CbPageIn(id, "clouded-create")) sCdPageIns++;
                 return true;
             }
