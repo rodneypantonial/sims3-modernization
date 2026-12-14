@@ -66,6 +66,9 @@ namespace Ts3Fixes
         class CbLotState { public int Count; public uint Census; }
         class RcLot { public List<string> Census; }
         static bool sSaveBarrier, sCarryRedo;
+        // model stand-ins for the lot in flight (CloudedSliced.cs / CloudedRecloud.cs are not compiled here)
+        class RcSlice { public ulong Id; }
+        static ulong sSpiFlight, sCbNow; static RcSlice sRcSlice;
         static int AliveN; static void SbAlive() { AliveN++; }
         static Dictionary<ulong, bool> sCarry = new Dictionary<ulong, bool>();
         static List<CbCheck> sCbChecks = new List<CbCheck>();
@@ -457,7 +460,7 @@ namespace Ts3Fixes
             Live = Ls(L(1, "A")); SgJudge(K(10, 2), Ls(L(1, "A"), L(2, "B")), null, 0); Ok(sSgShort.Count == 1 && sSgShort[0].Source.Count == 2, "newest verdict replaces the old one");
             SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); Ok(SgRefuse(false, "save"), "once: a world quit forgets who was asked");
             Reset(); Instantiator.kCloudedSaveRefuseShort = false;
-            Exempt.Add(10); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); Exempt.Clear(); Ok(SgRefuse(false, "save"), "once: a lot that was only logged is still refused once");
+            Exempt.Add(10); SgJudge(K(10, 3), src, null, 0); Ok(SgRefuse(false, "save"), "once: a household lot is refused once (review F6: checked, not only logged)"); SgBegin(); Exempt.Clear(); Ok(!SgRefuse(false, "save"), "once: that lot, asked as household, is written at the next save");
             // load line
             Reset(); SgLoadLine(); Ok(Log.Count == 1 && Logged("kCloudedSaveRefuseShort=1 "), "only the setting when save-complete is on");
             Log.Clear(); Instantiator.kCloudedSaveRefuseShort = false; SgLoadLine(); Ok(Logged("kCloudedSaveRefuseShort=0 "), "setting off is logged too");
