@@ -5770,3 +5770,5 @@ Route plans per real second rise only because the sim runs faster (same plans pe
 - 2026-12-14 test/clouded-save-fix-steam-1214 @cc24a0880: Steam set csfix-1214-steam167b (saveload-fixes + household-objects-1214, merged 3-way), queue saveload-resave-1214-steam pinned to it; compiled, gated, not yet played.
 
 - 2026-12-15 test/clouded-save-fix-steam-1214: Steam save matrix queue save-matrix-csfix-1214-steam (Duet 0e383d217 repinned to csfix-1214-steam167b, clouding on, BP SV IP, gateBranch = this branch), written, dry-run green, plays after saveload-resave-1214-steam; mutation records for CloudedSlicedCore (10/10) and save-lot-records (8/8); six Lenovo-only queues moved to queues/lenovo/.
+
+- 2026-12-14 integration/clouding-1215-steam @581485065: Steam set clouding-1215-steam167, queue clouding-1215-steam; compiled, gated, not yet played. Left out: duet/household-objects (contained via bugfix/household-objects-1214), AW18 (conflicts with the 1212b repro guards), AW26 (live-tour.ts conflicts, 11 hunks).
