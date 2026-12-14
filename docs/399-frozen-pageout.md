@@ -851,3 +851,63 @@ Queue `clouded-allon-compare-1210`, job `allon-compare-sv-1210` (set 1208u): the
 Diag added (no behaviour change): while a lot is frozen, the managed `GameObject.Destroy` hook (`DrPlDestroyHook`) notes id -> class (cap 4096, cleared at FpoBegin); a failing end check adds `recloud: frozen-check lot=... game-destroyed classes=[id=Class,...]` (`?` = no managed Destroy seen, i.e. a native destroy). Check at the rerun: with 1208v the line should read `frozen-check ... ok`; if it still FAILs, the classes line names the cause.
 
 Other SV extras of the same job [inferred, EA transients, not ours]: `+CarServiceSedan@L0` on rabbit-hole lot 0x0908001FD5991D50 (runtime id, `src=script`, `outside=1/0`, service car of an arriving Sim); `+SocialJigOnePerson@L2` at 28 Hour Wellness Gym 0x6C11001D27D24720 (`via=save`, 220 live / 219 saved: the census already read 220 objects with "a Sim is on the lot" before the save; a runtime social jig is not saved).
+
+## 19. AW21: does every page-in pass the F gate? Two-thread page-in test (2026-12-14, branch `duet/pagein-threads` off `test/clouded-save-fix-steam-1214` @8974e549c, NOT RUN in game)
+
+Rodney: races and deadlocks are proven offline and detected passively; no game repro forces them. Read in 8974e549c.
+
+### 19.1 Proof chain [verified in code unless marked]
+
+- P1. F starts only after `RcOutIter`'s gates, which refuse a lot that has a row (`CloudedRecloud.cs:1420`, "is clouded already"), a lot whose page-in check is queued (`:1424`) and a lot in the sliced pipeline (`:1425`, `SpiRecloudRefusal`).
+- P2. The row is written inside the last F step, and `FpoFDrive` clears F in that same call (`CloudedFrozenPageOut.cs:550-555`). So outside an F step, `FpoInF(id)` implies `CbIndex(id) < 0`. Inside an F step, a reader sets the cancel for later (`sFpoRunning`, `FpoFCancel`).
+- P3. `CbPageIn` answers "already whole" for a lot with no row: it does not load and it does not cancel F (`CloudedBorn.cs:1689`). So a direct caller that meets an F lot can never load the lot a second time. The only harm is the O3-a stale facts: the caller changes the lot and the drop then runs on the census taken at the freeze. Only callers that change the lot carry that harm, and those are the `CbFirst` readers, which are gated (`CloudedBorn.cs:2486-2492`).
+- P4. `RcIsOut(id)` (`sRcLots`) is set at the drop end (`CloudedRecloud.cs:1906`, `:1963`) and cleared in `RcFinish` (`:2093`). RcOut refuses a lot while its check is queued (P1). So `RcIsOut` implies the lot is not in F. [inferred: a check that never reaches `RcFinish` leaves a stale entry. That lot is still refused by `:1424`]
+- P5. `SpiWantLot` refuses a lot with no row (`CloudedSliced.cs:151`), and RcOut refuses a lot in the pipeline (P1). So no sliced start (`SpiRequest`, `SpiStart`, `SpiFloorStart` from fill or preload) meets an F lot.
+- P6. Every save path ends F before EA writes: `CloudedSaveBarrier.cs:264` (`RcSliceFlushAny`), and the F step check answers "save" (`CloudedFrozenPageOut.cs:566`).
+- All page-in callers run on the sim thread. No page-in loop below yields between building its list and calling `CbPageIn`, so no lot can enter F in between.
+
+### 19.2 Direct `CbPageIn` callers (no `CbFirst` / `FpoFirst` in front)
+
+Filter = what gives the caller its lot id. "Row" means it comes from a `CloudedIc` row walk, `CbIndex >= 0`, or a native row flag. A row-filtered caller cannot meet an F lot (P2).
+
+| file:line | passes the gate? | can it meet an F lot? |
+|---|---|---|
+| CloudedBorn.cs:2355 CbPageAll | no | no: `CbIndex < 0` skipped (proven) |
+| CloudedBorn.cs:2492 CbFirst | it is the gate (FpoFirst first, before the CbCount gate) | handles it (proven) |
+| CloudedBorn.cs:2649 must-load | no | no: `CbIndex < 0` skipped (proven) |
+| CloudedBorn.cs:2682 fill | no | no: row walk, `RcIsOut` / `RcSlicing` skipped (proven) |
+| CloudedBorn.cs:2703 after-flush | no | no: `AfterFlush.Next` keeps rows only (proven) |
+| CloudedBorn.cs:2880 harness pageinsave | no | no: row walk (proven) |
+| CatchupTimed.cs:58 | no | no: `PageLot` needs `CbIndex >= 0` (proven) |
+| CloudedCarry.cs:225 / :298 (harness) | no | no: rows with `CslDeferred` (row flag) (proven; that `Expect` answers 0 for a lot with no row is [inferred]) |
+| CloudedCreate.cs:249 | no | no: `CdClouded` row cache keyed by count + native `Gen` (proven if `Gen` changes on every row change [inferred]) |
+| CloudedHbSailLive.cs:182 | no | no: `RcIsOut(port)` (P4) |
+| CloudedHolderCheck.cs:32 | no | no: row walk (proven) |
+| CloudedHouseboats.cs:388 HbPageUnit | no | no: unit members from rows, plus the asked id, which has a row (`HbUnitBorn > 0`) (proven) |
+| CloudedHouseboatsLive.cs:95 | no | no: `RcIsOut(port)` (P4) |
+| CloudedMapTag.cs:327 MtNeed | no | inferred no: `sMt` keeps tags of clouded lots. `MtSweep` drops a tag once its lot is in, and runs every step after a `Gen` change. An F lot needs a page-in, a finished check and a later RcOut first |
+| CloudedPageInSeam.cs:50 PsStep (preload) | no | no: queue purged of `CbIndex < 0` in the same call (proven) |
+| CloudedRabbitHoleLive.cs:116 | no | no: row walk (proven) |
+| CloudedRecloud.cs:2582 save | no | no: `sRcLots` (P4); F was ended by the save (P6) |
+| CloudedRecloud.cs:2665 / :2837 recloud-in | no | no: `CbIndex < 0` skipped (proven) |
+| CloudedRecloudUnit.cs:162 / :175 | no | no: `hbId` is out (`RcIsOut`), and unit ops use the one-call RcOut, never F steps (proven) |
+| CloudedRhQuery.cs:177 RhqPageOne | no | no: `RhqOut` keeps rows only (proven) |
+| CloudedSaveAll.cs:65 | no | no: `CbIndex >= 0` (proven) |
+| CloudedSaveGuard.cs:524 / :550 | no | no: `SgOut` row walk and `CslDeferred` (proven) |
+| CloudedSaveLoad.cs:543 / :754 | no | no: rows with `CslDeferred` (proven) |
+| CloudedSliced.cs:59 SpiFloorStart | no | no: the id comes from fill or preload (rows) (P5) |
+| CloudedSliced.cs:269 / :387 / :388 / :408 (SpiStart, slice end) | no | no: queued only with a row (P5) |
+| SpiRequest (CloudedSliced.cs:437) | no (queues only) | no: `SpiWantLot` (P5) |
+| Not in the handoff list: CloudedShell.cs:54, CloudedSpecial.cs:463, CloudedSpawnerSweep.cs:138 / :221, CloudedTimeStatue.cs:127 / :292, CloudedWeatherStone.cs:73 / :244, CloudedWorldTypes.cs:357 / :398 / :420, CloudedVenues.cs:429 (harness), DesimReturn.cs:157, GraveLookup.cs:62 | no | no: each filters on a row (row walk or `CbIndex >= 0`; DesimReturn through `RetDecide(homeClouded)`, GraveLookup through `Decide(lotOut)`) (proven) |
+
+Verdict: no direct page-in passes the gate, and none needs to. No direct caller can be handed an F lot. MapTag is the one link that is inferred rather than proven. Even if a caller did meet an F lot, P3 means it would load nothing. The O3-a harm needs a caller that then writes to the lot, and every such caller goes through `CbFirst`. No code change is proposed.
+
+### 19.3 Two-real-threads test `native/ts3native/pagein-threads-test.h`
+
+Same style as `devlist-test.h`: two real threads and mutant markers in the file. It is a model of the managed steps, because the product code is C#. Each step names the C# it stands for. Lock order: the lot (lot+0xD0) first, then Sims by rising id.
+
+- Phase 1: the sim thread (bring-in, F steps, a `CbFirst` reader that changes the lot, a direct `CbPageIn` that meets the F lot, the drop) runs against a route worker. The worker reads the lot under its lock, then attaches to the actor and target Sims by rising id. 1 in 8 of its jobs route household Sim 0 into the lot.
+- Phase 2: the same sim thread runs against the save helper (lot, then every Sim by rising id).
+- Checks: C1 whole lot (live + paged == made; never live objects beside a written row) for every observer; C2 no NPC route into an out lot; C3 no drop while a household Sim routes into the lot; C4 rank check at every acquire (passive lock-order detector); C5 timed acquires (1 s, deadlock); C6 end state.
+- Result here (Linux, g++ 13, 4 cores): baseline passes 50 of 50 runs, about 0.15 s each. Mutants: 12 of 12 killed in each of 3 runs of `run-mutants.ts`: gate removed, gate behind the row check, cancel leaves F running, page-in of a lot with no row loads, page-in without the lot lock, drop without the lot lock, route not cancelled at the drop, household exemption removed, worker takes Sims before the lot, Sims taken by falling id, save helper without the lot lock, re-cloud takes a clouded lot.
+- Not done: not built with cl and not included in `selftest.cpp` (std threads beside `windows.h`, so it was left standalone). Run it with the g++ or cl line in its header.
