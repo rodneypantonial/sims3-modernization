@@ -155,7 +155,9 @@ namespace Ts3Fixes
             public override ParameterInfo[] GetParameters() { return mParams; }
             public override bool IsGenericMethod { get { return false; } }
             public override Type ReturnType { get { return mLive.ReturnType; } }
+#if SELFTEST  // the desktop runtime asks for it, the game's mscorlib does not have it
             public override ICustomAttributeProvider ReturnTypeCustomAttributes { get { return mLive.ReturnTypeCustomAttributes; } }
+#endif
             public override MethodInfo GetBaseDefinition() { return mLive.GetBaseDefinition(); }
             public override MethodAttributes Attributes { get { return mLive.Attributes; } }
             public override RuntimeMethodHandle MethodHandle { get { return mLive.MethodHandle; } }

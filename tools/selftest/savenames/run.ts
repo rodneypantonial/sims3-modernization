@@ -20,6 +20,6 @@ if (n !== 2) throw new Error(`expected 2 PrecreateOrig stubs, found ${n}`);
 const copy = join(out, 'SaveNames.stubbed.cs');
 writeFileSync(copy, hooks);
 const exe = join(out, 'savenames-test.exe');
-execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
+execFileSync(CSC, ['/nologo', '/optimize+', '/define:SELFTEST', '/platform:x86', '/langversion:5', `/out:${exe}`,
   join(import.meta.dirname, 'SaveNamesTest.cs'), join(import.meta.dirname, 'Fakes.cs'), copy, join(SRC, 'SaveNamesCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
