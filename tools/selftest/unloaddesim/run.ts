@@ -19,17 +19,18 @@ function run(core: string, cloud: string, tag: string): boolean {
   try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
 }
 
-const core = readFileSync(join(SRC, 'UnloadDesimCore.cs'), 'utf8');
-const cloud = readFileSync(join(SRC, 'CloudedCore.cs'), 'latin1');
+const rdn = (p: string, enc: BufferEncoding) => readFileSync(p, enc).replace(/\r\n/g, '\n');   // pins are written LF; the tree is CRLF on Windows
+const core = rdn(join(SRC, 'UnloadDesimCore.cs'), 'utf8');
+const cloud = rdn(join(SRC, 'CloudedCore.cs'), 'latin1');
 
 // game side: pinned by text (the game DLLs are not loadable here)
-const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
-const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
-const t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
-const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), fp = readFileSync(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
-const ds = readFileSync(join(SRC, 'DesimSave.cs'), 'utf8');
-const frb = readFileSync(join(SRC, 'FarSimRebuild.cs'), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''), fhs = readFileSync(join(SRC, 'FarHoldSims.cs'), 'utf8'), fpo = readFileSync(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1');
-const dr = readFileSync(join(SRC, 'DesimReturn.cs'), 'utf8'), rcl = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'latin1');
+const ud = rdn(join(SRC, 'UnloadDesim.cs'), 'utf8');
+const born = rdn(join(SRC, 'CloudedBorn.cs'), 'latin1');
+const t4 = rdn(join(SRC, 'FarSimT4.cs'), 'utf8');
+const ft = rdn(join(SRC, 'FarTake.cs'), 'utf8'), fp = rdn(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = rdn(join(SRC, 'Instantiator.cs'), 'latin1');
+const ds = rdn(join(SRC, 'DesimSave.cs'), 'utf8');
+const frb = rdn(join(SRC, 'FarSimRebuild.cs'), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''), fhs = rdn(join(SRC, 'FarHoldSims.cs'), 'utf8'), fpo = rdn(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1');
+const dr = rdn(join(SRC, 'DesimReturn.cs'), 'utf8'), rcl = rdn(join(SRC, 'CloudedRecloud.cs'), 'latin1');
 const shape: [string, boolean][] = [
   // docs/handoff/far-rebuild-1212.md
   ['rebuild: the three switches default off', ['kFarRebuildUnseen', 'kCloudedDesimWake', 'kCloudedDesimTied'].every(k => inst.includes(`public static bool ${k} = false;`))],
@@ -45,7 +46,7 @@ const shape: [string, boolean][] = [
     && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), DsPlayer(d), home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
     && ds.includes('Exists(r => DsDoomed(r.D))')],
   ['G2: unreadable scope stays household; IsPlayerDesc itself unchanged', /static bool DsPlayer\(SimDescription d\)\s*\{\s*try \{[^}]*\}\s*catch \(Exception\) \{ return true; \}/.test(ds)
-    && readFileSync(join(SRC, 'PlayerScopeCore.cs'), 'utf8').includes('return descNull || householdNull || activeNull || sameHousehold || simSelectedOrSelectable;')],
+    && rdn(join(SRC, 'PlayerScopeCore.cs'), 'utf8').includes('return descNull || householdNull || activeNull || sameHousehold || simSelectedOrSelectable;')],
   ['G2: detection: counter and log tail', ds.includes('if (noActive) { sDsNoActive += n.Made; PatchCounters()[kDsNoActive] = sDsNoActive; }') && ds.includes('(noActive ? " no-active-household=1" : "")')],
   ['G1: ClearArea asks the placeholder rule last', /if \(!FarSurface\.UnloadConfirmed\(lot\.LotId, out far\)\) \{ refs \+= "far in flight " \+ far; return false; \}\r?\n(\s*\/\/[^\n]*\n)*\s*return Ft4UnloadLot\(lot, ref refs\);\r?\n        \}/.test(ud)],
   ['G1: take = placeholder destroyed, record marked no-placeholder, counted; scope and unreadable keep the lot', t4.includes('a = UnloadDesimCore.PlaceholderOnUnload(live, live && p.LotCurrent == lot, IsPlayerDesc(d)); }')
@@ -177,13 +178,13 @@ const shape: [string, boolean][] = [
   ['reinstate log lines', /"desim: reinstate sim=" \+ d\.FullName \+ " lot=0x"/.test(ud) && /" why=load"/.test(ud) && /"desim: reinstate count made="/.test(ud)],
   ['reinstate reset per world (pending + retry list)', /sUdRsPending = false; sUdRsRetry\.Clear\(\); \}/.test(ud)],
   ['retry bounded by AfterTry, re-decided, only after the pass', /int next = UnloadDesimCore\.AfterTry\(s != null, tries\);\s*if \(next == UnloadDesimCore\.kRtRetry\) sUdRsRetry\.Add/.test(ud) && /if \(UdRsDecide\(e\.Key, e\.Value\) != UnloadDesimCore\.kRsYes\)/.test(ud) && /UdRsMake\(e\.Key, e\.Value, 2\)/.test(ud) && /sUdRsRetry\.Count > 0 && !sUdRsPending/.test(ud)],
-  ['save make: in SbRun before the barrier, both removal sites noted', /noSim = DsBeforeSave\(travel, kind\)/.test(readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8')) && /DsNote\(s\);/.test(ud) && /DsNote\(s\);/.test(ft)],
+  ['save make: in SbRun before the barrier, both removal sites noted', /noSim = DsBeforeSave\(travel, kind\)/.test(rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8')) && /DsNote\(s\);/.test(ud) && /DsNote\(s\);/.test(ft)],
   ['retry count line', /"desim: reinstate retry made="/.test(ud)],
   // docs/410 S3/S4/S6
   ['S3: take + T4 wake use WakeCm (clouding radius for no-placeholder holds)', /UD\.WakeCm\(true, ShortcutOn\("unloaddesimfarwake"\), sFs\.C\.FarRadiusCm, kUhCldCm\)/.test(ft) && /UnloadDesimCore\.WakeCm\(sUhNoPh\.ContainsKey\(id\), cld, sFs\.C\.FarRadiusCm, kUhCldCm\)/.test(t4)],
   ['S4: visitor held at home via HoldAtHome', /UD\.HoldAtHome\(ShortcutOn\("unloaddesimfarblock"\), home != null \? home\.LotId : 0, from\)\) \{ t\.At = home\.EntryPoint\(\)/.test(ft)],
   ['S6: reinstate holds clouded-home residents far, scope first', /r == UnloadDesimCore\.kRsClouded && UdRsHoldFar\(d, home\)/.test(ud) && /d\.CreatedSim != null \|\| IsPlayerDesc\(d\)\) return false;/.test(ft)],
-  ['S6 switches: farfirst OFF, farsim/t3/t4/oneinst follow it', /public static bool kFarFirst = false;/.test(inst) && /case "farsim": case "farsimt3": case "farsimt4": case "farsimoneinst": return ShortcutOn\("farfirst"\);/.test(readFileSync(join(SRC, 'Fixes.cs'), 'latin1'))],
+  ['S6 switches: farfirst OFF, farsim/t3/t4/oneinst follow it', /public static bool kFarFirst = false;/.test(inst) && /case "farsim": case "farsimt3": case "farsimt4": case "farsimoneinst": return ShortcutOn\("farfirst"\);/.test(rdn(join(SRC, 'Fixes.cs'), 'latin1'))],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
