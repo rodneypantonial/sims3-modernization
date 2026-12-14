@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.366-savedefer2"  // bugfix/saveload-resave-1214 = merge/savemark-1214 + load-now judged by its own binds, deferred lots judged by their saved ids
+#define TS3NATIVE_VERSION "0.36.366-savedefer3"  // mark fix: the traveling word no longer blocks the mark; bugfix/saveload-resave-1214 = merge/savemark-1214 + load-now judged by its own binds, deferred lots judged by their saved ids
 // was "0.36.366-savemark1214b"  // merge/savemark-1214 = bugfix/savemark-path-1214 (empty-path check inside SwMarkFile) = fold-mbx-1214-next-1213 (0.36.364) + born-gaps-1213 (defer list of another save, double mailbox; CL_IC_VERSION 19) + save-step-1213 (harness)
 // was "0.36.364-int1212e"  // fold of 2026-12-13 into merge/integration-1212e: far-Sim candidate (363) + lane no-active-household-pagein-1213 (356-nohh1213: flush list bound, lots load without an active household); docs/handoff/integration-1212e-fold3.md
 // was "0.36.363-int1212e"  // fold of 2026-12-13, first merge: 0.36.355 + the far-Sim candidate (0.36.362)

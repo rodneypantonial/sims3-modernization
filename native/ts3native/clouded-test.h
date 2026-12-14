@@ -787,7 +787,9 @@ static void TestClouded() {
             // the row's ext word, not its object count
             g_clSet[0] = row, g_clSet[0].ext = 0x21, g_clSetN = 1, assert(ClIcExpect((DWORD)lotId, 0, 5) == 0x21 && ClIcExpect((DWORD)lotId + 1, 0, 5) == 0), g_clSetN = 0;
             // a travel save leaves the old save file: its list never matches that file
-            assert(SwMarkFile(0, nsrc) == nsrc && !SwMarkFile(1, nsrc) && !SwMarkFile(2, nsrc) && !SwMarkFile(0, NULL) && !SwMarkFile(0, L""));
+            assert(SwMarkFile(0, nsrc) == nsrc && !SwMarkFile(1, nsrc) && !SwMarkFile(3, nsrc) && !SwMarkFile(0, NULL) && !SwMarkFile(0, L""));
+            // an ordinary save with the traveling word set (HasTravelData stays set after any trip) still marks its file
+            assert(SwMarkFile(2, nsrc) == nsrc);
             wcscpy_s(g_clStageSrc, nsrc), g_clStage[0] = row, g_clStageN = 1, g_clLive = true;
             ClSavePost(0, SwMarkFile(1, nsrc));
             assert(GetFileAttributesW(lf) != INVALID_FILE_ATTRIBUTES && load() == 6 && !dfr);
@@ -851,7 +853,9 @@ static void TestClouded() {
                 const ClU64 m3 = save(0, 0);
                 assert(m3 && m3 == ClFileMark(fresh));
                 to = nsrc, put = NULL;  // travel: no file
-                assert(save(1, 0) == 0 && !g_swDone[0] && save(1, 1) == 0 && save(0, 1) == 0 && !g_swDone[0]);
+                assert(save(1, 0) == 0 && !g_swDone[0] && save(1, 1) == 0 && !g_swDone[0]);
+                // an ordinary save with the traveling word set (HasTravelData, set after any trip) marks its file all the same
+                assert(save(0, 1) == ClFileMark(nsrc) && !wcscmp(g_swDone, nsrc));
                 gameR = 0x11, assert(save(0, 0) == ~0ull && !g_swDone[0]);  // failed at the last step: no list
                 infoR = gameR = 4, assert(save(0, 0) == ~0ull);
                 gameR = 0, assert(save(0, 0) == 0);  // the info step's path counts only when it worked

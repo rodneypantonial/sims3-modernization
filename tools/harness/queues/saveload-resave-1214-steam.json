@@ -163,9 +163,9 @@
         "cloudedsaveload: pageone none deferred"
       ]
     },
-    "^ts3native 0\\.36\\.366-savedefer2 ": {
+    "^ts3native 0\\.36\\.366-savedefer3 ": {
       "match": [
-        "ts3native 0.36.366-savedefer2 loaded"
+        "ts3native 0.36.366-savedefer3 loaded"
       ],
       "noMatch": [
         "ts3native 0.36.366-savemark1214b loaded",
@@ -571,10 +571,10 @@
     },
     "clouded: saveload defer-list-written .* nhd=0{16} ": {
       "match": [
-        "clouded: saveload defer-list-written lots=3 ids-lots=3 ids=9 clock=0000000000000002 nhd=0000000000000000 mark-us=0 x"
+        "clouded: saveload defer-list-written lots=3 ids-lots=3 ids=40 clock=0000000000000001 nhd=0000000000000000 mark-us=0 x.defer (save file not readable)"
       ],
       "noMatch": [
-        "clouded: saveload defer-list-written lots=3 ids-lots=3 ids=9 clock=0000000000000002 nhd=0859DB43AD4B8F2E mark-us=5 x"
+        "clouded: saveload defer-list-written lots=3 ids-lots=3 ids=40 clock=0000000000000001 nhd=01dbd5e7a1b2c3d4 mark-us=812 x.defer"
       ]
     },
     "defer list dropped": {
@@ -851,7 +851,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.366-savedefer2 ": 1,
+        "^ts3native 0\\.36\\.366-savedefer3 ": 1,
         "clouded: saveload defer-list-written lots=[1-9]": 1,
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
@@ -911,7 +911,8 @@
         "saves are refused": 0,
         "scripts are missing": 0,
         "clouded: saveload ids-differ ": 0,
-        "saved-ids lost=[1-9]": 0
+        "saved-ids lost=[1-9]": 0,
+        "clouded: saveload defer-list-written .* nhd=0{16} ": 0
       }
     },
     {
@@ -951,7 +952,7 @@
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "clouded: saveload defer-match yes ": 1,
         "cloudedsaveload: hold lots [1-9]\\d* objects [1-9]": 1,
-        "^ts3native 0\\.36\\.366-savedefer2 ": 1
+        "^ts3native 0\\.36\\.366-savedefer3 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1000,7 +1001,8 @@
         "saves are refused": 0,
         "scripts are missing": 0,
         "clouded: saveload ids-differ ": 0,
-        "saved-ids lost=[1-9]": 0
+        "saved-ids lost=[1-9]": 0,
+        "clouded: saveload defer-list-written .* nhd=0{16} ": 0
       }
     },
     {
@@ -1056,7 +1058,7 @@
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
         "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ": 1,
-        "^ts3native 0\\.36\\.366-savedefer2 ": 1,
+        "^ts3native 0\\.36\\.366-savedefer3 ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
@@ -1155,7 +1157,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.366-savedefer2 ": 1,
+        "^ts3native 0\\.36\\.366-savedefer3 ": 1,
         "clouded: saveload defer-list-written lots=[1-9]": 1,
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
@@ -1210,7 +1212,8 @@
         "saves are refused": 0,
         "scripts are missing": 0,
         "clouded: saveload ids-differ ": 0,
-        "saved-ids lost=[1-9]": 0
+        "saved-ids lost=[1-9]": 0,
+        "clouded: saveload defer-list-written .* nhd=0{16} ": 0
       }
     },
     {
@@ -1265,7 +1268,7 @@
         "^OK   clouded: saveload source recorder \\(DBPF vtable 0x00FB2600 slot \\+0x18 -> \\.nhd open\\): read back ok": 1,
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
-        "^ts3native 0\\.36\\.366-savedefer2 ": 1,
+        "^ts3native 0\\.36\\.366-savedefer3 ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
@@ -1367,7 +1370,7 @@
       },
       "logRequire": {
         "^SKIP clouded: born version 1 Born=0 ": 1,
-        "^ts3native 0\\.36\\.366-savedefer2 ": 1
+        "^ts3native 0\\.36\\.366-savedefer3 ": 1
       },
       "logForbid": {
         "A serious error has occurred": 0,
