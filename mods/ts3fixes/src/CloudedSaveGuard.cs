@@ -131,6 +131,10 @@ using Sims3.SimIFace;
 // mutant: ["a deferred lot stays short when its objects are back", "(e.K.RowLost = SgRowLost(e.Id)) > 0", "e.K.RowLost > 0"]
 // mutant: ["what a Sim takes later counts as lost", "if (e.K.RowLost > 0 && (e.K", "if (e.K.Defer && (e.K"]
 // mutant: ["an unknown id list is a loss", "all == uint.MaxValue || on == uint.MaxValue || ", ""]
+// mutant: ["load-now: a lot that is gone is held at every save and trip", "if (CloudedIc.LotCount(Lo(id), Hi(id)) < 0 && LotManager.GetLot(id) == null)\n            {", "if (false)\n            {"]
+// mutant: ["load-now: a lot native cannot count is gone", "if (CloudedIc.LotCount(Lo(id), Hi(id)) < 0 && LotManager.GetLot(id) == null)", "if (LotManager.GetLot(id) == null)"]
+// mutant: ["load-now: a lot the scripts do not have yet is gone", "if (CloudedIc.LotCount(Lo(id), Hi(id)) < 0 && LotManager.GetLot(id) == null)", "if (CloudedIc.LotCount(Lo(id), Hi(id)) < 0)"]
+// mutant: ["load-now: a lot that is gone ends silently", "ShortcutLog(l); DiagLine(l);\n                return;", "return;"]
 // mutant: ["load-now: a lot that lost objects is fine", "if (k.RowLost > 0 || k.RowExtra > 0) SgJudge(k, null, null, 0);", ""]
 // mutant: ["no scripts: kept over a world quit", "sSgNoScript.Clear(); ", ""]
 // mutant: ["no scripts: loaded a second time", "return sSgNoScript.ContainsKey(id) || sSgPartial", "return sSgPartial"]
@@ -364,9 +368,18 @@ namespace Ts3Fixes
             return x > 0 ? (int)x : 0;
         }
 
-        // load-now ended the row of a lot that lost objects or has one too many: no check comes for it, the next save asks
+        // load-now ended the row of a lot that lost objects or has one too many: no check comes for it, the next save asks.
+        // Review F7: native ends the row of a lot it cannot find (ClPageInPrep -5, no objects to count: ClRowEnds). Nothing of it stands in
+        // the town and no save can write it: one line, no entry, so no save is refused and no trip held for it. Gone for native (LotCount
+        // -1, its own test) and for the script side both: a lot either side still has is judged as before.
         static void SgRowShort(ulong id)
         {
+            if (CloudedIc.LotCount(Lo(id), Hi(id)) < 0 && LotManager.GetLot(id) == null)
+            {
+                string l = "save-guard: load-now ended the row of lot=0x" + id.ToString("X16") + ", which is not in the town: nothing to check (the old save file still holds it)";
+                ShortcutLog(l); DiagLine(l);
+                return;
+            }
             CbCheck k = new CbCheck();
             k.Id = id; k.Defer = true; k.Why = "load-now"; k.RowLost = SgRowLost(id); k.RowExtra = SgRowExtra(id, -1);
             k.N = CloudedIc.DeferRow(Lo(id), Hi(id), 0); k.C = CloudedIc.DeferRow(Lo(id), Hi(id), 1);

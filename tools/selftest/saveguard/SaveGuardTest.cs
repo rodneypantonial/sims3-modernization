@@ -224,6 +224,11 @@ namespace Ts3Fixes
             k.Defer = true; Ok(SgLoaded(k, -7, false) == -7 && k.RowLost == 0, "saved ids: a refused page-in is not asked");
             // load-now: no check comes for the lot, the verdict is made there
             Reset(); Count = 3; CloudedIc.All = 3; CloudedIc.OnSaved = 2; SgRowShort(10); Ok(sSgShort.Count == 1 && SgRefuse(false, "save") && Logged("saved-ids lost=1 source=3"), "load-now: a lost object is refused at the next save");
+            // review F7: the row of a lot that is not in the town ended at load-now: one line, nothing held
+            Reset(); LotManager.None = 10; CloudedIc.All = 3; CloudedIc.OnSaved = 0; OnLot = -1; SgRowShort(10);
+            Ok(sSgShort.Count == 0 && Log.Count == 1 && Logged("load-now ended the row of lot=0x000000000000000A, which is not in the town") && !SgRefuse(false, "save") && !SgRefuse(false, CloudedSaveGuardCore.kHold), "load-now: a lot that is gone is named once, no save or trip held");
+            Reset(); LotManager.None = 10; CloudedIc.All = 3; CloudedIc.OnSaved = 0; OnLot = 0; SgRowShort(10); Ok(sSgShort.Count == 1, "load-now: a lot native still counts is judged");
+            Reset(); LotManager.None = 0; CloudedIc.All = 3; CloudedIc.OnSaved = 0; OnLot = -1; SgRowShort(10); Ok(sSgShort.Count == 1, "load-now: a lot the town has is judged"); OnLot = 0;
             Reset(); Count = 2; CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 3; SgRowShort(10); Ok(sSgShort.Count == 0 && !SgRefuse(false, "save"), "load-now: every saved id in, nothing to judge");
             // one too many (native -21 with every saved id there): doubled by the load, refused like a short lot; what stood there before is not
             Reset(); CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 4;
