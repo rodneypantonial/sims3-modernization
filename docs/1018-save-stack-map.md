@@ -10,7 +10,7 @@
 
 ## Game jobs, in this order (none has run)
 1. `save-stack-dump-1214-ea.json` / `-steam.json` (about 8 min): dump on, map off. Pass: `off=0` and at least 20 `fits` lines on frames other than #0. The other jobs wait for this one.
-2. `save-stackmap-1214-ea.json` / `-steam.json`: saves with the map, loaded without and with the mod, then `save-stackmap-verdict.ts`.
+2. `save-stackmap-1214-ea.json` / `-steam.json`: saves with the map, loaded without and with the mod, then `save-stackmap-verdict.ts`. The switch-off pair runs first; without a frame of ours on a household stack the verdict is NOT PROVEN (handoff, part 1d).
 3. `save-matrix-stackmap-1214-ea.json`: the full save matrix with the map on (`save-matrix.ts --script-on savestackmap`).
 
 The switch stays off by default until all three have passed.

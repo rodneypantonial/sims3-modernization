@@ -1,8 +1,8 @@
 {
-  "note": "save-stackmap-1214-ea (2026-12-14): does a save made with savestackmap on go on without our mod as an unmodded save does? Correctness only. Run AFTER save-stack-dump-1214-ea has shown off=0. Each load job loads the save of a make job before it. Afterwards: node tools/harness/save-stackmap-verdict.ts with the eight job logs in this order (Sims that start over, missing Sims and objects, household against the unmodded game). No scriptErrorsMax on the van and off arms: what they throw is the comparison.",
+  "note": "save-stackmap-1214-ea (2026-12-14): does a save made with savestackmap on go on without our mod as an unmodded save does? Correctness only. The switch-off pair runs first: without a frame of ours on a household stack the queue ends after 2 of 8 jobs. A green queue alone is no PASS: run node tools/harness/save-stackmap-verdict.ts with the eight job logs (its own order, not the job order) and the ts3native logs of make-off and make-on; after job 1, --dump shows our frames. Minimum 8 mapped stacks and 8 frames of ours: docs/242 section 7 measured 12 (IP) and 35 (BP) stacks refused after the mod was removed; the lower one less 30 percent. Limits: make 15 min (a like job took 5.5 at most on 2026-12-14, plus 2.1 min of play here = 7.6), load 13 min (est 5, a like load with a save took 3.6).",
   "edition": "ea",
   "stopQueueOnFail": true,
-  "gateBranch": "feature/save-stack-map-b-1214",
+  "gateBranch": "test/save-stack-map-value-1214",
   "agentPackage": "game-copy/ts3agent.package.save-stack-map3-1214-ea169",
   "rewind": "off",
   "regexCases": {
@@ -55,17 +55,6 @@
         "ts3fixes: savestackdump: stack 12 task=1f frames=4, session: fits=40 off=0 unknown=1"
       ]
     },
-    "savestackmap: written=[1-9]\\d*, mapped=[1-9]\\d*, .*refused=0\\b": {
-      "match": [
-        "ts3fixes: savestackmap: written=812, mapped=40, no hook frame=700, left as today=72, our code sleeps=72, refused=0",
-        "ts3fixes: savestackmap: written=812, mapped=40, no hook frame=700, left as today=72, our code sleeps=72, nested=1, refused=0"
-      ],
-      "noMatch": [
-        "ts3fixes: savestackmap: written=812, mapped=0, no hook frame=812, left as today=0, refused=0",
-        "ts3fixes: savestackmap: written=812, mapped=40, no hook frame=700, left as today=72, our code sleeps=72, refused=1",
-        "ts3fixes: savestackdump: #1 fits, ret=48 args=40"
-      ]
-    },
     "savestackmap: written=": {
       "match": [
         "ts3fixes: savestackmap: written=812, mapped=40, no hook frame=700, left as today=72, our code sleeps=72, refused=0"
@@ -84,43 +73,35 @@
       "noMatch": [
         "ts3fixes: savestackmap: written=812, mapped=40, no hook frame=700, left as today=72, our code sleeps=72, refused=0"
       ]
+    },
+    "savestackmap: written=[1-9]\\d*, mapped=(?:[89]|[1-9]\\d+), .*refused=0\\b": {
+      "match": [
+        "ts3fixes: savestackmap: written=93, mapped=8, no hook frame=85, left as today=0, refused=0",
+        "ts3fixes: savestackmap: written=93, mapped=12, no hook frame=81, left as today=0, refused=0",
+        "ts3fixes: savestackmap: written=812, mapped=40, no hook frame=700, left as today=72, our code sleeps=72, refused=0",
+        "ts3fixes: savestackmap: written=812, mapped=40, no hook frame=700, left as today=72, our code sleeps=72, nested=1, refused=0"
+      ],
+      "noMatch": [
+        "ts3fixes: savestackmap: written=93, mapped=7, no hook frame=86, left as today=0, refused=0",
+        "ts3fixes: savestackmap: written=93, mapped=12, no hook frame=81, left as today=0, refused=1",
+        "ts3fixes: savestackmap: written=812, mapped=0, no hook frame=812, left as today=0, refused=0",
+        "ts3fixes: savestackmap: written=812, mapped=40, no hook frame=700, left as today=72, our code sleeps=72, refused=1",
+        "ts3fixes: savestackdump: #1 fits, ret=48 args=40"
+      ]
+    },
+    "savestackdump: #\\d+ .*(?:static|instance) Ts3Fixes\\.\\S+::": {
+      "match": [
+        "ts3fixes: savestackdump: #4 fits, ret=8 args=8 depth=0 area=8 params=1 instance Ts3Fixes.Fixes+BuRouteHook::RouteHook(Route) ip=77 vts=0 sum=34b5ca9 this=SimRoutingComponent stack=[] fields=[Int32]"
+      ],
+      "noMatch": [
+        "ts3fixes: savestackdump: #1 fits, ret=8 args=8 depth=0 area=0 params=0 instance Sims3.Gameplay.Abstracts.MinorPet::Simulate() ip=77 vts=0 sum=34b5ca9 this=MinorPetSnake stack=[] fields=[DateAndTime,BehaviorSMCStates]"
+      ]
     }
   },
   "jobs": [
     {
-      "id": "ssm-make-van-ea",
-      "note": "[est 9 min] reference: save made without our mod",
-      "asi": "none",
-      "ourMods": false,
-      "save": "Baseline-BP",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "noiseCheck": false,
-      "run": {
-        "repro": "save-stackmap-make-van"
-      },
-      "timeoutMin": 15
-    },
-    {
-      "id": "ssm-load-van-ea",
-      "note": "[est 5 min] reference save, loaded without our mod",
-      "asi": "none",
-      "ourMods": false,
-      "save": "SaveSm-van",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "noiseCheck": false,
-      "run": {
-        "repro": "save-stackmap-load"
-      },
-      "timeoutMin": 13,
-      "agentArm": "sim_gone_load"
-    },
-    {
       "id": "ssm-make-off-ea",
-      "note": "[est 9 min] save made with our mod, savestackmap off",
+      "note": "[est 8 min] save made with our mod, savestackmap off, the dump on: our frames must be on the stacks",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
       "fixesPackage": "game-copy/save-stack-map-b-1214-ea169/ts3fixes.package",
@@ -136,16 +117,22 @@
       },
       "timeoutMin": 15,
       "logRequire": {
-        "^ts3native 0\\.36\\.350-v035rc1 ": 1
+        "^ts3native 0\\.36\\.350-v035rc1 ": 1,
+        "savestackdump: #\\d+ .*(?:static|instance) Ts3Fixes\\.\\S+::": 8
       },
       "logForbid": {
         "^FAIL\\b": 0,
-        "savestackmap: written=": 0
-      }
+        "savestackmap: written=": 0,
+        "savestackdump lines capped|other lines capped": 0
+      },
+      "ini": {
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "scriptErrorsMax": 0
     },
     {
       "id": "ssm-load-off-removed-ea",
-      "note": "[est 5 min] that save without our mod: the Sims that start over today",
+      "note": "[est 5 min] that save without our mod: a household Sim and others must start over, else the test is empty and stops here",
       "asi": "none",
       "ourMods": false,
       "save": "SaveSm-off",
@@ -154,10 +141,44 @@
       ],
       "noiseCheck": false,
       "run": {
+        "repro": "save-stackmap-load-off"
+      },
+      "timeoutMin": 13,
+      "agentArm": "sim_gone_load",
+      "scriptErrorsMax": 0
+    },
+    {
+      "id": "ssm-make-van-ea",
+      "note": "[est 8 min] reference: save made without our mod",
+      "asi": "none",
+      "ourMods": false,
+      "save": "Baseline-BP",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "save-stackmap-make-van"
+      },
+      "timeoutMin": 15,
+      "scriptErrorsMax": 0
+    },
+    {
+      "id": "ssm-load-van-ea",
+      "note": "[est 5 min] reference save, loaded without our mod",
+      "asi": "none",
+      "ourMods": false,
+      "save": "SaveSm-van",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
         "repro": "save-stackmap-load"
       },
       "timeoutMin": 13,
-      "agentArm": "sim_gone_load"
+      "agentArm": "sim_gone_load",
+      "scriptErrorsMax": 0
     },
     {
       "id": "ssm-load-off-kept-ea",
@@ -182,11 +203,12 @@
       },
       "logForbid": {
         "^FAIL\\b": 0
-      }
+      },
+      "scriptErrorsMax": 0
     },
     {
       "id": "ssm-make-on-ea",
-      "note": "[est 9 min] save made with our mod, savestackmap and the dump on",
+      "note": "[est 8 min] save made with our mod, savestackmap and the dump on",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
       "fixesPackage": "game-copy/save-stack-map-b-1214-ea169/ts3fixes.package",
@@ -207,8 +229,9 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.350-v035rc1 ": 1,
-        "savestackmap: written=[1-9]\\d*, mapped=[1-9]\\d*, .*refused=0\\b": 1,
-        "savestackdump: stack \\d+ task=\\w+ frames=\\d+, session: fits=[1-9]\\d* off=0 ": 10
+        "savestackmap: written=[1-9]\\d*, mapped=(?:[89]|[1-9]\\d+), .*refused=0\\b": 1,
+        "savestackdump: stack \\d+ task=\\w+ frames=\\d+, session: fits=[1-9]\\d* off=0 ": 10,
+        "savestackdump: #\\d+ .*(?:static|instance) Ts3Fixes\\.\\S+::": 8
       },
       "logForbid": {
         "^FAIL\\b": 0,

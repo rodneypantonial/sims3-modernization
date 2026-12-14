@@ -246203,6 +246203,22 @@
         "note": "the household does only what it is told"
       },
       {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveSm",
+            "Bo SaveSm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street and garden_plant refuses (seen in removal1-1214, 2026-12-14)"
+      },
+      {
         "cmd": "garden_plant",
         "args": {
           "tiles": [
@@ -246254,11 +246270,35 @@
       {
         "cmd": "do_interaction",
         "args": {
+          "sim": "Gale SaveSm",
           "target": "@plant0",
           "interaction": "tend garden"
         },
         "waitS": 4,
-        "note": "a household Sim is busy while the game saves"
+        "note": "second case: a household Sim is busy with a plant while the game saves"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Bo SaveSm",
+          "to": "far"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Bo SaveSm"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30,
+          "hollow": "the household Sim did not start to walk"
+        },
+        "note": "a player's Go Here to the farthest community lot (a walk of minutes). The walk sleeps in SimRoutingComponent.DoRoute under our BuRouteHook.RouteHook (mods/ts3fixes/src/BlockedUse.cs): a certain frame of ours on a household stack. 30 s is a cap, not a measured time: the step ends at the first poll that sees the walk"
       },
       {
         "cmd": "set_speed",
@@ -246267,6 +246307,28 @@
         },
         "waitS": 2,
         "note": "nothing moves between the count and the save"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Bo SaveSm"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Bo SaveSm"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5,
+          "hollow": "the household Sim no longer walks at the save"
+        },
+        "note": "still on the way in the paused game (nothing can change while paused: one poll decides)"
       },
       {
         "cmd": "save_census",
@@ -246306,7 +246368,7 @@
     "fix": "savestackmap (default off): the save gets the stack the unmodded game would write",
     "save": "Baseline-BP",
     "memory": false,
-    "note": "Our mod, switch off: what a save holds today. Same steps as the reference.",
+    "note": "Our mod, switch off: what a save holds today. The dump (log only) shows our frames on the stacks. Same steps as the reference.",
     "steps": [
       {
         "cmd": "autopilot",
@@ -246322,7 +246384,7 @@
         "cmd": "patches",
         "args": {
           "savestackmap": false,
-          "savestackdump": false
+          "savestackdump": true
         },
         "max": 2000,
         "waitS": 1,
@@ -246436,6 +246498,22 @@
         "note": "the household does only what it is told"
       },
       {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveSm",
+            "Bo SaveSm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street and garden_plant refuses (seen in removal1-1214, 2026-12-14)"
+      },
+      {
         "cmd": "garden_plant",
         "args": {
           "tiles": [
@@ -246487,11 +246565,35 @@
       {
         "cmd": "do_interaction",
         "args": {
+          "sim": "Gale SaveSm",
           "target": "@plant0",
           "interaction": "tend garden"
         },
         "waitS": 4,
-        "note": "a household Sim is busy while the game saves"
+        "note": "second case: a household Sim is busy with a plant while the game saves"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Bo SaveSm",
+          "to": "far"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Bo SaveSm"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30,
+          "hollow": "the household Sim did not start to walk"
+        },
+        "note": "a player's Go Here to the farthest community lot (a walk of minutes). The walk sleeps in SimRoutingComponent.DoRoute under our BuRouteHook.RouteHook (mods/ts3fixes/src/BlockedUse.cs): a certain frame of ours on a household stack. 30 s is a cap, not a measured time: the step ends at the first poll that sees the walk"
       },
       {
         "cmd": "set_speed",
@@ -246500,6 +246602,28 @@
         },
         "waitS": 2,
         "note": "nothing moves between the count and the save"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Bo SaveSm"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Bo SaveSm"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5,
+          "hollow": "the household Sim no longer walks at the save"
+        },
+        "note": "still on the way in the paused game (nothing can change while paused: one poll decides)"
       },
       {
         "cmd": "save_census",
@@ -246678,6 +246802,22 @@
         "note": "the household does only what it is told"
       },
       {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveSm",
+            "Bo SaveSm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street and garden_plant refuses (seen in removal1-1214, 2026-12-14)"
+      },
+      {
         "cmd": "garden_plant",
         "args": {
           "tiles": [
@@ -246729,11 +246869,35 @@
       {
         "cmd": "do_interaction",
         "args": {
+          "sim": "Gale SaveSm",
           "target": "@plant0",
           "interaction": "tend garden"
         },
         "waitS": 4,
-        "note": "a household Sim is busy while the game saves"
+        "note": "second case: a household Sim is busy with a plant while the game saves"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Bo SaveSm",
+          "to": "far"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Bo SaveSm"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30,
+          "hollow": "the household Sim did not start to walk"
+        },
+        "note": "a player's Go Here to the farthest community lot (a walk of minutes). The walk sleeps in SimRoutingComponent.DoRoute under our BuRouteHook.RouteHook (mods/ts3fixes/src/BlockedUse.cs): a certain frame of ours on a household stack. 30 s is a cap, not a measured time: the step ends at the first poll that sees the walk"
       },
       {
         "cmd": "set_speed",
@@ -246742,6 +246906,28 @@
         },
         "waitS": 2,
         "note": "nothing moves between the count and the save"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Bo SaveSm"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Bo SaveSm"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5,
+          "hollow": "the household Sim no longer walks at the save"
+        },
+        "note": "still on the way in the paused game (nothing can change while paused: one poll decides)"
       },
       {
         "cmd": "save_census",
@@ -246841,6 +247027,81 @@
       }
     ],
     "expect": "every step answers, no new script error in the hour after the load"
+  },
+  {
+    "id": "save-stackmap-load-off",
+    "bug": "a save made with our mod holds our hook frames on the stacks of sleeping Sims (docs/1016): without our package those Sims start over at the load",
+    "fix": "savestackmap (default off): the save gets the stack the unmodded game would write",
+    "save": "SaveSm-off",
+    "memory": false,
+    "note": "The switch-off save without our mod. Needs the job key agentArm sim_gone_load. Stops the queue when no household Sim or no other Sim starts over: then the later jobs could prove nothing. Compared by save-stackmap-verdict.ts.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3,
+        "note": "nothing moves while the town is counted"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "restart counts of the load (sim_gone_load); they are final when the load is done, one poll decides",
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "reset_household",
+              "atLeast": 1
+            },
+            {
+              "path": "reset_other",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5,
+          "hollow": "the save with the switch off restarts no household Sim or no other Sim"
+        }
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "every Sim and what it does"
+      },
+      {
+        "cmd": "object_types",
+        "args": {},
+        "max": 20000,
+        "waitS": 1,
+        "note": "number of objects in the town"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one Sim hour: the loaded stacks run on (script errors, crashes)"
+      }
+    ],
+    "expect": "at least one household Sim and one other Sim start over at the load"
   },
   {
     "id": "save-stack-dump",
