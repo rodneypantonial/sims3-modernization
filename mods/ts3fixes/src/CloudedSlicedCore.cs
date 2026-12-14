@@ -174,3 +174,13 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["stale queued lot counts as in the pipeline","for (int i = 0; i < q.Count; i++) if (idOf(q[i]) == id) return clouded(id);","for (int i = 0; i < q.Count; i++) if (idOf(q[i]) == id) return true;"]
+// mutant: ["lot in flight not counted","if (loading || flight) return true;","if (loading) return true;"]
+// mutant: ["purge drops live entries","if (!live(idOf(q[i]))) { q.RemoveAt(i); n++; }","if (live(idOf(q[i]))) { q.RemoveAt(i); n++; }"]
+// mutant: ["cancel stops after the first entry","if (idOf(q[i]) == id) { q.RemoveAt(i); n++; } return n; }","if (idOf(q[i]) == id) { q.RemoveAt(i); n++; break; } return n; }"]
+// mutant: ["edge cap reached one tick late","return waitedMs >= kEdgeCapMs ? 2 : 1;","return waitedMs > kEdgeCapMs ? 2 : 1;"]
+// mutant: ["household Sim never waits at run","return etaOn ? kActWait : kActRun;","return kActRun;"]
+// mutant: ["queue wait without clouded check","return etaOn && clouded ? kActWait : kActRun;","return etaOn ? kActWait : kActRun;"]
+// mutant: ["route wait ignores the cap","return leftMs > etaMs && waitedMs < kEdgeCapMs;","return leftMs > etaMs;"]
+// mutant: ["read slice may do zero records","return doneInSlice == 0 || elapsedUs < budgetUs;","return elapsedUs < budgetUs;"]
+// mutant: ["read pass 1 skipped","if (--c.Next < 0) { c.Pass++;","if (--c.Next < 0) { c.Pass += 2;"]

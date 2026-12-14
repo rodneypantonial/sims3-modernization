@@ -60,6 +60,14 @@ function selfCheck(): void {
   for (const [v, k] of [[5, -1], [-1, 5]]) assert.throws(() => readLot(bare(v, k), () => ''), /0 script parts/);
   const old = rec(1); old.writeUInt32LE(19, 0);
   assert.throws(() => readLot(old, () => ''), /version/);
+  // a corrupt lot is reported, never counted: embedded script stream, shared-section marker, script class that does not match its record
+  for (const at of [28, 32]) { const e = rec(1); e.writeUInt32LE(1, at); assert.throws(() => readLot(e, () => ''), /embedded script stream/); }
+  const sh = rec(1); sh.writeUInt16LE(0x100, 74);
+  assert.throws(() => readLot(sh, () => ''), /shared sections/);
+  const named = Buffer.alloc(96); rec(1).copy(named, 0, 0, 74);
+  named.writeUInt32LE(48, 40); named.writeUInt32LE(0x23177498, 64); named.writeUInt32LE(6, 74); named.writeUInt32LE(1, 78); named.write('A', 82, 'latin1'); named.writeInt32LE(3, 84); named.writeInt32LE(0, 88); named.writeUInt16LE(0x101, 92);
+  assert.equal(readLot(named, () => 'A').objs[0].script?.name, 'A');
+  assert.throws(() => readLot(named, () => 'B'), /but record 3 is B/);
   console.log('save-lot-records self-check ok');
 }
 if (process.argv.includes('--self-check') && process.argv[1]?.endsWith('save-lot-records.ts')) selfCheck();
@@ -77,3 +85,11 @@ else if (process.argv[1]?.endsWith('save-lot-records.ts')) {
   }
   process.exit(bad ? 1 : 0);
 }
+// mutant: ["wrong lot version accepted","if (u() !== 20) throw new Error('version');","if (false) throw new Error('version');"]
+// mutant: ["embedded script stream not reported","if (u() || u()) throw new Error('embedded script stream');","if (u() && u()) throw new Error('embedded script stream');"]
+// mutant: ["object count mismatch not reported","if (at.length !== count ||","if (false ||"]
+// mutant: ["script part count not checked","if (hit.length !== +has) throw","if (hit.length > 1) throw"]
+// mutant: ["unnamed script part needs only one -1","r.readInt32LE(x + 9) !== -1 || r.readInt32LE(x + 13) !== -1)","r.readInt32LE(x + 9) !== -1)"]
+// mutant: ["script class mismatch not reported","className(s.v) !== s.name)","false)"]
+// mutant: ["shared sections marker not checked","if (r.readUInt16LE(e) !== 0x101) throw","if (false) throw"]
+// mutant: ["bytes after the lot not reported","if (e !== r.length) throw","if (e > r.length) throw"]

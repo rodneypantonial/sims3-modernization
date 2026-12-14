@@ -63,6 +63,19 @@ static class CloudedSlicedTest
             Check(CloudedSlicedCore.Purge(q, idOf, isClouded) == 0, "purge of a clean queue drops nothing");
         }
         Check(CloudedSlicedCore.QuitCancels(true, false) && CloudedSlicedCore.QuitCancels(false, true) && !CloudedSlicedCore.QuitCancels(false, false), "docs/384 §16: world or game shutdown cancels, live / travel does not");
+        // H1 / H2 actions: a household (player) Sim waits only with the ETA on and for a clouded destination, an NPC is refused only onto a Loading lot
+        Check(CloudedSlicedCore.RunAct(true, false, true) == CloudedSlicedCore.kActWait && CloudedSlicedCore.RunAct(true, true, false) == CloudedSlicedCore.kActRun, "RunAct: player waits with the ETA on, runs with it off (never refused)");
+        Check(CloudedSlicedCore.RunAct(false, true, true) == CloudedSlicedCore.kActRefuse && CloudedSlicedCore.RunAct(false, false, true) == CloudedSlicedCore.kActRun, "RunAct: NPC refused onto a Loading lot, else runs");
+        Check(CloudedSlicedCore.QueueAct(true, false, true, true) == CloudedSlicedCore.kActWait && CloudedSlicedCore.QueueAct(true, false, true, false) == CloudedSlicedCore.kActRun && CloudedSlicedCore.QueueAct(true, false, false, true) == CloudedSlicedCore.kActRun, "QueueAct: player waits only for a clouded destination with the ETA on");
+        Check(CloudedSlicedCore.QueueAct(false, true, true, true) == CloudedSlicedCore.kActRefuse && CloudedSlicedCore.QueueAct(true, true, true, false) == CloudedSlicedCore.kActRun, "QueueAct: NPC refused onto Loading, player never");
+        // read slicing: one record at least, then until the budget; pass 0 then pass 1, each from the last record down, then done
+        Check(CloudedSlicedCore.ReadSliceMore(0, 999, 100) && CloudedSlicedCore.ReadSliceMore(3, 99, 100) && !CloudedSlicedCore.ReadSliceMore(3, 100, 100), "ReadSliceMore: first record always, then under budget");
+        {
+            var c = new CloudedSlicedCore.ReadCursor(2); int ix, ps; string seq = "";
+            while (CloudedSlicedCore.ReadNext(c, out ix, out ps)) seq += ps + ":" + ix + " ";
+            Check(seq == "0:1 0:0 1:1 1:0 " && CloudedSlicedCore.ReadDone(c) && !CloudedSlicedCore.ReadNext(c, out ix, out ps), "ReadNext: precreate 1,0 then create 1,0, then done (" + seq + ")");
+            Check(CloudedSlicedCore.ReadDone(new CloudedSlicedCore.ReadCursor(0)) && CloudedSlicedCore.ReadDone(null), "ReadDone: empty and null cursors are done");
+        }
         // lines (queue regexes in run.ts)
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 1840, "single"));
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 5020, "ceiling"));
