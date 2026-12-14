@@ -66,7 +66,7 @@ namespace Ts3Fixes
             return (home ? run is GoHome : run is Sim.GoToVirtualHome.GoToVirtualHomeInternal) ? run : null;
         }
 
-        // GoHome.WalkStyle / GoToVirtualHomeInternal.SimWalkStyle, field or property [not compiled: which of the two is not read]
+        // GoHome.WalkStyle / GoToVirtualHomeInternal.SimWalkStyle, public fields in EA 1.69 [verified, metadata]; a property is accepted too
         static Sim.WalkStyle WhStyle(InteractionInstance ii)
         {
             string n = ii is GoHome ? "WalkStyle" : "SimWalkStyle";
@@ -120,7 +120,7 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { c[3404]++; }
             }
-            if (gh + vh > 0) sWhLast = "save: handed gohome=" + gh + " vhome=" + vh;
+            if (gh + vh > 0) { sWhLast = "save: handed gohome=" + gh + " vhome=" + vh; DiagLine("walkhand: " + sWhLast); }
         }
 
         // One Sim: the request EA's Run added moves onto the running interaction. Count before = count after.

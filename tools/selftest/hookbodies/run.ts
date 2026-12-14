@@ -2,7 +2,7 @@
 // 2026-12-14): the game matches a saved frame by the method's IL checksum (docs/242 §2), so a changed body restarts every Sim
 // asleep in it once, on the first load after the update. No game files needed: the source at HEAD against `git show <base>:<path>`.
 // Source equality is a proxy for IL equality (same compiler and options); a body that only changes whitespace or comments passes.
-//   node tools/selftest/hookbodies/run.ts [--base=<ref>] [--self-check] [--verbose]   (--verbose: the new methods and the names without a body)   (default base origin/release/v035-final-3)
+//   node tools/selftest/hookbodies/run.ts [--base=<ref>] [--self-check] [--verbose]   (--verbose: the new methods and the names without a body)   (default base: release/v035-final-3 on origin or dev, else its commit 429e60cb16)
 // Methods: every hook entry method the patch table names (`typeof(Hook), "Method", "Stub")` in mods/ts3fixes/src, the stub
 // included), and every method of the hooks that can sleep on a stack: Fixes.sSmAllowed in SaveStackHooks.cs plus EXTRA below.
 // A changed method FAILs unless the class keeps the base body under another name (`PlanHook_v034`: normalized source equal but for
@@ -18,7 +18,11 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = 'mods/ts3fixes/src';
 const ALLOW = join(import.meta.dirname, 'allow.txt');
-const DEFAULT_BASE = 'origin/release/v035-final-3';
+// v0.3.5's release branch: on the public clone, else on the dev remote, else its commit
+const DEFAULT_BASES = ['origin/release/v035-final-3', 'dev/release/v035-final-3', '429e60cb16'];
+// The first of them this clone has; none: the first, so the message names it.
+// mutant: ["only the first default base tried", "refs.find(has) ??", "refs.slice(0, 1).find(has) ??"]
+export function pickBase(refs: string[], has: (ref: string) => boolean): string { return refs.find(has) ?? refs[0]; }
 // hooks that can sleep on a stack but are not on sSmAllowed (docs/1016 §14.3, the EA request of 2026-12-14)
 export const EXTRA = ['GoHomeHook', 'VirtualHomeHook', 'RouteBackoffHook', 'BuRouteHook'];
 
@@ -489,16 +493,17 @@ function selfCheck(): void {
   ok(kv(other(7), other(8)).changed.length === 0, 'a local const of another method');
   const unrelated = (v: number) => `class R { const int kA = ${v}; }\n` + kc;
   ok(kv(unrelated(5), unrelated(6)).changed.length === 0, 'a same-named const of an unrelated class');
+  ok(pickBase(['a', 'b', 'c'], r => r !== 'a') === 'b' && pickBase(['a', 'b'], () => true) === 'a' && pickBase(['a', 'b'], () => false) === 'a', 'default base: first one present, else the first');
   console.log(`hookbodies self-check: ${n} cases PASS`);
 }
 
 const args = process.argv.slice(2);
 const baseArg = args.find(a => a.startsWith('--base='));
-const ref = baseArg ? baseArg.slice(7) : DEFAULT_BASE;
+const hasRef = (r: string) => { try { git(['rev-parse', '--verify', '--quiet', r + '^{commit}']); return true; } catch { return false; } };
+const ref = baseArg ? baseArg.slice(7) : pickBase(DEFAULT_BASES, hasRef);
 selfCheck();
 if (!args.includes('--self-check')) {
-  try { git(['rev-parse', '--verify', '--quiet', ref + '^{commit}']); }
-  catch {
+  if (!hasRef(ref)) {
     if (process.env.CI) { console.log(`hookbodies: SKIP, base ${ref} not in this clone (CI)`); process.exit(0); }
     console.log(`hookbodies: FAIL, base ${ref} not found (fetch it, or give --base=<ref>)`); process.exit(1);
   }

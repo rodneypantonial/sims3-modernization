@@ -269,7 +269,7 @@ Every other listed target, the seven of 14.1 included, carries one hook of ours.
 
 So the pairs do **not** explain the stacks with `LaneSnapHook` or `VclSubHook0`: `PortalAction.PerformAction` and the other mod's `VisitCommunityLot` subclass `Run` carry one hook each. Those stacks were decided by an unlisted hook on another method of the same stack [inferred from the counts: trips in a car pass `VlGetInCarHook` and `VehicleLegHook`, 3 frames each, now listed; walks home pass `GoHomeHook`, 9; plans pass `RouteBackoffHook`, 2]. The per-stack log line (item 1, another branch) names the deciding hook.
 
-## 15. GoHomeHook and VirtualHomeHook join the list: the walk style handed to the interaction (2026-12-14, branch `duet/stack-map-gohome`, static, not compiled, not run in the game)
+## 15. GoHomeHook and VirtualHomeHook join the list: the walk style handed to the interaction (2026-12-14, branch `duet/stack-map-gohome`, static, compiled for EA 1.69 on 2026-12-15, not run in the game)
 
 Answers item 2 of the request after round 2. Rule kept: **no IL change in a hook method that can sleep on a saved stack**. `GoHomeHook.RunHook` and `VirtualHomeHook.RunHook` are byte-identical to `release/v035-final-3` (checked with a source diff of both classes up to `RunOrig`); so are `GhWalkCount`, `GhWalkRelease`, `VfwEnter`, `VhRelease` as names and signatures (their bodies are helpers, never on a saved stack). Marks as in §13.
 
@@ -310,11 +310,23 @@ Idempotent by record, never by a second release: the hand-over refuses a Run who
 
 ### 15.4 Not known, and the one save run that answers it
 
-- **Is the interaction's walk-style helper saved?** [not known: `InteractionInstance.mWalkStyleRequestHelper` and its class were not read for `[Persistable(false)]`]. If not, a mapped stack keeps EA's request after a load with the mod: EA's own leak for that Sim, never a double release (the count is saved with the Sim, the helper's part with it). The load line counts the holds found: `gohome>0` after loading a save whose `savestackmap stack:` line said `result=mapped` with a `GoHomeHook` frame proves it.
+- **Is the interaction's walk-style helper saved?** Yes by its attributes [verified, EA 1.69 metadata and IL]: `InteractionInstance`, `WalkStyleRequestHelper` and `PairedListDictionary` are `[Persistable]`, and `mWalkStyleRequestHelper` and `mWalkStyleRequests` carry no exclusion. `GoHome.Cleanup` and `GoToVirtualHomeInternal.Cleanup` both end in the base `Cleanup`, which calls `CleanupWalkStyleRequests` (one release per held style, then an empty list). `Sim.RequestWalkStyle` always adds one, the helper asks once per style. Open until a run: `node tools/harness/save-stackmap-verdict.ts --walkhand <on make ts3native> <on kept ts3native>` compares `walkhand: save: handed ...` with `walkhand: load: handed found ...`; exit 2 = nobody walked home, not covered.
 - **Order at a load** [guess]: the note runs from `OnWorldLoadFinished`, assumed before the loaded tasks resume. If a task resumed first, the `finally` still finds the hold on the running Run; only a reset that clears the running interaction before that `finally`, in that window, would release twice (the model leaves this one corner out on purpose).
-- **`GoHome.WalkStyle` / `GoToVirtualHomeInternal.SimWalkStyle`**: read by reflection as field or property [not compiled].
+- **`GoHome.WalkStyle` / `GoToVirtualHomeInternal.SimWalkStyle`**: public fields [verified, EA 1.69 metadata]; compiled for EA 1.69 on 2026-12-15.
+- **A household Sim walking home at the save is not covered by any test.** Such a stack stays unmapped by design, and the verdict (which wants every household Sim mapped) is not loosened for it. In the repro one household Sim walks on the home lot and one gardens, so both must be mapped.
 - `HgrRun` (houseboatgangwayrescue, never `IsPlayerSim`) and `VfwLeave` (vhomefadewalk's memo, cleared at world quit) are skipped once on a mapped stack: NPC-only or nothing.
 
 Save run (about 15 min): savestackmap on, a busted party or `gohome-walkstyle-left`, save while a guest runs home, look for `savestackmap stack: ... hooks=...GoHomeHook... result=mapped`, reload with the mod: `walkhand: load: handed found gohome=1` and the guest walks after arriving.
 
 Counters: hand-overs count into gohomewalk's 2477 and vhomewalk's 3402 (released or handed), errors 2478 / 3404; own slots are asked for. Default unchanged: nothing happens with savestackmap off.
+
+## 16. Lambdas and closures of ours in a save (2026-12-15, static on EA 1.69 plus one real dump)
+
+The compiler numbers its names (`<EnterHook>b__3ad`, `<>c__DisplayClass3ad`), and the numbers shift with every build. A save can name both: the dump of the 2026-12-14 run holds two frames of `RheEnterHook.EnterHook` with a `<>c__DisplayClass3ad` local and its delegate [measured]. This build calls that class `3ae`.
+
+EA's own save code does not use the numbers [verified, IL]:
+
+- **Method** (frame or delegate): `PersistWriter` cuts a name that starts with `<` after its first `b` (docs/576 says at `>`, which is wrong). `PersistReader` takes the one method of the class that starts with that text; two matches give none. A frame must also match the IL checksum; if not, `savedstacks` looks for a unique checksum.
+- **Closure class**: `PersistedClass.ReadEncodedType` resolves a compiler-made class to the only nested class of its outer class whose name starts with `<`. If the outer class has several, `PersistedClass.Init` does not save it at all, in any version.
+
+So renumbering alone loses nothing. What would: a hook class that goes from one closure to two or back, or a method that gets a second lambda. Against v0.3.5 (EA, `bf61e2cb4389`) no class changes its closure count. Against v0.3.4 only `Fixes` itself (never saved, it has over 100) and the social worker classes `Sw*Hook` / `Sw*WaitHook` differ. No saved alarm of ours holds a lambda [source search: ours are `NeverPersisted`]. Not run in a game: a v0.3.5 save with such a frame loaded by this build.

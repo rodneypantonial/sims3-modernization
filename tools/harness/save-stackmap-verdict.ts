@@ -2,6 +2,7 @@
 // job, this script compares the loads with each other.
 //   node tools/harness/save-stackmap-verdict.ts [--household=<name>,<name>] <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> <off ts3native> <on ts3native>
 //   node tools/harness/save-stackmap-verdict.ts --dump <off make> <off ts3native>    our frames on the stacks, right after that job
+//   node tools/harness/save-stackmap-verdict.ts --walkhand <on make ts3native> <on kept ts3native>    did a handed walk style survive the save (docs/1016 section 15.4); exit 0 found, 1 lost, 2 nobody walked home
 //   node tools/harness/save-stackmap-verdict.ts --self-check
 // The arguments are the queue's job logs (probe-out/queue/<queue>-<date>-<job>.log) and, of the two make jobs of our mod, the *-ts3native.log. van = never our mod, off = our mod with savestackmap off,
 // on = switch on; removed = loaded without our mod, kept = loaded with it. Everything is read at pause right before the save and after the load.
@@ -183,6 +184,18 @@ export function judge(van: Arm, off: Arm, on: Arm, offDump: Dump, onDump: Dump, 
   return { code: bad.length ? 1 : hollow.length ? 2 : 0, lines };
 }
 
+// WalkHand.cs writes one line at a save that handed requests over and one at a load that finds them on the interactions.
+// mutant: ["walkhand: a lost hold passes","if (f >= h)","if (true)"]
+// mutant: ["walkhand: nobody walking passes","if (!h)","if (false)"]
+// mutant: ["walkhand: vhome not counted","Number(m[1]) + Number(m[2])","Number(m[1])"]
+export function walkhand(save: string, load: string): { code: 0 | 1 | 2; line: string } {
+  const last = (log: string, re: RegExp) => { const m = [...log.matchAll(re)].at(-1); return m ? Number(m[1]) + Number(m[2]) : 0; };
+  const h = last(save, /walkhand: save: handed gohome=(\d+) vhome=(\d+)/g), f = last(load, /walkhand: load: handed found gohome=(\d+) vhome=(\d+)/g);
+  if (!h) return { code: 2, line: 'walkhand: NOT COVERED: no Sim outside the household walked home at the save' };
+  if (f >= h) return { code: 0, line: `walkhand: handed ${h}, found after the load ${f}: the request is saved with the interaction` };
+  return { code: 1, line: `walkhand: handed ${h}, found after the load ${f}: a request was lost, or its walk had ended or was reset before the world load finished` };
+}
+
 function selfCheck() {
   const log = (o: any = {}) => {
     const sims = Array.from({ length: o.sims ?? 30 }, (_, i) => ({ id: String(1000 + i), name: `S${i}`, interaction: `S${i}` in (o.acts ?? {}) ? o.acts[`S${i}`] : i < (o.busy ?? 25) ? 'Read' : null, active_household: i < 2 })).filter(s => !(o.gone ?? []).includes(s.name));
@@ -259,13 +272,16 @@ function selfCheck() {
   assert.equal(sc(good.replace('mapped=9', 'mapped=8')).code, 0, 'at the count rule');
   assert.equal(sc(line(1, 'S0') + sum(), 'S0').code, 0, '--household names the Sims'); assert.equal(sc(good, 'S0, S7').code, 2, '--household Sim without a line');
   assert.equal(judge(van, off, on({ hh: 1 }), d, d, stacks(sum())).code, 1, 'a fault counts without stack lines too');
+  const hs = (g: number, v: number) => `12:00 ts3fixes: walkhand: save: handed gohome=${g} vhome=${v}\n`, hl = (g: number, v: number) => `12:09 ts3fixes: walkhand: load: handed found gohome=${g} vhome=${v}\n`;
+  assert.deepEqual([walkhand(hs(1, 1), hl(1, 1)), walkhand(hs(1, 1), hl(1, 0)), walkhand(hs(0, 1), ''), walkhand('', hl(1, 0)), walkhand('', ''), walkhand(hs(3, 0) + hs(1, 0), hl(1, 0))].map(x => x.code), [0, 1, 1, 2, 2, 0], 'walkhand lines');
   console.log('save-stackmap-verdict self-check ok');
 }
 
 if (import.meta.main) {
   const hhArg = process.argv.slice(2).find(x => x.startsWith('--household=')), a = process.argv.slice(2).filter(x => x !== hhArg);
   if (a.includes('--self-check')) selfCheck();
-  else if (a[0] === '--dump' ? a.length !== 3 : a.length !== 10) { console.error('usage: save-stackmap-verdict.ts [--household=<name>,<name>] <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> <off ts3native> <on ts3native> | --dump <off make> <off ts3native> | --self-check'); process.exit(2); }
+  else if (a[0] === '--walkhand' && a.length === 3) { const r = walkhand(readFileSync(a[1]!, 'utf8'), readFileSync(a[2]!, 'utf8')); console.log(r.line); process.exit(r.code); }
+  else if (a[0] === '--dump' ? a.length !== 3 : a.length !== 10) { console.error('usage: save-stackmap-verdict.ts [--household=<name>,<name>] <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> <off ts3native> <on ts3native> | --dump <off make> <off ts3native> | --walkhand <on make ts3native> <on kept ts3native> | --self-check'); process.exit(2); }
   else {
     try {
       const t = a.filter(x => x !== '--dump').map(x => readFileSync(x, 'utf8'));
