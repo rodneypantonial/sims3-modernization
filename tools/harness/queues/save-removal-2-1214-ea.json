@@ -4,7 +4,8 @@
   "stopQueueOnFail": true,
   "gateBranch": "test/save-removal-2-1214",
   "savesFromEarlierQueue": [
-    "SaveRm-v034"
+    "SaveRm-v034",
+    "SaveRm-van"
   ],
   "agentPackage": "game-copy/ts3agent.package.save-removal-1214-ea169",
   "rewind": "off",
@@ -75,7 +76,8 @@
       "run": {
         "repro": "save-removal-day"
       },
-      "timeoutMin": 16
+      "timeoutMin": 16,
+      "agentArm": "sim_gone_load"
     },
     {
       "id": "srm-make-fix-ea",
@@ -115,7 +117,8 @@
       "run": {
         "repro": "save-removal-day"
       },
-      "timeoutMin": 16
+      "timeoutMin": 16,
+      "agentArm": "sim_gone_load"
     },
     {
       "id": "srm-day-fix-kept-ea",
@@ -142,6 +145,38 @@
       "logRequire": {
         "^ts3native 0\\.36\\.338-rc1211b ": 1
       }
+    },
+    {
+      "id": "srm-day-van-armed-ea",
+      "note": "[est 6 min] reference save, loaded without our mod, one game day: 0 lost; again with the counter armed: queue 1 ran this load without the counter for Sims that start over",
+      "asi": "none",
+      "ourMods": false,
+      "save": "SaveRm-van",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "save-removal-day"
+      },
+      "timeoutMin": 16,
+      "agentArm": "sim_gone_load"
+    },
+    {
+      "id": "srm-day-v034-removed-armed-ea",
+      "note": "[est 6 min] v0.3.4 save without our mod, one game day: PASS only when plants lost their growth alarm (gate of the whole test); again with the counter armed: queue 1 ran this load without the counter for Sims that start over",
+      "asi": "none",
+      "ourMods": false,
+      "save": "SaveRm-v034",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "save-removal-day-lost"
+      },
+      "timeoutMin": 16,
+      "agentArm": "sim_gone_load"
     }
   ]
 }

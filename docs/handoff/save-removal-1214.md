@@ -60,3 +60,7 @@ Next
 3. After job 1 grep its log for `"dormant"` on household plants: true means the growth part is hollow, stop. Also note whether `add_platter` and `pregnancy_advance` worked.
 4. Queue 2: `S/srm2-slot.sh` runs its full selftest and gate (log `S/srm2-all.log`). Start it after queue 1 as chain `removal2-1214` the same way, from its own worktree.
 5. Verdict script and `save-names.ts` on every `SaveRm-*` save. On the unmodded `Baseline-BP` `save-names.ts` already reports 6 generic words as types of ours (public, Holder, Mailbox, Counters, Target, AlarmManager): compare with that list, only names beyond it count.
+
+## Update 2026-12-14 15:00 PHT (fourth agent)
+- `save-removal-verdict.ts`: a load without the armed counter for Sims that start over (`agentArm: sim_gone_load`) now gives no verdict (exit 2); before, it passed without judging resets. Judge queue 1 with this script from branch `test/save-removal-2-1214`.
+- Queue 1 arms that counter only in `srm-day-v034-kept`. Its load of the v0.3.4 save without the mod therefore gets no verdict. Queue 2 arms every load job and repeats the two unarmed loads of queue 1 (`srm-day-van-armed`, `srm-day-v034-removed-armed`); use those logs as reference and for v0.3.4.
