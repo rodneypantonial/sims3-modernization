@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 // mutant: ["double plants not judged","if (x.loaded.plants_double || x.day.plants_double)","if (false)"]
 // mutant: ["gone plants not judged","if (x.loaded.household_plants < x.before.household_plants)","if (false)"]
 // mutant: ["bad reference passes","if (van.before.household_plants < 1 ||","if (false ||"]
+// mutant: ["still reference passes","if (vs >= van.loaded.plants.filter(p => p.household).length)","if (false)"]
 // mutant: ["cut census accepted","return [JSON.parse(m[1]) as Census];","return [];"]
 
 type Plant = { id: string; household: boolean; state_n: number; progress: number };
@@ -56,6 +57,7 @@ export const stopped = (a: Arm) => a.loaded.plants.filter(p => p.household).filt
 export function judge(van: Arm, x: Arm, expectLost = false): { pass: boolean; lines: string[] } {
   const bad: string[] = [], lines: string[] = [], vs = stopped(van), xs = stopped(x), { lost, unjudged } = lostNames(van, x);
   if (van.before.household_plants < 1 || van.loaded.household_plants_no_alarm > 0 || van.day.household_plants_no_alarm > 0) bad.push('the reference arm itself has no plants or lost plant alarms: no comparison possible');
+  if (vs >= van.loaded.plants.filter(p => p.household).length) bad.push('no reference plant grew (dormant?): growth not comparable');
   const noAlarm = Math.max(x.loaded.household_plants_no_alarm, x.day.household_plants_no_alarm);
   lines.push(`household plants without a growth alarm: ${x.loaded.household_plants_no_alarm} of ${x.loaded.household_plants} after the load, ${x.day.household_plants_no_alarm} after a day`,
     `household plants that did not grow in a day: ${xs} (reference ${vs})`, `alarm names lost: ${lost.length}${lost.length ? ': ' + lost.join(', ') : ''}`);
@@ -99,6 +101,7 @@ function selfCheck() {
   assert.ok(!judge(gone, ok).pass, 'a reference with losses gives no pass');
   assert.throws(() => censuses('step save_census {}: {"household_plants":2,"al'), 'a cut line is no census');
   assert.throws(() => arm(line(c()), line(c())), /found 1 and 1/);
+  assert.ok(!judge({ ...van, day: c(noOnce) }, ok).pass, 'a reference whose plants all stand still gives no pass');
   assert.ok(!judge(van, part).pass, 'a lost alarm name alone fails');
   const empty = arm(line(c({ household_plants: 0 })), line(c(noOnce)) + line(c(grown)));
   assert.ok(!judge(empty, ok).pass, 'a reference without plants gives no pass');
