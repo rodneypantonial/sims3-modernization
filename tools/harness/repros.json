@@ -247090,7 +247090,7 @@
         },
         "max": 300,
         "waitS": 1,
-        "note": "a group meal; EA sets its spoil alarm 8 Sim hours ahead"
+        "note": "a group meal; EA sets its spoil alarm 10 Sim hours ahead"
       },
       {
         "cmd": "time",
@@ -247454,7 +247454,7 @@
         },
         "max": 300,
         "waitS": 1,
-        "note": "a group meal; EA sets its spoil alarm 8 Sim hours ahead"
+        "note": "a group meal; EA sets its spoil alarm 10 Sim hours ahead"
       },
       {
         "cmd": "time",
@@ -247818,7 +247818,7 @@
         },
         "max": 300,
         "waitS": 1,
-        "note": "a group meal; EA sets its spoil alarm 8 Sim hours ahead"
+        "note": "a group meal; EA sets its spoil alarm 10 Sim hours ahead"
       },
       {
         "cmd": "time",
@@ -248095,10 +248095,10 @@
           "speed": "ultra"
         },
         "waitUntil": {
-          "simMinutes": 370
+          "simMinutes": 490
         },
         "maxS": 180,
-        "note": "until about an hour before the meal goes bad (8 Sim hours after it was made, about 440 Sim minutes after the load)",
+        "note": "until about an hour before the meal goes bad (10 Sim hours after it was made, about 560 Sim minutes after this step starts)",
         "sameMaxS": 30
       },
       {
@@ -248128,27 +248128,933 @@
         "note": "the meal is still fresh after the load"
       },
       {
+        "cmd": "add_platter",
+        "args": {
+          "census": true
+        },
+        "max": 600,
+        "mustMatch": "\"platters\":\\[\\{",
+        "note": "reads only: the group meals of the home lot and their ids, before the wait"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.ObjectId",
+          "depth": 0
+        },
+        "note": "which meal the IsSpoiled reads look at, before the wait"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
         },
-        "waitS": 1,
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
         "until": {
-          "cmd": "reflect_get",
-          "args": {
-            "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
-          },
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
           "all": [
             {
-              "path": "",
-              "equals": true
+              "path": "minutes_run",
+              "atLeast": 0
             }
           ],
           "everyS": 1,
-          "maxS": 180,
-          "sameMaxS": 150
+          "maxS": 30
         },
-        "note": "the meal goes bad"
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
       },
       {
         "cmd": "reflect_get",
@@ -248159,10 +249065,27 @@
         "note": "read back for the verdict"
       },
       {
+        "cmd": "add_platter",
+        "args": {
+          "census": true
+        },
+        "max": 600,
+        "mustMatch": "\"platters\":\\[\\{",
+        "note": "reads only: the group meals of the home lot and their ids, after the wait"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.ObjectId",
+          "depth": 0
+        },
+        "note": "which meal the IsSpoiled reads look at, after the wait"
+      },
+      {
         "cmd": "time",
         "args": {},
         "max": 400,
-        "note": "food went bad"
+        "note": "end of the food part"
       },
       {
         "cmd": "autopilot",
@@ -248254,19 +249177,18 @@
         },
         "waitS": 1,
         "until": {
-          "cmd": "reflect_get",
-          "args": {
-            "path": "@household.NumMembers"
-          },
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
           "all": [
             {
               "path": "",
-              "atLeast": 3
+              "matches": "^(?!.*\"sim\":\"Gale SaveRm\")|\"minutes_run\":(1[1-9]\\d\\d)"
             }
           ],
           "everyS": 2,
-          "maxS": 300,
-          "sameMaxS": 240
+          "maxS": 420,
+          "sameMaxS": 30
         },
         "note": "the birth"
       },
@@ -248473,10 +249395,10 @@
           "speed": "ultra"
         },
         "waitUntil": {
-          "simMinutes": 370
+          "simMinutes": 490
         },
         "maxS": 180,
-        "note": "until about an hour before the meal goes bad (8 Sim hours after it was made, about 440 Sim minutes after the load)",
+        "note": "until about an hour before the meal goes bad (10 Sim hours after it was made, about 560 Sim minutes after this step starts)",
         "sameMaxS": 30
       },
       {
@@ -248506,6 +249428,24 @@
         "note": "the meal is still fresh after the load"
       },
       {
+        "cmd": "add_platter",
+        "args": {
+          "census": true
+        },
+        "max": 600,
+        "optional": true,
+        "note": "reads only: the group meals of the home lot and their ids, before the wait"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.ObjectId",
+          "depth": 0
+        },
+        "optional": true,
+        "note": "which meal the IsSpoiled reads look at, before the wait"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -248514,7 +249454,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248539,7 +249493,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248564,7 +249532,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248589,7 +249571,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248614,7 +249610,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248639,7 +249649,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248664,7 +249688,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248689,7 +249727,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248714,7 +249766,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248739,7 +249805,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248764,7 +249844,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248789,7 +249883,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248814,7 +249922,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248839,7 +249961,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248864,7 +250000,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248889,7 +250039,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248914,7 +250078,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248939,7 +250117,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248964,7 +250156,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -248989,7 +250195,21 @@
           "simMinutes": 5
         },
         "maxS": 30,
-        "note": "5 Sim minutes"
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
       },
       {
         "cmd": "reflect_get",
@@ -249004,6 +250224,186 @@
         "args": {},
         "max": 400,
         "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "sameMaxS": 20,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 0
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30
+        },
+        "note": "5 Sim minutes; the read after it is met at once and only prints the hours left, so that an hour 71 during these polls is timed"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "add_platter",
+        "args": {
+          "census": true
+        },
+        "max": 600,
+        "optional": true,
+        "note": "reads only: the group meals of the home lot and their ids, after the wait"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.ObjectId",
+          "depth": 0
+        },
+        "optional": true,
+        "note": "which meal the IsSpoiled reads look at, after the wait"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "end of the food part"
       },
       {
         "cmd": "autopilot",
@@ -249105,7 +250505,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300,
+          "maxS": 420,
           "sameMaxS": 30
         },
         "note": "the birth"

@@ -67,7 +67,7 @@ Next
 
 ## Queue 3 design (food going bad, pregnancy), 2026-12-14 ~15:00 PHT: nothing built yet
 Branch `test/save-removal-3-1214`, from queue 2's e269ee3d3. Facts below come from the EA 1.69 IL; nothing here has run in the game.
-- Food: `PreparedFood.ForceSpoil` sets `CookingProcess.IsSpoiled` at its first alarm, 8 Sim hours after the food is made; the alarm is then set again until the worst quality, so "no alarm" is not the sign of spoiling. Read it with `reflect_get "@type:ServingContainerGroup.CookingProcess.IsSpoiled"` (nearest to the selected Sim).
+- Food: `PreparedFood.ForceSpoil` sets `CookingProcess.IsSpoiled` at its first alarm, 10 Sim hours after the food is made (`kBaseTimeToNextFoodSpoilageStage` = 10 in GameplayData.package); the alarm is then set again until the worst quality, so "no alarm" is not the sign of spoiling. Read it with `reflect_get "@type:ServingContainerGroup.CookingProcess.IsSpoiled"` (nearest to the selected Sim).
 - Pregnancy: hourly repeating alarm `Pregnancy.HourlyCallback`, contractions at hour 70, `HaveTheBaby` at hour 72 (hospital if the town has one, so the birth itself varies with the trip). `pregnancy_advance` only knows pregnant, labor and birth. Use `reflect_call` on `Pregnancy.SetHourOfPregnancy` (accepts 0 to 71): 23, then `HourlyCallback`; 31, then `HourlyCallback` (the normal stage changes at 24 and 32); then 60. Contractions then start about 10 h and the birth about 12 h later, after the food has spoiled, so one game day covers both. Check that `@household.AllActors[0]` is Gale.
 - Make repros (van, v034, fix): copies of `save-removal-make-*` with platter and pregnancy mandatory and other save names; the census `until` before the save also needs `household_food_spoil_alarms` at least 1, and Gale's pregnancy with its alarm. Add a `time` step right after each of the two is made.
 - Day repro: autonomy off and motives full right after the load, in every arm (else the Sims eat the platter). Census; ultra for 7 h; check "not spoiled yet"; a slower speed and poll until spoiled; `time`; poll until pregnancy hour 71; `time`; poll until `@household.NumMembers` is at least 3; `time`; then ultra until `save_census {"clock":true}` says `minutes_run` 1440 (poll only: a logged clock step would be read as a census by the verdict); last census.
@@ -124,7 +124,7 @@ S = session scratch folder, Q = `probe-out/queue` of the main checkout. UTC = PH
 - **Fault:** `srm3-day-van-ea` failed because `repro.ts` ignored the step key `waitUntil`, so the 400 Sim minutes never passed.
 - **Fix:** `repro-loop.ts` `armWait` is the one wait for both runners. A `{simMinutes}` wait that reaches `maxS` is a FAIL everywhere, any cap is a FAIL in `repro.ts`; a capped counter or quiet wait of a firing stays a logged cap (its design, docs/170). `sameMaxS` on such a step fails a standing Sim clock. `repro.ts` also honours `timeoutS`, and both runners honour `waitS` in cleanup.
 - **Class:** `ignoredKeys` (`repro-loop.ts`) lists keys a runner does not handle; `repro.ts`, `profile-world.ts` and `queue.ts` (dry run too) refuse them. Five repros of other queues are refused now and were not changed.
-- **Later steps of the day repros:** the wait is 370 Sim minutes instead of 400. Meal made at 20845, load at about 20883, so it ends at about 21253 and the meal goes bad at about 21325 (expected, 8 hours). Hour 70 is expected at about 21447, hour 71 at 21507, the birth from 21567. The autopilot now holds ultra or fast during the fast waits, because the game drops to normal speed on events; it is set to no forced speed before values are read. Not proven in the game: everything after the first 400 minutes.
+- **Later steps of the day repros:** the wait is 370 Sim minutes instead of 400. Meal made at 20845, load at about 20883, so it ends at about 21253 and the meal goes bad at about 21325 (expected, 8 hours; wrong, it is 10 hours, see the last section). Hour 70 is expected at about 21447, hour 71 at 21507, the birth from 21567. The autopilot now holds ultra or fast during the fast waits, because the game drops to normal speed on events; it is set to no forced speed before values are read. Not proven in the game: everything after the first 400 minutes.
 - **Checked:** self-checks of `repro-loop.ts`, `save-removal-verdict.ts`, `queue.ts`; mutants 12 + 5 killed; `fix-repro-check`; both dry runs exit 0; `repro.ts` against a fake agent.
 - **Next, in this order (one gate for both chains):**
   1. Merge dev `bugfix/v035-saves-1214` (052cc15cd, never commit there) into this branch. Its `sameMaxS` change is already here, taken as a patch from e24b48b8b, so expect conflicts next to it in `repro.ts` and `repro-loop.ts`: keep `armWait` and `ignoredKeys`.
@@ -145,3 +145,22 @@ S = session scratch folder, Q = `probe-out/queue` of the main checkout. UTC = PH
 - **Before the release gate:** the release commit will contain the Steam queues, so the EA machine needs the real files `ts3native.asi.steam-v035-1213b` and `ts3native.ini.steam-v035-1213b` in `game-copy/` first, else the gate row build+queues fails.
 - **Not proven in the game:** everything after the first 400 Sim minutes of the day repros, and all of `plant-alarm-repair`.
 - **Open for the next agent (this one stopped at the token limit):** mutants of `repro-loop`, `save-names`, `profile-world` and `queue` have no record yet, then selftest and gate of this branch with `--base 427ceb565`. One script does all of it: `S/rm4-slot.sh` (it waits for the slot and runs `S/rm4-all.sh` through `S/capped.ps1`; results in `S/rm4-all.log`, gate in `S/srm3-gate.log`, which the start scripts read). Nothing may be committed while it runs or after it.
+
+## Meal spoils after 10 hours, not 8, 2026-12-14 ~19:10 PHT (tenth agent, branch `test/save-removal-4-1214`): read this section first
+- **Cause of the second stop of `srm3-day-van-ea`:** the test expected the meal to go bad after 8 Sim hours; the game needs 10 (`kBaseTimeToNextFoodSpoilageStage`).
+- **Day repros:** fast wait 490 Sim minutes (was 370), then 24 polls of 5 minutes in both (a standing clock fails after 20 s). Each poll also prints the hours left of the pregnancy: the polls can end after hour 71, and without this both arms would show the end of the polls as its time. The birth wait ends at the birth or at 1100 minutes since the first census, at most 420 s (was 300).
+- **Same meal:** `add_platter {"census":true}` (source checked: it returns lists, changes nothing) and the `ObjectId` of the meal are read before and after the polls. `save-removal-verdict.ts --timers` fails when they differ or are missing; a food or birth that was never seen already failed there, and in the day repro itself. With `--expect-lost` both are reported only.
+- **Timeline of a day job** (measured: load 20881, normal 0.85 and ultra 5.7 Sim minutes per second; fast is assumed at 2.5 or more; events calculated):
+
+| Sim minute | Event | Real seconds, limit |
+|---|---|---|
+| 20854 / 20855 | meal / pregnancy made (make job) | make jobs took 5.5 of 18 min, unchanged |
+| 20891 to 21381 | fast wait | 86 of 180 |
+| 21385 to about 21517-21541 | 24 polls, 5.5 to 6.5 minutes each | about 7 of 30 per poll, 170 in all |
+| 21453 | meal bad, poll 11 to 13 of 24 | |
+| 21455-21463 / 21515-21523 | hour 70 / hour 71 | waits after the polls: 0 to 10 of 180 |
+| from 21575 | birth; the wait gives up at 21984 | at most 184 of 420 |
+| 22324 | a day after the first census, plants | at most 140 of 300 |
+| | whole day job with start and end | about 11 of 18 min; resave about 5 of 18 |
+
+- **Not proven in the game:** everything after the fast wait; the fast speed.
