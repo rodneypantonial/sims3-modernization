@@ -151,13 +151,14 @@ static void Worker() {
     unsigned x = 12345;
     auto rnd = [&x](unsigned n) { return (x = x * 1103515245u + 12345u) / 65536u % n; };
     while (!g_stop) {
-        const int a = (int)rnd(kSims), b = (a + 1 + (int)rnd(kSims - 1)) % kSims, lo = std::min(a, b), hi = std::max(a, b);
+        const int a = (int)rnd(kSims), b = (a + 1 + (int)rnd(kSims - 1)) % kSims, lo = (std::min)(a, b), hi = (std::max)(a, b);
         Held h;
         if (kWorkerLotFirst && !h.Add(L.m, 0)) continue;
         if (kWorkerLotFirst && !Whole()) g_bad[1]++;  // C1
         Y();
         if (!h.Add(S[lo].m, 1 + lo) || !h.Add(S[hi].m, 1 + hi)) continue;
-        if constexpr (!kWorkerLotFirst)
+#pragma warning(suppress : 4127)
+        if (!kWorkerLotFirst)
             if (!h.Add(L.m, 0)) continue;
         for (int s : {lo, hi})
             if (L.state == kOut && S[s].routeTo >= 0) g_bad[2]++;  // C2
