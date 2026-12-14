@@ -23,6 +23,7 @@ namespace Ts3Fixes
 
         const float kSwMinute = 1f, kSwSpare = 30f;  // spare: far enough that one slow tick cannot fire both alarms
         static readonly FieldInfo sSwTimers = typeof(AlarmManager).GetField("mTimers", kInstAll);
+        static readonly FieldInfo sSwStarted = typeof(ServiceSituation).GetField("mbServiceStarted", kInstAll);
         static Situation sSwHold;  // the visit whose EA WaitToRoute.Init runs now: its RouteToLot must not start yet
         static bool sSwHeld;       // and it did ask to start
         static Situation sSwWait;  // the visit whose new WaitToRoute only gets the alarm
@@ -91,15 +92,14 @@ namespace Ts3Fixes
         }
 
         // v0.3.4 moved RouteToLot.Init to an alarm on a closure of ours, whose compiler-made name no later build has: a save
-        // made in that minute lost it, and the visit stands in RouteToLot for good. EA's Init on the lot leaves that state at
-        // once, gives the worker an interaction, or (child abuse) sets OnlyAllowedSocial until CleanUp.
+        // made in that minute lost it, and the visit stands in RouteToLot for good. All four Inits of EA first set
+        // mbServiceStarted (OnServiceStarting), nothing clears it, and no earlier state sets it: a visit whose Init ran, in
+        // whatever place and with whatever queue, is never taken for one of these.
         static bool SwNeverRan(Situation visit)
         {
             SocialWorkerSituation v = visit as SocialWorkerSituation;
-            if (v == null || v.Child == null || v.Worker == null || v.Child.GetType().Name != "RouteToLot") return false;
-            if (v.Child.Lot == null || v.Worker.LotCurrent != v.Child.Lot) return false;
-            if (v.Worker.InteractionQueue == null || v.Worker.InteractionQueue.Count != 0) return false;
-            return !(v is SocialWorkerChildAbuseSituation) || (v.Worker.SocialComponent != null && v.Worker.SocialComponent.OnlyAllowedSocial == null);
+            return v != null && v.Child != null && v.Worker != null && v.Child.GetType().Name == "RouteToLot"
+                && sSwStarted != null && !(bool)sSwStarted.GetValue(v);
         }
 
         // World load, whatever the switch says: visits saved in our minute get our alarm again.
@@ -222,5 +222,11 @@ namespace Ts3Fixes
 // mutant: ["worker's socials stay off","if (parent is SocialWorkerChildAbuseSituation) worker.EnableSocialsOnSim();",""]
 // mutant: ["hold never ends","finally { sSwHold = null; }","finally { }"]
 // mutant: ["wait flag never ends","finally { sSwWait = null; }","finally { }"]
+// mutant: ["a lost start not repaired","if (SwNeverRan(visit)) {","if (false) {"]
+// mutant: ["a started visit started again","&& !(bool)sSwStarted.GetValue(v);",";"]
+// mutant: ["any state counts as a lost start","&& v.Child.GetType().Name == \"RouteToLot\"",""]
+// mutant: ["a start that ran after all runs again","if (Lost && !SwNeverRan(Visit)) return;",""]
+// mutant: ["socials of a lost start","if (Lost && Visit is SocialWorkerChildAbuseSituation) Worker.EnableSocialsOnSim();",""]
+// mutant: ["a later state's minute timer taken for ours","if (visit.Child.GetType().Name != \"WaitToRoute\") continue;",""]
 // mutant: ["no new wait state","try { parent.SetState(again()); }","try { }"]
 // mutant: ["not counted","PatchCounters()[383]++;",""]
