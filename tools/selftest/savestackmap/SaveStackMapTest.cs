@@ -36,9 +36,14 @@ static class SaveStackMapTest
         public void I3(V3 a, E8 b) { }
         public static int S4(double a, short b) { return 0; }
         public void I4(int a, V3 b, int c) { }
+        // the callers of the five larger frames (docs/1018): DoGroupTalk, RouteOutside and OutsideOrig, BeginSocialInteraction
+        public void I5(object a, object b, bool c, bool d, bool e) { }
+        public void I6(object a, object b, int c, bool d, bool e, bool f, bool g) { }
+        public void I7(object a, bool b, bool c) { }
+        public void I8(E8 a, E8 b, E8 c) { }
     }
-    static readonly string[] kSigs = { "S0", "I0", "S1", "I1", "S2", "I2", "S3", "I3", "S4", "I4" };
-    static readonly int[] kAreas = { 0, 0, 8, 8, 24, 16, 16, 16, 16, 24 };  // by hand, 32-bit layout
+    static readonly string[] kSigs = { "S0", "I0", "S1", "I1", "S2", "I2", "S3", "I3", "S4", "I4", "I5", "I6", "I7", "I8" };
+    static readonly int[] kAreas = { 0, 0, 8, 8, 24, 16, 16, 16, 16, 24, 24, 32, 16, 16 };  // by hand, 32-bit layout
 
     class OurObject { }
     class Wrong { }

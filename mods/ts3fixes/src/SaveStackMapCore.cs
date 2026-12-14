@@ -180,6 +180,7 @@ namespace Ts3Fixes
             {
                 int align, size = SizeOf(p.ParameterType, out align);
                 if (size < 0) return -1;
+                if (size < 4 && (p.ParameterType.IsPrimitive || p.ParameterType.IsEnum)) size = align = 4;  // measured, docs/1018: a bool takes 4 bytes here
                 at = Up(at, align) + size;
             }
             return Up(at, 8);
@@ -320,6 +321,8 @@ namespace Ts3Fixes
 // mutant: ["return position ignored","return ret == r && args == a ?","return args == a ?"]
 // mutant: ["argument position ignored","return ret == r && args == a ?","return ret == r ?"]
 // mutant: ["unknown area passes","return Reason.NoCheck;","return Reason.Mapped;"]
+// mutant: ["small arguments packed","if (size < 4 && (p.ParameterType.IsPrimitive || p.ParameterType.IsEnum)) size = align = 4;",""]
+// mutant: ["small enums packed","(p.ParameterType.IsPrimitive || p.ParameterType.IsEnum)","p.ParameterType.IsPrimitive"]
 // mutant: ["unknown area not named","return caller.ArgArea >= 0;","return true;"]
 // mutant: ["this not counted"," + (body.HasThis ? kCell : 0);",";"]
 // mutant: ["argument area ignored","caller.ArgArea + kCell * caller.Depth","kCell * caller.Depth"]
