@@ -60,6 +60,17 @@ namespace Ts3Fixes
         static void SnLost(bool load, string why, string name) { }
         static void DiagLine(string s) { if (sLogThrows) throw new InvalidOperationException("log"); sLog.Add(s); }
         static void SaveStackDump(ulong id, ref TaskContext c) { sDumps++; }
+        // SaveStackDump.cs SmWho: task id -> "name/scope"; not listed = no Sim found
+        static readonly Dictionary<ulong, string> sWho = new Dictionary<ulong, string>();
+        static bool sWhoThrows;
+        static string SmWho(ulong id, TaskFrame[] fs, out string scope)
+        {
+            if (sWhoThrows) throw new InvalidOperationException("who");
+            string v;
+            if (!sWho.TryGetValue(id, out v)) { scope = "unknown"; return "?"; }
+            scope = v.Substring(v.IndexOf('/') + 1);
+            return v.Substring(0, v.IndexOf('/'));
+        }
         static bool SsFinds(RuntimeMethodHandle h, uint sum) { if (sFindThrows) throw new InvalidOperationException("find"); return !sTwin; }
         static bool Patch(Type target, string method, Type[] args, Type hook, string replacement, string stub)
         {
@@ -315,6 +326,7 @@ namespace Ts3Fixes
             Reviewed();
             Reasons();
             Faults();
+            StackLines();
 
             Console.WriteLine("savestackglue: " + (sFailed == 0 ? "PASS" : "FAIL " + sFailed) + ", " + sCases + " checks");
             return sFailed == 0 ? 0 : 1;
@@ -333,7 +345,8 @@ namespace Ts3Fixes
             outer.WriteHook(w, o);
             Ok(inner == today && plain, "nested save is not the game's own");
             Ok(string.Join("\n", w.Out.ToArray()) == vanilla, "outer save after a nested one");
-            Ok(sLog.Count == lines + 1 && Last() == "savestackmap: written=2, mapped=2, no hook frame=0, left as today=0, nested=1, refused=0" && Clean(), "nested: " + Last());
+            Ok(sLog.Count == lines + 3 && Last() == "savestackmap: written=2, mapped=2, no hook frame=0, left as today=0, nested=1, refused=0" && Clean(), "nested: " + Last());
+            Ok(sLog[lines].StartsWith("savestackmap stack: n=1 ") && sLog[lines + 1].StartsWith("savestackmap stack: n=2 "), "nested: the outer save's lines " + sLog[lines]);
             Ok(Save() == vanilla && !Last().Contains("nested"), "save after a nested one: " + Last());
         }
 
@@ -503,6 +516,65 @@ namespace Ts3Fixes
 
         static int Count(string s, string what) { int n = 0; for (int i = s.IndexOf(what); i >= 0; i = s.IndexOf(what, i + 1)) n++; return n; }
 
+        // the k-th line per stack from the end
+        static string Stack(int k)
+        {
+            for (int i = sLog.Count - 1; i >= 0; i--) if (sLog[i].StartsWith("savestackmap stack: n=") && k-- == 0) return sLog[i];
+            return "";
+        }
+
+        // savestackmap stack: one line per stack, with the Sim, its scope, the method, the hooks, the result and the hook that decided
+        static void StackLines()
+        {
+            Rehook();
+            sWho.Clear();
+            sWho[1] = "Bo SaveSm/household"; sWho[2] = "Gale SaveSm/household"; sWho[3] = "Pat Town/other";
+            Set(Walk(1, true), Wait(2, true, "who", 5), Plain(3), Plain(4));
+            int lines = sLog.Count;
+            Save();
+            Ok(sLog.Count == lines + 5, "a line per stack and the count: " + (sLog.Count - lines));
+            Ok(Stack(3) == "savestackmap stack: n=1 sim=Bo SaveSm scope=household method=Sim.Walk hooks=BuRouteHook result=mapped by=BuRouteHook", Stack(3));
+            Ok(Stack(2) == "savestackmap stack: n=2 sim=Gale SaveSm scope=household method=Sim.Wait hooks=ReceiveHook,SyncWaitHook result=mapped by=SyncWaitHook", Stack(2));
+            Ok(Stack(1) == "savestackmap stack: n=3 sim=Pat Town scope=other method=Sim.Called hooks=none result=no hook frame by=none", Stack(1));
+            Ok(Stack(0) == "savestackmap stack: n=4 sim=? scope=unknown method=Sim.Called hooks=none result=no hook frame by=none", Stack(0));
+            // not reviewed: the first hook not on the list decides, though a later one is not listed either
+            Hook("Wait", typeof(BadHook), "Orig");
+            Hook("Wait", typeof(GoHomeHook), "Orig");
+            Set(Task(2, Outer(), new F(typeof(Sim), "Wait", 904, Me, 0, "who"), new F(typeof(GoHomeHook), "Orig", 905, Me, 0, "who"), new F(typeof(BadHook), "Orig", 901, Me, 0, "who"),
+                new F(typeof(SyncWaitHook), "Orig", 902, Me, 0, "who"), new F(typeof(ReceiveHook), "Orig", 200, Me, 0, "who")));
+            Save();
+            Ok(Stack(0) == "savestackmap stack: n=1 sim=Gale SaveSm scope=household method=Sim.Wait hooks=ReceiveHook,SyncWaitHook,BadHook,GoHomeHook result=hook not reviewed by=BadHook", Stack(0));
+            // a walk with BuRouteHook outside it: the line names the hook that stopped the stack, not the outer one
+            Set(Task(1, Outer(), new F(typeof(Sim), "Walk", 900, Me, 0, R, "w"), new F(typeof(BuRouteHook), "Orig", 100, Me, 0, R, "w"), new F(typeof(Sim), "Wait", 904, Me, 0, "who"),
+                new F(typeof(GoHomeHook), "Orig", 905, Me, 0, "who"), new F(typeof(BadHook), "Orig", 901, Me, 0, "who"), new F(typeof(SyncWaitHook), "Orig", 902, Me, 0, "who"),
+                new F(typeof(ReceiveHook), "Orig", 200, Me, 0, "who")));
+            Save();
+            Ok(Stack(0) == "savestackmap stack: n=1 sim=Bo SaveSm scope=household method=Sim.Wait hooks=BuRouteHook,ReceiveHook,SyncWaitHook,BadHook,GoHomeHook result=hook not reviewed by=BadHook", Stack(0));
+            Rehook();
+            // holds a change, our helper calls the body, our code in the stack
+            Route held = new Route(); held.DoRouteFail = false;
+            Set(Walk(1, true, held, "who"), WalkVia(3, new Route()), Task(4, Outer(), new F(typeof(Mine), "Say", 1, new Mine(), 0, "x")));
+            Save();
+            Ok(Stack(2) == "savestackmap stack: n=1 sim=Bo SaveSm scope=household method=Sim.Walk hooks=BuRouteHook result=hook holds a change by=BuRouteHook", Stack(2));
+            Ok(Stack(1) == "savestackmap stack: n=2 sim=Pat Town scope=other method=Sim.Walk hooks=BuRouteHook result=our helper calls the body by=BuRouteHook", Stack(1));
+            Ok(Stack(0) == "savestackmap stack: n=3 sim=? scope=unknown method=Sim.Loop hooks=none result=our code in the stack by=none", Stack(0));
+            // a lookup that throws loses the line, not the save
+            Set(Walk(1, true));
+            sWhoThrows = true; lines = sLog.Count;
+            Ok(Save() == Ea(Walk(1, false)) && sLog.Count == lines + 1 && Clean(), "a Sim lookup that throws");
+            sWhoThrows = false;
+            // the cap: 400 lines a save, household always, the rest counted in the last line
+            FakeTask[] many = new FakeTask[SaveStackMap.kStackLines + 3];
+            for (int i = 0; i < many.Length; i++) many[i] = Plain((ulong)(10 + i));
+            many[many.Length - 1] = Walk(1, true);
+            Set(many);
+            lines = sLog.Count;
+            Save();
+            Ok(sLog.Count == lines + SaveStackMap.kStackLines + 1 + 2, "cap: " + (sLog.Count - lines));
+            Ok(Stack(0).StartsWith("savestackmap stack: n=403 sim=Bo SaveSm scope=household ") && Last() == "savestackmap stack: more=2", "cap: " + Stack(0) + " | " + Last());
+            sWho.Clear();
+        }
+
         static void Faults()
         {
             // each exception of ours: the game's context, counted once
@@ -521,6 +593,7 @@ namespace Ts3Fixes
             // no name for the stub (its method is not in SaveNames): mapped is taken back
             sSmTargets[typeof(Sim).GetMethod("Walk").MethodHandle.Value].Live = typeof(Sim).GetMethod("Called");
             Left(Walk(1, true), "error");
+            Ok(Stack(0).EndsWith(" result=error by=BuRouteHook"), "line of a plan taken back: " + Stack(0));
             Rehook();
             // F3: Walk's body, Wait's body inside it. Walk's stub gets its name first, then Wait's stub has none: the stack is
             // written as today, and Walk's stub keeps its own name in the method table (no name of a failed stack stays).

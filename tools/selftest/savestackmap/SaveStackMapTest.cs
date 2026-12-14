@@ -488,7 +488,7 @@ static class SaveStackMapTest
             Ok(n == size[i] && (n < 0 || a == al[i]), "size of " + ts[i].Name + ": " + n + " align " + a);
         }
         // an empty struct without a size in its metadata, as other compilers make it
-        Type none = AppDomain.CurrentDomain.DefineDynamicAssembly(new AssemblyName("e"), System.Reflection.Emit.AssemblyBuilderAccess.Run).DefineDynamicModule("e")
+        Type none = System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("e"), System.Reflection.Emit.AssemblyBuilderAccess.Run).DefineDynamicModule("e")
             .DefineType("E", TypeAttributes.Public | TypeAttributes.SequentialLayout | TypeAttributes.Sealed, typeof(ValueType)).CreateType();
         int al0;
         Ok(SaveStackMap.SizeOf(none, out al0) == -1, "empty struct without a size");
@@ -532,6 +532,74 @@ static class SaveStackMapTest
         Ok(SaveStackMap.DumpFits == 2 && SaveStackMap.DumpOff == 2 && SaveStackMap.DumpUnknown == 2, "dump counts");
     }
 
+    // docs/1016 item 5 (EA laptop, 2026-12-14): five frames whose real position is 8 or 16 bytes past the one the formula gives,
+    // in both values (wanted ret,args / real ret,args). Such a frame under a hook must never be mapped: "wrong position".
+    static void Sizes()
+    {
+        string[] name = { "PlayReaction", "GroupTalkStartListening", "OutsideOrig", "Sim.DoRouteWithFollowers", "BeginSocialInteraction" };
+        long[][] wr = { new long[] { 48, 24, 56, 32 }, new long[] { 24, 24, 32, 32 }, new long[] { 80, 24, 96, 40 }, new long[] { 40, 24, 56, 40 }, new long[] { 48, 16, 56, 24 } };
+        for (int i = 0; i < name.Length; i++)
+        {
+            long[] v = wr[i];
+            Frame a = F(0, 0, false), t = F(1, 1, true), b = F(1, 0, false);
+            a.ArgArea = 0; a.Depth = (v[1] - 8) / 8;  // instance call: this takes one cell
+            t.Params = b.Params = (int)((v[0] - v[1]) / 8); t.HasThis = b.HasThis = true; t.This = b.This = new object();
+            t.Ret = v[0]; t.Args = v[1];
+            Reason w;
+            Result r = SaveStackMap.Plan(new[] { a, t, b }, out w);
+            Ok(w == Reason.Mapped && r != null, name[i] + ": the wanted size maps (" + w + ")");
+            Ok(SaveStackMap.DumpFrame(new[] { a, t, b }, 1, name[i], "").StartsWith("savestackdump: #1 fits,"), name[i] + ": dump fits at the wanted size");
+            for (int what = 0; what < 3; what++)
+            {
+                t.Ret = what == 1 ? v[0] : v[2]; t.Args = what == 0 ? v[1] : v[3];  // both grown as measured, or only one of them
+                r = SaveStackMap.Plan(new[] { a, t, b }, out w);
+                Ok(r == null && w == Reason.Depth && SaveStackMap.At == 1, name[i] + " " + what + ": a larger frame is mapped (" + w + ", at " + SaveStackMap.At + ")");
+                r = SaveStackMap.Decide(new[] { F(0, 0, false), a, t, b, F(0, 0, false) }, out w);
+                Ok(r == null && w == Reason.Depth, name[i] + " " + what + ": a larger frame inside a stack is mapped (" + w + ")");
+            }
+            t.Ret = v[2]; t.Args = v[3];
+            Ok(SaveStackMap.DumpFrame(new[] { a, t, b }, 1, name[i], "").StartsWith("savestackdump: #1 OFF, wanted ret=" + v[0] + " args=" + v[1] + ", ret=" + v[2] + " args=" + v[3]), name[i] + ": dump line");
+        }
+    }
+
+    // The log line per stack: which frame the reason belongs to, the cap, the text.
+    static void Lines()
+    {
+        Reason w;
+        Frame nr = F(1, 1, true); nr.Reviewed = false;
+        Frame held = F(2, 1, true); held.Held = true;
+        SaveStackMap.Plan(new[] { F(0, 0, false), nr, F(1, 0, false) }, out w);
+        Ok(w == Reason.NotReviewed && SaveStackMap.At == 1, "at: not reviewed " + w + " " + SaveStackMap.At);
+        SaveStackMap.Plan(new[] { F(1, 1, true), F(1, 0, false), F(0, 0, false), held, F(2, 0, false) }, out w);
+        Ok(w == Reason.Held && SaveStackMap.At == 3, "at: held after a mapped hook " + w + " " + SaveStackMap.At);
+        SaveStackMap.Plan(new[] { F(0, 0, false), F(1, 1, true), F(1, 0, false), F(2, 1, true), F(2, 0, false), F(0, 0, false) }, out w);
+        Ok(w == Reason.Mapped && SaveStackMap.At == 3, "at: last mapped hook " + w + " " + SaveStackMap.At);
+        SaveStackMap.Plan(new[] { F(0, 0, false), F(0, 0, false) }, out w);
+        Ok(w == Reason.Plain && SaveStackMap.At == -1, "at: no hook frame " + SaveStackMap.At);
+        SaveStackMap.Plan(new[] { F(0, 0, false), F(1, 0, false) }, out w);
+        Ok(w == Reason.NoBody && SaveStackMap.At == 1, "at: body without its hook " + SaveStackMap.At);
+        Frame mine = F(0, 0, false); mine.Ours = true;
+        SaveStackMap.Plan(new[] { F(0, 0, false), mine }, out w);
+        Ok(w == Reason.OwnCode && SaveStackMap.At == 1, "at: our code " + SaveStackMap.At);
+        Frame ours = F(0, 0, false); ours.HasOurs = true;
+        SaveStackMap.Plan(new[] { F(1, 1, true), F(1, 0, false), ours }, out w);
+        Ok(w == Reason.OurObject && SaveStackMap.At == 2, "at: object of ours " + SaveStackMap.At);
+        Frame refs = F(0, 0, false); refs.Refs = new[] { 0 };
+        SaveStackMap.Plan(new[] { F(1, 1, true), F(1, 0, false), refs }, out w);
+        Ok(w == Reason.Reference && SaveStackMap.At == 2, "at: reference into the hook " + SaveStackMap.At);
+        SaveStackMap.StartSave();
+        int shown = 0;
+        for (int i = 0; i < SaveStackMap.kStackLines + 30; i++) if (SaveStackMap.StackWanted(i == SaveStackMap.kStackLines + 10)) shown++;
+        Ok(shown == SaveStackMap.kStackLines + 1 && SaveStackMap.Stacks == SaveStackMap.kStackLines + 30 && SaveStackMap.StackMore == 29, "cap: household line past the cap " + shown + " " + SaveStackMap.StackMore);
+        Ok(SaveStackMap.More() == "savestackmap stack: more=29", SaveStackMap.More());
+        string l = SaveStackMap.StackLine("Bo SaveSm", "household", "Sim.DoRoute", "BuRouteHook,UfFinishActionHook", Reason.NotReviewed, "GoHomeHook");
+        Ok(l == "savestackmap stack: n=430 sim=Bo SaveSm scope=household method=Sim.DoRoute hooks=BuRouteHook,UfFinishActionHook result=hook not reviewed by=GoHomeHook", l);
+        SaveStackMap.StartSave();
+        Ok(SaveStackMap.More() == null && SaveStackMap.StackWanted(false) && SaveStackMap.Stacks == 1, "start of a save");
+        Ok(SaveStackMap.StackLine("?", "unknown", "?", "none", Reason.Plain, "none") == "savestackmap stack: n=1 sim=? scope=unknown method=? hooks=none result=no hook frame by=none", "plain line");
+        SaveStackMap.StartSave();
+    }
+
     static int[] Hooks(Random rnd)
     {
         int[] h = new int[rnd.Next(1, 13)];
@@ -546,6 +614,8 @@ static class SaveStackMapTest
         Layouts();
         Log();
         Dump();
+        Sizes();
+        Lines();
         Shapes(new Random(1));
         int[] hit = new int[(int)Reason.Count];
         int several = 0, through = 0;

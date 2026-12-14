@@ -40,6 +40,13 @@ namespace Ts3Fixes
             public MethodInfo Live;
             public Type Return;  // the game's
             public bool Reviewed = true, Route, Helpers = true;
+            // for the log line per stack only (savestackmap stack:): the game's class and name, taken before the swap; the hooks on
+            // it in the order they went in (the last runs first); the first hook not on sSmAllowed, the first not on sSmHelpers,
+            // and the hook that holds a change while the body runs (BuRouteHook: Route.DoRouteFail)
+            public Type Class;
+            public string Name;
+            public readonly List<Type> HookTypes = new List<Type>();
+            public Type Unlisted, NoHelper, Holds;
         }
         class SmStub { public SmTarget On; public int Level; public bool Same; }
 
@@ -96,11 +103,17 @@ namespace Ts3Fixes
                 r.Id = sSmTargets.Count + 1;
                 r.Live = t;
                 r.Return = t.ReturnType;
+                r.Class = t.DeclaringType;
+                r.Name = t.Name;
                 sSmTargets[t.MethodHandle.Value] = r;
             }
             if (Array.IndexOf(sSmAllowed, hook) < 0) r.Reviewed = false;
             if (Array.IndexOf(sSmHelpers, hook) < 0) r.Helpers = false;
             if (hook == typeof(BuRouteHook)) r.Route = true;
+            r.HookTypes.Add(hook);
+            if (r.Unlisted == null && Array.IndexOf(sSmAllowed, hook) < 0) r.Unlisted = hook;
+            if (r.NoHelper == null && Array.IndexOf(sSmHelpers, hook) < 0) r.NoHelper = hook;
+            if (hook == typeof(BuRouteHook)) r.Holds = hook;
             if (stub != null)
             {
                 SmStub s = new SmStub();
@@ -146,7 +159,12 @@ namespace Ts3Fixes
 
         static void SmLog()
         {
-            try { DiagLine(SaveStackMap.Line()); }
+            try
+            {
+                DiagLine(SaveStackMap.Line());
+                string more = SaveStackMap.More();
+                if (more != null) DiagLine(more);
+            }
             catch (Exception) { }  // the save itself is done
         }
 
@@ -220,12 +238,14 @@ namespace Ts3Fixes
             s.Plans.Remove(id);
             if (fs == null || fs.Length == 0) return;
             SaveStackMap.Result r = null;
+            SaveStackMap.Reason why = SaveStackMap.Reason.Error;
+            int at = -1;
             try
             {
                 List<KeyValuePair<IntPtr, MethodInfo>> names = null;  // into s.Stubs only once the whole stack is done
                 SaveStackMap.Frame[] f = SmFrames(s, id, ref c);
-                SaveStackMap.Reason why;
                 r = SaveStackMap.Decide(f, out why);
+                at = SaveStackMap.At;
                 if (r == null) return;
                 TaskFrame[] w = new TaskFrame[r.Kept.Length];
                 for (int k = 0; k < w.Length; k++)
@@ -246,8 +266,44 @@ namespace Ts3Fixes
                 s.Plans[id] = r;
                 c.mFrames = w;
             }
-            catch (Exception) { SaveStackMap.Failed(r != null); }
+            catch (Exception) { SaveStackMap.Failed(r != null); why = SaveStackMap.Reason.Error; }
+            finally { SmStackLine(s, id, fs, why, at); }
         }
+
+        // savestackmap stack: one line per stack the writer decided (only with the switch on, only in a save): the Sim, its scope
+        // (unknown = no Sim found; that counts as household everywhere, the line only reports it), the game method the reason
+        // belongs to (the hooked method, else the newest frame of the game's), every hook of ours on the stack, the result and
+        // the hook that decided it. Strings are made only for a line that is printed. Never throws: the save goes on.
+        static void SmStackLine(SmSave s, ulong id, TaskFrame[] fs, SaveStackMap.Reason why, int at)
+        {
+            try
+            {
+                string scope, sim = SmWho(id, fs, out scope);
+                if (!SaveStackMap.StackWanted(scope == "household")) return;
+                SmTarget t = at >= 0 && at < fs.Length ? SmMethodOf(s, fs[at].mMethodHandle).On : null;
+                string method = t != null ? SmGameName(t) : null;
+                List<Type> hooks = new List<Type>();  // outermost first
+                for (int i = 0; i < fs.Length; i++)
+                {
+                    SmTarget o = SmMethodOf(s, fs[i].mMethodHandle).On;
+                    if (o != null) foreach (Type h in o.HookTypes) if (!hooks.Contains(h)) hooks.Add(h);
+                }
+                for (int i = fs.Length - 1; i >= 0 && method == null; i--)
+                {
+                    SmMethod m = SmMethodOf(s, fs[i].mMethodHandle);
+                    if (m.On != null) method = SmGameName(m.On);
+                    else if (!m.Ours) { MethodBase b = MethodBase.GetMethodFromHandle(fs[i].mMethodHandle); method = (b.DeclaringType == null ? "?" : b.DeclaringType.Name) + "." + b.Name; }
+                }
+                string list = null;
+                foreach (Type h in hooks) list = (list == null ? "" : list + ",") + h.Name;
+                Type by = t == null ? null : why == SaveStackMap.Reason.NotReviewed ? t.Unlisted : why == SaveStackMap.Reason.Held ? t.Holds
+                    : why == SaveStackMap.Reason.Helper ? t.NoHelper : t.HookTypes.Count == 0 ? null : t.HookTypes[t.HookTypes.Count - 1];
+                DiagLine(SaveStackMap.StackLine(sim, scope, method ?? "?", list ?? "none", why, by == null ? "none" : by.Name));
+            }
+            catch (Exception) { }  // only the line is lost
+        }
+
+        static string SmGameName(SmTarget t) { return (t.Class == null ? "?" : t.Class.Name) + "." + t.Name; }
 
         // References on the evaluation stack carry frame numbers too. A copy: the array is the game's.
         static object[] SmStack(object[] stack, SaveStackMap.Result r)
@@ -448,6 +504,21 @@ namespace Ts3Fixes
 // mutant: ["hooked method is ours","if (sSmTargets.ContainsKey(m.MethodHandle.Value)) return false;",""]
 // mutant: ["array of ours","while (t.HasElementType) t = t.GetElementType();",""]
 // mutant: ["list of ours","if (SmOursType(a)) return true;",";"]
+// mutant: ["line: unlisted hook not named","if (r.Unlisted == null && Array.IndexOf(sSmAllowed, hook) < 0) r.Unlisted = hook;",""]
+// mutant: ["line: last unlisted hook named","if (r.Unlisted == null && Array.IndexOf(sSmAllowed, hook) < 0)","if (Array.IndexOf(sSmAllowed, hook) < 0)"]
+// mutant: ["line: holding hook not named","if (hook == typeof(BuRouteHook)) r.Holds = hook;",""]
+// mutant: ["line: helper hook not named","if (r.NoHelper == null && Array.IndexOf(sSmHelpers, hook) < 0) r.NoHelper = hook;",""]
+// mutant: ["line: hooks not listed","r.HookTypes.Add(hook);",""]
+// mutant: ["line: none for a decided stack","finally { SmStackLine(s, id, fs, why, at); }",""]
+// mutant: ["line: error shown as the plan's reason","SaveStackMap.Failed(r != null); why = SaveStackMap.Reason.Error;","SaveStackMap.Failed(r != null);"]
+// mutant: ["line: reason frame not read","at = SaveStackMap.At;",""]
+// mutant: ["line: household capped","SaveStackMap.StackWanted(scope == \"household\")","SaveStackMap.StackWanted(false)"]
+// mutant: ["line: by for not reviewed is the newest hook","why == SaveStackMap.Reason.NotReviewed ? t.Unlisted","why == SaveStackMap.Reason.NotReviewed ? t.HookTypes[0]"]
+// mutant: ["line: by for held is the newest hook","why == SaveStackMap.Reason.Held ? t.Holds","why == SaveStackMap.Reason.Held ? t.Unlisted"]
+// mutant: ["line: our helper shown as the method","else if (!m.Ours) {","else {"]
+// mutant: ["line: outermost frame named","for (int i = fs.Length - 1; i >= 0 && method == null; i--)","for (int i = 0; i < fs.Length && method == null; i++)"]
+// mutant: ["line: more not printed","if (more != null) DiagLine(more);",""]
+// mutant: ["line: log error breaks the save","catch (Exception) { }  // only the line is lost","catch (ArithmeticException) { }"]
 // mutant: ["UfFinishActionHook not reviewed","typeof(UfFinishActionHook),",""]
 // mutant: ["SflRouteHook not reviewed","typeof(SflRouteHook),",""]
 // mutant: ["TsRouteHook not reviewed","typeof(TsRouteHook),",""]

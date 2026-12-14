@@ -2,6 +2,9 @@ using System;
 using System.Reflection;
 using System.Text;
 using ScriptCore;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
+using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
@@ -60,6 +63,24 @@ namespace Ts3Fixes
             b.Append("] fields=[");
             for (int i = 0; t.mFields != null && i < t.mFields.Length; i++) b.Append(i == 0 ? "" : ",").Append(Type.GetTypeFromHandle(t.mFields[i].mTypeHandle).Name);
             return b.Append(']').ToString();
+        }
+
+        // savestackmap's line per stack (SaveStackHooks.cs SmStackLine): whose task it is. The task id is the Sim's object id (the
+        // dump's task= is matched with sims_activity ids that way); else the outermost frame's this, when it is a Sim. scope:
+        // household = IsPlayerSim (selected, selectable, active household, or a Sim whose state cannot be read), other, or
+        // unknown = no Sim found. Reporting only: unknown counts as household for every rule.
+        static string SmWho(ulong id, TaskFrame[] fs, out string scope)
+        {
+            Sim sim = null;
+            try { sim = GameObject.GetObject(new ObjectGuid(id)) as Sim; }
+            catch (Exception) { }
+            if (sim == null && fs != null && fs.Length > 0) sim = fs[0].mThisObj as Sim;
+            if (sim == null) { scope = "unknown"; return "?"; }
+            scope = IsPlayerSim(sim) ? "household" : "other";
+            string n = null;
+            try { if (!sim.HasBeenDestroyed && sim.SimDescription != null) n = sim.SimDescription.FullName; }
+            catch (Exception) { }
+            return n ?? "?";
         }
 
         static string SdType(object o)

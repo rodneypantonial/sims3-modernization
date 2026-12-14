@@ -67,22 +67,29 @@ namespace Ts3Fixes
             return r;
         }
 
+        // The frame the last Plan's reason belongs to, for the log line per stack (savestackmap stack:): the hooked method it
+        // stopped at or mapped last, the hooked method whose body took a wrong position, or the frame that holds the fault;
+        // -1 = none (no hook frame). Read right after Plan; nothing else depends on it.
+        public static int At = -1;
+
         public static Result Plan(IList<Frame> f, out Reason why)
         {
             List<int> kept = new List<int>(), from = new List<int>();  // real frame, and the frame whose position it takes
             why = Reason.Plain;
+            At = -1;
             bool mapped = false;
             for (int i = 0; i < f.Count; i++)
             {
                 int at = i;
                 if (f[i].Top)
                 {
+                    At = i;
                     at = Body(f, i, out why);
                     if (at < 0) return null;
                     mapped = true;
                 }
-                else if (f[i].Target != 0) { why = Reason.NoBody; return null; }
-                else if (f[i].Ours) { why = Reason.OwnCode; return null; }
+                else if (f[i].Target != 0) { At = i; why = Reason.NoBody; return null; }
+                else if (f[i].Ours) { At = i; why = Reason.OwnCode; return null; }
                 kept.Add(at);
                 from.Add(i);
                 i = at;
@@ -97,11 +104,12 @@ namespace Ts3Fixes
                 Frame s = f[r.Kept[k]];
                 r.Ret[k] = f[from[k]].Ret;
                 r.Args[k] = f[from[k]].Args;
-                if (s.HasOurs) { why = Reason.OurObject; return null; }
-                if (s.Refs != null) foreach (int to in s.Refs) if (to < 0 || r.Written(to) < 0) { why = Reason.Reference; return null; }
+                if (s.HasOurs) { At = r.Kept[k]; why = Reason.OurObject; return null; }
+                if (s.Refs != null) foreach (int to in s.Refs) if (to < 0 || r.Written(to) < 0) { At = r.Kept[k]; why = Reason.Reference; return null; }
                 if (from[k] == r.Kept[k]) continue;
+                // a frame size other than the one the call gives (wanted / real of the dump) is never mapped: "wrong position"
                 why = Position(s, k == 0 ? null : f[r.Kept[k - 1]], r.Ret[k], r.Args[k]);
-                if (why != Reason.Mapped) return null;
+                if (why != Reason.Mapped) { At = from[k]; return null; }
             }
             why = Reason.Mapped;
             return r;
@@ -208,7 +216,28 @@ namespace Ts3Fixes
 
         public static int Nested;   // saves started inside a save: written as before
 
-        public static void StartSave() { Array.Clear(Seen, 0, Seen.Length); Nested = 0; }
+        public static void StartSave() { Array.Clear(Seen, 0, Seen.Length); Nested = 0; Stacks = StackLines = StackMore = 0; }
+
+        // One log line per stack of a save (savestackmap stack:). Household lines always (a handful), the others up to
+        // kStackLines per save; the rest only counted, in the line More gives at the end. Ask first: strings only when wanted.
+        public const int kStackLines = 400;
+        public static int Stacks, StackLines, StackMore;
+
+        public static bool StackWanted(bool household)
+        {
+            Stacks++;
+            if (household || StackLines < kStackLines) { StackLines++; return true; }
+            StackMore++;
+            return false;
+        }
+
+        public static string StackLine(string sim, string scope, string method, string hooks, Reason why, string by)
+        {
+            return "savestackmap stack: n=" + Stacks + " sim=" + sim + " scope=" + scope + " method=" + method + " hooks=" + hooks
+                + " result=" + Names[(int)why] + " by=" + by;
+        }
+
+        public static string More() { return StackMore == 0 ? null : "savestackmap stack: more=" + StackMore; }
 
         // The writer could not use or make a plan: counted says Decide had already counted the stack as mapped.
         public static void Failed(bool counted)
@@ -239,7 +268,18 @@ namespace Ts3Fixes
 // mutant: ["object of ours passes","if (s.HasOurs) {","if (false) {"]
 // mutant: ["reference to nowhere passes","if (to < 0 || r.Written(to) < 0)","if (to >= 0 && r.Written(to) < 0)"]
 // mutant: ["reference into a hook passes","if (to < 0 || r.Written(to) < 0)","if (to < 0)"]
-// mutant: ["position not checked","if (why != Reason.Mapped) return null;",""]
+// mutant: ["position not checked","if (why != Reason.Mapped) { At = from[k]; return null; }",""]
+// mutant: ["a frame grown by the same bytes in both passes","return ret == r && args == a ?","return ret - args == r - a ?"]
+// mutant: ["a larger frame passes","return ret == r && args == a ?","return ret <= r + 16 && args <= a + 16 && ret >= r && args >= a ?"]
+// mutant: ["line: stopped hook not named","At = i;\n                    at = Body","at = Body"]
+// mutant: ["line: wrong position named at the body","{ At = from[k]; return null; }","{ At = r.Kept[k]; return null; }"]
+// mutant: ["line: old frame kept","            At = -1;\n",""]
+// mutant: ["line: household capped","if (household || StackLines < kStackLines)","if (StackLines < kStackLines)"]
+// mutant: ["line: no cap","if (household || StackLines < kStackLines)","if (true)"]
+// mutant: ["line: cut lines not counted","StackMore++;\n            return false;","return false;"]
+// mutant: ["line: count runs on","Stacks = StackLines = StackMore = 0;",""]
+// mutant: ["line: stack not numbered","            Stacks++;\n",""]
+// mutant: ["line: more always","return StackMore == 0 ? null :","return"]
 // mutant: ["plain frames checked too","if (from[k] == r.Kept[k]) continue;",""]
 // mutant: ["caller is the hook's caller frame number","f[r.Kept[k - 1]]","f[r.Kept[k] - 1]"]
 // mutant: ["reviewed ignored","if (!h.Reviewed)","if (false)"]
