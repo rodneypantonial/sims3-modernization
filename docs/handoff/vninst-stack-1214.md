@@ -1,6 +1,6 @@
 # Handoff: VnInst off the saved Sim stacks (docs/1016 option 1)
 
-Branch `bugfix/vninst-stack-1214` from 427ceb565. Source and source checks done. **Not compiled, no game run, no queue written.**
+Branch `bugfix/vninst-stack-1214` from 427ceb565. Built for EA 1.69 and Steam 1.67 from c1ef27540, offline checks pass. **No game run, no queue written.**
 
 ## Done
 - The page-in hook left `InteractionInstance.RunInteractionWithoutCleanup`. The first new place, `StartInteraction`, was wrong: it calls `LeaveConversation`, which plays a solo animation, and the call graph runs on to `Simulator.Sleep` [verified, IL of both editions; that the animation call waits is inferred]. A Sim leaving a conversation could be saved with our frame on its stack.
@@ -18,7 +18,7 @@ Branch `bugfix/vninst-stack-1214` from 427ceb565. Source and source checks done.
 - A Sim still inside an interaction from the old save keeps the old frame until that interaction ends, so a save made before then still holds our name.
 
 ## Open
-1. Compile EA 1.69 and Steam 1.67 (after saveload-defer-1214 and test/save-alarms-1214), then `node tools/selftest/savedlanding/run.ts --dll <each built package>`: the checksum must be `0xb74c8414` and unique in the DLL. Then cloudedcensus (its hook names were updated, not yet run), swapinvoke, refs-resolve-check, selftest-all. Register the builds.
+1. Done on both builds: savedlanding with `--dll` and `--old` (checksum `0xb74c8414`, unique, v0.3.4 frames land), 18 source mutants, cloudedcensus (69 of 69 mutants), swapinvoke, swap-stack-audit, refs-resolve-check. Packages: EA 1.69 sha256 `4360f807...`, Steam 1.67 `db443f2a...`. Not done: selftest-all, builds.json.
 2. Queue, EA and Steam: copy the `ss-bp-c-*` jobs of saved-stacks-matrix2.json with the current pair. Arms: old build saves, new build saves, no mod saves (`sim-gone-savemid`); each loaded without the package (`sim-gone-reload`); old save loaded by the new build (`sim-gone-reload-count`). Count reset Sims, household separately. Windows = waits + loads + 2 min, regexCases, gateBranch, no gateWaived, then fix-repro-check. `sim-gone-savemid` always writes `SgMidRoute`: each arm must be loaded before the next arm saves.
 3. The other hooks of docs/1016 section 3 were not examined. No minutes are given here, they would be guesses.
 4. docs/1016 is on docs/save-stack-1214, not on this branch: fold this file into it at the merge.
