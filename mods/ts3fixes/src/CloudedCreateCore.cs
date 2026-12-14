@@ -2,6 +2,15 @@ namespace Ts3Fixes
 {
     // CloudedCreate.cs (root creation detector) decisions, pure (test audit 12-08 gap 7; tools/selftest/cloudinggates area CREATE).
     // The detector never destroys, moves or defers an object: these only pick what is reported and which lot pages in.
+    // mutant: ["placeholders page the lot in","return clouded && !backedOff && !placeholders; }","return clouded && !backedOff; }"]
+    // mutant: ["backed off lot pages in","return clouded && !backedOff && !placeholders; }","return clouded && !placeholders; }"]
+    // mutant: ["any clouded lot skipped","return deferred && !hasHousehold && householdKnown && !foreign && worldContentOnly; }","return !hasHousehold && householdKnown && !foreign && worldContentOnly; }"]
+    // mutant: ["household lot skipped","return deferred && !hasHousehold && householdKnown && !foreign && worldContentOnly; }","return deferred && householdKnown && !foreign && worldContentOnly; }"]
+    // mutant: ["unknown household skipped","return deferred && !hasHousehold && householdKnown && !foreign && worldContentOnly; }","return deferred && !hasHousehold && !foreign && worldContentOnly; }"]
+    // mutant: ["foreign mailbox skipped","return deferred && !hasHousehold && householdKnown && !foreign && worldContentOnly; }","return deferred && !hasHousehold && householdKnown && worldContentOnly; }"]
+    // mutant: ["another object skipped","return deferred && !hasHousehold && householdKnown && !foreign && worldContentOnly; }","return deferred && !hasHousehold && householdKnown && !foreign; }"]
+    // mutant: ["native hit is foreign","return path != \"native\" && creator != \"Sims3.Gameplay.Core.Lot.EnsureLotObjects\"; }","return creator != \"Sims3.Gameplay.Core.Lot.EnsureLotObjects\"; }"]
+    // mutant: ["nothing is foreign","return path != \"native\" && creator != \"Sims3.Gameplay.Core.Lot.EnsureLotObjects\"; }","return false; }"]
     public static class CloudedCreateCore
     {
         public const int kIgnore = 0, kOwn = 1, kDrop = 2, kQueue = 3;
