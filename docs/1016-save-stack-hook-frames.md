@@ -240,7 +240,7 @@ Answers items 2 to 4 of the request after the 2026-12-14 run (`written=124, mapp
 | `SncPlayHook` (`ShuffleboardNpcCap.cs:116`, `Shuffleboard+Play.Run`) | nothing: the cut runs before, `return RunOrig()` | **on the list** |
 | `PrHook` (`PaparazziRadius.cs:41`, `FollowCelebrity.RouteCloseToSim`) | nothing: `return RouteOrig()`; the switch path walks our own copy from the hook (no body under it: "another method between" or "our code sleeps") | **on the list** |
 
-None of the seven has a helper between the hook and its stub, a by-reference argument, or a `[PersistableStatic]`; none goes on `sSmHelpers`. Stays out: `GoHomeHook` and `VirtualHomeHook` (the walk-style release must run after the body; moving it to the interaction's `Cleanup`, which runs whether or not our frame is there, would let both join: about 1-2 h with suites, one save run), `RouteBackoffHook` (our own sleeps, gap 3).
+None of the seven has a helper between the hook and its stub, a by-reference argument, or a `[PersistableStatic]`; none goes on `sSmHelpers`. Stays out: `GoHomeHook` and `VirtualHomeHook` (the walk-style release must run after the body; moving it to the interaction's `Cleanup`, which runs whether or not our frame is there, would let both join: about 1-2 h with suites, one save run), `RouteBackoffHook` (our own sleeps, gap 3). §15: `GoHomeHook` and `VirtualHomeHook` joined, with the release handed to the interaction at a save.
 
 ### 14.2 The 8 stacks that hold a change
 
@@ -266,3 +266,52 @@ Code: `SaveStackHooks.cs` keeps the quiet walk's routes by reference (`sSmQuiet`
 Every other listed target, the seven of 14.1 included, carries one hook of ours. `SwStepHook` logs the receiver's step after the body (`SwStep`: socialreplanlog's trail and synctime's step record, our memory, 200 Sims at most): it joins the list, which reviews `SetupTwoPersonSocial` and its three log-only targets (`SimsNeedToRoute`, `SetupGroupSocial`, `PlaceSocial`). Not seen by this search: hooks swapped without `Patch` (they are not recorded by `SmRecord` either).
 
 So the pairs do **not** explain the stacks with `LaneSnapHook` or `VclSubHook0`: `PortalAction.PerformAction` and the other mod's `VisitCommunityLot` subclass `Run` carry one hook each. Those stacks were decided by an unlisted hook on another method of the same stack [inferred from the counts: trips in a car pass `VlGetInCarHook` and `VehicleLegHook`, 3 frames each, now listed; walks home pass `GoHomeHook`, 9; plans pass `RouteBackoffHook`, 2]. The per-stack log line (item 1, another branch) names the deciding hook.
+
+## 15. GoHomeHook and VirtualHomeHook join the list: the walk style handed to the interaction (2026-12-14, branch `duet/stack-map-gohome`, static, not compiled, not run in the game)
+
+Answers item 2 of the request after round 2. Rule kept: **no IL change in a hook method that can sleep on a saved stack**. `GoHomeHook.RunHook` and `VirtualHomeHook.RunHook` are byte-identical to `release/v035-final-3` (checked with a source diff of both classes up to `RunOrig`); so are `GhWalkCount`, `GhWalkRelease`, `VfwEnter`, `VhRelease` as names and signatures (their bodies are helpers, never on a saved stack). Marks as in §13.
+
+### 15.1 What has to be released, and by whom
+
+- `GoHome.Run` and `GoToVirtualHomeInternal.Run` call `Actor.RequestWalkStyle(style)` on the Sim and never release it [verified, decompiled, docs/560 §2, docs/608 §4]. The count is saved with the Sim [verified, decompiled, docs/608 §2]. `Sim.DoReset` and `SimRoutingComponent.OnReset` leave the counts alone; an interaction's own request (`InteractionInstance.RequestWalkStyle`, its helper) is released by its `Cleanup`, which a reset runs through `InteractionQueue.OnReset` and a queue removal through `CleanupInteraction` [verified, docs/950 §2 s1351/s1352, docs/608 §2].
+- Today the hooks' `finally` takes back the one request Run added (gohomewalk, vhomewalk). A mapped stack loses that `finally` once.
+
+### 15.2 Design (`WalkHand.cs`, rules in `WalkHandCore.cs`)
+
+| Step | Where | What |
+|---|---|---|
+| record | `GhWalkCount` (called by `GoHomeHook.RunHook` before EA's Run), `VfwEnter` (called by `VirtualHomeHook.RunHook` right after its count) | the Sim's count before EA's request, only with savestackmap on (a Run started with it off is never handed: held, as before); our memory, cleared at world load and quit, at most 256 |
+| hand-over | `CbSaveFlush`, the prefix of `LoadSaveManager.SaveGame` / `SaveTravel` (every save path, before anything is written), savestackmap on only | a Sim whose running interaction is that Run, whose count went up (EA's request is made) and whose interaction does not hold it yet: `run.RequestWalkStyle(style)` then `sim.UnrequestWalkStyle(style)`. The count stays the same, so the walk does not change (household included); only the holder changes, and from now on EA's `Cleanup` releases it |
+| finally | `GhWalkRelease`, `VhRelease` | handed in this session (our memory) or held by the running Run's helper (EA's state, also after a load): leave it to `Cleanup`, release nothing |
+| map | `SaveStackHooks.cs` `SmFrames` (`SmWalkFree`) | a frame of either hook is left out only when its Run asked for no walk style or the request sits on the interaction; else "hook holds a change" by `GoHomeHook` / `VirtualHomeHook`, written as today |
+| load | `WalkHandWorldLoad` (world load finished) | Sims whose running Run holds a handed request are noted again; the line `walkhand: load: handed found gohome=N vhome=M` |
+
+Idempotent by record, never by a second release: the hand-over refuses a Run whose helper already holds the style (a second save), the `finally` refuses a handed one, and the map refuses one that was not handed.
+
+### 15.3 Every case
+
+| Case | Who releases | Once? |
+|---|---|---|
+| normal end, no save in between | the `finally`, as today | yes |
+| a save handed it, then normal end or cancel in the same session | `Cleanup`; the `finally` sees "handed" | yes |
+| reset (in the session) | `Cleanup` through `OnReset`; the `finally` sees our memory even if the queue dropped the running interaction first | yes |
+| Sim destroyed | nobody: the count goes with the Sim object; `GhWalkRelease`/`VhRelease` return on `HasBeenDestroyed` | nothing to release |
+| mapped stack, load with the mod | `Cleanup` (the save held the request on the interaction) | yes, if the helper is saved (15.4) |
+| stack written with our frame, load with the mod | handed: `Cleanup`, the `finally` finds the hold (load note or the running Run); not handed: the `finally`, as today | yes |
+| mod removed between save and load | nothing of ours runs. Mapped (always handed): EA's `Cleanup` releases it. Written with our frame: the task is dropped, the Sim reset, `Cleanup` runs: handed = released, not handed = EA's request stays, exactly vanilla (EA's own leak: vanilla never releases it either) | released or vanilla |
+| gohomewalk off at the Run's start, or vhomewalk off at the save | no hand-over, the frame is held: as today | as today |
+| Run with `AutoSelect` | nothing requested; mapped | nothing to release |
+| GoHome run inline by another interaction (not the running one) | no hand-over, held: as today | as today |
+
+`tools/selftest/walkhand` models all of these (2432 scenarios: leaked request before or not, switch, style, request before or after the save, savestackmap, one or two saves, session / load with / without the mod, helper saved or not, normal / cancel / reset / reset that drops the running interaction / destroyed, load note before or after the task resumes) against an oracle written from the promise: never below the count before Run, exactly once where our code runs, vanilla where it does not.
+
+### 15.4 Not known, and the one save run that answers it
+
+- **Is the interaction's walk-style helper saved?** [not known: `InteractionInstance.mWalkStyleRequestHelper` and its class were not read for `[Persistable(false)]`]. If not, a mapped stack keeps EA's request after a load with the mod: EA's own leak for that Sim, never a double release (the count is saved with the Sim, the helper's part with it). The load line counts the holds found: `gohome>0` after loading a save whose `savestackmap stack:` line said `result=mapped` with a `GoHomeHook` frame proves it.
+- **Order at a load** [guess]: the note runs from `OnWorldLoadFinished`, assumed before the loaded tasks resume. If a task resumed first, the `finally` still finds the hold on the running Run; only a reset that clears the running interaction before that `finally`, in that window, would release twice (the model leaves this one corner out on purpose).
+- **`GoHome.WalkStyle` / `GoToVirtualHomeInternal.SimWalkStyle`**: read by reflection as field or property [not compiled].
+- `HgrRun` (houseboatgangwayrescue, never `IsPlayerSim`) and `VfwLeave` (vhomefadewalk's memo, cleared at world quit) are skipped once on a mapped stack: NPC-only or nothing.
+
+Save run (about 15 min): savestackmap on, a busted party or `gohome-walkstyle-left`, save while a guest runs home, look for `savestackmap stack: ... hooks=...GoHomeHook... result=mapped`, reload with the mod: `walkhand: load: handed found gohome=1` and the guest walks after arriving.
+
+Counters: hand-overs count into gohomewalk's 2477 and vhomewalk's 3402 (released or handed), errors 2478 / 3404; own slots are asked for. Default unchanged: nothing happens with savestackmap off.
