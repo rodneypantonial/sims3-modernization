@@ -10,6 +10,11 @@ Branch `bugfix/saveload-defer-1214` from `merge/savemark-1214` 43f4851d4. Job `s
 - `CdPageOne` runs before the pause check, so an earlier pause in the repro does not help.
 - Fix: a deferred lot with no household that holds only EA's placeholders (and ponds) is not paged in by the detector.
   `CbClearEnsure` removes them before the real page-in, as before. Any other object still pages the lot in.
+- Review: the skip also needs a known active household and that no other object was created there by somebody else (`sCdForeign`: a mailbox
+  from a household, a mod or an unknown creator pages the lot in as before). When the lot loads later, `CbClearEnsure` destroys the
+  placeholders before the page-in and waits while one is still listed, so only the stored pair is left; the same path gave `objects=2
+  vanilla=2 census=equal` on all 11 lots of sv-mbx-smoke [verified, log]. A placeholder the player moved is replaced by the stored one
+  [inferred, not run].
 - Same code on Steam (managed, shared) [inferred for Steam, no Steam log read] and on `feature/chain-lots-1214` (same line).
 
 Open: the fix has not run in the game. All 11 lots of this save hold 2 objects only, so the job does not test a furnished home.

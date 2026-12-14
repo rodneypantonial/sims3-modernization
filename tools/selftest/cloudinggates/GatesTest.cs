@@ -272,10 +272,16 @@ static class GatesTest
         Eq(false, CloudedCreateCore.PageOne(false, false, false), "paged in meanwhile: skip");
         Eq(false, CloudedCreateCore.PageOne(true, true, false), "backed off: skip");
         Eq(false, CloudedCreateCore.PageOne(true, false, true), "only EA's placeholders: stays deferred (sv-mbx-smoke 1214: 11 of 11 lots paged in)");
-        Eq(true, CloudedCreateCore.Placeholders(true, false, true), "deferred lot with EA's mailbox and trash can");
-        Eq(false, CloudedCreateCore.Placeholders(false, false, true), "not a save-load deferred lot: as before");
-        Eq(false, CloudedCreateCore.Placeholders(true, true, true), "a household on the lot: pages in");
-        Eq(false, CloudedCreateCore.Placeholders(true, false, false), "another object on the lot: pages in");
+        Eq(true, CloudedCreateCore.Placeholders(true, false, true, false, true), "deferred lot with EA's mailbox and trash can");
+        Eq(false, CloudedCreateCore.Placeholders(false, false, true, false, true), "not a save-load deferred lot: as before");
+        Eq(false, CloudedCreateCore.Placeholders(true, true, true, false, true), "a household on the lot: pages in");
+        Eq(false, CloudedCreateCore.Placeholders(true, false, false, false, true), "active household unknown: pages in");
+        Eq(false, CloudedCreateCore.Placeholders(true, false, true, true, true), "a mailbox somebody else made: pages in");
+        Eq(false, CloudedCreateCore.Placeholders(true, false, true, false, false), "another object on the lot: pages in");
+        Eq(false, CloudedCreateCore.Foreign("Sims3.Gameplay.Core.Lot.EnsureLotObjects", "managed"), "EA's ensure step: not foreign");
+        Eq(false, CloudedCreateCore.Foreign("native", "native"), "native-only hit: the count decides");
+        Eq(true, CloudedCreateCore.Foreign("unknown", "vector"), "moved in or unknown creator: foreign");
+        Eq(true, CloudedCreateCore.Foreign("SomeMod.Spawner.Run", "managed"), "a mod's mailbox: foreign");
 #endif
 #if SLICED
         // ---- venue hooks H1 / H2 on the sliced page-in (CloudedSlicedCore.cs) ----
