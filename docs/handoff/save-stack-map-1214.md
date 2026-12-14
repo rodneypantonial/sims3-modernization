@@ -78,3 +78,21 @@ The removal queues of `test/save-removal-1214` per edition with the switch on: s
 The design text (docs/1016 §9 to §11) is on `bugfix/v035-saves-1214`, not on this branch.
 
 Build script: `ssd/build.sh` in the session scratch folder, package prefix in `ssd/name.txt`; wait for the machine's slot first (`waitfor.ts no-proc capped.ps1`).
+
+## Part 1c, B: the hooks are written (branch `feature/save-stack-map-b-1214`, 2026-12-14)
+
+Done, offline only:
+
+- `SaveStackHooks.cs`: records per hooked method (`SmRecord`, called in `Patch` right before its swaps), the four hooks (`Write`, `GetTaskContext`, `GetFieldValue`, `ResolveFieldReference`), all or none. Switch `savestackmap` (`SwDefault` false, `CheckLiveMap.cs`). One line per save: `savestackmap: written=.., mapped=.., no hook frame=.., left as today=.., <reason>=.., refused=..` (a nested save adds `nested=`). The counts are per save now, `Refused` is per session.
+- `SavedStacks.cs`: the table build of `SsRemap` is the shared `SsTable`; `SsFinds` answers for twins.
+- `node tools/selftest/savestackglue/run.ts`: 164 checks, 59 of 59 mutants killed. It proves the glue against stand-ins, not against the game.
+- The `ActSync` point is closed: `ActDelayWorldLoad` clears the marks at a world load [read in the code]. Both hooks are on the list. docs/1016 §12 has the skipped ends per class and why household Sims are not exempt.
+- Swap audit: four rows (the four hooks, read by hand in the IL), gate ok.
+
+**Not done:**
+
+1. **Neither edition has been compiled with this code.** No package, no registration. Scripts in the session scratch folder: `ssb-wait.sh` waits for the machine's slot and then runs `ssb-all.sh` (both builds as `save-stack-map-1214-ea169` and `-steam167`, then the suites). Not started: other branches were still in line. Check first that the suite names in it exist.
+2. The refs check, the core's own mutants (`SaveStackMapCore.cs` got `StartSave`, `Failed`, `Nested`), `selftest-all`, the native self-test.
+3. Not proven until a game run: `SwapMovesLayout` may refuse `ValueHook` or `ResolveHook` as too small. `refused=` is then above 0 and nothing is mapped; the `applied` list of `patches` names the hook. With the switch on and a refusal there is NO `savestackmap:` line at all, so a queue must check that the line is there.
+4. The game queues (EA and Steam): save with the mod and the switch on, load without the mod and with it, count Sims that start over, against a run with the switch off. Copy the shape of `save-stack-dump-1214-*.json` and the removal queues of `test/save-removal-1214`; repro entry, regex cases, fix-repro-check, dry run. The dump queue must have run first: the position formula is still [inferred].
+5. Merge with `bugfix/v035-saves-1214`: docs/1016 §9 to §11 are there, §12 is here.

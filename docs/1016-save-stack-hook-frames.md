@@ -119,3 +119,21 @@ About 4 to 6 short loads, roughly 30 min of game time per world.
 ## 8. v0.3.5
 
 Not new in v0.3.5: the kind of reset is in every release that hooks a yielding method, and the big step (`VnInst`) is in v0.3.4. `CloudedVenues.cs` and `SavedStacks.cs` are the same in v0.3.4 and `release/v035` [verified], so updating between the two adds no reset from `VnInst`. v0.3.5 does not have to wait for option 5. Recommended before release: option 1, the text in §4, and the pregnancy check in §5. If that check shows a lost birth, it should block.
+
+## 12. savestackmap: who it applies to, and what is skipped (2026-12-14, not run in the game)
+
+**No household exemption, on purpose.** The exemption protects controlled Sims from results that differ from vanilla. Here vanilla is the target for everyone: the map gives the save the stack the unmodded game writes for the same Sim. Leaving household Sims out would keep the fault (the Sim starts over at a load without the mod) for exactly the Sims the player cares about most. The running stacks are not touched, so nothing changes in the session that saves.
+
+**What a load with the mod skips, once per mapped stack.** The Sim wakes up in the game's body and returns to the game's caller. The rest of the hook, after the game's body, does not run that one time. Per allowed class [read in the code]:
+
+| Hook | Skipped once | Meaning |
+|---|---|---|
+| `VnInst`, `FvRouteHook`, `RwRadialHook` | nothing | none |
+| `SfHook` | a log line, only with `synctime` | none |
+| `LoopIdleHook` | error fallback, `QwIdleAfter` | one idle round without our queue wake; the next round has it |
+| `SrSetupHook` | our second placement after a failed one | that social fails as in vanilla |
+| `ReceiveHook` | `ActSync` end mark, `RfReceiveDone` | a failed receive ends as in vanilla |
+| `SyncWaitHook` | `ActSync` end mark, a log entry | none; a wait with a callback of ours is not mapped ("object of ours") |
+| `BuRouteHook` | the `RouteEnded` fallback | a blocked route ends as in vanilla; not mapped while `Route.DoRouteFail` is false, because the hook must put it back |
+
+`ActSync`: the open marks live in our own memory and `ActDelayWorldLoad` clears them at a world load (`ActDelay.cs`, `UserDiag.cs`); an end mark without a start does nothing (`ActDelayCore.SyncEnd`) [read in the code]. So both hooks are on the list. Every other hook class: "hook not reviewed", the stack is written as before.
