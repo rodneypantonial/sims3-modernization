@@ -8,6 +8,7 @@
 //   context = last assistant usage (input + cache_read + cache_creation + output), read from the file tail only.
 //   Cap 200k, warning at 180k; model claude-fable* (message.model of the same entry) 400k / 360k (Rodney 2026-12-13); unknown model = 200k.
 //   >= warn: allow + warning; >= cap: deny all but git add/commit/push/status/diff/log, docs/handoff + scratchpad writes, handoff reads, TaskStop/SendMessage.
+// STATUS.md (CLAUDE.md "Status"): the main session reads it by shell and edits it itself; it sits at a checkout's root, never under docs/ etc.
 // Delete guard (refuses unresolvable or night deletes, see DELETE_REASON below) runs first for main session and sub-agents.
 // Fail open: any hook error or unknown input allows, with a stderr note.
 // Turn budget: main's Bash/PowerShell/Read calls per turn (input `prompt_id`), above BUDGET those three tools deny. A background-task or agent
@@ -38,6 +39,7 @@ const norm = (p: string) => p.replace(/\\/g, '/').replace(/^~(?=\/|$)/, '$HOME')
 // Path regexes the main session may read through the shell (normalized, forward slashes, no '..').
 export const READ_PATHS: RegExp[] = [
   /(^|\/)docs\/handoff[^\s]*$/i,
+  /^([^\s]*\/)?STATUS\.md$/i,
   /(^|\/)docs\/data\/results(\/[^\s]*)?$/i,
   /(^|\/)probe-out\/queue\/[^\s/]*\.(out|md)$/i,
   /(^|\/)probe-out\/queue\/\*\.(out|md)$/i,
@@ -194,6 +196,13 @@ export function shellOk(raw: string): boolean {
   if (!segs) return false;
   if (segs.some((s) => tokens(s).some((x) => BAD_FLAGS.test(x)))) return false;
   return headOk(segs[0]) && segs.slice(1).every(filterOk);
+}
+
+// The orchestrator's own state file (CLAUDE.md "Status"): STATUS.md at a checkout's root, not a STATUS.md inside a source or docs folder.
+// mutant: ["STATUS.md in any folder", "!/(^|\\/)(docs|tools|native|mods|release|\\.claude|\\.github)\\//i.test(p)", "true"]
+export function statusPathOk(file: string): boolean {
+  const p = norm(file);
+  return /(^|\/)STATUS\.md$/i.test(p) && !/(^|\/)\.\.(\/|$)/.test(p) && !/(^|\/)(docs|tools|native|mods|release|\.claude|\.github)\//i.test(p);
 }
 
 export function writePathOk(file: string, ctx: Pick<Ctx, 'home' | 'tmp'>): boolean {
@@ -373,7 +382,8 @@ export function decide(input: Input, ctx: Ctx): Verdict {
       return ghOk(splitPipeline(stripPrefix(c) ?? '')?.[0] ?? '') === 'public' ? { allow: true, note: 'public post: only with the exact text Rodney approved (AGENTS.md)' } : ALLOW;
     }
     case 'Edit': case 'Write': case 'NotebookEdit':
-      return writePathOk(String(ti.file_path ?? ti.notebook_path ?? ''), ctx) ? ALLOW : deny();
+      // mutant: ["main may not edit STATUS.md", "|| tool !== 'NotebookEdit' && statusPathOk(String(ti.file_path ?? ''))", ""]
+      return writePathOk(String(ti.file_path ?? ti.notebook_path ?? ''), ctx) || tool !== 'NotebookEdit' && statusPathOk(String(ti.file_path ?? '')) ? ALLOW : deny();
     case 'Read': {
       if (typeof ti.limit === 'number' && ti.limit <= 200) return ALLOW;
       const n = ctx.lines(String(ti.file_path ?? ''));
@@ -465,6 +475,7 @@ function selfCheck(): number {
     ['cat probe-out/queue/a.md', true], ['cat probe-out/queue/a.json', false], ['cat docs/index.md', false], ['cat src/a.cpp', false], ['cat docs/handoff/../../x.md', false],
     ['grep -n FAIL probe-out/queue/a.out', true], ['grep -rn foo docs/data/results', true], ['grep -n foo docs/index.md', false], ['grep foo', false],
     ['grep -e foo docs/handoff-1.md', true], ['cat C:\\x\\docs\\handoff-2.md', true], ['cat ~/.claude/projects/p/memory/MEMORY.md', true], ['cat $HOME/.claude/projects/p/memory/a.md', true],
+    ['cat STATUS.md', true], ['cat C:/r/STATUS.md', true], ['head -n 40 STATUS.md', true], ['cat ../STATUS.md', false], ['cat docs/STATUS.md.bak', false],
     ['cat ~/.claude/settings.json', false], ['cat docs/handoff-1.md | grep x', true], ['cat docs/handoff-1.md | grep x y.txt', false], ['cat docs/handoff-1.md | xargs rm', false],
     ['grep "a;b" docs/handoff-1.md', true], ['grep "$(x)" docs/handoff-1.md', false], ["grep '$(x)' docs/handoff-1.md", true],
     ['Get-Content docs/handoff-1.md -Tail 20', true], ['Get-Content src/a.cpp', false], ['Select-String -Path docs/index.md -Pattern x', false], ['Get-Date', true],
@@ -507,6 +518,11 @@ function selfCheck(): number {
     ['C:/Users/Default/AppData/Local/Temp/claude/s/1/notscratch/a.txt', false], ['C:/Users/Default/repo/docs/a.md', false], ['C:/Users/Default/AppData/Local/Temp/claude/s/1/scratchpad/../../a.txt', false], ['', false],
   ];
   for (const [p, want] of wr) t(`writePathOk(${p}) = ${want}`, writePathOk(p, mk()) === want);
+  const st: [string, boolean][] = [
+    ['C:/r/STATUS.md', true], ['C:\\r\\STATUS.md', true], ['STATUS.md', true], ['C:/r/.claude/worktrees/w/STATUS.md', false], ['C:/r/docs/STATUS.md', false],
+    ['C:/r/tools/STATUS.md', false], ['C:/r/STATUS.md.bak', false], ['C:/r/MYSTATUS.md', false], ['C:/r/../x/STATUS.md', false], ['', false],
+  ];
+  for (const [p, want] of st) t(`statusPathOk(${p}) = ${want}`, statusPathOk(p) === want);
   // full input cases
   const main = (tool_name: string, tool_input: any, extra: Partial<Input> = {}): Input => ({ session_id: 's', prompt_id: 'p1', tool_name, tool_input, ...extra });
   t('main build denied', !decide(main('Bash', { command: 'msbuild x.sln' }), mk()).allow);
@@ -516,6 +532,9 @@ function selfCheck(): number {
   t('main git status allowed', decide(main('Bash', { command: 'git status' }), mk()).allow);
   t('main memory write allowed', decide(main('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/a.md' }), mk()).allow);
   t('main repo edit denied', !decide(main('Edit', { file_path: 'C:/Users/Default/repo/docs/a.md' }), mk()).allow);
+  t('main STATUS.md write allowed', decide(main('Write', { file_path: 'C:/Users/Default/repo/STATUS.md' }), mk()).allow);
+  t('main STATUS.md edit allowed', decide(main('Edit', { file_path: 'C:\\Users\\Default\\repo\\STATUS.md' }), mk()).allow);
+  t('main docs/STATUS.md edit denied', !decide(main('Edit', { file_path: 'C:/Users/Default/repo/docs/STATUS.md' }), mk()).allow);
   t('main notebook edit denied', !decide(main('NotebookEdit', { notebook_path: 'C:/Users/Default/repo/a.ipynb' }), mk()).allow);
   t('off file allows', decide(main('Bash', { command: 'msbuild x.sln' }), mk({ off: true })).allow);
   t('read limit 200 allowed', decide(main('Read', { file_path: 'x', limit: 200 }), mk({ lines: () => 5000 })).allow);
@@ -698,7 +717,7 @@ function selfCheck(): number {
   t('delete decide: non-shell tool untouched', decide({ agent_id: 'a', tool_name: 'Read', tool_input: { command: 'rm ../x', file_path: 'x' } }, mk()).allow);
   t('delete decide: off allows', decide({ agent_id: 'a', tool_name: 'Bash', tool_input: { command: 'cd w && rm ../x' } }, mk({ off: true })).allow);
   t('delete decide: hygiene still works after', !delIn('Bash', 'tail -f x.log', true).allow);
-  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + capSh.length + hy.length + dl.length * 2 + 72} cases)`);
+  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + dl.length * 2 + 75} cases)`);
   return fail ? 1 : 0;
 }
 
