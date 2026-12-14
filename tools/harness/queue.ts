@@ -77,7 +77,8 @@
 // probeTestSqueeze: true starts ts3probe with --test-squeeze, the only switch that allows its TEST-ONLY address-space squeeze
 // (docs/51 §635, Atlas docs/040 §8 T1b); every other job's probe refuses it.
 // logForbid: { "<regex>": max lines } over the same copy (0 = the line must not appear, e.g. a replay audit MISMATCH); more turns the row FAIL.
-// NEVER_LOG: the lines no job may log, checked in every job without a logForbid entry (docs/handoff/save-empty-lot-1212.md).
+// NEVER_LOG: the lines no job may log, checked in every job without a logForbid entry (docs/handoff/save-empty-lot-1212.md); NEVER_UNRECOVERED:
+// the lines no job may log unless the same lot recovers later in that world (a failed queued page-in that came in on a retry).
 // neverLogControl: { "<NEVER_LOG key>": "<why>" } exempts one control job, which must also have that key in logRequire: without the line the control shows nothing and FAILs.
 // apexLogRequire / apexLogForbid: the same two rules over the job's kept -ApexRadiance_LOG.txt copy (this job's lines only, keepApexLogs):
 // Apex switch and version read-back (docs/301); failed rules say "apex log /re/ ...", a missing copy is FAIL UNKNOWN.
@@ -362,7 +363,16 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["the barrier's net is allowed", "'save-barrier: native net fired': 0,", ""]
 // mutant: ["a far-Sim audit stand-down is allowed", "  'farsim: stood down reason=audit': 0,", ""]
 // mutant: ["every far-Sim stand-down is never-allowed", "'farsim: stood down reason=audit': 0", "'farsim: stood down reason=': 0"]
-// mutant: ["never-allowed lines not checked", "const never = logForbidFails(everyLog, Object", "const never = logForbidFails('', Object"]
+// mutant: ["never-allowed lines not checked", "...logForbidFails(everyLog, Object", "...logForbidFails('', Object"]
+// mutant: ["a lot limit is allowed", "  'lot-limit: (?!needed-load )\\\\S+ lot=0x\\\\w+ ': 0,", ""]
+// mutant: ["a needed load fails the job too", "'lot-limit: (?!needed-load )\\\\S+ lot=0x\\\\w+ ': 0", "'lot-limit: \\\\S+ lot=0x\\\\w+ ': 0"]
+// mutant: ["unrecovered page-ins not checked", "...unrecoveredFails(everyLog, Object", "...unrecoveredFails('', Object"]
+// mutant: ["a recovered page-in fails the job", "if (ok.test(lines[j])) return;", "if (false) return;"]
+// mutant: ["recovery read before the failure", "for (let j = i + 1; j < lines.length", "for (let j = 0; j < lines.length"]
+// mutant: ["a recovery in the next world counts", "j < lines.length && !WORLD_LOAD.test(lines[j]);", "j < lines.length;"]
+// mutant: ["a control does not exempt an unrecovered line", "Object.fromEntries(Object.entries(NEVER_UNRECOVERED).filter(([k]) => !Object.hasOwn(control, k)))", "NEVER_UNRECOVERED"]
+// mutant: ["an unrecovered rule is no control key", "!Object.hasOwn(NEVER_LOG, k) && !Object.hasOwn(NEVER_UNRECOVERED, k)", "!Object.hasOwn(NEVER_LOG, k)"]
+// mutant: ["another lot's page-in recovers it", "back.split('$LOT').join(m[1])", "back.split('$LOT').join('0x\\\\w+')"]
 // mutant: ["collisions not forbidden", "  'clouded: identity collisions=[1-9]': 0,", ""]
 // mutant: ["no collision is forbidden too", "'clouded: identity collisions=[1-9]': 0", "'clouded: identity collisions=': 0"]
 // mutant: ["doubled objects not forbidden", "  'save-guard: lot=0x\\\\w+ doubled=[1-9]': 0,", ""]
@@ -1639,6 +1649,40 @@ export const NEVER_LOG: Record<string, number> = {
   'clouded-alarmcarry: alarms unequal lot=0x\\w+': 0,
   'childplaceholder: resident child without body and without placeholder': 0,
   'stonercl: ERROR \\d+ weather stones after the page-in': 0,   // the kept stone was created a second time (CloudedStoneRecloud.cs StRcBack)
+  // a lot limit was reached (CloudedLimits, RecloudCore.cs; end=finished, rolled back or refused). needed-load is no failure: a queued
+  // load waited 5 s and goes first from then on, nothing is dropped (CloudedSliced.cs SpiLateNote)
+  'lot-limit: (?!needed-load )\\S+ lot=0x\\w+ ': 0,
+};
+// never allowed when not recovered later: { "<regex, group 1 = the lot>": "<regex of the recovery line, $LOT = that lot>" }. A failed queued
+// page-in (CloudedBorn.cs CbAfterFlushStep) stays queued and is tried again, with the same line each time; it is recovered when that lot
+// comes in before the next world load (save-guard: kCloudedSaveRefuseShort= starts each load, CbWorldLoaded clears the queue): the
+// page-in that succeeds after counted failures (pagein-forced-retry), its check line (passes=), or a save load that keeps the lot in
+export const NEVER_UNRECOVERED: Record<string, string> = {
+  'cloudedborn: pagein-queued FAILED lot=(0x\\w+) ': 'cloudedborn: pagein-forced-retry lot=$LOT |cloudedborn: pagein lot=$LOT .* passes=|cloudedsaveload: ERROR lot kept as loaded, no reader left lot=$LOT ',
+};
+const WORLD_LOAD = /save-guard: kCloudedSaveRefuseShort=/;
+export function unrecoveredFails(text: string, rules: Record<string, string>): string[] {
+  const lines = text.split(/\r?\n/);
+  return Object.entries(rules).flatMap(([re, back]) => {
+    const fail = new RegExp(re), lots: string[] = [];
+    lines.forEach((l, i) => {
+      const m = fail.exec(l); if (!m) return;
+      const ok = new RegExp(back.split('$LOT').join(m[1]));
+      for (let j = i + 1; j < lines.length && !WORLD_LOAD.test(lines[j]); j++) if (ok.test(lines[j])) return;
+      if (!lots.includes(m[1])) lots.push(m[1]);
+    });
+    return lots.length ? [`log /${re}/ not recovered: ${lots.join(', ')}`] : [];
+  });
+}
+// regexCases of the rules above (AGENTS.md: every regex against a real line it must match and one it must not; the exact format strings)
+export const NEVER_LOG_CASES: Record<string, { match: string[]; noMatch: string[] }> = {
+  'lot-limit: (?!needed-load )\\S+ lot=0x\\w+ ': {
+    match: ['ts3fixes: lot-limit: load lot=0x0000000000000010 ms=15010 limit-ms=15000 end=finished', 'lot-limit: take-out lot=0xF590003350CDCE20 ms=15002 limit-ms=15000 end=finished',
+      'lot-limit: play-load lot=0xF590003350CDCE20 ms=15000 limit-ms=15000 end=refused', 'lot-limit: queued-take-out lot=0x0000000000000000 ms=60001 limit-ms=60000 end=refused'],
+    noMatch: ['ts3fixes: lot-limit: needed-load lot=0xF590003350CDCE20 ms=5003 limit-ms=5000 end=goes first, not dropped', 'play: lot 0xF590003350CDCE20 is in after 900 ms'] },
+  'cloudedborn: pagein-queued FAILED lot=(0x\\w+) ': {
+    match: ['ts3fixes: cloudedborn: pagein-queued FAILED lot=0xF590003350CDCE20 why=must-load: near the camera failed=2, stays queued (1)'],
+    noMatch: ['cloudedborn: pagein-forced-retry lot=0xF590003350CDCE20 failed=2 why=must-load: near the camera (after flush)', 'cloudedborn: pagein-after-flush lot=0xF590003350CDCE20 why=x deferred cause=settle handles=0'] },
 };
 // first loads the save guard cannot judge by id: refill rows, and born or deferred rows with only counts, where an extra object may hide a lost one.
 // Healthy lots log them too (script-made objects), so this is a REPORT, never a FAIL. '' = none
@@ -1659,14 +1703,15 @@ export function slotReportLine(text: string): string {
 export function neverLogControlBad(control: unknown, logRequire: Record<string, number> | undefined): string {
   if (!control || typeof control !== 'object' || Array.isArray(control) || !Object.keys(control).length) return 'neverLogControl must be { "<NEVER_LOG key>": "<why>" }';
   for (const [k, why] of Object.entries(control)) {
-    if (!Object.hasOwn(NEVER_LOG, k)) return `neverLogControl "${k}" is no NEVER_LOG key`;
+    if (!Object.hasOwn(NEVER_LOG, k) && !Object.hasOwn(NEVER_UNRECOVERED, k)) return `neverLogControl "${k}" is no NEVER_LOG key`;
     if (typeof why !== 'string' || why.trim().length < 10) return `neverLogControl "${k}" needs a reason`;
     if (!((logRequire ?? {})[k] >= 1)) return `neverLogControl "${k}" needs the same key in logRequire (a control must show the line)`;
   }
   return '';
 }
 export function neverLogVerdict(everyLog: string, control: Record<string, string> = {}): string[] {
-  const never = logForbidFails(everyLog, Object.fromEntries(Object.entries(NEVER_LOG).filter(([k]) => !Object.hasOwn(control, k))));
+  const never = [...logForbidFails(everyLog, Object.fromEntries(Object.entries(NEVER_LOG).filter(([k]) => !Object.hasOwn(control, k)))),
+    ...unrecoveredFails(everyLog, Object.fromEntries(Object.entries(NEVER_UNRECOVERED).filter(([k]) => !Object.hasOwn(control, k))))];
   return never.length ? [`FAIL: never-allowed log lines: ${never.join('; ')}`] : [];
 }
 // apexLogRequire / apexLogForbid over the kept Apex log: the same rules, failed ones prefixed "apex "
@@ -2325,6 +2370,38 @@ if (values['self-check']) {
     assert.equal(neverLogVerdict('ts3fixes: stonercl: ERROR 2 weather stones after the page-in of lot 0xF590003350CDCE20 (the kept stone was created a second time)').length, 1);
     assert.deepEqual(neverLogVerdict('ts3fixes: stonercl: back lot=0xF590003350CDCE20 why=live npc=1 exempt=0 stones=1'), []);
     assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedStoneRecloud.cs'), 'utf8').includes('"stonercl: ERROR " + stones + " weather stones after the page-in of lot 0x"'), 'the second-stone text NEVER_LOG matches');
+    // lot limits (docs/handoff/lot-race-1214.md point 4): every hit fails the job but needed-load (goes first, not dropped); the texts are the ones logged
+    for (const [k, c] of Object.entries(NEVER_LOG_CASES)) {
+      assert.ok(Object.hasOwn(NEVER_LOG, k) || Object.hasOwn(NEVER_UNRECOVERED, k), `NEVER_LOG_CASES /${k}/ is no rule`);
+      checkRegexCases({ [k]: c }, [k], 'NEVER_LOG_CASES');
+    }
+    for (const k of ['lot-limit: (?!needed-load )\\S+ lot=0x\\w+ ', 'cloudedborn: pagein-queued FAILED lot=(0x\\w+) ']) assert.ok(NEVER_LOG_CASES[k], `no regexCases for /${k}/`);
+    for (const bad of NEVER_LOG_CASES['lot-limit: (?!needed-load )\\S+ lot=0x\\w+ '].match) assert.match(neverLogVerdict(bad).join(), /^FAIL: never-allowed log lines: log \/lot-limit: [^;]*\/ 1 lines \(want <= 0\)$/, bad);
+    assert.deepEqual(neverLogVerdict('ts3fixes: lot-limit: needed-load lot=0xF590003350CDCE20 ms=5003 limit-ms=5000 end=goes first, not dropped'), []);
+    const limSrc = readFileSync(join(ROOT, 'mods/ts3fixes/src/RecloudCore.cs'), 'utf8'), sliced = readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedSliced.cs'), 'utf8');
+    assert.ok(limSrc.includes('return "lot-limit: " + what + " lot=0x" + id.ToString("X16") + " ms="'), 'the lot-limit text NEVER_LOG matches');
+    assert.ok(sliced.includes('LimitHit("needed-load", q.Id,') && sliced.includes('"goes first, not dropped"'), 'the needed-load name NEVER_LOG lets through');
+    // a failed queued page-in: recovered (the same lot in later, same world) passes, unrecovered fails, once per lot
+    const qf = (lot: string, f: number) => `ts3fixes: cloudedborn: pagein-queued FAILED lot=${lot} why=must-load: near the camera failed=${f}, stays queued (1)`;
+    const A = '0xF590003350CDCE20', B = '0x08F3005353628460', load = 'save-guard: kCloudedSaveRefuseShort=0 (short lot: refused once, then written)';
+    for (const back of [`ts3fixes: cloudedborn: pagein-forced-retry lot=${A} failed=2 why=must-load: near the camera (after flush)`,
+      `ts3fixes: cloudedborn: pagein lot=${A} why=must-load rc=0 ms=12.5 passes=1 objects=97 vanilla=97 random=0 worth=1 vanilla-worth=1 census=equal`,
+      `ts3fixes: cloudedsaveload: ERROR lot kept as loaded, no reader left lot=${A} why=x saved objects on it 3 of 3 (no second copy, not unloaded again)`])
+      assert.deepEqual(neverLogVerdict(`${qf(A, 1)}\n${qf(A, 2)}\nok\r\n${back}`), [], back);
+    const unrec = (t: string) => neverLogVerdict(t).join();
+    assert.equal(unrec(`${qf(A, 1)}\n${qf(A, 2)}`), `FAIL: never-allowed log lines: log /cloudedborn: pagein-queued FAILED lot=(0x\\w+) / not recovered: ${A}`);
+    assert.match(unrec(`cloudedborn: pagein-forced-retry lot=${A} failed=1 why=x\n${qf(A, 2)}`), /not recovered: 0xF590003350CDCE20$/);   // before is no recovery
+    assert.match(unrec(`${qf(A, 1)}\ncloudedborn: pagein-forced-retry lot=${B} failed=1 why=x`), /not recovered: 0xF590003350CDCE20$/);   // another lot is none
+    assert.match(unrec(`${qf(A, 1)}\n${load}\ncloudedborn: pagein-forced-retry lot=${A} failed=1 why=x`), /not recovered: 0xF590003350CDCE20$/);   // nor the next world
+    assert.match(unrec(`${qf(A, 1)}\ncloudedborn: pagein lot=${A} why=x rc=-7 ms=1.0 objects=-1 vanilla=9 worth=0 vanilla-worth=1 census=none`), /not recovered/);   // a refused page-in
+    assert.match(unrec(`${qf(A, 1)}\n${qf(B, 1)}\ncloudedborn: pagein-forced-retry lot=${A} failed=1 why=x`), /not recovered: 0x08F3005353628460$/);
+    const qkey = 'cloudedborn: pagein-queued FAILED lot=(0x\\w+) ', qwhy = 'control: a page-in the harness refuses for good';
+    assert.deepEqual(neverLogVerdict(qf(A, 1), { [qkey]: qwhy }), []);
+    assert.equal(neverLogControlBad({ [qkey]: qwhy }, { [qkey]: 1 }), '');
+    assert.ok(bornSrc.includes('DiagLine("cloudedborn: pagein-queued FAILED lot=0x" + id.ToString("X16") + " why="') && bornSrc.includes('"cloudedborn: pagein-forced-retry lot=0x" + id.ToString("X16") + " failed="')
+      && bornSrc.includes('CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes="'), 'the page-in texts NEVER_UNRECOVERED reads');
+    assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedSaveLoad.cs'), 'utf8').includes('"cloudedsaveload: ERROR lot kept as loaded, no reader left lot=0x"'), 'the kept-as-loaded text NEVER_UNRECOVERED reads');
+    assert.ok(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedSaveGuard.cs'), 'utf8').includes('"save-guard: kCloudedSaveRefuseShort="'), 'the world-load line NEVER_UNRECOVERED stops at');
     // neverLogControl: only the named line, only with a reason, only in a job that requires the line; a second key stays forbidden
     const key = 'clouded: save kept paged', why = 'control: the guard is off, the lot must be lost';
     assert.deepEqual(neverLogVerdict(paged, { [key]: why }), []);
