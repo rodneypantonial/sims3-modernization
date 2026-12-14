@@ -248694,7 +248694,8 @@
       {
         "cmd": "patches",
         "args": {
-          "savestackdump": true
+          "savestackdump": true,
+          "savestackmap": false
         },
         "waitS": 1,
         "note": "the switch of the dump, off by default"
