@@ -1,0 +1,3 @@
+# Hook methods whose body may differ from the base release (tools/selftest/hookbodies/run.ts), one per line:
+#   Class.Method  reason (who reviewed it, and what an old save with a Sim asleep in it does on load)
+# Empty on purpose: every change of a method that can sleep on a saved stack needs a line here first.
