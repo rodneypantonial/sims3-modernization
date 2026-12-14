@@ -1,12 +1,17 @@
 // Verdict of the savestackmap removal test (queues save-stackmap-1214-ea|steam, docs/handoff/save-stack-map-1214.md): the queue gates judge one
 // job, this script compares the loads with each other.
-//   node tools/harness/save-stackmap-verdict.ts <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> <off ts3native> <on ts3native>
+//   node tools/harness/save-stackmap-verdict.ts [--household=<name>,<name>] <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> <off ts3native> <on ts3native>
 //   node tools/harness/save-stackmap-verdict.ts --dump <off make> <off ts3native>    our frames on the stacks, right after that job
 //   node tools/harness/save-stackmap-verdict.ts --self-check
 // The arguments are the queue's job logs (probe-out/queue/<queue>-<date>-<job>.log) and, of the two make jobs of our mod, the *-ts3native.log. van = never our mod, off = our mod with savestackmap off,
 // on = switch on; removed = loaded without our mod, kept = loaded with it. Everything is read at pause right before the save and after the load.
 // A household Sim busy at the save must be in the same interaction after the load unless the unmodded game's same Sim is not either
 // (review F7) [guess: that sims_activity at pause after a load shows the restored interaction; first game run confirms].
+// The switch-on save's lines per stack (`savestackmap stack:`, SaveStackHooks.cs SmStackLine): every household Sim (the active
+// household in the on make job's sims_activity, or --household; the repro's Bo and Gale SaveSm) needs a mapped stack. A household
+// stack written as today (not reviewed, holds a change, wrong position, ...) = FAIL naming the Sim, the result and the hook (by=); a
+// household Sim with no stack line, or only "no hook frame", and a save without any such line (a build before them) = NOT PROVEN;
+// fewer than 8 mapped stacks in the summary line (the queue's rule) = NOT PROVEN.
 // Exit: 0 PASS, 1 FAIL, 2 NOT PROVEN (an answer is missing or cut, too few busy Sims, no frame of ours on a household stack or on another
 // one, or the switch-off save restarts no household Sim or no other Sim).
 import assert from 'node:assert/strict';
@@ -32,6 +37,19 @@ import { CHOSEN } from './walk-target.ts';
 // mutant: ["household interaction not judged","if (stop.length)","if (false)"]
 // mutant: ["household interaction the reference drops too is not excused","filter(n => !refStop.has(n))","filter(n => true)"]
 // mutant: ["a make job without the route-tested walk passes","if (w.length !== 1) throw","if (false) throw"]
+// mutant: ["stack lines not read","if (m) r.lines.push","if (false) r.lines.push"]
+// mutant: ["cut stack lines not counted","if (more) r.more += Number(more[1]);",""]
+// mutant: ["summary not read","if (sum) r.mapped = Number(sum[1]);",""]
+// mutant: ["a save without stack lines passes","if (!st.lines.length) {","if (false) {"]
+// mutant: ["count rule dropped","else if (st.mapped < MIN_MAPPED)","else if (false)"]
+// mutant: ["no summary passes","if (st.mapped === null) hollow","if (false) hollow"]
+// mutant: ["household Sim without a line passes","if (!own.length) { hollow","if (false) { hollow"]
+// mutant: ["another Sim's line counts","st.lines.filter(l => l.sim === n)","st.lines.filter(l => true)"]
+// mutant: ["household stack not mapped passes","if (not.length) bad","if (false) bad"]
+// mutant: ["no hook frame counts as mapped","else if (!own.some(l => l.result === 'mapped'))","else if (false)"]
+// mutant: ["no hook frame fails","l.result !== 'mapped' && l.result !== 'no hook frame'","l.result !== 'mapped'"]
+// mutant: ["stack rule not in the verdict","bad.push(...sv.bad); hollow.push(...sv.hollow);",""]
+// mutant: ["--household ignored","hhOpt ? hhOpt.split(',').map(x => x.trim()).filter(Boolean) : on.make.household","on.make.household"]
 
 const BUSY = 20; // "many busy Sims"
 const DUMP_MAX = 300; // kSdStacks in SaveStackDump.cs: the dump stops there
@@ -90,12 +108,45 @@ function dumpHollow(name: string, d: Dump): string[] {
   if (!d.other) no.push(`${name}: no frame of ours on another Sim's stack`);
   return no;
 }
+// The switch-on save's lines per stack, and its summary line's mapped count (null = no summary line).
+export type StackLine = { n: number; sim: string; scope: string; method: string; hooks: string; result: string; by: string };
+export type Stacks = { lines: StackLine[]; more: number; mapped: number | null };
+const STACK = /savestackmap stack: n=(\d+) sim=(.*?) scope=(household|other|unknown) method=(\S+) hooks=(\S+) result=(.*?) by=(\S+)\s*$/;
+export const MIN_MAPPED = 8; // the queue's rule (save-stackmap-1214-ea.json note)
+export function stacks(native: string): Stacks {
+  const r: Stacks = { lines: [], more: 0, mapped: null };
+  for (const l of native.split(/\r?\n/)) {
+    const m = STACK.exec(l), more = /savestackmap stack: more=(\d+)/.exec(l), sum = /savestackmap: written=\d+, mapped=(\d+),/.exec(l);
+    if (m) r.lines.push({ n: Number(m[1]), sim: m[2]!, scope: m[3]!, method: m[4]!, hooks: m[5]!, result: m[6]!, by: m[7]! });
+    if (more) r.more += Number(more[1]);
+    if (sum) r.mapped = Number(sum[1]);
+  }
+  return r;
+}
+export function stackVerdict(st: Stacks, household: string[]): { bad: string[]; hollow: string[]; lines: string[] } {
+  const bad: string[] = [], hollow: string[] = [], lines: string[] = [];
+  if (st.mapped === null) hollow.push('on: no savestackmap summary line in the switch-on save');
+  else if (st.mapped < MIN_MAPPED) hollow.push(`on: ${st.mapped} stacks mapped, the rule wants ${MIN_MAPPED}`);
+  if (!st.lines.length) { hollow.push('on: no per-stack lines (savestackmap stack:) in the switch-on save: nothing says whether the household stacks were mapped'); return { bad, hollow, lines }; }
+  lines.push(`on: ${st.lines.length} stack lines, ${st.more} more not printed, ${st.lines.filter(l => l.result === 'mapped').length} mapped`);
+  for (const n of household) {
+    const own = st.lines.filter(l => l.sim === n);
+    if (!own.length) { hollow.push(`on: no stack line for household Sim ${n}`); continue; }
+    for (const l of own) lines.push(`on: household Sim ${n}: stack ${l.n} (${l.scope}) ${l.method}, hooks ${l.hooks}: ${l.result}, by ${l.by}`);
+    const not = own.filter(l => l.result !== 'mapped' && l.result !== 'no hook frame');
+    if (not.length) bad.push(...not.map(l => `household Sim ${n} not mapped: result=${l.result} by=${l.by} (${l.method}, stack ${l.n})`));
+    else if (!own.some(l => l.result === 'mapped')) hollow.push(`on: household Sim ${n} has no hook frame on its stack: nothing to map`);
+  }
+  return { bad, hollow, lines };
+}
 const missing = (a: Arm, l: Snap) => { const s = new Set(l.names); return a.make.names.filter(n => !s.has(n)); };
 // household Sims busy at the save that are there after the load but no longer in the same interaction (handoff step 2: they go on with it)
 const stopped = (a: Arm, l: Snap) => a.make.household.filter(n => a.make.acts[n] && n in l.acts && l.acts[n] !== a.make.acts[n]);
 
-export function judge(van: Arm, off: Arm, on: Arm, offDump: Dump, onDump: Dump): { code: 0 | 1 | 2; lines: string[] } {
+// st: the switch-on save's stack lines (undefined = not judged: callers that predate them); hhOpt: --household, else the on make's household
+export function judge(van: Arm, off: Arm, on: Arm, offDump: Dump, onDump: Dump, st?: Stacks, hhOpt?: string): { code: 0 | 1 | 2; lines: string[] } {
   const bad: string[] = [], hollow: string[] = [], lines: string[] = [], [offRemoved] = off.loads, [removed, kept] = on.loads;
+  if (st) { const sv = stackVerdict(st, hhOpt ? hhOpt.split(',').map(x => x.trim()).filter(Boolean) : on.make.household); bad.push(...sv.bad); hollow.push(...sv.hollow); lines.push(...sv.lines); }
   for (const a of [van, off, on]) {
     if (a.make.busy < BUSY) hollow.push(`${a.name}: only ${a.make.busy} busy Sims at the save`);
     if (!a.make.household.length) hollow.push(`${a.name}: no household Sim in the world at the save`);
@@ -165,18 +216,42 @@ function selfCheck() {
   assert.throws(() => arm('x', log(), log({ armed: false })), /not armed/); assert.throws(() => snap(log({ sims: 400 }), false), /cut at 400/);
   assert.throws(() => snap(log().replace(/step object_types.*/, ''), false), /found 0/); assert.throws(() => snap(log() + log(), false), /found 2/);
   assert.throws(() => snap(log().replace('"reset_other":0}', ''), false), 'a cut answer is no verdict');
+  // the lines per stack of the switch-on save (item 1 of 7712321155)
+  const line = (n: number, sim: string, result = 'mapped', by = 'BuRouteHook', scope = 'household') => `20:01:02 ts3fixes: savestackmap stack: n=${n} sim=${sim} scope=${scope} method=Sim.DoRoute hooks=BuRouteHook,UfFinishActionHook result=${result} by=${by}\n`;
+  const sum = (mapped = 9) => `20:01:03 ts3fixes: savestackmap: written=124, mapped=${mapped}, no hook frame=86, left as today=29, hook not reviewed=29, refused=0\n`;
+  const good = line(1, 'S0') + line(2, 'Pat Town', 'hook not reviewed', 'GoHomeHook', 'other') + line(3, 'S1') + 'ts3fixes: savestackmap stack: more=3\n' + sum();
+  assert.deepEqual(stacks(good), { lines: [{ n: 1, sim: 'S0', scope: 'household', method: 'Sim.DoRoute', hooks: 'BuRouteHook,UfFinishActionHook', result: 'mapped', by: 'BuRouteHook' },
+    { n: 2, sim: 'Pat Town', scope: 'other', method: 'Sim.DoRoute', hooks: 'BuRouteHook,UfFinishActionHook', result: 'hook not reviewed', by: 'GoHomeHook' },
+    { n: 3, sim: 'S1', scope: 'household', method: 'Sim.DoRoute', hooks: 'BuRouteHook,UfFinishActionHook', result: 'mapped', by: 'BuRouteHook' }], more: 3, mapped: 9 });
+  const sc = (native: string, hh?: string) => judge(van, off, on(), d, d, stacks(native), hh);
+  assert.equal(sc(good).code, 0, 'both household stacks mapped');
+  assert.ok(sc(good).lines.includes('on: household Sim S1: stack 3 (household) Sim.DoRoute, hooks BuRouteHook,UfFinishActionHook: mapped, by BuRouteHook'));
+  const notRev = sc(line(1, 'S0') + line(3, 'S1', 'hook not reviewed', 'GoHomeHook') + sum());
+  assert.equal(notRev.code, 1); assert.ok(notRev.lines.at(-1)!.includes('household Sim S1 not mapped: result=hook not reviewed by=GoHomeHook (Sim.DoRoute, stack 3)'), notRev.lines.at(-1));
+  assert.equal(sc(line(1, 'S0', 'hook holds a change') + line(3, 'S1') + sum()).code, 1, 'held household stack');
+  assert.equal(sc(line(1, 'S0', 'wrong position', 'ReactOverlayHook') + line(3, 'S1') + sum()).code, 1, 'a household stack of the wrong size');
+  assert.equal(sc(line(1, 'S0') + line(3, 'S1') + line(4, 'S0', 'error', 'none') + sum()).code, 1, 'a second stack of the Sim not mapped');
+  assert.equal(sc(line(1, 'S0') + sum()).code, 2, 'a household Sim without a line'); assert.ok(sc(line(1, 'S0') + sum()).lines.at(-1)!.includes('no stack line for household Sim S1')); assert.equal(sc(line(1, 'S0') + line(3, 'S1', 'no hook frame', 'none') + sum()).code, 2, 'only no hook frame');
+  assert.equal(sc(line(1, 'S0') + line(3, 'S1') + line(4, 'S1', 'no hook frame', 'none') + sum()).code, 0, 'a plain second stack of the Sim');
+  assert.equal(sc(line(1, 'S0') + line(3, 'S5') + sum()).code, 2, 'another Sim\'s mapped line counts for nobody');
+  assert.equal(sc(sum()).code, 2, 'old build: a summary without stack lines is no PASS'); assert.equal(sc('').code, 2, 'nothing at all');
+  assert.ok(sc(sum()).lines.at(-1)!.includes('no per-stack lines'));
+  assert.equal(sc(line(1, 'S0') + line(3, 'S1')).code, 2, 'no summary line'); assert.ok(sc(line(1, 'S0') + line(3, 'S1')).lines.at(-1)!.includes('no savestackmap summary line')); assert.equal(sc(good.replace('mapped=9', 'mapped=7')).code, 2, 'under the count rule');
+  assert.equal(sc(good.replace('mapped=9', 'mapped=8')).code, 0, 'at the count rule');
+  assert.equal(sc(line(1, 'S0') + sum(), 'S0').code, 0, '--household names the Sims'); assert.equal(sc(good, 'S0, S7').code, 2, '--household Sim without a line');
+  assert.equal(judge(van, off, on({ hh: 1 }), d, d, stacks(sum())).code, 1, 'a fault counts without stack lines too');
   console.log('save-stackmap-verdict self-check ok');
 }
 
 if (import.meta.main) {
-  const a = process.argv.slice(2);
+  const hhArg = process.argv.slice(2).find(x => x.startsWith('--household=')), a = process.argv.slice(2).filter(x => x !== hhArg);
   if (a.includes('--self-check')) selfCheck();
-  else if (a[0] === '--dump' ? a.length !== 3 : a.length !== 10) { console.error('usage: save-stackmap-verdict.ts <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> <off ts3native> <on ts3native> | --dump <off make> <off ts3native> | --self-check'); process.exit(2); }
+  else if (a[0] === '--dump' ? a.length !== 3 : a.length !== 10) { console.error('usage: save-stackmap-verdict.ts [--household=<name>,<name>] <van make> <van load> <off make> <off removed> <off kept> <on make> <on removed> <on kept> <off ts3native> <on ts3native> | --dump <off make> <off ts3native> | --self-check'); process.exit(2); }
   else {
     try {
       const t = a.filter(x => x !== '--dump').map(x => readFileSync(x, 'utf8'));
       if (a[0] === '--dump') { const d = dump(t[0], t[1]), no = dumpHollow('off', d); console.log([...dumpLines('off', d), ...no.map(x => `NOT PROVEN: ${x}`)].join('\n')); process.exit(no.length ? 2 : 0); }
-      const r = judge(arm('van', t[0], t[1]), arm('off', t[2], t[3], t[4]), arm('on', t[5], t[6], t[7]), dump(t[2], t[8]), dump(t[5], t[9]));
+      const r = judge(arm('van', t[0], t[1]), arm('off', t[2], t[3], t[4]), arm('on', t[5], t[6], t[7]), dump(t[2], t[8]), dump(t[5], t[9]), stacks(t[9]!), hhArg?.slice('--household='.length));
       console.log(r.lines.join('\n')); process.exit(r.code);
     } catch (e: any) { console.error(`verdict: NOT PROVEN: ${e.message}`); process.exit(2); }
   }
