@@ -144,7 +144,7 @@ namespace Game
         public void Loop(int n) { }                          // the outer frame
         public bool Walk(Route r, object who) { return true; }  // the hooked methods
         public bool Wait(object who) { return true; }
-        public void Sleep(ref int ticks, object what) { }    // the inner frame
+        public void Sleep(ref int ticks, object what) { }    // the inner frame; selftest-pure-ok: a stub method named Sleep, no clock
         public void Called(object o) { }
     }
 }
