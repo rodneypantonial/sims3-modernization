@@ -229327,6 +229327,33 @@
         "note": "re-cloud runs on unpaused frames only"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (?!running)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "wait until the automatic re-cloud of the port lot is idle (1212e night: it was still running, the bare re-cloud below got REFUSED busy)"
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -229599,6 +229626,15 @@
         ],
         "noMatch": [
           "recloud: running recloud"
+        ]
+      },
+      "^recloud: (?!running)": {
+        "match": [
+          "recloud: idle",
+          "recloud: recloud out lot=0x08F3005353628460"
+        ],
+        "noMatch": [
+          "recloud: running recloud-unit:0x08F3005353628460"
         ]
       },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
