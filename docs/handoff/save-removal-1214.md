@@ -75,3 +75,9 @@ Branch `test/save-removal-3-1214`, from queue 2's e269ee3d3. Facts below come fr
 - Verdict: flag `--timers`: FAIL when the judged arm or the reference has no food or no pregnancy alarm before the save (not "not covered"), when an event is missing, or when its time since the food or pregnancy was made differs from the reference. Fix the tolerance in docs/1017 before the first run (proposal: 15 Sim minutes for food and hour 71, the poll step; 60 for the birth, because of the trip). Case and mutant for each rule.
 - Jobs (8): make van, v034, fix; day van, v034 removed, v034 kept, fix removed, fix kept; every load with `agentArm: sim_gone_load`. Then Steam twin, dry run, fix-repro-check, selftest, gate, chain `removal3-1214`.
 - To check in queue 1's make log first: whether `add_platter` gives the food an alarm (`household_food_spoil_alarms`) and whether `pregnancy_advance` works.
+
+## Queue 3 built, 2026-12-14 ~14:55 PHT (fifth agent): replaces the design's open points
+- Repros `save-removal-timers-make-van|v034|fix`, `save-removal-timers-day`, `save-removal-timers-day-lost`; queues `save-removal-3-1214-ea|steam` (8 jobs, own saves `SaveRm3-*`); verdict flag `--timers`; tolerances in docs/1017. Dry runs, `fix-repro-check` and the verdict mutants (21 killed) are done. Not done: full selftest, gate, any game run.
+- A soft step ends a job as FAIL, so the v0.3.4 load without the mod uses no `"soft"`: it reads the food every 5 Sim minutes and its polls also end at a time limit.
+- Waiting for a possible new build `v035-saves3-1214-*`: then change `fixesPackage` and `pinReason` in queues 2 and 3 (EA and Steam), dry run, commit, and only then run selftest and gate (`S/srm2-all.sh`, `S/srm3-all.sh` through `S/capped.ps1`, one at a time).
+- Windows restart pending: possible from 2026-12-15 01:00 PHT on (active hours end). Start chains with `--cutoff` so that none runs across it.
