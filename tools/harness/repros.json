@@ -229744,6 +229744,15 @@
           "recloud: running recloud"
         ]
       },
+      "^recloud: (?!running)": {
+        "match": [
+          "recloud: idle",
+          "recloud: recloud out lot=0x08F3005353628460"
+        ],
+        "noMatch": [
+          "recloud: running recloud-unit:0x08F3005353628460"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
