@@ -406,7 +406,9 @@ namespace Ts3Fixes
             t = Wait(1, true, "who", 5); t.C.mFrames[4].mThisObj = new Sim(); Left(t, "other object");
             t = Walk(1, true); t.C.mFrames[1].mArgsOffset += 8; Left(t, "wrong position");
             sTwin = true; Left(Walk(1, true), "same code twice"); sTwin = false;
-            Left(Task(1, Outer(), new F(typeof(Sim), "Walk", 900, Me, 0, R, "w"), new F(typeof(Mine), "Say", 1, mine, 0, "x")), "our code sleeps");
+            // under a hook that may have no helpers (BuRouteHook) our frame below it is a helper; under one that may (ReceiveHook) it sleeps
+            Left(Task(1, Outer(), new F(typeof(Sim), "Walk", 900, Me, 0, R, "w"), new F(typeof(Mine), "Say", 1, mine, 0, "x")), "our helper calls the body");
+            Left(Task(1, Outer(), new F(typeof(Sim), "Wait", 901, Me, 0, "who"), new F(typeof(Mine), "Say", 1, mine, 0, "x")), "our code sleeps");
             Left(Task(1, Outer(), new F(typeof(Mine), "Say", 1, mine, 0, "x")), "our code in the stack");
             // a method of a generic class cannot be looked up: doubt, also between hook and body
             F gen = new F(typeof(Sim), "Called", 1, Me, 0, "x");
