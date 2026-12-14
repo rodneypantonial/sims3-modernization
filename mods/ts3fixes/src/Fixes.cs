@@ -2540,6 +2540,7 @@ namespace Ts3Fixes
                 case "seasonimpostercold": return Instantiator.kSeasonImposterCold;
                 case "preferredservice": return Instantiator.kPreferredService;
                 case "socialworkeronlot": return Instantiator.kSocialWorkerOnLot;
+                case "plantalarmrepair": return Instantiator.kPlantAlarmRepair;
                 case "eanullguards": return Instantiator.kEaNullGuards;
                 case "showstagethrowables": return Instantiator.kShowStageThrowables;
                 case "firepitchair": return Instantiator.kFirePitChair;

@@ -26,6 +26,7 @@ public class RunHook : Ea { public RunHook(int i) : base(i) { } public new void 
 public class SecondHook : RunHook { public SecondHook(int i) : base(i) { } public new void Twice(Ea e) { } public new void Bad(Ea e) { } }
 public class WideHook : SecondHook { public WideHook(int i) : base(i) { } public void Wide(object e) { } public new void Go(Ea e) { } }
 public class Own : WideHook { public Own(int i) : base(i) { } public void Mine(Ea e) { } public void Anon(Ea e) { } public void Odd(string a, string b) { } }
+public class Pair { public void Both(object e) { } public void Both(string s) { } } // two hooks of one class and name
 public class Ea2 { public void Theirs(Ea e) { } } // a second owner of the same hook
 
 // A method as reflection described it before its swap, or as a released build named it.
@@ -192,6 +193,7 @@ static class Test
             Is(true, SameSave(old, Today(one, Make(sA, run), Make(sB, run))), k + "switch off writes as today");
             Fixes.On = false;
             Is("nothing", Load(old, sMod), k + "switch off reads as today");
+            Is("Ea.Plain@1", Load(Today(one, Make(sA, plain)), sMod), k + "switch off keeps what the game read");
             Fixes.On = true;
             Counts(k + "switch off", 0, 0, 0, 0);
 
@@ -238,6 +240,13 @@ static class Test
         Is(anon, SaveNames.Resolve("AnonHook", "<Init>", new Type[] { E }), "cut name resolved");
         Is(null, SaveNames.Resolve("Ea", "<Init>", new Type[] { E }), "a cut name with the game's class fits any method made by Init");
         Is(true, Fixes.NamesFind(anon), "cut name: the hook class leads back");
+
+        // one hook class on two overloads, saved with the hooks' own parameter types: only those types tell them apart
+        MethodInfo both1 = typeof(Pair).GetMethod("Both", new Type[] { O }), both2 = typeof(Pair).GetMethod("Both", new Type[] { typeof(string) });
+        Swap(both1, "BothHook", E, "Both", E);
+        Swap(both2, "BothHook", E, "Both", typeof(Ea2));
+        Is(both1, SaveNames.Resolve("BothHook", "Both", new Type[] { O }), "two overloads, the hook's types: first");
+        Is(both2, SaveNames.Resolve("BothHook", "Both", new Type[] { typeof(string) }), "two overloads, the hook's types: second");
 
         // another mod swapped the method before us: reflection already answers with its class
         MethodInfo theirs = M(typeof(Ea2), "Theirs");

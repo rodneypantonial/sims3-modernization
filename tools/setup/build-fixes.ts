@@ -400,6 +400,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSeasonImposterCold value="False" />
     <kPreferredService value="False" />
     <kSocialWorkerOnLot value="False" />
+    <kPlantAlarmRepair value="True" />
     <kEaNullGuards value="False" />
     <kShowStageThrowables value="False" />
     <kFirePitChair value="False" />
