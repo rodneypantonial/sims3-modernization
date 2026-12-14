@@ -640,6 +640,14 @@ SnOneHook.WriteHook,one,Write,SaveNames.cs,WriteOrig,no,"read by hand in the IL:
 SnManyHook.WriteHook,many,Write,SaveNames.cs,WriteOrig,no,"read by hand in the IL: the save serializer, no sleep below it",swapdelegates: names in saves,keep
 SnOneHook.PrecreateHook,one,Precreate,SaveNames.cs,PrecreateOrig,no,"read by hand in the IL: the save serializer, no sleep below it",swapdelegates: names in saves,keep
 SnManyHook.PrecreateHook,many,Precreate,SaveNames.cs,PrecreateOrig,no,"read by hand in the IL: the save serializer, no sleep below it",swapdelegates: names in saves,keep
+SvfLectureHook.InitHook,PoliceSituation.LectureSim,Init,ServiceFix.cs,InitOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
+SvfMaidHook.NeedsHook,Maid,NeedsAssignment,ServiceFix.cs,NeedsOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
+SvfButlerHook.ChargeHook,ButlerSituation,ChargeForServiceWhileActive,ServiceFix.cs,ChargeOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
+SvfQuitHook.InitHook,MaidSituation.QuitCauseOfBonehilda,Init,ServiceFix.cs,InitOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
+SvfBurglarHook.NeedsHook,burglar,NeedsAssignment,ServiceFix.cs,NeedsOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
+SvfRepoHook.LeaveHook,RepomanSituation.RepoWithRegularRouting,SetStateToLeave,ServiceFix.cs,LeaveOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
+SvfCleanHook.StartHook,MaidSituation,OnStartCleaning,ServiceFix.cs,StartOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
+SvfFireHook.ChargeHook,FirefighterSituation,ChargeForService,ServiceFix.cs,ChargeOrig,?,not recomputed (no call graph here),Derives from FirefighterSituation's base class only so that base.ChargeForService is EA's ServiceSituation,"keep, stub remap (SavedStacks.cs)"
 SwAbuseHook.InitHook,SocialWorkerChildAbuseSituation.RouteToLot,Init,SwOnLot.cs,InitOrig,yes,SocialWorkerChildAbuseSituation+RouteToLot::Init > SocialWorkerChildAbuseSituation+RouteToLot::ScoldAdultAndStartGrabbingKids > SocialWorkerChildAbuseSituation+RouteToLot::ShiftKidsToNewHouseholds > Simulator::Sleep,EaFixes,"keep, stub remap (SavedStacks.cs)"
 SwAdoptHook.InitHook,SocialWorkerAdoptionSituation.RouteToLot,Init,SwOnLot.cs,InitOrig,yes,SocialWorkerAdoptionSituation+RouteToLot::Init > Situation::SetState > .. 2 .. > StateMachineClient::RequestState,EaFixes,"keep, stub remap (SavedStacks.cs)"
 SwPetAdoptHook.InitHook,SocialWorkerPetAdoptionSituation.RouteToLot,Init,SwOnLot.cs,InitOrig,yes,SocialWorkerPetAdoptionSituation+RouteToLot::Init > SocialWorkerPetAdoptionSituation+RouteToLot::OnRoute > .. 3 .. > StateMachineClient::RequestState,EaFixes,"keep, stub remap (SavedStacks.cs)"
