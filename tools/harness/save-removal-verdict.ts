@@ -99,6 +99,9 @@ function selfCheck() {
   assert.ok(!judge(gone, ok).pass, 'a reference with losses gives no pass');
   assert.throws(() => censuses('step save_census {}: {"household_plants":2,"al'), 'a cut line is no census');
   assert.throws(() => arm(line(c()), line(c())), /found 1 and 1/);
+  assert.ok(!judge(van, part).pass, 'a lost alarm name alone fails');
+  const empty = arm(line(c({ household_plants: 0 })), line(c(noOnce)) + line(c(grown)));
+  assert.ok(!judge(empty, ok).pass, 'a reference without plants gives no pass');
   assert.ok(!judge(van, { ...ok, day: c({ ...grown, plants_double: 1 }) }).pass, 'two growth alarms');
   assert.ok(!judge(van, { ...ok, loaded: c({ ...noOnce, household_pregnant_no_alarm: 1 }) }).pass, 'pregnancy without alarm');
   assert.ok(!judge(van, { ...ok, loaded: c({ ...noOnce, household_plants: 1 }) }).pass, 'plants gone');
