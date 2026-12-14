@@ -106,6 +106,8 @@ namespace Ts3Fixes
 
         // docs/1016: landing place for saves by v0.3.4 and older, never installed. Their hook frame is named VnInst +
         // RunInteractionWithoutCleanup and checked by IL opcodes: class name, method name and body must never change.
+        // RunHook and RunOrig: the old source names, kept for saves that name them; RunHook only forwards, because savedstacks
+        // refuses a checksum two methods share.
         public class VnInst
         {
             public bool RunInteractionWithoutCleanup()
@@ -113,6 +115,7 @@ namespace Ts3Fixes
                 try { InteractionInstance ii = (InteractionInstance)(object)this; VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
                 return RunOrig();
             }
+            public bool RunHook() { return RunInteractionWithoutCleanup(); }
             public bool RunOrig() { return ((InteractionInstance)(object)this).RunInteractionWithoutCleanup(); }
         }
 

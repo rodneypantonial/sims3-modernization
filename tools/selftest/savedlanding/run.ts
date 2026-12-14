@@ -20,6 +20,7 @@ const LANDING = `        public class VnInst
                 try { InteractionInstance ii = (InteractionInstance)(object)this; VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
                 return RunOrig();
             }
+            public bool RunHook() { return RunInteractionWithoutCleanup(); }
             public bool RunOrig() { return ((InteractionInstance)(object)this).RunInteractionWithoutCleanup(); }
         }
 `;
@@ -88,7 +89,9 @@ assert.notEqual(ilSum(Buffer.from([0x01, 0x28, 1, 0, 0, 0x0a, 0x2a])), ilSum(il(
 
 const mut: [string, keyof Src, string, string][] = [
   ['landing body edited', 'venues', 'return RunOrig();', 'bool r = RunOrig(); return r;'],
-  ['landing renamed', 'venues', 'public bool RunInteractionWithoutCleanup()', 'public bool RunHook()'],
+  ['landing renamed', 'venues', 'public bool RunInteractionWithoutCleanup()', 'public bool RunLanding()'],
+  ['old hook name dropped', 'venues', 'public bool RunHook()', 'public bool RunHook2()'],
+  ['old stub name dropped', 'venues', 'public bool RunOrig()', 'public bool RunOrig2()'],
   ['landing class renamed', 'venues', 'public class VnInst', 'public class VnInst2'],
   ['hook back on the yielding method', 'venues', '"StartInteraction", Type.EmptyTypes', '"RunInteractionWithoutCleanup", Type.EmptyTypes'],
   ['old class installed', 'venues', 'typeof(VnStart)', 'typeof(VnInst)'],
