@@ -60,10 +60,13 @@ namespace Ts3Agent
                 if (soil == null) throw new McpException("no soil");
                 soil.SetPosition(pos);
                 soil.AddToWorld();
+                soil.SetOwnerLot(lot);
+                soil.SetPlanted();
                 Ingredient seed = Ingredient.Create(data, Sims3.Gameplay.Objects.Quality.Neutral, true, PlayerDisclosure.Exposed);
                 Plant p = seed != null ? Plant.CreatePlantFromSeed(seed, soil, s) : null;
-                if (seed != null) seed.Destroy();  // the plant keeps its definition and quality, not the seed
-                if (p == null) { soil.Destroy(); throw new McpException("no plant from seed '" + seedName + "' at tile " + xz[0] + "," + xz[1]); }
+                // the plant owns the seed from here on: EA's load clean-up deletes a plant whose seed is gone
+                if (p == null) { if (seed != null) seed.Destroy(); soil.Destroy(); throw new McpException("no plant from seed '" + seedName + "' at tile " + xz[0] + "," + xz[1]); }
+                if (!p.IsDataValid()) throw new McpException("the plant at tile " + xz[0] + "," + xz[1] + " has no valid seed: the next load would delete it");
                 p.UpdateHealth();
                 if (weeds) p.HasWeeds = true;
                 sGardenPlants.Add(p);
