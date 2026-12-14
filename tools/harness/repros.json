@@ -247297,6 +247297,214 @@
     "expect": "every step answers and the save SaveSm-on is written; the loads are compared by save-stackmap-verdict.ts"
   },
   {
+    "id": "save-stackmap-load-who",
+    "bug": "a save made with our mod holds our hook frames on the stacks of sleeping Sims (docs/1016): without our package those Sims start over at the load",
+    "fix": "savestackmap (default off): the save gets the stack the unmodded game would write",
+    "save": "any SaveSm-<arm> save (the queue job names it)",
+    "memory": false,
+    "note": "Reads only, for the open point of chain ssm6 (2026-12-15): a Sim that is in the save is not in the world after the load. Is the Sim object gone (a taxi driver goes back to the pool of drivers) or the description too? Needs the job key agentArm sim_gone_load.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 0,
+        "note": "popups cleared as they open; no forced speed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 0,
+        "note": "the loaded stacks go on at once"
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "world"
+        },
+        "max": 400000,
+        "waitS": 0,
+        "note": "read 1: every Sim description, with or without a Sim in the world (the answer stops at 500)"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Raymundo Saavedra"
+        },
+        "waitS": 0,
+        "note": "read 1: the taxi driver of both saves; fails when he has no description any more"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 0,
+        "note": "read 1: every Sim in the world"
+      },
+      {
+        "cmd": "vehicle_census",
+        "args": {},
+        "max": 60000,
+        "waitS": 4,
+        "note": "read 1: cars and their drivers"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Raymundo Saavedra"
+        },
+        "waitS": 0,
+        "note": "read 2: the taxi driver of both saves; fails when he has no description any more"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 0,
+        "note": "read 2: every Sim in the world"
+      },
+      {
+        "cmd": "vehicle_census",
+        "args": {},
+        "max": 60000,
+        "waitS": 4,
+        "note": "read 2: cars and their drivers"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Raymundo Saavedra"
+        },
+        "waitS": 0,
+        "note": "read 3: the taxi driver of both saves; fails when he has no description any more"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 0,
+        "note": "read 3: every Sim in the world"
+      },
+      {
+        "cmd": "vehicle_census",
+        "args": {},
+        "max": 60000,
+        "waitS": 4,
+        "note": "read 3: cars and their drivers"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Raymundo Saavedra"
+        },
+        "waitS": 0,
+        "note": "read 4: the taxi driver of both saves; fails when he has no description any more"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 0,
+        "note": "read 4: every Sim in the world"
+      },
+      {
+        "cmd": "vehicle_census",
+        "args": {},
+        "max": 60000,
+        "waitS": 4,
+        "note": "read 4: cars and their drivers"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Raymundo Saavedra"
+        },
+        "waitS": 0,
+        "note": "read 5: the taxi driver of both saves; fails when he has no description any more"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 0,
+        "note": "read 5: every Sim in the world"
+      },
+      {
+        "cmd": "vehicle_census",
+        "args": {},
+        "max": 60000,
+        "waitS": 4,
+        "note": "read 5: cars and their drivers"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Raymundo Saavedra"
+        },
+        "waitS": 0,
+        "note": "read 6: the taxi driver of both saves; fails when he has no description any more"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 0,
+        "note": "read 6: every Sim in the world"
+      },
+      {
+        "cmd": "vehicle_census",
+        "args": {},
+        "max": 60000,
+        "waitS": 4,
+        "note": "read 6: cars and their drivers"
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "world"
+        },
+        "max": 400000,
+        "waitS": 0,
+        "note": "read 7: every Sim description, with or without a Sim in the world (the answer stops at 500)"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Raymundo Saavedra"
+        },
+        "waitS": 0,
+        "note": "read 7: the taxi driver of both saves; fails when he has no description any more"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "max": 400000,
+        "waitS": 0,
+        "note": "read 7: every Sim in the world"
+      },
+      {
+        "cmd": "vehicle_census",
+        "args": {},
+        "max": 60000,
+        "waitS": 1,
+        "note": "read 7: cars and their drivers"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 400000,
+        "waitS": 1,
+        "note": "restart counts of the load (sim_gone_load)"
+      }
+    ],
+    "expect": "every step answers; the taxi driver still has his description in every read"
+  },
+  {
     "id": "save-stackmap-load",
     "bug": "a save made with our mod holds our hook frames on the stacks of sleeping Sims (docs/1016): without our package those Sims start over at the load",
     "fix": "savestackmap (default off): the save gets the stack the unmodded game would write",
