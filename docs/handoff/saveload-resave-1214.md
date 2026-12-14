@@ -43,6 +43,13 @@ Starts when `ts3fixes.package.v035-saves2-1214-ea169` stands in `dev/bugfix/v035
 
 q2 to q4 edit product files in place: no edit, build or `git add -u` in this worktree while they run; afterwards `git status` must be clean.
 
+### Results (15:14): the script ended inside q5, no cause known, not started again
+- **MonoThread M5 on EA is not from this fix**: the base d36df9111 stops at the same place, right after the line "GC_oom_fn wrapper: lock free for another thread ...", with C0000005 at an address ending in 0400 (base 03040400, this branch 02BE0400).
+- **Steam full selftest stops, new**: C0000005 at selftest+0xBEA5A, right after the "mem access" line. One run. The base was not run on Steam, so it is open whose it is. `--clouded` passes on Steam and EA.
+- q1 at fb4f18ae5: the five suites pass with the `sCbBackoff` correction. Fixes packages built, not registered: EA 42eb7d3053b0, Steam a2984fcf5925 (scratch `rs3/ea169`, `rs3/steam167`).
+- q5 has no result (`rs3/o-fixed.log` ends at the stall watch line, no exception line). q2 to q4 did not start: 0 mutants done.
+- To go on: first the Steam selftest again on this branch and on the base (a map or `rs2/n2-steam` symbols name the function at +0xBEA5A), then q5, q2, q3, q4.
+
 ## Next
 1. q0: the same M5 stop on the base means it is not from this fix; write it down with the log line. Otherwise find the cause. A green q5 shows the rest of the EA selftest passes too.
 2. If q1 fails to compile or a suite is red: fix first, the mutation records are per file content.
