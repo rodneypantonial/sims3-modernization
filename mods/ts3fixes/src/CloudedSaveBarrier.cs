@@ -20,7 +20,7 @@ using Sims3.SimIFace;
 // mutant: ["gate left only without a throw", "finally { SaveGate.Leave(token); }", "finally { }"]
 // mutant: ["settle pass does not refresh", "sSbPassN++; SbAlive();", "sSbPassN++;"]
 // mutant: ["page-in does not refresh", "SbAlive(); if (!sSbPagedIn", "if (!sSbPagedIn"]
-// mutant: ["world quit keeps the gate", "SgShortReset(); SaveGate.Reset(); ThReset(); }", "SgShortReset(); }"]
+// mutant: ["world quit keeps the gate", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; }"]
 namespace Ts3Fixes
 {
     // docs/412 §3 (docs/370 §218): one save barrier in EA's two static save forwarders (LoadSaveManager.SaveGame / SaveTravel).
@@ -127,7 +127,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
         static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SgShortReset(); SaveGate.Reset(); ThReset(); }
+        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
 

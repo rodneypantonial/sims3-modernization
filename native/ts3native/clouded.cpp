@@ -97,7 +97,8 @@ typedef void* ClP;
 // mutant: ["load-now hides a refused lot", "fail += rc != 0;", ""]
 // mutant: ["load-now takes rows that are not deferred", "if (!(g_clSet[i].defer & CL_SLDEF)) continue;", ""]
 // mutant: ["load-now stays on", "g_clInLoad = false;  // a fault", "// a fault"]
-// mutant: ["load-now does not ask for the binds", "const int rc = ClLoadNowRc(g_clLoadNowOne(id), objects, g_clBoundB, g_clBoundN);", "const int rc = g_clLoadNowOne(id);"]
+// mutant: ["load-now does not ask for the binds", "const int rc = ClLoadNowRc(one, objects, g_clBoundB, g_clBoundN);", "const int rc = one;"]
+// mutant: ["load-now judges a lot by the binds of the lot before", "const int one = g_clLoadNowOne(id);", "const int g_clBoundB = ::g_clBoundB, g_clBoundN = ::g_clBoundN, one = g_clLoadNowOne(id);"]
 // mutant: ["load-now: no bind at all is fine", "rows <= 0 || bound != rows", "bound != rows"]
 // mutant: ["load-now: a part of the binds is fine", "rows <= 0 || bound != rows", "rows <= 0"]
 // mutant: ["load-now: an empty lot is an error", "!objects || ", ""]
@@ -3637,7 +3638,8 @@ static int ClLoadNowImpl() {
             if (!(g_clSet[i].defer & CL_SLDEF)) continue;
             const ClU64 id = g_clSet[i].id;
             const DWORD objects = g_clSet[i].count;
-            const int rc = ClLoadNowRc(g_clLoadNowOne(id), objects, g_clBoundB, g_clBoundN);
+            const int one = g_clLoadNowOne(id);  // on its own line: it sets g_clBoundB / N, and as an argument beside them the compiler read them first (the lot before)
+            const int rc = ClLoadNowRc(one, objects, g_clBoundB, g_clBoundN);
             if (rc == -24) Log("clouded: ERROR saveload load-now lot=0x%016I64X bound %d of %d save indexes, %lu objects: their saved scripts are missing, the lot counts as out", id, g_clBoundB, g_clBoundN, objects);
             ClDoneImpl(id, rc, 1);
             fail += rc != 0;

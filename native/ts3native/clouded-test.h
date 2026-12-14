@@ -734,6 +734,11 @@ static void TestClouded() {
                 bb = i * 3, bn = i * 4, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clDefN = 1;
                 assert(ClLoadNowImpl() == 1 && g_clSetN == 1 && g_clDefN == 1);
             }
+            // a lot is judged by its own binds, not by those of the lot before (sv-mbx-guid 12-14: the first lot read 0 of 0)
+            for (int i = 0; i < 2; i++) {  // before 0 of 0, own 2 of 2: in; before 2 of 2, own 0 of 0: refused
+                bb = bn = i ? 0 : 2, g_clBoundB = g_clBoundN = 2 - bb, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clDefN = 1;
+                assert(ClLoadNowImpl() == i);
+            }
             g_clLoadNowOne = one0, g_clSetN = g_clDefN = 0, g_clBoundB = g_clBoundN = 0;
             ClLmDrop(), CL_WM_PP = pp0, CL_RD(W + 0x9C) = v0, CL_RD(W + 0xA0) = v1, wm[0x45] = sv0;
             // the list's own count of a lot's objects
