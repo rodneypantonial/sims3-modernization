@@ -218485,22 +218485,11 @@
                 "Artistic",
                 "Virtuoso"
               ]
-            },
-            {
-              "key": "b",
-              "first": "Bo",
-              "last": "Hold",
-              "age": "YoungAdult",
-              "gender": "Male",
-              "traits": [
-                "Artistic",
-                "Virtuoso"
-              ]
             }
           ]
         },
         "waitS": 5,
-        "note": "Edit Town style move-in on a vacant empty lot of the generated world (the Sim is household=1); make_household needs 2 to 8 humans, Bo only stands by"
+        "note": "Edit Town style move-in on a vacant empty lot of the generated world (the Sim is household=1)"
       },
       {
         "cmd": "switch_household",
@@ -218546,7 +218535,6 @@
       {
         "cmd": "go_here",
         "args": {
-          "sim": "Ed Hold",
           "x": 2100,
           "z": 500
         },
