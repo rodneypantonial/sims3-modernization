@@ -15,11 +15,11 @@ namespace Ts3Fixes
         {
             Assembly sc = typeof(ScriptCore.PersistWriter).Assembly;
             Type one = sc.GetType("ScriptCore.DelegateFormatter"), many = sc.GetType("ScriptCore.MulticastDelegateFormatter");
-            if (one == null || many == null) { AppliedLog().Add("savenames: delegate formatters not found, skipped"); return; }
-            Patch(one, "Write", null, typeof(SnOneHook), "WriteHook", null);
-            Patch(many, "Write", null, typeof(SnManyHook), "WriteHook", null);
-            Patch(one, "Precreate", null, typeof(SnOneHook), "PrecreateHook", "PrecreateOrig");
-            Patch(many, "Precreate", null, typeof(SnManyHook), "PrecreateHook", "PrecreateOrig");
+            if (one == null || many == null) { SaveNames.Refused = 4; AppliedLog().Add("savenames: formatter hook refused: delegate formatters not found"); return; }
+            SnHook(one, "Write", typeof(SnOneHook), "WriteHook", null);
+            SnHook(many, "Write", typeof(SnManyHook), "WriteHook", null);
+            SnHook(one, "Precreate", typeof(SnOneHook), "PrecreateHook", "PrecreateOrig");
+            SnHook(many, "Precreate", typeof(SnManyHook), "PrecreateHook", "PrecreateOrig");
             // hooks of released builds that a later build merged or moved (tools/saved-hook-names.ts finds them)
             SnRetired(typeof(Sims3.Gameplay.Actors.Sim), "LoopIdle", "LoopIdleBridgeHook");
             SnRetired(typeof(Sims3.Gameplay.Actors.Sim), "LoopIdle", "NpIdleHook");
@@ -29,12 +29,20 @@ namespace Ts3Fixes
             SnRetired(typeof(Sims3.Gameplay.DreamsAndPromises.ActiveTimerNode), "RemoveListenerFromTracker", "W86TimerHook");
         }
 
+        // A game test fails on this line: without all four hooks a save can hold names only our package knows.
+        static void SnHook(Type formatter, string method, Type hook, string body, string stub)
+        {
+            if (Patch(formatter, method, null, hook, body, stub)) return;
+            SaveNames.Refused++;
+            AppliedLog().Add("savenames: formatter hook refused: " + formatter.Name + "." + method);
+        }
+
         static void SnRetired(Type owner, string method, string hook)
         {
             try
             {
                 foreach (MethodInfo m in owner.GetMethods(kSnField | BindingFlags.Static | BindingFlags.DeclaredOnly))
-                    if (m.Name == method) SaveNames.Record(m, typeof(Fixes).FullName + "+" + hook);
+                    if (m.Name == method) SaveNames.Record(m, owner, typeof(Fixes).FullName + "+" + hook);
             }
             catch (Exception e) { AppliedLog().Add("savenames: " + method + ": " + e.Message); }
         }
@@ -49,9 +57,27 @@ namespace Ts3Fixes
             {
                 if (t.Saved != w) continue;
                 foreach (string h in t.Hooks) if (!SnIs(SaveNames.Resolve(h, SaveNames.Written(t.Name), now), live)) return false;
+                if (SaveNames.Written(w.Name) != w.Name) return true;  // a cut name is found by hook class only
                 return SnIs(SaveNames.Resolve(w.DeclaringType.FullName, SaveNames.Written(w.Name), SaveNames.TypesOf(w)), live);
             }
             return false;
+        }
+
+        internal delegate string SnRead(MethodInfo m);  // null when a save of m was read back, else the name it was written under
+
+        // The line of SwapDelegatesCheck. A method only our own table finds was not read from a save: its own number.
+        internal static string SnReadBack(IEnumerable<MethodInfo> swapped, SnRead read)
+        {
+            int ok = 0, table = 0; List<string> lost = new List<string>();
+            foreach (MethodInfo m in swapped)
+            {
+                string w = read(m);
+                if (w == null) ok++;
+                else if (SnNamesFind(m)) table++;
+                else lost.Add(w);
+            }
+            return "all swapped targets: " + ok + " read back, " + table + " found by our name table only (not read from a save), " + lost.Count + " lost"
+                + (lost.Count > 0 ? " (" + string.Join(", ", lost.GetRange(0, Math.Min(12, lost.Count)).ToArray()) + ")" : "");
         }
 
         static bool SnIs(MethodInfo a, MethodInfo b) { return a != null && a.MethodHandle.Value == b.MethodHandle.Value; }
@@ -220,4 +246,9 @@ namespace Ts3Fixes
 // mutant: ["unresolved logged every time","if (sSnLost.Count >= 64 || sSnLost.Contains(line)) return;",""]
 // mutant: ["mapped not counted","if (m != null) SaveNames.Mapped++;","if (m != null) { }"]
 // mutant: ["retired hooks forgotten","if (m.Name == method) SaveNames.Record(","if (false) SaveNames.Record("]
+// mutant: ["refused hook not logged","AppliedLog().Add(\"savenames: formatter hook refused: \" + formatter.Name + \".\" + method);",""]
+// mutant: ["refused hook not counted","SaveNames.Refused++;",""]
+// mutant: ["table hit called read back","else if (SnNamesFind(m)) table++;","else if (SnNamesFind(m)) ok++;"]
+// mutant: ["table hit called lost","else if (SnNamesFind(m)) table++;",""]
+// mutant: ["cut name searched by the game's class","if (SaveNames.Written(w.Name) != w.Name) return true;",""]
 // mutant: ["list written in one piece","ScriptCore.Persist.WriteCompressedUint(writer, (uint)list.Length);","ScriptCore.Persist.WriteCompressedUint(writer, 1);"]

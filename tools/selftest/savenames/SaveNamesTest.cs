@@ -26,7 +26,7 @@ public class RunHook : Ea { public RunHook(int i) : base(i) { } public new void 
 public class SecondHook : RunHook { public SecondHook(int i) : base(i) { } public new void Twice(Ea e) { } public new void Bad(Ea e) { } }
 public class WideHook : SecondHook { public WideHook(int i) : base(i) { } public void Wide(object e) { } public new void Go(Ea e) { } }
 public class Own : WideHook { public Own(int i) : base(i) { } public void Mine(Ea e) { } public void Anon(Ea e) { } public void Odd(string a, string b) { } }
-public class Ea2 { } // a second owner of the same hook
+public class Ea2 { public void Theirs(Ea e) { } } // a second owner of the same hook
 
 // A method as reflection described it before its swap, or as a released build named it.
 class Before : MethodInfo
@@ -85,7 +85,7 @@ static class Test
     // Patch's record, then the swap: from now on reflection gives `live`.
     static SaveNames.Target Swap(MethodInfo live, string hook, Type owner, string name, params Type[] types)
     {
-        SaveNames.Target t = SaveNames.Record(new Before(live, owner, name, types), hook);
+        SaveNames.Target t = SaveNames.Record(new Before(live, owner, name, types), owner, hook);
         t.Live = live;
         return t;
     }
@@ -236,6 +236,29 @@ static class Test
         MethodInfo anon = M(typeof(Own), "Anon");
         Swap(anon, "AnonHook", E, "<Init>b__5", E);
         Is(anon, SaveNames.Resolve("AnonHook", "<Init>", new Type[] { E }), "cut name resolved");
+        Is(null, SaveNames.Resolve("Ea", "<Init>", new Type[] { E }), "a cut name with the game's class fits any method made by Init");
+        Is(true, Fixes.NamesFind(anon), "cut name: the hook class leads back");
+
+        // another mod swapped the method before us: reflection already answers with its class
+        MethodInfo theirs = M(typeof(Ea2), "Theirs");
+        SaveNames.Target other = SaveNames.Record(new Before(theirs, typeof(Own), "Theirs", new Type[] { E }), typeof(Ea2), "OursHook");
+        other.Live = theirs;
+        Is(typeof(Ea2), other.Owner, "the owner is the class the hook was put on");
+        Is(theirs, SaveNames.Resolve("Ea2", "Theirs", new Type[] { E }), "found by the game's class");
+        Is(typeof(Ea2), SaveNames.ForSave(theirs).DeclaringType, "written as the game's class");
+
+        // the check's line: read from a save, found by our table only, lost
+        Is("all swapped targets: 1 read back, 1 found by our name table only (not read from a save), 1 lost (Ea::Plain)",
+            Fixes.ReadBack(new MethodInfo[] { stat, run, plain }, delegate(MethodInfo m) { return m == stat ? null : "Ea::" + m.Name; }), "the check tells the table from a save");
+        Is("all swapped targets: 0 read back, 0 found by our name table only (not read from a save), 0 lost", Fixes.ReadBack(new MethodInfo[0], null), "no swapped targets");
+
+        Is(0, SaveNames.Refused, "no formatter hook refused");
+        Fixes.Log.Clear();
+        Fixes.Refuse = "Precreate";
+        Fixes.Apply();
+        Fixes.Refuse = null;
+        Is("savenames: formatter hook refused: DelegateFormatter.Precreate|savenames: formatter hook refused: MulticastDelegateFormatter.Precreate", string.Join("|", Fixes.Log.ToArray()), "refused formatter hooks are logged");
+        Is(true, SaveNames.Line().EndsWith(", refused=2"), "and counted in the line");
 
         Is(run, SaveNames.Resolve("RunHook", "Run", new Type[] { null }), "a hook whose types changed since: its only target");
         Is(null, SaveNames.Resolve("RunHook", "Run", Type.EmptyTypes), "another parameter count is another method");

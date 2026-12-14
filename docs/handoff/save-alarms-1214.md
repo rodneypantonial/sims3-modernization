@@ -1,3 +1,34 @@
+# Handoff: save-alarms-1214 (review of the save name and saved alarm fixes)
+
+Done in code, offline suites green (socialworker 145 checks, savenames 188 checks):
+
+1. Social worker (`SwOnLot.cs`): the on-lot visit waits one sim-minute in EA's `WaitToRoute` on EA's own `TimeToRoute` alarm, always saved, marked as yielding (the mark is a bit of the saved timer [verified, IL]). `SocialWorkerWorldLoad` is gone. All four visit types, same IL in EA 1.69 and Steam 1.67 [verified]. EA's off-lot alarm is marked as yielding too. New compared with EA on the lot: `TimeToRoute` makes EA's off-lot checks, so an adoption or put-up visit waits again while no teen or older is home, and adoption and put-up visits end when the household is no longer active.
+2. Visits already stuck in an old save are left alone: a `RouteToLot` whose Init never ran cannot be told from a running one without doubt for all four types.
+3. Cut names (`<Outer>`) resolve by hook class only.
+4. `SaveNames.Record` takes the owner from `Patch`'s target type.
+5. `SwapDelegatesCheck run` prints three numbers: read back, found by our name table only (not read from a save), lost.
+6. A refused formatter hook logs `savenames: formatter hook refused: <formatter>.<method>` and counts in `refused=` of the `savenames:` line.
+
+## For the agent on test/save-removal-1214
+
+- FAIL rule for the second queue: any line matching `savenames: formatter hook refused` fails the run.
+- The check's line must end in `0 lost`; the middle number is not a read back.
+- Packages: not registered yet. Do not fill `game-copy/PLACEHOLDER-savefix-*` from this branch before "Open" is done.
+
+## Vacation (point 7, corrected)
+
+During our 10-minute teen check EA's own return alarm is still in the save (`mNormalVacationLengthAlarm`, type AlwaysPersisted, owned by EA's situation code) [verified, IL]. It does not help when no teen is left: `ShowReminderAndWaitToBringParents` removes the alarms first and then asks a random teen for its gender, so an empty list ends in an error and the adults stay away [inferred: the list call is taken to give null for an empty list, not run]. With the mod, `VacationWorldLoad` brings them back (teens = 0). Without the mod such a save keeps EA's bug; that is the same as EA alone.
+
+## Open
+
+- EA 1.69 and Steam 1.67 builds after these changes: not confirmed. The last EA build before them failed on `ReturnTypeCustomAttributes` (fixed in fd43dec0b, not rebuilt here).
+- Mutants of `SwOnLot.cs`, `SaveNamesCore.cs`, `SaveNames.cs`: not confirmed. `swap-stack-audit.ts`, the vacation suite and the Patch related suites were not run on this state, nor `selftest-all.ts`.
+- Register both packages, give their names and version line to test/save-removal-1214. The social worker, adoption, pet adoption and put-up visits have no forced repro in the game.
+
+---
+
+# Earlier handoff (before the review; points 1 to 7 above replace it where they differ)
+
 # Save alarms: handoff (2026-12-14, third agent)
 
 State: the code for one general rule is written. **Not compiled against the game, nothing run in the game.**

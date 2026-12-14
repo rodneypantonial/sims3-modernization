@@ -24,10 +24,11 @@ namespace Ts3Fixes
         static readonly Dictionary<string, List<Target>> sAnon = new Dictionary<string, List<Target>>();    // "<Outer>" -> targets
         // Per session: names written as EA's, names of old saves mapped at load, names not resolved, errors (EA's answer was used).
         public static int Hits, Mapped, Unresolved, Errors;
+        public static int Refused;  // formatter hooks that did not go in: saves then hold hook names again
 
         public static string Line()
         {
-            return "savenames: methods=" + Count + ", written=" + Hits + ", mapped=" + Mapped + ", unresolved=" + Unresolved + ", errors=" + Errors;
+            return "savenames: methods=" + Count + ", written=" + Hits + ", mapped=" + Mapped + ", unresolved=" + Unresolved + ", errors=" + Errors + ", refused=" + Refused;
         }
 
         static int sHits0, sMapped0, sUnresolved0, sErrors0;
@@ -59,14 +60,15 @@ namespace Ts3Fixes
             return i < 0 ? name : name.Substring(0, i + 1);
         }
 
-        // Before every swap of m by hook, also one that is refused later: an older build may have made it.
-        public static Target Record(MethodInfo m, string hook)
+        // Before every swap of m by hook, also one that is refused later: an older build may have made it. The owner comes from
+        // the caller: another mod may have swapped m already, and m.DeclaringType is then that mod's class.
+        public static Target Record(MethodInfo m, Type owner, string hook)
         {
             Target t;
             if (!sByHandle.TryGetValue(m.MethodHandle.Value, out t))
             {
                 t = new Target();
-                t.Live = m; t.Owner = m.DeclaringType; t.Name = m.Name; t.Types = TypesOf(m);
+                t.Live = m; t.Owner = owner; t.Name = m.Name; t.Types = TypesOf(m);
                 sByHandle[m.MethodHandle.Value] = t;
                 Index(sByName, t.Name, t);
                 string w = Written(t.Name);
@@ -107,16 +109,18 @@ namespace Ts3Fixes
 
         // The swapped method a save means by (class, name, parameter types), null when none or more than one fits. The class is
         // a hook class (saves of v0.3.0 to v0.3.4) or EA's; a null entry in types is a type this game does not have.
+        // A cut name "<Outer>" fits every compiler-made method of Outer, swapped or not: only a hook class says which one.
         public static MethodInfo Resolve(string cls, string name, Type[] types)
         {
             if (cls == null || name == null) return null;
             List<Target> l;
-            if (!sByName.TryGetValue(name, out l) && !sAnon.TryGetValue(name, out l)) return null;
+            bool cut = !sByName.TryGetValue(name, out l);
+            if (cut && !sAnon.TryGetValue(name, out l)) return null;
             List<Target> of = new List<Target>();
             bool byHook = false;
             foreach (Target t in l)
                 if (t.Hooks.Contains(cls)) { if (!byHook) of.Clear(); byHook = true; of.Add(t); }
-                else if (!byHook && t.Owner != null && t.Owner.FullName == cls) of.Add(t);
+                else if (!cut && !byHook && t.Owner != null && t.Owner.FullName == cls) of.Add(t);
             Target hit = null;
             int n = 0;
             foreach (Target t in of)
@@ -187,6 +191,9 @@ namespace Ts3Fixes
 // mutant: ["old name by the game's types only","if (Same(types, t.Types) || Same(types, TypesOf(t.Live)))","if (Same(types, t.Types))"]
 // mutant: ["name by the hook's types only","if (Same(types, t.Types) || Same(types, TypesOf(t.Live)))","if (Same(types, TypesOf(t.Live)))"]
 // mutant: ["any class resolves","t.Owner != null && t.Owner.FullName == cls","t.Owner != null"]
+// mutant: ["cut name by the game's class","else if (!cut && !byHook","else if (!byHook"]
+// mutant: ["owner of another mod","t.Owner = owner;","t.Owner = m.DeclaringType;"]
+// mutant: ["refused hooks not in the line","+ \", refused=\" + Refused",""]
 // mutant: ["hook class ignored","if (t.Hooks.Contains(cls))","if (false)"]
 // mutant: ["two candidates: the last one","if (n == 1) return hit.Live;","if (n >= 1) return hit.Live;"]
 // mutant: ["changed types lost","if (n == 0 && byHook && of.Count == 1 &&","if (false &&"]

@@ -241,6 +241,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         public static bool On = true;
+        public static string Refuse;  // a method whose swap is refused
         public static readonly List<string> Log = new List<string>(), Recent = new List<string>(), Patched = new List<string>();
         static bool ShortcutOn(string n) { return n == "swapdelegates" && On; }
         static List<string> AppliedLog() { return Log; }
@@ -248,9 +249,10 @@ namespace Ts3Fixes
         static bool Patch(Type t, string method, Type[] args, Type hook, string body, string stub)
         {
             Patched.Add(t.Name + "." + method + "=" + hook.Name + "." + body + (stub == null ? "" : "/" + stub));
-            return true;
+            return method != Refuse;
         }
         public static void Apply() { ApplySaveNames(); }
         public static bool NamesFind(MethodInfo m) { return SnNamesFind(m); }
+        public static string ReadBack(IEnumerable<MethodInfo> ms, Func<MethodInfo, string> read) { return SnReadBack(ms, delegate(MethodInfo m) { return read(m); }); }
     }
 }
