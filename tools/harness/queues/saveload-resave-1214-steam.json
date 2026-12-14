@@ -1,5 +1,5 @@
 {
-  "gateBranch": "bugfix/saveload-resave-1214",
+  "gateBranch": "test/clouded-save-fix-steam-1214",
   "note": "Steam 1.67, correctness only, NOT RUN. Set savedefer3-1214-steam167 (asi, ini, ts3fixes, ts3agent). Order: A guid of the defer list changed (load-now, the job that lost scripts), W workday resave with clouding on, S smoke (stops the queue on a FAIL), T two games of the same world, H furnished NPC homes held over save, load, save, load, W with clouding off (control). \"defer-match NO\" is expected exactly once in A (the job changes the guid) and forbidden elsewhere. \"saves are refused\" is forbidden outright, which is stricter than \"no save written after it\". No travel. Saves only under Repro-* names (backup-docs runs at the start). A run cut off by the window is a FAIL, never a PASS.",
   "rewind": "off",
   "stopQueueOnFail": false,
