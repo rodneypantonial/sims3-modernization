@@ -1,6 +1,6 @@
 # Handoff: duet-timers-1214 (eight review findings on the saved timer fixes)
 
-Base f7ea208e5. State: fixes written, the game questions settled, cases and mutant lines for findings 1, 2, 3, 5, 6, 7 and 8 written. savenames (246 checks) and socialworker (409 checks) pass. Not done: a case for finding 4, every mutant run, both package builds, the other suites, the merge.
+Base f7ea208e5. State: done and merged into `bugfix/v035-saves-1214`: all cases written, both editions compile, suites pass, all mutants killed. Numbers, builds and what is left: docs/handoff/v035-saves-1214.md. The list "Open, in this order" below is history.
 
 | # | Judged | Proof | Fix in this branch |
 |---|---|---|---|
