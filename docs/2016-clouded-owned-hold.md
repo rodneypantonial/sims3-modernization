@@ -53,6 +53,19 @@ of that same file has a whole record; else every carriable thing of unknown orig
 the stored list stays. The `Sim.OnLotChangedEvent` handler is attached only when EA's field carries no `PersistableStatic`; the line
 `ownedhold: record ... handler=` says which. Not run in the game yet. Details: `docs/handoff/dalexlol-clouding-prs-1214.md`.
 
+## Census of what holds (`census`, 2026-12-14)
+
+`OhHousehold` returns the reason a thing holds its lot (`CloudedCore.kOwn*`, first in its order): `grave`, `recorded`, `unknown-origin`,
+`no-owner`, `household-owner`, `empty-or-bought-home`; `none` = it does not hold. The reasons only name the answer: `OwnedReason` holds
+exactly when `OwnedHold` does (all 128 inputs in the self-check), so household and unknown owners stay held. Both callers hold on any reason.
+
+Test op `reflect_call Ts3Fixes.Fixes.CloudedOwnedHoldCheck("census")` reads the current world with the take-out's own test (every
+thing on the lot and inside things; a visited lot is settled first, as the take-out does) and prints, one line each, no object ids:
+a head line (`on`, `record whole`, `stored`, `failed`), then `lots` (other households' and community lots), `community lots`,
+`lots out` (clouded), `lots held ... community=`, `lots whole` (in, no household thing), and `reason <name> lots=` per reason (a lot
+counts once per reason it has). The lines also go to ts3native.log. Purpose: if the held lots are nearly all community lots, narrow
+the rule afterwards. Self-check: `tools/selftest/householdexempt` (a case and a mutant per reason, census wiring). Not compiled here.
+
 ## Not covered
 
 From the same audit, in order:

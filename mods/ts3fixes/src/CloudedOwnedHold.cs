@@ -21,16 +21,17 @@ namespace Ts3Fixes
     {
         static bool OhOn() { return ShortcutOn("cloudedownedhold"); }
 
-        // g stands on lot and is a thing of household ah (null = unknown: any household's). A field read for nearly every object: it belongs to its lot
-        static bool OhHousehold(GameObject g, Lot lot, Household ah, ref Dictionary<ulong, bool> spawned)
+        // g stands on lot and is a thing of household ah (null = unknown: any household's): the reason it holds the lot (CloudedCore.kOwn*),
+        // kOwnNone = it does not. A field read for nearly every object: it belongs to its lot
+        static int OhHousehold(GameObject g, Lot lot, Household ah, ref Dictionary<ulong, bool> spawned)
         {
             Urnstone u = g as Urnstone;
-            if (u != null && CloudedCore.GraveHold(ah != null, u.mOriginalHouseholdId, ah == null ? 0 : ah.HouseholdId)) return true;
-            if (HmRecorded(g.ObjectId.Value)) return true;
+            if (u != null && CloudedCore.GraveHold(ah != null, u.mOriginalHouseholdId, ah == null ? 0 : ah.HouseholdId)) return CloudedCore.kOwnGrave;
+            if (HmRecorded(g.ObjectId.Value)) return CloudedCore.kOwnRecorded;
             Lot o = g.GetOwnerLot();
-            if (o == lot) return HmUnknown(g, lot, ref spawned);
+            if (o == lot) return CloudedCore.OwnLotReason(HmUnknown(g, lot, ref spawned));
             Household h = o == null ? null : o.Household;
-            return CloudedCore.OwnedHold(o != null, false, h != null, ah != null, h == ah, o != null && o.IsResidentialLot, o != null && h == null && HhDeedHolds(ah, o.LotId));
+            return CloudedCore.OwnedReason(o != null, false, h != null, ah != null, h == ah, o != null && o.IsResidentialLot, o != null && h == null && HhDeedHolds(ah, o.LotId));
         }
 
         // one take-out attempt's owner answer: the objects already found to be no household thing, and the record they were asked against
@@ -58,7 +59,7 @@ namespace Ts3Fixes
                     HmContents(g, ask);
                     ulong id = g.ObjectId.Value;
                     if (g is Sims3.Gameplay.Actors.Sim || seen.Ids.ContainsKey(id)) continue;
-                    if (OhHousehold(g, lot, ah, ref spawned)) return "object " + id.ToString("X16") + ": owned by a household lot (" + g.GetType().Name + ")";
+                    if (OhHousehold(g, lot, ah, ref spawned) != CloudedCore.kOwnNone) return "object " + id.ToString("X16") + ": owned by a household lot (" + g.GetType().Name + ")";
                     seen.Ids[id] = true;
                 }
                 return null;
@@ -114,6 +115,44 @@ namespace Ts3Fixes
             return "ownedhold: REFUSED no other family";
         }
 
+        // test only, op "census": what holds the lots of this world, by the take-out's own owner test (OhRefusal: every thing on the lot
+        // and inside things, Sims aside). Reads only; a visited lot is settled first, as the take-out does. One line each, no object ids [not compiled]
+        static string OhCensus()
+        {
+            HmLoad();
+            Household ah = Household.ActiveHousehold;
+            int lots = 0, community = 0, lotsOut = 0, held = 0, heldCommunity = 0, whole = 0, failed = 0;
+            int[] per = new int[CloudedCore.kOwnReasons];
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (!HmForeign(lot)) continue;
+                lots++;
+                if (lot.IsCommunityLot) community++;
+                if (HpClouded(lot.LotId)) { lotsOut++; continue; }
+                try
+                {
+                    if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);
+                    Dictionary<ulong, bool> spawned = null;
+                    bool[] has = new bool[CloudedCore.kOwnReasons];
+                    bool any = false;
+                    foreach (GameObject g in HmThings(lot))
+                    {
+                        int r = OhHousehold(g, lot, ah, ref spawned);
+                        if (r != CloudedCore.kOwnNone) { has[r] = true; any = true; }
+                    }
+                    if (!any) { whole++; continue; }
+                    held++;
+                    if (lot.IsCommunityLot) heldCommunity++;
+                    for (int r = 0; r < has.Length; r++) if (has[r]) per[r]++;
+                }
+                catch (Exception) { failed++; }
+            }
+            List<string> lines = CloudedCore.OwnCensusLines(GameUtils.GetCurrentWorld().ToString(), lots, community, lotsOut, held, heldCommunity, whole, per);
+            lines.Insert(0, "ownedhold census on=" + (OhOn() ? 1 : 0) + " record whole=" + (sHmWhole ? 1 : 0) + " stored=" + (sHmStored ? 1 : 0) + " failed=" + failed);
+            foreach (string l in lines) DiagLine(l);
+            return string.Join("\n", lines.ToArray());
+        }
+
         // test only (repro cloudedownedhold-check): reflect_call Ts3Fixes.Fixes.CloudedOwnedHoldCheck("probe"). Finds a loaded lot a
         // re-cloud would accept (RcPickOk) and a free object on it, gives the object the household home as owner lot, asks RcPickOk
         // again, then puts the owner lot back and asks once more. Nothing is re-clouded.
@@ -123,6 +162,7 @@ namespace Ts3Fixes
             if (op == "state") return OhState();
             if (op == "family") return OhFamily();
             if (op == "out") return CloudedBornCheck("recloud:" + sOhLot.ToString("X16"));
+            if (op == "census") return OhCensus();
             if (op != "probe") return "ownedhold: unknown op " + op;
             Household ah = Household.ActiveHousehold;
             Lot home = ah != null ? ah.LotHome : null;
