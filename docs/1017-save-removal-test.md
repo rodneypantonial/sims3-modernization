@@ -33,13 +33,13 @@ Question: do food going bad, pregnancy hour 71 and the birth come at the same Si
 
 Judged by `save-removal-verdict.ts <van make log> <van day log> <arm make log> <arm day log> --timers`:
 1. The census before the save must show the meal with its spoil alarm and a household pregnancy with its alarm, in the judged arm and in the reference. A kind missing there is a FAIL, not "not covered".
-2. Each event must have been read back from the game (`IsSpoiled` true, hours left 0 or 1, household of 3 or more). Its time is the next clock answer, counted from the clock answer right after the meal or the pregnancy was made. A missing event is a FAIL in the judged arm and in the reference.
+2. Each event must have been read back from the game (`IsSpoiled` true, hours left 0 or 1, household of 3 or more). Its time is the next clock answer, counted from the clock answer right after the meal or the pregnancy was made. A missing event is a FAIL in the judged arm and in the reference. The meal must be the same one before and after its wait (ids read both times).
 3. The time may differ from the reference, earlier or later, by at most:
 
 | Event | Tolerance (Sim minutes) | Why |
 |---|---|---|
-| food went bad | 15 | polled at normal speed about every 2 Sim minutes; every 5 in the v0.3.4 load without the mod |
-| pregnancy hour 71 | 15 | polled at normal speed about every 3 Sim minutes |
+| food went bad | 15 | polled at normal speed about every 6 Sim minutes, in every load |
+| pregnancy hour 71 | 15 | printed with the meal polls, about every 6 Sim minutes |
 | birth | 60 | the trip to the hospital and the birth itself vary between runs |
 
 The tolerances are not changed after a run. All rules of the plant verdict stay in force.

@@ -2,7 +2,7 @@
   "note": "save-removal-all-ea (2026-12-14): one queue in place of save-removal-1, -2 and -3: what a save loses when our mod is removed. Plants, food going bad and a pregnancy up to the birth, all mandatory, against an unmodded reference; then the released v0.3.4; then the build with the save fix (v035-saves3-1214), with a new save and with an old v0.3.4 save that it saved once. Every load counts the Sims that start over. The first two jobs are the unmodded reference: if one fails the queue stops. Afterwards: save-removal-verdict.ts --timers (docs/1017-save-removal-test.md).",
   "edition": "ea",
   "stopQueueOnFail": true,
-  "gateBranch": "test/save-removal-3-1214",
+  "gateBranch": "test/save-removal-4-1214",
   "agentPackage": "game-copy/ts3agent.package.removal-plant-1214-ea169",
   "rewind": "off",
   "regexCases": {
@@ -59,7 +59,7 @@
     },
     {
       "id": "srm3-day-van-ea",
-      "note": "[est 8 min] reference: when the food goes bad, pregnancy hour 71, the birth",
+      "note": "[est 11 min] reference: when the food goes bad, pregnancy hour 71, the birth",
       "asi": "none",
       "ourMods": false,
       "save": "SaveRm3-van",
@@ -99,7 +99,7 @@
     },
     {
       "id": "srm3-day-v034-removed-ea",
-      "note": "[est 8 min] v0.3.4 save without our mod: the plant loss must show, the other timers are reported",
+      "note": "[est 11 min] v0.3.4 save without our mod: the plant loss must show, the other timers are reported",
       "asi": "none",
       "ourMods": false,
       "save": "SaveRm3-v034",
@@ -115,7 +115,7 @@
     },
     {
       "id": "srm3-day-v034-kept-ea",
-      "note": "[est 8 min] control: v0.3.4 save with the mod",
+      "note": "[est 11 min] control: v0.3.4 save with the mod",
       "asi": "game-copy/rel034-ea169/ts3native.asi",
       "iniBase": "game-copy/rel034-ea169/ts3native.ini",
       "fixesPackage": "game-copy/rel034-ea169/ts3fixes.package",
@@ -165,7 +165,7 @@
     },
     {
       "id": "srm3-day-fix-removed-ea",
-      "note": "[est 8 min] fixed save without our mod: nothing missing, nothing late",
+      "note": "[est 11 min] fixed save without our mod: nothing missing, nothing late",
       "asi": "none",
       "ourMods": false,
       "save": "SaveRm3-fix",
@@ -181,7 +181,7 @@
     },
     {
       "id": "srm3-day-fix-kept-ea",
-      "note": "[est 8 min] fixed save with the mod: nothing missing, nothing late",
+      "note": "[est 11 min] fixed save with the mod: nothing missing, nothing late",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
       "fixesPackage": "game-copy/v035-saves3-1214-ea169/ts3fixes.package",
@@ -233,7 +233,7 @@
     },
     {
       "id": "srm3-day-up-removed-ea",
-      "note": "[est 8 min] that save without our mod: nothing missing, nothing late",
+      "note": "[est 11 min] that save without our mod: nothing missing, nothing late",
       "asi": "none",
       "ourMods": false,
       "save": "SaveRm3-up",
