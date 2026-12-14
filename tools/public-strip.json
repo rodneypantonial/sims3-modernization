@@ -5,6 +5,9 @@
     ".claude/skills/ts3-repro-gif",
     "tools/public-strip.json"
   ],
+  "removeMatch": [
+    "^(native/ts3native/out-[^/]+|out-master)/"
+  ],
   "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list",
   "edits": [
     {
@@ -178,6 +181,33 @@
         [
           "^tools/mts-helper/.*\\r?\\n",
           ""
+        ]
+      ]
+    },
+    {
+      "file": "PLAN.md",
+      "replace": [
+        [
+          "public-strip-repro-gif-1212",
+          "public-strip-1212"
+        ]
+      ]
+    },
+    {
+      "file": "docs/data/fix-ledger.jsonl",
+      "replace": [
+        [
+          "public-strip-repro-gif-1212",
+          "public-strip-1212"
+        ]
+      ]
+    },
+    {
+      "file": "docs/handoff/merge-harness-batch-1212.md",
+      "replace": [
+        [
+          "public-strip-repro-gif-1212",
+          "public-strip-1212"
         ]
       ]
     }
