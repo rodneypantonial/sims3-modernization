@@ -131,7 +131,7 @@ using Sims3.SimIFace;
 // mutant: ["a deferred lot stays short when its objects are back", "(e.K.RowLost = SgRowLost(e.Id)) > 0", "e.K.RowLost > 0"]
 // mutant: ["what a Sim takes later counts as lost", "if (e.K.RowLost > 0 && (e.K", "if (e.K.Defer && (e.K"]
 // mutant: ["an unknown id list is a loss", "all == uint.MaxValue || on == uint.MaxValue || ", ""]
-// mutant: ["load-now: a lot that lost objects is fine", "if (k.RowLost > 0) SgJudge(k, null, null, 0);", ""]
+// mutant: ["load-now: a lot that lost objects is fine", "if (k.RowLost > 0 || k.RowExtra > 0) SgJudge(k, null, null, 0);", ""]
 // mutant: ["no scripts: kept over a world quit", "sSgNoScript.Clear(); ", ""]
 // mutant: ["no scripts: loaded a second time", "return sSgNoScript.ContainsKey(id) || sSgPartial", "return sSgPartial"]
 // mutant: ["no scripts: the log gives another reason", "if (sSgNoScript.TryGetValue(id, out ns)) return", "if (false) return"]
