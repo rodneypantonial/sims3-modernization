@@ -204,6 +204,7 @@ namespace Ts3Fixes
             SaveStackMap.Result r = null;
             try
             {
+                List<KeyValuePair<IntPtr, MethodInfo>> names = null;  // into s.Stubs only once the whole stack is done
                 SaveStackMap.Frame[] f = SmFrames(s, id, ref c);
                 SaveStackMap.Reason why;
                 r = SaveStackMap.Decide(f, out why);
@@ -220,8 +221,10 @@ namespace Ts3Fixes
                     if (!sSmStubs.TryGetValue(h, out stub) || s.Stubs.ContainsKey(h)) continue;
                     MethodInfo ea = SaveNames.ForSave(stub.On.Live);
                     if (!(ea is SaveNames.SavedMethod)) throw new InvalidOperationException("no name");
-                    s.Stubs[h] = ea;
+                    if (names == null) names = new List<KeyValuePair<IntPtr, MethodInfo>>();
+                    names.Add(new KeyValuePair<IntPtr, MethodInfo>(h, ea));
                 }
+                if (names != null) foreach (KeyValuePair<IntPtr, MethodInfo> n in names) s.Stubs[n.Key] = n.Value;
                 s.Plans[id] = r;
                 c.mFrames = w;
             }
@@ -398,7 +401,8 @@ namespace Ts3Fixes
 // mutant: ["stack references not translated","w[k].mEvalStack = SmStack(w[k].mEvalStack, r);",""]
 // mutant: ["running stack changed","(object[])stack.Clone()","stack"]
 // mutant: ["no name is fine","if (!(ea is SaveNames.SavedMethod)) throw new InvalidOperationException(\"no name\");",""]
-// mutant: ["name not kept","s.Stubs[h] = ea;",""]
+// mutant: ["name not kept","s.Stubs[n.Key] = n.Value;","{ }"]
+// mutant: ["name kept before the stack is done","names.Add(new KeyValuePair<IntPtr, MethodInfo>(h, ea));","names.Add(new KeyValuePair<IntPtr, MethodInfo>(h, ea)); s.Stubs[h] = ea;"]
 // mutant: ["plan not kept","s.Plans[id] = r;",""]
 // mutant: ["context not replaced","c.mFrames = w;",""]
 // mutant: ["error not counted","SaveStackMap.Failed(r != null);",""]

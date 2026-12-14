@@ -447,6 +447,24 @@ namespace Ts3Fixes
             sSmTargets[typeof(Sim).GetMethod("Walk").MethodHandle.Value].Live = typeof(Sim).GetMethod("Called");
             Left(Walk(1, true), "error");
             Rehook();
+            // F3: Walk's body, Wait's body inside it. Walk's stub gets its name first, then Wait's stub has none: the stack is
+            // written as today, and Walk's stub keeps its own name in the method table (no name of a failed stack stays).
+            sSmTargets[typeof(Sim).GetMethod("Wait").MethodHandle.Value].Live = typeof(Sim).GetMethod("Called");
+            t = Task(1, Outer(), new F(typeof(Sim), "Walk", 900, Me, 1, R, "who", "ours"), new F(typeof(BuRouteHook), "Orig", 100, Me, 2, R, "who", 55).On(1, 2),
+                new F(typeof(Sim), "Wait", 901, Me, 0, "who"), new F(typeof(SyncWaitHook), "Orig", 902, Me, 2, "who").On(1, 2),
+                new F(typeof(ReceiveHook), "Helper", 903, Me, 1, "who"), new F(typeof(ReceiveHook), "Orig", 200, Me, 1, "who", 5).On(5),
+                new F(typeof(Sim), "Sleep", 30, Me, 1, Ref(6, 1), "what").On(Ref(6, 0)));
+            Left(t, "error");
+            SmSave failed = new SmSave();
+            SaveStackMap.StartSave(); SmMap(failed, 1, ref TaskControl.Tasks[0].C);
+            Ok(failed.Stubs.Count == 0 && failed.Plans.Count == 0 && TaskControl.Tasks[0].C.mFrames.Length == 8, "F3: a failed stack left " + failed.Stubs.Count + " names");
+            Rehook();
+            Mapped(Task(1, Outer(), new F(typeof(Sim), "Walk", 900, Me, 1, R, "who", "ours"), new F(typeof(BuRouteHook), "Orig", 100, Me, 2, R, "who", 55).On(1, 2),
+                    new F(typeof(Sim), "Wait", 901, Me, 0, "who"), new F(typeof(SyncWaitHook), "Orig", 902, Me, 2, "who").On(1, 2),
+                    new F(typeof(ReceiveHook), "Helper", 903, Me, 1, "who"), new F(typeof(ReceiveHook), "Orig", 200, Me, 1, "who", 5).On(5),
+                    new F(typeof(Sim), "Sleep", 30, Me, 1, Ref(6, 1), "what").On(Ref(6, 0))),
+                Task(1, Outer(), new F(typeof(Sim), "Walk", 100, Me, 2, R, "who", 55).On(1, 2), new F(typeof(Sim), "Wait", 200, Me, 1, "who", 5).On(5),
+                    new F(typeof(Sim), "Sleep", 30, Me, 1, Ref(2, 1), "what").On(Ref(2, 0))), "two bodies, one in the other");
             // asked twice in one save, and the stack is another one: the first plan is gone
             Set(Walk(1, true));
             string field = null;
