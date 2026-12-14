@@ -134,8 +134,8 @@
       "note": "[est 8 min] save made with the build with the save fix",
       "asi": "game-copy/rel034-ea169/ts3native.asi",
       "iniBase": "game-copy/rel034-ea169/ts3native.ini",
-      "fixesPackage": "game-copy/v035-saves2-1214-ea169/ts3fixes.package",
-      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves2-1214) on the released v0.3.4 asi and ini: this queue shows it loses nothing when the mod is removed",
+      "fixesPackage": "game-copy/v035-saves3-1214-ea169/ts3fixes.package",
+      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves3-1214) on the released v0.3.4 asi and ini: this queue shows it loses nothing when the mod is removed",
       "releaseDefaults": true,
       "save": "Baseline-BP",
       "gameArgs": [
@@ -175,8 +175,8 @@
       "note": "[est 8 min] fixed save with the mod: nothing missing, nothing late",
       "asi": "game-copy/rel034-ea169/ts3native.asi",
       "iniBase": "game-copy/rel034-ea169/ts3native.ini",
-      "fixesPackage": "game-copy/v035-saves2-1214-ea169/ts3fixes.package",
-      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves2-1214) on the released v0.3.4 asi and ini: this queue shows it loses nothing when the mod is removed",
+      "fixesPackage": "game-copy/v035-saves3-1214-ea169/ts3fixes.package",
+      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves3-1214) on the released v0.3.4 asi and ini: this queue shows it loses nothing when the mod is removed",
       "releaseDefaults": true,
       "save": "SaveRm3-fix",
       "gameArgs": [
