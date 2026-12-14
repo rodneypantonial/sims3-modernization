@@ -113818,6 +113818,251 @@
     ]
   },
   {
+    "id": "familyfix-check",
+    "bug": "docs/2030: five EA family-tie, moving-money and paparazzi defects: a marriage move zeroes the NPC family's funds above the 5000 / 20000 cap; the two sides of a move-in use different per-person shares (the receiving household's count on one side); steady and engaged partners are labelled uncle, aunt or sibling-in-law; parents get no relationship with a newborn (only the mother after a home birth); with every lot weight 0 every paparazzo goes to the first lot of LotManager.AllLots",
+    "fix": "ts3fixes FamilyFix.cs: marrymovefunds, movesharegiver, inlawmarriedonly, newbornparentltr, paparazzizeroweight (default on) and their hh switches for household and selected Sims (default on; marrymovefundshh also makes the player's household gain what the NPC family loses in a marriage), docs/2030",
+    "save": "any world (arm and status check)",
+    "note": "FamilyFixCheck 'status' prints the hooks in place (8, two of them uncleguard's side-uncle swaps) and how often each fix acted this session. The five fixes are only armed here; the last step asks EA's moving models for the funds of a marriage and an Ask to Move In (read only, nothing applied). The harness does not save.",
+    "expect": "both status lines: hooks=8/8 errors=0 not-found=none; the first ends switches=0101010101, the second switches=1111111111. The funds line (read only, no names; skipped on vacation or with no NPC family): pick=qualified, fix-src = funds - EA's source-side transfer and fix-src > ea-src (marrymovefunds); marriage ok=true (marrymovefunds + hh: fix-tgt - tgt-funds = funds - fix-src); move ok=true (movesharegiver). Ball-1214e's pair (66128, 4 members, cap 20000; 25919, 2 members): ea-src=3468 ea-tgt=31919 fix-src=49596 fix-tgt=42451. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovefunds": false,
+          "movesharegiver": false,
+          "inlawmarriedonly": false,
+          "newbornparentltr": false,
+          "paparazzizeroweight": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FamilyFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 for each fix (base off, hh at its default on)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovefunds": true,
+          "marrymovefundshh": true,
+          "movesharegiver": true,
+          "movesharegiverhh": true,
+          "inlawmarriedonly": true,
+          "inlawmarriedonlyhh": true,
+          "newbornparentltr": true,
+          "newbornparentltrhh": true,
+          "paparazzizeroweight": true,
+          "paparazzizeroweighthh": true
+        },
+        "note": "on, household Sims and the player's household money too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FamilyFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=8/8, switches all 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FamilyFixCheck",
+          "args": [
+            "funds"
+          ]
+        },
+        "max": 6000,
+        "note": "read-only probe: EA's marriage and Ask to Move In models, GetHouseholdFunds with the four money switches off, then on (restored after)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovefunds": true,
+          "marrymovefundshh": true,
+          "movesharegiver": true,
+          "movesharegiverhh": true,
+          "inlawmarriedonly": true,
+          "inlawmarriedonlyhh": true,
+          "newbornparentltr": true,
+          "newbornparentltrhh": true,
+          "paparazzizeroweight": true,
+          "paparazzizeroweighthh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "movefix-check",
+    "bug": "docs/2042: seven EA household-move defects: a marriage that moves the player's whole household into the spouse's home credits the vacated home for an apartment only (and charges packed furniture); an emptied household's family and fridge inventory is disposed (Edit Town moves it); every listed boarding-school pupil is pulled out of school or instantiated, the receiving household's own included; the automatic move picks private, apartment and dormitory lots; Move To This Lot reschedules the leader's carpool only; an automatic move hands the movers' inventory to a staying Sim and destroys phones; a household description is erased by a whole-household move; a move out with nobody on the home lot starts no situation",
+    "fix": "ts3fixes MoveFix.cs (+ FamilyFix.cs's GetHouseholdFunds hook): marrymovehomevalue, marrymoveinventory, boardingmovein, automovelotpick, privatelotcarpool, automoveinventory, movebiokeep (default on) and their hh switches (default on; automovelotpickhh added by docs/2048); kickoutofflot and kickoutofflothh default off, docs/2042",
+    "save": "any world (arm and status check)",
+    "note": "MoveFixCheck 'status' prints the hooks in place (8: 7 in MoveFix.cs plus FamilyFix's GetHouseholdFunds hook) and how often each fix acted this session. The fixes are only armed here: no step moves a household. The harness does not save.",
+    "expect": "both status lines: hooks=8/8 errors=0 not-found=none; the first ends switches=0101010101010001, the second switches=1111111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovehomevalue": false,
+          "marrymoveinventory": false,
+          "boardingmovein": false,
+          "automovelotpick": false,
+          "privatelotcarpool": false,
+          "automoveinventory": false,
+          "kickoutofflot": false,
+          "movebiokeep": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoveFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 per fix (kickoutofflot 00: its hh is off by default)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovehomevalue": true,
+          "marrymovehomevaluehh": true,
+          "marrymoveinventory": true,
+          "marrymoveinventoryhh": true,
+          "boardingmovein": true,
+          "boardingmoveinhh": true,
+          "automovelotpick": true,
+          "automovelotpickhh": true,
+          "privatelotcarpool": true,
+          "privatelotcarpoolhh": true,
+          "automoveinventory": true,
+          "automoveinventoryhh": true,
+          "kickoutofflot": true,
+          "kickoutofflothh": true,
+          "movebiokeep": true,
+          "movebiokeephh": true
+        },
+        "note": "on, household Sims and the active household's moves too (kickoutofflot armed for the check only)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoveFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=8/8, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovehomevalue": true,
+          "marrymovehomevaluehh": true,
+          "marrymoveinventory": true,
+          "marrymoveinventoryhh": true,
+          "boardingmovein": true,
+          "boardingmoveinhh": true,
+          "automovelotpick": true,
+          "automovelotpickhh": true,
+          "privatelotcarpool": true,
+          "privatelotcarpoolhh": true,
+          "automoveinventory": true,
+          "automoveinventoryhh": true,
+          "kickoutofflot": false,
+          "kickoutofflothh": false,
+          "movebiokeep": true,
+          "movebiokeephh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "movehang-check",
+    "bug": "docs/2048: a household move's walk (MovingSituation) that ends or never ends: a reset, cancel or failed route of the leader ends the move with every mover where it stands (the move counts as done, the household on the street or at the old house); a move stuck in the wave stage, or whose Exit stopped in a child's CleanUp, keeps autonomy off, socials hidden and the moving mark on its Sims for good (Build/Buy, Edit Town, travel and Move refused); an exception in an arrival or wave callback leaves the move alive with nothing to end it; a deleted mover keeps its socials hidden; the marriage move's first group clears the move-in-progress flag while the second still walks",
+    "fix": "ts3fixes MoveHang.cs: movefinish (arrival sweep with EA's GoHereWith timeout teleport, a 30 sim-minute watchdog alarm that ends a move alive past kMoveFinishMinutes 240 with EA's Exit and finishes an exited, never cleaned-up one, the deleted mover's fields), movereachguard (try/catch/finally with EA's Exit around the six arrival and wave callbacks), each with an hh switch (all default on), and moveflagkeep (default on, no hh), docs/2048",
+    "save": "any world (arm and status check)",
+    "note": "MoveHangCheck 'status' prints the hooks in place (8: the 8 Patch calls of ApplyMoveHang), the swaps refused (missed=), the watchdog alarm and its limit, and how often each fix acted this session. The fixes are only armed here: no step moves a household. The harness does not save.",
+    "expect": "both status lines: hooks=8/8 missed=none alarm=on limit=240 errors=0 not-found=none; the first has switches=01010, the second switches=11111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "movefinish": false,
+          "movereachguard": false,
+          "moveflagkeep": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoveHangCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 per fix with an hh switch (the hh switch alone does nothing), moveflagkeep 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "movefinish": true,
+          "movefinishhh": true,
+          "movereachguard": true,
+          "movereachguardhh": true,
+          "moveflagkeep": true
+        },
+        "note": "on, household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoveHangCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=8/8 missed=none, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "movefinish": true,
+          "movefinishhh": true,
+          "movereachguard": true,
+          "movereachguardhh": true,
+          "moveflagkeep": true
+        }
+      }
+    ]
+  },
+  {
     "id": "playpenflags-check",
     "bug": "A playpen busy mark (pick-up, outside play, toddler sync) stays set after a reset or exception mid-run, so the toddler and later adults wait for good (household-visible) (docs/500)",
     "fix": "ts3fixes EaBugs500.cs: playpenflags (default off), docs/500",
