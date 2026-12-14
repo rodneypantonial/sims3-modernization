@@ -29,6 +29,7 @@ namespace Sims3.SimIFace
 }
 
 namespace Sims3.Gameplay.Actors { public class Sim { public void LoopIdle() { } } }
+namespace Sims3.Gameplay.Interactions { public class InteractionInstance { public bool RunInteractionWithoutCleanup() { return true; } } }
 namespace Sims3.Gameplay.Abstracts { public class RabbitHole { public void RouteNearEntranceAndEnterRabbitHole() { } } }
 namespace Sims3.Gameplay.DreamsAndPromises { public class ActiveTimerNode { public void RemoveListenerFromTracker() { } } }
 

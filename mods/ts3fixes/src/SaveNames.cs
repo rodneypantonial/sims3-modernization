@@ -28,6 +28,7 @@ namespace Ts3Fixes
             SnRetired(typeof(Sims3.Gameplay.Actors.Sim), "LoopIdle", "RwIdleHook");
             SnRetired(typeof(Sims3.Gameplay.Abstracts.RabbitHole), "RouteNearEntranceAndEnterRabbitHole", "RabbitHoleHook");
             SnRetired(typeof(Sims3.Gameplay.DreamsAndPromises.ActiveTimerNode), "RemoveListenerFromTracker", "W86TimerHook");
+            SnRetired(typeof(Sims3.Gameplay.Interactions.InteractionInstance), "RunInteractionWithoutCleanup", "VnInst");  // CloudedVenues.cs: class kept for saved stacks only
         }
 
         // A game test fails on this line: without all four hooks a save can hold names only our package knows.
@@ -235,6 +236,7 @@ namespace Ts3Fixes
 }
 // tools/selftest/savenames/run.ts
 // mutant: ["reader drops the result of the game","return r != null ? r : SnReread(reader, pr, type, at, 1, null);","return SnReread(reader, pr, type, at, 1, null);"]
+// mutant: ["old venue hook name forgotten","SnRetired(typeof(Sims3.Gameplay.Interactions.InteractionInstance), \"RunInteractionWithoutCleanup\", \"VnInst\");",""]
 // mutant: ["single not read again","return r != null ? r : SnReread(reader, pr, type, at, 1, null);","return r;"]
 // mutant: ["list not read again","if (n == (r == null ? 0 : ((Delegate)r).GetInvocationList().Length)) return r;","if (n >= 0) return r;"]
 // mutant: ["partial list not completed","if (n == (r == null ? 0 : ((Delegate)r).GetInvocationList().Length)) return r;","if (r != null) return r;"]

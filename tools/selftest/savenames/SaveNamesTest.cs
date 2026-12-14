@@ -157,6 +157,7 @@ static class Test
         Is("DelegateFormatter.Write=SnOneHook.WriteHook/WriteOrig, MulticastDelegateFormatter.Write=SnManyHook.WriteHook/WriteOrig, DelegateFormatter.Precreate=SnOneHook.PrecreateHook/PrecreateOrig, MulticastDelegateFormatter.Precreate=SnManyHook.PrecreateHook/PrecreateOrig",
             string.Join(", ", Fixes.Patched.ToArray()), "the four formatter methods are hooked");
         Is(M(typeof(Sims3.Gameplay.Actors.Sim), "LoopIdle"), SaveNames.Resolve("Ts3Fixes.Fixes+RwIdleHook", "LoopIdle", Type.EmptyTypes), "a retired hook class leads to the game's method");
+        Is(M(typeof(Sims3.Gameplay.Interactions.InteractionInstance), "RunInteractionWithoutCleanup"), SaveNames.Resolve("Ts3Fixes.Fixes+VnInst", "RunInteractionWithoutCleanup", Type.EmptyTypes), "the venue hook of v0.3.4 leads to the game's method");
 
         Swap(run, "RunHook", E, "Run", E);
         Swap(stat, "RunHook", E, "Stat", E);
