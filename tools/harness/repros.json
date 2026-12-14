@@ -335146,6 +335146,266 @@
     ]
   },
   {
+    "id": "farsim-occult-roundtrip",
+    "bug": "Far-Sim must-fix M5 (docs/handoff/far-search-1212.md, docs/2020): no occult and no alien goes far until its T4 round trip (Sim destroyed, EA Sim.Placeholder, Placeholder.Rematerialize) is shown whole",
+    "fix": "ts3fixes FarSimWho.cs / FarSimWhoCore.cs (farsimoccult, per-type mask kFarSimOccultTypes) + FarOccultCheck.cs (digest before the demote and after the rebuild) over the FS-16 chain of farsim-fs16-placeholder; all default off",
+    "save": "Baseline-BP",
+    "switches": [
+      "farsimoccult"
+    ],
+    "note": "NOT RUN (2026-12-13). Steps of farsim-fs16-placeholder with farsimoccult on; around its demote and restore: census, arm (digest), held, wake, compare. Bridgeport has vampire NPCs. Never selects an NPC. N/A (hollow) when no occult NPC was far-eligible or it was held again before the compare. Known soft differences: motive values are EA's fresh ones (vampire thirst at max), moodlets and inventory of the old Sim object are gone.",
+    "expect": "every result step passes",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": false,
+          "farhold": false,
+          "farsimdrift": false,
+          "farsimt4": false
+        },
+        "waitS": 2,
+        "note": "off arm: farsimt3, farhold and farsimt4 off (farsim on, shadow off)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "held expect broken"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: throws unless farsimt4 is off and nothing was ever held"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true
+        },
+        "waitS": 1,
+        "note": "on arm: farsim + farsimt3 + farhold + farsimt4 (docs/355 §8.7)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live driver up; boundary passes sample the viewer points"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "set FarRadiusM 200"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "R_far 200 m",
+        "note": "R_far 200 m (cal-1213q: the occult NPC homes sat 130-280 m from the nearest viewer that run, 470-500 m in cal-1213n; 200 m puts the T4 band at 250 m and leaves R_live 150 m; the arm fits it lower when the candidates sit closer; cal-1213q: the generic held step saw 0 held for 300 s because the forced Sims homes sat inside the 450 m band). Before: R_far 400 m (Bridgeport default 450): T4 holds only a Sim at home past R_far + 50 m, and the occult NPC homes of Baseline-BP sit at 470-500 m of the household (cal-1213n: the fairy parked at 473 m of 500 m and was never held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarOccultCheck",
+          "args": [
+            "census"
+          ]
+        },
+        "waitS": 1,
+        "note": "how many occult or alien NPCs pass every far rule but the occult one, per type (informational, never throws on a count)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimoccult": true
+        },
+        "waitS": 1,
+        "note": "farsimoccult on only now: on from the start, the occult NPCs went far by themselves before arm (cfo-1213a, 2026-12-13: census 2, arm 0 candidates)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarOccultCheck",
+            "args": [
+              "arm"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: forced go-far of "
+            }
+          ],
+          "everyS": 15,
+          "maxS": 420
+        },
+        "note": "forced go-far (the real path, as force-arm) of the lowest-id far-eligible occult or alien NPC; records its digest while it has a Sim (docs/2020 §4). \"arm Vampire\" (any OccultTypes name, or Alien) asks for one type. Hollow when there is none"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 90,
+        "note": "the forced go-far of the armed occult NPC runs (the arm polls every 15 s up to 420 s: cal-1213i, 2026-12-13, the census found 1 candidate and the arm 2 s later 0)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+            "args": [
+              "force-arm 4"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "forced go-far of [1-9]"
+            }
+          ],
+          "everyS": 20,
+          "maxS": 300
+        },
+        "note": "forced go-far through the real path, polled until at least one NPC is armed (cal-1213l, 2026-12-13: 0 of 90 eligible at the first try: timed buffs, no home, not far)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 90,
+        "note": "their own park points run GF2-GF7 and the FS-8 hold"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+            "args": [
+              "parked expect fixed"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^as expected"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        },
+        "note": "on: polled until at least one forced Sim parked (the check throws until then)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the T4 arms and their checks run at normal speed (1 sim-min per s): at ultra a fixed wait is hours of sim time, in which wake-first (a due alarm) and approach rebuild every placeholder and a rebuilt Sim is demoted again after the 30 sim-min dwell (2026-12-04: the 30 s wait ran >= 110 sim-min, held 10 -> 0, demotes 25 = rebuilds 25)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 8"
+          ]
+        },
+        "waitS": 5,
+        "note": "the next 8 demotes (the 4 forced Sims, the occult one and room for natural parks) skip the 30 sim-min dwell; every other T4 rule applies (FarHome, home lot, adult, no Medical / LawEnforcement, unseen past R_far + 50 m)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSimT4Check",
+            "args": [
+              "held expect fixed"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^as expected"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300
+        },
+        "note": "on: throws unless at least one placeholder is held and each is whole: no Sim object, EA SimPlaceholder on the home lot carrying the description, no far record, no park, no ownership row; errors 0, off home lot 0"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarOccultCheck",
+            "args": [
+              "held"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^as expected"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "throws unless the armed occult Sim is a T4 placeholder with no Sim object (N/A when nothing was armed); polled up to 240 s (cal-1213c: the single check 5 s after demote-arm found the fairy not yet parked)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarOccultCheck",
+          "args": [
+            "wake"
+          ]
+        },
+        "waitS": 60,
+        "note": "camera to its home lot: the next boundary pass puts a viewer point inside R_far and EA's Placeholder.Rematerialize rebuilds the Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarOccultCheck",
+          "args": [
+            "compare"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "as expected: (?!N/A).*round trip whole",
+        "note": "throws on any hard difference of the digest (occult types, occult class fields, alien DNA, outfit counts, supernatural data, occult motives present); motive values, moodlets and inventory size are listed only"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimt4": false,
+          "farsimt3": false,
+          "farhold": false,
+          "farsimdrift": false,
+          "farsim": false
+        },
+        "note": "back to the defaults (off)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
