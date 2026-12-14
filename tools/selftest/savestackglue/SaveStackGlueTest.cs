@@ -177,12 +177,12 @@ namespace Ts3Fixes
         }
         // Wait has two hooks, ReceiveHook first, SyncWaitHook over it, with a helper of ours between (both may have one, as the real
         // ones do). who and local: values of the body.
-        static FakeTask Wait(ulong id, bool mod, object who, object local)
+        static FakeTask Wait(ulong id, bool mod, object who, object local, params object[] top)  // top: SyncWaitHook's locals after its two parameters
         {
             F inner = new F(typeof(Sim), "Called", 31, Me, 0, "x");
             F body = new F(mod ? typeof(ReceiveHook) : typeof(Sim), mod ? "Orig" : "Wait", 200, Me, 1, who, local).On(local);
             if (!mod) return Task(id, Outer(), body, inner);
-            return Task(id, Outer(), new F(typeof(Sim), "Wait", 901, Me, 0, who), new F(typeof(SyncWaitHook), "Orig", 902, Me, 2, who).On(1, 2),
+            return Task(id, Outer(), new F(typeof(Sim), "Wait", 901, Me, 0, new List<object> { who }.Concat(top).ToArray()), new F(typeof(SyncWaitHook), "Orig", 902, Me, 2, who).On(1, 2),
                 new F(typeof(ReceiveHook), "Helper", 903, Me, 1, who).On(new Mine()), body, inner);
         }
         static FakeTask Plain(ulong id) { return Task(id, Outer(), new F(typeof(Sim), "Called", 31, Me, 0, "x")); }
@@ -462,6 +462,7 @@ namespace Ts3Fixes
             Mapped(Walk(1, true, R, "who", 3, true, false), Walk(1, false, R, "who"), "a quiet route whose flag is set again");
             Mapped(Walk(1, true, null, "who"), Walk(1, false, null, "who"), "no route");
             Mapped(Wait(1, true, held, 5), Wait(1, false, held, 5), "a route under another hook");
+            Mapped(Wait(1, true, held, 5, true), Wait(1, false, held, 5), "a cleared route and a true bool under another hook");
             // F1: BuRouteHook's rules run DoRoute's body from a helper of ours, on a route of their own (Near, Walk, Out) or on the
             // hook's own route with options changed until after the body (F2). Both are written as today.
             Route near = new Route();
