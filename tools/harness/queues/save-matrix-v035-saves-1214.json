@@ -35,7 +35,7 @@
       "note": "[est 45 to 60 min] Full save matrix in release mode on Baseline-BP-Spring (docs/TESTING.md). Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error.",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.v035-saves2-1214-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.v035-saves3-1214-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -53,14 +53,14 @@
         "^ts3native 0\\.36\\.350-v035rc1 ": 1,
         "^release: 0\\.36\\.350-v035rc1 EA$": 1
       },
-      "pinReason": "v0.3.5 save candidate: ts3fixes.package.v035-saves2-1214-ea169 (cf9ee9d95516) with asi, ini and agent of earc-v035-1213b (native unchanged)"
+      "pinReason": "v0.3.5 save candidate: ts3fixes.package.v035-saves3-1214-ea169 (8fa892c91782) with asi, ini and agent of earc-v035-1213b (native unchanged)"
     },
     {
       "id": "sv-savematrix-v035-saves-1214",
       "note": "[est 45 to 60 min] Full save matrix in release mode on Baseline-SV-Spring (docs/TESTING.md). Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error.",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.v035-saves2-1214-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.v035-saves3-1214-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -78,14 +78,14 @@
         "^ts3native 0\\.36\\.350-v035rc1 ": 1,
         "^release: 0\\.36\\.350-v035rc1 EA$": 1
       },
-      "pinReason": "v0.3.5 save candidate: ts3fixes.package.v035-saves2-1214-ea169 (cf9ee9d95516) with asi, ini and agent of earc-v035-1213b (native unchanged)"
+      "pinReason": "v0.3.5 save candidate: ts3fixes.package.v035-saves3-1214-ea169 (8fa892c91782) with asi, ini and agent of earc-v035-1213b (native unchanged)"
     },
     {
       "id": "ip-savematrix-v035-saves-1214",
       "note": "[est 45 to 60 min] Full save matrix in release mode on Baseline-IP-Spring (docs/TESTING.md). Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error.",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.v035-saves2-1214-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.v035-saves3-1214-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -103,7 +103,7 @@
         "^ts3native 0\\.36\\.350-v035rc1 ": 1,
         "^release: 0\\.36\\.350-v035rc1 EA$": 1
       },
-      "pinReason": "v0.3.5 save candidate: ts3fixes.package.v035-saves2-1214-ea169 (cf9ee9d95516) with asi, ini and agent of earc-v035-1213b (native unchanged)"
+      "pinReason": "v0.3.5 save candidate: ts3fixes.package.v035-saves3-1214-ea169 (8fa892c91782) with asi, ini and agent of earc-v035-1213b (native unchanged)"
     }
   ]
 }

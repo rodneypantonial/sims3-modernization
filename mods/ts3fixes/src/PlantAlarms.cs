@@ -27,18 +27,26 @@ namespace Ts3Fixes
             return true;
         }
 
+        // No alarm manager or no table: no alarms there. False = counted, the rest of the repair goes on.
+        static bool PaAdd(List<IDictionary> timers, AlarmManager am)
+        {
+            IDictionary t = am == null ? null : (IDictionary)sPaTimers.GetValue(am);
+            if (t != null) timers.Add(t);
+            return t != null;
+        }
+
         public static void PlantAlarmWorldLoad()
         {
             if (!ShortcutOn("plantalarmrepair")) return;
-            int repaired = 0, errors = 0;
+            int repaired = 0, errors = 0, noAlarms = 0;
             List<IDictionary> timers = new List<IDictionary>();  // every lot's: an alarm found on another lot still runs
-            timers.Add((IDictionary)sPaTimers.GetValue(AlarmManager.Global));
-            foreach (Lot l in LotManager.AllLots) timers.Add((IDictionary)sPaTimers.GetValue(l.AlarmManager));
+            if (!PaAdd(timers, AlarmManager.Global)) noAlarms++;
+            foreach (Lot l in LotManager.AllLots) if (!PaAdd(timers, l == null ? null : l.AlarmManager)) noAlarms++;
             foreach (Plant p in Sims3.Gameplay.Queries.GetObjects<Plant>())
             {
                 try
                 {
-                    if (p.HasBeenDestroyed || !PaMissing(p, timers)) continue;
+                    if (p == null || p.HasBeenDestroyed || !PaMissing(p, timers)) continue;
                     // as Plant.OnCreation; the time too, or the first evaluation counts the whole lost time at once
                     AlarmHandle h = p.AddAlarmDay(5f + RandomUtil.GetFloat((float)sPaVariance.GetValue(null) / 60f), DaysOfTheWeek.All, p.EvaluatePlantGrowth, "PlantGrowth: " + p, AlarmType.AlwaysPersisted);
                     sPaDaily.SetValue(p, h);
@@ -47,15 +55,21 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { errors++; }
             }
-            if (repaired + errors > 0) ShortcutLog("plantalarmrepair: daily growth alarm set again for " + repaired + " plants, errors=" + errors);
+            if (repaired + errors + noAlarms > 0) ShortcutLog("plantalarmrepair: daily growth alarm set again for " + repaired + " plants, errors=" + errors + (noAlarms > 0 ? ", lots without alarms=" + noAlarms : ""));
         }
     }
 }
 // tools/selftest/plantalarms/run.ts
 // mutant: ["switch ignored","if (!ShortcutOn(\"plantalarmrepair\")) return;",""]
 // mutant: ["plant EA never gave an alarm","if (h == AlarmHandle.kInvalidHandle) return false;",""]
-// mutant: ["global alarm not seen","timers.Add((IDictionary)sPaTimers.GetValue(AlarmManager.Global));",""]
-// mutant: ["alarms of the lots not seen","foreach (Lot l in LotManager.AllLots) timers.Add((IDictionary)sPaTimers.GetValue(l.AlarmManager));",""]
+// mutant: ["global alarm not seen","if (!PaAdd(timers, AlarmManager.Global)) noAlarms++;",""]
+// mutant: ["alarms of the lots not seen","foreach (Lot l in LotManager.AllLots) if (!PaAdd(timers, l == null ? null : l.AlarmManager)) noAlarms++;",""]
+// mutant: ["lot without an alarm manager","am == null ? null : (IDictionary)sPaTimers.GetValue(am)","(IDictionary)sPaTimers.GetValue(am)"]
+// mutant: ["alarm manager without a table","if (t != null) timers.Add(t);","timers.Add(t);"]
+// mutant: ["missing lot","l == null ? null : l.AlarmManager","l.AlarmManager"]
+// mutant: ["lots without alarms not counted","l.AlarmManager)) noAlarms++;","l.AlarmManager)) { }"]
+// mutant: ["lots without alarms not logged alone","repaired + errors + noAlarms > 0","repaired + errors > 0"]
+// mutant: ["empty plant entry","p == null || ",""]
 // mutant: ["destroyed plant","p.HasBeenDestroyed || ",""]
 // mutant: ["healthy plants too"," || !PaMissing(p, timers)",""]
 // mutant: ["handle not kept","sPaDaily.SetValue(p, h);",""]
@@ -67,4 +81,4 @@ namespace Ts3Fixes
 // mutant: ["one bad plant stops the rest","catch (Exception) { errors++; }","catch (Exception) { errors++; break; }"]
 // mutant: ["errors not counted","catch (Exception) { errors++; }","catch (Exception) { }"]
 // mutant: ["not counted","repaired++;",""]
-// mutant: ["a line for healthy saves","if (repaired + errors > 0) ",""]
+// mutant: ["a line for healthy saves","if (repaired + errors + noAlarms > 0) ",""]

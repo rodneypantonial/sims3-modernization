@@ -62,7 +62,7 @@ README "Save safety", docs/FAQ.md and docs/PLAYERS.md say three things:
 - "Your saves keep loading": still true by every test so far, but the last test was v0.3.0, before `VnInst`.
 - "Remove it any time ... and play on": leaves out that Sims busy at the save start over once.
 
-Suggested text: "Your save keeps loading. Sims who were in the middle of something when you saved may stop and start over once, after you remove the mod and sometimes after an update."
+Corrected in v0.3.5 (2026-12-14): the three files now say that no data of ours is in a save, but that names of our functions can be. First suggestion: "Your save keeps loading. Sims who were in the middle of something when you saved may stop and start over once, after you remove the mod and sometimes after an update."
 
 ## 5. Saved delegates (docs/576): check this too
 

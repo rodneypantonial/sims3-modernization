@@ -10,8 +10,19 @@ class Situation
     public static List<ParentsLeavingTownSituation> All = new List<ParentsLeavingTownSituation>();
     public static List<ParentsLeavingTownSituation> GetSituations<T>() { return All; }
 }
+struct AlarmHandle
+{
+    public static readonly AlarmHandle kInvalidHandle = new AlarmHandle();
+    public int Id;
+    public static bool operator ==(AlarmHandle a, AlarmHandle b) { return a.Id == b.Id; }
+    public static bool operator !=(AlarmHandle a, AlarmHandle b) { return a.Id != b.Id; }
+    public override bool Equals(object o) { return o is AlarmHandle && this == (AlarmHandle)o; }
+    public override int GetHashCode() { return Id; }
+}
+class AwayChild { private AlarmHandle mBringParentsBackAlarm; public AwayChild(int id) { mBringParentsBackAlarm.Id = id; } }
 class ParentsLeavingTownSituation
 {
+    public object Child = new AwayChild(0);
     public bool SituationExited, Away = true;
     public Lot Lot = new Lot();
     public List<object> Teens = new List<object>();
@@ -41,6 +52,8 @@ static partial class Fixes
         sAlarms.Add(f);
     }
 
+    const System.Reflection.BindingFlags kVacAll = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+
     static void Load(bool guard, bool teen, params ParentsLeavingTownSituation[] trips)
     {
         sGuard = guard; sTeen = teen; sVacQuitting = true;
@@ -61,6 +74,11 @@ static partial class Fixes
         check(sChecked.Count == 0, "load: the check itself runs later, not in the load");
         foreach (AlarmTimerCallback f in sAlarms) f();
         check(sChecked.Count == 2 && sChecked[0] == a && sChecked[1] == b, "load: each alarm checks its own trip");
+
+        ParentsLeavingTownSituation eaBack = new ParentsLeavingTownSituation(), noField = new ParentsLeavingTownSituation(), noChild = new ParentsLeavingTownSituation();
+        eaBack.Child = new AwayChild(7); noField.Child = new object(); noChild.Child = null;
+        Load(false, true, eaBack, noField, noChild);
+        check(sAlarms.Count == 0 && sRepaired.Count == 0, "load, only vacteendelete: no check when EA's return is already set, or nobody can tell");
 
         Load(false, true, null, teenLeft, exited, home, noList);
         check(sAlarms.Count == 0 && sRepaired.Count == 0, "load, only vacteendelete: trip with a teen, over, not away or without a list untouched");
