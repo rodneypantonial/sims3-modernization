@@ -1,25 +1,10 @@
 {
-  "why": "Second strip list for a review branch (publish-public.ts sync --branch-only --strip-extra tools/public-strip-preview.json): build output, logs, run results and handoffs that are not on the public repo yet stay off. Private: removed by tools/public-strip.json. The edits drop references to the private dev repo.",
+  "why": "Second strip list for a review branch (publish-public.ts sync --branch-only --strip-extra tools/public-strip-preview.json): build output, logs, run results and handoffs that are not on the public repo yet stay off. Private: removed by tools/public-strip.json.",
   "removeNew": [
     "^docs/handoff/",
     "^docs/data/results/",
     "^native/ts3native/out-[^/]*[.]log$",
     "^native/ts3native/build-.*[.]log$",
     "^build-agent"
-  ],
-  "edits": [
-    {
-      "match": "^(docs/(370|384|67)-.*[.]md|tools/harness/repros[.]json)$",
-      "replace": [
-        [
-          "dev PR #3 report",
-          "internal report"
-        ],
-        [
-          "dev PR #3",
-          "internal note"
-        ]
-      ]
-    }
   ]
 }

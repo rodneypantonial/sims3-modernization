@@ -4,7 +4,8 @@
     "tools/harness/repro-gif.ts",
     ".claude/skills/ts3-repro-gif",
     "tools/public-strip.json",
-    "tools/public-strip-preview.json"
+    "tools/public-strip-preview.json",
+    ".claude/hooks/night-ask-guard.ts"
   ],
   "removeMatch": [
     "^(native/ts3native/out-[^/]+|out-master)/"
@@ -228,19 +229,6 @@
       ]
     },
     {
-      "match": "^tools/harness/queues/.*[.]json$",
-      "replace": [
-        [
-          ",\\r?\\n *\"recordGif\": \\{[^}]*\\}",
-          ""
-        ],
-        [
-          "Apex baseline, no recordGif[.]",
-          "Apex baseline."
-        ]
-      ]
-    },
-    {
       "match": "^(PLAN[.]md|docs/data/fix-ledger[.]jsonl)$",
       "replace": [
         [
@@ -259,23 +247,42 @@
       ]
     },
     {
-      "match": "^docs/(370|51)-.*[.]md$",
+      "file": ".claude/settings.json",
       "replace": [
         [
-          "anim_b29_ForwardEnabled",
-          "0x582610"
+          ",\\r?\\n      \\{\\r?\\n        \"matcher\": \"AskUserQuestion\",[^]*?\\r?\\n      \\}(?=\\r?\\n    \\])",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "tools/selftest-all.ts",
+      "replace": [
+        [
+          "^ *'[.]claude/hooks/night-ask-guard[.]ts': \\['--self-check'\\],\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "tools/selftest/reprostep/run.ts",
+      "replace": [
+        [
+          ", 'gifStep'",
+          ""
         ],
         [
-          "anim_b29_Forward",
-          "0x5825E0"
-        ],
+          "^for \\(const cmd of \\['gif_begin'.*\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "match": "^(tools/harness/propagate[.]ts|docs/377-fix-propagation[.]md)$",
+      "replace": [
         [
-          "anim_m97_ParentEvent",
-          "0x582930"
-        ],
-        [
-          "anim_m98_impl_HandleEffect",
-          "0x5835C0"
+          "Claude-Session:",
+          "Session:"
         ]
       ]
     }
