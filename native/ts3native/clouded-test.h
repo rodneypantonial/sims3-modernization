@@ -615,6 +615,14 @@ static void TestClouded() {
     wm[0x41] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 1), wm[0x41] = 0;  // never once the world is loaded (our own page-ins)
     lot[0xC1] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 3), lot[0xC1] = 0;  // active lot
     ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4), ctx[0x42] = 0;  // save load
+    // docs/2016: a save load's .nhd is noted, also when nothing is deferred; a .world never is
+    static wchar_t npath[] = L"C:\\W\\Test World_0x1.nhd";
+    assert(!g_clLoadNhd[0]);
+    *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)npath, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(npath + wcslen(npath));
+    assert(ClWhy(W, L, S, &id, s2, &dfr) != 0 && !g_clLoadNhd[0]);  // no save load
+    ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4 && !wcscmp(g_clLoadNhd, npath)), ctx[0x42] = 0;
+    assert(!ClLoadedMark() && !g_clLoadNhd[0]);  // used up, no such file
+    *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)path, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(path + wcslen(path));
     g_clSaveLoad = 1, ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4);  // SaveLoad on but ts3fixes never armed its hold: a vanilla save load
     g_clArmed = true, assert(ClWhy(W, L, S, &id, s2, &dfr) == 11), g_clArmed = false, g_clSaveLoad = 0, ctx[0x42] = 0;  // armed: decided (a .world source is no .nhd)
     ctx[0x40] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4), ctx[0x40] = 0;
@@ -734,14 +742,52 @@ static void TestClouded() {
                 bb = i * 3, bn = i * 4, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clDefN = 1;
                 assert(ClLoadNowImpl() == 1 && g_clSetN == 1 && g_clDefN == 1);
             }
+            // a lot is judged by its own binds, not by those of the lot before (sv-mbx-guid 12-14: the first lot read 0 of 0)
+            for (int i = 0; i < 2; i++) {  // before 0 of 0, own 2 of 2: in; before 2 of 2, own 0 of 0: refused
+                bb = bn = i ? 0 : 2, g_clBoundB = g_clBoundN = 2 - bb, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clDefN = 1;
+                assert(ClLoadNowImpl() == i);
+            }
             g_clLoadNowOne = one0, g_clSetN = g_clDefN = 0, g_clBoundB = g_clBoundN = 0;
             ClLmDrop(), CL_WM_PP = pp0, CL_RD(W + 0x9C) = v0, CL_RD(W + 0xA0) = v1, wm[0x45] = sv0;
             // the list's own count of a lot's objects
             assert(ClWriteAll(nsrc, body, sizeof body)), list(mark);
             assert(load() == 0 && ClIcDeferRow((DWORD)lotId, 0, 5) == 2 && ClIcDeferRow((DWORD)lotId + 1, 0, 5) == ~0u);
             g_clDefCnt[0] = -1, assert(ClIcDeferRow((DWORD)lotId, 0, 5) == ~0u), g_clDefCnt[0] = 2;
+            {   // a deferred lot is whole by its saved ids, whatever the managed count of its row says (sv-workday-resave 12-14: row 2, lot 3)
+                static DWORD ob[4][4], ov[4];
+                const DWORD o14 = CL_RD(L + 0x14), o18 = CL_RD(L + 0x18);
+                CL_WM_PP = (DWORD)(uintptr_t)&wpp, CL_RD(W + 0x9C) = (DWORD)(uintptr_t)wl, CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1);
+                auto onLot = [&](std::initializer_list<ClU64> ids) {
+                    int n = 0;
+                    for (ClU64 v : ids) ob[n][2] = (DWORD)v, ob[n][3] = (DWORD)(v >> 32), ov[n] = (DWORD)(uintptr_t)ob[n], n++;
+                    CL_RD(L + 0x14) = (DWORD)(uintptr_t)ov, CL_RD(L + 0x18) = (DWORD)(uintptr_t)(ov + n), ClLmDrop();
+                };
+                ClPrep dp = {};
+                dp.lot = L, dp.def = true, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1;
+                const ClU64 a = g_clDefIdV[g_clDefOff[0]], b = g_clDefIdV[g_clDefOff[0] + 1];
+                for (DWORD c = 1; c < 4; c++) {
+                    g_clSet[0].count = c;
+                    onLot({a, b}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);
+                    onLot({b, a}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);
+                    onLot({a}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);           // lost
+                    onLot({a, b + 1}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);    // lost, and another one in its place
+                    onLot({a, b, 99}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);    // one too many
+                    onLot({a, b}), assert(ClPageInEnd(lotId, dp, 0, 1, 0) == -20 && ClPageInEnd(lotId, dp, 1, 0, 0) == -20 && ClPageInEnd(lotId, dp, 1, 1, -9) == -9);
+                }
+                g_clDefCnt[0] = -1, g_clSet[0].count = 2, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);  // no id line: the row's count, as before
+                g_clSet[0].count = 3, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21), g_clDefCnt[0] = 2;
+                dp.def = false, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21), g_clSet[0].count = 2, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);  // a born row: its count
+                CL_RD(L + 0x14) = o14, CL_RD(L + 0x18) = o18, ClLmDrop(), g_clSetN = 0;
+                CL_WM_PP = pp0, CL_RD(W + 0x9C) = v0, CL_RD(W + 0xA0) = v1;
+                const ClU64 w3[] = {1, 2, 3}, o3[] = {3, 1, 2}, o2[] = {3, 1};
+                assert(ClIdsIn(w3, 3, o3, 3) == 3 && ClIdsIn(w3, 3, o2, 2) == 2 && ClIdsIn(o2, 2, w3, 3) == 2);
+                const ClU64 w21[] = {2, 1};
+                assert(ClIdsIn(w21, 2, w3, 3) == 2);  // the second one stands before the last hit
+            }
+            // the row's ext word, not its object count
+            g_clSet[0] = row, g_clSet[0].ext = 0x21, g_clSetN = 1, assert(ClIcExpect((DWORD)lotId, 0, 5) == 0x21 && ClIcExpect((DWORD)lotId + 1, 0, 5) == 0), g_clSetN = 0;
             // a travel save leaves the old save file: its list never matches that file
-            assert(SwMarkFile(0, nsrc) == nsrc && !SwMarkFile(1, nsrc) && !SwMarkFile(2, nsrc) && !SwMarkFile(0, NULL));
+            assert(SwMarkFile(0, nsrc) == nsrc && !SwMarkFile(1, nsrc) && !SwMarkFile(2, nsrc) && !SwMarkFile(0, NULL) && !SwMarkFile(0, L""));
             wcscpy_s(g_clStageSrc, nsrc), g_clStage[0] = row, g_clStageN = 1, g_clLive = true;
             ClSavePost(0, SwMarkFile(1, nsrc));
             assert(GetFileAttributesW(lf) != INVALID_FILE_ATTRIBUTES && load() == 6 && !dfr);
@@ -757,6 +803,121 @@ static void TestClouded() {
             DeleteFileW(lf), g_clStage[0] = row, g_clStageN = 1;
             ClSavePost(1, nsrc), assert(g_clStageN == -1 && GetFileAttributesW(lf) == INVALID_FILE_ATTRIBUTES);
             ClSavePost(0, nsrc), assert(GetFileAttributesW(lf) == INVALID_FILE_ATTRIBUTES);
+            {   // docs/51 savemark-path-1214: the save through both hooks. The game fills the path in a local of SaveGame that is gone at its
+                // return; the caller's struct is another one (here with a file at the same offset that must never be marked)
+                static u8* const pg = (u8*)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+                static u8* const desc = pg + 0x1000;
+                static const wchar_t* to;        // the path the info step fills (NULL = none)
+                static DWORD infoR, gameR;       // results of the info step and of the save
+                static const char* put;          // bytes the copy step leaves in that file (NULL = no copy)
+                static bool skipInfo;
+                const auto sg = g_saveGameOrig;
+                const auto si = g_saveInfoOrig;
+                const LONG mode0 = ts3native_counters.saveMode;
+                const int tr0 = g_swTravel;
+                QueryPerformanceFrequency(&g_qpf);
+                ts3native_counters.saveMode = 0;
+                g_saveInfoOrig = [](void*, void*, u8* info, int, int) -> DWORD { if (to) wcscpy_s((wchar_t*)(info + kInfoNhdPath), 520, to); return infoR; };
+                g_saveGameOrig = [](void*, void*, void* d, int travelSave, int) -> DWORD {
+                    assert(d == desc);
+                    memset(pg, 0, 0x1000);
+                    if (!skipInfo) SaveInfoHook(NULL, NULL, pg, 0, travelSave);
+                    if (put && to) assert(ClWriteAll(to, put, (DWORD)strlen(put)));
+                    memset(pg, 0, 0x1000);
+                    return gameR;
+                };
+                wchar_t as[MAX_PATH], fresh[MAX_PATH];
+                _snwprintf_s(as, MAX_PATH, _TRUNCATE, L"%sas_0x1.nhd", tmp), _snwprintf_s(fresh, MAX_PATH, _TRUNCATE, L"%sfresh_0x1.nhd", tmp);
+                DeleteFileW(fresh);
+                assert(ClWriteAll(cp, body, sizeof body)), wcscpy_s((wchar_t*)(desc + kInfoNhdPath), 520, cp);
+                // the mark in the list a save leaves; ~0 = no list written
+                auto save = [&](int travel, int traveling) -> ClU64 {
+                    DeleteFileW(lf), wcscpy_s(g_clStageSrc, nsrc), g_clStage[0] = row, g_clStageN = 1, g_clLive = true, g_clSaveLoad = 1;
+                    assert(SaveGameHook(NULL, NULL, desc, travel, traveling) == gameR && g_clStageN == -1 && !g_swNhd[0]);
+                    DWORD n2 = 0;
+                    u8* q = ClReadAll(lf, &n2);
+                    ClU64 a = 0, b2 = 0, m = ~0ull;
+                    if (q) assert(ClDeferHead((const char*)q, n2, &a, &b2, &m)), free(q);
+                    return m;
+                };
+                assert(ClWriteAll(nsrc, body, sizeof body));
+                to = nsrc, put = "saved again";  // Save (autosave mods take the same call): the new file, not the one before the copy step
+                const ClU64 m1 = save(0, 0);
+                assert(m1 == ClFileMark(nsrc) && m1 != mark && !wcscmp(g_swDone, nsrc)), load(), assert(g_clDefListN == 1);  // and the next load of it takes the list
+                to = as, put = "saved as";  // Save As: the other file
+                const ClU64 m2 = save(0, 0);
+                assert(m2 && m2 == ClFileMark(as) && m2 != m1);
+                to = fresh, put = "first save";  // first save: the file exists only after the copy step
+                const ClU64 m3 = save(0, 0);
+                assert(m3 && m3 == ClFileMark(fresh));
+                to = nsrc, put = NULL;  // travel: no file
+                assert(save(1, 0) == 0 && !g_swDone[0] && save(1, 1) == 0 && save(0, 1) == 0 && !g_swDone[0]);
+                gameR = 0x11, assert(save(0, 0) == ~0ull && !g_swDone[0]);  // failed at the last step: no list
+                infoR = gameR = 4, assert(save(0, 0) == ~0ull);
+                gameR = 0, assert(save(0, 0) == 0);  // the info step's path counts only when it worked
+                infoR = 0;
+                // no path this time: never the one of an earlier save
+                assert(save(0, 0) == ClFileMark(nsrc));
+                wcscpy_s(g_swNhd, nsrc), to = NULL, assert(save(0, 0) == 0);
+                wcscpy_s(g_swNhd, nsrc), skipInfo = true, to = nsrc, assert(save(0, 0) == 0), skipInfo = false;
+                wchar_t other[MAX_PATH];
+                _snwprintf_s(other, MAX_PATH, _TRUNCATE, L"%sas_0x1.dat", tmp);
+                to = other, put = "not a world", assert(save(0, 0) == 0 && ClFileMark(other)), put = NULL;
+                // a file that cannot be opened or read: no mark, and the log says which
+                to = nsrc;
+                char w1[96];
+                DWORD e = 0;
+                HANDLE lock = CreateFileW(nsrc, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+                assert(lock != INVALID_HANDLE_VALUE && save(0, 0) == 0 && !ClFileMark(nsrc, &e) && e == ERROR_SHARING_VIOLATION), CloseHandle(lock);
+                assert(strstr(ClNoMarkText(nsrc, 0, e, w1, sizeof w1), "not opened or read, error 32") && strstr(ClNoMarkText(NULL, 0, 0, w1, sizeof w1), "no path of a saved file") && !*ClNoMarkText(nsrc, 5, 0, w1, sizeof w1));
+                DeleteFileW(nsrc), assert(save(0, 0) == 0 && !ClFileMark(nsrc, &e) && e == ERROR_FILE_NOT_FOUND);
+                assert(ClWriteAll(nsrc, "", 0) && save(0, 0) == 0 && !ClFileMark(nsrc, &e) && e == ERROR_HANDLE_EOF);
+                assert(ClWriteAll(nsrc, body, sizeof body) && ClFileMark(nsrc, &e) == mark && !e);
+                {   // review F1: the armed save copies its old save whole at the info step, before the write; that save only, a travel save too
+                    wchar_t sv[MAX_PATH], kn[MAX_PATH], pat[MAX_PATH];
+                    _snwprintf_s(sv, MAX_PATH, _TRUNCATE, L"%skeep_0x1.sims3", tmp), _snwprintf_s(kn, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", sv);
+                    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s.keep-*", sv);
+                    auto copies = [&]() -> int {  // copies of sv that hold its old world file; removed after the count
+                        WIN32_FIND_DATAW fd;
+                        int n = 0;
+                        HANDLE h = FindFirstFileW(pat, &fd);
+                        for (bool more = h != INVALID_HANDLE_VALUE; more; more = FindNextFileW(h, &fd) != 0) {
+                            wchar_t d[MAX_PATH], w[MAX_PATH];
+                            _snwprintf_s(d, MAX_PATH, _TRUNCATE, L"%s%s", tmp, fd.cFileName), _snwprintf_s(w, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", d);
+                            DWORD ln = 0;
+                            u8* q = ClReadAll(w, &ln);
+                            if (q && ln == 8 && !memcmp(q, "old save", 8)) n++;
+                            free(q), RemoveTree(d);
+                        }
+                        if (h != INVALID_HANDLE_VALUE) FindClose(h);
+                        return n;
+                    };
+                    RemoveTree(sv), assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8));
+                    const LONG ready0 = ts3native_counters.saveReady;
+                    ts3native_counters.saveReady = 0, assert(SwKeep(true) == 0 && !g_swKeepArm);  // no save hooks: nothing can be armed
+                    ts3native_counters.saveReady = 1, to = kn, put = "new save";
+                    save(0, 0), assert(copies() == 0 && SwKeep(false) == 0);  // not armed: no copy
+                    assert(ClWriteAll(kn, "old save", 8) && SwKeep(true) == 1 && g_swKeepArm);
+                    save(0, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // the old save, taken before the write
+                    assert(ClWriteAll(kn, "old save", 8)), save(0, 0), assert(copies() == 0);  // armed for one save only
+                    assert(ClWriteAll(kn, "old save", 8)), SwKeep(true), save(1, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // a travel save too (F4): the next save after the trip writes its working copy
+                    SwKeep(true), infoR = 4, save(0, 0), infoR = 0, assert(SwKeep(false) == 0 && copies() == 0);  // the info step failed: nothing is written
+                    SwKeep(true), skipInfo = true, save(0, 0), skipInfo = false, assert(!g_swKeepArm && copies() == 0);  // no info step: the arm ends with its save
+                    RemoveTree(sv), put = NULL, SwKeep(true), save(0, 0), assert(SwKeep(false) == 2 && copies() == 0);  // Save As: no old save of that name
+                    SYSTEMTIME t0 = {2026, 12, 1, 14, 20, 15, 7, 0};
+                    assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && SwKeepCopy(kn, t0) == 1 && ClWriteAll(kn, "new save", 8));
+                    assert(SwKeepCopy(kn, t0) == 1 && copies() == 1);  // a copy of the same second is kept as it is, never written over or removed
+                    assert(SwKeepCopy(NULL, t0) == -1 && SwKeepCopy(nsrc, t0) == -1);  // not <name>.sims3\<world>.nhd
+                    wchar_t half[MAX_PATH];
+                    _snwprintf_s(half, MAX_PATH, _TRUNCATE, L"%s.keep-20261214-201508", sv), t0.wSecond = 8;
+                    HANDLE lk = CreateFileW(kn, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);  // the old save cannot be read: the copy fails
+                    assert(lk != INVALID_HANDLE_VALUE && SwKeepCopy(kn, t0) == -1 && GetFileAttributesW(half) == INVALID_FILE_ATTRIBUTES), CloseHandle(lk);  // no half copy left
+                    RemoveTree(sv);
+                    ts3native_counters.saveReady = ready0, to = nsrc;
+                }
+                DeleteFileW(as), DeleteFileW(fresh), DeleteFileW(other);
+                g_saveGameOrig = sg, g_saveInfoOrig = si, ts3native_counters.saveMode = mode0, g_swTravel = tr0;
+            }
             const ClU64 onLot[3] = {ids[1], 0x77, ids[1]};
             assert(ClIdsIn(ids, 2, onLot, 3) == 1 && ClIdsIn(ids, 2, onLot + 1, 1) == 0 && ClIdsIn(ids, 2, ids, 2) == 2);  // saved objects on the lot
             DeleteFileW(cp), wcscpy_s(g_clStageSrc, src0), g_clLive = on0, g_clReserveLive = live0, g_clSetN = set0, g_clDefListN = g_clDefIdN = 0, g_clNhdWorld[0] = 0;
@@ -833,6 +994,32 @@ static void TestClouded() {
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);
     assert(g_clSetN == 2 && (g_clSet[0].flags & CL_FOREIGN));
+    {  // lot race (G1, G3, G5): one load at a time, and only its own end frees the slot
+        const ClU64 mark = g_clInPageIn;
+        // both lots are in the world: a row whose lot is gone ends with any result (ClRowEnds)
+        static __declspec(align(16)) u8 rw[0xC0], raceLot[2][0x420];
+        static DWORD rwp, rv[2];
+        const DWORD rpp = CL_WM_PP;
+        for (int i = 0; i < 2; i++) rv[i] = (DWORD)(uintptr_t)raceLot[i], CL_RD(rv[i]) = CL_LOT_VT, CL_RD(rv[i] + 0x48) = i ? 0x99 : 0x4F3A21;
+        rwp = (DWORD)(uintptr_t)rw, CL_RD(rwp + 0x9C) = (DWORD)(uintptr_t)rv, CL_RD(rwp + 0xA0) = (DWORD)(uintptr_t)(rv + 2);
+        CL_WM_PP = (DWORD)(uintptr_t)&rwp, ClLmDrop();
+        g_clInPageIn = 0x4F3A21, g_clReq = 0x4F3A21;
+        assert(ClPageInImpl(0x99) == -2 && g_clInPageIn == 0x4F3A21);  // a script of lot A asks for lot B: refused, A keeps its mark
+        ClDoneImpl(0x99, -2, 1);
+        assert(g_clReq == 0x4F3A21 && g_clSetN == 2);  // B's refusal leaves A's slot and B's row
+        g_clReq = 0, g_clSlL.on = true, g_clSlL.id = 0x4F3A21;  // the slot lost while A still slices
+        assert(ClPageInBusy() && ClPageInImpl(0x99) == -2 && ClSlBeginImpl(0x99, 1) == -2 && ClSliceImpl(0x99, 1) == -50);
+        g_clReq = 0x4F3A21;
+        assert(ClDoneImpl(0x4F3A21, 0, 1) == -1 && g_clReq == 0x4F3A21 && g_clSetN == 2);  // A's end before its last slice: the row stays
+        g_clSlL.on = false, g_clSlL.id = 0;
+        ClDoneImpl(0x4F3A21, -2, 1);
+        assert(!g_clReq && !ClPageInBusy() && g_clSetN == 2);
+        const auto pkg0 = g_clOut.pkg;
+        g_clOut.pkg = 1;  // between OutBegin and OutWrite
+        assert(ClPageInImpl(0x99) == -2 && g_clSetN == 2);
+        g_clOut.pkg = pkg0, g_clInPageIn = mark;
+        ClLmDrop(), CL_WM_PP = rpp;
+    }
     {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
         const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
         g_clSet[1].flags |= CL_PAGED, g_clSet[1].ext = 0;

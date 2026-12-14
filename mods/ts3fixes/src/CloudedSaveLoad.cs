@@ -145,10 +145,13 @@ namespace Ts3Fixes
         // their page-in, with their scripts, and a save waits for them; EA's body must not run (it disposes the reader).
         static bool CslLoadNow(int n, string cause)
         {
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < CloudedIc.Count(); i++) if (CslDeferred(CloudedIc.Id(i))) ids.Add(CloudedIc.Id(i));
             int fail = CloudedIc.DeferLoadNow();
             PatchCounters()[6076]++;
             string l = "cloudedsaveload: load-now lots " + n + " failed " + fail + " (" + cause + ")";
             ShortcutLog(l); DiagLine(l);
+            foreach (ulong id in ids) try { if (!CslDeferred(id)) SgRowShort(id); } catch (Exception x) { SgThrew(id, "load-now ids", x); }
             int left = CslDeferCount();
             if (left <= 0) return false;
             try { CslLoadNowLeft(); } catch (Exception x) { SgThrew(0, "load-now left", x); }
@@ -859,7 +862,7 @@ namespace Ts3Fixes
                 string lots = "";
                 if (ids != null) foreach (ulong id in ids) { if (lots.Length > 900) { lots += " ..."; break; } lots += " 0x" + id.ToString("X16") + " (" + SgOutReason(id) + ")"; }
                 string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why
-                    + (refuse ? " (save refused: EA keeps the old file; these lots would be written empty, every save tries them again)" : " (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest)") + " lots" + (lots.Length > 0 ? lots : " ?");
+                    + (refuse ? " (save refused: EA keeps the old file; these lots would be written empty, every save tries them again)" : ignored ? " (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest)" : " (lots without their saved scripts, asked before: written as they are after a full copy of the save)") + " lots" + (lots.Length > 0 ? lots : " ?");
                 ShortcutLog(l); DiagLine(l);
             }
             return refuse;

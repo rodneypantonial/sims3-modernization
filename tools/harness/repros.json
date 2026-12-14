@@ -343690,6 +343690,3257 @@
     ]
   },
   {
+    "id": "workday-resave-sv",
+    "save": "Baseline-SV",
+    "bug": "is a save written with lots unloaded loadable again (EA 1.69, 1212e)",
+    "fix": "none: repro of a save fault",
+    "note": "NOT RUN (2026-12-13). Baseline-SV is only read; every save goes to a Repro-Workday* name.",
+    "expect": "every written save loads to live mode, no serious error dialog",
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 deferred 11 holds 11"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 deferred 0 holds 0"
+        ]
+      },
+      "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$": {
+        "match": [
+          "save_lot p1 objects=126 lots=63 mailboxes=63 trashcans=63"
+        ],
+        "noMatch": [
+          "save_lot p1 objects=126 lots=63 mailboxes=0 trashcans=63",
+          "save_lot p1 objects=0 lots=0 mailboxes=0 trashcans=0",
+          "save_lot same=yes objects=4 of 4 more=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-WorkdayB-1",
+            "Repro-WorkdayB-2",
+            "Repro-WorkdayB-3"
+          ]
+        },
+        "note": "no file of an earlier run"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayB-1"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayB-1"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-WorkdayB-1",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "w1"
+        },
+        "note": "no object in this save lost its script (script name with index -1), one mailbox and one trash can per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayB-1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]",
+        "note": "lots are unloaded after the load"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayB-2"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayB-2"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-WorkdayB-2",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "w2"
+        },
+        "note": "no object in this save lost its script (script name with index -1), one mailbox and one trash can per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayB-2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "two minutes of play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayB-3"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayB-3"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-WorkdayB-3",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "w3"
+        },
+        "note": "no object in this save lost its script (script name with index -1), one mailbox and one trash can per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayB-3.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      }
+    ]
+  },
+  {
+    "id": "workday-resave-sv-off",
+    "save": "Baseline-SV",
+    "bug": "is a save written with lots unloaded loadable again (EA 1.69, 1212e)",
+    "fix": "none: repro of a save fault, control with clouding off",
+    "note": "NOT RUN (2026-12-13). Baseline-SV is only read; every save goes to a Repro-Workday* name.",
+    "expect": "every written save loads to live mode, no serious error dialog",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-WorkdayC-1",
+            "Repro-WorkdayC-2",
+            "Repro-WorkdayC-3"
+          ]
+        },
+        "note": "no file of an earlier run"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayC-1"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayC-1"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-WorkdayC-1",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "w1"
+        },
+        "note": "no object in this save lost its script (script name with index -1), one mailbox and one trash can per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayC-1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayC-2"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayC-2"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-WorkdayC-2",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "w2"
+        },
+        "note": "no object in this save lost its script (script name with index -1), one mailbox and one trash can per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayC-2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "two minutes of play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WorkdayC-3"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "save_name",
+              "matches": "\\.sims3$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "the save is over and the game holds a save file name"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-WorkdayC-3"
+        },
+        "note": "a new .sims3 file was really written (else hollow FAIL); copied to probe-out/workday-repro-1213 with sha256 before any load"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-WorkdayC-3",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "w3"
+        },
+        "note": "no object in this save lost its script (script name with index -1), one mailbox and one trash can per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WorkdayC-3.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 600
+        }
+      }
+    ],
+    "regexCases": {
+      "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$": {
+        "match": [
+          "save_lot p1 objects=126 lots=63 mailboxes=63 trashcans=63"
+        ],
+        "noMatch": [
+          "save_lot p1 objects=126 lots=63 mailboxes=0 trashcans=63",
+          "save_lot p1 objects=0 lots=0 mailboxes=0 trashcans=0",
+          "save_lot same=yes objects=4 of 4 more=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "save-mbx-smoke-sv",
+    "bug": "docs/handoff/fold-mbx-1214.md S: a save written with unloaded lots (merge/fold-mbx-1214 c7f6a650a) is proven on disk, loads again and holds one mailbox and one trash can per lot",
+    "fix": "ts3native clouded.cpp [Clouded] SaveLoad (CL_SLDEF rows, page-in from the save .nhd, bind rows) + ts3fixes CloudedSaveLoad.cs cloudedsaveload",
+    "save": "menu",
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^save_lot [a-z]+ objects=[1-9]\\d* lots=134 empty=[0-7]$": {
+        "match": [
+          "save_lot first objects=14171 lots=134 empty=7"
+        ],
+        "noMatch": [
+          "save_lot first objects=14139 lots=134 empty=8",
+          "save_lot first objects=14171 lots=133 empty=7"
+        ]
+      },
+      "^save_lot lost=no ": {
+        "match": [
+          "save_lot lost=no objects=14139 of 14171 fewer 1: 0x6C11001CBF267060 82->0"
+        ],
+        "noMatch": [
+          "save_lot lost=yes objects=0 of 82"
+        ]
+      },
+      "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} started$": {
+        "match": [
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started"
+        ],
+        "noMatch": [
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in no",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started parked 3",
+          "cloudedsaveload: pageone none deferred",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal yes objects 2/2 census 811c9dc5/811c9dc5 check ok"
+        ]
+      },
+      "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} in (yes|no)( |$)": {
+        "match": [
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal yes objects 2/2 census 811c9dc5/811c9dc5 check ok",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal no objects 2/2 census 811c9dc5/e0d1208f check failed",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in no"
+        ],
+        "noMatch": [
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 pending",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started",
+          "cloudedsaveload: pageone none started"
+        ]
+      },
+      "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$": {
+        "match": [
+          "save_lot p1 objects=126 lots=63 mailboxes=63 trashcans=63"
+        ],
+        "noMatch": [
+          "save_lot p1 objects=126 lots=63 mailboxes=0 trashcans=63",
+          "save_lot p1 objects=0 lots=0 mailboxes=0 trashcans=0",
+          "save_lot same=yes objects=4 of 4 more=0"
+        ]
+      },
+      "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$": {
+        "match": [
+          "save_lot same=yes objects=126 of 126 more=0"
+        ],
+        "noMatch": [
+          "save_lot same=yes objects=127 of 126 more=1",
+          "save_lot same=yes objects=126 of 126 more=0 x",
+          "save_lot lost=no objects=126 of 126"
+        ]
+      },
+      "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$": {
+        "match": [
+          "kept Repro-MbxA-1.sims3 files=9 bytes=123456 nhd=Sunset Valley_1.nhd"
+        ],
+        "noMatch": [
+          "kept Repro-WorkdayB-1.sims3 files=1 bytes=5 nhd=a.nhd"
+        ]
+      }
+    },
+    "note": "NOT RUN (2026-12-14). clouded-saveload-sv with scratch save names (Repro-MbxS-1..3) and three more checks: keep_save after saves 1 and 2, save_lot pairs (one Mailbox* and one TrashcanOutside per lot, none lost against save 1).",
+    "expect": "as clouded-saveload-sv; pairs: p1 label, same=yes more=0 after saves 2 and 3; no \"bound 0 of\", no \"has objects without their saved scripts\", no \"defer list dropped\"",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-MbxS-1",
+            "Repro-MbxS-2",
+            "Repro-MbxS-3"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 90
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 90
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "sameMaxS": 75
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2,
+          "force": true
+        },
+        "waitS": 20,
+        "note": "as clouded-saveload-bp (docs/401): makes two NPC homes vacant so that the defer list cannot be empty (1208x: 0 deferred lots in Sunset Valley); 0 deferred after this is a FAIL",
+        "mustMatch": "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt), paused: the save below holds the same content",
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxS-1"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxS-1"
+        },
+        "note": "the file was really written (new .nhd over 1 MB), copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxS-1",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "first"
+        },
+        "note": "no lot was written empty: healthy Sunset Valley saves hold 134 lots, 7 of them without objects (8 in an untouched world); the faulty save of 2026-12-12 had 8 with House Plan B among them",
+        "mustMatch": "^save_lot [a-z]+ objects=[1-9]\\d* lots=134 empty=[0-7]$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxS-1",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "p1"
+        },
+        "note": "one Mailbox* and one TrashcanOutside per lot in the first save (more than one of a class on a lot fails here)",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 90
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-MbxS-1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 90
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone"
+          ]
+        },
+        "note": "starts the page-in of one deferred lot; the lot is judged by its check, not in this call",
+        "mustMatch": "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} started$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone-result"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "saveload-pageone-result"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} in (yes|no)( |$)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "sameMaxS": 90
+        },
+        "note": "waits until the page-in check has judged the lot (CbFinish); a page-in that never finishes fails here"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone-result"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ",
+        "note": "docs/370 §10.3 gate: one deferred lot pages in on demand (not through a save) and equals the census of the save it was deferred from"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxS-2"
+        },
+        "waitS": 120,
+        "note": "paused save: every deferred lot pages in first (never refused), then the next list is staged"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxS-2"
+        },
+        "note": "the file was really written (new .nhd over 1 MB), copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxS-2",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "second"
+        },
+        "note": "no lot was written empty: healthy Sunset Valley saves hold 134 lots, 7 of them without objects (8 in an untouched world); the faulty save of 2026-12-12 had 8 with House Plan B among them",
+        "mustMatch": "^save_lot [a-z]+ objects=[1-9]\\d* lots=134 empty=[0-7]$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxS-2",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "same": "p1"
+        },
+        "note": "save with unloaded lots: no mailbox or trash can lost, none doubled, nothing new",
+        "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxS-2",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "lost": "first"
+        },
+        "note": "names the lots with fewer objects than in the first save (reported, not judged: the load and live play change some)",
+        "mustMatch": "^save_lot lost=no "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 90
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-MbxS-2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 90
+        },
+        "note": "save load 2 (list of the second save): deferred again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots again",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play with deferred lots: Sims, routes and services page lots in on demand (CbTask must-load scan)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxS-3"
+        },
+        "waitS": 120,
+        "note": "save after live play: every deferred lot left pages in first"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxS-3",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "third"
+        },
+        "note": "no lot was written empty: healthy Sunset Valley saves hold 134 lots, 7 of them without objects (8 in an untouched world); the faulty save of 2026-12-12 had 8 with House Plan B among them",
+        "mustMatch": "^save_lot [a-z]+ objects=[1-9]\\d* lots=134 empty=[0-7]$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxS-3",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "same": "p1"
+        },
+        "note": "save after live play: the same",
+        "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxS-3",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "lost": "first"
+        },
+        "note": "names the lots with fewer objects than in the first save (reported, not judged: the load and live play change some)",
+        "mustMatch": "^save_lot lost=no "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ]
+  },
+  {
+    "id": "save-mbx-guid-sv",
+    "bug": "docs/handoff/fold-mbx-1214.md A: no page files of the list guid -> load-now binds every saved script (bound N of N, N > 0), one mailbox and one trash can per lot",
+    "fix": "ts3native clouded.cpp ClLoadNowRc (bound 0 or not all = -24) + born-gaps-1213 gap 4",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-14). New game Sunset Valley, save Repro-MbxA-1 with a defer list, main menu, page_files defer-guid (only the guid in the head line, nhd mark kept), load: the lots load now. Save Repro-MbxA-2, pairs same, load it again. Risk [inferred, born-gaps-1213]: if EA binds the rows itself after load-now, every lot reads \"bound 0 of 0\" and the saves are refused.",
+    "expect": "defer list lots>0; load-now lots N failed 0, N>0; saveload in lot bound N of N, N>0; pairs same=yes more=0 in save 2; no ERROR, no dropped list",
+    "regexCases": {
+      "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$": {
+        "match": [
+          "save_lot p1 objects=126 lots=63 mailboxes=63 trashcans=63"
+        ],
+        "noMatch": [
+          "save_lot p1 objects=126 lots=63 mailboxes=0 trashcans=63",
+          "save_lot p1 objects=0 lots=0 mailboxes=0 trashcans=0",
+          "save_lot same=yes objects=4 of 4 more=0"
+        ]
+      },
+      "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$": {
+        "match": [
+          "save_lot same=yes objects=126 of 126 more=0"
+        ],
+        "noMatch": [
+          "save_lot same=yes objects=127 of 126 more=1",
+          "save_lot same=yes objects=126 of 126 more=0 x",
+          "save_lot lost=no objects=126 of 126"
+        ]
+      },
+      "^pagefiles defer-guid Sunset_Valley guid [0-9a-f]{8}->[0-9a-f]{8} rows=[1-9]\\d* nhd=[0-9a-f]{8}$": {
+        "match": [
+          "pagefiles defer-guid Sunset_Valley guid f87501f6->a22f5bac rows=12 nhd=0000beef"
+        ],
+        "noMatch": [
+          "pagefiles defer-guid Sunset_Valley guid f87501f6->a22f5bac rows=0 nhd=0000beef",
+          "pagefiles away SunsetValley files=2"
+        ]
+      },
+      "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$": {
+        "match": [
+          "kept Repro-MbxA-1.sims3 files=9 bytes=123456 nhd=Sunset Valley_1.nhd"
+        ],
+        "noMatch": [
+          "kept Repro-WorkdayB-1.sims3 files=1 bytes=5 nhd=a.nhd"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-MbxA-1",
+            "Repro-MbxA-2"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "sameMaxS": 75
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2,
+          "force": true
+        },
+        "waitS": 20,
+        "note": "as clouded-saveload-bp (docs/401): makes two NPC homes vacant so that the defer list cannot be empty (1208x: 0 deferred lots in Sunset Valley); 0 deferred after this is a FAIL",
+        "mustMatch": "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxA-1"
+        },
+        "waitS": 60,
+        "note": "paused save: the defer list is staged and written after the save"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxA-1"
+        },
+        "note": "the file was really written (new .nhd over 1 MB), copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxA-1",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "p1"
+        },
+        "note": "one Mailbox* and one TrashcanOutside per lot before the guid is changed",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "defer-guid",
+          "world": "Sunset_Valley"
+        },
+        "note": "check A: only the guid in the head of the defer list changes, ticks, nhd and the rows stay; the load then finds no page files",
+        "mustMatch": "^pagefiles defer-guid Sunset_Valley guid [0-9a-f]{8}->[0-9a-f]{8} rows=[1-9]\\d* nhd=[0-9a-f]{8}$"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-MbxA-1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "load with the changed guid: every listed lot loads now"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "lots after the load-now"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxA-2"
+        },
+        "waitS": 120,
+        "note": "save after the load-now"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxA-2"
+        },
+        "note": "the file was really written (new .nhd over 1 MB), copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxA-2",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "same": "p1"
+        },
+        "note": "after load-now: one of each per lot, none lost",
+        "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-MbxA-2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "the save written after the load-now loads again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the second load"
+      }
+    ]
+  },
+  {
+    "id": "save-mbx-npchome-sv",
+    "bug": "docs/handoff/saveload-resave-1214.md: the save tests of 1214 held only lots with a mailbox, a trash can and sometimes a Spirit; a furnished NPC home held over save, load, save, load was not tested",
+    "fix": "bugfix/saveload-resave-1214 (deferred lots judged by their saved object ids, binds read after the page-in call)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-14). Copy of clouded-saveload-npc-sv-equal with its own save names. NPC homes are listed only with the far arm, which step 4 turns on for this session. Every save is also read from disk: no object without its script.",
+    "expect": "npc homes listed and held; npc-digest differs 0; saveload-roundtrip (native count, class census, worth per lot) differs 0; save_lot pairs passes on all three saves",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-MbxH-1",
+            "Repro-MbxH-2",
+            "Repro-MbxH-3"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farfirst": true,
+          "unloaddesimfarblock": true,
+          "farsimnraas": true,
+          "cloudedsaveloadnpc": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S6: far-first arm + NPC homes on the defer list (switches live for the session: survive the save loads)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "note": "live far driver (sFs) up in this world; later loads start it at load (FsOn)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "switch read-back: gate open, farfirst=True npc-homes=True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "sameMaxS": 75
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt), paused: the save below holds the same content",
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npc-digest-mark"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$",
+        "note": "docs/410 S6: household data of every NPC home (members, funds, family + fridge inventory) before any save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxH-1"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxH-1"
+        },
+        "note": "the file was really written, copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxH-1",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "h1"
+        },
+        "note": "no object in this save lost its script (script name with index -1), one mailbox and one trash can per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-MbxH-1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "docs/410 S6: residents of deferred NPC homes held far (load-held > 0), household untouched"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxH-2"
+        },
+        "waitS": 120,
+        "note": "THE CASE: a paused save made while the NPC homes are still deferred (no page-in before it): the save barrier pages every deferred lot in first; a lot that cannot is refused for a normal save (CloudedCore.SaveRefuse)"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxH-2"
+        },
+        "note": "the file was really written, copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxH-2",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "h2"
+        },
+        "note": "no object in this save lost its script (script name with index -1), one mailbox and one trash can per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-MbxH-2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 2 (list of the second save): deferred again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots again",
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npc-digest-check"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$",
+        "note": "gate: every NPC home's household data equals the mark after the save made while it was deferred and a load of it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "note": "residents of deferred NPC homes held far again"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxH-3"
+        },
+        "waitS": 120,
+        "note": "paused: every lot deferred from B pages in from B's file"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxH-3"
+        },
+        "note": "the file was really written, copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxH-3",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "h3"
+        },
+        "note": "no object in this save lost its script (script name with index -1), one mailbox and one trash can per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$": {
+        "match": [
+          "cloudedsaveload: npc-digest homes 7 equal 7 differs 0"
+        ],
+        "noMatch": [
+          "cloudedsaveload: npc-digest homes 7 equal 6 differs 1 [hh 0x0000000000000001 was {a} now {gone}]",
+          "cloudedsaveload: npc-digest homes 0 equal 0 differs 0",
+          "cloudedsaveload: npc-digest check no mark"
+        ]
+      },
+      "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$": {
+        "match": [
+          "cloudedsaveload: npc-digest marked homes 7"
+        ],
+        "noMatch": [
+          "cloudedsaveload: npc-digest marked homes 0"
+        ]
+      },
+      "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$": {
+        "match": [
+          "save_lot p1 objects=126 lots=63 mailboxes=63 trashcans=63"
+        ],
+        "noMatch": [
+          "save_lot p1 objects=126 lots=63 mailboxes=0 trashcans=63",
+          "save_lot p1 objects=0 lots=0 mailboxes=0 trashcans=0",
+          "save_lot same=yes objects=4 of 4 more=0"
+        ]
+      },
+      "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$": {
+        "match": [
+          "kept Repro-MbxA-1.sims3 files=9 bytes=123456 nhd=Sunset Valley_1.nhd"
+        ],
+        "noMatch": [
+          "kept Repro-WorkdayB-1.sims3 files=1 bytes=5 nhd=a.nhd"
+        ]
+      }
+    }
+  },
+  {
+    "id": "save-mbx-twogames-sv",
+    "bug": "docs/handoff/fold-mbx-1214.md T: a second game of the same world must not leave doubled mailboxes or trash cans in its save",
+    "fix": "born double mailbox fix (born-double-mailbox-1213, merged in fold-mbx-1214)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-14). Game 1 (new game, save Repro-MbxT-1), game 2 of the same world (save Repro-MbxT-2), load game 2 (deferred, its list matches), save Repro-MbxT-3, load it. Pairs per save. The second new game after a quit to the main menu was not run before [unverified].",
+    "expect": "one Mailbox* and one TrashcanOutside per lot in saves 2 and 3, none lost; defer list of game 2 matches (lots>0, no dropped list)",
+    "regexCases": {
+      "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$": {
+        "match": [
+          "save_lot p1 objects=126 lots=63 mailboxes=63 trashcans=63"
+        ],
+        "noMatch": [
+          "save_lot p1 objects=126 lots=63 mailboxes=0 trashcans=63",
+          "save_lot p1 objects=0 lots=0 mailboxes=0 trashcans=0",
+          "save_lot same=yes objects=4 of 4 more=0"
+        ]
+      },
+      "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$": {
+        "match": [
+          "save_lot same=yes objects=126 of 126 more=0"
+        ],
+        "noMatch": [
+          "save_lot same=yes objects=127 of 126 more=1",
+          "save_lot same=yes objects=126 of 126 more=0 x",
+          "save_lot lost=no objects=126 of 126"
+        ]
+      },
+      "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$": {
+        "match": [
+          "kept Repro-MbxA-1.sims3 files=9 bytes=123456 nhd=Sunset Valley_1.nhd"
+        ],
+        "noMatch": [
+          "kept Repro-WorkdayB-1.sims3 files=1 bytes=5 nhd=a.nhd"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-MbxT-1",
+            "Repro-MbxT-2",
+            "Repro-MbxT-3"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "sameMaxS": 75
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2,
+          "force": true
+        },
+        "waitS": 20,
+        "note": "as clouded-saveload-bp (docs/401): makes two NPC homes vacant so that the defer list cannot be empty (1208x: 0 deferred lots in Sunset Valley); 0 deferred after this is a FAIL",
+        "mustMatch": "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxT-1"
+        },
+        "waitS": 60,
+        "note": "game 1"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxT-1"
+        },
+        "note": "the file was really written (new .nhd over 1 MB), copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxT-1",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "g1"
+        },
+        "note": "game 1: one of each per lot",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 2 of the same world: a new game again, every lot loads"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "sameMaxS": 75
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2,
+          "force": true
+        },
+        "waitS": 20,
+        "note": "as clouded-saveload-bp (docs/401): makes two NPC homes vacant so that the defer list cannot be empty (1208x: 0 deferred lots in Sunset Valley); 0 deferred after this is a FAIL",
+        "mustMatch": "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxT-2"
+        },
+        "waitS": 60,
+        "note": "game 2, its list replaces the one of game 1"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxT-2"
+        },
+        "note": "the file was really written (new .nhd over 1 MB), copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxT-2",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "label": "g2"
+        },
+        "note": "game 2: one of each per lot (a mailbox born twice would show here)",
+        "mustMatch": "^save_lot [a-z0-9]+ objects=[1-9]\\d* lots=[1-9]\\d* mailboxes=[1-9]\\d* trashcans=[1-9]\\d*$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-MbxT-2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "load the second game: its list matches, lots deferred"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots after the load"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-MbxT-3"
+        },
+        "waitS": 120,
+        "note": "save with unloaded lots: every deferred lot pages in first"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-MbxT-3"
+        },
+        "note": "the file was really written (new .nhd over 1 MB), copied with sha256",
+        "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MbxT-3",
+          "world": "Sunset Valley",
+          "lot": "pairs",
+          "same": "g2"
+        },
+        "note": "game 2 loaded and saved again: one of each per lot, none lost",
+        "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-MbxT-3.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "the save loads again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the last load"
+      }
+    ]
+  },
+  {
+    "id": "cloudedownedhold-check",
+    "save": "menu",
+    "bug": "A re-cloud had no owner test: an object owned by another lot of the active household (a guitar or tent left on a park) went out with the lot, destroyed and made again; a born lot holding one stayed clouded (docs/2016).",
+    "fix": "cloudedownedhold: RcObjectsRefusal refuses such an object, and CldHeld holds a born lot with one (any household's while the active one is unknown).",
+    "note": "Load steps of recloud-sv-move (two Sunset Valley loads, the second a born game, every born lot filled), then CloudedOwnedHoldCheck(probe) gives one free object on a cloudable lot the household home as owner lot, asks the re-cloud pick, and puts it back. Nothing is re-clouded.",
+    "expect": "after = the owned-object refusal; restored=ok.",
+    "switches": [
+      "cloudedownedhold"
+    ],
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "probe"
+          ]
+        },
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} obj=\\S+ before=ok after=object [0-9A-F]{16}: owned by a household lot restored=ok$",
+        "note": "a household-owned object refuses the re-cloud; the owner lot put back, the lot is cloudable again"
+      }
+    ]
+  },
+  {
+    "id": "cloudedownedhold-guitar",
+    "save": "menu",
+    "bug": "A guitar of the household left on a park went out with the park (docs/2016).",
+    "fix": "cloudedownedhold: the park stays while the guitar of the household stands there; with the guitar of another family it may go.",
+    "note": "Forced: load steps of cloudedownedhold-check, a guitar bought at home is put on a park, then the take-out of that park is asked for three times: switch off (the gap: it goes and comes back), switch on (it must stay), owner set to another family (it may go). The automatic take-out is off, so only the asked ones run.",
+    "expect": "switch off: out=1 live=0, back with the same owner; switch on: refused, out=0 live=1; other family: out=1, back with owner=family.",
+    "switches": [
+      "cloudedownedhold"
+    ],
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedownedhold": false,
+          "cloudedrecloudauto": false
+        },
+        "waitS": 3,
+        "note": "control arm: the owner check off, the automatic take-out off"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Guitar",
+          "free": true
+        },
+        "waitS": 3,
+        "note": "bought at home, so its owner lot is the household home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "park"
+          ]
+        },
+        "note": "the guitar goes on a park the take-out accepts",
+        "mustMatch": "^ownedhold: on=0 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=household$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "out"
+          ]
+        },
+        "note": "the gap: the park goes out with the guitar",
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "the guitar is unloaded",
+        "mustMatch": "^ownedhold: on=0 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=1 live=0 there=0 owner=-$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "page the park in again",
+        "mustMatch": "recloud: in asked 1 started 1 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "the page-in and its check end",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "same id, same owner after the page-in",
+        "mustMatch": "^ownedhold: on=0 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=household$"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedownedhold": true,
+          "cloudedrecloudauto": false
+        },
+        "waitS": 3,
+        "note": "the fix on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "out"
+          ]
+        },
+        "note": "the park stays",
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud refused lot=0x[0-9A-F]{16}: (?!.*(in flight|threw|route|near)).+"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "the guitar was not touched",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=household$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "family"
+          ]
+        },
+        "note": "now the guitar belongs to another family",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=family$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "out"
+          ]
+        },
+        "note": "another family: the park may go",
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "unloaded with the park",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=1 live=0 there=0 owner=-$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "page the park in again",
+        "mustMatch": "recloud: in asked 1 started 1 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "the page-in and its check end",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "back with its owner",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=family$"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

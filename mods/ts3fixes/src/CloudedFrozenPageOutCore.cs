@@ -236,7 +236,7 @@ namespace Ts3Fixes
 
 
         // ---- S2: the F steps (everything before the native begin) run in slices of kFBudgetUs per sim step ----
-        public const long kFBudgetUs = 10000L;          // S2: 10 ms per sim step for the F steps (a step is never cut: the budget is checked between steps)
+        public const long kFBudgetUs = 5000L;           // S2: 5 ms per sim step for the F steps (a step is never cut: the budget is checked between steps)
         public const long kGlobalHoldTicks = 86400000L; // S2: a held Global timer of a lot object is pushed this far out (1 sim day in ticks) and brought back
         public delegate long FNow();   // the game's runtime has no generic delegate types
         public delegate string FCancel();

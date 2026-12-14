@@ -93,6 +93,13 @@ static class PlayWaitTest
         Check(PlayWaitCore.Limit(20000, 120000, false) == 120000, "normal game: never under 120 s");
         Check(PlayWaitCore.Limit(300000, 120000, false) == 300000, "normal game: longer is allowed");
 
+        // the chosen lot before EA's wait (G2)
+        Check(PlayWaitCore.InStep(false, true, 99999, 15000) == PlayInStep.In, "a lot that is in goes on at once");
+        Check(PlayWaitCore.InStep(true, false, 0, 15000) == PlayInStep.Wait && PlayWaitCore.InStep(true, false, 14999, 15000) == PlayInStep.Wait, "not in yet: waited for");
+        Check(PlayWaitCore.InStep(true, false, 15000, 15000) == PlayInStep.Limit, "at the limit the wait ends");
+        Check(PlayWaitCore.InStep(true, true, 0, 15000) == PlayInStep.Failed, "a failed page-in is not waited for");
+        Check(PlayWaitCore.StepMs(-5) == 0 && PlayWaitCore.StepMs(16) == 16 && PlayWaitCore.StepMs(600000) == 2000, "a standstill counts as 2 s");
+
         Console.WriteLine(sFail == 0 ? "playwait: ok" : "playwait: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;
     }

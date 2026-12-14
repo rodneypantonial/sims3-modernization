@@ -35,22 +35,22 @@ namespace Ts3Fixes
     // place moves refused / flap since the driver started (must be 0).
     public static partial class Fixes
     {
-        const int kFr = 5300, kFrLogCap = 20;
+        const int kFsr = 5300, kFrLogCap = 20;
         static readonly FarSimRingCore sFr = new FarSimRingCore();
         static readonly List<Vector3> sFrPts = new List<Vector3>();
         static long sFrNext, sFrFlap0 = -1;
-        static int sFrParks = -1, sFrLines;
+        static int sFrParks = -1, sFsrLines;
 
         static bool FrOn() { return ShortcutOn("farsimring") && FsoLive(); }
         static long FrCm(float m) { return (long)(m * 100f); }
 
-        static void FrReset() { sFr.Clear(); sFr.ResetViewers(0); sFrParks = -1; sFrNext = 0; sFrFlap0 = -1; }
+        static void FsrReset() { sFr.Clear(); sFr.ResetViewers(0); sFrParks = -1; sFrNext = 0; sFrFlap0 = -1; }
 
         // One far frame, after the drains and before the restore queue (FsFrame).
         static void FrFrame(long now)
         {
             sFr.BeginFrame();
-            if (!FrOn()) { if (sFr.Entries > 0 || sFr.Viewers > 0) FrReset(); return; }
+            if (!FrOn()) { if (sFr.Entries > 0 || sFr.Viewers > 0) FsrReset(); return; }
             int[] k = PatchCounters();
             if (sFrFlap0 < 0) sFrFlap0 = sFs.N[FM.CFlap];
             if (sFr.Entries != Fp.Count || sFrParks != Fp.Parks)
@@ -68,12 +68,12 @@ namespace Ts3Fixes
             long ms = System.Environment.TickCount;  // real time enters only through the viewer speed (docs/355 §2.2)
             bool jump = false;
             for (int i = 0; i < sFrPts.Count; i++) jump |= sFr.Sample(i, FrCm(sFrPts[i].x), FrCm(sFrPts[i].z), ms);
-            k[kFr + 2] = sFr.Jumps;
-            k[kFr + 6] = sFr.Entries;
-            k[kFr + 9] = (int)(sFs.N[FM.CFlap] - sFrFlap0);
+            k[kFsr + 2] = sFr.Jumps;
+            k[kFsr + 6] = sFr.Entries;
+            k[kFsr + 9] = (int)(sFs.N[FM.CFlap] - sFrFlap0);
             if (!sFr.NeedScan() && !jump && now < sFrNext) return;
             sFrNext = now + sFs.C.Ticks(sFs.C.BoundaryPassMin);
-            k[kFr]++;
+            k[kFsr]++;
             FM.Cfg c = sFs.C;
             sFr.RingMinCm = c.RingCm;  // FS-6's ring, already clamped to fit inside R_far - GapM (§2.3)
             sFr.Lead(c.LiveRadiusCm, c.FarRadiusCm);
@@ -81,7 +81,7 @@ namespace Ts3Fixes
             {
                 FM.Rec r = sFs.Find(id);
                 if (r == null || r.State < FM.FarHome || r.State > FM.VisitProposed) continue;
-                k[kFr + 1]++;
+                k[kFsr + 1]++;
                 sFs.Forced(id, now, jump ? FM.WObserved : FM.WRing);  // T15; a jump is priority 0 (§2.7)
             }
             for (int i = sFs.Count - 1; i >= 0; i--)
@@ -91,7 +91,7 @@ namespace Ts3Fixes
                 Sim s;
                 if (r.State != FM.GoFarPending || !sFsSims.TryGetValue(r.Id, out s) || s == null || s.HasBeenDestroyed) continue;
                 if (!sFr.Near(FrCm(s.Position.x), FrCm(s.Position.z), c.LiveRadiusCm)) continue;
-                k[kFr + 1]++;
+                k[kFsr + 1]++;
                 sFs.Forced(r.Id, now, FM.WRing);  // T2: stays EA's, dwell restarts
             }
         }
@@ -100,7 +100,7 @@ namespace Ts3Fixes
         static bool FrGoFarOk()
         {
             if (!FrOn() || sFsvLoadOpen || sFr.TakeGoFar()) return true;  // FS-12: no park budget inside a load window
-            PatchCounters()[kFr + 5]++;
+            PatchCounters()[kFsr + 5]++;
             return false;
         }
 
@@ -113,12 +113,12 @@ namespace Ts3Fixes
             {
                 if (!sFr.TakeGoLive()) break;
                 Sim s = sFpSims[e.Value];
-                if (World.IsObjectOnScreen(s.ObjectId)) k[kFr + 3]++;
+                if (World.IsObjectOnScreen(s.ObjectId)) k[kFsr + 3]++;
                 FsvRestored(e.Value);  // FS-12: prebuild hit or miss
                 FpRestore(s, e.Value, now);
             }
             if (sFr.GoLiveUsed > sFr.GoLiveOps) { sFr.BudgetOver++; }
-            k[kFr + 4] = sFr.BudgetOver;
+            k[kFsr + 4] = sFr.BudgetOver;
         }
 
         // FarSimShadow "set <key> <n>" keys of FS-11 ([FarSim] names of docs/355 §2.3, §2.6). RingMinM is FS-6's ring (the
@@ -156,9 +156,9 @@ namespace Ts3Fixes
                 if (!ok) no = "no good location";
             }
             int[] k = PatchCounters();
-            if (ok) { k[kFr + 7]++; sFr.Remove(id); }
-            else k[kFr + 8]++;
-            if (sFrLines++ < kFrLogCap) ShortcutLog("farsimplace: " + s.FullName + (ok ? " moved to " : " not moved to ") + lot.Name + (no != null ? " (" + no + ")" : ""));
+            if (ok) { k[kFsr + 7]++; sFr.Remove(id); }
+            else k[kFsr + 8]++;
+            if (sFsrLines++ < kFrLogCap) ShortcutLog("farsimplace: " + s.FullName + (ok ? " moved to " : " not moved to ") + lot.Name + (no != null ? " (" + no + ")" : ""));
         }
 
         // Harness check (repro farsim-fs11-sweep: reflect_call Ts3Fixes.Fixes.FarSimRingCheck "<mode>"). "expect broken":
@@ -184,12 +184,12 @@ namespace Ts3Fixes
         {
             int[] k = PatchCounters();
             if (what == "expect broken")
-                return !FrOn() && sFr.Entries == 0 ? "as expected: farsimring off, grid empty, scans " + k[kFr] : "WRONG: farsimring " + ShortcutOn("farsimring") + ", grid " + sFr.Entries;
+                return !FrOn() && sFr.Entries == 0 ? "as expected: farsimring off, grid empty, scans " + k[kFsr] : "WRONG: farsimring " + ShortcutOn("farsimring") + ", grid " + sFr.Entries;
             if (sFs == null || !FrOn()) return "WRONG: ring not running (farsim + farsimt3 + farhold + farsimring on, farsimshadow off, FarSimShadow start)";
             if (what == "sweep-arm")
             {
                 sFrHome = CameraController.GetTarget();
-                sFrBaseRing = k[kFr + 1]; sFrBaseLate = k[kFr + 3];
+                sFrBaseRing = k[kFsr + 1]; sFrBaseLate = k[kFsr + 3];
                 sFrArmed = true;
                 return "armed: parked " + Fp.Count + ", grid " + sFr.Entries + ", ring go-lives " + sFrBaseRing;
             }
@@ -211,17 +211,17 @@ namespace Ts3Fixes
             {
                 string why;
                 bool whole = FscWhole(out why);
-                int ring = k[kFr + 1] - sFrBaseRing, late = k[kFr + 3] - sFrBaseLate;
-                bool ok = ring > 0 && k[kFr + 9] == 0 && late == 0 && k[kFr + 4] == 0 && whole;
-                return (ok ? "as expected: " : "WRONG: ") + "ring go-lives " + ring + ", flap " + k[kFr + 9] + ", late on screen " + late + ", budget over " + k[kFr + 4]
-                    + ", jumps " + k[kFr + 2] + ", scans " + k[kFr] + ", deferred parks " + k[kFr + 5] + ", grid " + sFr.Entries + (sFs.FlapFirst != null ? ", first flap " + sFs.FlapFirst : "") + "; " + why;
+                int ring = k[kFsr + 1] - sFrBaseRing, late = k[kFsr + 3] - sFrBaseLate;
+                bool ok = ring > 0 && k[kFsr + 9] == 0 && late == 0 && k[kFsr + 4] == 0 && whole;
+                return (ok ? "as expected: " : "WRONG: ") + "ring go-lives " + ring + ", flap " + k[kFsr + 9] + ", late on screen " + late + ", budget over " + k[kFsr + 4]
+                    + ", jumps " + k[kFsr + 2] + ", scans " + k[kFsr] + ", deferred parks " + k[kFsr + 5] + ", grid " + sFr.Entries + (sFs.FlapFirst != null ? ", first flap " + sFs.FlapFirst : "") + "; " + why;
             }
             if (what == "place expect fixed")
             {
                 // farsimplace: every ring restore tried the move (moved or refused with a logged reason); never half built
                 string why;
                 bool whole = FscWhole(out why);
-                return (k[kFr + 7] + k[kFr + 8] > 0 && whole ? "as expected: " : "WRONG: ") + "place moves " + k[kFr + 7] + ", refused " + k[kFr + 8] + "; " + why;
+                return (k[kFsr + 7] + k[kFsr + 8] > 0 && whole ? "as expected: " : "WRONG: ") + "place moves " + k[kFsr + 7] + ", refused " + k[kFsr + 8] + "; " + why;
             }
             return "WRONG: unknown mode " + what;
         }

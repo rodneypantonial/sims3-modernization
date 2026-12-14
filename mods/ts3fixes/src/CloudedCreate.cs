@@ -36,6 +36,7 @@ namespace Ts3Fixes
         static readonly List<CdPending> sCdPending = new List<CdPending>();
         static readonly Dictionary<string, int> sCdKeys = new Dictionary<string, int>();      // "class creator path" -> sightings
         static readonly Dictionary<ulong, bool> sCdHitLots = new Dictionary<ulong, bool>();
+        static readonly Dictionary<ulong, bool> sCdForeign = new Dictionary<ulong, bool>();   // lots with an object EA's ensure step did not make (CdPlaceholders)
         static readonly List<ulong> sCdPage = new List<ulong>();                               // lots to page in (fail-closed)
         static readonly Dictionary<ObjectGuid, bool> sCdSeen = new Dictionary<ObjectGuid, bool>();  // reported or ours: the vector check skips them
         static readonly Dictionary<ulong, int> sCdVec = new Dictionary<ulong, int>();          // born lot -> native count at the last look
@@ -133,6 +134,7 @@ namespace Ts3Fixes
             if (g != ObjectGuid.InvalidObjectGuid) sCdSeen[g] = true;
             sCdTotal++;
             sCdHitLots[lot] = true;
+            if (CloudedCreateCore.Foreign(creator, path)) sCdForeign[lot] = true;
             string key = CloudedCore.CreateKey(cls, creator, path);
             bool first = !sCdKeys.ContainsKey(key);
             if (CloudedCore.FirstN(sCdKeys, key, kCdFirst)) CbDiag(CloudedCore.CreateLine(lot, cls, creator, path, sCdPlay ? "play" : "load"));
@@ -160,7 +162,7 @@ namespace Ts3Fixes
 
         static void CdReset()
         {
-            sCdPending.Clear(); sCdDropLots.Clear(); sCdKeys.Clear(); sCdHitLots.Clear(); sCdPage.Clear(); sCdSeen.Clear(); sCdVec.Clear(); sCdVecObjs.Clear();
+            sCdPending.Clear(); sCdDropLots.Clear(); sCdKeys.Clear(); sCdHitLots.Clear(); sCdForeign.Clear(); sCdPage.Clear(); sCdSeen.Clear(); sCdVec.Clear(); sCdVecObjs.Clear();
             sCdBornN = -1; sCdTotal = sCdPageIns = sCdDropped = 0; sCdPlay = false; sCdNextVec = sCdNextSum = 0;
         }
 
@@ -228,13 +230,22 @@ namespace Ts3Fixes
             }
         }
 
+        static bool CdPlaceholders(ulong id)
+        {
+            Lot lot = LotManager.GetLot(id);
+            bool known;
+            CbScopeHousehold(out known);
+            return lot != null && CloudedCreateCore.Placeholders(CslDeferred(id), lot.Household != null, known, sCdForeign.ContainsKey(id),
+                CloudedCore.WorldContentOnly(CloudedIc.LotCount(Lo(id), Hi(id)), CbEnsureObjects(lot).Count, CbPonds(lot).Count));
+        }
+
         // inside CbStep's must-load section: one detector page-in per frame, before the background fill
         static bool CdPageOne()
         {
             while (sCdPage.Count > 0)
             {
                 ulong id = sCdPage[0]; sCdPage.RemoveAt(0);
-                if (!CloudedCreateCore.PageOne(CdClouded(id), CbBackedOff(id))) continue;
+                if (!CloudedCreateCore.PageOne(CdClouded(id), CbBackedOff(id), CdPlaceholders(id))) continue;   // a later create queues the lot again
                 if (CbPageIn(id, "clouded-create")) sCdPageIns++;
                 return true;
             }

@@ -113,12 +113,21 @@ const SHAPES: [string, string][] = [
   ['CloudedHomesAtLoad.cs', 'return CloudedHomesCore.Required(n, ex, pl);'],
   ['CloudedHomesAtLoad.cs', 'if (!HlOn() || !GameStates.IsTravelling) return;'],
   ['CloudedBorn.cs', 'if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));'],
+  // docs/2016: household things hold the lot, at the held check and as the last test per object of a take-out
+  ['CloudedBorn.cs', 'if (HmRecorded(all[i].ObjectId.Value) || (all[i].GetOwnerLot() != null && OhHousehold(all[i], lot, hh, ref spawned))) owned = true;'],
+  ['CloudedBorn.cs', 'return CloudedCore.Held(sim, suitcase, car || owned);'],
+  ['CloudedRecloud.cs', 'pre = OhRefusal(lot, vector, null, ohSeen);'],
+  ['CloudedRecloud.cs', 'if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);'],
+  ['CloudedOwnedHold.cs', 'if (HmRecorded(g.ObjectId.Value)) return true;'],
+  ['CloudedOwnedHold.cs', 'if (o == lot) return HmUnknown(g, lot, ref spawned);'],
+  ['ModGuard.cs', 'if (ok && !fromDispose) HmTaken(from, obj);'],
+  ['CloudedBorn.cs', 'if (r == 0 && !travel) try { PlayedSyncKey(); HmSave(); } catch (Exception) { }'],
   ['CloudedBorn.cs', 'return lot.IsResidentialLot && t != WorldType.Base && t != WorldType.Downtown;'],
   ['CloudedBorn.cs', 'if (r == CloudedCore.kCloudable) { r = CloudedCore.HeldGate(r, CldHeld(lot, hh)); if (r != CloudedCore.kCloudable) CbHeldBorn(id, r); }'],
   ['CloudedCensus.cs', 'if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));'],
   // docs/370 sec. 187: second mark pass, its home / held gate, the row read in the pass, the pass-1 deferral hook
   ['CloudedBorn.cs', 'if (r == CloudedCore.kHomeUnknownHh && hbUnit == 0) Cb2Defer(lot, markSp);'],
-  ['CloudedSaveBarrier.cs', 'write = delegate { if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return ea(); };'],
+  ['CloudedSaveBarrier.cs', 'write = delegate { if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return SgKeepWrite(travel, kind, delegate { return ea(); }); };'],
   ['CloudedSaveGuard.cs', 'while (CloudedCore.SaveRetry(left, travel || sSgMove, unchecked(System.Environment.TickCount - sSgT0)))'],
   ['CloudedSaveGuard.cs', 'bool hh = CarryExempt(LotManager.GetLot(e.Id));'],
   ['CloudedSaveGuard.cs', 'bool r = CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, '],
@@ -136,6 +145,59 @@ const SHAPES: [string, string][] = [
 ];
 const srcN: Record<string, string> = {};
 for (const [f, s] of SHAPES) if (!(srcN[f] ??= rd(f).replace(/\r\n/g, '\n')).includes(s)) fail(`wiring shape: ${f}: ${s.split('\n')[0]}`);
+
+// docs/2016, household things: where the calls stand, not only that they exist. get = the source of a shell ('' when it is not there)
+const bare = (s: string) => s.replace(/\/\/[^\n]*/g, '');
+function ownedWiring(get: (f: string) => string): string[] {
+  const no: string[] = [];
+  const need = (ok: boolean, what: string) => { if (!ok) no.push(what); };
+  // the texts come in this order, each after the one before
+  const order = (s: string, what: string, ...t: string[]) => { let at = -1; need(t.every((x) => (at = s.indexOf(x, at + 1)) >= 0), what); };
+  const body = (s: string, head: string) => { const a = s.indexOf(head), e = s.indexOf('\n        }\n', a); return a < 0 || e < 0 ? '' : s.slice(a, e); };
+  const rc = bare(get('CloudedRecloud.cs')), made = bare(get('CloudedHouseholdMade.cs')), oh = bare(get('CloudedOwnedHold.cs'));
+  const chain = bare(get('CloudedChain.cs')), lead = bare(get('ChainLead.cs'));
+  order(rc, 'take-out: the things are asked before the freeze resets anything', 'pre = OhRefusal(lot, vector, null, ohSeen);', 'if (pre != null)', 'FpoGlobalHold(vector); yield return true;');
+  const w = rc.indexOf('if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);'), wr = rc.indexOf('RcStage("write");', w), y = rc.indexOf('yield return', w);
+  need(w > 0 && wr > w && (y < 0 || y > wr), 'take-out: asked again in the step that writes, no yield before the write');
+  need(/if \(why != null\)\s*\{[^}]*\{ ans\[0\] = "recloud: " \+ rl; yield break; \}/.test(rc.slice(w, wr)), 'take-out: a refusal at the write ends the op with its answer');
+  // the chain's record of a refused lot goes back (ChLotBack) unless the answer says that Sims still leave (ChainLead.PassWaits)
+  const texts = body(oh, 'static string OhRefusal(');
+  need(texts.includes('return "object "') && texts.includes('return "owner check threw "'), 'refusal: the two texts');
+  need(!/desim in flight|far in flight|still leaves/.test(texts), 'refusal: no text says that Sims still leave');
+  if (chain) {
+    const cw = rc.indexOf('why = ChMayWrite(lot);');
+    need(cw > w && cw < wr, 'chain: the things are asked before ChMayWrite');
+    need(/finally \{[^}]*ChOutStopped\(id, ans\[0\]\); \}/.test(chain), 'chain: every end of a take-out tells ChOutStopped');
+    order(body(chain, 'static void ChOutStopped('), 'chain: a refused lot gives its reservation back', 'if (ChainLead.PassWaits(r.State, answer)) return;', 'ChLotBack(id, answer');
+    const waits = [...body(lead, 'public static bool PassWaits(').matchAll(/answer\.Contains\("([^"]+)"\)/g)].map((m) => m[1]);
+    need(waits.length > 0 && waits.every((x) => !texts.includes(x)), 'chain: no refusal text keeps the record waiting');
+  }
+  // the record: (b) what leaves a household inventory, (a) and (c) what a visit left, also inside things
+  order(bare(get('ModGuard.cs')), 'taken: after EA took it out, not a dispose', 'bool ok = RemOrig(', 'if (ok && !fromDispose) HmTaken(from, obj);');
+  need(body(made, 'static void HmTaken(').includes('s != null ? UdPlayer(s) : owner is IHouseholdInventory'), 'taken: household Sims and shared household inventories');
+  need(body(made, 'static List<GameObject> HmThings(').includes('HmContents(r[i], r);'), 'visit: things inside things are read');
+  order(texts, 'take-out: things inside things are asked', 'GameObject g = ask[i];', 'HmContents(g, ask);', 'if (OhHousehold(g, lot, ah, ref spawned)) return');
+  order(body(made, 'static void HmLotChanged('), 'visit: settled before its first look is dropped', 'if (!UdPlayer(s)) return;', 'if (HmForeign(to) && !HmPlayerOn(to, s)) HmArrive(to);', 'HmSettle(from);', 'if (!HmPlayerOn(from, s)) sHmBase.Remove(from.LotId);', 'sHmWhole = false;');
+  // the first look only with the household known, at the load mark or the world start
+  order(body(made, 'static void HmFirstLook('), 'first look: only with the household known, once', 'if (!sHmLoaded || sHmLooked || Household.ActiveHousehold == null) return;', 'sHmLooked = true;', 'HmArrive(s.LotCurrent);');
+  need(made.includes('if (!sCbWorldStarted) HmFirstLook();'), 'first look: never after the world start');
+  order(bare(get('CloudedBorn.cs')), 'first look: asked again at the world start', 'WbCompleteOrig();', 'sCbWorldStarted = true;', 'HmFirstLook();', 'CbLoadSnapTake();');
+  // our handler is never saved: EA's field is read before every attach, anything but "not marked" means no handler and no whole record
+  const load = body(made, 'static void HmLoad(');
+  need(/FieldInfo f = typeof\(Sim\)\.GetField\("sOnLotChangedDelegates",[^;]*\);\s*return f != null && f\.GetCustomAttributes\(typeof\(PersistableStaticAttribute\), true\)\.Length == 0;\s*\}\s*catch \(Exception\) \{ return false; \}/.test(made), 'handler: a field that is marked, missing or unreadable = may be saved');
+  order(load, 'handler: attached only when it is never saved', 'bool follow = HmHandlerStaysOut();', 'if (follow) Sim.OnLotChangedEvent += HmLotChanged;');
+  need(made.split('OnLotChangedEvent +=').length === 2, 'handler: attached in one place');
+  need(load.includes('sHmWhole = follow;') && load.includes('sHmWhole = DiagLine("played: ownsame") && DiagSend(6, 0) && follow;') && load.split('sHmWhole =').length === 3, 'record: whole only with the handler and the mark of the loaded save');
+  // the save: after EA's own, under the name it saved to, with every visit that still lasts
+  // OptionsModel.SaveGame returns before a queued save has written anything: only the write itself knows its file
+  order(body(bare(get('CloudedBorn.cs')), 'public static uint SaveGameHook('), 'save: the list is written right after a write that worked, to its own sidecar', 'uint r = SaveGameOrig(info, bIsTravelling);', 'if (r == 0 && !travel) try { PlayedSyncKey(); HmSave(); } catch (Exception) { }', 'return r;');
+  need(bare(get('CloudedBorn.cs')).split('HmSave(').length === 2, 'save: written once, not before the write');
+  need(!bare(get('DisposeSpread.cs')).includes('HmSave('), 'save: never at the end of the options save, which may only be queued');
+  order(body(made, 'static void HmSave('), 'save: running visits settled, then the list, then its end', 'if (sHmBase.ContainsKey(lot.LotId) || HmPlayerOn(lot, null)) HmSettle(lot);', '"played: ownput "', 'DiagLine("played: ownend");');
+  return no;
+}
+const shell = (f: string) => { try { return rd(f).replace(/\r\n/g, '\n'); } catch { return ''; } };
+for (const x of ownedWiring(shell)) fail(`owned wiring: ${x}`);
 
 if (process.argv.includes('--quick')) {
   if (bad) process.exit(1);
@@ -254,6 +316,43 @@ for (const [a, b] of [['f.DesimClear == kYes && f.HouseholdKnown == kYes && ', '
   const s = rd('CloudedCore.cs');
   if (s.split(a).length !== 2) { fail(`VacantRow anchor: ${a}`); continue; }
   if (run('mvr', ['CloudedCore.cs', s.replace(a, b)])) fail(`mutation survived: vacant row: ${a} -> ${b}`); else killed++;
+}
+// docs/2016 wiring: [file, name, exact text, replacement]; each must turn ownedWiring red
+const OWN: [string, string, string, string][] = [
+  ['CloudedRecloud.cs', 'things not asked before the freeze', 'pre = OhRefusal(lot, vector, null, ohSeen);', 'pre = null;'],
+  ['CloudedRecloud.cs', 'things not asked at the write', 'if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);', ''],
+  ['CloudedRecloud.cs', 'a yield between the last answer and the write', 'if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);', 'if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen); yield return true;'],
+  ['CloudedOwnedHold.cs', 'a refusal text keeps the chain record', ': owned by a household lot ("', ': owned by a household lot, still leaves ("'],
+  ['CloudedOwnedHold.cs', 'a throw text keeps the chain record', 'return "owner check threw "', 'return "owner check threw, desim in flight "'],
+  ['CloudedOwnedHold.cs', 'things in a container not asked', 'HmContents(g, ask);', ''],
+  ['ModGuard.cs', 'things taken out not recorded', 'if (ok && !fromDispose) HmTaken(from, obj);', ''],
+  ['ModGuard.cs', 'a dispose recorded', 'if (ok && !fromDispose) HmTaken(from, obj);', 'if (ok) HmTaken(from, obj);'],
+  ['CloudedHouseholdMade.cs', 'the shared household inventory not recorded', 's != null ? UdPlayer(s) : owner is IHouseholdInventory', 's != null && UdPlayer(s)'],
+  ['CloudedHouseholdMade.cs', 'things in a container not read', 'HmContents(r[i], r);', ';'],
+  ['CloudedHouseholdMade.cs', 'a visit not settled', '                HmSettle(from);\n', ''],
+  ['CloudedHouseholdMade.cs', 'a late first look at the second arrival', 'if (HmForeign(to) && !HmPlayerOn(to, s)) HmArrive(to);', 'HmArrive(to);'],
+  ['CloudedHouseholdMade.cs', 'first look with the household unknown', 'sHmLooked || Household.ActiveHousehold == null) return;', 'sHmLooked) return;'],
+  ['CloudedHouseholdMade.cs', 'first look at any time', 'if (!sCbWorldStarted) HmFirstLook();', 'HmFirstLook();'],
+  ['CloudedBorn.cs', 'first look not asked again', 'try { HmFirstLook(); } catch (Exception) { }', ''],
+  ['CloudedHouseholdMade.cs', 'handler attached unread', 'if (follow) Sim.OnLotChangedEvent += HmLotChanged;', 'Sim.OnLotChangedEvent += HmLotChanged;'],
+  ['CloudedHouseholdMade.cs', 'handler: field missing attaches', 'return f != null && f.GetCustomAttributes(typeof(PersistableStaticAttribute), true).Length == 0;', 'return f == null || f.GetCustomAttributes(typeof(PersistableStaticAttribute), true).Length == 0;'],
+  ['CloudedHouseholdMade.cs', 'handler: marked field attaches', 'f.GetCustomAttributes(typeof(PersistableStaticAttribute), true).Length == 0', 'f.GetCustomAttributes(typeof(PersistableStaticAttribute), true).Length >= 0'],
+  ['CloudedHouseholdMade.cs', 'record whole without the handler', 'DiagSend(6, 0) && follow;', 'DiagSend(6, 0);'],
+  ['CloudedHouseholdMade.cs', 'new game whole without the handler', 'sHmWhole = follow;', 'sHmWhole = true;'],
+  ['CloudedHouseholdMade.cs', 'record whole without the mark', 'DiagLine("played: ownsame") && ', ''],
+  ['CloudedHouseholdMade.cs', 'a visit without a first look not settled at the save', 'if (sHmBase.ContainsKey(lot.LotId) || HmPlayerOn(lot, null)) HmSettle(lot);', 'if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);'],
+  ['CloudedBorn.cs', 'the list written after a failed save', 'if (r == 0 && !travel) try { PlayedSyncKey();', 'if (!travel) try { PlayedSyncKey();'],
+  ['CloudedBorn.cs', 'the list written before the save', 'uint r = SaveGameOrig(info, bIsTravelling);', 'HmSave(); uint r = SaveGameOrig(info, bIsTravelling);'],
+  ['DisposeSpread.cs', 'the list written when the save is only queued', 'try { if (saved) StoneSidecarSave(); }', 'try { if (saved) HmSave(); if (saved) StoneSidecarSave(); }'],
+];
+if (shell('CloudedChain.cs')) OWN.push(
+  ['CloudedRecloud.cs', 'chain: the things asked after ChMayWrite', 'if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);', 'if (why == null) why = ChMayWrite(lot); if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);'],
+  ['CloudedChain.cs', 'chain: a stopped take-out not told', 'ChOutStopped(id, ans[0]); }', '}']);
+total += OWN.length;
+for (const [f, name, a, b] of OWN) {
+  const s = shell(f);
+  if (s.split(a).length !== 2) { fail(`owned wiring anchor not unique / missing: ${name}`); continue; }
+  if (ownedWiring((x) => (x === f ? s.replace(a, () => b) : shell(x))).length) killed++; else fail(`owned wiring mutation survived: ${name}`);
 }
 console.log(`householdexempt mutations: ${killed}/${total} killed`);
 if (bad) process.exit(1);

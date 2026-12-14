@@ -125,6 +125,14 @@ namespace Ts3Fixes
             return b != null && CloudedEpCensusCore.StationPieceOut(g is MultiGameObjectPiece, true, sCbStationLate.ContainsKey(b.ObjectId.Value));
         }
 
+        // diag: which object CbLateObj takes out of the count (class, id, product key, what holds it); its creator is the clouded-create line
+        static string CbLateName(GameObject g)
+        {
+            string key = "?";
+            try { key = World.ObjectGetProductKey(g.ObjectId).InstanceId.ToString("X"); } catch (Exception) { }
+            return g.GetType().FullName + " 0x" + g.ObjectId.Value.ToString("X16") + " key=" + key + " hidden=" + (int)g.GetHiddenFlags() + " parent=" + (g.Parent == null ? "none" : g.Parent.GetType().Name);
+        }
+
         // B: ids of the lot's objects (before / after the treasure roll)
         static List<ulong> CbLotObjIds(Lot lot)
         {

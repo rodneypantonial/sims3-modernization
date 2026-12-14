@@ -64,8 +64,8 @@ namespace Ts3Fixes
         {
             int[] k = PatchCounters();
             FsvDuePushes(now);
-            bool scan = k[kFr] != sFsvScan;
-            sFsvScan = k[kFr];
+            bool scan = k[kFsr] != sFsvScan;
+            sFsvScan = k[kFsr];
             if (!scan || !FrOn()) return;
             List<ulong> stale = null;
             foreach (KeyValuePair<ulong, ulong> e in sFsvVenue) { FM.Rec r = sFs.Find(e.Key); if (r == null || r.State != FM.PendingLive) (stale ?? (stale = new List<ulong>())).Add(e.Key); }
@@ -305,8 +305,8 @@ namespace Ts3Fixes
             if (what == "prebuild expect fixed")
             {
                 bool whole = FscWhole(out why);
-                return (FsvD(0) > 0 && FsvD(2) > 0 && k[kFr + 4] == 0 && whole ? "as expected: " : "WRONG: ") + "prebuilds " + FsvD(0) + ", outfits " + FsvD(1)
-                    + ", restores prebuilt " + FsvD(2) + ", not prebuilt " + FsvD(3) + ", budget over " + k[kFr + 4] + ", prebuilt set " + sFsv.Built + "; " + why;
+                return (FsvD(0) > 0 && FsvD(2) > 0 && k[kFsr + 4] == 0 && whole ? "as expected: " : "WRONG: ") + "prebuilds " + FsvD(0) + ", outfits " + FsvD(1)
+                    + ", restores prebuilt " + FsvD(2) + ", not prebuilt " + FsvD(3) + ", budget over " + k[kFsr + 4] + ", prebuilt set " + sFsv.Built + "; " + why;
             }
             if (what == "visit-arm")
             {

@@ -21,6 +21,8 @@
 // mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
 // mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
 // mutant: ["giving up is silent", "round == 1 || wait < 0", "round == 1"]
+// mutant: ["a lot without scripts does not hold the trip", "SgOut().Count > 0 || sSgNoScript.Count > 0 || ", "SgOut().Count > 0 || "]
+// mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
@@ -66,10 +68,10 @@ namespace Ts3Fixes
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
         {
-            return SgOut().Count > 0 || sSgShort.Count > 0 || sCbChecks.Count > 0 || sFpoIt != null || sRcSlice != null || sSpiFlight != 0 || sSpiLoading.Count > 0;
+            return SgOut().Count > 0 || sSgNoScript.Count > 0 || sSgShort.Count > 0 || sCbChecks.Count > 0 || sFpoIt != null || sRcSlice != null || sSpiFlight != 0 || sSpiLoading.Count > 0;
         }
 
-        static int ThLeft() { try { return SgOut().Count + sSgShort.Count; } catch (Exception) { return -1; } }
+        static int ThLeft() { try { return SgOut().Count + sSgNoScript.Count + sSgShort.Count; } catch (Exception) { return -1; } }
 
         // one normal save up to EA's write; false = the save would have been refused, or it threw
         static bool ThAttempt()

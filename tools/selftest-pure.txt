@@ -50,7 +50,6 @@ tools/harness/audit/judge.ts
 tools/harness/reach-check.ts
 tools/harness/realism.ts
 tools/harness/repro-order-check.ts
-tools/harness/scratch-files.ts
 tools/harness/session-reuse.ts
 tools/harness/snap-report.ts
 tools/harness/snapshot-worlds.ts
@@ -668,3 +667,5 @@ tools/selftest/cslreader/run.ts SLOW
 tools/selftest/namedwarphold/run.ts TIMING
 tools/selftest/playwait/run.ts
 tools/selftest/savewiring/run.ts
+# savemark-1214 (keep_save self-test compares file mtimes with Date.now): not PURE
+tools/harness/scratch-files.ts TIMING

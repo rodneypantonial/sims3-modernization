@@ -197,7 +197,7 @@ static class FrozenTest
         }
         Check(FrozenPageOutCore.FMore(0, 10000, 0) && FrozenPageOutCore.FMore(99999, 10000, 0), "the first step always runs");
         Check(FrozenPageOutCore.FMore(9999, 10000, 3) && !FrozenPageOutCore.FMore(10000, 10000, 3) && !FrozenPageOutCore.FMore(20000, 10000, 1), "budget boundary: elapsed < budget runs on");
-        Check(FrozenPageOutCore.kFBudgetUs == 10000L, "F budget 10 ms");
+        Check(FrozenPageOutCore.kFBudgetUs == 5000L, "F budget 5 ms");
         // the census guard
         Check(FrozenPageOutCore.SameIds(Ids(4, 0x10), Ids(4, 0x10)) && FrozenPageOutCore.SameIds(new List<ulong>(), new List<ulong>()), "same ids pass");
         Check(!FrozenPageOutCore.SameIds(Ids(4, 0x10), Ids(5, 0x10)) && !FrozenPageOutCore.SameIds(Ids(5, 0x10), Ids(4, 0x10)), "a count change fails");

@@ -33,9 +33,14 @@ namespace Ts3Fixes
     static class CloudedIc
     {
         public static int Count() { return Fixes.Rows.Count; }
+        public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
+        public static int Carry(int op, uint lo, uint hi) { Fixes.Order.Add("carry" + op); return op == 12 ? Armed : op == 13 ? KeepRes : -1; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
         public static int LotCount(uint lo, uint hi) { if (Fixes.LineThrows) throw new InvalidOperationException(); return Fixes.OnLot; }
         public static ulong Id(int i) { return Fixes.Rows[i]; }
+        public static uint All, OnSaved, DefN; public static int V;   // the save's id list of a deferred lot: objects it names, of them on the lot now (~0 = not known), the row's count
+        public static int Version() { return V; }
+        public static uint DeferRow(uint lo, uint hi, int what) { return what == 5 ? All : what == 4 ? OnSaved : what == 0 ? DefN : what == 1 ? 1 : uint.MaxValue; }
         public static int PagedState(uint lo, uint hi) { return Fixes.Paged.Contains(((ulong)hi << 32) | lo) ? (int)CloudedCore.kFlagPaged : 0; }
     }
 
@@ -53,7 +58,7 @@ namespace Ts3Fixes
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
         // ---- stubs ----
-        class CbCheck { public int Rc; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
+        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
         static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
@@ -113,6 +118,10 @@ namespace Ts3Fixes
         static int CbPageInTreeMerged(ulong id, CbLotState st) { st.Count += TreeN; return TreeN; }
         static void CbLeftDuringWait(ulong id, CbLotState st) { st.Count += LeftN; }
         static bool CarryExempt(Lot lot) { return Exempt.Contains(lot.LotId); }
+        public static List<string> Order = new List<string>(), Notices = new List<string>();   // what the full-copy write did, in order; the player's notices
+        static void SgNotice(string text) { Notices.Add(text); Order.Add("notice"); }
+        static bool LiveCb = true;
+        static bool CbLive() { return LiveCb; }
 
         // ---- checks ----
         static int sBad, sN;
@@ -126,6 +135,7 @@ namespace Ts3Fixes
         {
             Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); Diag.Clear(); Classes = 1; How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
             Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
+            CloudedIc.All = CloudedIc.OnSaved = uint.MaxValue; CloudedIc.DefN = 3; CloudedIc.V = 19;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
             Instantiator.kCloudedSaveRefuseShort = true; SgShortReset(); SgBegin(); Log.Clear();
         }
@@ -159,7 +169,8 @@ namespace Ts3Fixes
             Ok(Lost(Ls(RecloudCore.EffectLine(1, 2)), Ls(), no).Count == 0, "effect lines do not count");
             Ok(Lost(Ls(L(1, "A")), Ls(L(1, "Other")), no).Count == 0, "an object on the lot without a census line of its class");
             Ok(CloudedSaveGuardCore.StillLost(Ls("a", "b"), null).Count == 2 && CloudedSaveGuardCore.StillLost(Ls("a", "b"), Ls("b")).Count == 1, "later look");
-            Ok(CloudedSaveGuardCore.Refuses(true, false, false, false, false) && !CloudedSaveGuardCore.Refuses(false, false, false, false, true) && !CloudedSaveGuardCore.Refuses(true, true, false, false, true) && !CloudedSaveGuardCore.Refuses(true, false, true, false, true), "refuses");
+            Ok(CloudedSaveGuardCore.Refuses(true, false, false, false, false) && !CloudedSaveGuardCore.Refuses(false, false, false, false, true) && !CloudedSaveGuardCore.Refuses(true, true, false, false, true) && CloudedSaveGuardCore.Refuses(true, false, true, false, true), "refuses");
+            Ok(CloudedSaveGuardCore.Refuses(true, false, true, false, false) && !CloudedSaveGuardCore.Refuses(true, false, true, true, true) && !CloudedSaveGuardCore.Refuses(true, false, true, true, false) && !CloudedSaveGuardCore.Refuses(true, true, true, false, false), "household or unknown scope: checked, refused once, never for good, travel only logs");
             Ok(!CloudedSaveGuardCore.Refuses(true, false, false, true, false) && CloudedSaveGuardCore.Refuses(true, false, false, true, true), "asked before: only the setting refuses again");
             Ok(CloudedSaveGuardCore.Kind(Ls("A.B", "Sims3.Gameplay.Visa.MovingWorldUtil.SaveGameForWorldMove")) == CloudedSaveGuardCore.kMove && CloudedSaveGuardCore.Kind(Ls("X.Passport.SaveWhenModalExits")) == CloudedSaveGuardCore.kBackground
                 && CloudedSaveGuardCore.Kind(Ls("Sims3.Gameplay.Core.AutoSave.Simulate")) == CloudedSaveGuardCore.kBackground && CloudedSaveGuardCore.Kind(Ls("A.B")) == "save", "kind");
@@ -191,6 +202,52 @@ namespace Ts3Fixes
             Graves.Clear(); Back.Clear(); Reset();
         }
 
+        // a deferred lot is judged by the ids its save names, not by a count that an extra object can fill up
+        static void SavedIds()
+        {
+            CbCheck k;
+            foreach (int rc in new int[] { 0, -21 })
+            {
+                Reset(); k = K(10, 3); k.Defer = true; Count = 3; CloudedIc.All = 3; CloudedIc.OnSaved = 2;
+                Ok(SgLoaded(k, rc, false) == rc && k.RowLost == 1, "saved ids: one lost, rc=" + rc); SgJudge(k, null, null, 0);
+                Ok(SgRefuse(false, "save") && Logged("saved-ids lost=1 source=3"), "saved ids: one lost behind an equal count is refused, rc=" + rc);
+                SgBegin(); CloudedIc.OnSaved = 1; Ok(SgRefuse(false, "save") && Logged("saved-ids lost=2 source=3"), "saved ids: asked again at every save");
+                SgBegin(); CloudedIc.OnSaved = 3; Ok(!SgRefuse(false, "save") && sSgShort.Count == 0, "saved ids: back again, the save goes on");
+            }
+            Reset(); k = K(10, 3); k.Defer = true; Count = 3; CloudedIc.All = CloudedIc.OnSaved = 3; SgLoaded(k, 0, false); SgJudge(k, null, null, 0);
+            Ok(k.RowLost == 0 && sSgShort.Count == 0 && Unjudged() == "" && !SgRefuse(false, "save"), "saved ids: the exact set passes");
+            CloudedIc.OnSaved = 2; SgJudge(k, null, null, 0); Ok(sSgShort.Count == 0 && !SgRefuse(false, "save"), "saved ids: what a Sim takes after the load is no loss");
+            CloudedIc.All = uint.MaxValue; Ok(SgRowLost(10) == 0, "saved ids: no id list (older save)"); CloudedIc.All = 3; CloudedIc.OnSaved = uint.MaxValue; Ok(SgRowLost(10) == 0, "saved ids: lot not readable");
+            CloudedIc.OnSaved = 2; CloudedIc.V = 18; Ok(SgRowLost(10) == 0, "saved ids: an older native does not know them"); CloudedIc.V = 19; Ok(SgRowLost(10) == 1, "saved ids: this one does");
+            CloudedIc.All = uint.MaxValue; k = K(10, 3); k.Defer = true; Count = 2; SgLoaded(k, 0, false); SgJudge(k, null, null, 0); Ok(SgRefuse(false, "save") && Logged("objects=2 source=3"), "saved ids: an older save keeps the count rule");
+            Reset(); CloudedIc.All = 3; CloudedIc.OnSaved = 2; k = K(10, 3); SgLoaded(k, 0, false); Ok(k.RowLost == 0, "saved ids: a born row is not asked");
+            k.Defer = true; Ok(SgLoaded(k, -7, false) == -7 && k.RowLost == 0, "saved ids: a refused page-in is not asked");
+            // load-now: no check comes for the lot, the verdict is made there
+            Reset(); Count = 3; CloudedIc.All = 3; CloudedIc.OnSaved = 2; SgRowShort(10); Ok(sSgShort.Count == 1 && SgRefuse(false, "save") && Logged("saved-ids lost=1 source=3"), "load-now: a lost object is refused at the next save");
+            // review F7: the row of a lot that is not in the town ended at load-now: one line, nothing held
+            Reset(); LotManager.None = 10; CloudedIc.All = 3; CloudedIc.OnSaved = 0; OnLot = -1; SgRowShort(10);
+            Ok(sSgShort.Count == 0 && Log.Count == 1 && Logged("load-now ended the row of lot=0x000000000000000A, which is not in the town") && !SgRefuse(false, "save") && !SgRefuse(false, CloudedSaveGuardCore.kHold), "load-now: a lot that is gone is named once, no save or trip held");
+            Reset(); LotManager.None = 10; CloudedIc.All = 3; CloudedIc.OnSaved = 0; OnLot = 0; SgRowShort(10); Ok(sSgShort.Count == 1, "load-now: a lot native still counts is judged");
+            Reset(); LotManager.None = 0; CloudedIc.All = 3; CloudedIc.OnSaved = 0; OnLot = -1; SgRowShort(10); Ok(sSgShort.Count == 1, "load-now: a lot the town has is judged"); OnLot = 0;
+            Reset(); Count = 2; CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 3; SgRowShort(10); Ok(sSgShort.Count == 0 && !SgRefuse(false, "save"), "load-now: every saved id in, nothing to judge");
+            // one too many (native -21 with every saved id there): doubled by the load, refused like a short lot; what stood there before is not
+            Reset(); CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 4;
+            Ok(SgRowExtra(10, -1) == 1 && SgRowExtra(10, 0) == 1 && SgRowExtra(10, 1) == 0, "one too many: counted, what stood there before is not");
+            CloudedIc.V = 18; Ok(SgRowExtra(10, 0) == 0, "one too many: an older native does not know the ids"); CloudedIc.V = 19;
+            CloudedIc.All = uint.MaxValue; Ok(SgRowExtra(10, 0) == 0, "one too many: no id list, the count rule decides"); CloudedIc.All = 3;
+            CloudedIc.OnSaved = uint.MaxValue; Ok(SgRowExtra(10, 0) == 0, "one too many: lot not readable"); CloudedIc.OnSaved = 3;
+            OnLot = -1; Ok(SgRowExtra(10, 0) == 0, "one too many: no lot"); OnLot = 4;
+            k = K(10, 3); k.Defer = true; Count = 4; k.RowExtra = SgRowExtra(10, 0); SgJudge(k, null, null, 0);
+            Ok(SgRefuse(false, "save") && Logged("saved-ids extra=1 source=3"), "one too many: a page-in that doubled an object is refused");
+            OnLot = 3; SgBegin(); Ok(SgRefuse(false, "save"), "one too many: judged at the load, not asked again (scripts make objects)");
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 4; Count = 4; k = K(10, 3); k.Defer = true; k.RowExtra = SgRowExtra(10, 0); SgJudge(k, null, null, 0);
+            Ok(SgRefuse(false, "save"), "one too many, release default: the first save is refused"); SgBegin(); Ok(!SgRefuse(false, "save") && Logged("refused before"), "one too many, release default: then written");
+            Reset(); CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 4; Count = 4; SgRowShort(10);
+            Ok(sSgShort.Count == 1 && SgRefuse(false, "save") && Logged("saved-ids extra=1 source=3"), "load-now: one too many is refused at the next save");
+            OnLot = 0;
+            Reset();
+        }
+
         static void Game()
         {
             GraveCases();
@@ -219,9 +276,13 @@ namespace Ts3Fixes
             // what leaves later does not count, the lot heals when the lost one is replaced
             Live = Ls(L(1, "A"), L(8, "C")); SgBegin(); Ok(!SgRefuse(false, "save") && sSgShort.Count == 0, "replaced later = whole; a later loss never refuses");
             SgJudge(k, src, null, 0); Ok(sSgShort.Count == 1, "short again"); SgShortReset(); Ok(!SgRefuse(false, "save"), "world quit clears");
-            // two lots, the first in the list whole-hearted short, the second household
+            // review F6: a household or unknown-scope lot is checked too: refused once (also with the test setting), then written after a full copy
+            Reset(); Exempt.Add(10); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
+            Ok(SgRefuse(false, "save") && Logged("(save refused: EA keeps the old file) household or unknown scope") && Notices.Count == 1, "household / unknown scope: the first save is refused, the player told");
+            SgBegin(); Order.Clear(); Ok(!SgRefuse(false, "save") && Logged("(refused before: written as it is) household or unknown scope") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "household / unknown scope: never refused for good, copied first");
+            Exempt.Clear(); SgBegin(); Ok(SgRefuse(false, "save"), "the test setting: another lot is refused at every save");
+            // two lots, the first in the list household, the second not
             Reset(); Exempt.Add(10); SgJudge(K(10, 3), src, null, 0);
-            Ok(!SgRefuse(false, "save") && Logged("household or unknown scope: not refused"), "household / unknown scope only logs");
             SgJudge(K(11, 3), src, null, 0); Ok(SgRefuse(false, "save"), "another short lot still refuses");
             Reset(); SgJudge(K(11, 3), src, null, 0); Ok(!SgRefuse(true, "travel save") && Logged("town move: not refused"), "travel only logs");
             // not judged
@@ -271,14 +332,29 @@ namespace Ts3Fixes
             Rows.Add(10); SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && !SgOutAsked(SgOut()), "out: out again starts anew");
             SgShortReset(); Ok(sSgOutAsked.Count == 0, "out: world quit clears");
             SgBegin(); Ok(SgOutRefuse(null, false, "save"), "out: unknown count refused"); SgBegin(); Ok(SgOutRefuse(null, false, "save") && !SgOutRefuse(null, true, "travel"), "out: unknown count, next save refused too");
-            // sec. 233: a lot that is in without its saved scripts (its row has ended): out at every save, named once, never loaded again
+            // sec. 233: a lot that is in without its saved scripts (its row has ended): named once, never loaded again. Review F4: the player's
+            // save is refused once and told why, then every save goes on after a notice and a full copy; trips and the hold never wait for it
             SgShortReset(); Rows.Clear(); Def.Clear(); How.Clear(); Log.Clear(); SgBegin(); Ok(!SgOutRefuse(SgOut(), false, "save"), "no scripts: nothing yet");
             SgNoScript(12, "t"); Ok(Logged("ERROR lot=0x000000000000000C has objects without their saved scripts (t)"), "no scripts: named"); Log.Clear(); SgNoScript(12, "u"); Ok(Log.Count == 0, "no scripts: named once");
             Ok(SgHold(12) && SgRetryLeft() == 0 && SgOutReason(12) == "no saved scripts, t", "no scripts: no second load: " + SgOutReason(12));
-            for (int i = 0; i < 3; i++) { SgBegin(); List<ulong> o = SgOut(); Ok(SgOutRefuse(o, false, "save") && o.Count == 1 && o[0] == 12, "no scripts: save " + i + " refused, the lot is named"); }
+            SgBegin(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && sSgAskNoScript == 0 && sSgNoScriptAsked.Count == 0, "no scripts: a background save before the question is refused, asks nobody");
+            Ok(!SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kHold) && sSgKeepNoScript.Count == 1 && sSgNoScriptAsked.Count == 0, "no scripts: the travel hold never waits for it");
+            Ok(!SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kMove) && sSgKeepNoScript.Count == 1, "no scripts: a town move that can be stopped goes on");
+            { SgBegin(); List<ulong> o = SgOut(); Ok(SgOutRefuse(o, false, "save") && o.Count == 1 && o[0] == 12 && sSgAskNoScript == 1 && sSgKeepNoScript.Count == 0, "no scripts: the first save is refused, the lot is named, the player is told"); }
+            sCarryRedo = true; SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgAskNoScript == 0, "no scripts: the retry of the same save is refused, told once"); sCarryRedo = false;
+            Notices.Clear(); Order.Clear(); CloudedIc.Armed = CloudedIc.KeepRes = 1; sSgKeepShort.Clear();
+            SgBegin(); Ok(!SgOutRefuse(SgOut(), false, "save") && sSgKeepNoScript.Count == 1, "no scripts: the next save goes on");
+            Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13" && Notices.Count == 1 && Notices[0].StartsWith("Saving the town as it is: 1 lot in this town has objects without their saved scripts. A full copy")
+                && Logged("full copy before the write kind=save short=0 no-scripts=1: copied"), "no scripts: told, copied, then written");
+            SgBegin(); Ok(!SgOutRefuse(SgOut(), false, "save") && sSgKeepNoScript.Count == 0 && !SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground), "no scripts: copied once; a background save after the question goes on");
             Ok(!SgOutRefuse(SgOut(), true, "travel"), "no scripts: a travel save goes on");
-            Rows.Add(12); Def.Add(12); { List<ulong> o = SgOut(); Ok(SgOutRefuse(o, false, "save") && o.Count == 1, "no scripts: a lot that is out is counted once"); } Rows.Clear(); Def.Clear();
-            SgShortReset(); Ok(sSgNoScript.Count == 0 && !SgOutRefuse(SgOut(), false, "save"), "no scripts: world quit clears");
+            Rows.Add(12); Def.Add(12); { List<ulong> o = SgOut(); Ok(!SgOutRefuse(o, false, "save") && o.Count == 1, "no scripts: a lot that is out is counted once, by the no-scripts rule"); }
+            Rows.Add(13); Def.Add(13); SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && SgOutRefuse(SgOut(), false, "save"), "no scripts: another lot that is out is still refused"); Rows.Clear(); Def.Clear();
+            SgShortReset(); Ok(sSgNoScript.Count == 0 && sSgNoScriptAsked.Count == 0 && sSgNoScriptKept.Count == 0 && !SgOutRefuse(SgOut(), false, "save"), "no scripts: world quit clears");
+            // a trip with the lot: no hold, then the travel save copies (it writes the working copy the next save after the trip writes)
+            SgNoScript(12, "t"); SgBegin(); Order.Clear(); Ok(!SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kHold) && SgKeepWrite(false, CloudedSaveGuardCore.kHold, W0) == 0 && Did() == "write", "no scripts: the hold writes nothing, copies nothing");
+            Ok(!SgOutRefuse(SgOut(), true, "travel save") && SgKeepWrite(true, "travel save", W0) == 0 && Did() == "carry12,notice,write,carry13" && Logged("kind=travel save travel short=0 no-scripts=1: copied"), "no scripts: the trip goes on after a full copy");
+            SgShortReset(); Notices.Clear();
             SgShortReset(); Def.Clear(); Instantiator.kCloudedSaveRefuseShort = false;
             // town move: long retry, never refused; background save: refused, the question stays open
             Reset(); Rows.Add(10); PageInAfter = 1; sSgMove = true; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
@@ -347,6 +423,9 @@ namespace Ts3Fixes
             SgShortReset(); Count = 5; sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src; SgJudge(k, null, null, 0); Ok(sSgShort.Count == 1, "saved census of a re-cloud row");
             Reset(); k = K(10, 3); Count = 3; Live = Ls(L(1, "A"), L(2, "B"), L(9, "X")); sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src; SgJudge(k, null, null, 0);
             Ok(SgRefuse(false, "save") && Logged("lot=0x000000000000000A lost=1 source=3 first " + L(3, "C")), "saved census of a re-cloud row: the count is right, the lost object is found by id");
+            // world quit: the last save's census of a re-cloud row is another save's after the next load (false "lost")
+            Reset(); k = K(10, 3); Count = 3; Live = Ls(L(1, "A"), L(2, "B"), L(9, "X")); sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src;
+            SgShortReset(); SgJudge(k, null, null, 0); Ok(sSgSaved == null && sSgShort.Count == 0 && !SgRefuse(false, "save"), "world quit drops the last save's census");
             // kept set pieces: counted once
             Reset(); sCbKept[10] = new List<ObjectGuid> { new ObjectGuid(5), new ObjectGuid(6), new ObjectGuid(7), new ObjectGuid(8) };
             Kept[5] = new Sims3.Gameplay.Objects.Decorations.Mimics.MovieSetPiece(); Kept[6] = new Sims3.Gameplay.Objects.Decorations.Mimics.Other();
@@ -427,6 +506,8 @@ namespace Ts3Fixes
             open(); for (int i = 0; i < 8; i++) { if (i < 6 && sSgPartial.ContainsKey(10) && sCbBackoff[10] != long.MaxValue) sCbBackoff.Clear(); PageIn(page, 0); }
             Ok(sC[9336] == c6 + 1 + CloudedSaveGuardCore.kShortLoads && Lines("FAIL page-in short") == CloudedSaveGuardCore.kShortLoads && Lines("ERROR short page-in not repaired lot=0x000000000000000A found=1 stored=22 loads=4") == 1 && sC[9338] == c8 + 1, "short for good: " + (sC[9336] - c6 - 1) + " loads, one last line");
             sCbBackoff[11] = long.MaxValue; Ok(SgWait(10) && !SgWait(11) && Rows.Contains(10) && Live.Count == 1, "short for good: still marked, still out");
+            sSgPartial[12] = 1; sCbBackoff.Clear(); foreach (ulong id in sSgPartial.Keys) SgBackoff(id);   // CbWorldLoaded, after load-now gave up on 10
+            Ok(SgWait(10) && sCbBackoff[10] == long.MaxValue && !sCbBackoff.ContainsKey(12) && !sCbBackoff.ContainsKey(11), "short for good: the world load does not start it again, a lot with tries left is tried"); sSgPartial.Remove(12);
             sSaveBarrier = true; SgBegin(); Ok(!SgWait(10) && PageIn(page, 0) == S && SgRefuse(false, "save") && SgOut().Contains(10) && Lines("FAIL page-in short") == CloudedSaveGuardCore.kShortLoads, "short for good: the save loads again, is refused, no more lines");
             Ok(PageIn(page, all) == 0 && SgOut().Count == 0 && !SgRefuse(false, "save"), "short for good: the save's load heals it");
             // whole lots native answers -21 for: effects, an object kept elsewhere, a replaced one
@@ -456,9 +537,64 @@ namespace Ts3Fixes
             Reset(); CloudedIc.Skip = false; sCbBackoff.Clear(); sRcDropEnd.Clear();
         }
 
+        static string Did() { string r = string.Join(",", Order.ToArray()); Order.Clear(); return r; }
+        static uint W0() { Order.Add("write"); return 0; }
+
+        // review F1 (Rodney: warn, make a full copy of the save, then save): a lot written as it is over the save file, with the release default
+        static void KeepCases()
+        {
+            List<string> src = Ls(L(1, "A"), L(2, "B"), L(3, "C"));
+            SgWriteFn ea = W0;
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0);
+            CloudedIc.Armed = CloudedIc.KeepRes = 1; Notices.Clear(); Order.Clear();
+            Ok(SgRefuse(false, "save") && Notices.Count == 1 && Notices[0].StartsWith("Not saved yet: 1 lot in this town came back with objects missing"), "copy: the first save is refused and the player is told why");
+            SgBegin(); Notices.Clear(); Order.Clear();
+            Ok(!SgRefuse(false, "save") && Notices.Count == 0 && Order.Count == 0, "copy: the next save is let through");
+            Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices[0].Contains("A full copy of your save is made first")
+                && Logged("full copy before the write kind=save short=1 no-scripts=0: copied write=0"), "copy: told, armed, then written");
+            Notices.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "copy: one write uses the lots once");
+            SgBegin(); Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", ea) == 0 && Did() == "write" && Notices.Count == 0, "copy: once per loss, its save file holds it now");
+            SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "copy: a new loss of the lot gets its own copy");
+            // the copy failed: the save is written, the player is told, the next save copies again
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear();
+            Ok(SgKeepWrite(false, "save", ea) == 0 && Notices.Count == 2 && Notices[1] == CloudedSaveGuardCore.kKeepFailed && Logged(": copy failed write=0"), "copy failed: written, told");
+            CloudedIc.KeepRes = 1; Order.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "copy failed: tried again at the next save");
+            // Save As: no old save of that name, the file loaded stays as it was
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            CloudedIc.KeepRes = 2; Order.Clear(); SgKeepWrite(false, "save", ea); Order.Clear(); SgBegin(); SgRefuse(false, "save");
+            Ok(Logged("no old save of that name") && SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "Save As: no copy needed, not asked again"); CloudedIc.KeepRes = 1;
+            // no copy can be made (save hooks off, older native): the save goes on, the notice says so, once
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            CloudedIc.Armed = -1; Notices.Clear(); Order.Clear();
+            Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write" && Notices[0].Contains("No copy of your save could be made"), "no copy possible: told, written");
+            SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "no copy possible: told once"); CloudedIc.Armed = 1;
+            // a travel save leaves the save file; the travel hold writes nothing; a town move writes the save file
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
+            Ok(!SgRefuse(true, "travel save") && SgKeepWrite(true, "travel save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices.Count == 1, "travel save: told, copied (the save after the trip writes it)");
+            SgJudge(K(10, 3), src, null, 0); Order.Clear();
+            Ok(!SgRefuse(false, CloudedSaveGuardCore.kMove) && SgKeepWrite(false, CloudedSaveGuardCore.kMove, ea) == 0 && Did() == "carry12,notice,write,carry13", "town move: told, copied, written");
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
+            Ok(SgRefuse(false, CloudedSaveGuardCore.kHold) && Notices.Count == 0, "travel hold: refused once, no save notice");
+            SgBegin(); Ok(!SgRefuse(false, CloudedSaveGuardCore.kHold) && SgKeepWrite(false, CloudedSaveGuardCore.kHold, ea) == 0 && Did() == "write", "travel hold: nothing written, no copy");
+            Ok(SgRefuse(false, CloudedSaveGuardCore.kBackground) == false && Notices.Count == 0, "background save after the question: written");
+            Reset(); Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
+            Ok(SgRefuse(false, CloudedSaveGuardCore.kBackground) && Notices.Count == 0, "background save: refused, nobody told");
+            Ok(SgRefuse(false, "save") && Notices.Count == 1, "test setting: told at the first refusal"); SgBegin(); Ok(SgRefuse(false, "save") && Notices.Count == 1, "test setting: told once");
+            // a write without the guard (harness guard off) never uses an earlier write's lots
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            sSgOff = true; Order.Clear(); Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "guard off: no copy of an earlier write's lots"); sSgOff = false;
+            // a refused write leaves its lists; a write that is not live (no SgRefuse) never copies for them
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgJudge(K(11, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgJudge(K(12, 3), src, null, 0);
+            Ok(SgRefuse(false, "save") && sSgKeepShort.Count == 2, "a refused write: its lists stay");
+            LiveCb = false; Order.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "not live: no copy for a refused write's lots"); LiveCb = true;
+            Ok(CloudedSaveGuardCore.AskNotice(2, 1).Contains("2 lots in this town came back") && CloudedSaveGuardCore.AskNotice(0, 1).StartsWith("Not saved yet: 1 lot in this town has objects without") && CloudedSaveGuardCore.AskNotice(0, 2).Contains("2 lots in this town have objects"), "notice words");
+            Reset(); Notices.Clear(); Order.Clear();
+        }
+
         public static int Main()
         {
-            Core(); Game();
+            Core(); SavedIds(); Game(); KeepCases();
             Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
             return sBad == 0 ? 0 : 1;
         }

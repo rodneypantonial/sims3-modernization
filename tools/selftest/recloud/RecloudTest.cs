@@ -323,9 +323,14 @@ static class RecloudTest
         Chk(RecloudCore.DiffRow(1UL, "extra", RecloudCore.CensusLine(0xABUL, "Sims3.Gameplay.Objects.FoodObjects.Pumpkin"), null) == "cloudedborn: objdiff lot=0x0000000000000001 kind=extra class=Sims3.Gameplay.Objects.FoodObjects.Pumpkin key=- id=00000000000000AB pos=- owner=-", "diff row: script object by id");
         Chk(RecloudCore.DiffRow(1UL, "missing", RecloudCore.CensusLine(0xABUL, null), null).Contains(" class=<no_script> key=- id=00000000000000AB "), "diff row: native-only by id");
         // docs/370 §114 sliced drop: budget check before each object; the summary line the queue requires
-        Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs, 1) && RecloudCore.SliceMore(9999, 10000, 1) && !RecloudCore.SliceMore(10000, 10000, 1), "slice: work until the budget is used");
+        Chk(!CloudedLimits.Over(14999, CloudedLimits.kLoadMs) && CloudedLimits.Over(15000, CloudedLimits.kLoadMs) && CloudedLimits.kDropMs == 15000 && CloudedLimits.kRetryMs == 60000, "limits: load 15 s, take-out 5 s, queued take-out 60 s");
+        Chk(!CloudedLimits.Hurry(2499, 5000) && CloudedLimits.Hurry(2500, 5000), "limits: full budget from half of the limit on");
+        Chk(!CloudedLimits.Late(false, 1000000, 2000000, 6999999) && CloudedLimits.Late(false, 1000000, 2000000, 7000000) && CloudedLimits.Late(false, 2000000, 1000000, 7000000) && !CloudedLimits.Late(false, 2000000, 1000000, 6999999), "limits: a needed load is late 5 s after its deadline or its request, the later one");
+        Chk(!CloudedLimits.Late(true, 1, 1, 99000000) && !CloudedLimits.Late(false, 1, long.MaxValue, 99000000), "limits: a preload or a load without deadline is never late");
+        Chk(CloudedLimits.Line("load", 0x10UL, 15010, 15000, "finished") == "lot-limit: load lot=0x0000000000000010 ms=15010 limit-ms=15000 end=finished", "limits: line");
+        Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs, 1) && !RecloudCore.SliceMore(RecloudCore.kSliceBudgetUs, RecloudCore.kSliceBudgetUs, 1) && RecloudCore.SliceMore(9999, 10000, 1) && !RecloudCore.SliceMore(10000, 10000, 1), "slice: work until the budget is used");
         Chk(RecloudCore.SliceMore(16000, 10000, 0) && !RecloudCore.SliceMore(16000, 10000, 1), "slice: one object per step even when the absorb used the budget (c1207r2f stall)");
-        Chk(RecloudCore.kSliceBudgetUs >= 8000 && RecloudCore.kSliceBudgetUs <= 16000, "slice: budget 8-16 ms");
+        Chk(RecloudCore.kSliceBudgetUs >= 2000 && RecloudCore.kSliceBudgetUs + 2700 <= 8000, "slice: budget plus one average Destroy within 8 ms");
         {   // docs/384 §4.1 r2j absorb index: every dead one taken once, the live ones stay, none tested again once taken
             List<int> live = new List<int>(new int[] { 1, 2, 3, 4, 5, 6 }), taken = new List<int>();
             Predicate<int> dead = delegate (int v) { return v % 2 == 0 || v == 5; };
@@ -345,7 +350,7 @@ static class RecloudTest
         Chk(!RecloudCore.OutByDrop(false, false, false, true) && !RecloudCore.OutByDrop(false, true, false, false), "ring: a game record or the baseline explains it");
         Chk(RecloudCore.OutByDrop(false, false, false, false), "ring: dead without any record counts against the drop");
         Chk(RecloudCore.OutByDrop(false, false, true, true) && !RecloudCore.OutByDrop(false, true, true, false), "ring lost or off: the full walk's rule (not in the baseline)");
-        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.25, 1951.04, 16.36, 11.36, 0.84, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=10", "slice: summary line");
+        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.25, 1951.04, 16.36, 11.36, 0.84, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=5", "slice: summary line");
         Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
         // triage 1209: the resumable static scan visits the same fields in the same order as one call; the stage and l3 lines; the careers random-pick rule
         {
@@ -367,7 +372,7 @@ static class RecloudTest
         }
         Chk(RecloudCore.EndLine(0x7D6F001A00D62480UL, 1.04, 2.5, 150.25, false, 3.0, 0.5) == "recloud: sliced-end lot=0x7D6F001A00D62480 ring-ms=1.0 dropborn-ms=2.5 static-ms=150.3 static=sync tokscan-ms=3.0 rest-ms=0.5 total-ms=157.3", "stage line: sync");
         Chk(RecloudCore.EndLine(1UL, 0, 0, 0, true, 0, 0).Contains(" static=deferred "), "stage line: deferred");
-        Chk(RecloudCore.StaticScanLine(0x7D6F001A00D62480UL, 3200, 40, 410.04, 380.5, 10.9, 2) == "clouded-ids: static scan lot=0x7D6F001A00D62480 fields=3200 ticks=40 total-ms=410.0 busy-ms=380.5 max-tick-ms=10.9 dangling=2 budget-ms=10", "static scan line");
+        Chk(RecloudCore.StaticScanLine(0x7D6F001A00D62480UL, 3200, 40, 410.04, 380.5, 10.9, 2) == "clouded-ids: static scan lot=0x7D6F001A00D62480 fields=3200 ticks=40 total-ms=410.0 busy-ms=380.5 max-tick-ms=10.9 dangling=2 budget-ms=5", "static scan line");
         Chk(RecloudCore.TokKindName(RecloudCore.kTokObject) == "object" && RecloudCore.TokKindName(RecloudCore.kTokStatic) == "static" && RecloudCore.TokKindName(RecloudCore.kTokStaticKey) == "static-key"
             && RecloudCore.TokKindName(RecloudCore.kTokDescription) == "description" && RecloudCore.TokKindName(RecloudCore.kTokHousehold) == "household" && RecloudCore.TokKindName(RecloudCore.kTokSim) == "sim"
             && RecloudCore.TokKindName(RecloudCore.kTokLot) == "lot" && RecloudCore.TokKindName(RecloudCore.kTokStaticPath) == "static-path" && RecloudCore.TokKindName(0) == "kind0" && RecloudCore.TokKindName(9) == "kind9", "unresolved: kind names");

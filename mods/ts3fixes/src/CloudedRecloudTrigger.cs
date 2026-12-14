@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Objects.Vehicles;
 using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interfaces;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -61,6 +63,7 @@ namespace Ts3Fixes
             public Dictionary<object, bool> House, Route;
             public Sim[] Sims; public Dictionary<ulong, bool> Refs, ScriptRefs; public bool RefsKnown, ScriptKnown;
             public int Next;
+            public RtMovers Movers;
         }
         static RtRound sRtRound;
 
@@ -86,9 +89,27 @@ namespace Ts3Fixes
         static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
 
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { sRtSum.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
+        static void RtReset() { sRtSum.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
 
-        static void RtMax(int slot, long us) { int[] c = PatchCounters(); int v = us > int.MaxValue ? int.MaxValue : (int)us; if (v > c[slot]) c[slot] = v; }
+        static void RtMax(int slot, long us)
+        {
+            int[] c = PatchCounters(); int v = us > int.MaxValue ? int.MaxValue : (int)us;
+            if (v > c[slot])
+            {
+                c[slot] = v;
+                // names the step behind a new maximum over the 2 ms target
+                if (v >= 2 * RecloudTriggerCore.kSliceUs) DiagLine("recloud-auto: step max us=" + v + " at=" + (slot == kRt2 ? sRtPhase : sRcSlice != null ? "job-drop" : "job") + " route-walk-us=" + sRtWalkUs + " scan-us=" + sRtScanUs);
+            }
+            sRtWalkUs = 0; sRtScanUs = 0;
+        }
+        static string sRtPhase = "";   // the part of the round this step runs
+        static long sRtWalkUs;         // of this step: the unsliced walks of routes without a readable end (RtRouteTo)
+        static long sRtScanUs;         // of this step: RtScan, one unsliced step (measured only, not sliced yet)
+        static string RtPhase()
+        {
+            RtRound p = sRtRound;
+            return sRtPending != 0 ? "after" : p == null ? "begin" : p.Order == null ? "scan" : p.W < p.Walks.Count ? "walk" : p.Sims == null ? "refs" : p.Movers == null ? "groups" : "check";
+        }
 
         // docs/416 §5: a job the trigger queued (sRtPending) runs its F steps, its sliced walk and its drop slices at kSliceUs per sim step
         static bool RtOurs(ulong id) { return id != 0 && sRtPending == id; }
@@ -110,6 +131,7 @@ namespace Ts3Fixes
         static void RtStep()
         {
             long t0 = CbNowUs();
+            sRtPhase = RtPhase();
             try { RtStepBody(t0); }
             catch (Exception x) { sRtRound = null; sRtLast = "round threw " + x.GetType().Name; DiagLine("recloud-auto: " + sRtLast); }
             finally { RtMax(kRt2, CbNowUs() - t0); }
@@ -159,12 +181,15 @@ namespace Ts3Fixes
                 p.ScriptRefs = CldScriptRefs(out p.ScriptKnown);
                 return;
             }
+            if (p.Movers == null) { p.Movers = RtScan(p.Sims); return; }
             if (p.Next >= p.Order.Count) { RtEnd("pre-check: every ready lot refused"); return; }
-            int i = p.Order[p.Next++];
+            int i = p.Order[p.Next];
             ulong id = p.Ids[i];
             string why;
             try { why = RtPreRefusal(p, id); }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
+            if (why == kRtMore) return;   // the same lot goes on in the next step
+            p.Next++;
             if (why != null)
             {
                 c[kRt2 + 2]++;
@@ -294,7 +319,7 @@ namespace Ts3Fixes
             if (f.WorldLot != CloudedCore.kNo) return "world lot";
             CldScriptFact(f, lot, p.ScriptRefs, p.ScriptKnown);
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
-            string hold = RtNpcHold(lot); if (hold != null) return hold;
+            string hold = RtNpcHold(lot, p.Movers, CbNowUs() + (long)(CloudedSlicedCore.kMinMs * 1000), kRtMore); if (hold != null) return hold;
             bool hhRoute = false;
             foreach (Sim s in p.Sims)
             {
@@ -311,7 +336,7 @@ namespace Ts3Fixes
             f.ObjectsInUse = CloudedCore.kNo;
             f.Objects = 1; f.ObjectsScanned = CloudedCore.kYes;   // shortcut: the census is the job's; it can still answer kNoObjects
             int r = CloudedCore.RecloudDecide(f);
-            if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));
+            if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh, false));
             if (r == CloudedCore.kCloudable && home)
             {
                 f.UntaggedVenue = CloudedCore.kNo;
@@ -325,18 +350,43 @@ namespace Ts3Fixes
         // docs/416 sec. 1: the trigger never de-sims, cancels or fades anyone: a lot with a Sim on it or heading there (queued target, exit
         // slot, posture container, planned route) is given up for this round. Read in the pre-check, before the facts act and at the commit.
         // docs/1003: an NPC hidden inside a rabbit hole that stays live is none of them (household, selected, unknown scope: RkHidden is false).
+        // Order per Sim and lot (docs/416 sec. 8): on the lot or mid-use; a plain NPC group past the limit holds nothing and its route is not
+        // read; the box around the route; the segments. No step waits here for a Sim: the answer is a reason, and the lot is asked again later.
+        const string kRtMore = "more";
+        static RtMovers sRtFresh;   // the scan of the last check before a take-out; RcRouteClear asks it in the same step
+
+        // the last check: fresh positions, whole, at most kMaxMs (over it: refused, asked again)
         static string RtNpcHold(Lot lot)
+        {
+            long t0 = CbNowUs();
+            sRtFresh = null;
+            try { sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>()); }
+            catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
+            return RtNpcHold(lot, sRtFresh, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
+        }
+
+        // over = the answer when the time is up; the next call for the same lot goes on behind the last Sim asked
+        static string RtNpcHold(Lot lot, RtMovers m, long until, string over)
         {
             try
             {
                 RkScanBegin();   // read again at each call: an NPC that walked out since counts
-                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                if (m.LotId != lot.LotId)
                 {
-                    if (s == null || s.HasBeenDestroyed) continue;
+                    float[] b = new float[4];
+                    m.Box = HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null;
+                    m.LotId = lot.LotId; m.At = 0;
+                }
+                for (bool first = true; m.At < m.L.Count; first = false)
+                {
+                    if (!first && CbNowUs() >= until) return over;
+                    RtMover x = m.L[m.At++]; Sim s = x.S;
+                    if (s.HasBeenDestroyed) continue;
                     if (CloudedRhCloudCore.StaysInside(RkHiddenOn(s, lot), RtOurs(lot.LotId) && RkOn(lot.LotId), RkStays(lot.LotId, s))) continue;
                     string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
-                    if (r == null && RtRouteTo(s, lot)) r = "route";
-                    if (r == null && RtCrossOn() && RtCrosses(s, lot)) return "a planned route crosses the lot: " + RcSimName(s) + " held=" + sRtHeld + " (retry)";   // docs/416 sec. 8
+                    bool far = r == null && RtFar(x, m.Box);
+                    if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";
+                    if (r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box)) return "a planned route crosses the lot: " + RcSimName(s) + " held=" + sRtHeld + " (retry)";   // docs/416 sec. 8
                     if (r != null) return "a Sim is on the lot or heads there: " + RcSimName(s) + " " + r + " (retry)";
                 }
                 return null;
@@ -368,60 +418,157 @@ namespace Ts3Fixes
             sRtSum.Clear(); sRtSumAt = now;
         }
 
-        // the planned route (the Sim's own, or its vehicle's) touches the lot's box; anything unreadable or carried otherwise = yes
+        // the planned route (the Sim's own, or its vehicle's) touches the lot's box; anything unreadable = yes; carried and riding Sims go by group (RtScan)
         static string sRtHeld = "";   // the branch behind the last yes; it goes out with the refusal line, so it adds no line
         static bool RtHeld(string why) { sRtHeld = why; return true; }
-        static bool RtCrosses(Sim s, Lot lot)
+
+        // one Sim of a scan. Hh: its group's scope, not only its own (RtScan). At: its vehicle's position when it sits in one.
+        sealed class RtMover
         {
-            SimRoutingComponent rc = s.SimRoutingComponent;
-            if (rc == null) return RtHeld("no-routing-component");
-            Vehicle v = s.Parent as Vehicle;
-            if (!rc.IsRouting && v == null) return false;
-            if (s.Parent != null && v == null) return RtHeld("carried");   // carried or riding: its carrier's route is not read here
-            float[] box = new float[4];
-            if (!HpBox(lot, out box[0], out box[1], out box[2], out box[3])) return RtHeld("no-lot-box");
-            Route sr = rc.IsRouting ? rc.GetCurrentRoute() : null, vr = null;
-            bool vehRouting = v != null && v.RoutingComponent != null && v.RoutingComponent.IsRouting;
-            if (vehRouting) vr = v.RoutingComponent.GetCurrentRoute();
-            int plan = CloudedHouseholdCore.RoutePlan(rc.IsRouting, HpSegCount(sr), v != null, vehRouting, HpSegCount(vr));
-            if ((plan & CloudedHouseholdCore.kBlind) != 0) return RtHeld(v != null ? "blind-vehicle" : "blind");
-            return (plan & CloudedHouseholdCore.kReadSim) != 0 && RtPathHolds(sr, s.Position, box, UdPlayer(s))
-                || (plan & CloudedHouseholdCore.kReadVehicle) != 0 && RtPathHolds(vr, v.Position, box, UdPlayer(s));
+            public Sim S; public int Node; public bool Hh, Routing, Read; public Vehicle V; public Vector3 At; public string Blind;
+            public List<RecloudTriggerCore.RoutePath> Paths = new List<RecloudTriggerCore.RoutePath>(); public bool HasEnd; public Vector3 End;
+        }
+        sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); public int At; public ulong LotId; public float[] Box; }
+
+        // every Sim with its position and its group, once per scan; routes are read later and only where a lot needs them (RtRead)
+        static RtMovers RtScan(Sim[] sims)
+        {
+            long t0 = CbNowUs();
+            RtMovers m = new RtMovers();
+            RecloudTriggerCore.SimGroups g = new RecloudTriggerCore.SimGroups();
+            Dictionary<object, int> nodes = new Dictionary<object, int>(new RcByRef());
+            foreach (Sim s in sims)
+            {
+                if (s == null || s.HasBeenDestroyed) continue;
+                RtMover x = new RtMover(); x.S = s; x.Node = RtNode(g, nodes, s);
+                x.At = new Vector3(float.NaN, float.NaN, float.NaN);   // unreadable: never far
+                try
+                {
+                    SimRoutingComponent rc = s.SimRoutingComponent;
+                    x.Routing = rc == null || rc.IsRouting;
+                    GameObject rp = rc == null ? null : rc.RoutingParent as GameObject;   // EA sets it before Parent when a Sim gets in
+                    x.V = RtLinkUp(g, nodes, s) ?? rp as Vehicle;
+                    if (rp != null) { g.Link(x.Node, RtNode(g, nodes, rp)); RtLinkUp(g, nodes, rp); }
+                    GameObject on = s.Posture == null ? null : s.Posture.Container as GameObject;   // a rider's horse
+                    if (on != null && on != s) { g.Link(x.Node, RtNode(g, nodes, on)); RtLinkUp(g, nodes, on); }
+                    x.At = x.V != null ? x.V.Position : s.Position;
+                }
+                catch (Exception) { g.Unreadable(x.Node); x.Routing = true; }
+                m.L.Add(x);
+            }
+            foreach (RtMover x in m.L) x.Hh = g.Household(x.Node);
+            sRtScanUs += CbNowUs() - t0;
+            return m;
+        }
+        static int RtNode(RecloudTriggerCore.SimGroups g, Dictionary<object, int> nodes, GameObject o)
+        {
+            int n; if (nodes.TryGetValue(o, out n)) return n;
+            Sim s = o as Sim;
+            return nodes[o] = g.Add(s != null && UdPlayer(s));
+        }
+        // links o to everything it hangs on, all levels up; the answer is the nearest vehicle on the way. A level that cannot be read, or more than 8 = household
+        static Vehicle RtLinkUp(RecloudTriggerCore.SimGroups g, Dictionary<object, int> nodes, GameObject o)
+        {
+            Vehicle v = null; int n = RtNode(g, nodes, o);
+            for (int i = 0; i < 8; i++)
+            {
+                IGameObject up = o.Parent;
+                Stroller st = o as Stroller; if (up == null && st != null) up = st.Parent;   // EA hides GameObject.Parent there: the Sim who pushes it
+                if (up == null) return v;
+                o = up as GameObject;
+                if (o == null || o.HasBeenDestroyed) { g.Unreadable(n); return v; }
+                g.Link(n, RtNode(g, nodes, o));
+                if (v == null) v = o as Vehicle;
+            }
+            g.Unreadable(n);
+            return v;
         }
 
-        static bool RtPathHolds(Route r, Vector3 at, float[] box, bool household)
+        // a plain NPC group farther than kCldFarM (250 m) from the lot: it holds no lot and its route is not read (a cost rule: no distance
+        // keeps a promise, a car covers 4 km in the take-out limit). The safety is the last check (fresh positions, a car that came within
+        // 250 m is read there) and the page-in on arrival (CaArrive). Household groups are never far.
+        static bool RtFar(RtMover x, float[] box)
+        {
+            if (box == null || !x.Routing && x.V == null || RecloudTriggerCore.BlindHolds(x.At.x, x.At.z, box, x.Hh, kCldFarM)) return false;
+            PatchCounters()[CloudedLimits.kCtrRtDist]++;
+            return true;
+        }
+
+        // the Sim's own route and its vehicle's, once per scan
+        static void RtRead(RtMover x)
+        {
+            if (x.Read) return;
+            x.Read = true; x.Blind = "route threw";   // stays when a read below throws: the next lot of this scan must not see a free Sim
+            SimRoutingComponent rc = x.S.SimRoutingComponent;
+            if (rc == null) { x.Blind = "no-routing-component"; return; }
+            Route sr = rc.IsRouting ? rc.GetCurrentRoute() : null, vr = null;
+            bool vehRouting = x.V != null && x.V.RoutingComponent != null && x.V.RoutingComponent.IsRouting;
+            if (vehRouting) vr = x.V.RoutingComponent.GetCurrentRoute();
+            int plan = CloudedHouseholdCore.RoutePlan(x.Routing, HpSegCount(sr), x.V != null, vehRouting, HpSegCount(vr));
+            string blind = (plan & CloudedHouseholdCore.kBlind) == 0 ? null : x.V != null ? "blind-vehicle" : "blind";
+            if ((plan & CloudedHouseholdCore.kReadSim) != 0) { if (!RtReadPath(x, sr, x.S.Position)) blind = "segment-unreadable"; x.HasEnd = sr.GetSegmentEndPoint(sr.GetNumSegments() - 1, out x.End); }
+            if ((plan & CloudedHouseholdCore.kReadVehicle) != 0 && !RtReadPath(x, vr, x.V.Position)) blind = "segment-unreadable";
+            x.Blind = blind;
+        }
+        static bool RtReadPath(RtMover x, Route r, Vector3 at)
         {
             uint n = r.GetNumSegments();
             float[] seg = new float[n * 4];
             for (uint i = 0; i < n; i++)
             {
                 Vector3 a, b;
-                if (!r.GetSegmentStartPoint(i, out a) || !r.GetSegmentEndPoint(i, out b)) return RtHeld("segment-unreadable");
+                if (!r.GetSegmentStartPoint(i, out a) || !r.GetSegmentEndPoint(i, out b)) return false;
                 seg[i * 4] = a.x; seg[i * 4 + 1] = a.z; seg[i * 4 + 2] = b.x; seg[i * 4 + 3] = b.z;
             }
-            float len = Math.Max(r.GetRouteLength(), r.GetDistanceRemaining());
-            string why = RecloudTriggerCore.PathHolds(seg, at.x, at.z, len, box, household);
-            return why != null && RtHeld(why + " segs=" + n + " len=" + (int)len);
+            x.Paths.Add(new RecloudTriggerCore.RoutePath(seg, at.x, at.z, Math.Max(r.GetRouteLength(), r.GetDistanceRemaining())));
+            return true;
         }
 
-        // the planned route ends on the lot (5 m: mailbox, front path); no readable end = the page-out's own route walk, past its cap = yes
-        static bool RtRouteTo(Sim s, Lot lot)
+        // RcRouteClear, in the step of the last check: a Sim that check did not see holds
+        static bool RtCrosses(Sim s, Lot lot)
         {
-            SimRoutingComponent rc = s.SimRoutingComponent;
+            RtMover x = sRtFresh == null || sRtFresh.LotId != lot.LotId ? null : sRtFresh.L.Find(y => y.S == s);
+            return x == null ? RtHeld("not in the last check") : !RtFar(x, sRtFresh.Box) && RtCrosses(x, sRtFresh.Box);
+        }
+        // only for a Sim that is not far (RtFar): a route that cannot be read then holds, for a household group on every lot
+        static bool RtCrosses(RtMover x, float[] box)
+        {
+            if (!x.Routing && x.V == null) return false;
+            if (box == null) return RtHeld("no-lot-box");
+            RtRead(x);
+            if (x.Blind != null) return RtHeld(x.Blind);
+            int stage = RecloudTriggerCore.kByBox; string why = null;
+            foreach (RecloudTriggerCore.RoutePath r in x.Paths)
+            {
+                int st; why = RecloudTriggerCore.RouteHolds(r, box, x.Hh, out st);
+                stage = Math.Max(stage, st);
+                if (why != null) { why += " segs=" + r.Seg.Length / 4 + " len=" + (int)r.Len; break; }
+            }
+            PatchCounters()[CloudedLimits.kCtrRtDist + stage]++;
+            return why != null && RtHeld(why);
+        }
+
+        // the planned route ends on the lot (5 m: mailbox, front path). No readable end: RtCrosses holds it; with that switch off the page-out's
+        // own route walk decides, and past its cap or its time = yes
+        static bool RtRouteTo(RtMover x, Lot lot, long until)
+        {
+            SimRoutingComponent rc = x.S.SimRoutingComponent;
             if (!rc.IsRouting) return false;
-            Route r = rc.GetCurrentRoute();
-            uint n = r == null ? 0 : r.GetNumSegments();
-            Vector3 e;
-            if (n > 0 && r.GetSegmentEndPoint(n - 1, out e)) return CldDist(e, lot) < 5f;
-            List<object> roots = new List<object>(); roots.Add(rc); if (s.InteractionQueue != null) roots.Add(s.InteractionQueue);
+            RtRead(x);
+            if (x.HasEnd) return CldDist(x.End, lot) < 5f;
+            if (RtCrossOn()) return false;
+            List<object> roots = new List<object>(); roots.Add(rc); if (x.S.InteractionQueue != null) roots.Add(x.S.InteractionQueue);
             Dictionary<object, bool> lots = new Dictionary<object, bool>(new RcByRef());
-            return !RcReach(roots, 5, 5000, true, lots) || lots.ContainsKey(lot);
+            long t0 = CbNowUs();
+            bool read = new RcReacher(roots, 5, 5000, true, lots).Step(Math.Max(until, t0 + 1000)) == 1;
+            sRtWalkUs += CbNowUs() - t0;
+            return !read || lots.ContainsKey(lot);
         }
 
         // our job ended: out = forget the lot; anything else waits RecloudTriggerCore.CooldownS before it is asked again
         static void RtAfter()
         {
-            ulong id = sRtPending; sRtPending = 0;
+            ulong id = sRtPending; sRtPending = 0; sRtFresh = null;
             long now = CbNowUs();
             int a = SaveAllCore.After(sRcJobAnswer, sRtFirst, now);
             int[] c = PatchCounters();

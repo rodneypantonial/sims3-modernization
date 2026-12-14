@@ -150,6 +150,31 @@ static class CloudedCensusTest
         Check(CloudedCore.WbdLateKill(false, false, true) && !CloudedCore.WbdLateKill(false, false, false), "origin unknown: the strict surplus rule (§93)");
         Check(CloudedCore.ForeignOwnedOut(true, true, false), "NPC-owned object parked on the lot: foreign, out of the count (kept in the world)");
         Check(!CloudedCore.ForeignOwnedOut(true, true, true), "household-owned (or unknown active household outside Play Flow) foreign object: counted (strict)");
+        // docs/2016: (ownerKnown, onOwnerLot, ownerHasHousehold, activeKnown, ownerActive, ownerIsHome, ownerBought)
+        Check(CloudedCore.OwnedHold(true, false, true, true, true, true, false), "owned hold: the household's guitar on a park stays");
+        Check(!CloudedCore.OwnedHold(true, false, true, true, false, true, false), "owned hold: another family's object may go");
+        Check(CloudedCore.OwnedHold(true, false, true, false, false, true, false), "owned hold: active household unknown, any household's object stays");
+        Check(CloudedCore.OwnedHold(false, false, false, true, false, false, false), "owned hold: no owner lot = unknown = household");
+        Check(!CloudedCore.OwnedHold(true, true, true, false, false, true, true), "owned hold: an object on its own lot never holds it");
+        Check(CloudedCore.OwnedHold(true, false, false, true, false, true, false), "owned hold: owner home empty (moved out): unknown, stays");
+        Check(CloudedCore.OwnedHold(true, false, false, true, false, false, true), "owned hold: owner lot bought by the household: stays");
+        Check(!CloudedCore.OwnedHold(true, false, false, true, false, false, false), "owned hold: a community lot's own object elsewhere may go");
+        Check(CloudedCore.GraveHold(true, 7, 7) && !CloudedCore.GraveHold(true, 7, 8) && !CloudedCore.GraveHold(true, 0, 8), "grave hold: the household's grave stays, others may go");
+        Check(CloudedCore.GraveHold(false, 7, 0) && !CloudedCore.GraveHold(false, 0, 0), "grave hold: active household unknown, any household's grave stays");
+        // docs/2016 part 2, what EA's owner lot does not show: made on the lot (a), owned by the lot after a household without a home put it
+        // down (b), put into a container of the lot (c). (seen, wasThere, carriable, spawned)
+        Check(CloudedCore.MadeHere(true, false, true, false), "made here: not there at the first look, the household's");
+        Check(CloudedCore.MadeHere(true, false, false, false), "made here: also a thing no Sim can carry (a sculpture)");
+        Check(!CloudedCore.MadeHere(true, true, true, false), "made here: there at the first look, the lot's own");
+        Check(CloudedCore.MadeHere(false, false, true, false), "made here: no first look, a thing a Sim can carry counts");
+        Check(!CloudedCore.MadeHere(false, false, false, false), "made here: no first look, the lot's fixed things do not");
+        Check(!CloudedCore.MadeHere(true, false, true, true) && !CloudedCore.MadeHere(false, false, true, true), "made here: a spawner's find is nobody's");
+        // (recordWhole, carriable, onShelf, spawned)
+        Check(CloudedCore.UnknownOrigin(false, true, false, false), "unknown origin: no whole record, a carriable thing holds the lot");
+        Check(!CloudedCore.UnknownOrigin(true, true, false, false), "unknown origin: a whole record answers for every thing");
+        Check(!CloudedCore.UnknownOrigin(false, false, false, false), "unknown origin: the lot's fixed things do not hold it");
+        Check(!CloudedCore.UnknownOrigin(false, true, true, false), "unknown origin: a book in its shelf does not");
+        Check(!CloudedCore.UnknownOrigin(false, true, false, true), "unknown origin: a spawner's find does not");
         Check(!CloudedCore.ForeignOwnedOut(false, true, false) && !CloudedCore.ForeignOwnedOut(true, false, false), "owner unresolved or this lot: counted");
         Check(CloudedCore.WbdReplayDue(0) && CloudedCore.WbdReplayDue(CloudedCore.kFlagWbData) && !CloudedCore.WbdReplayDue(CloudedCore.kFlagPaged | CloudedCore.kFlagWbData), "world-builder step: born rows only, a re-cloud row keeps its data objects");
         // §63 Piano: off a community lot no role-giver pin (EA's RoleManagerTask skips it); on one the key is "role giver" (proxy serves it)

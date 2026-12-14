@@ -22,7 +22,7 @@ import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.ts';
 import { classifyRefusal, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
-import { deleteScratch, stageSave } from './scratch-files.ts';
+import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
 import { npcLedger } from './npc-ledger.ts';
 import { liveTour } from './live-tour.ts';
 import { festivalRead } from './festival-read.ts';
@@ -229,6 +229,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     : s.cmd === 'npc_ledger' ? await npcLedger(args, ag, join(ROOT, 'probe-out', 'npc-ledger'))
     : s.cmd === 'live_tour' ? await liveTour(args, ag, { sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'festival_read' ? await festivalRead(args, ag, { sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) }, (r.steps as any[]).find(x => x.cmd === 'live_tour')?.args.places.find((p: any) => p.event)?.from)
+    : s.cmd === 'keep_save' ? (() => { try { return { ok: true, result: keepSave(USER, join(ROOT, 'probe-out', 'workday-repro-1213'), args ?? {}, startedAt) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : s.cmd === 'stage_save' ? (() => { try { return { ok: true, result: stageSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), join(ROOT, 'game-copy'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : s.cmd === 'carry_diff' // test-only, read-only (carry-diff.ts, queue a byte-diff)
     ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
@@ -237,7 +238,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
     : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)
     : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
-    ? args?.op === 'away' && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
+    ? (args?.op === 'away' || args?.op === 'defer-guid') && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away / defer-guid: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);

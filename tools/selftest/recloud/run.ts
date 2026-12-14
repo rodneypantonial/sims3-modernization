@@ -24,6 +24,15 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['lot-race: limits never hit', 'return usedMs >= limitMs; }', 'return false; }'],
+  ['lot-race: no hurry before a limit', 'return usedMs * 2 >= limitMs; }', 'return usedMs >= limitMs; }'],
+  ['lot-race: a preload counts as late', 'return !preload && nowUs -', 'return nowUs -'],
+  ['lot-race: late counts from the request only', 'nowUs - Math.Max(askedUs, deadlineUs)', 'nowUs - askedUs'],
+  ['lot-race: late counts from the deadline only', 'nowUs - Math.Max(askedUs, deadlineUs)', 'nowUs - deadlineUs'],
+  ['lot-race: load limit 5 s', 'kLoadMs = 15000;', 'kLoadMs = 5000;'],
+  ['lot-race: drop slices over 8 ms during play', 'public const long kSliceBudgetUs = 5000;', 'public const long kSliceBudgetUs = 10000;'],
+  ['lot-race: a tried page-in leaves the queue', 'id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);', 'id = k; why = mWhy[k]; Done(k);'],
+  ['lot-race: a tried page-in keeps its place in front', 'id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);', 'id = k; why = mWhy[k];'],
   ['refs-lost: unknown types pass', 'return isNull && !repaired && ident != "VisualEffect"', 'return isNull && !repaired && ident == "VisualEffect"'],
   ['refs-lost: repaired counts', 'return isNull && !repaired && ident', 'return isNull && ident'],
   ['refs-lost: effects count', 'ident != "VisualEffect" && !ident', '!ident'],
@@ -96,7 +105,6 @@ const MUTATIONS: [string, string, string][] = [
   ['drop-stuck told at once', 'return !told && sinceUs >= kDropStuckUs;', 'return !told;'],
   ['§114 r1f retried inside the settle window', 'if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;', 'if (backedOff(k)) continue;'],
   ['§114 r1f retried while backed off', 'if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;', 'if (sinceFlushUs(k) < kFlushSettleUs) continue;'],
-  ['§114 r1f the retried entry stays queued', 'id = k; why = mWhy[k]; Done(k);', 'id = k; why = mWhy[k];'],
   ['§114 r1f done keeps the order entry', 'if (mWhy.Remove(id)) mOrder.Remove(id);', 'mWhy.Remove(id);'],
   ['§114 r1f clear keeps the order', 'public void Clear() { mWhy.Clear(); mOrder.Clear(); }', 'public void Clear() { mWhy.Clear(); }'],
   ['§4.1 absorb index skips the swapped-in object', 'live[i] = live[live.Count - 1]; live.RemoveAt(live.Count - 1);', 'live.RemoveAt(i); i--;'],
@@ -261,7 +269,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('List<FieldInfo> fields = sRcScan.Get(', 'List<FieldInfo> fields = new RecloudCore.FieldScan().Get(')]],
   ['§11.9 RcOut clears NPC routes before the objects check', (_b, r) => r.includes('why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);'),
     (b, r) => [b, r.replace('why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);', 'why = RcObjectsRefusal(lot, rkDrop);')]],
-  ['§11.9 a route cancel in flight retries the op', (_b, r) => r.includes('r.Contains(" in flight") && waited < 60000000L'),
+  ['§11.9 a route cancel in flight retries the op', (_b, r) => r.includes('r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)'),
     (b, r) => [b, r.replace('r.Contains(" in flight")', 'r.Contains("desim in flight")')]],
   ['§11.9 only household routes refuse', (_b, r) => r.includes('f.PendingRoutes = CldB(hhRoute);'),
     (b, r) => [b, r.replace('f.PendingRoutes = CldB(hhRoute);', 'f.PendingRoutes = CldB(by.Count > 0);')]],
@@ -362,7 +370,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209 drop note: NPC acquire only (household untouched)', 'CloudedRhGate.cs', 'if (CbCount() > 0 && od != null && RhScope(od) != CloudedRhLiveCore.kHousehold)', 'if (CbCount() > 0 && od != null)'],
     ['1209 drop note: acquire caller walk capped', 'CloudedRhGate.cs', 'if (sCkAcqWalks++ < 200) RhLjModCaller(out who, out by);', 'RhLjModCaller(out who, out by);'],
     ['1209f catch-up pick skips a lot the re-cloud refuses', 'CloudedCatchUp.cs', '&& !CxRefused(l) && !(noSpawner', '&& true && !(noSpawner'],
-    ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) : null;', 'return false;'],
+    ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) : null;', 'return false;'],
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
   ];
   let w2bad = 0;

@@ -394,7 +394,10 @@ namespace Ts3Fixes
                     IGameObject li; Inventory inv = MgInvLive(obj, out li);
                     if (inv != null) { if (checkInUse) return inv.TryToRemove(li, addToScene); inv.RemoveByForce(li); return true; }
                 }
-                return RemOrig(obj, fromDispose, checkInUse, stack, addToScene);
+                IGameObject from = ((Inventory)(object)this).Owner;
+                bool ok = RemOrig(obj, fromDispose, checkInUse, stack, addToScene);
+                if (ok && !fromDispose) HmTaken(from, obj);   // docs/2016
+                return ok;
             }
             public bool RemOrig(IGameObject obj, bool fromDispose, bool checkInUse, InventoryStack stack, bool addToScene) { return false; } // Inventory.RemoveInternal (5 args, private)
         }

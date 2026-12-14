@@ -87,18 +87,34 @@ typedef void* ClP;
 // mutant: ["the size is not in the mark", "h = (h ^ left) * 1099511628211ull;", ""]
 // mutant: ["the last odd bytes are not in the mark", "for (DWORD i = 0; i < got; i += 8) {", "for (DWORD i = 0; i + 8 <= got; i += 8) {"]
 // mutant: ["only the first MB is in the mark", "left -= got;", "left = 0;"]
-// mutant: ["the save writes no mark", "const ClU64 mark = nhd ? ClFileMark(nhd) : 0;", "const ClU64 mark = 0;"]
+// mutant: ["the save writes no mark", "const ClU64 mark = nhd ? ClFileMark(nhd, &err) : 0;", "const ClU64 mark = 0;"]
+// mutant: ["the log hides why the file was not opened", "*err = f == INVALID_HANDLE_VALUE ? GetLastError() : 0;", "*err = 0;"]
+// mutant: ["the log hides a short read", "if (!ok && err) *err = ERROR_HANDLE_EOF;", ""]
+// mutant: ["no path reads as not opened", "if (!nhd) return \" (no path", "if (false) return \" (no path"]
 // mutant: ["load-now defers the lot again", "CL_RB(wm + 0x41) || g_clInLoad) return 1;", "CL_RB(wm + 0x41)) return 1;"]
 // mutant: ["a second row of a lot", "if (ClFind(g_clSet, g_clSetN, *id) >= 0) return 8;", ""]
 // mutant: ["a lot load-now refused counts as loaded", "ClDoneImpl(id, rc, 1);", "ClDoneImpl(id, 0, 1);"]
+// mutant: ["a nested load takes the buffers of the sliced one", "return g_clReq || ClSlInFlight() || ClOutOpen();", "return g_clReq || ClOutOpen();"]
+// mutant: ["a load starts inside an open page-out", "return g_clReq || ClSlInFlight() || ClOutOpen();", "return g_clReq || ClSlInFlight();"]
+// mutant: ["done of another lot frees the slot", "if (g_clReq == id) g_clReq = 0;", "g_clReq = 0;"]
+// mutant: ["done ends a lot that still slices", "if (ClSlInFlight() == id) {", "if (false) {"]
+// mutant: ["a refused load takes the page-in mark", "if (ClPageInBusy()) return -2;  // before", "// before"]
 // mutant: ["load-now hides a refused lot", "fail += rc != 0;", ""]
 // mutant: ["load-now takes rows that are not deferred", "if (!(g_clSet[i].defer & CL_SLDEF)) continue;", ""]
 // mutant: ["load-now stays on", "g_clInLoad = false;  // a fault", "// a fault"]
-// mutant: ["load-now does not ask for the binds", "const int rc = ClLoadNowRc(g_clLoadNowOne(id), objects, g_clBoundB, g_clBoundN);", "const int rc = g_clLoadNowOne(id);"]
+// mutant: ["load-now does not ask for the binds", "const int rc = ClLoadNowRc(one, objects, g_clBoundB, g_clBoundN);", "const int rc = one;"]
+// mutant: ["load-now judges a lot by the binds of the lot before", "const int one = g_clLoadNowOne(id);", "const int g_clBoundB = ::g_clBoundB, g_clBoundN = ::g_clBoundN, one = g_clLoadNowOne(id);"]
+// mutant: ["a deferred lot is judged by the managed count", "const int ids = p.def ? ClDeferWhole(id, after) : -1;", "const int ids = -1;"]
+// mutant: ["a deferred lot: one object too many is fine", "after == g_clDefCnt[k] && on == (DWORD)after", "on == (DWORD)g_clDefCnt[k]"]
+// mutant: ["a deferred lot: a swapped object is fine", "after == g_clDefCnt[k] && on == (DWORD)after", "after == g_clDefCnt[k]"]
+// mutant: ["a deferred lot: a lost object is fine", "after == g_clDefCnt[k] && on == (DWORD)after", "on == (DWORD)after"]
+// mutant: ["a deferred lot without an id line is whole", "if (k < 0 || g_clDefCnt[k] < 0) return -1;", "if (k < 0 || g_clDefCnt[k] < 0) return 1;"]
+// mutant: ["saved ids: only behind the last hit", "at + j < no ? at + j : at + j - no", "at + j < no ? at + j : no - 1"]
 // mutant: ["load-now: no bind at all is fine", "rows <= 0 || bound != rows", "bound != rows"]
 // mutant: ["load-now: a part of the binds is fine", "rows <= 0 || bound != rows", "rows <= 0"]
 // mutant: ["load-now: an empty lot is an error", "!objects || ", ""]
-// mutant: ["the list's object count is not told", "if (what == 5) return", "if (what == 99) return"]
+// mutant: ["the list's object count is not told", "if (what == 5) return g_clDefCnt", "if (what == 99) return g_clDefCnt"]
+// mutant: ["the ext word of a row is not told", "if (what == 5) return k < 0", "if (what == 99) return k < 0"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
 static const int CL_VERSION = 1, CL_IC_VERSION = 19, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
@@ -540,8 +556,9 @@ static bool ClStat(const wchar_t* path, ClU64* size, ClU64* time) {
 }
 // docs/370 sec. 233: which file this is, by its bytes (size mixed in). EA copies the working .nhd to the save and back with
 // CopyFileW, so a list written for a save finds exactly that save again. 0 = not readable
-static ClU64 ClFileMark(const wchar_t* path) {
+static ClU64 ClFileMark(const wchar_t* path, DWORD* err = NULL) {  // err: why 0 (Windows error code; an empty file = 38, end of file)
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (err) *err = f == INVALID_HANDLE_VALUE ? GetLastError() : 0;
     if (f == INVALID_HANDLE_VALUE) return 0;
     const DWORD cap = 1 << 20;
     u8* b = (u8*)malloc(cap + 8);
@@ -561,6 +578,7 @@ static ClU64 ClFileMark(const wchar_t* path) {
         }
         left -= got;
     }
+    if (!ok && err) *err = ERROR_HANDLE_EOF;
     free(b);
     CloseHandle(f);
     return !ok ? 0 : h ? h : 1;
@@ -1455,7 +1473,7 @@ static bool ClDeferHead(const char* p, size_t n, ClU64* guid, ClU64* ticks, ClU6
 }
 // may this list defer lots of the file being loaded? NULL = yes, else why not (then every lot loads as EA loads it)
 static const char* ClDeferMarkBad(ClU64 listMark, ClU64 fileMark) {
-    return !listMark ? "list of an older build, names no save file" : !fileMark ? "save file not readable" : listMark != fileMark ? "written for another save of this world" : NULL;
+    return !listMark ? "list names no save file (an older build, or its save found none)" : !fileMark ? "save file not readable" : listMark != fileMark ? "written for another save of this world" : NULL;
 }
 static bool ClDeferPath(const wchar_t* src, wchar_t* out) {
     char k[128];
@@ -1555,6 +1573,17 @@ static bool ClStaysIn(DWORD flags, bool keepOn, int cloudCount) {
     return (flags & CL_KEEPS) && !(keepOn && cloudCount > 0);
 }
 
+// docs/2016: the .nhd the running save load reads, noted at each of its lots (also with SaveLoad off)
+// mutant: ["the loaded file is not noted", "wcscpy_s(g_clLoadNhd, src);  // noted", "(void)0;"]
+static wchar_t g_clLoadNhd[MAX_PATH];
+static ClU64 ClTakeMark(wchar_t* path) {  // once: the path is used up, so the next question never gets an older file
+    const ClU64 m = path[0] ? ClFileMark(path) : 0;
+    path[0] = 0;
+    return m;
+}
+static ClU64 ClSavedMark() { return ClTakeMark(g_swDone); }
+static ClU64 ClLoadedMark() { return ClTakeMark(g_clLoadNhd); }
+
 static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* defer) {
     // docs/370 sec. 233: our own page-in calls this slot too. During load-now the world is not up yet, so without this the thunk
     // deferred the same lot again: 0 objects, a second row of the lot (sv-int1212e-matrix: 10 of 10 lots, left 11..20)
@@ -1565,6 +1594,7 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* 
     if (type != 0 && type != 1) return 10;
     const DWORD sc = set && Readable((const void*)(uintptr_t)set, 0x40) ? ClScriptCtx((const u8*)(uintptr_t)set) : 0;
     const bool saveLoad = sc && CL_RB(sc + 0x42);  // BeginLoadObjects ran (type slot +4 0x9501F0 sets it): a save load
+    if (saveLoad && ClSource(lot, src, true) && ClNhdFile(src)) wcscpy_s(g_clLoadNhd, src);  // noted
     if (!sc || (saveLoad && !(g_clSaveLoad && g_clArmed)) || (!saveLoad && (CL_RB(sc + 0x40) || CL_RB(sc + 0x41)))) return 4;
     if (!ClSource(lot, src, true)) return g_clSrcVt = ClPkgVt(lot), 5;
     if (saveLoad) {
@@ -1998,6 +2028,13 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
 // the world file's size and time.
 static int ClPageInImpl(ClU64 id);
+static ClU64 ClSlInFlight();     // clouded-sliced-ops.inl: the lot that loads in slices, 0 = none
+static bool ClOutOpen();         // a page-out between OutBegin and OutWrite / OutAbort
+static int ClLoadNowOne(ClU64 id);
+// One load at a time: both directions share g_clIo and the stream, so a load asked for from inside another one (a script its
+// object create runs) or from inside a page-out's seed is refused, and the caller keeps it queued. g_clReq alone is not enough:
+// the flight stays open until its last slice is in.
+static bool ClPageInBusy() { return g_clReq || ClSlInFlight() || ClOutOpen(); }
 // docs/370 §10.3: a deferred row reads g_clDefFrom (the .nhd snapshot once taken), a born row the world file of the set
 static const wchar_t* ClPageFrom(bool def) { return def ? g_clDefFrom : g_clSrc; }
 static void ClImpPageIn(DWORD lot, ClU64 id);  // docs/382 §8 [Clouded] ImposterVeto
@@ -2014,7 +2051,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     g_clPreId = 0, g_clPreN = 0;
     const int k = ClFind(g_clSet, g_clSetN, id);
     if (!g_clLive || k < 0) return -1;
-    if (g_clReq) return -2;
+    if (ClPageInBusy()) return -2;
     const DWORD wm = ClWorld();
     const bool def = (g_clSet[k].defer & CL_SLDEF) != 0;  // docs/370 §10.1: deferred on a save load
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || (!CL_RB(wm + 0x41) && !(def && g_clInLoad))) return -3;
@@ -2073,6 +2110,18 @@ static DWORD* ClRowDefer(ClU64 id) {  // the row is found again at the end: a sl
     const int k = ClFind(g_clSet, g_clSetN, id);
     return k < 0 ? NULL : &g_clSet[k].defer;
 }
+static DWORD ClDeferRowOn(int dk);
+// Is a deferred lot what its save holds? By the object ids the save wrote for it (every object of the lot's vector: random, kept and
+// foreign-owned ones too), never by the managed row count, which leaves those out (sv-workday-resave 12-14: 2 against 3).
+// 1 = the same set, 0 = one is missing or one is there too many, -1 = the list has no complete id line for it.
+static int ClDeferWhole(ClU64 id, int after) {
+    const int k = ClFind(g_clDefList, g_clDefListN, id);
+    if (k < 0 || g_clDefCnt[k] < 0) return -1;
+    const DWORD on = ClDeferRowOn(k);
+    const bool whole = after == g_clDefCnt[k] && on == (DWORD)after;
+    if (!whole) Log("clouded: saveload ids-differ lot=0x%016I64X saved %d, of them on the lot %lu, objects on the lot %d", id, g_clDefCnt[k], on, after);
+    return whole;
+}
 static int ClPageInEnd(ClU64 id, const ClPrep& p, DWORD r, u8 ctxOk, int err) {
     const int k = ClFind(g_clSet, g_clSetN, id);
     const DWORD vanilla = k < 0 ? 0 : g_clSet[k].count, gen = k < 0 ? 0 : g_clSet[k].gen;
@@ -2088,7 +2137,8 @@ static int ClPageInEnd(ClU64 id, const ClPrep& p, DWORD r, u8 ctxOk, int err) {
     if (paged) Log("clouded: recloud page-read lot=0x%016I64X gen=%lu page files read %ld written %ld", id, gen, (long)g_clPagesR, (long)g_clPagesW);
     if (err) return err;
     if (!(r & 1) || !ctxOk) return -20;
-    return refill || (k >= 0 && after == (int)vanilla) ? 0 : -21;
+    const int ids = p.def ? ClDeferWhole(id, after) : -1;
+    return refill || (k >= 0 && (ids < 0 ? after == (int)vanilla : ids == 1)) ? 0 : -21;
 }
 static int ClPageInBody(ClU64 id) {
     ClPrep p = {};
@@ -2121,8 +2171,12 @@ static int ClFault(const EXCEPTION_POINTERS* x) {
 // -20 / -99 with objects on the lot is a partial load: the row stays, else ClPrunePages drops the page that still holds the rest.
 static bool ClRowEnds(int rc, int objects) { return rc == 0 || objects < 0 || (rc == -21 && objects > 0); }
 static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
+    if (ClSlInFlight() == id) {  // its slices are not through: the row and the busy mark stay
+        Log("clouded: ERROR done refused lot=0x%016I64X rc=%d: it still loads in slices", id, rc);
+        return -1;
+    }
     const int k = ClFind(g_clSet, g_clSetN, id);
-    g_clReq = 0;
+    if (g_clReq == id) g_clReq = 0;  // a refused page-in of another lot leaves the running one its mark
     ClQtDone(id);
     CoPageInDone();  // docs/395: apply finished jobs; the summary line after the first 8 page-ins, then every 16th
     if (k < 0) return -1;
@@ -2152,7 +2206,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
 }
 static int __cdecl ClExportPageIn(DWORD lo, DWORD hi) {  // Atlas / any caller: page-in and record it (no census check)
     const ClU64 id = lo | (ClU64)hi << 32;
-    CL_GUARDED(ClDoneImpl(id, ClPageInImpl(id), 1) >= 0 ? 0 : -1)
+    CL_GUARDED(ClDoneImpl(id, ClLoadNowOne(id), 1) >= 0 ? 0 : -1)  // a fault inside still reaches Done, which frees g_clReq
 }
 #include "clouded-recskip-ops.inl"  // §57 load hook, index file, page-in / page-out, save
 
@@ -2171,6 +2225,7 @@ static struct {
     BOOL table;
     DWORD pad[4];  // size 0x800: no tail padding (C4324 is an error under /WX)
 } g_clOut;
+static bool ClOutOpen() { return g_clOut.pkg != 0; }
 static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
     static wchar_t names[512][40];
     static const wchar_t* ptrs[512];
@@ -2469,11 +2524,18 @@ static int ClDeferFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 m
 // the next load reserves them while the lot is out. A lot whose vector is unreadable or holds an unreadable object gets no line
 // (never deferred at the load: it loads whole).
 // nhd: the save's world file, as SaveGame left it (NULL = unknown: the list then names no file and never defers)
+static const char* ClNoMarkText(const wchar_t* nhd, ClU64 mark, DWORD err, char* out, size_t cap) {
+    if (mark) return "";
+    if (!nhd) return " (no path of a saved file: the next load defers nothing)";
+    _snprintf_s(out, cap, _TRUNCATE, " (save file not opened or read, error %lu: the next load defers nothing)", err);
+    return out;
+}
 static void ClDeferWrite(const wchar_t* nhd) {
     if (g_clStageN < 0 || !g_clStageSrc[0]) return;
     wchar_t f[MAX_PATH];
     const LONGLONG tMark = ClQpc();
-    const ClU64 mark = nhd ? ClFileMark(nhd) : 0;
+    DWORD err = 0;
+    const ClU64 mark = nhd ? ClFileMark(nhd, &err) : 0;
     const DWORD markUs = ClUs(ClQpc() - tMark);
     size_t cap = CL_MAX * 96 + 160;  // docs/1001: a carried row is ~80 bytes
     for (int i = 0; i < g_clStageN; i++) {
@@ -2499,7 +2561,8 @@ static void ClDeferWrite(const wchar_t* nhd) {
     const bool ok = ClDeferPath(g_clStageSrc, f) && k > 0 && ClWriteAll(f, buf, (DWORD)k);
     free(buf);
     g_clDefFor[0] = 0;  // read again at the next load
-    Log("clouded: saveload defer-list-%s lots=%d ids-lots=%d ids=%d clock=%016I64x nhd=%016I64x mark-us=%lu %S%s", ok ? "written" : "fail", g_clStageN, lots, n, g_clTicks, mark, markUs, ClRel(f), mark ? "" : " (save file not readable: the next load defers nothing)");
+    char why[96];
+    Log("clouded: saveload defer-list-%s lots=%d ids-lots=%d ids=%d clock=%016I64x nhd=%016I64x mark-us=%lu %S%s", ok ? "written" : "fail", g_clStageN, lots, n, g_clTicks, mark, markUs, ClRel(f), ClNoMarkText(nhd, mark, err, why, sizeof why));
     g_clStageN = -1;
 }
 static void ClSavePost(DWORD result, const wchar_t* nhd) {
@@ -3373,6 +3436,7 @@ static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
 static int __cdecl ClIcReserve(int op, DWORD lo, DWORD hi) { CL_GUARDED(ClReserveImpl(op, lo, hi)) }
 static int ClPageInBody(ClU64 id);
 static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until the next page-in (the fault is logForbid)
+    if (ClPageInBusy()) return -2;  // before g_clInPageIn: it belongs to the load that runs
     g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
     const int r = ClPageInBody(id);
     Log("clouded: identity collisions=%ld fails=%ld already-there=%d (page-in lot=0x%016I64X; expected 0)", g_clCollisions, g_clRemapFails, g_clBesideN, id);
@@ -3577,9 +3641,12 @@ static int __cdecl ClIcDeferMatch(DWORD gLo, DWORD gHi, DWORD tLo, DWORD tHi) {
 }
 static DWORD ClIdsIn(const ClU64* want, int nw, const ClU64* on, int no) {
     DWORD r = 0;
+    int at = 0;  // both lists mostly have the same order: go on behind the last hit, then around
     for (int i = 0; i < nw; i++)
-        for (int j = 0; j < no; j++)
-            if (want[i] == on[j]) { r++; break; }
+        for (int j = 0; j < no; j++) {
+            const int q = at + j < no ? at + j : at + j - no;
+            if (want[i] == on[q]) { r++, at = q + 1 < no ? q + 1 : 0; break; }
+        }
     return r;
 }
 static DWORD ClDeferRowOn(int dk) {
@@ -3623,7 +3690,8 @@ static int ClLoadNowImpl() {
             if (!(g_clSet[i].defer & CL_SLDEF)) continue;
             const ClU64 id = g_clSet[i].id;
             const DWORD objects = g_clSet[i].count;
-            const int rc = ClLoadNowRc(g_clLoadNowOne(id), objects, g_clBoundB, g_clBoundN);
+            const int one = g_clLoadNowOne(id);  // on its own line: it sets g_clBoundB / N, and as an argument beside them the compiler read them first (the lot before)
+            const int rc = ClLoadNowRc(one, objects, g_clBoundB, g_clBoundN);
             if (rc == -24) Log("clouded: ERROR saveload load-now lot=0x%016I64X bound %d of %d save indexes, %lu objects: their saved scripts are missing, the lot counts as out", id, g_clBoundB, g_clBoundN, objects);
             ClDoneImpl(id, rc, 1);
             fail += rc != 0;
@@ -3851,6 +3919,8 @@ extern "C" __declspec(dllexport) int __cdecl ts3native_lot_clouded(unsigned __in
 extern "C" __declspec(dllexport) int __cdecl ts3native_lot_pagein_request(unsigned __int64) { return -1; }
 static void ClSavePre() {}
 static void ClSavePost(DWORD, const wchar_t*) {}
+static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household things list never counts as whole
+static unsigned __int64 ClLoadedMark() { return 0; }
 static u8 ClReadyMsg() {  // docs/370 §113: CloudedNative never goes live here; stubs at the first ask
     ClRegisterStubs();
     return 0;

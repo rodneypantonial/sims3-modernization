@@ -2,7 +2,7 @@
   "gateBranch": "bugfix/save-paged-empty-1212",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.save-paged-empty-1212",
+  "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169",
   "note": "Save matrix for the save guard build (docs/1011 rule 25: every save-path change runs the full matrix). Correctness only.",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
@@ -402,9 +402,9 @@
         "clouded: identity collisions=0 fails=0 ("
       ]
     },
-    "^ts3native 0\\.36\\.350-savepaged1212 ": {
+    "^ts3native 0\\.36\\.366-savemark1214b ": {
       "match": [
-        "ts3native 0.36.350-savepaged1212 loaded"
+        "ts3native 0.36.366-savemark1214b loaded"
       ],
       "noMatch": [
         "ts3native 0.36.348-int1212c loaded",
@@ -432,9 +432,9 @@
     {
       "id": "sv-savepaged-matrix",
       "note": "about 40 min. Full save matrix in release mode (save fixes as this build ships them) on the save guard build, Sunset Valley, all cases and the reload: the guard must not change, refuse or lengthen a healthy save. Not part of 27a.",
-      "asi": "game-copy/ts3native.asi.save-paged-empty-1212",
-      "iniBase": "game-copy/ts3native.ini.save-paged-empty-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.save-paged-empty-1212",
+      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
+      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV-Spring",
@@ -464,7 +464,7 @@
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-        "^ts3native 0\\.36\\.350-savepaged1212 ": 1,
+        "^ts3native 0\\.36\\.366-savemark1214b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1
       },

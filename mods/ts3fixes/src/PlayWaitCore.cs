@@ -14,6 +14,11 @@ namespace Ts3Fixes
     // mutant: ["a frozen process counts in full", "if (dt > PlayWaitCore.kStepMaxMs) dt = PlayWaitCore.kStepMaxMs;", ""]
     // mutant: ["test limits reach a normal game", "return test ? tuned : tuned > normal ? tuned : normal;", "return tuned;"]
     // mutant: ["an unreadable lot counts as still", "now.LotObjects < 0 || ", ""]
+    // mutant: ["a lot that is not in is ignored", "if (!isOut) return PlayInStep.In;", "return PlayInStep.In;"]
+    // mutant: ["a failed page-in is waited for", "if (failed) return PlayInStep.Failed;", ""]
+    // mutant: ["the wait for the lot has no limit", "waitedMs >= limitMs ? PlayInStep.Limit : ", ""]
+    // mutant: ["a standstill counts in full for the lot", "dt > kStepMaxMs ? kStepMaxMs : dt", "dt"]
+    public enum PlayInStep { In, Wait, Failed, Limit }
     public enum PlayWaitStep { NotStarted, Masked, LotWait, AfterLot, Done }
 
     // a count of -1 = not readable
@@ -28,6 +33,15 @@ namespace Ts3Fixes
     public static class PlayWaitCore
     {
         public const int kFirstLogMs = 10000, kLogMax = 8, kMinMs = 120000, kStillMs = 60000, kStepMaxMs = 2000;
+
+        // the chosen lot before EA's wait: in, worth another frame, failed, or over the limit
+        public static PlayInStep InStep(bool isOut, bool failed, int waitedMs, int limitMs)
+        {
+            if (!isOut) return PlayInStep.In;
+            if (failed) return PlayInStep.Failed;
+            return waitedMs >= limitMs ? PlayInStep.Limit : PlayInStep.Wait;
+        }
+        public static int StepMs(int dt) { return dt < 0 ? 0 : dt > kStepMaxMs ? kStepMaxMs : dt; }
 
         public static PlayWaitStep Step(PlayWaitFacts f)
         {

@@ -20,7 +20,8 @@ using Sims3.SimIFace;
 // mutant: ["gate left only without a throw", "finally { SaveGate.Leave(token); }", "finally { }"]
 // mutant: ["settle pass does not refresh", "sSbPassN++; SbAlive();", "sSbPassN++;"]
 // mutant: ["page-in does not refresh", "SbAlive(); if (!sSbPagedIn", "if (!sSbPagedIn"]
-// mutant: ["world quit keeps the gate", "SgShortReset(); SaveGate.Reset(); ThReset(); }", "SgShortReset(); }"]
+// mutant: ["world quit keeps the gate", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; }"]
+// mutant: ["the world load clears the refusals", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; SgShortReset(); SaveGate.Reset(); ThReset(); }"]
 namespace Ts3Fixes
 {
     // docs/412 §3 (docs/370 §218): one save barrier in EA's two static save forwarders (LoadSaveManager.SaveGame / SaveTravel).
@@ -112,6 +113,14 @@ namespace Ts3Fixes
         static string sSbWhy;
         static int sSbPassN;
 
+        // the save guard's words to the player (CloudedSaveGuard.cs: why a save is refused, what a save writes as it is); a closed world shows none
+        static void SgNotice(string text)
+        {
+            DiagLine("save-guard: notice: " + text);
+            try { Sims3.UI.StyledNotification.Show(new Sims3.UI.StyledNotification.Format(text, Sims3.UI.StyledNotification.NotificationStyle.kSystemMessage)); }
+            catch (Exception x) { ShortcutLog("save-guard: notice threw " + x.GetType().Name); }
+        }
+
         // docs/1001 §9, report only: lots paged in by this save (id -> why) and the Sim count before > after the settle
         static readonly Dictionary<ulong, string> sSbPagedIn = new Dictionary<ulong, string>();
         static void SbPagedNote(ulong id, string why)
@@ -127,7 +136,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
         static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SgShortReset(); SaveGate.Reset(); ThReset(); }
+        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
 
@@ -201,7 +210,7 @@ namespace Ts3Fixes
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write ea = write;
-            write = delegate { if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return ea(); };
+            write = delegate { if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return SgKeepWrite(travel, kind, delegate { return ea(); }); };
             uint r = 1;
             sSbPagedIn.Clear();
             try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs
@@ -271,7 +280,7 @@ namespace Ts3Fixes
             int left = Math.Max(0, CslDeferCount() - sCarry.Count);   // docs/1001: carried lots stay out on purpose
             CarryRefuseCheck();
             string l = "save-barrier: not settled passes=" + passes + " left=checks:" + sCbChecks.Count + ",deferred:" + left + ",catchup:" + sCxJobs.Count
-                + ",slice:" + (sRcSlice != null || sSpiFlight != 0 ? 1 : 0) + " (written as is; a save is never blocked)";
+                + ",slice:" + (sRcSlice != null || sSpiFlight != 0 ? 1 : 0) + " (the save guard decides: a lot that is out, half in or half dropped refuses a normal save)";
             if (left > 0) PatchCounters()[6077]++;   // deferred lots left at a save (was CslBeforeSave's error)
             ShortcutLog(l); DiagLine(l);
         }
