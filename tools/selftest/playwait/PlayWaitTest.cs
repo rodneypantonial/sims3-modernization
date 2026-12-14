@@ -100,6 +100,8 @@ static class PlayWaitTest
         Check(PlayWaitCore.InStep(true, true, 0, 15000) == PlayInStep.Failed, "a failed page-in is not waited for");
         Check(PlayWaitCore.StepMs(-5) == 0 && PlayWaitCore.StepMs(16) == 16 && PlayWaitCore.StepMs(600000) == 2000, "a standstill counts as 2 s");
 
+        sFail += PlayLotWait.Run();   // the chosen lot's wait before EA's (PlayLotWaitTest.cs)
+
         Console.WriteLine(sFail == 0 ? "playwait: ok" : "playwait: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;
     }
