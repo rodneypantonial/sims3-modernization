@@ -395,9 +395,13 @@ static void ClSavePost(DWORD result, const wchar_t* nhd);  // clouded.cpp: born 
 static void ClSavePre();          // clouded.cpp: born lots hold their imposter-dirty byte for the save
 // The file whose mark the defer list gets (docs/370 sec. 233). A travel save only writes the working copy (docs/15 "Where a save goes",
 // step 7) and leaves the old save file: no mark, so its list never matches a load.
-// mutant: ["a travel save marks the old file", "return (travel || !nhd || !nhd[0]) ? NULL : nhd;", "return (!nhd || !nhd[0]) ? NULL : nhd;"]
-// mutant: ["no save marks its file", "return (travel || !nhd || !nhd[0]) ? NULL : nhd;", "return NULL;"]
-static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return (travel || !nhd || !nhd[0]) ? NULL : nhd; }
+// mutant: ["a travel save marks the old file", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return (!nhd || !nhd[0]) ? NULL : nhd;"]
+// mutant: ["no save marks its file", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return NULL;"]
+// travel = g_swTravel: bit 1 = the call's travelSave argument (a real travel save, the same flag SaveInfoHook uses); bit 2 = the `traveling`
+// argument, which is GameStates.HasTravelData, a persisted static that stays set in any save after a trip (docs/204): ordinary saves
+// carry it, so it must never decide the mark (Dalexlol, public PR 1084: no save got its mark, "mark-us=0", the reload deferred 0).
+// mutant: ["the traveling word blocks the mark", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return (travel || !nhd || !nhd[0]) ? NULL : nhd;"]
+static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd; }
 // The running save's world file: copied at the info step, the only hook that sees it. Never a file of an earlier save.
 // mutant: ["the path of an earlier save stays at the start", "g_swNhd[0] = 0;  // no path yet", ""]
 // mutant: ["the path stays after the save", "g_swNhd[0] = 0;  // used", ""]
@@ -405,7 +409,7 @@ static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return (trave
 // mutant: ["the path of a failed info step is used", "if (r == 0) SwNoteNhd(info);", "SwNoteNhd(info);"]
 // mutant: ["any file is marked", " && EndsWithI(nhd, L\".nhd\")) WCpy(g_swNhd, nhd);", ") WCpy(g_swNhd, nhd);"]
 // mutant: ["the noted path is not passed on", "SwMarkFile(g_swTravel, g_swNhd)", "SwMarkFile(g_swTravel, NULL)"]
-// mutant: ["an empty path counts as a path", "return (travel || !nhd || !nhd[0]) ? NULL : nhd;", "return (travel || !nhd) ? NULL : nhd;"]
+// mutant: ["an empty path counts as a path", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return ((travel & 1) || !nhd) ? NULL : nhd;"]
 // mutant: ["the path is read from the caller's struct", "SwMarkFile(g_swTravel, g_swNhd)", "SwMarkFile(g_swTravel, (const wchar_t*)((const u8*)desc + kInfoNhdPath))"]
 static wchar_t g_swNhd[MAX_PATH];
 // docs/2016: the file the last save wrote, for the mark of the household things list (clouded.cpp ClSavedMark empties it). A save that
