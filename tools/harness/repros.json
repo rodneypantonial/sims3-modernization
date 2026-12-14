@@ -243994,6 +243994,867 @@
     ]
   },
   {
+    "id": "save-removal-make-van",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "fix": "none here: makes the save the save-removal-day repros load",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Reference arm: no ts3native and no ts3fixes, the test agent only. All of it is a setup shortcut (make_household, garden_plant, add_platter, pregnancy_advance), not play. Saves as SaveRm-van; the base save is only read. Plants are the proof; food and pregnancy are extra (optional steps), the verdict script names them when they are not covered.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "optional": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal (extra: spoil alarm)"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "optional": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "extra: hourly pregnancy alarm"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants have their growth alarm"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveRm-van"
+        },
+        "waitS": 60,
+        "note": "the save under test"
+      }
+    ],
+    "expect": "four household plants, each with one growth alarm, and the save is written"
+  },
+  {
+    "id": "save-removal-make-v034",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "fix": "none here: makes the save the save-removal-day repros load",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "The released v0.3.4 files. All of it is a setup shortcut (make_household, garden_plant, add_platter, pregnancy_advance), not play. Saves as SaveRm-v034; the base save is only read. Plants are the proof; food and pregnancy are extra (optional steps), the verdict script names them when they are not covered.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "optional": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal (extra: spoil alarm)"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "optional": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "extra: hourly pregnancy alarm"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants have their growth alarm"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveRm-v034"
+        },
+        "waitS": 60,
+        "note": "the save under test"
+      }
+    ],
+    "expect": "four household plants, each with one growth alarm, and the save is written"
+  },
+  {
+    "id": "save-removal-make-fix",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "fix": "none here: makes the save the save-removal-day repros load",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "The build with the fix. All of it is a setup shortcut (make_household, garden_plant, add_platter, pregnancy_advance), not play. Saves as SaveRm-fix; the base save is only read. Plants are the proof; food and pregnancy are extra (optional steps), the verdict script names them when they are not covered.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "optional": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal (extra: spoil alarm)"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "optional": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "extra: hourly pregnancy alarm"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants have their growth alarm"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveRm-fix"
+        },
+        "waitS": 60,
+        "note": "the save under test"
+      }
+    ],
+    "expect": "four household plants, each with one growth alarm, and the save is written"
+  },
+  {
+    "id": "save-removal-resave",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "fix": "hook classes a save can name are resolved to EA names (docs/1016)",
+    "save": "SaveRm-v034",
+    "memory": false,
+    "note": "An old save is healed by loading and saving it once with the fixed build. Loads the v0.3.4 save (queue 1), saves it as SaveRm-up; the v0.3.4 save is only read.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "atLeast": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_pregnant_no_alarm",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census after loading the v0.3.4 save with the fixed build: nothing lost"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveRm-up"
+        },
+        "waitS": 60,
+        "note": "saved again by the fixed build"
+      }
+    ],
+    "expect": "every household plant has one growth alarm and the save is written"
+  },
+  {
+    "id": "save-removal-day-lost",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016)",
+    "fix": "none: shows the loss of the released v0.3.4",
+    "save": "SaveRm-v034",
+    "memory": false,
+    "note": "Job without our mod (\"asi\": \"none\", \"ourMods\": false). Passes only when the loss is visible; a pass here is the gate for every later 0-lost result.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "atLeast": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census right after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitUntil": {
+          "simMinutes": 1440
+        },
+        "maxS": 420,
+        "note": "one game day"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "atLeast": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census after one game day"
+      }
+    ],
+    "expect": "at least one household plant without a growth alarm, right after the load and a game day later"
+  },
+  {
+    "id": "save-removal-day",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016)",
+    "fix": "hook classes a save can name are resolved to EA names (docs/1016)",
+    "save": "any SaveRm-<arm> save (the queue job names it)",
+    "memory": false,
+    "note": "For every load that must lose nothing: the unmodded reference, a load with the mod, and the fixed build. Sim resets and growth steps are compared by save-removal-verdict.ts, not here.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "atLeast": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_pregnant_no_alarm",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census right after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitUntil": {
+          "simMinutes": 1440
+        },
+        "maxS": 420,
+        "note": "one game day"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "atLeast": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_pregnant_no_alarm",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census after one game day"
+      }
+    ],
+    "expect": "every household plant has one growth alarm and every pregnancy its alarm, right after the load and a game day later"
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
