@@ -49,4 +49,4 @@ Heavy jobs: `bash <scratchpad>/dt/line.sh <script>...`, scripts in `<scratchpad>
 
 Open: with `kCloudedVenues` on (default off), whether the page-in path `VnDest` > `CbFirst` > `CbPageIn` can yield, and the missing save and travel check there, were not examined. A frame that slept in that page-in, loaded with the switch off, skips one game call [inferred]. The six hooks going in at tuning time instead of at `Apply` has not run in the game.
 Packages from before this commit (v035-saves2-1214) do not hold these changes: rebuild and repin before the gate.
-Still to run: the marker mutants of SaveNames.cs, SwOnLot.cs, PlantAlarms.cs and EaVacation.cs, and `selftest-all.ts`.
+Marker mutants of the four changed files: 98 of 98 killed; savedlanding 22 of 22. Still to run: `selftest-all.ts`.

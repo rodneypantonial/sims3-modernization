@@ -289,7 +289,7 @@ namespace Ts3Fixes
 // mutant: ["no class ends the reread","object pc = c == 0 ? null : ","object pc = "]
 // mutant: ["the game's lookup not asked","if (!SnGameFinds(w, live, now)) return false;",""]
 // mutant: ["any method of that name will do","null, now, null), live);","null, now, null), live) || true;"]
-// mutant: ["a cut name of no method found","m.Name.StartsWith(name) && SnIs(m, live)","true"]
+// mutant: ["a cut name of no method found","return SnIs(only, live);","return only == null || SnIs(only, live);"]
 // mutant: ["reader drops the result of the game","return r != null ? r : SnReread(reader, pr, type, at, 1, null);","return SnReread(reader, pr, type, at, 1, null);"]
 // mutant: ["venue hook of the switch forgotten","SnRetired(typeof(Sims3.Gameplay.ActorSystems.InteractionQueue), \"InsertInteraction\", \"VnQueue\");",""]
 // mutant: ["old venue hook name forgotten","SnRetired(typeof(Sims3.Gameplay.Interactions.InteractionInstance), \"RunInteractionWithoutCleanup\", \"VnInst\");",""]

@@ -211,7 +211,7 @@ namespace Ts3Fixes
 // mutant: ["our own start goes with a worker reset","AlarmType.NeverPersisted, null)","AlarmType.NeverPersisted, worker)"]
 // mutant: ["starts after the visit moved on","if (Visit.Child != Wait || ","if ("]
 // mutant: ["socials of a worker that is gone","if (Visit.Child != Wait || Visit.SituationExited || Worker.HasBeenDestroyed) return;\n                if (Lost && Visit is SocialWorkerChildAbuseSituation) Worker.EnableSocialsOnSim();","if (Lost && Visit is SocialWorkerChildAbuseSituation) Worker.EnableSocialsOnSim();\n                if (Visit.Child != Wait || Visit.SituationExited || Worker.HasBeenDestroyed) return;"]
-// mutant: ["starts with a deleted worker"," && !Worker.HasBeenDestroyed",""]
+// mutant: ["starts with a deleted worker"," || Worker.HasBeenDestroyed) return;",") return;"]
 // mutant: ["no start of our own","SwStartSoon(wait, parent, worker, false);",""]
 // mutant: ["spare alarm not marked","SetValue(t, kSwMinute);","SetValue(t, 0f);"]
 // mutant: ["EA's own wait taken for ours","GetValue(t) == kSwMinute)","GetValue(t) >= 0f)"]
