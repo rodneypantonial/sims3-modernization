@@ -2,9 +2,6 @@
   "why": "Second strip list for a review branch (publish-public.ts sync --branch-only --strip-extra tools/public-strip-preview.json): build output, logs, run results and handoffs that are not on the public repo yet stay off. Private: removed by tools/public-strip.json.",
   "removeNew": [
     "^docs/handoff/",
-    "^docs/data/results/",
-    "^native/ts3native/out-[^/]*[.]log$",
-    "^native/ts3native/build-.*[.]log$",
-    "^build-agent"
+    "^docs/data/results/"
   ]
 }
