@@ -13678,6 +13678,7 @@ static void TestP5() {
 #include "audiodup-test.h"  // TestAudioStateDup ([AudioStateDup], docs/549 §5)
 #include "cullrace-test.h"  // TestCullRace ([CrashForensics] CullRaceWatch + [EaCrashFixes] CullDrainWait, docs/338)
 #include "devlist-test.h"   // TestDevList ([EaCrashFixes] DeviceListLock, docs/51 §847)
+#include "pagein-threads-test.h"   // TestPageInThreads (docs/399 §19, AW21)
 #include "keepopts-test.h"  // TestKeepOptions ([EaCrashFixes] KeepOptionsOnGpuChange, docs/37 §12)
 #include "far-test.h"  // TestFar ([Far] Surface: the ts3native_far mirror key, docs/900 FX-1)
 #include "eafix-test.h"   // TestEaCrashFixes ([EaCrashFixes] ConformActor + ThumbPose, docs/67 §26.4 / §27.5)
@@ -15312,6 +15313,7 @@ int main(int argc, char** argv) {
     TestAudioStateDup();  // docs/549 §5
     TestCullRace();  // docs/338
     TestDevList();  // docs/51 §847
+    assert(TestPageInThreads() == 0);  // docs/399 §19 (AW21): two real threads, the F gate
     TestKeepOptions();  // docs/37 §12
     TestFar();  // docs/900 FX-1
     TestWorldAStarRefs();

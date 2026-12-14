@@ -157,7 +157,8 @@ static void Worker() {
         if (kWorkerLotFirst && !Whole()) g_bad[1]++;  // C1
         Y();
         if (!h.Add(S[lo].m, 1 + lo) || !h.Add(S[hi].m, 1 + hi)) continue;
-        if (!kWorkerLotFirst && !h.Add(L.m, 0)) continue;
+        if constexpr (!kWorkerLotFirst)
+            if (!h.Add(L.m, 0)) continue;
         for (int s : {lo, hi})
             if (L.state == kOut && S[s].routeTo >= 0) g_bad[2]++;  // C2
         if (L.state != kOut && !L.objs.empty() && (a != kHh || rnd(8) == 0)) S[a].routeTo = L.objs[rnd((unsigned)L.objs.size())];
