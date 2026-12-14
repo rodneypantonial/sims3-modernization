@@ -18,9 +18,9 @@ if (n !== 8) throw new Error(`expected 8 InitOrig stubs, found ${n}`);
 const copy = join(out, 'SwOnLot.stubbed.cs');
 writeFileSync(copy, hooks);
 const visits = ['SocialWorkerChildAbuseSituation', 'SocialWorkerAdoptionSituation', 'SocialWorkerPetAdoptionSituation', 'SocialWorkerPetPutUpSituation'].map(t => `
-    public class ${t} : Visit
+    public class ${t} : SocialWorkerSituation
     {
-        public ${t}(Sim worker, Lot lot, bool refuse) { Worker = worker; Lot = lot; Refuse = refuse; SetState(new WaitToRoute(this)); }
+        public ${t}(Sim worker, Lot lot, bool refuse) { Worker = worker; Lot = lot; Refuse = refuse; sAllSituations.Add(this); SetState(new WaitToRoute(this)); }
         public class WaitToRoute : WaitState
         {
             public WaitToRoute(${t} p) { Parent = p; }
@@ -33,7 +33,13 @@ const visits = ['SocialWorkerChildAbuseSituation', 'SocialWorkerAdoptionSituatio
                 if (p.Worker.LotCurrent != Lot) { mAlarmHandle = AlarmManager.Global.AddAlarm(60f, TimeUnit.Minutes, new AlarmTimerCallback(TimeToRoute), "EA", AlarmType.AlwaysPersisted, p.Worker); return; }
                 p.SetState(new RouteToLot(p));
             }
-            void TimeToRoute() { Parent.SetState(new RouteToLot((${t})Parent)); }
+            void TimeToRoute()
+            {
+                Parent.OffLot++;
+                ${t.includes('Abuse') ? '' : `if (Parent.Inactive) { Exit(); return; }
+                if (Parent.NoTeen) { mAlarmHandle = AlarmManager.Global.AddAlarm(60f, TimeUnit.Minutes, new AlarmTimerCallback(TimeToRoute), "EA", AlarmType.AlwaysPersisted, Parent.Worker); return; }`}
+                Parent.SetState(new RouteToLot((${t})Parent));
+            }
             public override void CleanUp() { AlarmManager.Global.RemoveAlarm(mAlarmHandle); base.CleanUp(); }
         }
         public class RouteToLot : RouteState
@@ -45,7 +51,7 @@ const visits = ['SocialWorkerChildAbuseSituation', 'SocialWorkerAdoptionSituatio
         }
     }`).join('\n');
 const gen = join(out, 'SwVisits.cs');
-writeFileSync(gen, `using Sims3.Gameplay.Actors; using Sims3.Gameplay.Core; using Sims3.Gameplay.Utilities; using Sims3.SimIFace;\nnamespace Sims3.Gameplay.Services\n{${visits}\n}\n`);
+writeFileSync(gen, `using Sims3.Gameplay.Actors; using Sims3.Gameplay.Autonomy; using Sims3.Gameplay.Core; using Sims3.Gameplay.Utilities; using Sims3.SimIFace;\nnamespace Sims3.Gameplay.Services\n{${visits}\n}\n`);
 const exe = join(out, 'socialworker-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
   join(import.meta.dirname, 'SocialWorkerTest.cs'), gen, copy], { stdio: 'inherit' });

@@ -1,8 +1,10 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
@@ -17,6 +19,7 @@ namespace Sims3.Gameplay.Actors
     {
         public Lot LotCurrent;
         public int SocialsOff;
+        public bool HasBeenDestroyed;
         public void EnableSocialsOnSim() { if (SocialsOff > 0) SocialsOff--; }
     }
 }
@@ -26,42 +29,55 @@ namespace Sims3.Gameplay.Utilities
     public struct AlarmHandle { public int Id; }
     public class AlarmManager
     {
-        public class Timer { public int Id; public float Minutes; public AlarmTimerCallback Call; public AlarmType Type; public object Owner; public bool Yields; }
+        public class Timer { public int Id; public float Minutes; public AlarmTimerCallback Call; public AlarmType Type; public object Owner; public bool Yields; public float RepeatLength; }
         public static AlarmManager Global = new AlarmManager();
         public static bool Yielding;
         public List<Timer> Timers = new List<Timer>();
+        Dictionary<AlarmHandle, List<Timer>> mTimers = new Dictionary<AlarmHandle, List<Timer>>();
         int mNext;
+        void Drop(Predicate<Timer> which)
+        {
+            foreach (Timer t in Timers.FindAll(which)) mTimers.Remove(new AlarmHandle { Id = t.Id });
+            Timers.RemoveAll(which);
+        }
+        public void Clear() { Drop(delegate { return true; }); }
+        public void Load() { Drop(delegate(Timer t) { return t.Type == AlarmType.NeverPersisted; }); }
+        public void Reset(object o) { Drop(delegate(Timer t) { return t.Type != AlarmType.AlwaysPersisted && t.Owner == o; }); }
         public AlarmHandle AddAlarm(float n, TimeUnit u, AlarmTimerCallback c, string name, AlarmType t, object owner)
         {
             Timers.Add(new Timer { Id = ++mNext, Minutes = n, Call = c, Type = t, Owner = owner });
-            return new AlarmHandle { Id = mNext };
+            AlarmHandle h = new AlarmHandle { Id = mNext };
+            mTimers.Add(h, new List<Timer> { Timers[Timers.Count - 1] });
+            return h;
         }
         public void AlarmWillYield(AlarmHandle h) { foreach (Timer t in Timers) if (t.Id == h.Id) t.Yields = true; }
-        public void RemoveAlarm(AlarmHandle h) { Timers.RemoveAll(delegate(Timer t) { return t.Id == h.Id; }); }
+        public void RemoveAlarm(AlarmHandle h) { Drop(delegate(Timer t) { return t.Id == h.Id; }); }
         public void Fire()
         {
-            Timer t = Timers[0];
-            Timers.RemoveAt(0);
+            Timer t = Timers[0]; // the earliest, the older one of two
+            foreach (Timer o in Timers) if (o.Minutes < t.Minutes) t = o;
+            Drop(delegate(Timer o) { return o == t; });
             Yielding = t.Yields;
             try { t.Call(); } finally { Yielding = false; }
         }
     }
 }
-namespace Sims3.Gameplay.Services
+namespace Sims3.Gameplay.Autonomy
 {
     public class Situation
     {
+        public static List<Situation> sAllSituations = new List<Situation>();
         public Lot Lot;
         public Situation Child, Up;
         public bool SituationExited;
         public virtual void CleanUp() { if (Up != null) Up.Child = null; Up = null; }
-        public void SetState(State s)
+        public void SetState(Sims3.Gameplay.Services.State s)
         {
             if (Child != null) Child.CleanUp();
             Child = s; s.Up = this; s.Lot = Lot;
-            s.Init((Visit)this);
+            s.Init((Sims3.Gameplay.Services.Visit)this);
         }
-        public void SetState(Situation s) { SetState((State)s); }
+        public void SetState(Situation s) { SetState((Sims3.Gameplay.Services.State)s); }
         public void Exit()
         {
             Situation top = Up ?? this, leaf = top.Child;
@@ -69,6 +85,9 @@ namespace Sims3.Gameplay.Services
             if (leaf != null) { leaf.SituationExited = true; leaf.CleanUp(); }
         }
     }
+}
+namespace Sims3.Gameplay.Services
+{
     public abstract class State : Situation { public Visit Parent; public abstract void Init(Visit p); }
     public abstract class WaitState : State { }
     public abstract class RouteState : State
@@ -80,7 +99,8 @@ namespace Sims3.Gameplay.Services
             if (sleeps && !AlarmManager.Yielding && p.Worker.LotCurrent == Lot) p.BadYields++;
         }
     }
-    public class Visit : Situation { public Sim Worker; public bool Refuse; public int Checked, Started, BadYields; }
+    public class Visit : Situation { public Sim Worker; public bool Refuse, NoTeen, Inactive; public int Checked, OffLot, Started, BadYields; }
+    public class SocialWorkerSituation : Visit { }
 
     // What the swapped Init does in the game: the hook's method runs with the game's state as `this`.
     public static class Game
@@ -147,7 +167,7 @@ static class SocialWorkerTest
         bool abuse = t == typeof(SocialWorkerChildAbuseSituation);
 
         // EA alone, worker on the lot: starts in the constructor, child abuse where it cannot yield
-        Game.Mod = false; Fixes.On = false; A.Timers.Clear();
+        Game.Mod = false; Fixes.On = false; A.Clear(); Situation.sAllSituations.Clear();
         Sim w = new Sim { LotCurrent = home, SocialsOff = socials };
         Visit v = New(t, w, home, false);
         Check(v.Started == 1 && A.Timers.Count == 0 && In(v, "RouteToLot") && v.BadYields == (abuse ? 1 : 0), "EA alone");
@@ -159,7 +179,7 @@ static class SocialWorkerTest
         Check(v.Started == 1 && A.Timers.Count == 0 && In(v, "RouteToLot"), "switch off, on the lot");
         v = New(t, new Sim { LotCurrent = away }, home, false);
         Check(A.Timers.Count == 1 && !A.Timers[0].Yields && A.Timers[0].Minutes == 60f, "switch off, elsewhere");
-        A.Timers.Clear();
+        A.Clear();
 
         // worker on the lot
         Fixes.On = true;
@@ -167,20 +187,57 @@ static class SocialWorkerTest
         w = new Sim { LotCurrent = home, SocialsOff = socials };
         v = New(t, w, home, false);
         Check(v.Started == 0 && v.Checked == 1 && In(v, "WaitToRoute"), "waits in EA's wait state, EA's checks made once");
-        Check(A.Timers.Count == 1 && A.Timers[0].Minutes == 1f && A.Timers[0].Yields && A.Timers[0].Owner == w, "one yielding alarm of a minute");
-        Check(A.Timers.Count == 1 && A.Timers[0].Type == AlarmType.AlwaysPersisted && OnlyEa(A.Timers[0], v), "the alarm is saved and holds only the game's classes");
+        Check(A.Timers.Count == 2 && A.Timers[1].Minutes == 1f && A.Timers[1].Yields && A.Timers[1].Type == AlarmType.NeverPersisted, "our yielding alarm of a minute, never saved");
+        Check(A.Timers.Count == 2 && A.Timers[0].Minutes >= 10f && A.Timers[0].Yields && A.Timers[0].Owner == w && A.Timers[0].Type == AlarmType.AlwaysPersisted && OnlyEa(A.Timers[0], v), "the saved alarm is later and holds only the game's classes");
         Check(Fixes.PatchCounters()[383] == c + 1, "counted");
         A.Fire();
-        Check(v.Started == 1 && v.BadYields == 0 && In(v, "RouteToLot") && A.Timers.Count == 0, "starts once, where it can yield");
+        Check(v.Started == 1 && v.Checked == 1 && v.OffLot == 0 && v.BadYields == 0 && In(v, "RouteToLot") && A.Timers.Count == 0, "starts once, where it can yield, none of EA's checks made again");
         Check(w.SocialsOff == eaSocials, "the worker's socials as without the mod");
         ((State)v.Child).Init(v); // EA's retry after a failed route
         Check(v.Started == 2 && A.Timers.Count == 0, "a retry does not wait again");
 
-        // saved in that minute, loaded without the mod, or with the switch off
+        // no teen home, household not active, worker gone from the lot: EA on the lot asks for none of it, nor do we,
+        // not after a load in that minute either (with the switch on or off), nor after a reset of the worker
+        foreach (int load in new int[] { 0, 1, 2 })
+            for (int why = 0; why < 4; why++)
+            {
+                Sim s = new Sim { LotCurrent = home };
+                v = New(t, s, home, false);
+                v.NoTeen = why == 0; v.Inactive = why == 1;
+                if (why == 2) s.LotCurrent = away;
+                if (why == 3) A.Reset(s);
+                if (load > 0) { A.Load(); Fixes.On = load == 1; Fixes.SocialWorkerWorldLoad(); Fixes.On = true; }
+                A.Fire();
+                Check(v.Started == 1 && v.Checked == 1 && v.OffLot == 0 && v.BadYields == 0 && !v.SituationExited && In(v, "RouteToLot") && A.Timers.Count == 0, "EA's on-lot step alone, case " + why + ", load " + load);
+            }
+
+        // the worker is deleted in that minute
+        w = new Sim { LotCurrent = home };
+        v = New(t, w, home, false);
+        w.HasBeenDestroyed = true;
+        A.Fire();
+        Check(v.Started == 0 && In(v, "WaitToRoute"), "no start with a deleted worker");
+        A.Clear();
+
+        // world load with a visit in EA's own wait, one under way and one ended: nothing is added
+        v = New(t, new Sim { LotCurrent = away }, home, false);
+        Visit under = New(t, new Sim { LotCurrent = home }, home, false);
+        A.Fire();
+        New(t, new Sim { LotCurrent = home }, home, true);
+        Situation.sAllSituations.Add(new Situation());
+        Fixes.SocialWorkerWorldLoad();
+        Check(under.Started == 1 && A.Timers.Count == 1 && A.Timers[0].Minutes == 60f, "EA's own wait is left alone at world load");
+        v.NoTeen = true;
+        A.Fire();
+        Check(v.OffLot == 1 && v.Started == (abuse ? 1 : 0), "EA's off-lot checks stay in EA's own wait");
+        A.Clear(); Situation.sAllSituations.Clear();
+
+        // saved in that minute, loaded without the mod, or with the switch off and no world load step
         foreach (bool mod in new bool[] { false, true })
         {
             v = New(t, new Sim { LotCurrent = home }, home, false);
             Game.Mod = mod; Fixes.On = false;
+            A.Load();
             A.Fire();
             Check(v.Started == 1 && v.BadYields == 0 && A.Timers.Count == 0 && In(v, "RouteToLot"), "goes on after a load, mod " + mod);
             Game.Mod = true; Fixes.On = true;
@@ -189,14 +246,20 @@ static class SocialWorkerTest
         // the visit ends during the wait
         v = New(t, new Sim { LotCurrent = home }, home, false);
         v.Exit();
-        Check(A.Timers.Count == 0 && v.Started == 0, "no alarm left after the visit ended");
-        A.Timers.Clear();
+        Check(A.Timers.Count == 1 && A.Timers[0].Type == AlarmType.NeverPersisted, "EA's alarm goes with the visit");
+        A.Fire();
+        Check(A.Timers.Count == 0 && v.Started == 0, "our alarm does nothing after the visit ended");
+        v = New(t, new Sim { LotCurrent = home }, home, false);
+        A.Timers[0].Call(); // EA's alarm first, whatever the reason
+        while (A.Timers.Count > 0) A.Fire();
+        Check(v.Started == 1, "our alarm does not start a visit that is under way");
+        A.Clear();
 
         // EA's own checks refuse the visit
         c = Fixes.PatchCounters()[383];
         v = New(t, new Sim { LotCurrent = home }, home, true);
         Check(v.SituationExited && v.Child == null && A.Timers.Count == 0 && v.Started == 0 && Fixes.PatchCounters()[383] == c, "a refused visit stays ended");
-        A.Timers.Clear();
+        A.Clear();
 
         // worker elsewhere: EA's own wait; he is on the lot when it ends
         w = new Sim { LotCurrent = away };
@@ -208,7 +271,7 @@ static class SocialWorkerTest
 
         // two visits, the second one made before the first one's alarm
         Visit a = New(t, new Sim { LotCurrent = home }, home, false), b = New(t, new Sim { LotCurrent = home }, home, false);
-        Check(A.Timers.Count == 2, "two visits, two alarms");
+        Check(A.Timers.Count == 4, "two visits, two alarms each");
         while (A.Timers.Count > 0) A.Fire();
         Check(a.Started == 1 && b.Started == 1, "each visit starts once");
     }

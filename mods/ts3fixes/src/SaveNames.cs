@@ -163,7 +163,7 @@ namespace Ts3Fixes
                     if (m == null) { reader.Seek(mAt, 0); m = SnResolve(reader, pr, reader.ReadInt32() - 1); reader.Seek(next, 0); }
                     if (m == null || (target == null && !m.IsStatic)) continue;
                     Delegate d;
-                    try { d = Delegate.CreateDelegate(type, target, m); }
+                    try { d = Bind(type, target, m); }
                     catch (Exception) { SnLost(true, "signature", m.Name); continue; }
                     if (d == null) continue;
                     all = Delegate.Combine(all, d);
