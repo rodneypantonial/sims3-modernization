@@ -345505,6 +345505,38 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "far state on="
+            }
+          ],
+          "naOn": {
+            "path": "",
+            "matches": "far state on=False",
+            "why": "the far gate is closed (first missing [Far] Surface): the session would test no NPC home, rerun with Far.Surface=1"
+          },
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "AW28 read-back: the far gate must be open here, else the job ends N/A (not a PASS, not a FAIL)"
+      },
+      {
         "cmd": "patches",
         "args": {
           "farfirst": true,
