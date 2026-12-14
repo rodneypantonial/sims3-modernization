@@ -120,6 +120,7 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.Autonomy.CommodityInteractionMap), "RemoveObject", new Type[] { typeof(Sims3.Gameplay.Interfaces.IGameObject) }, typeof(CmfHook), "RemoveHook", "RemoveOrig");
             ApplyRefTable();
             ApplySaveNames();  // before ApplyCachedReflection: its probe compiles the serializer
+            ApplySaveStacks();  // savestackdump (SaveStackHooks.cs, docs/1016): the task writer and its reader
             ApplyCachedReflection();
             ApplyUiCaches();
             ApplyBuffGridTick();
