@@ -189,11 +189,14 @@ namespace Ts3Fixes
         public static void VacationWorldLoad()
         {
             sVacQuitting = false;
-            if (!ShortcutOn("vacstoreguard")) return;
+            bool guard = ShortcutOn("vacstoreguard");
+            if (!guard && !ShortcutOn("vacteendelete")) return;
             foreach (ParentsLeavingTownSituation s in Situation.GetSituations<ParentsLeavingTownSituation>())
             {
                 if (s == null || s.SituationExited || !s.AreParentsOutOfTown()) continue;
-                VacRepair(s, "load");
+                if (guard) { VacRepair(s, "load"); continue; }
+                ParentsLeavingTownSituation trip = s;  // without the repair: only the teen check a save in its 10 minutes lost
+                if (s.Teens != null && s.Teens.Count == 0) VacLater(s.Lot, 10f, "Ts3Fixes vacteendelete", delegate { VacTeenCheck(trip); });
             }
         }
 

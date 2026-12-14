@@ -57,11 +57,11 @@ namespace Ts3Fixes
         }
 
         // EA's on-lot step, one minute late. No owner: an alarm that is not saved goes away when its owner is reset.
-        static void SwStartSoon(Situation wait, Situation parent, Sim worker)
+        static void SwStartSoon(Situation wait, Situation parent, Sim worker, bool lost)
         {
             AlarmManager am = AlarmManager.Global;
             SwRouteStart start = new SwRouteStart();
-            start.Wait = wait; start.Visit = parent; start.Worker = worker;
+            start.Wait = wait; start.Visit = parent; start.Worker = worker; start.Lost = lost;
             am.AlarmWillYield(am.AddAlarm(kSwMinute, TimeUnit.Minutes, start.Run, "Ts3Fixes socialworkeronlot", AlarmType.NeverPersisted, null));
         }
 
@@ -70,8 +70,11 @@ namespace Ts3Fixes
         {
             public Situation Wait, Visit;
             public Sim Worker;
+            public bool Lost;  // Wait is a RouteToLot whose Init never ran (a visit of a v0.3.4 save)
             public void Run()
             {
+                if (Lost && !SwNeverRan(Visit)) return;
+                if (Lost && Visit is SocialWorkerChildAbuseSituation) Worker.EnableSocialsOnSim(); // its CleanUp counts them down once
                 if (Visit.Child == Wait && !Visit.SituationExited && !Worker.HasBeenDestroyed) Visit.SetState(SwRoute(Visit));
             }
         }
@@ -87,6 +90,18 @@ namespace Ts3Fixes
             return new SocialWorkerPetPutUpSituation.RouteToLot((SocialWorkerPetPutUpSituation)parent);
         }
 
+        // v0.3.4 moved RouteToLot.Init to an alarm on a closure of ours, whose compiler-made name no later build has: a save
+        // made in that minute lost it, and the visit stands in RouteToLot for good. EA's Init on the lot leaves that state at
+        // once, gives the worker an interaction, or (child abuse) sets OnlyAllowedSocial until CleanUp.
+        static bool SwNeverRan(Situation visit)
+        {
+            SocialWorkerSituation v = visit as SocialWorkerSituation;
+            if (v == null || v.Child == null || v.Worker == null || v.Child.GetType().Name != "RouteToLot") return false;
+            if (v.Child.Lot == null || v.Worker.LotCurrent != v.Child.Lot) return false;
+            if (v.Worker.InteractionQueue == null || v.Worker.InteractionQueue.Count != 0) return false;
+            return !(v is SocialWorkerChildAbuseSituation) || (v.Worker.SocialComponent != null && v.Worker.SocialComponent.OnlyAllowedSocial == null);
+        }
+
         // World load, whatever the switch says: visits saved in our minute get our alarm again.
         public static void SocialWorkerWorldLoad()
         {
@@ -94,10 +109,12 @@ namespace Ts3Fixes
             {
                 SocialWorkerSituation visit = s as SocialWorkerSituation;
                 if (visit == null || visit.Child == null || visit.Worker == null) continue;
+                if (SwNeverRan(visit)) { SwStartSoon(visit.Child, visit, visit.Worker, true); continue; }
+                if (visit.Child.GetType().Name != "WaitToRoute") continue;  // a later state's own minute timer is not ours
                 IEnumerable timers = SwTimers(visit.Child);
                 if (timers == null) continue;
                 foreach (object t in timers)
-                    if ((float)t.GetType().GetField("RepeatLength").GetValue(t) == kSwMinute) { SwStartSoon(visit.Child, visit, visit.Worker); break; }
+                    if ((float)t.GetType().GetField("RepeatLength").GetValue(t) == kSwMinute) { SwStartSoon(visit.Child, visit, visit.Worker, false); break; }
             }
         }
 
@@ -113,7 +130,7 @@ namespace Ts3Fixes
                 alarm.SetValue(wait, h);
                 IEnumerable timers = SwTimers(wait);
                 if (timers != null) foreach (object t in timers) t.GetType().GetField("RepeatLength").SetValue(t, kSwMinute);
-                SwStartSoon(wait, parent, worker);
+                SwStartSoon(wait, parent, worker, false);
                 return;
             }
             bool on = alarm != null && time != null && worker != null && wait.Lot != null && ShortcutOn("socialworkeronlot");
@@ -193,7 +210,7 @@ namespace Ts3Fixes
 // mutant: ["our own start goes with a worker reset","AlarmType.NeverPersisted, null)","AlarmType.NeverPersisted, worker)"]
 // mutant: ["starts after the visit moved on","if (Visit.Child == Wait && ","if ("]
 // mutant: ["starts with a deleted worker"," && !Worker.HasBeenDestroyed",""]
-// mutant: ["no start of our own","SwStartSoon(wait, parent, worker);",""]
+// mutant: ["no start of our own","SwStartSoon(wait, parent, worker, false);",""]
 // mutant: ["spare alarm not marked","SetValue(t, kSwMinute);","SetValue(t, 0f);"]
 // mutant: ["EA's own wait taken for ours","GetValue(t) == kSwMinute)","GetValue(t) >= 0f)"]
 // mutant: ["nothing at world load","if (timers == null) continue;","continue;"]
