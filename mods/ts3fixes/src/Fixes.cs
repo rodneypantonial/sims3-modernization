@@ -575,7 +575,7 @@ namespace Ts3Fixes
             ApplyRouteLen();  // docs/246 §6 counters 1/3/4, diagnostic, off (routelen)
             ApplyDisposeSpread();
             ApplyMemAlive();
-            ApplyUfFinish();
+            ApplyUfFinish();  // docs/1016 §13.1: the landing place for old saves only; the hook goes in from ApplyTuned (ApplyUfFinishHook)
             ApplySavedStacks();  // docs/242
             ApplyPosturePop();
             ApplySeasonImposter();
@@ -638,6 +638,7 @@ namespace Ts3Fixes
             ApplyCarpetFailMemo();     // CarpetFailMemo.cs (docs/960 �4.4): carpetfailmemo / carpetfailmemohh, off; swaps Sim+PetPlayOnCarpet.GetCarpetLocation
             ApplyHotCallCensus();      // HotCallCensus.cs (docs/960): FindGoodLocation / Queries.GetObjects caller census, swaps only with tuning kHotCallCensus (off)
             ApplyStandWait();          // docs/686 (StandWait.cs): standwaitfix / standwaitfixhh, and §7 standwaitlocked / standwaitlockedhh (StandWaitLocked.cs), off by default (counts either way)
+            ApplyUfFinishHook();       // docs/202 §3.4.2 (UnseenFallbackFinish.cs): unseenfbfinish, off; swaps FollowSubPathRouteAction.PerformAction only when it is on at load (docs/1016 §13.1)
             ApplyStairFlow();          // docs/686 §32 (StairFlow.cs): stairflow / stairflowhh, stairtimelog, off by default (counts either way); swaps FollowRouteAction.PerformRoute and PortalAnimateThroughAction.UseStartAnimWhenExitingPortal
             ApplyLadderKeep();         // docs/992 (LadderKeep.cs): ladderkeep / spiralkeep, off by default (counts either way); swaps PortalAnimateThroughAction.ForceReplan
             ApplyReactOverlay();       // docs/686 §26 (ReactOverlay.cs): reactoverlay / reactoverlayhh, off by default (counts either way); swaps Sim.PlayReaction

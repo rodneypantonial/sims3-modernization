@@ -728,6 +728,7 @@ namespace Ts3Fixes
                 case "unseencars": return EpLive(typeof(ParkingSpotHook), 0);
                 case "unseenenv": return EpLive(typeof(EnvScoreHook), 0, "sSimUpdateSim", sSimUpdateSim, null);
                 case "unseenfbarrive": return EpLive(typeof(RouteBackoffHook), 4);
+                case "unseenfbfinish": return EpLive(typeof(UfFinishActionHook), 0);
                 case "unseenfbghost": return EpLive(typeof(RouteBackoffHook), 4);
                 case "unseenfbgohere": return EpLive(typeof(UfFinishActionHook), 0);
                 case "unseenfbleave": return EpLive(typeof(RouteBackoffHook), 4);
