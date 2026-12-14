@@ -244087,6 +244087,22 @@
         "note": "full needs, else EA refuses Tend Garden"
       },
       {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
+      },
+      {
         "cmd": "garden_plant",
         "setup": true,
         "args": {
@@ -244284,6 +244300,22 @@
         "note": "full needs, else EA refuses Tend Garden"
       },
       {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
+      },
+      {
         "cmd": "garden_plant",
         "setup": true,
         "args": {
@@ -244479,6 +244511,22 @@
         },
         "waitS": 1,
         "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
       },
       {
         "cmd": "garden_plant",
