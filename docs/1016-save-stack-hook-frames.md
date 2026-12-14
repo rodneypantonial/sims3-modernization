@@ -127,3 +127,24 @@ Offline checks only, no game run.
 - **Frames** (option 1): `VnInst` left `RunInteractionWithoutCleanup`. The page-in sits on `InteractionQueue.PushRunningInteraction` (`VnRun`) and, for immediate interactions, on `InteractionInstance.get_StandardEntryCalled` (`VnImmediate`). Neither has a path to a yield in the call graph [verified], and both are installed only with `kCloudedVenues` on. The class `VnInst` stays as a landing place with the same IL checksum (`0xb74c8414`), so frames of v0.3.4 saves still resolve.
 - **Delegates** (§5): the save names the game's class and method (`SaveNames.cs`). The merge needed one addition: nothing hooks `RunInteractionWithoutCleanup` now, so `VnInst` is listed with `SnRetired`. No game code makes a delegate of that method (call graph of the 1.67 assemblies) [verified], so this is a safety net. `tools/saved-hook-names.ts`: 1418 names of v0.3.0 to v0.3.4, 0 lost.
 - **windowreachmemo hooks** (`WrmHook` on `Windows.PlanRouteToExtinguish` and `TestCanBeSetOnFire`): the table said they cannot yield, which was wrong. There is a path: `GameObject.CreateRoute` > `SimRoutingComponent.SetRouteOptions` > `Sim.GetOwnedAndUsableVehicle` > ... > `StateMachineClient.RequestState` [verified, call graph 1.67]. The `reachmemofire` and `reachmemodish` hooks have the same one. A second path goes through `Stroller.GetStroller` and the `InUse` overrides. Both run through overrides the graph adds for every class, so whether either ever waits in play is not known. Both hooks have a stub, so a load with the mod goes on. If the game saved during such a wait, a load without the mod resets that one task (a firefighter's, or the fire alarm's) [inferred].
+
+### Pre-mortem (offline, 2026-12-14)
+
+Suppose a player reports a broken save after v0.3.5. The likely causes, and what stands against each:
+
+| What went wrong | What guards it | Still open |
+|---|---|---|
+| The save names a game method that the game cannot find, so a timer is lost although the mod is installed | The reader tries the game's lookup first and then our own table; a lost name is logged | a save written and loaded in the game |
+| A name of an old release no longer maps after a later hook move | `tools/saved-hook-names.ts` checks the 1418 names of v0.3.0 to v0.3.4 and fails on a lost one | must be kept up for every new release |
+| The delegate reader stops in the middle of a record, and everything after it is read wrong | every record knows its end; the reader seeks there on an error and counts it | a large old save |
+| The plant repair gives a plant a second growth timer | it only acts when no timer manager knows the plant's handle | a save with plants that were already repaired |
+| Venue lots are not brought back before a visit, because the hook moved | installed only with `kCloudedVenues` on, which ships off | a run with the switch on |
+| A Sim resets after removal although we said timers are fixed | the stack frames are a separate part and still carry our names (§3); CHANGELOG says so | option 5 in §6 |
+
+### Static review (2026-12-14, read in the source)
+
+- `SaveNames.cs`: the writer and the reader both follow the switch `swapdelegates`. With it off, the writer names the method as it is and the reader returns what the game's own reader found. A formatter that is not found is logged, not patched blind.
+- `CloudedVenues.cs`: `ApplyVnInst` returns at once when `kCloudedVenues` is off. Both hooks call the original, and an exception in our part is caught before or after that call. `VnInst` is never installed; its names and body must not change, because old saves check them.
+- `SwOnLot.cs` replaces our own closure by the game's saved alarm. The old code saved a delegate of our class, which is the loss described in §5. It applies only with `socialworkeronlot`.
+- `PlantAlarms.cs` skips a plant that never had a timer. It covers household plants on purpose: it puts back what the game had set, and does nothing else.
+- Not proven by reading: the order of the load steps in a real game, and the size and time of a large save. The save matrix (`save-matrix-v035-saves-1214.json`) has to answer that. It has not run.

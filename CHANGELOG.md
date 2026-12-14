@@ -11,7 +11,8 @@ A contributor release on top of v0.3.4. It adds the contributor fixes that have 
 - `ts3native-v0.3.5.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.350-v035rc1`.
 - `ts3native-ea169-v0.3.5.zip` (EA app 1.69.47): `ts3native.asi`, `ts3native.ini` and an EA `ts3fixes.package`; replace all three.
 - `ts3fixes.package`: replace the v0.3.4 file.
-- Same setup as before (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
+- Same setup as before (Apex Radiance with its RTX Remix bridge recommended).
+- **Your save and our mod.** We put no data of our own into your save. Earlier notes said that nothing of ours is written into it, and that was not quite right: a save could hold the names of some of our functions, in timers and for Sims who were in the middle of something. From this version on, timers are saved under the game's own names. A busy Sim can still be saved with one of our names. So if you remove the mod, and sometimes after an update, some Sims may stop what they were doing and start over once.
 
 ### New, on by default (by Dalexlol unless named)
 
