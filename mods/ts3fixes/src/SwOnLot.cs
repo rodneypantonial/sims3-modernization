@@ -60,10 +60,20 @@ namespace Ts3Fixes
         static void SwStartSoon(Situation wait, Situation parent, Sim worker)
         {
             AlarmManager am = AlarmManager.Global;
-            am.AlarmWillYield(am.AddAlarm(kSwMinute, TimeUnit.Minutes, delegate
+            SwStart start = new SwStart();
+            start.Wait = wait; start.Visit = parent; start.Worker = worker;
+            am.AlarmWillYield(am.AddAlarm(kSwMinute, TimeUnit.Minutes, start.Run, "Ts3Fixes socialworkeronlot", AlarmType.NeverPersisted, null));
+        }
+
+        // Named, not a lambda: child abuse can sleep below Run, and a save then names this frame.
+        public class SwStart
+        {
+            public Situation Wait, Visit;
+            public Sim Worker;
+            public void Run()
             {
-                if (parent.Child == wait && !parent.SituationExited && !worker.HasBeenDestroyed) parent.SetState(SwRoute(parent));
-            }, "Ts3Fixes socialworkeronlot", AlarmType.NeverPersisted, null));
+                if (Visit.Child == Wait && !Visit.SituationExited && !Worker.HasBeenDestroyed) Visit.SetState(SwRoute(Visit));
+            }
         }
 
         static Situation SwRoute(Situation parent)
@@ -181,8 +191,8 @@ namespace Ts3Fixes
 // mutant: ["our own start cannot yield","am.AlarmWillYield(am.AddAlarm(kSwMinute,","((Action<AlarmHandle>)delegate { })(am.AddAlarm(kSwMinute,"]
 // mutant: ["our own start is saved","AlarmType.NeverPersisted, null)","AlarmType.AlwaysPersisted, null)"]
 // mutant: ["our own start goes with a worker reset","AlarmType.NeverPersisted, null)","AlarmType.NeverPersisted, worker)"]
-// mutant: ["starts after the visit moved on","if (parent.Child == wait && ","if ("]
-// mutant: ["starts with a deleted worker"," && !worker.HasBeenDestroyed",""]
+// mutant: ["starts after the visit moved on","if (Visit.Child == Wait && ","if ("]
+// mutant: ["starts with a deleted worker"," && !Worker.HasBeenDestroyed",""]
 // mutant: ["no start of our own","SwStartSoon(wait, parent, worker);",""]
 // mutant: ["spare alarm not marked","SetValue(t, kSwMinute);","SetValue(t, 0f);"]
 // mutant: ["EA's own wait taken for ours","GetValue(t) == kSwMinute)","GetValue(t) >= 0f)"]

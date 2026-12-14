@@ -19,11 +19,24 @@ Done in code, offline suites green (socialworker 145 checks, savenames 188 check
 
 During our 10-minute teen check EA's own return alarm is still in the save (`mNormalVacationLengthAlarm`, type AlwaysPersisted, owned by EA's situation code) [verified, IL]. It does not help when no teen is left: `ShowReminderAndWaitToBringParents` removes the alarms first and then asks a random teen for its gender, so an empty list ends in an error and the adults stay away [inferred: the list call is taken to give null for an empty list, not run]. With the mod, `VacationWorldLoad` brings them back (teens = 0). Without the mod such a save keeps EA's bug; that is the same as EA alone.
 
+## Fifth agent: the wait on the lot
+
+- `SwOnLot.cs`: when the minute ends our own alarm (`SwStart.Run`, never saved) starts EA's on-lot step, without EA's off-lot checks, for all four visit types. EA's saved alarm (`TimeToRoute`, 30 sim-minutes) stays behind it only for a save made in that minute; it is known by `RepeatLength` = 1, a field EA does not read on an alarm that does not repeat [verified, IL]. `SocialWorkerWorldLoad` sets our alarm again, whatever the switch says. This replaces point 1 above where they differ.
+- Left over: a save made in that minute and then played WITHOUT the mod. The visit goes on through `TimeToRoute` after up to 30 sim-minutes, with EA's off-lot checks (adoption and put-up types). Also, the visit starts one sim-minute later than EA's; that is the fix itself (#87).
+- `SaveNames.cs`: plain `Patch` calls again, so that check-live-map and the swap audit see the four formatter hooks.
+- Swap audit: eight rows added and read by hand (four waits, four formatter hooks).
+
+## Plant growth alarms lost in older saves: not built, what is known
+
+- [verified, IL, EA 1.69] Only `Plant.OnCreation` makes the alarm (5:00 plus a random part of the variance, all days, type 0, `GameObject.AddAlarmDay`); nothing removes it. `CrystalPlant` calls it too; no other Plant subclass overrides it. So no Plant class goes without it by design; only the constructor's invalid handle means it was never made. `GardenStation` has its own field of the same name and is not a Plant.
+- `mDailyEvaluatePlantGrowthAlarm` and `mLastEvaluationTime` are normal saved fields. Look the handle up in `mTimers` of the plant's lot AND of `AlarmManager.Global` (`MoveAlarms`).
+- `OnCreation` also sets `mLastEvaluationTime` to now. A repair must do that too, or the first evaluation counts the whole lost time at once (docs/593 G2).
+- Open: EA drops a repeating alarm whose callback threw, so a missing alarm is not proof that our mod lost it; and parked lots at world load.
+
 ## Open
 
-- EA 1.69 and Steam 1.67 builds after these changes: not confirmed. The last EA build before them failed on `ReturnTypeCustomAttributes` (fixed in fd43dec0b, not rebuilt here).
-- Mutants of `SwOnLot.cs`, `SaveNamesCore.cs`, `SaveNames.cs`: not confirmed. `swap-stack-audit.ts`, the vacation suite and the Patch related suites were not run on this state, nor `selftest-all.ts`.
-- Register both packages, give their names and version line to test/save-removal-1214. The social worker, adoption, pet adoption and put-up visits have no forced repro in the game.
+- Final builds, mutants and package registration: see the end of this section or the last commit.
+- `selftest-all.ts` was not run on this state. The four visit types have no forced repro in the game.
 
 ---
 

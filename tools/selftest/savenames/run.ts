@@ -21,5 +21,5 @@ const copy = join(out, 'SaveNames.stubbed.cs');
 writeFileSync(copy, hooks);
 const exe = join(out, 'savenames-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/define:SELFTEST', '/platform:x86', '/langversion:5', `/out:${exe}`,
-  join(import.meta.dirname, 'SaveNamesTest.cs'), join(import.meta.dirname, 'Fakes.cs'), copy, join(SRC, 'SaveNamesCore.cs')], { stdio: 'inherit' });
+  join(import.meta.dirname, 'SaveNamesTest.cs'), join(import.meta.dirname, 'Fakes.cs'), copy, join(SRC, 'SaveNamesCore.cs'), join(SRC, 'DelegateBind.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });

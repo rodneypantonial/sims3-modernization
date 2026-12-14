@@ -269,6 +269,15 @@ static class SocialWorkerTest
         A.Fire();
         Check(v.Started == 1 && v.BadYields == 0 && A.Timers.Count == 0, "starts once after EA's wait");
 
+        // a visit of ours that waits again later gets EA's own wait
+        w = new Sim { LotCurrent = home };
+        v = New(t, w, home, false);
+        A.Fire();
+        w.LotCurrent = away;
+        v.SetState((Situation)Activator.CreateInstance(t.GetNestedType("WaitToRoute"), v));
+        Check(v.Checked == 2 && A.Timers.Count == 1 && A.Timers[0].Minutes == 60f, "a later wait is EA's own");
+        A.Clear();
+
         // two visits, the second one made before the first one's alarm
         Visit a = New(t, new Sim { LotCurrent = home }, home, false), b = New(t, new Sim { LotCurrent = home }, home, false);
         Check(A.Timers.Count == 4, "two visits, two alarms each");
