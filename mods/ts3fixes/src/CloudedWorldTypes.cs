@@ -189,7 +189,7 @@ namespace Ts3Fixes
                 sCbPartsLines++;
                 CbDiag("cloudedborn: parts lot=0x" + id.ToString("X16") + " at=" + via + " objects=" + st.Count + " raw=" + st.Raw + " ids=" + st.Ids.Count + " noscript=" + st.NoScript.Count + " residual=" + residual
                     + " native=" + st.Native + " fx=" + st.Fx + " random=" + st.Rand + " late=" + st.Late + " spawn=" + st.Spawn + " outside=" + st.Outside + " held=" + st.Held + " simheld=" + st.SimHeld + "/" + st.SimHeldVec + " simheld-worth=" + st.SimHeldVal
-                    + (st.SimHeldKeys.Count > 0 ? "[" + string.Join(",", st.SimHeldKeys.ToArray()) + "]" : "") + " worth=" + st.Worth + " unlisted=" + st.Unlisted.Count + "[" + string.Join("; ", st.Unlisted.ToArray()) + "]" + (st.CutOut > 0 ? " cut-outside=" + st.CutOut : ""));
+                    + (st.SimHeldKeys.Count > 0 ? "[" + string.Join(",", st.SimHeldKeys.ToArray()) + "]" : "") + " worth=" + st.Worth + " unlisted=" + st.Unlisted.Count + "[" + string.Join("; ", st.Unlisted.ToArray()) + "]" + (st.CutOut > 0 ? " cut-outside=" + st.CutOut : "") + (st.Late > 0 ? " late-objs=[" + string.Join("; ", st.LateObjs.ToArray()) + "]" : ""));
             }
             return st;
         }

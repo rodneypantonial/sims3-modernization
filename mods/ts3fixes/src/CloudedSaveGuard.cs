@@ -125,6 +125,12 @@ using Sims3.SimIFace;
 // mutant: ["out: asked lots kept over a world quit", " sSgOutAsked.Clear(); }", " }"]
 // mutant: ["no scripts: the save is not refused", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", ""]
 // mutant: ["no scripts: a lot that is out is listed twice", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", "ids.AddRange(sSgNoScript.Keys);"]
+// mutant: ["a deferred lot's lost ids are not asked", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost = SgRowLost(k.Id);", ""]
+// mutant: ["a deferred lot's lost ids are not judged", "if (e.K.RowLost > 0 && (e.K.RowLost", "if (false && (e.K.RowLost"]
+// mutant: ["a deferred lot stays short when its objects are back", "(e.K.RowLost = SgRowLost(e.Id)) > 0", "e.K.RowLost > 0"]
+// mutant: ["what a Sim takes later counts as lost", "if (e.K.RowLost > 0 && (e.K", "if (e.K.Defer && (e.K"]
+// mutant: ["an unknown id list is a loss", "all == uint.MaxValue || on == uint.MaxValue || ", ""]
+// mutant: ["load-now: a lot that lost objects is fine", "if (k.RowLost > 0) SgJudge(k, null, null, 0);", ""]
 // mutant: ["no scripts: kept over a world quit", "sSgNoScript.Clear(); ", ""]
 // mutant: ["no scripts: loaded a second time", "return sSgNoScript.ContainsKey(id) || sSgPartial", "return sSgPartial"]
 // mutant: ["no scripts: the log gives another reason", "if (sSgNoScript.TryGetValue(id, out ns)) return", "if (false) return"]
@@ -278,9 +284,28 @@ namespace Ts3Fixes
         // page (SgPageShort, the rule of RcFinish). Not lost: effects (their lines carry no object id, their owners make them again),
         // objects alive elsewhere (kept, taken by a Sim), replaced ones, boat objects, trees and stations EA merged.
         // native's count cannot tell: 35 of 47 with 12 effects is whole, and an object beside the page hides a lost one. kRcShort keeps the row and its page (ClRowEnds).
+        // A deferred lot: objects its save names (native's id list, the same one native judges the page-in by) that are not on the lot.
+        // Asked right after the load; later a Sim may have taken one.
+        static int SgRowLost(ulong id)
+        {
+            if (CloudedIc.Version() < 19) return 0;
+            uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);
+            return all == uint.MaxValue || on == uint.MaxValue || on >= all ? 0 : (int)(all - on);
+        }
+
+        // load-now ended the row of a lot that lost objects: no check comes for it, the next save asks
+        static void SgRowShort(ulong id)
+        {
+            CbCheck k = new CbCheck();
+            k.Id = id; k.Defer = true; k.Why = "load-now"; k.RowLost = SgRowLost(id);
+            k.N = CloudedIc.DeferRow(Lo(id), Hi(id), 0); k.C = CloudedIc.DeferRow(Lo(id), Hi(id), 1);
+            if (k.RowLost > 0) SgJudge(k, null, null, 0);
+        }
+
         static int SgLoaded(CbCheck k, int rc, bool sliced)
         {
             RcLot r;
+            if (k.Defer && (rc == 0 || rc == -21)) k.RowLost = SgRowLost(k.Id);
             if (!(rc == 0 || rc == -21) || !sRcLots.TryGetValue(k.Id, out r)) return rc;
             SgHalve(k.Id, r.Census);
             SgEntry e = new SgEntry(); e.K = k; e.Id = k.Id; e.Source = r.Census;
@@ -524,8 +549,9 @@ namespace Ts3Fixes
 
         static bool SgPageShort(SgEntry e, CbLotState st, int paired)
         {
+            if (e.K.RowLost > 0 && (e.K.RowLost = SgRowLost(e.Id)) > 0) { e.What = "saved-ids lost=" + e.K.RowLost + " source=" + e.K.N; return true; }   // the count below hides it behind an extra or uncounted object
             if (e.Source == null)
-            {   // shortcut: a count hides a loss behind an extra object; the ids of a deferred lot exist only in native (g_clDefIdV, no icall)
+            {   // shortcut: a count hides a loss behind an extra object (born rows; a deferred lot was asked by id above)
                 if (st == null)
                 {   // the same corrections as CbFinish, in its order; CbSettleKept is left out, it moves objects
                     st = CbStateMk(LotManager.GetLot(e.Id), e.Id, null, null, CbCarryLedger(e.Id));

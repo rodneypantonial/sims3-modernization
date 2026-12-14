@@ -745,6 +745,35 @@ static void TestClouded() {
             assert(ClWriteAll(nsrc, body, sizeof body)), list(mark);
             assert(load() == 0 && ClIcDeferRow((DWORD)lotId, 0, 5) == 2 && ClIcDeferRow((DWORD)lotId + 1, 0, 5) == ~0u);
             g_clDefCnt[0] = -1, assert(ClIcDeferRow((DWORD)lotId, 0, 5) == ~0u), g_clDefCnt[0] = 2;
+            {   // a deferred lot is whole by its saved ids, whatever the managed count of its row says (sv-workday-resave 12-14: row 2, lot 3)
+                static DWORD ob[4][4], ov[4];
+                const DWORD o14 = CL_RD(L + 0x14), o18 = CL_RD(L + 0x18);
+                CL_WM_PP = (DWORD)(uintptr_t)&wpp, CL_RD(W + 0x9C) = (DWORD)(uintptr_t)wl, CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1);
+                auto lot = [&](std::initializer_list<ClU64> ids) {
+                    int n = 0;
+                    for (ClU64 v : ids) ob[n][2] = (DWORD)v, ob[n][3] = (DWORD)(v >> 32), ov[n] = (DWORD)(uintptr_t)ob[n], n++;
+                    CL_RD(L + 0x14) = (DWORD)(uintptr_t)ov, CL_RD(L + 0x18) = (DWORD)(uintptr_t)(ov + n), ClLmDrop();
+                };
+                ClPrep dp = {};
+                dp.lot = L, dp.def = true, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1;
+                const ClU64 a = g_clDefIdV[g_clDefOff[0]], b = g_clDefIdV[g_clDefOff[0] + 1];
+                for (DWORD c = 1; c < 4; c++) {
+                    g_clSet[0].count = c;
+                    lot({a, b}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);
+                    lot({b, a}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);
+                    lot({a}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);           // lost
+                    lot({a, b + 1}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);    // lost, and another one in its place
+                    lot({a, b, 99}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);    // one too many
+                    lot({a, b}), assert(ClPageInEnd(lotId, dp, 0, 1, 0) == -20 && ClPageInEnd(lotId, dp, 1, 0, 0) == -20 && ClPageInEnd(lotId, dp, 1, 1, -9) == -9);
+                }
+                g_clDefCnt[0] = -1, g_clSet[0].count = 2, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);  // no id line: the row's count, as before
+                g_clSet[0].count = 3, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21), g_clDefCnt[0] = 2;
+                dp.def = false, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21), g_clSet[0].count = 2, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);  // a born row: its count
+                CL_RD(L + 0x14) = o14, CL_RD(L + 0x18) = o18, ClLmDrop(), g_clSetN = 0;
+                CL_WM_PP = pp0, CL_RD(W + 0x9C) = v0, CL_RD(W + 0xA0) = v1;
+                const ClU64 w3[] = {1, 2, 3}, o3[] = {3, 1, 2}, o2[] = {3, 1};
+                assert(ClIdsIn(w3, 3, o3, 3) == 3 && ClIdsIn(w3, 3, o2, 2) == 2 && ClIdsIn(o2, 2, w3, 3) == 2);
+            }
             // the row's ext word, not its object count
             g_clSet[0] = row, g_clSet[0].ext = 0x21, g_clSetN = 1, assert(ClIcExpect((DWORD)lotId, 0, 5) == 0x21 && ClIcExpect((DWORD)lotId + 1, 0, 5) == 0), g_clSetN = 0;
             // a travel save leaves the old save file: its list never matches that file

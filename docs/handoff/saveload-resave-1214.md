@@ -1,27 +1,25 @@
-# Saves after a save-load deferral: two failed jobs (2026-12-14)
+# Saves after a save-load deferral: handoff 2 (2026-12-14)
 
-Branch `bugfix/saveload-resave-1214` from d36df9111. State: code written, NOTHING compiled or tested yet.
+Branch `bugfix/saveload-resave-1214` from d36df9111. State: code for all three points written, NOTHING compiled, no suite, no mutant and no gate run. The suites below fail until their stubs are updated.
 
-## sv-mbx-guid (cause proven by code and log)
-1. `clouded.cpp` `ClLoadNowImpl`: `ClLoadNowRc(g_clLoadNowOne(id), objects, g_clBoundB, g_clBoundN)`. The order of arguments is free in C++; the binds were read before the call that sets them. The first lot was judged by 0 of 0 (rc -24, its own line says 2 of 2), the other ten by the lot before. Its scripts were bound at that moment.
-2. The row stayed deferred, the save barrier loaded the lot a second time: `bound 0 of 0`, `noscript=2`. From here on the live lot has no scripts.
-3. The guard did not refuse that save: `CbWorldLoaded` -> `ScReset` -> `SbReset` -> `SgShortReset` cleared `sSgNoScript` after load-now had filled it (log lines 3577, then 3728, page-in 3939, save end r=0).
+## Written
+1. **Binds read before the call** (`clouded.cpp` `ClLoadNowImpl`): the page-in call is on its own line. Case and mutant are in.
+2. **The guard's lists** (`CloudedSaveBarrier.cs`, `CloudedBorn.cs`): `SgShortReset` runs only in `CbWorldQuit`, no longer in `SbReset`, which `CbWorldLoaded` also reaches. Save, Save As, queued and travel saves pass the one barrier write that asks the guard. New gap found and closed: `ThWork` / `ThLeft` (`CloudedTravelHold.cs`) did not count `sSgNoScript`, so a trip or town move was not held for such a lot. A travel save itself is still written once EA runs it (existing rule, unchanged).
+3. **-21 in the workday job**: `ClPageInEnd` judges a deferred lot by the object ids the save wrote for it (`ClDeferWhole`): the same set or -21, also for one object too many. Without an id line the row's count decides, as before. `saveload ids-differ` names a difference. Managed asks the same list (`SgRowLost`, `DeferRow` 4 and 5) right after the page-in (`CbCheck.RowLost`, judged in `SgPageShort`) and after load-now (`SgRowShort`).
 
-Fix: the call on its own line; `SgShortReset` only at `CbWorldQuit`. Selftest case and mutant for 1 added. **Still needed for 2/3:** a managed case "the list survives CbWorldLoaded, not CbWorldQuit" with a mutant (saveguard suite; check its stubs of `SbReset` / `SgShortReset`).
-
-Queue rule: the job swaps the guid on purpose, so `defer-match NO` is the condition under test and its forbid entry is wrong for this job only (require it there instead). Every other rule stays.
-
-## sv-workday-resave-on (cause found, no fix written)
-Third object = one object that `CbRandomObj` takes out of the count (`objects=2 native=3 random=1 late=1`); it is already there at the stage, before the save, and not a placeholder. `CslStage` writes `st.Count` (2) to the row, native `ClPageInEnd` compares its raw count (3) with it: -21. All 3 of 3 scripts bound, managed check census=equal. Its class is not logged. This is the count half of review comment 7687101052 finding 1.
-Do not change the row count (the managed check and SgPageShort compare with it) and do not drop the queue rule. Candidate, not verified: for a deferred row native compares with its own saved id list (`g_clDefCnt`, `ClDeferRowOn`) instead.
-
-## Saves
-Kept saves: `game-copy/harness-saves/Repro-MbxA-*`, `Repro-Workday[BC]-*`. MbxA-1 and MbxA-2: the lot has Mailbox and TrashcanOutside with a script class in both. Totals differ without an explanation yet: 14224 -> 14265 objects, 1327 -> 1358 without a script class. The script contents of the two objects are not compared. The workday saves are NOT compared: `tools/save-lot-records.ts` stops with "object 285: 0 script parts". So "no save damaged" is not shown.
+Third object: five lots (stage lines `objects=2 native=3 random=1 late=1`), taken out by `CbLateObj` (loose Spirit, footprint Null, pole or station piece). No log line shows its class. The `parts` line now ends with `late-objs=[class id key hidden parent]` (`CbLateName`); the creator is only in the `clouded-create` line of the session that makes it.
 
 ## Next
-1. Explain the +41 / +31 per lot, make the reader cope with the workday record, compare B with C.
-2. Fix the -21 count, managed case, mutants.
-3. Build both editions, suites (clouded native, cloudedcensus, cloudinggates, saveguard, recloud), register the EA set.
-4. Queue: sv-mbx-guid, sv-workday-resave-on, then smoke and twogames.
+1. Suite stubs and cases:
+   - `saveguard/SaveGuardTest.cs`: `CbCheck.RowLost`, `CbCheck.Why`, `CloudedIc.Version` and `CloudedIc.DeferRow`; cases for lost, back again, unknown list, taken later by a Sim, load-now.
+   - `saveguard/run.ts`: the shape "reset at world quit" looks for `SgShortReset` in `SbReset`; it must now require `ScReset(); SgShortReset();` in `CbWorldQuit` and no other caller. Add a case that the lists survive `CbWorldLoaded`, and a mutant that puts the reset back into `SbReset`.
+   - `cslreader/CslReaderTest.cs`: stub `SgRowShort`, case "load-now calls it only for lots that are in", mutant.
+   - `travelhold/run.ts`: shape that both functions count `sSgNoScript`, two mutants.
+2. Native selftest (new block after the `DeferRow` 5 case in `clouded-test.h`; may need `<initializer_list>`), then all `// mutant:` lines of the changed files.
+3. Point 3 of the task is only half done. Looked at: the argument order in `ClPageInPrep` / `ClPageInEnd` / `ClLoadNowImpl` (no second case found). Not looked at: whether `CbWorldLoaded` clearing `sCbHhBorn`, `sCbMust`, `sCbFails` loses a protection set during the load.
+4. Queue `save-savedefer-1214-ea.json`: in `sv-mbx-guid` only, move `defer-match NO` from forbid to require (the job swaps the guid) with a regex case; the other jobs keep the forbid. Order: guid, workday-resave-on, smoke, twogames. Forbid `saveload ids-differ` and `saved-ids lost=`.
+5. Builds EA 1.69 and Steam 1.67 managed, EA and retail native through the scratch `capped.ps1`, one at a time, after the two v0.3.5 agents. Register the EA set, repin the queue, then selftest-all and `gate-check --base d36df9111`.
+6. Which test builds that were given out contain 1 and 2 (1212e, 1214, fs16): not checked.
+7. Open from handoff 1: the +41 / +31 objects between the kept MbxA saves are not explained and the workday saves are not compared, so "no save damaged" is not shown.
 
 Assisted with AI

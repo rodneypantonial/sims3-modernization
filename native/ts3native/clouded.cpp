@@ -99,6 +99,12 @@ typedef void* ClP;
 // mutant: ["load-now stays on", "g_clInLoad = false;  // a fault", "// a fault"]
 // mutant: ["load-now does not ask for the binds", "const int rc = ClLoadNowRc(one, objects, g_clBoundB, g_clBoundN);", "const int rc = one;"]
 // mutant: ["load-now judges a lot by the binds of the lot before", "const int one = g_clLoadNowOne(id);", "const int g_clBoundB = ::g_clBoundB, g_clBoundN = ::g_clBoundN, one = g_clLoadNowOne(id);"]
+// mutant: ["a deferred lot is judged by the managed count", "const int ids = p.def ? ClDeferWhole(id, after) : -1;", "const int ids = -1;"]
+// mutant: ["a deferred lot: one object too many is fine", "after == g_clDefCnt[k] && on == (DWORD)after", "on == (DWORD)g_clDefCnt[k]"]
+// mutant: ["a deferred lot: a swapped object is fine", "after == g_clDefCnt[k] && on == (DWORD)after", "after == g_clDefCnt[k]"]
+// mutant: ["a deferred lot: a lost object is fine", "after == g_clDefCnt[k] && on == (DWORD)after", "on == (DWORD)after"]
+// mutant: ["a deferred lot without an id line is whole", "if (k < 0 || g_clDefCnt[k] < 0) return -1;", "if (k < 0 || g_clDefCnt[k] < 0) return 1;"]
+// mutant: ["saved ids: only behind the last hit", "at + j < no ? at + j : at + j - no", "at + j < no ? at + j : no - 1"]
 // mutant: ["load-now: no bind at all is fine", "rows <= 0 || bound != rows", "bound != rows"]
 // mutant: ["load-now: a part of the binds is fine", "rows <= 0 || bound != rows", "rows <= 0"]
 // mutant: ["load-now: an empty lot is an error", "!objects || ", ""]
@@ -2080,6 +2086,18 @@ static DWORD* ClRowDefer(ClU64 id) {  // the row is found again at the end: a sl
     const int k = ClFind(g_clSet, g_clSetN, id);
     return k < 0 ? NULL : &g_clSet[k].defer;
 }
+static DWORD ClDeferRowOn(int dk);
+// Is a deferred lot what its save holds? By the object ids the save wrote for it (every object of the lot's vector: random, kept and
+// foreign-owned ones too), never by the managed row count, which leaves those out (sv-workday-resave 12-14: 2 against 3).
+// 1 = the same set, 0 = one is missing or one is there too many, -1 = the list has no complete id line for it.
+static int ClDeferWhole(ClU64 id, int after) {
+    const int k = ClFind(g_clDefList, g_clDefListN, id);
+    if (k < 0 || g_clDefCnt[k] < 0) return -1;
+    const DWORD on = ClDeferRowOn(k);
+    const bool whole = after == g_clDefCnt[k] && on == (DWORD)after;
+    if (!whole) Log("clouded: saveload ids-differ lot=0x%016I64X saved %d, of them on the lot %lu, objects on the lot %d", id, g_clDefCnt[k], on, after);
+    return whole;
+}
 static int ClPageInEnd(ClU64 id, const ClPrep& p, DWORD r, u8 ctxOk, int err) {
     const int k = ClFind(g_clSet, g_clSetN, id);
     const DWORD vanilla = k < 0 ? 0 : g_clSet[k].count, gen = k < 0 ? 0 : g_clSet[k].gen;
@@ -2095,7 +2113,8 @@ static int ClPageInEnd(ClU64 id, const ClPrep& p, DWORD r, u8 ctxOk, int err) {
     if (paged) Log("clouded: recloud page-read lot=0x%016I64X gen=%lu page files read %ld written %ld", id, gen, (long)g_clPagesR, (long)g_clPagesW);
     if (err) return err;
     if (!(r & 1) || !ctxOk) return -20;
-    return refill || (k >= 0 && after == (int)vanilla) ? 0 : -21;
+    const int ids = p.def ? ClDeferWhole(id, after) : -1;
+    return refill || (k >= 0 && (ids < 0 ? after == (int)vanilla : ids == 1)) ? 0 : -21;
 }
 static int ClPageInBody(ClU64 id) {
     ClPrep p = {};
@@ -3592,9 +3611,12 @@ static int __cdecl ClIcDeferMatch(DWORD gLo, DWORD gHi, DWORD tLo, DWORD tHi) {
 }
 static DWORD ClIdsIn(const ClU64* want, int nw, const ClU64* on, int no) {
     DWORD r = 0;
+    int at = 0;  // both lists mostly have the same order: go on behind the last hit, then around
     for (int i = 0; i < nw; i++)
-        for (int j = 0; j < no; j++)
-            if (want[i] == on[j]) { r++; break; }
+        for (int j = 0; j < no; j++) {
+            const int q = at + j < no ? at + j : at + j - no;
+            if (want[i] == on[q]) { r++, at = q + 1 < no ? q + 1 : 0; break; }
+        }
     return r;
 }
 static DWORD ClDeferRowOn(int dk) {

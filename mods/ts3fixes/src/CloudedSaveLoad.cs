@@ -145,10 +145,13 @@ namespace Ts3Fixes
         // their page-in, with their scripts, and a save waits for them; EA's body must not run (it disposes the reader).
         static bool CslLoadNow(int n, string cause)
         {
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < CloudedIc.Count(); i++) if (CslDeferred(CloudedIc.Id(i))) ids.Add(CloudedIc.Id(i));
             int fail = CloudedIc.DeferLoadNow();
             PatchCounters()[6076]++;
             string l = "cloudedsaveload: load-now lots " + n + " failed " + fail + " (" + cause + ")";
             ShortcutLog(l); DiagLine(l);
+            foreach (ulong id in ids) try { if (!CslDeferred(id)) SgRowShort(id); } catch (Exception x) { SgThrew(id, "load-now ids", x); }
             int left = CslDeferCount();
             if (left <= 0) return false;
             try { CslLoadNowLeft(); } catch (Exception x) { SgThrew(0, "load-now left", x); }
