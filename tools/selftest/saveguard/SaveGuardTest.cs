@@ -392,6 +392,9 @@ namespace Ts3Fixes
             SgShortReset(); Count = 5; sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src; SgJudge(k, null, null, 0); Ok(sSgShort.Count == 1, "saved census of a re-cloud row");
             Reset(); k = K(10, 3); Count = 3; Live = Ls(L(1, "A"), L(2, "B"), L(9, "X")); sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src; SgJudge(k, null, null, 0);
             Ok(SgRefuse(false, "save") && Logged("lot=0x000000000000000A lost=1 source=3 first " + L(3, "C")), "saved census of a re-cloud row: the count is right, the lost object is found by id");
+            // world quit: the last save's census of a re-cloud row is another save's after the next load (false "lost")
+            Reset(); k = K(10, 3); Count = 3; Live = Ls(L(1, "A"), L(2, "B"), L(9, "X")); sSgSaved = new Dictionary<ulong, List<string>>(); sSgSaved[10] = src;
+            SgShortReset(); SgJudge(k, null, null, 0); Ok(sSgSaved == null && sSgShort.Count == 0 && !SgRefuse(false, "save"), "world quit drops the last save's census");
             // kept set pieces: counted once
             Reset(); sCbKept[10] = new List<ObjectGuid> { new ObjectGuid(5), new ObjectGuid(6), new ObjectGuid(7), new ObjectGuid(8) };
             Kept[5] = new Sims3.Gameplay.Objects.Decorations.Mimics.MovieSetPiece(); Kept[6] = new Sims3.Gameplay.Objects.Decorations.Mimics.Other();

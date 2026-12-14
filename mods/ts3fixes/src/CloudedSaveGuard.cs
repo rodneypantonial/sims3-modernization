@@ -122,7 +122,8 @@ using Sims3.SimIFace;
 // mutant: ["out: the retry of the same save counts as the next one", "a >= sSgSave", "a > sSgSave"]
 // mutant: ["out: a background save asks the player", "if (r && CloudedSaveGuardCore.kBackground != kind) foreach", "if (r) foreach"]
 // mutant: ["out: a lot that came in stays asked", "if (!ids.Contains(id)) sSgOutAsked.Remove(id);", ""]
-// mutant: ["out: asked lots kept over a world quit", " sSgOutAsked.Clear(); }", " }"]
+// mutant: ["out: asked lots kept over a world quit", " sSgOutAsked.Clear(); sSgSaved", " sSgSaved"]
+// mutant: ["the last save's census kept over a world quit", " sSgSaved = null; }", " }"]
 // mutant: ["no scripts: the save is not refused", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", ""]
 // mutant: ["no scripts: a lot that is out is listed twice", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", "ids.AddRange(sSgNoScript.Keys);"]
 // mutant: ["a deferred lot's lost ids are not asked", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost = SgRowLost(k.Id);", ""]
@@ -186,7 +187,7 @@ namespace Ts3Fixes
         static bool sSgMove;   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
 
         static readonly Dictionary<ulong, int> sSgOutAsked = new Dictionary<ulong, int>();   // lot that is out -> the save that was first refused for it
-        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgOutAsked.Clear(); }
+        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgOutAsked.Clear(); sSgSaved = null; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole: they count as out at every save, until the world is loaded again. Also when their row has ended.
