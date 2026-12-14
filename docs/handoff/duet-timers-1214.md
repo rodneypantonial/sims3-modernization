@@ -1,6 +1,6 @@
 # Handoff: duet-timers-1214 (eight review findings on the saved timer fixes)
 
-Base f7ea208e5. State: the source fixes are written; nothing is compiled or tested yet, and no case or mutant exists yet.
+Base f7ea208e5. State: fixes written, the game questions settled, cases and mutant lines for findings 1, 2, 3, 5, 6, 7 and 8 written. savenames (246 checks) and socialworker (409 checks) pass. Not done: a case for finding 4, every mutant run, both package builds, the other suites, the merge.
 
 | # | Judged | Proof | Fix in this branch |
 |---|---|---|---|
@@ -17,9 +17,19 @@ Base f7ea208e5. State: the source fixes are written; nothing is compiled or test
 
 Text comparison of class and method names, 13583 in v0.3.4: `W86TimerHook.RemoveHook/RemoveOrig` (listed with `SnRetired`), `SlResetHook.ResetHook/ResetOrig(Sim)` (never installed), and changed parameters of the helpers `NseSim`, `PdPlace`, `RaSlotStep`, `SrStand`, `W86TimerRemoveAtLeave`, `W86TimerLeave`. `tools/saved-hook-names.ts`: 1418 names, 0 lost. Open: whether `W86TimerHook.RemoveHook`, `PdPlace` or `RaSlotStep` can be on a sleeping Sim's stack.
 
-## Open
+## Settled from the game's code (EA 1.69 IL; the flag's name also exists in the Steam assembly)
 
-1. `tools/selftest/savenames/run.ts`: give the two `WriteOrig` stubs the fake game's Write (like `PrecreateOrig`); the fake needs `Persist.GetTypeByUnqualifiedName`. Socialworker fake: `InteractionQueue.Count`, `SocialComponent.OnlyAllowedSocial`.
-2. One case and one mutant per fix, also for a mixed list, a throwing switch, a throwing log, class index 0, a later state with a one-minute timer, and finding 6. Update mutants whose marker lines changed.
-3. Finding 5: read in the IL whether the pet adoption visit can stand in RouteToLot on the lot with an empty queue after its Init ran (`OnRoute`), and whether the queue is restored when `SocialWorkerWorldLoad` runs.
-4. Compile both editions; run savenames, socialworker, vacation, savedlanding at low priority, after the selftest of test/save-removal-1214.
+- Finding 5: all four `RouteToLot.Init` first call `OnServiceStarting`, which sets `ServiceSituation.mbServiceStarted`. Nothing clears it and no earlier state of these visits sets it. `SwNeverRan` now is: RouteToLot and the flag false. The queue, lot and social conditions are gone, so a healthy visit is never restarted.
+- Finding 2: every write of `mAlarmHandle` in the four `WaitToRoute` classes uses `TimeToRoute` as callback, and a one-shot alarm has RepeatLength 0. No callback check needed.
+- Finding 4: `Teens.Count == 0` is not too narrow, because the hook takes the teen out of the list before it sets our alarm. Left over: a teen deleted while the parents are still leaving also empties the list without any alarm of ours; with `vacteendelete` on and `vacstoreguard` off a load then brings the parents back earlier than EA does. The save cannot tell the two apart.
+- New: an error in any entry of a list now gives the whole list to EA's Write (before, the other entries kept our names).
+
+## Open, in this order
+
+1. Finding 4: a case and a mutant in `tools/selftest/vacation` (the teen check is armed at load with only `vacteendelete` on; not with a teen left; not with both switches off).
+2. Mutants, none has run on this code: `run-mutants.ts` on SaveNames.cs (10 new lines), SaveNamesCore.cs, SwOnLot.cs (6 new lines), EaVacation.cs, PlantAlarms.cs. The last line of the old SwOnLot list "our own start cannot yield" names text that may no longer exist: check for NOT-FOUND.
+3. Compile both editions (`tools/setup/build-fixes.ts`, references as in `<scratchpad>/v35s/b.sh`), then savenames, socialworker, vacation, savedlanding, plantalarms, and `saved-hook-names.ts` with 0 lost.
+4. Merge into `bugfix/v035-saves-1214`. Its worktree is free (checked: no job of the old agents holds it) and clean at 07449e7f4, pushed. No build was made there before the merge: the old build line never started. Build once as `v035-saves2-1214-ea169` and `-steam167`, register both, then pin `save-matrix-v035-saves-1214.json` (package name, pinReason with the hash, flat copy) and dry-run it. Expect to repeat its handoff's step 1 checks (CHANGELOG, docs/1016).
+5. Update the candidate's handoff for the full selftest, the gate and the four m1203n files: these belong to the next agent.
+
+Heavy jobs: `bash <scratchpad>/dt/line.sh <script>...`, scripts in `<scratchpad>/dt`, log `dt/line.log` (a line at the start and at every exit; it waits for every running capped.ps1). Not yet used for a real job. Do not use `v35s/line2.sh`: it gives `waitfor.ts --image` a value, the flag takes none, so it ends with code 1 at once; `line.sh` there can wait for ever. Push: `bash <scratchpad>/dt/push.sh` (this branch), `bash <scratchpad>/v35s-push.sh` (candidate).

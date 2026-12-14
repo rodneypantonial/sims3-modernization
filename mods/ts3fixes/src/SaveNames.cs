@@ -126,13 +126,14 @@ namespace Ts3Fixes
                 Delegate[] list = ((MulticastDelegate)obj).GetInvocationList();
                 MethodInfo[] saved = new MethodInfo[list.Length];
                 bool ours = false;
+                int errors = SaveNames.Errors;
                 for (int i = 0; i < list.Length; i++)
                 {
                     MethodInfo live = list[i].Method;
                     saved[i] = SnForSave(live);
                     if (!ReferenceEquals(saved[i], live)) ours = true;
                 }
-                if (!ours) { WriteOrig(obj, writer, pw); return; }  // none is ours: EA's own bytes
+                if (!ours || SaveNames.Errors != errors) { WriteOrig(obj, writer, pw); return; }  // none is ours, or an error: EA's own bytes
                 ScriptCore.Persist.WriteCompressedUint(writer, (uint)list.Length);
                 for (int i = 0; i < list.Length; i++)
                 {
@@ -267,6 +268,16 @@ namespace Ts3Fixes
     }
 }
 // tools/selftest/savenames/run.ts
+// mutant: ["single not left to the game","if (ReferenceEquals(m, live)) { WriteOrig(obj, writer, pw); return; }",""]
+// mutant: ["list not left to the game","if (!ours || SaveNames.Errors != errors) {","if (false) {"]
+// mutant: ["a list with an error half ours","if (!ours || SaveNames.Errors != errors) {","if (!ours) {"]
+// mutant: ["a mixed list left to the game","if (!ReferenceEquals(saved[i], live)) ours = true;",""]
+// mutant: ["a throwing switch ends the save","catch (Exception) { SaveNames.Errors++; return m; }","catch (Exception) { throw; }"]
+// mutant: ["a throwing log ends the save","catch (Exception) { SaveNames.Errors++; }","catch (Exception) { throw; }"]
+// mutant: ["no class ends the reread","object pc = c == 0 ? null : ","object pc = "]
+// mutant: ["the game's lookup not asked","if (!SnGameFinds(w, live, now)) return false;",""]
+// mutant: ["any method of that name will do","null, now, null), live);","null, now, null), live) || true;"]
+// mutant: ["a cut name of no method found","m.Name.StartsWith(name) && SnIs(m, live)","true"]
 // mutant: ["reader drops the result of the game","return r != null ? r : SnReread(reader, pr, type, at, 1, null);","return SnReread(reader, pr, type, at, 1, null);"]
 // mutant: ["old venue hook name forgotten","SnRetired(typeof(Sims3.Gameplay.Interactions.InteractionInstance), \"RunInteractionWithoutCleanup\", \"VnInst\");",""]
 // mutant: ["single not read again","return r != null ? r : SnReread(reader, pr, type, at, 1, null);","return r;"]
