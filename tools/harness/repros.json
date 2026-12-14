@@ -247545,6 +247545,15 @@
         "note": "every Sim and what it does"
       },
       {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "world"
+        },
+        "max": 400000,
+        "waitS": 1,
+        "note": "every Sim description, with or without a Sim in the world (the answer stops at 500; Bridgeport has 278)"
+      },
+      {
         "cmd": "object_types",
         "args": {},
         "max": 20000,
