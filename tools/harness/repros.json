@@ -247272,7 +247272,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -247595,7 +247596,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 60
         },
         "note": "past the next daily evaluation"
       },
@@ -247853,7 +247855,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 60
         },
         "note": "past the next daily evaluation"
       },

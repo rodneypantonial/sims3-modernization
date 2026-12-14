@@ -61,7 +61,7 @@ export function condMet(c: UntilCond, v: any): boolean {
   return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost
     : c.matches !== undefined ? v !== undefined && new RegExp(c.matches).test(typeof v === 'string' ? v : JSON.stringify(v)) : !!v;
 }
-export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string };
+export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; sameMaxS?: number };
 export const HOLLOW = /^hollow repro: /;
 // "soft": true on a repro step (docs/370 §37): its failure is recorded and the repro goes on, so one run reaches save, reload and the
 // round trip and reports every difference. softGate returns true (recorded) for a soft step, false for a hard one (the caller stops).
@@ -73,14 +73,29 @@ export const softGate = (fails: string[], s: { soft?: boolean; cmd?: string }, i
 // a run with soft failures never ends PASS; a verdict that is already FAIL / UNKNOWN keeps its own text first
 export const softVerdict = (verdict: string, fails: string[]): string =>
   !fails.length ? verdict : verdict.startsWith('PASS') ? `FAIL: ${fails.length} soft step failure(s): ${fails.map(x => x.slice(0, 160)).join(' | ')}` : `${verdict} (+${fails.length} soft step failure(s))`;
+// "sameMaxS" on an until (as on master, docs/370): fails the wait once the polled value at all[0].path has stayed the same for that long.
+// A changed value restarts the clock. Returns the FAIL text or ''.
+// mutant: ["a change does not restart the clock", "if (t !== seen.v || seen.since === undefined)", "if (seen.since === undefined)"]
+// mutant: ["an unchanged answer never fails", "now - seen.since > maxS * 1000 ?", "false ?"]
+// mutant: ["untilMet ignores sameMaxS", "if (same) throw", "if (false) throw"]
+// mutant: ["untilMet runs on through silence", "if (!(last as any)?.ok) seen.since = undefined;", ""]
+export function sameStuck(seen: { v?: string; since?: number }, v: unknown, now: number, maxS: number): string {
+  const t = JSON.stringify(v) ?? 'undefined';
+  if (t !== seen.v || seen.since === undefined) { seen.v = t; seen.since = now; return ''; }
+  return now - seen.since > maxS * 1000 ? `answer ${t.slice(0, 120)} unchanged for ${Math.round((now - seen.since) / 1000)} s (sameMaxS ${maxS})` : '';
+}
 // one `until` (see top): resolves with the last answer once met, null when the window ended first; throws when not met in maxS
 export async function untilMet(u: Until1, io: Pick<StepIO, 'ag' | 'sleep' | 'now' | 'halted'>): Promise<any> {
   const t0 = io.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
   const ok = (res: any) => res?.ok && u.all.every(c => condMet(c, get(res.result, c.path)));
+  const seen: { v?: string; since?: number } = {};
   for (;;) {
     const last = await io.ag(u.cmd, u.args ?? {}).catch((e: Error) => ({ ok: false, error: e.message }));
     if (ok(last)) return last;
     if (io.halted()) return null;
+    if (!(last as any)?.ok) seen.since = undefined;
+    const same = u.sameMaxS && (last as any)?.ok ? sameStuck(seen, get((last as any).result, u.all[0]?.path ?? ''), io.now(), u.sameMaxS) : '';
+    if (same) throw new Error(`${u.cmd} until ${JSON.stringify(u.all)}: ${same}`);
     if (u.failOn && get((last as any)?.result, u.failOn)) throw new Error(`${u.cmd} ${u.failOn}: ${JSON.stringify((last as any).result).slice(0, 400)}`);
     if (io.now() - t0 > (u.maxS ?? 300) * 1000) throw new Error(`${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${u.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify((u.show && last?.result ? Object.fromEntries(Object.entries(last.result).filter(([k]) => k.startsWith(u.show))) : null) ?? last?.result ?? last?.error).slice(0, u.show ? 1200 : 200)}`); // show: key prefix, as repro.ts
     await io.sleep((u.everyS ?? 5) * 1000);
@@ -592,10 +607,22 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.match(softVerdict('PASS', f), /^FAIL: 2 soft step failure\(s\): step 13 .*step 20 /);
     assert.equal(softVerdict('PASS', []), 'PASS');
     assert.match(softVerdict('FAIL: 1 stuck', f), /^FAIL: 1 stuck \(\+2 soft/);
-    const src = readFileSync(new URL('./repro.ts', import.meta.url), 'utf8'); // repro.ts must route every step failure through the gate
-    for (const t of ["bad(s, stepNo, 'FAIL: ' + mm)", "bad(s, stepNo, 'FAIL: step failed')", 'softVerdict(verdict, softFails)'])
+    const src = readFileSync(new URL('./repro.ts', import.meta.url), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''); // repro.ts must route every step failure through the gate
+    for (const t of ["bad(s, stepNo, 'FAIL: ' + mm)", "bad(s, stepNo, 'FAIL: step failed')", 'softVerdict(verdict, softFails)', "if (vf) await bad(s, stepNo, 'FAIL: ' + vf);", 'if (!last?.ok) seenSame.since = undefined;', 'const same = u.sameMaxS && last?.ok ? sameStuck(', 'if (same && await bad(s, stepNo,'])
       assert.ok(src.includes(t), `repro.ts lost soft-step wiring: ${t}`);
     assert.ok(!/await fail\('FAIL: (step failed|' + mm)/.test(src), 'a hard fail() beside the soft gate');
+  }
+  { // sameMaxS: an unchanged answer fails early, a change or a silent game restarts the clock
+    const sd: { v?: string; since?: number } = {};
+    assert.equal(sameStuck(sd, 1, 0, 60), ''); assert.equal(sameStuck(sd, 1, 60_000, 60), '', 'at the limit is no FAIL');
+    assert.match(sameStuck(sd, 1, 61_000, 60), /^answer 1 unchanged for 61 s \(sameMaxS 60\)/);
+    assert.equal(sameStuck(sd, 2, 62_000, 60), ''); assert.equal(sameStuck(sd, 2, 110_000, 60), '', 'a change restarts the clock');
+    const poll = (answers: (number | null)[]) => { let t = 0, i = 0;
+      return untilMet({ cmd: 'x', all: [{ path: 'hour', atLeast: 7 }], everyS: 30, maxS: 600, sameMaxS: 60 }, { now: () => t, halted: () => false, sleep: async (ms: number) => { t += ms; },
+        ag: async () => { const a = answers[Math.min(i++, answers.length - 1)]; return a === null ? { ok: false, error: 'silent' } : { ok: true, result: { hour: a } }; } } as any); };
+    await assert.rejects(poll([3]), /answer 3 unchanged for 90 s/);
+    assert.equal((await poll([3, 3, 3, 4, 4, 4, 5, 5, 5, 7])).result.hour, 7);
+    assert.equal((await poll([3, 3, null, 3, 3, null, 3, 7])).result.hour, 7, 'silence restarts the clock');
   }
   console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid; ${abJobs} A/B queue jobs carry the measurement settings)`);
 }
