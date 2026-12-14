@@ -68,7 +68,24 @@ namespace Ts3Fixes
             // trips (§13.3): `return RunOrig()` after our lines before it; VisitCommunityLotHook's visitwalkfinish arrival is
             // unseen NPCs only (VisitTripBegin returns null for IsPlayerSim) and its finally forgets our own trip records
             typeof(VisitLotHook), typeof(GoToLotHook), typeof(GoToCommunityLotHook), typeof(VisitCommunityLotHook),
-            typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2), typeof(VclSubHook3), typeof(VclSubHook4), typeof(VclSubHook5)
+            typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2), typeof(VclSubHook3), typeof(VclSubHook4), typeof(VclSubHook5),
+            // the EA laptop's dump of 2026-12-14 (§14): bouncerplace's placement runs before the body, `return RunOrig()` is last
+            typeof(BouncerRunHook),
+            // car legs: CtAfter (cartrip, CtBegin tracks no player Sim) and LegEnd (a replan skipped or a snap, LaneSnapUnseen false
+            // for IsPlayerSim); skipped = EA's own leg result, for every Sim
+            typeof(VehicleLegHook),
+            // get-in: VlGiExit / VlGiLeft act on sVlGiActive (our memory, keyed by the Sim object of this session): after a load
+            // the hook's own lines find no entry and do nothing either
+            typeof(VlGetInCarHook),
+            // paparazzicooldown: PpcAfterRun starts a cooldown, never for an exempt pair; the loop callback ends with the body
+            typeof(PpcHook),
+            // unseenservice: sSvcDone (our memory) answers for orders our code served, never a player's (tier 0); a load finds none
+            typeof(SvcRunHook),
+            typeof(SncPlayHook),          // shuffleboardnpccap: the cut runs before the body, `return RunOrig()` is last
+            typeof(PrHook),               // paparazziradius: `return RouteOrig()` or our own copy of the walk, nothing after the body
+            // the receiver step log (§14.3): SwStep after SetupTwoPersonSocial and three more social steps, a log and synctime's step
+            // record in our memory. Installed always (ApplySocialReplanLog), so without it SrSetupHook's method was never reviewed
+            typeof(SwStepHook)
         };
 
         // Of those, the hooks whose helpers between the hook and the game's body pass the hook's own arguments on and return the
@@ -76,6 +93,34 @@ namespace Ts3Fixes
         // is not here: its rules walk other routes from helpers (BlockedUse.cs RouteUse, RouteSnap, RouteReach, RouteReach2,
         // RouteView, RouteSocial, RouteStuck) and put route changes back after the body (RouteJig, RouteUse, RouteReach2).
         static readonly Type[] sSmHelpers = { typeof(ReceiveHook), typeof(SyncWaitHook) };
+
+        // BuRouteHook's quiet walk (BlockedUse.cs, viewlenient's kStQuiet) clears Route.DoRouteFail for the body and puts it back
+        // after it: those routes, by reference, while the body runs (docs/1016 §14.2). A route whose flag the game cleared itself
+        // (a fail-path plan, a caller's choice) has nothing of ours to put back and is mapped. Kept for every Sim and with the switch
+        // off, so a save right after the switch goes on knows them. More than kSmQuiet at once (tasks that died in the body skip
+        // finally): every cleared flag counts as held again, the rule before 2026-12-14, until the session ends.
+        const int kSmQuiet = 64;
+        static readonly List<Route> sSmQuiet = new List<Route>();
+        static bool sSmQuietLost;
+
+        static void SmQuietBegin(Route r)
+        {
+            if (sSmQuiet.Count < kSmQuiet) sSmQuiet.Add(r);
+            else sSmQuietLost = true;
+        }
+
+        static void SmQuietEnd(Route r)
+        {
+            for (int i = sSmQuiet.Count - 1; i >= 0; i--) if (ReferenceEquals(sSmQuiet[i], r)) { sSmQuiet.RemoveAt(i); return; }
+        }
+
+        static bool SmHeld(Route r)
+        {
+            if (r.DoRouteFail) return false;
+            if (sSmQuietLost) return true;
+            for (int i = 0; i < sSmQuiet.Count; i++) if (ReferenceEquals(sSmQuiet[i], r)) return true;
+            return false;
+        }
 
         static void ApplySaveStacks()
         {
@@ -322,7 +367,7 @@ namespace Ts3Fixes
                 if (SmOurs(v)) x.HasOurs = true;
                 if (k >= x.Params) continue;
                 if (v != null && !m.Types[k].IsInstanceOfType(v)) x.TypesFit = false;
-                if (m.Top && m.On.Route && v is Route && !((Route)v).DoRouteFail) x.Held = true;  // BuRouteHook puts it back after the body
+                if (m.Top && m.On.Route && v is Route && SmHeld((Route)v)) x.Held = true;  // BuRouteHook puts it back after the body
             }
             for (int k = 0; t.mEvalStack != null && k < t.mEvalStack.Length; k++)
             {
@@ -438,9 +483,15 @@ namespace Ts3Fixes
 // mutant: ["reference fields not listed","refs.Add(SmReadHook.ResolveOrig(id, ref r) ? r.mFrameIndex : -1);",""]
 // mutant: ["stack references not listed","if (v is TaskFieldReference) refs.Add(((TaskFieldReference)v).mFrameIndex);\n                else if","if"]
 // mutant: ["argument types not compared","!m.Types[k].IsInstanceOfType(v)","false"]
-// mutant: ["held route passes","!((Route)v).DoRouteFail","false"]
-// mutant: ["every route is held","!((Route)v).DoRouteFail","true"]
+// mutant: ["held route passes","SmHeld((Route)v)","false"]
+// mutant: ["every route is held","SmHeld((Route)v)","true"]
 // mutant: ["held route of any hook","m.Top && m.On.Route && v is Route","v is Route"]
+// mutant: ["quiet route not kept","if (sSmQuiet.Count < kSmQuiet) sSmQuiet.Add(r);","if (sSmQuiet.Count < kSmQuiet) { }"]
+// mutant: ["quiet list never full","else sSmQuietLost = true;",""]
+// mutant: ["quiet route kept after the body","if (ReferenceEquals(sSmQuiet[i], r)) { sSmQuiet.RemoveAt(i); return; }","if (ReferenceEquals(sSmQuiet[i], r)) return;"]
+// mutant: ["full list ignored","if (sSmQuietLost) return true;",""]
+// mutant: ["set flag held","if (r.DoRouteFail) return false;",""]
+// mutant: ["every cleared flag held","            return false;\n        }\n\n        static void ApplySaveStacks()","            return true;\n        }\n\n        static void ApplySaveStacks()"]
 // mutant: ["unknown method is the game's","m.Ours = true; m.Target = -1;","m.Types = new Type[0];"]
 // mutant: ["unknown method is a helper","m.Ours = true; m.Target = -1;","m.Ours = true;"]
 // mutant: ["callback target not searched"," || SmOurs(x.Target)",""]
@@ -471,8 +522,17 @@ namespace Ts3Fixes
 // mutant: ["VclSubHook3 not reviewed","typeof(VclSubHook3),",""]
 // mutant: ["VclSubHook4 not reviewed","typeof(VclSubHook4),",""]
 // mutant: ["VclSubHook5 not reviewed",", typeof(VclSubHook5)",""]
+// mutant: ["BouncerRunHook not reviewed","typeof(BouncerRunHook),",""]
+// mutant: ["VehicleLegHook not reviewed","typeof(VehicleLegHook),",""]
+// mutant: ["VlGetInCarHook not reviewed","typeof(VlGetInCarHook),",""]
+// mutant: ["PpcHook not reviewed","typeof(PpcHook),",""]
+// mutant: ["SvcRunHook not reviewed","typeof(SvcRunHook),",""]
+// mutant: ["SncPlayHook not reviewed","typeof(SncPlayHook),",""]
+// mutant: ["PrHook not reviewed","typeof(PrHook),",""]
+// mutant: ["SwStepHook not reviewed","typeof(SwStepHook)\n        };","typeof(PrHook)\n        };"]
 // mutant: ["TsRouteHook may have helpers (TcRoute)","typeof(SyncWaitHook) };","typeof(SyncWaitHook), typeof(TsRouteHook) };"]
 // mutant: ["VisitCommunityLotHook may have helpers (Arrive)","typeof(SyncWaitHook) };","typeof(SyncWaitHook), typeof(VisitCommunityLotHook) };"]
 // mutant: ["slotretry reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(SlrSlotsHook),"]
 // mutant: ["gohome reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(GoHomeHook),"]
 // mutant: ["plan hooks reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(RouteBackoffHook),"]
+// mutant: ["vhome reviewed","typeof(VisitLotHook),","typeof(VisitLotHook), typeof(VirtualHomeHook),"]
