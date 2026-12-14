@@ -218485,11 +218485,22 @@
                 "Artistic",
                 "Virtuoso"
               ]
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "Hold",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
             }
           ]
         },
         "waitS": 5,
-        "note": "Edit Town style move-in on a vacant empty lot of the generated world (the Sim is household=1)"
+        "note": "Edit Town style move-in on a vacant empty lot of the generated world (the Sim is household=1); make_household needs 2 to 8 humans, Bo only stands by"
       },
       {
         "cmd": "switch_household",
@@ -218535,6 +218546,7 @@
       {
         "cmd": "go_here",
         "args": {
+          "sim": "Ed Hold",
           "x": 2100,
           "z": 500
         },
@@ -247667,12 +247679,20 @@
               "age": "YoungAdult",
               "gender": "Female",
               "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "PlantAlarm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
             }
           ]
         },
         "timeoutS": 60,
         "waitS": 5,
-        "note": "Edit Town: household on a vacant empty lot"
+        "note": "Edit Town: two-Sim household on a vacant empty lot (make_household needs 2 to 8 humans; Bo only stands on the lot)"
       },
       {
         "cmd": "switch_household",
@@ -247707,7 +247727,8 @@
         "setup": true,
         "args": {
           "sims": [
-            "Gale PlantAlarm"
+            "Gale PlantAlarm",
+            "Bo PlantAlarm"
           ],
           "near": "@household.LotHome",
           "motives": false,

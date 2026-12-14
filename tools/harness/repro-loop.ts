@@ -169,6 +169,8 @@ const COMPARE = ['equals', 'atLeast', 'atMost', 'matches'];
 // mutant: ["unknown step keys pass", "!known.includes(k)", "false"]
 // mutant: ["a second comparison passes", "cmp.length > 1", "false"]
 // mutant: ["a wait key without waitUntil passes", "if (s.waitUntil === undefined) for", "if (false) for"]
+// mutant: ["a one-Sim household passes", "n < 2 || ", ""]
+// mutant: ["a nine-Sim household passes", " || n > 8", ""]
 // mutant: ["keys after expectError pass", "s.expectError !== undefined && ", "false && "]
 export function ignoredKeys(e: any, runner: 'repro' | 'prof'): string[] {
   const out: string[] = [];
@@ -179,6 +181,10 @@ export function ignoredKeys(e: any, runner: 'repro' | 'prof'): string[] {
     if (s.waitUntil === undefined) for (const k of ['minS', 'maxS', 'sameMaxS']) if (s[k] !== undefined) out.push(`${where}: ${k} without waitUntil`);
     if (s.hollow !== undefined && s.mustMatch === undefined && s.cmd !== 'value_check') out.push(`${where}: hollow without mustMatch`);
     if (s.expectError !== undefined && (s.until || s.mustMatch || s.waitUntil || s.waitS)) out.push(`${where}: until / mustMatch / waitUntil / waitS after expectError`);
+    if (s.cmd === 'make_household' && s.expectError === undefined) { // the agent's own limit (HouseholdHandlers.cs MakeHousehold)
+      const n = Array.isArray(s.args?.sims) ? s.args.sims.length : 0;
+      if (n < 2 || n > 8) out.push(`${where}: ${n} Sims, the agent takes 2 to 8 humans`);
+    }
     if (s.until) {
       keys(s.until, UNTIL_KEYS[run], `${where} until`);
       for (const c of s.until.all ?? []) {
@@ -654,6 +660,8 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual(ig({ cmd: 'a', pausesClock: true }), ['step 0 a: pausesClock']); assert.deepEqual(ig({ cmd: 'a', pausesClock: true }, 'prof'), []);
     assert.deepEqual(ig({ cmd: 'a', soft: true }, 'prof'), ['step 0 a: soft']);
     assert.deepEqual(ig({ cmd: 'a', maxS: 5 }), ['step 0 a: maxS without waitUntil']);
+    const hh = (n: number) => ig({ cmd: 'make_household', args: { sims: Array(n).fill({}) } }).length;
+    assert.deepEqual([1, 2, 8, 9].map(hh), [1, 0, 0, 1], 'make_household takes 2 to 8 Sims'); assert.equal(ig({ cmd: 'make_household' }).length, 1);
     assert.deepEqual(ig({ cmd: 'a', hollow: 't' }), ['step 0 a: hollow without mustMatch']);
     assert.deepEqual(ig({ cmd: 'a', until: { cmd: 'b', all: [{ path: 'x', atLeast: 1, atMost: 3 }] } }), ['step 0 a until.all x: only one of atLeast, atMost is tested']);
     assert.deepEqual(ig({ cmd: 'a', until: { cmd: 'b', all: [], every: 3 } }), ['step 0 a until: every']);
