@@ -96,7 +96,8 @@ export function backup(o: { full: boolean; tag?: string; root: string; user: str
   }
   if (errs.length) { rmSync(part, { recursive: true, force: true }); o.log(`backup-docs: FAILED: ${errs.length} file(s) not readable, first: ${errs[0]}; partial removed`); return 1; }
   writeFileSync(join(part, MANIFEST), JSON.stringify({ kind, src: o.user, created: new Date().toISOString(), files } satisfies Manifest));
-  renameSync(part, join(o.root, name));
+  // Windows: a scanner or indexer holding the fresh folder makes the rename fail with EPERM/EBUSY for a moment (selftest-all under load, 2026-12-14)
+  for (let i = 0; ; i++) { try { renameSync(part, join(o.root, name)); break; } catch (err) { if (i >= 9 || !/^(EPERM|EBUSY|EACCES)$/.test((err as NodeJS.ErrnoException).code ?? "")) throw err; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300); } }
   o.log(`backup-docs: ${kind} -> ${join(o.root, name)}: ${files.length} files, ${gb(total)} (${gb(copied)} copied, ${gb(linked)} hard-linked to the previous backup)${skipped.length ? `; not followed: ${skipped.slice(0, 3).join(', ')}${skipped.length > 3 ? ` +${skipped.length - 3}` : ''}` : ''}`);
   return 0;
 }
