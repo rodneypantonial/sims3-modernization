@@ -173,7 +173,7 @@ namespace Ts3Fixes
         {
             WalkHandWorldQuit();
             int gh = 0, vh = 0;
-            foreach (Sim sim in Queries.GetObjects<Sim>())
+            foreach (Sim sim in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 try
                 {

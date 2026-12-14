@@ -59,8 +59,7 @@ namespace Ts3Fixes
         static bool SsFinds(RuntimeMethodHandle h, uint sum)
         {
             SsTable(PatchCounters());
-            RuntimeMethodHandle had;
-            return sStubBySum.TryGetValue(sum, out had) && had.Value == h.Value;
+            return sStubBySum.Find(sum) == h.Value;
         }
 
         static void SsTable(int[] c)
