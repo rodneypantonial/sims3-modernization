@@ -105,14 +105,23 @@ Done, offline only:
 - The restart count comes from `sim_gone_load` (the game's own `ObjectStackLoadFailed` event). The dry run accepts it in jobs without our mod; that it counts there is [inferred, not run]. An unarmed counter gives no verdict.
 - Limits: object types are not compared, only the total; the load of an old v0.3.4 save is in the queues of `test/save-removal-1214`, not here.
 
-## Part 1c, D: what the next agent does (2026-12-14, 14:30)
+## Part 1c, D: merged, tested together, queues ready (2026-12-14)
 
-Not merged and not built yet. `S` = the session scratch folder.
+Done on `feature/save-stack-map-b-1214`:
 
-1. Wait until dev `bugfix/v035-saves-1214` has both `v035-saves2-1214` packages in `builds.json` (`S/ssc-dev.mjs` waits for that, started in the background). At 14:25 the EA package was registered in that worktree only, not committed.
-2. Merge that branch. Rehearsed with `merge-tree` against its commit e7fd51d61: two conflicts only, `docs/1016` (keep both, §9 before §12) and `tools/harness/save-names.ts` (4 places, add/add; not read yet). `Fixes.cs`, `SaveNames.cs` and the CSV and JSON files merge by themselves, `builds.json` may conflict with the registration commit. `S/ssc-res.mjs <worktree> <file>=both|ours|theirs` resolves marker blocks.
-3. The two `Write` hooks sit on different methods: `SaveNames.cs` on the `Write` of the game's two delegate formatters, `SaveStackHooks.cs` on `TaskStateCollection.Write` [read in the source]. Order of installation: `ApplySaveNames()`, then `ApplySaveStacks()` (Fixes.cs, next to each other). Still to do: a test that fails when this order is swapped, and one save in the glue suite with a hooked delegate on a mapped stack. The saves branch also made `SnForSave` catch every exception; check that `HasOurs` and the plan still see an error as doubt.
-4. After the merge `node tools/saved-hook-names.ts` must say 0 lost. Now it says 1 (`VnInst::RunInteractionWithoutCleanup`), since the merge of `test/save-removal-1214` brought a venue hook change without its checker change; the saves branch has both [inferred, not run]. `VnInst` is then no longer installed and the venue hook sits on two methods that cannot yield: check the hook list in `SaveStackHooks.cs` and docs/1016 §12.
-5. Commit and push, then start `S/ssc-wait.sh` in the background. It waits for the full self-test stamps of `save-removal-1214` and `save-stack-map-1214` (`S/ssc-order.mjs`; an empty file `S/ssc-go` starts it by hand), then for a free slot, then runs `S/ssc-all.sh` through `capped.ps1`: both builds with the refs check, registration with tuning digests, the suites, the audits, the mutants of core, glue and `SaveNames.cs`. Log: `S/ssc-all.log`, last line `ALL DONE bad=0`. The script needs a clean tree and stops when the package folder exists. It was only syntax checked. `S/rs3/all.sh` does not wait for this branch: it starts when the saves package and the save-removal stamp are there.
-6. The queues already name `game-copy/save-stack-map-1214-<edition>/ts3fixes.package`; after the registration run both dry runs again without `--no-preflight`, and commit `builds.json`.
-7. `queue.ts --self-check` needs `TS3_LAUNCH` unset on this machine.
+1. Merged `bugfix/v035-saves-1214` (83c739dfa). `save-names.ts` is that branch's version, docs/1016 has sections 9 and 12, `saved-hook-names.ts` says 1418 released, 0 lost. `VnInst` is only the landing place for old saves now; its entry in the hook list does nothing (docs/1016 §12).
+2. The two `Write` hooks together: `savestackglue` runs the delegate hook of `SaveNames.cs` on a mapped stack (each alone, both, an error in one), with the engine's writer and with ours. `run.ts` fails when the order in `Fixes.cs` is not names, stacks, serializer probe; two mutants in `Fixes.cs`.
+3. One package for everything: the dump queues name it too, with the dump on and the map off. The branch `feature/save-stack-map-1214` is not run.
+4. `save-matrix-stackmap-1214-ea.json`: full save matrix with the map on, on three saves (`save-matrix.ts --script-on savestackmap`, read back at the start and the end). Not run.
+5. The counter for Sims that start over works without our mod [read in the code, not run]: `sim_gone_load` in the test agent subscribes to the game's own `ObjectStackLoadFailed` event before the load and uses nothing of ts3fixes; a failed arming stops the job (`cycle.ts`), and `save-stackmap-verdict.ts` gives no verdict when any load reports `resets_armed` false (mutant "unarmed reset count accepted"). `save-removal-verdict.ts` (test/save-removal-1214) judges household resets only when the counter is armed: an unarmed one passes there.
+6. Design doc: docs/1018.
+
+Builds, suites and mutants: see `S/ssc-all.log` until the numbers stand here (`S` = the session scratch folder).
+
+### For the gate agent
+
+- Base for the gate check is the merged saves branch, never local master: `node tools/harness/gate-check.ts --branch feature/save-stack-map-b-1214 --base 83c739dfa`.
+- `tools/selftest-all.ts` differs from that base (two lines): run `node tools/harness/gate-check.ts --run-mutants tools/selftest-all.ts`.
+- Order of the game jobs: dump (`off=0`), then removal queue with its verdict script, then the save matrix. `savestackmap` stays off by default until all three have passed.
+- `queue.ts --self-check` needs `TS3_LAUNCH` unset on this machine.
+- Do not rename files to get around the save rule (docs/1011 rule 25).
