@@ -166,6 +166,11 @@ static class RecloudTest
         Chk(RecloudCore.AgedOutT(1000000, RecloudCore.kAgeMaxH + 1, 1) == 1000000, "over the ceiling: unchanged");
         Chk(RecloudCore.AgedOutT(50, 24, 10000) == 1, "never before tick 1 (0 would read as unset)");
         Chk(RecloudCore.AgedOutT(1000000, 24, 0) == 1000000, "no tick rate: unchanged");
+        // ---- AW25: the by-ref token maps go only with no lot out and no drop in flight (IP sweep 1212e unresolved=284) ----
+        Chk(RecloudCore.TokensIdle(0, false), "nothing out, no drop: the maps go");
+        Chk(!RecloudCore.TokensIdle(0, true), "a sliced drop in flight (its lot not yet in the out set): the maps stay");
+        Chk(!RecloudCore.TokensIdle(1, false), "a lot still out: the maps stay");
+        Chk(!RecloudCore.TokensIdle(2, true), "lots out and a drop in flight: the maps stay");
         // ---- page-set rule ----
         World w = Lot();
         Dictionary<ulong, RecloudCore.PageNode> nodes = w.Nodes();

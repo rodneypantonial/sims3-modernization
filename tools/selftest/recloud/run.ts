@@ -201,6 +201,8 @@ const MUTATIONS: [string, string, string][] = [
   ['withoutids: short line dropped', 'return s.Length < at + 16 || ', 'return '],
   ['withoutids: unparsable line dropped', ' || !ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) || ', ' || ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) && '],
   ['withoutids: keeps the boat', '|| !ids.ContainsKey(id);', '|| ids.ContainsKey(id);'],
+  ['AW25 token maps dropped while a drop is in flight', 'return lotsOut == 0 && !dropInFlight; }', 'return lotsOut == 0; }'],
+  ['AW25 token maps dropped while a lot is out', 'return lotsOut == 0 && !dropInFlight; }', 'return !dropInFlight; }'],
 ];
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
@@ -325,6 +327,8 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
   const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
   const W2: [string, string, string, string][] = [
     ['1209 only the RcStep end defers the static scan', 'CloudedRecloud.cs', 'r = RcSliceEnd(s, true);', 'r = RcSliceEnd(s, false);'],
+    ['AW25 the token maps go only when idle (out set and drop in flight)', 'CloudedRecloud.cs', 'if (RecloudCore.TokensIdle(sRcLots.Count, sRcSlice != null)) { RcDropTokens(); return; }', 'RcDropTokens(); return;'],
+    ['AW25 RcFinish drops the token maps only when idle', 'CloudedRecloud.cs', 'RcDropTokensIdle();   // nothing out and no drop in flight', 'RcDropTokens();   // nothing out and no drop in flight'],
     ["1213 the one-call drop that threw keeps its entry", 'CloudedRecloud.cs', "catch (Exception x) { RcDropThrew(sl, x); throw; }", "catch (Exception) { throw; }"],
     ["1213 the flushed drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id);", "sRcDamaged = true; FpoRelease(id);"],
     ["1213 the sliced drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id);", "sRcDamaged = true; FpoRelease(s.Id);"],
