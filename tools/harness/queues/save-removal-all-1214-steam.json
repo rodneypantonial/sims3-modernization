@@ -3,7 +3,7 @@
   "edition": "steam",
   "stopQueueOnFail": true,
   "gateBranch": "test/save-removal-3-1214",
-  "agentPackage": "game-copy/ts3agent.package.save-removal2-1214-steam167",
+  "agentPackage": "game-copy/ts3agent.package.removal-plant-1214-steam167",
   "rewind": "off",
   "regexCases": {
     "^FAIL\\b": {
@@ -29,6 +29,15 @@
       "noMatch": [
         "ts3native 0.36.350-v035rc1 2026-12-12 13:21:55",
         "ts3native 0.36.338-rc1211 2026-12-10 14:00:00"
+      ]
+    },
+    "^ts3native 0\\.36\\.350-v035rc1 ": {
+      "match": [
+        "ts3native 0.36.350-v035rc1 2026-12-12 21:20:00"
+      ],
+      "noMatch": [
+        "ts3native 0.36.338-rc1211b 2026-12-11 14:00:00",
+        "ts3native 0.36.350-v035rc10 2026-12-12 21:20:00"
       ]
     }
   },
@@ -132,10 +141,10 @@
     {
       "id": "srm3-make-fix-steam",
       "note": "[est 8 min] save made with the build with the save fix",
-      "asi": "game-copy/rel034-steam/ts3native.asi",
-      "iniBase": "game-copy/rel034-steam/ts3native.ini",
+      "asi": "game-copy/ts3native.asi.steam-v035-1213b",
+      "iniBase": "game-copy/ts3native.ini.steam-v035-1213b",
       "fixesPackage": "game-copy/v035-saves3-1214-steam167/ts3fixes.package",
-      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves3-1214) on the released v0.3.4 asi and ini: this queue shows it loses nothing when the mod is removed",
+      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves3-1214) with the v0.3.5 asi and ini (steam-v035-1213b), the pair players get: this queue shows it loses nothing when the mod is removed",
       "releaseDefaults": true,
       "save": "Baseline-BP",
       "gameArgs": [
@@ -151,7 +160,7 @@
         "savenames: formatter hook refused": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.338-rc1211b ": 1
+        "^ts3native 0\\.36\\.350-v035rc1 ": 1
       }
     },
     {
@@ -173,10 +182,10 @@
     {
       "id": "srm3-day-fix-kept-steam",
       "note": "[est 8 min] fixed save with the mod: nothing missing, nothing late",
-      "asi": "game-copy/rel034-steam/ts3native.asi",
-      "iniBase": "game-copy/rel034-steam/ts3native.ini",
+      "asi": "game-copy/ts3native.asi.steam-v035-1213b",
+      "iniBase": "game-copy/ts3native.ini.steam-v035-1213b",
       "fixesPackage": "game-copy/v035-saves3-1214-steam167/ts3fixes.package",
-      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves3-1214) on the released v0.3.4 asi and ini: this queue shows it loses nothing when the mod is removed",
+      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves3-1214) with the v0.3.5 asi and ini (steam-v035-1213b), the pair players get: this queue shows it loses nothing when the mod is removed",
       "releaseDefaults": true,
       "save": "SaveRm3-fix",
       "gameArgs": [
@@ -193,16 +202,16 @@
       },
       "agentArm": "sim_gone_load",
       "logRequire": {
-        "^ts3native 0\\.36\\.338-rc1211b ": 1
+        "^ts3native 0\\.36\\.350-v035rc1 ": 1
       }
     },
     {
       "id": "srm3-resave-up-steam",
       "note": "[est 5 min] v0.3.4 save loaded by the build with the save fix and saved again",
-      "asi": "game-copy/rel034-steam/ts3native.asi",
-      "iniBase": "game-copy/rel034-steam/ts3native.ini",
+      "asi": "game-copy/ts3native.asi.steam-v035-1213b",
+      "iniBase": "game-copy/ts3native.ini.steam-v035-1213b",
       "fixesPackage": "game-copy/v035-saves3-1214-steam167/ts3fixes.package",
-      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves3-1214) on the released v0.3.4 asi and ini: this queue shows it loses nothing when the mod is removed",
+      "pinReason": "the v0.3.5 candidate with the save fix (v035-saves3-1214) with the v0.3.5 asi and ini (steam-v035-1213b), the pair players get: this queue shows it loses nothing when the mod is removed",
       "releaseDefaults": true,
       "save": "SaveRm3-v034",
       "gameArgs": [
@@ -218,7 +227,7 @@
         "savenames: formatter hook refused": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.338-rc1211b ": 1
+        "^ts3native 0\\.36\\.350-v035rc1 ": 1
       },
       "agentArm": "sim_gone_load"
     },

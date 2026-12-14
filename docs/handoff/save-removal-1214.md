@@ -132,3 +132,11 @@ S = session scratch folder, Q = `probe-out/queue` of the main checkout. UTC = PH
   3. Dry run rule: `make_household` has 2 to 8 Sims, with a case and a mutant; `ignoredKeys` in `repro-loop.ts` is the place all three callers share. Fix `atlas-allon-edgehold-pond` the same way. Other fixed argument limits of the agent: at most 15 minutes for all.
   4. Dry run the `plant-alarm-repair` queues (EA, Steam), so that its keys go through the check; `timeoutS` is handled now.
   5. Commit, push, then `S/srm3-all.sh` through `S/capped.ps1` (mutants, selftest with deferred timing, gate). Add `repro-loop` to its mutants loop; `repro.ts` mutants need `--check "node tools/harness/repro-loop.ts"`. Check its `--base` after the merge. Report the sha for `removal-all-1214` and `plant-alarm-1214`; another agent starts the chains.
+
+## Merged with the v0.3.5 save fixes, one gate for both queues, 2026-12-14 evening PHT (ninth agent): read this section first
+- **Merged:** dev `bugfix/v035-saves-1214` (052cc15cd) and `test/v035-saves-steam-1214` (153b756eb). Sources under `mods/ts3fixes` equal 052cc15cd. The runners keep the one shared wait.
+- **One test agent for both queues:** `ts3agent.package.removal-plant-1214-ea169|steam167` (save_census, plant_alarm, planting fix), built from 9730cce4b.
+- **The fixed arms run the pair players get:** `v035-saves3-1214` with the v0.3.5 asi and ini (`earc-v035-1213b`; Steam `steam-v035-1213b`), in `save-removal-all-1214` and `plant-alarm-repair-1214`. Before, they ran on the released v0.3.4 asi. The v0.3.4 arms stay on the released v0.3.4 files.
+- **make_household takes 2 to 8 Sims:** `plant-alarm-repair` and `atlas-allon-edgehold-pond` have a second Sim (Bo); `ignoredKeys` refuses any other count in the dry run. Later steps of `plant-alarm-repair` count plants only.
+- **Dry runs here:** both EA queues exit 0. Both Steam queues are refused on this machine for one reason: the two files of `steam-v035-1213b` are only on the Steam machine. Run their dry runs there.
+- **Not proven in the game:** everything after the first 400 Sim minutes of the day repros, and all of `plant-alarm-repair`.
