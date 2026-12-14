@@ -186,6 +186,15 @@ namespace Ts3Fixes
         }
 
         // World load: trips already stuck in a save (or by our not-persisted teen check) get going again.
+        // mutant: ["load: teen check only with the repair on","if (!guard && !ShortcutOn(\"vacteendelete\")) return;","if (!guard) return;"]
+        // mutant: ["load: switches ignored","if (!guard && !ShortcutOn(\"vacteendelete\")) return;",""]
+        // mutant: ["load: finished trip","s == null || s.SituationExited || ","s == null || "]
+        // mutant: ["load: parents not away"," || !s.AreParentsOutOfTown()) continue;",") continue;"]
+        // mutant: ["load: repair and check both","VacRepair(s, \"load\"); continue;","VacRepair(s, \"load\");"]
+        // mutant: ["load: no list of teens","if (s.Teens != null && s.Teens.Count == 0)","if (s.Teens.Count == 0)"]
+        // mutant: ["load: teen still there","if (s.Teens != null && s.Teens.Count == 0)","if (s.Teens != null)"]
+        // mutant: ["load: check at once","VacLater(s.Lot, 10f, \"Ts3Fixes vacteendelete\", delegate { VacTeenCheck(trip); });","VacTeenCheck(trip);"]
+        // mutant: ["load: quitting flag kept","sVacQuitting = false;",""]
         public static void VacationWorldLoad()
         {
             sVacQuitting = false;
