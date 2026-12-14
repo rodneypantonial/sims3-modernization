@@ -246172,7 +246172,10 @@
         },
         "timeoutS": 60,
         "waitS": 5,
-        "note": "Edit Town: two-Sim household on a vacant empty lot"
+        "note": "Edit Town: two-Sim household on a vacant empty lot; keeps the lot id it reports ({{madeLot}}: the switch, the Sims and the walk are checked against it)",
+        "keep": {
+          "madeLot": "lot_id"
+        }
       },
       {
         "cmd": "switch_household",
@@ -246181,7 +246184,22 @@
         },
         "timeoutS": 60,
         "waitS": 30,
-        "note": "Edit Town: Change Active Household"
+        "note": "Edit Town: Change Active Household; the active household must then live on the made lot (waitS 30: the Edit Town exit, kept as it was)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.LotHome.LotId.ToString"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": "{{madeLot}}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "the active household does not live on the lot make_household made"
+        }
       },
       {
         "cmd": "clock_hour",
@@ -246216,7 +246234,44 @@
           "autonomy": false
         },
         "waitS": 10,
-        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street and garden_plant refuses (seen in removal1-1214, 2026-12-14)"
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street and garden_plant refuses (seen in removal1-1214, 2026-12-14)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.AllActors[0].LotCurrent.LotId.ToString"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": "{{madeLot}}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "the first household Sim is not on the made lot after setup_sims"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[1].LotCurrent.LotId.ToString"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.AllActors[1].LotCurrent.LotId.ToString"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": "{{madeLot}}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "the second household Sim is not on the made lot after setup_sims"
+        },
+        "note": "both Sims of the two-Sim household stand on the made lot (the step above checks the first one), so garden_plant and the walk start there"
       },
       {
         "cmd": "garden_plant",
@@ -246275,13 +246330,40 @@
           "interaction": "tend garden"
         },
         "waitS": 4,
-        "note": "second case: a household Sim is busy with a plant while the game saves"
+        "note": "second case: a household Sim is busy with a plant while the game saves; the step ends once sim_where shows Tend Garden as her interaction",
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Gale SaveSm"
+          },
+          "all": [
+            {
+              "path": "interaction",
+              "matches": "[Tt]end ?[Gg]arden"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 20,
+          "hollow": "Gale SaveSm is not in Tend Garden"
+        }
       },
       {
-        "cmd": "go_here",
+        "cmd": "walk_target",
         "args": {
           "sim": "Bo SaveSm",
-          "to": "far"
+          "lot": "@household.LotHome",
+          "lotId": "{{madeLot}}",
+          "minM": 12,
+          "tries": 5,
+          "draws": 24,
+          "deadlineS": 30
+        },
+        "note": "a player's Go Here to a point on the made lot that the game's planner routes for Bo (walk-target.ts: farthest of 24 GetRandomPosition draws first, at most 5 route tests, each logged, route at least 12 m). The far lot of the first try was not routable for him (findings c7707532475: FailedBecauseNoDestinationSpecified). 12 m: about 3.5 s from the order to the pause (3 polls at 0.5 s plus answers, then the pause) x 1.3 reserve x 2.5 m/s, the fastest documented walk (docs/202, inferred; no measured speed in the repo, [guess]); the farthest draw usually gives more. The walk sleeps in SimRoutingComponent.DoRoute under our BuRouteHook.RouteHook (mods/ts3fixes/src/BlockedUse.cs): a certain frame of ours on a household stack"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Bo SaveSm"
         },
         "until": {
           "cmd": "sim_where",
@@ -246294,11 +246376,15 @@
               "equals": true
             }
           ],
-          "everyS": 1,
+          "moves": {
+            "times": 2,
+            "minM": 0.05
+          },
+          "everyS": 0.5,
           "maxS": 30,
-          "hollow": "the household Sim did not start to walk"
+          "hollow": "Bo SaveSm is not really walking (routing with a position that changed on two polls in a row)"
         },
-        "note": "a player's Go Here to the farthest community lot (a walk of minutes). The walk sleeps in SimRoutingComponent.DoRoute under our BuRouteHook.RouteHook (mods/ts3fixes/src/BlockedUse.cs): a certain frame of ours on a household stack. 30 s is a cap, not a measured time: the step ends at the first poll that sees the walk"
+        "note": "really walking: routing, and the position changed on two polls in a row (repro.ts until.moves logs the measured speed). 30 s is a cap: the step ends at the poll that sees the second move; with the Tend Garden wait (20 s) and walk_target (30 s) a hollow case ends within 2 minutes"
       },
       {
         "cmd": "set_speed",
@@ -246329,6 +246415,28 @@
           "hollow": "the household Sim no longer walks at the save"
         },
         "note": "still on the way in the paused game (nothing can change while paused: one poll decides)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Gale SaveSm"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Gale SaveSm"
+          },
+          "all": [
+            {
+              "path": "interaction",
+              "matches": "[Tt]end ?[Gg]arden"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5,
+          "hollow": "Gale SaveSm is no longer in Tend Garden at the save"
+        },
+        "note": "still tending in the paused game (one poll decides)"
       },
       {
         "cmd": "save_census",
@@ -246388,7 +246496,8 @@
         },
         "max": 2000,
         "waitS": 1,
-        "note": "the switch under test"
+        "note": "the switch under test, read back (the answer lists both switches)",
+        "mustMatch": "(?=[^]*\"savestackmap\":false)(?=[^]*\"savestackdump\":true)"
       },
       {
         "cmd": "test_env",
@@ -246467,7 +246576,10 @@
         },
         "timeoutS": 60,
         "waitS": 5,
-        "note": "Edit Town: two-Sim household on a vacant empty lot"
+        "note": "Edit Town: two-Sim household on a vacant empty lot; keeps the lot id it reports ({{madeLot}}: the switch, the Sims and the walk are checked against it)",
+        "keep": {
+          "madeLot": "lot_id"
+        }
       },
       {
         "cmd": "switch_household",
@@ -246476,7 +246588,22 @@
         },
         "timeoutS": 60,
         "waitS": 30,
-        "note": "Edit Town: Change Active Household"
+        "note": "Edit Town: Change Active Household; the active household must then live on the made lot (waitS 30: the Edit Town exit, kept as it was)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.LotHome.LotId.ToString"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": "{{madeLot}}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "the active household does not live on the lot make_household made"
+        }
       },
       {
         "cmd": "clock_hour",
@@ -246511,7 +246638,44 @@
           "autonomy": false
         },
         "waitS": 10,
-        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street and garden_plant refuses (seen in removal1-1214, 2026-12-14)"
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street and garden_plant refuses (seen in removal1-1214, 2026-12-14)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.AllActors[0].LotCurrent.LotId.ToString"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": "{{madeLot}}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "the first household Sim is not on the made lot after setup_sims"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[1].LotCurrent.LotId.ToString"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.AllActors[1].LotCurrent.LotId.ToString"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": "{{madeLot}}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "the second household Sim is not on the made lot after setup_sims"
+        },
+        "note": "both Sims of the two-Sim household stand on the made lot (the step above checks the first one), so garden_plant and the walk start there"
       },
       {
         "cmd": "garden_plant",
@@ -246570,13 +246734,40 @@
           "interaction": "tend garden"
         },
         "waitS": 4,
-        "note": "second case: a household Sim is busy with a plant while the game saves"
+        "note": "second case: a household Sim is busy with a plant while the game saves; the step ends once sim_where shows Tend Garden as her interaction",
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Gale SaveSm"
+          },
+          "all": [
+            {
+              "path": "interaction",
+              "matches": "[Tt]end ?[Gg]arden"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 20,
+          "hollow": "Gale SaveSm is not in Tend Garden"
+        }
       },
       {
-        "cmd": "go_here",
+        "cmd": "walk_target",
         "args": {
           "sim": "Bo SaveSm",
-          "to": "far"
+          "lot": "@household.LotHome",
+          "lotId": "{{madeLot}}",
+          "minM": 12,
+          "tries": 5,
+          "draws": 24,
+          "deadlineS": 30
+        },
+        "note": "a player's Go Here to a point on the made lot that the game's planner routes for Bo (walk-target.ts: farthest of 24 GetRandomPosition draws first, at most 5 route tests, each logged, route at least 12 m). The far lot of the first try was not routable for him (findings c7707532475: FailedBecauseNoDestinationSpecified). 12 m: about 3.5 s from the order to the pause (3 polls at 0.5 s plus answers, then the pause) x 1.3 reserve x 2.5 m/s, the fastest documented walk (docs/202, inferred; no measured speed in the repo, [guess]); the farthest draw usually gives more. The walk sleeps in SimRoutingComponent.DoRoute under our BuRouteHook.RouteHook (mods/ts3fixes/src/BlockedUse.cs): a certain frame of ours on a household stack"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Bo SaveSm"
         },
         "until": {
           "cmd": "sim_where",
@@ -246589,11 +246780,15 @@
               "equals": true
             }
           ],
-          "everyS": 1,
+          "moves": {
+            "times": 2,
+            "minM": 0.05
+          },
+          "everyS": 0.5,
           "maxS": 30,
-          "hollow": "the household Sim did not start to walk"
+          "hollow": "Bo SaveSm is not really walking (routing with a position that changed on two polls in a row)"
         },
-        "note": "a player's Go Here to the farthest community lot (a walk of minutes). The walk sleeps in SimRoutingComponent.DoRoute under our BuRouteHook.RouteHook (mods/ts3fixes/src/BlockedUse.cs): a certain frame of ours on a household stack. 30 s is a cap, not a measured time: the step ends at the first poll that sees the walk"
+        "note": "really walking: routing, and the position changed on two polls in a row (repro.ts until.moves logs the measured speed). 30 s is a cap: the step ends at the poll that sees the second move; with the Tend Garden wait (20 s) and walk_target (30 s) a hollow case ends within 2 minutes"
       },
       {
         "cmd": "set_speed",
@@ -246624,6 +246819,28 @@
           "hollow": "the household Sim no longer walks at the save"
         },
         "note": "still on the way in the paused game (nothing can change while paused: one poll decides)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Gale SaveSm"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Gale SaveSm"
+          },
+          "all": [
+            {
+              "path": "interaction",
+              "matches": "[Tt]end ?[Gg]arden"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5,
+          "hollow": "Gale SaveSm is no longer in Tend Garden at the save"
+        },
+        "note": "still tending in the paused game (one poll decides)"
       },
       {
         "cmd": "save_census",
@@ -246692,7 +246909,8 @@
         },
         "max": 2000,
         "waitS": 1,
-        "note": "the switch under test"
+        "note": "the switch under test, read back (the answer lists both switches)",
+        "mustMatch": "(?=[^]*\"savestackmap\":true)(?=[^]*\"savestackdump\":true)"
       },
       {
         "cmd": "test_env",
@@ -246771,7 +246989,10 @@
         },
         "timeoutS": 60,
         "waitS": 5,
-        "note": "Edit Town: two-Sim household on a vacant empty lot"
+        "note": "Edit Town: two-Sim household on a vacant empty lot; keeps the lot id it reports ({{madeLot}}: the switch, the Sims and the walk are checked against it)",
+        "keep": {
+          "madeLot": "lot_id"
+        }
       },
       {
         "cmd": "switch_household",
@@ -246780,7 +247001,22 @@
         },
         "timeoutS": 60,
         "waitS": 30,
-        "note": "Edit Town: Change Active Household"
+        "note": "Edit Town: Change Active Household; the active household must then live on the made lot (waitS 30: the Edit Town exit, kept as it was)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.LotHome.LotId.ToString"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": "{{madeLot}}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "the active household does not live on the lot make_household made"
+        }
       },
       {
         "cmd": "clock_hour",
@@ -246815,7 +247051,44 @@
           "autonomy": false
         },
         "waitS": 10,
-        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street and garden_plant refuses (seen in removal1-1214, 2026-12-14)"
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street and garden_plant refuses (seen in removal1-1214, 2026-12-14)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.AllActors[0].LotCurrent.LotId.ToString"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": "{{madeLot}}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "the first household Sim is not on the made lot after setup_sims"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[1].LotCurrent.LotId.ToString"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.AllActors[1].LotCurrent.LotId.ToString"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": "{{madeLot}}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "the second household Sim is not on the made lot after setup_sims"
+        },
+        "note": "both Sims of the two-Sim household stand on the made lot (the step above checks the first one), so garden_plant and the walk start there"
       },
       {
         "cmd": "garden_plant",
@@ -246874,13 +247147,40 @@
           "interaction": "tend garden"
         },
         "waitS": 4,
-        "note": "second case: a household Sim is busy with a plant while the game saves"
+        "note": "second case: a household Sim is busy with a plant while the game saves; the step ends once sim_where shows Tend Garden as her interaction",
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Gale SaveSm"
+          },
+          "all": [
+            {
+              "path": "interaction",
+              "matches": "[Tt]end ?[Gg]arden"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 20,
+          "hollow": "Gale SaveSm is not in Tend Garden"
+        }
       },
       {
-        "cmd": "go_here",
+        "cmd": "walk_target",
         "args": {
           "sim": "Bo SaveSm",
-          "to": "far"
+          "lot": "@household.LotHome",
+          "lotId": "{{madeLot}}",
+          "minM": 12,
+          "tries": 5,
+          "draws": 24,
+          "deadlineS": 30
+        },
+        "note": "a player's Go Here to a point on the made lot that the game's planner routes for Bo (walk-target.ts: farthest of 24 GetRandomPosition draws first, at most 5 route tests, each logged, route at least 12 m). The far lot of the first try was not routable for him (findings c7707532475: FailedBecauseNoDestinationSpecified). 12 m: about 3.5 s from the order to the pause (3 polls at 0.5 s plus answers, then the pause) x 1.3 reserve x 2.5 m/s, the fastest documented walk (docs/202, inferred; no measured speed in the repo, [guess]); the farthest draw usually gives more. The walk sleeps in SimRoutingComponent.DoRoute under our BuRouteHook.RouteHook (mods/ts3fixes/src/BlockedUse.cs): a certain frame of ours on a household stack"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Bo SaveSm"
         },
         "until": {
           "cmd": "sim_where",
@@ -246893,11 +247193,15 @@
               "equals": true
             }
           ],
-          "everyS": 1,
+          "moves": {
+            "times": 2,
+            "minM": 0.05
+          },
+          "everyS": 0.5,
           "maxS": 30,
-          "hollow": "the household Sim did not start to walk"
+          "hollow": "Bo SaveSm is not really walking (routing with a position that changed on two polls in a row)"
         },
-        "note": "a player's Go Here to the farthest community lot (a walk of minutes). The walk sleeps in SimRoutingComponent.DoRoute under our BuRouteHook.RouteHook (mods/ts3fixes/src/BlockedUse.cs): a certain frame of ours on a household stack. 30 s is a cap, not a measured time: the step ends at the first poll that sees the walk"
+        "note": "really walking: routing, and the position changed on two polls in a row (repro.ts until.moves logs the measured speed). 30 s is a cap: the step ends at the poll that sees the second move; with the Tend Garden wait (20 s) and walk_target (30 s) a hollow case ends within 2 minutes"
       },
       {
         "cmd": "set_speed",
@@ -246928,6 +247232,28 @@
           "hollow": "the household Sim no longer walks at the save"
         },
         "note": "still on the way in the paused game (nothing can change while paused: one poll decides)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Gale SaveSm"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Gale SaveSm"
+          },
+          "all": [
+            {
+              "path": "interaction",
+              "matches": "[Tt]end ?[Gg]arden"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5,
+          "hollow": "Gale SaveSm is no longer in Tend Garden at the save"
+        },
+        "note": "still tending in the paused game (one poll decides)"
       },
       {
         "cmd": "save_census",

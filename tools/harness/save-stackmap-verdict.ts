@@ -11,6 +11,7 @@
 // one, or the switch-off save restarts no household Sim or no other Sim).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { CHOSEN } from './walk-target.ts';
 // mutant: ["household restart not judged","if (l.resetHh > van.loads[0].resetHh)","if (false)"]
 // mutant: ["restart with the mod not judged","if (kept.resetOther > van.loads[0].resetOther)","if (false)"]
 // mutant: ["the switch changes nothing","if (removed.resetOther >= offRemoved.resetOther)","if (false)"]
@@ -30,11 +31,13 @@ import { readFileSync } from 'node:fs';
 // mutant: ["cut Sim list accepted","if (sims.length >= 400)","if (false)"]
 // mutant: ["household interaction not judged","if (stop.length)","if (false)"]
 // mutant: ["household interaction the reference drops too is not excused","filter(n => !refStop.has(n))","filter(n => true)"]
+// mutant: ["a make job without the route-tested walk passes","if (w.length !== 1) throw","if (false) throw"]
 
 const BUSY = 20; // "many busy Sims"
 const DUMP_MAX = 300; // kSdStacks in SaveStackDump.cs: the dump stops there
 type SimRow = { id: string; name: string; interaction: string | null; active_household: boolean };
-export type Snap = { names: string[]; household: string[]; busy: number; objects: number; resetHh: number; resetOther: number; acts: Record<string, string | null> };
+export type Walk = { candidate: number; routeM: number; speed: string };
+export type Snap = { names: string[]; household: string[]; busy: number; objects: number; resetHh: number; resetOther: number; acts: Record<string, string | null>; walk?: Walk };
 export type Arm = { name: string; make: Snap; loads: Snap[] };
 export type Dump = { hh: number; other: number; stacks: number; unknown: number; top: string[] }; // hh, other: stacks with a frame of ours
 
@@ -43,11 +46,19 @@ function answer(log: string, cmd: string): any {
   if (l.length !== 1) throw new Error(`need 1 ${cmd} answer, found ${l.length}`);
   return JSON.parse(l[0]!); // a cut or failed answer throws: no verdict
 }
+// The household walk of a make job (walk-target.ts): exactly one chosen candidate, else the walk at the save is not the route-tested one
+// (findings c7707532475: an untested far lot never started). The speed is the one repro.ts until.moves measured, for the note.
+export function walkOf(log: string): Walk {
+  const lines = log.split(/\r?\n/), w = lines.map(x => CHOSEN.exec(x)).filter(x => x !== null);
+  if (w.length !== 1) throw new Error(`need 1 walk_target chosen line, found ${w.length}`);
+  const v = lines.map(x => /moved on \d+ polls in a row: [\d.]+ m in [\d.]+ s \(([\d.]+) m\/s\)/.exec(x)?.[1]).filter(x => x !== undefined);
+  return { candidate: Number(w[0]?.[1]), routeM: Number(w[0]?.[2]), speed: v.length === 1 ? `${v[0]} m/s` : 'not measured' };
+}
 export function snap(log: string, load: boolean): Snap {
   const c = answer(log, 'save_census'), sims = answer(log, 'sims_activity') as SimRow[], o = answer(log, 'object_types');
   if (load) if (!c.resets_armed) throw new Error('the restart counter was not armed before the load');
   if (sims.length >= 400) throw new Error('the Sim list is cut at 400');
-  return { names: sims.map(s => s.name), household: sims.filter(s => s.active_household).map(s => s.name), busy: sims.filter(s => s.interaction).length, objects: o.total, resetHh: c.reset_household, resetOther: c.reset_other, acts: Object.fromEntries(sims.map(s => [s.name, s.interaction ?? null])) };
+  return { names: sims.map(s => s.name), household: sims.filter(s => s.active_household).map(s => s.name), busy: sims.filter(s => s.interaction).length, objects: o.total, resetHh: c.reset_household, resetOther: c.reset_other, acts: Object.fromEntries(sims.map(s => [s.name, s.interaction ?? null])), ...(load ? {} : { walk: walkOf(log) }) };
 }
 export const arm = (name: string, make: string, ...loads: string[]): Arm => ({ name, make: snap(make, false), loads: loads.map(l => snap(l, true)) });
 // The dump of one save (ts3native.log): frame lines, then "stack N task=<hex id of the Sim>". The job log tells who is household.
@@ -88,6 +99,7 @@ export function judge(van: Arm, off: Arm, on: Arm, offDump: Dump, onDump: Dump):
   for (const a of [van, off, on]) {
     if (a.make.busy < BUSY) hollow.push(`${a.name}: only ${a.make.busy} busy Sims at the save`);
     if (!a.make.household.length) hollow.push(`${a.name}: no household Sim in the world at the save`);
+    if (a.make.walk) lines.push(`${a.name}: the household walk went to candidate ${a.make.walk.candidate}, route ${a.make.walk.routeM} m, speed ${a.make.walk.speed}`);
     a.loads.forEach((l, i) => lines.push(`${a.name} ${i ? 'with' : 'without'} the mod: Sims that start over: household ${l.resetHh}, others ${l.resetOther}; Sims ${a.make.names.length} -> ${l.names.length}, objects ${a.make.objects} -> ${l.objects}`));
   }
   for (const [n, d] of [['off', offDump], ['on', onDump]] as const) { hollow.push(...dumpHollow(n, d)); lines.push(...dumpLines(n, d)); }
@@ -112,7 +124,8 @@ function selfCheck() {
   const log = (o: any = {}) => {
     const sims = Array.from({ length: o.sims ?? 30 }, (_, i) => ({ id: String(1000 + i), name: `S${i}`, interaction: `S${i}` in (o.acts ?? {}) ? o.acts[`S${i}`] : i < (o.busy ?? 25) ? 'Read' : null, active_household: i < 2 })).filter(s => !(o.gone ?? []).includes(s.name));
     const c = { resets_armed: o.armed ?? true, reset_household: o.hh ?? 0, reset_other: o.other ?? 0 };
-    return `12:00:00 step save_census {}: ${JSON.stringify(c)}\n12:00:01 step sims_activity {}: ${JSON.stringify(sims)}\n12:00:02 step object_types {}: ${JSON.stringify({ total: o.objects ?? 500 })}\n`;
+    const walk = o.walk === false ? '' : '11:59:50 walk_target: candidate 2/5 at 12.50,-3.25: straight 18.2 m, plan Succeeded, route 19.7 m -> chosen\n11:59:52   moved on 2 polls in a row: 2.10 m in 1.1 s (1.91 m/s)\n';
+    return `${walk}12:00:00 step save_census {}: ${JSON.stringify(c)}\n12:00:01 step sims_activity {}: ${JSON.stringify(sims)}\n12:00:02 step object_types {}: ${JSON.stringify({ total: o.objects ?? 500 })}\n`;
   };
   const van = arm('van', log({ armed: false }), log()), off = arm('off', log(), log({ hh: 1, other: 9 }), log());
   const on = (removed: any = {}, kept: any = {}, make: any = {}) => arm('on', log(make), log(removed), log(kept));
@@ -144,6 +157,11 @@ function selfCheck() {
   assert.equal(code(on({ acts: { S0: 'Sleep' } })), 1, 'without the mod a household Sim is in another interaction'); assert.equal(code(on({}, { acts: { S1: null } })), 1, 'with the mod a household Sim stops');
   assert.equal(code(on({ acts: { S5: null } })), 0, 'an NPC that stops: not judged here'); assert.equal(code(on({ acts: { S0: 'Read' } }, {}, { acts: { S0: null } })), 0, 'idle at the save: nothing to go on with');
   assert.equal(code(on({ acts: { S0: 'Sleep' } }), arm('van', log(), log({ acts: { S0: 'Sleep' } }))), 0, 'the unmodded game does the same');
+  assert.deepEqual(snap(log(), false).walk, { candidate: 2, routeM: 19.7, speed: '1.91 m/s' }); assert.equal(snap(log({ walk: false }), true).walk, undefined, 'a load has no walk');
+  assert.throws(() => snap(log({ walk: false }), false), /need 1 walk_target chosen line, found 0/); assert.throws(() => snap(log() + log(), false), /found 2/);
+  assert.throws(() => snap(log().replace('-> chosen', '-> too short (under 12 m)'), false), /found 0/, 'only a chosen candidate counts');
+  assert.equal(snap(log().replace(/.*moved on.*\n/, ''), false).walk!.speed, 'not measured');
+  assert.ok(judge(van, off, on(), d, d).lines.includes('on: the household walk went to candidate 2, route 19.7 m, speed 1.91 m/s'));
   assert.throws(() => arm('x', log(), log({ armed: false })), /not armed/); assert.throws(() => snap(log({ sims: 400 }), false), /cut at 400/);
   assert.throws(() => snap(log().replace(/step object_types.*/, ''), false), /found 0/); assert.throws(() => snap(log() + log(), false), /found 2/);
   assert.throws(() => snap(log().replace('"reset_other":0}', ''), false), 'a cut answer is no verdict');

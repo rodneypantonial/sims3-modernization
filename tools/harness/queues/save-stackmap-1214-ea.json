@@ -96,6 +96,32 @@
       "noMatch": [
         "ts3fixes: savestackdump: #1 fits, ret=8 args=8 depth=0 area=0 params=0 instance Sims3.Gameplay.Abstracts.MinorPet::Simulate() ip=77 vts=0 sum=34b5ca9 this=MinorPetSnake stack=[] fields=[DateAndTime,BehaviorSMCStates]"
       ]
+    },
+    "walk_target: candidate (\\d+)\\/\\d+ at -?[\\d.]+,-?[\\d.]+: straight [\\d.]+ m, plan Succeeded\\w*, route ([\\d.]+) m -> chosen$": {
+      "match": [
+        "17:41:23 walk_target: candidate 1/5 at 87.86,185.15: straight 19.2 m, plan Succeeded, route 22.1 m -> chosen",
+        "walk_target: candidate 3/5 at -12.50,4.00: straight 21.0 m, plan SucceededWithReplan, route 23.4 m -> chosen"
+      ],
+      "noMatch": [
+        "walk_target: candidate 1/5 at 30.00,0.00: straight 30.0 m, plan FailedBecauseNoDestinationSpecified, route ? m -> no route (FailedBecauseNoDestinationSpecified)",
+        "walk_target: candidate 2/5 at 0.00,29.00: straight 29.0 m, plan Succeeded, route 8.0 m -> too short (under 12 m)"
+      ]
+    },
+    "moved on \\d+ polls in a row: [\\d.]+ m in [\\d.]+ s \\(([\\d.]+) m\\/s\\)": {
+      "match": [
+        "17:41:24   moved on 2 polls in a row: 1.51 m in 1.0 s (1.50 m/s)"
+      ],
+      "noMatch": [
+        "17:41:24   moved on 1 polls in a row: 0.75 m in 0.0 s"
+      ]
+    },
+    "walk_target: hollow: ": {
+      "match": [
+        "17:41:53 walk_target: hollow: no candidate of 5 on @household.LotHome has a route of at least 12 m for Bo SaveSm: candidate 1/5 at 30.00,0.00: straight 30.0 m, plan FailedNoPath, route ? m -> no route (FailedNoPath)"
+      ],
+      "noMatch": [
+        "17:41:23 walk_target: candidate 1/5 at 87.86,185.15: straight 19.2 m, plan Succeeded, route 22.1 m -> chosen"
+      ]
     }
   },
   "jobs": [
