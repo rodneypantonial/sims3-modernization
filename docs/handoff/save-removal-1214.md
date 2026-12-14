@@ -1,6 +1,6 @@
 # Mod-removal save test: handoff (2026-12-14)
 
-State: repros, queues and the verdict script are written; **no game run yet**. The test agent package still has to be built.
+State: repros, queues and the verdict script are written, the test agent is built and registered (EA and Steam); **no game run yet**. `gate-check.ts` does not pass yet: it lacks the selftest stamp and mutation records, and against the default base (master) it also counts files this branch did not change.
 
 Ready
 - Queue 1: `save-removal-1-1214-ea.json` (Steam twin `-steam`): five loads, about 30 min [estimate]. It shows the loss of the released v0.3.4 against the unmodded reference. It stops at the first FAIL, because later jobs load the saves of earlier ones.
