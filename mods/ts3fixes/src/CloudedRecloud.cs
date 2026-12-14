@@ -1453,8 +1453,8 @@ namespace Ts3Fixes
                 // docs/399 sec. 10.2 O1-a: the household facts decide before the freeze acts (Global hold, reset, NPC user cancels): a household
                 // property, home, active, held or near lot (or one of unknown scope) is refused here, untouched. The full decide below still runs.
                 string pre = null;
-                RcWalk keep = sRcOp; if (sw != null) sRcOp = sw.W;
                 // the owner test last, and before the freeze resets anything; a keep op drops less than the census: its test is at the write
+                RcWalk keep = sRcOp; if (sw != null) sRcOp = sw.W;
                 try { pre = RcPreDecide(lot, vector); if (pre == null && !sRcKeepWant.ContainsKey(id) && !sHsKeepPort.ContainsKey(id)) pre = OhRefusal(lot, vector, null, ohSeen); }
                 catch (Exception x) { pre = "check threw " + x.GetType().Name + " (unknown scope)"; }
                 finally { sRcOp = keep; }

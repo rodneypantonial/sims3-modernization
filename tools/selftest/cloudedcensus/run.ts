@@ -306,7 +306,7 @@ console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
   // docs/2016 household things hold the lot
-  ['owned hold: unknown owner may go', 'if (!ownerKnown) return true;\n            if (onOwnerLot)', 'if (!ownerKnown) return false;\n            if (onOwnerLot)'],
+  ['owned hold: unknown owner may go', 'if (!ownerKnown) return true;', 'if (!ownerKnown) return false;'],
   ['owned hold: own lot holds itself', 'if (onOwnerLot) return false;', ''],
   ['owned hold: unknown active household lets go', 'if (ownerHasHousehold) return !activeKnown || ownerActive;', 'if (ownerHasHousehold) return ownerActive;'],
   ['owned hold: other families hold too', 'if (ownerHasHousehold) return !activeKnown || ownerActive;', 'if (ownerHasHousehold) return true;'],
@@ -314,7 +314,7 @@ const mutants: [string, string, string][] = [
   ['owned hold: a bought lot lets go', 'return ownerIsHome || ownerBought;', 'return ownerIsHome;'],
   ['grave hold: any grave', 'original != 0 && (!activeKnown || original == active)', 'original != 0'],
   ['grave hold: no-household grave', 'original != 0 && (!activeKnown || original == active)', '(!activeKnown || original == active)'],
-  ['made here: a find counts', 'if (spawned) return false;\n            return seen', 'return seen'],
+  ['made here: a find counts', 'if (spawned) return false;', ''],
   ['made here: the first look is not read', 'return seen ? !wasThere : carriable;', 'return carriable;'],
   ['made here: the lot\'s own things count', 'return seen ? !wasThere : carriable;', 'return seen || carriable;'],
   ['made here: without a first look everything counts', 'return seen ? !wasThere : carriable;', 'return !seen || !wasThere;'],

@@ -929,10 +929,10 @@ static void TestClouded() {
         g_clSlL.on = false, g_clSlL.id = 0;
         ClDoneImpl(0x4F3A21, -2, 1);
         assert(!g_clReq && !ClPageInBusy() && g_clSetN == 2);
-        const auto pkg = g_clOut.pkg;
+        const auto pkg0 = g_clOut.pkg;
         g_clOut.pkg = 1;  // between OutBegin and OutWrite
         assert(ClPageInImpl(0x99) == -2 && g_clSetN == 2);
-        g_clOut.pkg = pkg, g_clInPageIn = mark;
+        g_clOut.pkg = pkg0, g_clInPageIn = mark;
     }
     {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
         const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
