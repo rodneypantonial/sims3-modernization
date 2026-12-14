@@ -3213,7 +3213,7 @@ namespace Ts3Fixes
                 case "burglarcriminal": return Instantiator.kBurglarCriminal;  // EA bug fix, ON, never household Sims (ServiceFix.cs, docs/2040)
                 case "burglarcriminalhh": return Instantiator.kBurglarCriminalHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "maidactiveonly": return Instantiator.kMaidActiveOnly;  // EA bug fix, OFF (design: rotation play), never household Sims (ServiceFix.cs, docs/2040)
-                case "maidactiveonlyhh": return Instantiator.kMaidActiveOnlyHh;  // the same with no active household known, off (design)
+                case "maidactiveonlyhh": return Instantiator.kMaidActiveOnlyHh;  // no effect on the maid wait: unknown scope never waits (docs/2040 section 4)
                 case "repoarrivesettle": return Instantiator.kRepoArriveSettle;  // EA bug fix, ON, never household Sims (ServiceFix.cs, docs/2040)
                 case "repoarrivesettlehh": return Instantiator.kRepoArriveSettleHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "butlerweeklyactive": return Instantiator.kButlerWeeklyActive;  // EA bug fix, ON, households not played only (ServiceFix.cs, docs/2040)

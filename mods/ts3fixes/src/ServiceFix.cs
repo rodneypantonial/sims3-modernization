@@ -34,6 +34,8 @@ namespace Ts3Fixes
     //    households not being played included (a free visit: ChargeForService charges the active household only). The
     //    visit waits until the household is played again; the request stays. The wait has a maximum in Sim time
     //    (kMaidActiveOnlyCapHours, 72 Sim hours): when it is reached EA's method decides again until it sends the maid.
+    //    Unknown scope (no household, no active household) counts as household and never waits; maidactiveonlyhh does
+    //    not widen this fix (it has no effect on the maid).
     // 4. repoarrivesettle: RepoWithRegularRouting leaves through SetStateToLeave. Its two callback paths settle the rest
     //    of the debt first (CheckIfHouseholdIsPathetic); Init's "nothing to take" path, which every repossession routed
     //    through RepoWhileRoutingThrough / RepoTeleport also ends in, does not, so the debt stays and adds to the next
@@ -208,9 +210,10 @@ namespace Ts3Fixes
             if (lot == null) return false;
             if (!ShortcutOn("maidactiveonly")) { if (sSvfMaidSince.Count > 0) sSvfMaidSince.Clear(); return false; }
             Household h = lot.Household, act = Household.ActiveHousehold;
-            // The active household's home and unknown scope (hh switch off) never reach the wait: EA's method, as vanilla.
+            // The active household's home and unknown scope never reach the wait, also with maidactiveonlyhh on: EA's method,
+            // as vanilla (decision 2026-12-14).
             if (!ServiceFixCore.MaidWaits(svc.IsServiceRequested(lot), lot.MoveInScenario != null, h != null && h == act)
-                || !ServiceFixCore.Applies(ShortcutOn("maidactiveonly"), ShortcutOn("maidactiveonlyhh"), SvfPlayerHh(h)))
+                || !ServiceFixCore.MaidApplies(ShortcutOn("maidactiveonly"), SvfPlayerHh(h)))
             {
                 if (sSvfMaidSince.Count > 0) sSvfMaidSince.Remove(lot.LotId);
                 return false;

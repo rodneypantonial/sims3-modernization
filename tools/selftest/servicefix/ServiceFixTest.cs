@@ -49,7 +49,7 @@ static class ServiceFixTest
         for (int t = 0; t < hours; t++)
         {
             int clock = startHour + t, day = clock / 24, hod = clock % 24;
-            bool held = ServiceFixCore.MaidWaits(true, false, false) && ServiceFixCore.Applies(true, false, false);
+            bool held = ServiceFixCore.MaidWaits(true, false, false) && ServiceFixCore.MaidApplies(true, false);
             bool wait = false;
             if (held)
             {
@@ -104,6 +104,11 @@ static class ServiceFixTest
         Check(!(ServiceFixCore.MaidWaits(true, false, true) && ServiceFixCore.Applies(true, true, true)), "the active household's home with both switches on: EA");
         Check(!ServiceFixCore.Applies(true, false, ServiceFixCore.PlayerHousehold(false, true, false)), "a lot with no household, hh switch off: EA");
         Check(!ServiceFixCore.Applies(true, false, ServiceFixCore.PlayerHousehold(true, false, false)), "no active household, hh switch off: EA");
+        Check(ServiceFixCore.MaidApplies(true, ServiceFixCore.PlayerHousehold(true, true, false)), "maid gate: another household's known home waits");
+        Check(!ServiceFixCore.MaidApplies(false, ServiceFixCore.PlayerHousehold(true, true, false)), "maid gate: switch off, EA");
+        Check(!ServiceFixCore.MaidApplies(true, ServiceFixCore.PlayerHousehold(false, true, false)), "maid gate: a lot with no household never waits, hh switch on or off (mutant: waits)");
+        Check(!ServiceFixCore.MaidApplies(true, ServiceFixCore.PlayerHousehold(true, false, false)), "maid gate: no active household never waits, hh switch on or off (mutant: waits)");
+        Check(!ServiceFixCore.MaidApplies(true, ServiceFixCore.PlayerHousehold(true, true, true)), "maid gate: the active household's home never waits");
 
         // 3. maidactiveonly: the cap on the wait (Sim time)
         long capT = 72 * TicksPerHour;

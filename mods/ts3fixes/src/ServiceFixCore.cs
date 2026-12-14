@@ -27,6 +27,11 @@ namespace Ts3Fixes
         // A requested visit to a lot that is not the active household's home waits; a move-in scenario stays EA's.
         public static bool MaidWaits(bool requested, bool moveIn, bool activeHome) { return requested && !moveIn && !activeHome; }
 
+        // The wait's household gate (decision 2026-12-14): only a known home of another household waits. Unknown scope (no
+        // household, no active household) counts as household and never waits, also with maidactiveonlyhh on: that switch
+        // does not widen this wait. `player` is PlayerHousehold (the active household or unknown scope).
+        public static bool MaidApplies(bool on, bool player) { return on && !player; }
+
         // The wait has a maximum in Sim time (game clock ticks: it scales with game speed and stops while paused). `since` is
         // the Sim tick of the wait's first held check, or MaidReleased once the cap was reached: from then on EA's method
         // decides until it sends the maid, and the next held check after that starts a new wait. Untuned or <= 0: 72 Sim
@@ -70,3 +75,4 @@ namespace Ts3Fixes
 // mutant: ["released wait held again", "if (known && since == MaidReleased) return MaidEa;", ""]
 // mutant: ["clock going back keeps the old wait", "if (!known || now < since) return MaidStart;", "if (!known) return MaidStart;"]
 // mutant: ["active home held", "return requested && !moveIn && !activeHome;", "return requested && !moveIn;"]
+// mutant: ["unknown scope waits with the hh switch", "public static bool MaidApplies(bool on, bool player) { return on && !player; }", "public static bool MaidApplies(bool on, bool player) { return on; }"]

@@ -11,7 +11,7 @@ Switches, one per fix; the five that can act on the played household have an `..
 | `policeprank` | on | `policeprankhh` (on) | the prankster, the victim household |
 | `policeprankcurfew` | on | `policeprankcurfewhh` (on) | the prankster |
 | `burglarcriminal` | on | `burglarcriminalhh` (on) | the burgled household |
-| `maidactiveonly` | **off** (design) | `maidactiveonlyhh` (off) | the maid's visit to another household |
+| `maidactiveonly` | **off** (design) | `maidactiveonlyhh` (off; no effect on the maid since 2026-12-14) | the maid's visit to another household |
 | `repoarrivesettle` | on | `repoarrivesettlehh` (on) | the household in debt |
 | `butlerweeklyactive` | on | none | a notice for a household not played |
 | `carpoolreset` | on | none | a maid (service NPC) |
@@ -96,8 +96,9 @@ Tunable values are the shipped tuning where named, else the C# defaults **[infer
   (rodents) stays EA's.
 - **Default OFF**, both switches: a design call. A player who rotates households may want the other household's maid
   to keep cleaning.
-- `maidactiveonlyhh` widens it to unknown scope (no active household, a lot without one); the active household's own
-  maid is never held. The status count is per check held (EA asks every assignment pass).
+- `maidactiveonlyhh` has no effect on this fix (decision 2026-12-14): unknown scope (no active household, a lot
+  without one) counts as household and never waits, also with that switch on; the active household's own maid is never
+  held either. The switch stays readable so old inis load. The status count is per check held (EA asks every assignment pass).
 - **The wait has a maximum** (2026-12-14): `kMaidActiveOnlyCapHours`, 72 Sim hours (game clock: it scales with game
   speed and stops while paused; untuned or <= 0 gives 72). The first held check of a lot starts its wait (per lot, in
   memory only, never saved). At the cap the hook stops holding and EA's `NeedsAssignment` decides, on every pass, until
@@ -109,9 +110,9 @@ Tunable values are the shipped tuning where named, else the C# defaults **[infer
   home is never left without EA's cleaning for more than about three Sim days plus one visit window. It also bounds the
   hold when our household test is wrong for a lot (an active household change we do not see).
 - Household and selected Sims: the active household's home never reaches the wait (`MaidWaits`), and with
-  `maidactiveonlyhh` off neither does a lot of unknown scope, so for them EA's method runs as in vanilla. The cap's own
-  way out is EA's method too. `maidactiveonlyhh` on lets unknown scope (no active household, a lot without one) wait, as
-  before; the cap now bounds that too.
+  `maidactiveonlyhh` on or off neither does a lot of unknown scope (`ServiceFixCore.MaidApplies`), so for them EA's
+  method runs as in vanilla. The cap's own way out is EA's method too. Only a known home of another household, with an
+  active household known, waits.
 
 ## 5. `repoarrivesettle`: the repo man keeps the rest of the debt [verified]
 
@@ -223,4 +224,5 @@ Pre-mortem (maid cap): (1) EA says true but no maid is assigned: the next check 
 up to another 72 Sim hours; bounded. (2) EA's second-maid case (15 dirty objects, a maid on the job) is held again by a
 new wait; fewer visits, bounded. (3) The clock jumps back after a load: the wait restarts (`MaidStart`). (4) A lot ID
 reused by another save of the same world: the cap only comes sooner. (5) The tunable read as 0 or negative: 72 hours,
-never a wait without a maximum.
+never a wait without a maximum. (6) A lot of unknown scope (no household, or no active household, e.g. right after a load or
+in Edit Town) never waits, `maidactiveonlyhh` on or off (`MaidApplies`): EA's method, as vanilla.
