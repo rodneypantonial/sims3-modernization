@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+
+namespace Ts3Fixes
+{
+    // Which frames of a sleeping task go into a save (docs/1016 §9). No game types here: tools/selftest/savestackmap compiles this
+    // file alone. Frame 0 is the outermost, as in ScriptCore.TaskContext. A hook's frame, and plain helpers of ours under it,
+    // are left out when the game's own body of the SAME call sleeps below them; that body takes the hook's return and argument
+    // position. Everything else keeps the stack as it is: Plan then returns null and names the reason.
+    public static class SaveStackMap
+    {
+        public enum Reason
+        {
+            Mapped, Plain, OwnCode, Asleep, Other, NoBody, NotReviewed, Held, Signature, This, Types, OurObject, Reference, Twin, Depth, NoCheck, Error, Count
+        }
+
+        // Text of a reason in the log line, in the order of the enum.
+        public static readonly string[] Names = { "mapped", "no hook frame", "our code in the stack", "our code sleeps", "another method between", "game body without its hook",
+            "hook not reviewed", "hook holds a change", "signature differs", "other object", "argument type differs", "object of ours", "reference into a left-out frame",
+            "same code twice", "wrong position", "position not checkable", "error" };
+
+        public class Frame
+        {
+            public bool Ours;          // our assembly
+            public int Target;         // the hooked method this frame belongs to, 0 = none
+            public int Level;          // hooked method itself: number of hooks on it; stub k: the body under hook k (0 = the game's)
+            public bool Top;           // the hooked method itself (runs the newest hook's body)
+            public bool Reviewed = true, Held;  // of the hooks on the target (Top only)
+            public bool SameSignature = true;   // stub and hook have the game's parameter and return types
+            public bool TypesFit = true;        // every argument value fits its parameter
+            public bool Twin;          // a load could not tell this body from another with the same code
+            public bool HasOurs;       // a field or stack value is an object or callback of ours
+            public object This;
+            public int Params;         // without this
+            public bool HasThis;
+            public int ArgArea = -1;   // bytes before the evaluation stack in this frame's memory, -1 = not known
+            public long Depth;         // cells on the evaluation stack
+            public long Ret, Args;     // byte offsets in the memory of the frame above
+            public int[] Refs;         // by-reference fields: frame each points into, -1 = not found
+        }
+
+        public class Result
+        {
+            public int[] Kept;         // written frame -> real frame
+            public long[] Ret, Args;   // written frame -> its two offsets
+
+            public int Written(int real)
+            {
+                for (int i = 0; i < Kept.Length; i++) if (Kept[i] == real) return i;
+                return -1;
+            }
+        }
+
+        const int kCell = 8;  // one evaluation stack cell of the game's interpreter (0xE536AC, Steam 1.67)
+
+        public static Result Plan(IList<Frame> f, out Reason why)
+        {
+            List<int> kept = new List<int>(), from = new List<int>();  // real frame, and the frame whose position it takes
+            why = Reason.Plain;
+            bool mapped = false;
+            for (int i = 0; i < f.Count; i++)
+            {
+                int at = i;
+                if (f[i].Top)
+                {
+                    at = Body(f, i, out why);
+                    if (at < 0) return null;
+                    mapped = true;
+                }
+                else if (f[i].Target != 0) { why = Reason.NoBody; return null; }
+                else if (f[i].Ours) { why = Reason.OwnCode; return null; }
+                kept.Add(at);
+                from.Add(i);
+                i = at;
+            }
+            if (!mapped) { why = Reason.Plain; return null; }
+            Result r = new Result();
+            r.Kept = kept.ToArray();
+            r.Ret = new long[r.Kept.Length];
+            r.Args = new long[r.Kept.Length];
+            for (int k = 0; k < r.Kept.Length; k++)
+            {
+                Frame s = f[r.Kept[k]];
+                r.Ret[k] = f[from[k]].Ret;
+                r.Args[k] = f[from[k]].Args;
+                if (s.HasOurs) { why = Reason.OurObject; return null; }
+                if (s.Refs != null) foreach (int to in s.Refs) if (to < 0 || r.Written(to) < 0) { why = Reason.Reference; return null; }
+                if (from[k] == r.Kept[k]) continue;
+                why = Position(s, k == 0 ? null : f[r.Kept[k - 1]], r.Ret[k], r.Args[k]);
+                if (why != Reason.Mapped) return null;
+            }
+            why = Reason.Mapped;
+            return r;
+        }
+
+        // The game's body under the hooked method at i: one stub per hook, newest first, with only plain helpers of ours between.
+        static int Body(IList<Frame> f, int i, out Reason why)
+        {
+            Frame h = f[i];
+            why = Reason.Mapped;
+            if (!h.Reviewed) { why = Reason.NotReviewed; return -1; }
+            if (h.Held) { why = Reason.Held; return -1; }
+            int want = h.Level - 1;
+            for (int j = i + 1; j < f.Count; j++)
+            {
+                Frame s = f[j];
+                if (s.Target == 0 && s.Ours) continue;
+                if (s.Top || s.Target != h.Target || s.Level != want) { why = Reason.Other; return -1; }
+                if (!s.SameSignature || s.Params != h.Params || s.HasThis != h.HasThis) { why = Reason.Signature; return -1; }
+                if (!ReferenceEquals(s.This, h.This)) { why = Reason.This; return -1; }
+                if (want-- > 0) continue;
+                if (!s.TypesFit) { why = Reason.Types; return -1; }
+                if (s.Twin) { why = Reason.Twin; return -1; }
+                return j;
+            }
+            why = Reason.Asleep;
+            return -1;
+        }
+
+        // Is (ret, args) where the caller's call put them? The interpreter takes the return slot first, then pops the arguments,
+        // then this, and saves the caller's depth after that (0xE54801-0xE54838, 0xE53675-0xE536AC, Steam 1.67).
+        static Reason Position(Frame body, Frame caller, long ret, long args)
+        {
+            if (caller == null) return ret == 0 && args == 0 ? Reason.Mapped : Reason.Depth;  // outermost: no memory above
+            if (ret - args != kCell * body.Params) return Reason.Depth;
+            if (caller.ArgArea < 0) return Reason.NoCheck;
+            return args - (body.HasThis ? kCell : 0) == caller.ArgArea + kCell * caller.Depth ? Reason.Mapped : Reason.Depth;
+        }
+
+        // Bytes the interpreter reserves for a method's arguments, this not included (0xE64A12-0xE64A7D); -1 = not known.
+        public static int ArgArea(ParameterInfo[] ps)
+        {
+            int at = 0;
+            foreach (ParameterInfo p in ps)
+            {
+                int align, size = SizeOf(p.ParameterType, out align);
+                if (size < 0) return -1;
+                at = Up(at, align) + size;
+            }
+            return Up(at, 8);
+        }
+
+        static int Up(int n, int align) { return (n + align - 1) / align * align; }
+
+        // Size of a value in frame memory. Structs: plain sequential layout only, as C# makes them.
+        public static int SizeOf(Type t, out int align)
+        {
+            align = 4;
+            if (t.IsByRef || t.IsPointer || !t.IsValueType) return 4;
+            if (t.IsEnum) t = Enum.GetUnderlyingType(t);
+            if (t == typeof(bool) || t == typeof(byte) || t == typeof(sbyte)) return align = 1;
+            if (t == typeof(char) || t == typeof(short) || t == typeof(ushort)) return align = 2;
+            if (t == typeof(int) || t == typeof(uint) || t == typeof(float) || t == typeof(IntPtr) || t == typeof(UIntPtr)) return 4;
+            if (t == typeof(long) || t == typeof(ulong) || t == typeof(double)) return align = 8;
+            if (t.IsPrimitive || !t.IsLayoutSequential || t.StructLayoutAttribute == null || t.StructLayoutAttribute.Size != 0 || t.StructLayoutAttribute.Pack != 8 && t.StructLayoutAttribute.Pack != 0) return -1;
+            int at = 0, most = 1;
+            foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                int a, n = SizeOf(f.FieldType, out a);
+                if (n < 0) return -1;
+                at = Up(at, a) + n;
+                if (a > most) most = a;
+            }
+            align = most;
+            return at == 0 ? -1 : Up(at, most);
+        }
+
+        // Stacks seen per reason in this session; [Mapped] = written in the game's own form.
+        public static readonly int[] Seen = new int[(int)Reason.Count];
+        public static int Refused;  // hooks on the writer that did not go in: every stack is then written as before
+
+        public static string Line()
+        {
+            int all = 0;
+            for (int i = 0; i < Seen.Length; i++) all += Seen[i];
+            string s = "savestackmap: written=" + all + ", mapped=" + Seen[(int)Reason.Mapped] + ", no hook frame=" + Seen[(int)Reason.Plain];
+            int left = all - Seen[(int)Reason.Mapped] - Seen[(int)Reason.Plain];
+            s += ", left as today=" + left;
+            for (int i = (int)Reason.Plain + 1; i < Seen.Length; i++) if (Seen[i] != 0) s += ", " + Names[i] + "=" + Seen[i];
+            return s + ", refused=" + Refused;
+        }
+    }
+}
