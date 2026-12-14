@@ -23,7 +23,7 @@ widens it to them. A household is the player's when it is the active household; 
 household its scope is unknown. Burglars, repo men and police pranks on a home only reach the active household, so
 for `burglarcriminal`, `repoarrivesettle` and `policeprank` the `hh` switch does the work; each is an EA bug and the
 fix keeps EA's own path. Code: `mods/ts3fixes/src/ServiceFix.cs`, rules in `ServiceFixCore.cs`, self-check
-`tools/selftest/servicefix` (39 rows), repro `servicefix-check`, status op `ServiceFixCheck`. No counters, nothing
+`tools/selftest/servicefix` (53 rows), repro `servicefix-check`, status op `ServiceFixCheck`. No counter slots, nothing
 saved, no save format change.
 
 Tunable values are the shipped tuning where named, else the C# defaults **[inferred wherever a number matters]**.
@@ -98,6 +98,20 @@ Tunable values are the shipped tuning where named, else the C# defaults **[infer
   to keep cleaning.
 - `maidactiveonlyhh` widens it to unknown scope (no active household, a lot without one); the active household's own
   maid is never held. The status count is per check held (EA asks every assignment pass).
+- **The wait has a maximum** (2026-12-14): `kMaidActiveOnlyCapHours`, 72 Sim hours (game clock: it scales with game
+  speed and stops while paused; untuned or <= 0 gives 72). The first held check of a lot starts its wait (per lot, in
+  memory only, never saved). At the cap the hook stops holding and EA's `NeedsAssignment` decides, on every pass, until
+  it says a maid is needed (the visit goes out); the next held check then starts a new wait. Status `maidactiveonlycap`
+  counts the waits that reached the cap. A lot that stops waiting (played again, request gone, move-in, out of scope,
+  switch off) drops its wait.
+- Why 72 Sim hours **[inferred]**: the maid comes once a Sim day **[community]**, so a cap under a day would let nearly
+  every visit through and the switch would do little; 72 hours still holds about two visits in three while an unplayed
+  home is never left without EA's cleaning for more than about three Sim days plus one visit window. It also bounds the
+  hold when our household test is wrong for a lot (an active household change we do not see).
+- Household and selected Sims: the active household's home never reaches the wait (`MaidWaits`), and with
+  `maidactiveonlyhh` off neither does a lot of unknown scope, so for them EA's method runs as in vanilla. The cap's own
+  way out is EA's method too. `maidactiveonlyhh` on lets unknown scope (no active household, a lot without one) wait, as
+  before; the cap now bounds that too.
 
 ## 5. `repoarrivesettle`: the repo man keeps the rest of the debt [verified]
 
@@ -184,8 +198,12 @@ Tunable values are the shipped tuning where named, else the C# defaults **[infer
 
 ## 12. Checks
 
-- `node tools/selftest/servicefix/run.ts`: 39 rows (household gate, prank test, night rule, maid rule, EA's settle
-  twice, butler notice, kept alarm, callback count, EA's behaviour as mutants).
+- `node tools/selftest/servicefix/run.ts`: 53 rows (household gate, prank test, night rule, maid rule and its cap, EA's settle
+  twice, butler notice, kept alarm, callback count, EA's behaviour as mutants). The maid cap rows run the hook's rule
+  over ten Sim days with a model of EA's daily visit window. Mutants: `// mutant:` lines in `ServiceFixCore.cs` (the
+  wait without a limit, the cap off by one, untuned cap 0, a released wait held again, the clock going back, the active
+  home held, the hh gate opened to household Sims); `node tools/harness/gate-check.ts --run-mutants
+  mods/ts3fixes/src/ServiceFixCore.cs --check "node tools/selftest/servicefix/run.ts"`.
 - Repro `servicefix-check`: switches off, `ServiceFixCheck status`, switches on, `status`. Expected: `hooks=9/9
   errors=0 not-found=none` (8 swaps here plus `B13RuHook`).
 - `ServiceFixCheck status`: per fix, how often it acted this session.
@@ -197,3 +215,12 @@ Tunable values are the shipped tuning where named, else the C# defaults **[infer
 - Sections 3, 5 and 7's player-visible effects; section 8's notice order.
 - That the prank sites are the only police requests with `bImmediate` (all callers in the decompiled core were read;
   another mod may call it).
+- Maid cap: that a `NeedsAssignment` true is followed by an assignment (section 3: `FindSimForAssignment` makes a new
+  maid when the pool has none), and that EA says false while the maid is on her way, so a new wait that starts then
+  holds nothing EA would send. That the statics outlive a load is not checked: an old entry only brings the cap sooner.
+
+Pre-mortem (maid cap): (1) EA says true but no maid is assigned: the next check starts a new wait and that visit waits
+up to another 72 Sim hours; bounded. (2) EA's second-maid case (15 dirty objects, a maid on the job) is held again by a
+new wait; fewer visits, bounded. (3) The clock jumps back after a load: the wait restarts (`MaidStart`). (4) A lot ID
+reused by another save of the same world: the cap only comes sooner. (5) The tunable read as 0 or negative: 72 hours,
+never a wait without a maximum.
