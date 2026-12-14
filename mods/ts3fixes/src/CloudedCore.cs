@@ -2574,6 +2574,46 @@ namespace Ts3Fixes
         public static bool UnknownOrigin(bool recordWhole, bool carriable, bool onShelf, bool spawned) { return !recordWhole && carriable && !onShelf && !spawned; }
         // a grave of the household: a Sim who died on the lot leaves one whose owner lot is that lot (Urnstone.mOriginalHouseholdId, 0 = none)
         public static bool GraveHold(bool activeKnown, ulong original, ulong active) { return original != 0 && (!activeKnown || original == active); }
+        // docs/2016 census (CloudedOwnedHoldCheck "census"): why a thing holds its lot, the first reason in OhHousehold's order; kOwnNone =
+        // it does not. The reasons only name what holds: OwnedReason holds exactly when OwnedHold does.
+        public const int kOwnNone = 0, kOwnGrave = 1, kOwnRecorded = 2, kOwnUnknownOrigin = 3, kOwnNoOwner = 4, kOwnHouseholdOwner = 5, kOwnEmptyOrBought = 6, kOwnReasons = 7;
+        public static string OwnReasonName(int r)
+        {
+            switch (r)
+            {
+                case kOwnGrave: return "grave";
+                case kOwnRecorded: return "recorded";
+                case kOwnUnknownOrigin: return "unknown-origin";
+                case kOwnNoOwner: return "no-owner";
+                case kOwnHouseholdOwner: return "household-owner";
+                case kOwnEmptyOrBought: return "empty-or-bought-home";
+                default: return "none";
+            }
+        }
+        // a thing on another lot than its owner lot: OwnedHold's answer, named
+        public static int OwnedReason(bool ownerKnown, bool onOwnerLot, bool ownerHasHousehold, bool activeKnown, bool ownerActive, bool ownerIsHome, bool ownerBought)
+        {
+            if (!OwnedHold(ownerKnown, onOwnerLot, ownerHasHousehold, activeKnown, ownerActive, ownerIsHome, ownerBought)) return kOwnNone;
+            if (!ownerKnown) return kOwnNoOwner;
+            return ownerHasHousehold ? kOwnHouseholdOwner : kOwnEmptyOrBought;
+        }
+        // a thing on its owner lot: only an unknown origin holds
+        public static int OwnLotReason(bool unknownOrigin) { return unknownOrigin ? kOwnUnknownOrigin : kOwnNone; }
+        // the census of one world, one line each, no object ids. lots = the lots of other households and community lots; out = clouded;
+        // held = in, with a thing of the household; whole = in, with none (it could go whole); perReason[r] = the held lots with a thing of
+        // reason r (a lot counts once per reason it has, so the reason lines may sum to more than held)
+        public static List<string> OwnCensusLines(string world, int lots, int community, int lotsOut, int held, int heldCommunity, int whole, int[] perReason)
+        {
+            string w = "ownedhold census world=" + world + " ";
+            List<string> r = new List<string>();
+            r.Add(w + "lots=" + lots);
+            r.Add(w + "community lots=" + community);
+            r.Add(w + "lots out=" + lotsOut);
+            r.Add(w + "lots held=" + held + " community=" + heldCommunity);
+            r.Add(w + "lots whole=" + whole);
+            for (int i = kOwnGrave; i < kOwnReasons; i++) r.Add(w + "reason " + OwnReasonName(i) + " lots=" + (perReason != null && i < perReason.Length ? perReason[i] : 0));
+            return r;
+        }
         public static bool CheckAfterReplay(int passes, int dataObjectsLeft)
         {
             return dataObjectsLeft <= 0 || passes >= kWbdMaxPasses;

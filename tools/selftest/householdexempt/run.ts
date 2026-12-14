@@ -114,12 +114,13 @@ const SHAPES: [string, string][] = [
   ['CloudedHomesAtLoad.cs', 'if (!HlOn() || !GameStates.IsTravelling) return;'],
   ['CloudedBorn.cs', 'if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));'],
   // docs/2016: household things hold the lot, at the held check and as the last test per object of a take-out
-  ['CloudedBorn.cs', 'if (HmRecorded(all[i].ObjectId.Value) || (all[i].GetOwnerLot() != null && OhHousehold(all[i], lot, hh, ref spawned))) owned = true;'],
+  ['CloudedBorn.cs', 'if (HmRecorded(all[i].ObjectId.Value) || (all[i].GetOwnerLot() != null && OhHousehold(all[i], lot, hh, ref spawned) != CloudedCore.kOwnNone)) owned = true;'],
   ['CloudedBorn.cs', 'return CloudedCore.Held(sim, suitcase, car || owned);'],
   ['CloudedRecloud.cs', 'pre = OhRefusal(lot, vector, null, ohSeen);'],
   ['CloudedRecloud.cs', 'if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);'],
-  ['CloudedOwnedHold.cs', 'if (HmRecorded(g.ObjectId.Value)) return true;'],
-  ['CloudedOwnedHold.cs', 'if (o == lot) return HmUnknown(g, lot, ref spawned);'],
+  ['CloudedOwnedHold.cs', 'if (HmRecorded(g.ObjectId.Value)) return CloudedCore.kOwnRecorded;'],
+  ['CloudedOwnedHold.cs', 'if (o == lot) return CloudedCore.OwnLotReason(HmUnknown(g, lot, ref spawned));'],
+  ['CloudedOwnedHold.cs', 'return CloudedCore.OwnedReason(o != null, false, h != null, ah != null, h == ah, o != null && o.IsResidentialLot, o != null && h == null && HhDeedHolds(ah, o.LotId));'],
   ['ModGuard.cs', 'if (ok && !fromDispose) HmTaken(from, obj);'],
   ['CloudedBorn.cs', 'if (r == 0 && !travel) try { PlayedSyncKey(); HmSave(); } catch (Exception) { }'],
   ['CloudedBorn.cs', 'return lot.IsResidentialLot && t != WorldType.Base && t != WorldType.Downtown;'],
@@ -176,7 +177,23 @@ function ownedWiring(get: (f: string) => string): string[] {
   order(bare(get('ModGuard.cs')), 'taken: after EA took it out, not a dispose', 'bool ok = RemOrig(', 'if (ok && !fromDispose) HmTaken(from, obj);');
   need(body(made, 'static void HmTaken(').includes('s != null ? UdPlayer(s) : owner is IHouseholdInventory'), 'taken: household Sims and shared household inventories');
   need(body(made, 'static List<GameObject> HmThings(').includes('HmContents(r[i], r);'), 'visit: things inside things are read');
-  order(texts, 'take-out: things inside things are asked', 'GameObject g = ask[i];', 'HmContents(g, ask);', 'if (OhHousehold(g, lot, ah, ref spawned)) return');
+  order(texts, 'take-out: things inside things are asked', 'GameObject g = ask[i];', 'HmContents(g, ask);', 'if (OhHousehold(g, lot, ah, ref spawned) != CloudedCore.kOwnNone) return');
+  // the reason of a household thing (census): OhHousehold's order, each reason named where it is decided; both callers hold on any reason
+  order(body(oh, 'static int OhHousehold('), 'reasons: grave, recorded, unknown origin, then the owner lot',
+    'ah == null ? 0 : ah.HouseholdId)) return CloudedCore.kOwnGrave;', 'if (HmRecorded(g.ObjectId.Value)) return CloudedCore.kOwnRecorded;',
+    'if (o == lot) return CloudedCore.OwnLotReason(HmUnknown(g, lot, ref spawned));',
+    'return CloudedCore.OwnedReason(o != null, false, h != null, ah != null, h == ah, o != null && o.IsResidentialLot, o != null && h == null && HhDeedHolds(ah, o.LotId));');
+  need(bare(get('CloudedBorn.cs')).includes('OhHousehold(all[i], lot, hh, ref spawned) != CloudedCore.kOwnNone)) owned = true;'), 'held: any reason holds the born lot');
+  // census: a test op that reads only, every lot of other households and the community, by the take-out's test, no object ids
+  need(body(oh, 'public static string CloudedOwnedHoldCheck(').includes('if (op == "census") return OhCensus();'), 'census: the op is wired');
+  const census = body(oh, 'static string OhCensus(');
+  order(census, 'census: out lots apart, visited lots settled as the take-out does, every thing and its contents asked, a lot per reason it has',
+    'if (!HmForeign(lot)) continue;', 'if (lot.IsCommunityLot) community++;', 'if (HpClouded(lot.LotId)) { lotsOut++; continue; }',
+    'if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);', 'foreach (GameObject g in HmThings(lot))', 'int r = OhHousehold(g, lot, ah, ref spawned);',
+    'if (r != CloudedCore.kOwnNone) { has[r] = true; any = true; }', 'if (!any) { whole++; continue; }', 'held++;', 'if (lot.IsCommunityLot) heldCommunity++;',
+    'for (int r = 0; r < has.Length; r++) if (has[r]) per[r]++;', 'CloudedCore.OwnCensusLines(', 'foreach (string l in lines) DiagLine(l);');
+  need(census.includes('Household ah = Household.ActiveHousehold;') && census.split('HmSettle(').length === 2, 'census: the take-out\'s household, no other settle');
+  need(census !== '' && !/ObjectId|X16|HmRecord\(|SetOwnerLot|RcHarness|CloudedBornCheck/.test(census), 'census: reads only, prints no object id');
   order(body(made, 'static void HmLotChanged('), 'visit: settled before its first look is dropped', 'if (!UdPlayer(s)) return;', 'if (HmForeign(to) && !HmPlayerOn(to, s)) HmArrive(to);', 'HmSettle(from);', 'if (!HmPlayerOn(from, s)) sHmBase.Remove(from.LotId);', 'sHmWhole = false;');
   // the first look only with the household known, at the load mark or the world start
   order(body(made, 'static void HmFirstLook('), 'first look: only with the household known, once', 'if (!sHmLoaded || sHmLooked || Household.ActiveHousehold == null) return;', 'sHmLooked = true;', 'HmArrive(s.LotCurrent);');
@@ -260,6 +277,16 @@ const MUTS: [string, string, string, string][] = [
   ['CloudedCore.cs', 'held: owned-object check dropped (car)', 'return householdSim || suitcase || householdCar ? kYes : kNo;', 'return householdSim || suitcase ? kYes : kNo;'],
   ['CloudedCore.cs', 'held gate: held lets through', 'held == kYes ? kHouseholdHeld : kUnknownFact', 'held == kYes ? kCloudable : kUnknownFact'],
   ['CloudedCore.cs', 'held gate: unknown lets through', 'held == kYes ? kHouseholdHeld : kUnknownFact', 'held == kYes ? kHouseholdHeld : kCloudable'],
+  // docs/2016 census: a mutant per reason of a household thing, and the census lines
+  ['CloudedCore.cs', 'own reason: a held thing named none (hold dropped)', 'if (!OwnedHold(ownerKnown,', 'if (OwnedHold(ownerKnown,'],
+  ['CloudedCore.cs', 'own reason: no owner named household owner', 'if (!ownerKnown) return kOwnNoOwner;', 'if (!ownerKnown) return kOwnHouseholdOwner;'],
+  ['CloudedCore.cs', 'own reason: household owner named empty or bought home', 'return ownerHasHousehold ? kOwnHouseholdOwner : kOwnEmptyOrBought;', 'return kOwnEmptyOrBought;'],
+  ['CloudedCore.cs', 'own reason: empty or bought home named household owner', 'return ownerHasHousehold ? kOwnHouseholdOwner : kOwnEmptyOrBought;', 'return kOwnHouseholdOwner;'],
+  ['CloudedCore.cs', 'own reason: unknown origin lets go', 'return unknownOrigin ? kOwnUnknownOrigin : kOwnNone;', 'return kOwnNone;'],
+  ['CloudedCore.cs', 'own reason: grave named recorded', 'case kOwnGrave: return "grave";', 'case kOwnGrave: return "recorded";'],
+  ['CloudedCore.cs', 'own reason: recorded named grave', 'case kOwnRecorded: return "recorded";', 'case kOwnRecorded: return "grave";'],
+  ['CloudedCore.cs', 'census: the last reason line dropped', 'for (int i = kOwnGrave; i < kOwnReasons; i++)', 'for (int i = kOwnGrave; i < kOwnReasons - 1; i++)'],
+  ['CloudedCore.cs', 'census: held community not printed', 'held + " community=" + heldCommunity', 'held'],
   ['CloudedCore.cs', 'save: any travel-data save counted as transition', 'return saveArg && (changingWorlds || moving);', 'return saveArg;'],
   // docs/370 sec. 187 second mark pass
   ['CloudedCore.cs', 'second: pass marks a household home', 'if (householdLot) return kHome;', ''],
@@ -325,6 +352,19 @@ const OWN: [string, string, string, string][] = [
   ['CloudedOwnedHold.cs', 'a refusal text keeps the chain record', ': owned by a household lot ("', ': owned by a household lot, still leaves ("'],
   ['CloudedOwnedHold.cs', 'a throw text keeps the chain record', 'return "owner check threw "', 'return "owner check threw, desim in flight "'],
   ['CloudedOwnedHold.cs', 'things in a container not asked', 'HmContents(g, ask);', ''],
+  ['CloudedOwnedHold.cs', 'reason: grave named recorded', 'ah.HouseholdId)) return CloudedCore.kOwnGrave;', 'ah.HouseholdId)) return CloudedCore.kOwnRecorded;'],
+  ['CloudedOwnedHold.cs', 'reason: a recorded thing lets go', 'if (HmRecorded(g.ObjectId.Value)) return CloudedCore.kOwnRecorded;', 'if (HmRecorded(g.ObjectId.Value)) return CloudedCore.kOwnNone;'],
+  ['CloudedOwnedHold.cs', 'reason: unknown origin not asked', 'if (o == lot) return CloudedCore.OwnLotReason(HmUnknown(g, lot, ref spawned));', 'if (o == lot) return CloudedCore.kOwnNone;'],
+  ['CloudedOwnedHold.cs', 'reason: the owner lot (no owner, household owner, empty or bought home) not asked', 'return CloudedCore.OwnedReason(o != null,', 'return CloudedCore.kOwnNone; (o != null,'],
+  ['CloudedOwnedHold.cs', 'take-out: a held reason lets go', 'if (OhHousehold(g, lot, ah, ref spawned) != CloudedCore.kOwnNone) return', 'if (OhHousehold(g, lot, ah, ref spawned) == CloudedCore.kOwnNone) return'],
+  ['CloudedBorn.cs', 'held: a held reason lets the born lot go', 'OhHousehold(all[i], lot, hh, ref spawned) != CloudedCore.kOwnNone)) owned = true;', 'OhHousehold(all[i], lot, hh, ref spawned) == CloudedCore.kOwnNone)) owned = true;'],
+  ['CloudedOwnedHold.cs', 'census: the op not wired', 'if (op == "census") return OhCensus();', ''],
+  ['CloudedOwnedHold.cs', 'census: out lots counted as in', 'if (HpClouded(lot.LotId)) { lotsOut++; continue; }', 'if (HpClouded(lot.LotId)) lotsOut++;'],
+  ['CloudedOwnedHold.cs', 'census: every lot settled', '                    if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);', '                    HmSettle(lot);'],
+  ['CloudedOwnedHold.cs', 'census: things inside things not asked', 'foreach (GameObject g in HmThings(lot))', 'foreach (GameObject g in lot.GetObjects<GameObject>())'],
+  ['CloudedOwnedHold.cs', 'census: a lot counted held with nothing on it', 'if (r != CloudedCore.kOwnNone) { has[r] = true; any = true; }', '{ has[r] = true; any = true; }'],
+  ['CloudedOwnedHold.cs', 'census: a lot not counted per reason', 'for (int r = 0; r < has.Length; r++) if (has[r]) per[r]++;', ''],
+  ['CloudedOwnedHold.cs', 'census: an object id printed', 'foreach (string l in lines) DiagLine(l);', 'foreach (string l in lines) DiagLine(l + ObjectIdOf(lines));'],
   ['ModGuard.cs', 'things taken out not recorded', 'if (ok && !fromDispose) HmTaken(from, obj);', ''],
   ['ModGuard.cs', 'a dispose recorded', 'if (ok && !fromDispose) HmTaken(from, obj);', 'if (ok) HmTaken(from, obj);'],
   ['CloudedHouseholdMade.cs', 'the shared household inventory not recorded', 's != null ? UdPlayer(s) : owner is IHouseholdInventory', 's != null && UdPlayer(s)'],
