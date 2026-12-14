@@ -35,7 +35,8 @@ During our 10-minute teen check EA's own return alarm is still in the save (`mNo
 
 ## Open
 
-- Final builds, mutants and package registration: see the end of this section or the last commit.
+- Packages from 1f392bf6b: `ts3fixes.package.save-alarms-1214-ea169` (sha256 1487176ba5f6, build name in the tuning `save-alarms-1214-ea169`) and `ts3fixes.package.save-alarms-1214-steam167` (sha256 bff0ed3c34c4, build name in the tuning `save-alarms-1214-steam167`). They replace the "Open" builds above; the version line is that build name.
+- Mutants: SwOnLot 24 of 24 killed, SaveNames 19 of 20, SaveNamesCore 20 of 21. Two survivors, not judged yet: "reader drops the result of the game" and "old name by the game's types only". Each needs a case or a proof that it changes nothing.
 - `selftest-all.ts` was not run on this state. The four visit types have no forced repro in the game.
 
 ---
