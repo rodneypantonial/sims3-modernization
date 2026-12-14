@@ -3,12 +3,13 @@
   "remove": [
     "tools/harness/repro-gif.ts",
     ".claude/skills/ts3-repro-gif",
-    "tools/public-strip.json"
+    "tools/public-strip.json",
+    ".claude/hooks/night-ask-guard.ts"
   ],
   "removeMatch": [
     "^(native/ts3native/out-[^/]+|out-master)/"
   ],
-  "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list",
+  "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|sims3-modernization(-dev|[(]-dev)",
   "edits": [
     {
       "file": "tools/harness/queues/modtime-master-smoke-1120.json",
@@ -208,6 +209,28 @@
         [
           "public-strip-repro-gif-1212",
           "public-strip-1212"
+        ]
+      ]
+    },
+    {
+      "file": ".claude/settings.json",
+      "replace": [
+        [
+          ",\\r?\\n      \\{\\r?\\n        \"matcher\": \"AskUserQuestion\",[^]*?\\r?\\n      \\}(?=\\r?\\n    \\])",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": ".claude/hooks/orchestrator-guard.ts",
+      "replace": [
+        [
+          "sims3-modernization-dev\\b",
+          "sims3-modernization-private"
+        ],
+        [
+          "sims3-modernization[(]-dev[)][?]",
+          "sims3-modernization(-private)?"
         ]
       ]
     }
