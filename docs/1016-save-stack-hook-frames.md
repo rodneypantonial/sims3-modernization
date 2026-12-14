@@ -119,3 +119,11 @@ About 4 to 6 short loads, roughly 30 min of game time per world.
 ## 8. v0.3.5
 
 Not new in v0.3.5: the kind of reset is in every release that hooks a yielding method, and the big step (`VnInst`) is in v0.3.4. `CloudedVenues.cs` and `SavedStacks.cs` are the same in v0.3.4 and `release/v035` [verified], so updating between the two adds no reset from `VnInst`. v0.3.5 does not have to wait for option 5. Recommended before release: option 1, the text in §4, and the pregnancy check in §5. If that check shows a lost birth, it should block.
+
+## 9. Both fixes together (branch bugfix/v035-saves-1214, 2026-12-14)
+
+Offline checks only, no game run.
+
+- **Frames** (option 1): `VnInst` left `RunInteractionWithoutCleanup`. The page-in sits on `InteractionQueue.PushRunningInteraction` (`VnRun`) and, for immediate interactions, on `InteractionInstance.get_StandardEntryCalled` (`VnImmediate`). Neither has a path to a yield in the call graph [verified], and both are installed only with `kCloudedVenues` on. The class `VnInst` stays as a landing place with the same IL checksum (`0xb74c8414`), so frames of v0.3.4 saves still resolve.
+- **Delegates** (§5): the save names the game's class and method (`SaveNames.cs`). The merge needed one addition: nothing hooks `RunInteractionWithoutCleanup` now, so `VnInst` is listed with `SnRetired`. No game code makes a delegate of that method (call graph of the 1.67 assemblies) [verified], so this is a safety net. `tools/saved-hook-names.ts`: 1418 names of v0.3.0 to v0.3.4, 0 lost.
+- **windowreachmemo hooks** (`WrmHook` on `Windows.PlanRouteToExtinguish` and `TestCanBeSetOnFire`): the table said they cannot yield, which was wrong. There is a path: `GameObject.CreateRoute` > `SimRoutingComponent.SetRouteOptions` > `Sim.GetOwnedAndUsableVehicle` > ... > `StateMachineClient.RequestState` [verified, call graph 1.67]. The `reachmemofire` and `reachmemodish` hooks have the same one. Whether it ever waits in play is not known: the path needs a boat made inside the call. Both hooks have a stub, so a load with the mod goes on. If the game saved during such a wait, a load without the mod resets that one task (a firefighter's, or the fire alarm's) [inferred].
