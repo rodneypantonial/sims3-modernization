@@ -19,6 +19,7 @@ type Verdict = { allow: true; updatedInput?: Record<string, any> } | { allow: fa
 export const REASON = 'log-guard: no raw log reads (Rodney 2026-12-13). Use `node tools/harness/status.ts|verdict.ts|triage-diff.ts <queue>` or `log-lines.ts --job J --match RE` (max 40 lines). If still stuck: `node tools/harness/log-request.ts ask --file F --lines N --why "..." --tried "..."` (only Rodney approves), then take other work or leave it to the Lenovo (PR #3).';
 export const APPROVE_REASON = 'log-guard: approve/deny of log requests is for Rodney only; he types `!node tools/harness/log-request.ts approve <id>` himself. Agents: ask, then use other work.';
 export const DROP_REASON = 'log-guard: the to-lenovo exchange folder is written only by `node tools/harness/send-to-lenovo.ts --job J --why "..."` (no permission needed) and is never read back here; listing it is fine.';
+export const WRONG = ' Wrong refusal? Report it to the main agent; do not use another tool.';
 export const STORE_REASON = 'log-guard: probe-out/log-requests is written only by log-request.ts (ask/wait/list).';
 
 const norm = (p: string) => p.replace(/\\/g, '/');
@@ -27,6 +28,8 @@ const RUNNERS = new Set('node python python3 py deno bun tsx ts-node npx powersh
 const COPIERS = new Set('cp mv copy move copy-item move-item cpi mi ren rename'.split(' '));
 const LISTERS = new Set('ls dir stat wc du find test get-childitem gci'.split(' '));
 const WRAPPERS = new Set(['timeout', 'rtk', 'proxy', 'sudo', 'command', 'nohup', 'time', 'env', 'exec']);
+// A loop that names a guarded path and reads inside its body: the body segment alone carries no path (PowerShell foreach / ForEach-Object, shell for / while).
+const LOOP_READ = /(ForEach-Object|\bforeach\b|%)\s*[({][\s\S]*\b(Get-Content|gc|cat|type|Select-String|sls|ReadAll\w*)\b|\b(for|while)\b[\s\S]*\bdo\b[\s\S]*\b(cat|head|tail|sed|awk|grep|rg|less|more)\b/i;
 const CODE_READ = /readFile|createReadStream|\bopen\s*\(|read_text|readlines|ReadAll|ReadLines|Get-Content|\b(cat|grep|head|tail|sed|awk|rg)\b/;
 
 export function loadCfg(file = resolve(import.meta.dirname, '../../tools/harness/log-guard.config.json')): Cfg { return JSON.parse(readFileSync(file, 'utf8')); }
@@ -60,13 +63,14 @@ export function decide(input: Input, ctx: Ctx): Verdict {
   const isDir = (t: string) => !allowR.some(r => r.test(norm(t))) && dirR.some(r => r.test(norm(t)));
   const abs = (t: string) => norm(resolve(input.cwd ?? process.cwd(), t)).toLowerCase();
   const grant = (t: string) => mut?.has('grant') ? undefined : ctx.grants.find(g => abs(g.file) === abs(t) && (g.agent === me || g.agent === 'any') && new Date(g.expires) > ctx.now);
-  const deny = (reason = REASON): Verdict => ({ allow: false, reason });
+  const deny = (reason = REASON): Verdict => ({ allow: false, reason: reason + WRONG });
   const ok: Verdict = { allow: true };
 
   const bash = (cmd: string): Verdict => {
     if (!mut?.has('approve') && /log-request(\.ts)?["']?\s+(approve|deny)\b/i.test(cmd)) return deny(APPROVE_REASON);
     if (input.agent_id && /log-request(\.ts)?["']?\s+usage\b/i.test(cmd)) return deny(APPROVE_REASON);
     if (/log-requests/i.test(cmd) && !/^\s*(timeout\s+\d+\s+)?node\s+\S*tools\/harness\/log-request\.ts\s+(ask|wait|list)\b/.test(norm(cmd))) return deny(STORE_REASON);
+    if (!mut?.has('loop') && LOOP_READ.test(cmd) && tokens(cmd).some(t => isLog(t) || isDir(t))) return deny();
     for (const seg of segments(cmd, mut?.has('quote'))) {
       const w = words(seg); let i = 0;
       while (i < w.length && (/^\w+=/.test(w[i]) || WRAPPERS.has(w[i].toLowerCase()) || /^\d+$/.test(w[i]) || (i > 0 && w[i].startsWith('-') && WRAPPERS.has(w[i - 1].toLowerCase())))) i++;
@@ -201,6 +205,9 @@ function selfCheck() {
     ['ctx_execute_file drop', 'mcp__plugin_context-mode_context-mode__ctx_execute_file', { path: 'C:/ts3-exchange/to-lenovo/x/a.md', code: 'x', language: 'javascript' }, false, 'a1'],
     ['gate summary ok', 'Read', { file_path: 'C:/r/probe-out/gate/gate-check.log' }, true, 'a1'], ['fm output in worktree ok', 'Read', { file_path: 'C:/r/.claude/worktrees/fold-mbx-1214-steam/probe-out/fm/summary.txt' }, true, 'a1'], ['selftest dir json ok', 'Read', { file_path: 'C:/r/probe-out/selftest/abc.json' }, true, 'a1'], ['.claude selftest log ok', 'Read', { file_path: 'C:/r/.claude/selftest-qc.log' }, true, 'a1'], ['.claude gate log ok', 'Read', { file_path: 'C:/r/.claude/gate-rh-1212b.log' }, true, 'a1'], ['.claude mutants log ok', 'Read', { file_path: 'C:/r/.claude/nahp-mutants.log' }, true, 'a1'], ['.claude selftest dir gate log ok', 'Read', { file_path: 'C:/r/.claude/x-selftest-1/gate-1.log' }, true, 'a1'], ['ts3native renamed into gate dir', 'Read', { file_path: 'C:/r/probe-out/gate/job-ts3native.log' }, false, 'a1'], ['ts3native renamed into fm dir', 'Read', { file_path: 'C:/r/probe-out/fm/job-1015-ts3native.log' }, false, 'a1'],
     ['ScriptError in gate dir', 'Read', { file_path: 'C:/r/probe-out/gate/ScriptError_1.xml' }, false, 'a1'], ['crash in selftest dir', 'Read', { file_path: 'C:/r/probe-out/selftest/crash-1.txt' }, false, 'a1'], ['probe log in fm dir', 'Read', { file_path: 'C:/r/probe-out/fm/job-probe.log' }, false, 'a1'], ['repro jsonl in fm dir', 'Read', { file_path: 'C:/r/probe-out/fm/repro-1.jsonl' }, false, 'a1'], ['ts3native named gate in .claude', 'Read', { file_path: 'C:/r/.claude/gate-ts3native.log' }, false, 'a1'], ['ts3native in .claude selftest dir', 'Read', { file_path: 'C:/r/.claude/x-selftest-1/ts3native.log' }, false, 'a1'], ['queue job log with gate in name stays refused', 'Read', { file_path: 'C:/r/probe-out/queue/q-gate-job.log' }, false, 'a1'], ['share folder gate name', 'Read', { file_path: 'C:/ts3-exchange/to-lenovo/x/gate-check.log' }, false, 'a1'], ['share folder probe-out gate', 'Read', { file_path: 'C:/ts3-exchange/to-lenovo/probe-out/gate/a.log' }, false, 'a1'], ['cat gate log ok', 'Bash', { command: 'cat probe-out/gate/gate-check.log' }, true, 'a1'],
+    ['spec json ok', 'Read', { file_path: 'C:/r/probe-out/specs/q1.json' }, true, 'a1'], ['sm script ok', 'Read', { file_path: 'C:/r/probe-out/sm/run-1.sh' }, true, 'a1'], ['sm summary .o ok', 'Read', { file_path: 'C:/r/probe-out/sm/pipe-1.o' }, true, 'a1'], ['sm pipe output ok', 'Read', { file_path: 'C:/r/probe-out/sm/pipe-1.out' }, true, 'a1'], ['any lane sh ok', 'Read', { file_path: 'C:/r/probe-out/lane9/x.sh' }, true, 'a1'], ['worktree spec ok', 'Read', { file_path: 'C:/r/.claude/worktrees/w/probe-out/specs/q.json' }, true, 'a1'], B('ts3native json stays refused', `cat probe-out/specs/job-ts3native.json`, false), B('probe sh stays refused', `cat probe-out/sm/job-probe.sh`, false), ['repro in specs stays refused', 'Read', { file_path: 'C:/r/probe-out/specs/repro-1.jsonl' }, false, 'a1'],
+    ['queue gate log stays refused', 'Read', { file_path: 'C:/r/probe-out/queue/q-pipe-job.log' }, false, 'a1'], ['sm job log stays refused', 'Read', { file_path: 'C:/r/probe-out/sm/job.log' }, false, 'a1'], ['sm crash stays refused', 'Read', { file_path: 'C:/r/probe-out/sm/crash-1.txt' }, false, 'a1'], B('cat spec ok', `cat probe-out/specs/q1.json`, true), B('grep sm script ok', `grep -n jobs probe-out/sm/run-1.sh`, true), B('head sm summary ok', `head -20 probe-out/sm/pipe-1.o`, true), B('bash sm script ok', `bash probe-out/sm/run-1.sh`, true), B('node queue with spec ok', `node tools/harness/queue.ts probe-out/specs/q1.json`, true), B('cat sm job log refused', `cat probe-out/sm/job.log`, false), B('cat ts3native json refused', `cat probe-out/specs/job-ts3native.json`, false),
+    B('for loop cat logs', `for f in probe-out/queue/*.log; do cat "$f"; done`, false), B('while read loop head', `ls probe-out/queue | while read f; do head -5 probe-out/queue/$f; done`, false), B('PS foreach-object get-content', `Get-ChildItem probe-out/queue | ForEach-Object { Get-Content $_.FullName }`, false), B('PS foreach loop cat', `foreach ($f in Get-ChildItem probe-out/queue) { cat $f }`, false), B('for loop over source ok', `for f in tools/harness/*.ts; do head -3 "$f"; done`, true), B('PS foreach over source ok', `Get-ChildItem tools | ForEach-Object { Get-Content $_.FullName }`, true),
     ['unknown tool ok', 'Glob', { pattern: '**/*.log' }, true, 'a1'],
   ];
   const run = (mut?: string) => table.filter(([name, tool, ti, allow, agent]) => {
@@ -208,14 +215,22 @@ function selfCheck() {
     return v.allow !== allow;
   }).map(r => r[0]);
   const bad = run(); assert.deepEqual(bad, [], 'table failures: ' + bad.join(', '));
-  for (const m of ['approve', 'reader', 'grant', 'script', 'cp', 'grepmode', 'quote', 'drop', 'dropfirst']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
+  // Bash and PowerShell share one matcher: every Bash case must give the same answer as PowerShell (an agent once got past a Bash refusal with PowerShell)
+  const pv = (tool: string, ti: any, agent?: string) => decide({ tool_name: tool, tool_input: ti, agent_id: agent || undefined, cwd: 'C:/r' }, { cfg, grants, now }).allow;
+  const diff = table.filter(([, tool, ti, , agent]) => tool === 'Bash' && pv('Bash', ti, agent) !== pv('PowerShell', ti, agent)).map(r => r[0]); assert.deepEqual(diff, [], 'Bash/PowerShell differ: ' + diff.join(', '));
+  // PowerShell spellings of each refused kind
+  const PS = (c: string) => pv('PowerShell', { command: c }, 'a1');
+  for (const c of [`Get-Content -Path ${L} -TotalCount 5`, `Get-Content -LiteralPath '${L}'`, `gc ${L} | Select-Object -First 5`, `type ${L}`, `cat ${L}`, `[IO.File]::ReadAllLines('${L}')`, `Select-String -Path ${L} -Pattern x`, `sls x ${L}`, `Get-Content probe-out\\queue\\a.log`, `Get-Content probe-out/sm/job.log`, `Get-Content C:/ts3-exchange/${'to-' + 'lenovo'}/x/a.md`, `Get-ChildItem probe-out/queue | ForEach-Object { Get-Content $_.FullName }`, `foreach ($f in Get-ChildItem probe-out/queue) { cat $f }`])
+    assert.equal(PS(c), false, 'PowerShell allowed: ' + c);
+  for (const c of ['Get-Content probe-out/specs/q1.json', 'Get-Content probe-out/sm/run-1.sh', 'Get-ChildItem probe-out/queue']) assert.equal(PS(c), true, 'PowerShell refused: ' + c);
+  for (const m of ['approve', 'reader', 'grant', 'script', 'cp', 'grepmode', 'quote', 'drop', 'dropfirst', 'loop']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
   // ask gets the agent id appended; main gets none
   const ask = decide({ tool_name: 'Bash', agent_id: 'a9', tool_input: { command: 'node tools/harness/log-request.ts ask --file x --lines 5 --why "w" --tried "t"' } }, { cfg, grants, now });
   assert.ok(ask.allow && ask.updatedInput?.command.endsWith('--agent a9'));
   const askMain = decide({ tool_name: 'Bash', tool_input: { command: 'node tools/harness/log-request.ts ask --file x' } }, { cfg, grants, now }); assert.ok(askMain.allow && !('updatedInput' in askMain));
   // every refusal explains itself
   const r = decide({ tool_name: 'Read', tool_input: { file_path: L } }, { cfg, grants: [], now }); assert.ok(!r.allow && r.reason.includes('log-request.ts ask'));
-  console.log(`log-read-guard self-check ok (${table.length} cases, 9 mutants killed)`);
+  console.log(`log-read-guard self-check ok (${table.length} cases, 10 mutants killed)`);
 }
 
 if (process.argv.includes('--self-check')) selfCheck();

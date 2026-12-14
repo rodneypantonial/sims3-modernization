@@ -23,7 +23,9 @@
     "(^|/)NOTE-[^/]*\\.txt$",
     "(^|/)probe-out/(gate|fm|selftest)/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*$",
     "(^|/)\\.claude/[^/]*selftest[^/]*/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*$",
-    "(^|/)\\.claude/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*(selftest|gate|mutants?)[^/]*$"
+    "(^|/)\\.claude/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*(selftest|gate|mutants?)[^/]*$",
+    "(^|/)probe-out/(.*/)?(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*\\.(sh|json|o|md|ps1)$",
+    "(^|/)probe-out/(?!queue/)(.*/)?(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*(pipe|selftest|gate|mutants?)[^/]*\\.(log|txt|out|o)$"
   ],
   "guardedDirs": ["(^|/)probe-out(/|$)", "(^|/)ts3-runs(/|$)", "(^|/)userlogs(/|$)"],
   "allowScripts": [
