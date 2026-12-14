@@ -1,7 +1,7 @@
 {
   "note": "save-matrix-stackmap-1214-ea (2026-12-14, written, NOT RUN): the full save matrix with savestackmap turned on (docs/1016 §12). Needed before the switch is turned on by default, because it changes the stacks a save gets for every sleeping Sim. Run AFTER save-stack-dump-1214-ea has shown off=0. save-matrix.ts --script-on turns the switch on before the first case and reads it back there and at the end. The same cases with the switch off: save-matrix-v035-saves-1214.",
   "stopQueueOnFail": true,
-  "agentPackage": "game-copy/ts3agent.package.save-stack-map2-1214-ea169",
+  "agentPackage": "game-copy/ts3agent.package.save-stack-map3-1214-ea169",
   "gateBranch": "feature/save-stack-map-b-1214",
   "edition": "ea",
   "rewind": "off",

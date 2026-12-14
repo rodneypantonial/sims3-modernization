@@ -3,15 +3,15 @@
   "edition": "steam",
   "stopQueueOnFail": true,
   "gateBranch": "feature/save-stack-map-b-1214",
-  "agentPackage": "game-copy/ts3agent.package.save-stack-map2-1214-steam167",
+  "agentPackage": "game-copy/ts3agent.package.save-stack-map3-1214-steam167",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0\\.36\\.338-rc1211b ": {
+    "^ts3native 0\\.36\\.350-v035rc1 ": {
       "match": [
-        "ts3native 0.36.338-rc1211b 2026-12-11 14:00:00"
+        "ts3native 0.36.350-v035rc1 2026-12-12 21:20:00"
       ],
       "noMatch": [
-        "ts3native 0.36.350-v035rc1 2026-12-12 13:21:55"
+        "ts3native 0.36.338-rc1211b 2026-12-11 14:00:00"
       ]
     },
     "savestackdump: #[1-9]\\d* fits,": {
@@ -77,13 +77,13 @@
     {
       "id": "ssd-dump-steam",
       "note": "[est 8 min] Baseline-BP, dump on, two Sim hours, one save",
-      "asi": "game-copy/rel034-steam/ts3native.asi",
-      "iniBase": "game-copy/rel034-steam/ts3native.ini",
+      "asi": "game-copy/ts3native.asi.steam-v035-1213b",
+      "iniBase": "game-copy/ts3native.ini.steam-v035-1213b",
       "ini": {
         "UserDiag.LinesPerPrefix": 8000
       },
       "fixesPackage": "game-copy/save-stack-map2-1214-steam167/ts3fixes.package",
-      "pinReason": "script-only change: the savestackmap package on the released v0.3.4 asi and ini",
+      "pinReason": "script-only change: the savestackmap package with the v0.3.5 asi and ini (steam-v035-1213b), the pair players get",
       "releaseDefaults": true,
       "save": "Baseline-BP",
       "gameArgs": [
@@ -96,7 +96,7 @@
       "timeoutMin": 12,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.338-rc1211b ": 1,
+        "^ts3native 0\\.36\\.350-v035rc1 ": 1,
         "savestackdump: #[1-9]\\d* fits,": 20,
         "savestackdump: stack \\d+ task=\\w+ frames=\\d+, session: fits=[1-9]\\d* off=0 ": 10
       },

@@ -3,7 +3,7 @@
   "edition": "ea",
   "stopQueueOnFail": true,
   "gateBranch": "test/save-removal-3-1214",
-  "agentPackage": "game-copy/ts3agent.package.save-stack-map2-1214-ea169",
+  "agentPackage": "game-copy/ts3agent.package.save-stack-map3-1214-ea169",
   "rewind": "off",
   "regexCases": {
     "^FAIL\\b": {
