@@ -3,7 +3,7 @@
   "edition": "ea",
   "stopQueueOnFail": true,
   "gateBranch": "test/plant-alarm-2-1214",
-  "agentPackage": "game-copy/ts3agent.package.plant-control-1214-ea169",
+  "agentPackage": "game-copy/ts3agent.package.plant-alarm-2-1214-ea169",
   "rewind": "off",
   "regexCases": {
     "^FAIL\\b": {
