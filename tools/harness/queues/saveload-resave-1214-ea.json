@@ -1,9 +1,9 @@
 {
   "gateBranch": "bugfix/saveload-resave-1214",
-  "note": "EA 1.69, correctness only, NOT RUN. PLACEHOLDER set resave-1214-ea169 (asi, ini, ts3fixes, ts3agent): the builder registers it in builds.json and repins the version line \"^ts3native 0.36.366-savemark1214b \" and its regexCases if the native version changes. Order: A guid of the defer list changed (load-now, the job that lost scripts), W workday resave with clouding on, S smoke (stops the queue on a FAIL), T two games of the same world, H furnished NPC homes held over save, load, save, load, W with clouding off (control). \"defer-match NO\" is expected exactly once in A (the job changes the guid) and forbidden elsewhere. \"saves are refused\" is forbidden outright, which is stricter than \"no save written after it\". No travel. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe. Saves only under Repro-* names (backup-docs runs at the start). A run cut off by the window is a FAIL, never a PASS.",
+  "note": "EA 1.69, correctness only, NOT RUN. Set savedefer3-1214-ea169 (asi, ini, ts3fixes, ts3agent). Order: A guid of the defer list changed (load-now, the job that lost scripts), W workday resave with clouding on, S smoke (stops the queue on a FAIL), T two games of the same world, H furnished NPC homes held over save, load, save, load, W with clouding off (control). \"defer-match NO\" is expected exactly once in A (the job changes the guid) and forbidden elsewhere. \"saves are refused\" is forbidden outright, which is stricter than \"no save written after it\". No travel. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe. Saves only under Repro-* names (backup-docs runs at the start). A run cut off by the window is a FAIL, never a PASS.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.resave-1214-ea169",
+  "agentPackage": "game-copy/ts3agent.package.savedefer3-1214-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": {
       "match": [
@@ -163,11 +163,12 @@
         "cloudedsaveload: pageone none deferred"
       ]
     },
-    "^ts3native 0\\.36\\.366-savemark1214b ": {
+    "^ts3native 0\\.36\\.366-savedefer2 ": {
       "match": [
-        "ts3native 0.36.366-savemark1214b loaded"
+        "ts3native 0.36.366-savedefer2 loaded"
       ],
       "noMatch": [
+        "ts3native 0.36.366-savemark1214b loaded",
         "ts3native 0.36.348-int1212c loaded",
         "ts3native 0.36.349-int1212d loaded"
       ]
@@ -816,9 +817,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.resave-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.resave-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.resave-1214-ea169",
+      "asi": "game-copy/ts3native.asi.savedefer3-1214-ea169",
+      "iniBase": "game-copy/ts3native.ini.savedefer3-1214-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savedefer3-1214-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -850,7 +851,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.366-savemark1214b ": 1,
+        "^ts3native 0\\.36\\.366-savedefer2 ": 1,
         "clouded: saveload defer-list-written lots=[1-9]": 1,
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
@@ -916,9 +917,9 @@
     {
       "id": "sv-workday-resave-on",
       "note": "[est 15 min, not measured] W job B (branch test/workday-repro-ea-1213): clouding on, three saves of Baseline-SV each loaded again. Short lots in the saves are a note for the report, not a verdict; whether the saves load is the repro verdict. rc=-21 and the merge line are forbidden.",
-      "asi": "game-copy/ts3native.asi.resave-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.resave-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.resave-1214-ea169",
+      "asi": "game-copy/ts3native.asi.savedefer3-1214-ea169",
+      "iniBase": "game-copy/ts3native.ini.savedefer3-1214-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savedefer3-1214-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
@@ -950,7 +951,7 @@
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "clouded: saveload defer-match yes ": 1,
         "cloudedsaveload: hold lots [1-9]\\d* objects [1-9]": 1,
-        "^ts3native 0\\.36\\.366-savemark1214b ": 1
+        "^ts3native 0\\.36\\.366-savedefer2 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1007,9 +1008,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.resave-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.resave-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.resave-1214-ea169",
+      "asi": "game-copy/ts3native.asi.savedefer3-1214-ea169",
+      "iniBase": "game-copy/ts3native.ini.savedefer3-1214-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savedefer3-1214-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1055,7 +1056,7 @@
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
         "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ": 1,
-        "^ts3native 0\\.36\\.366-savemark1214b ": 1,
+        "^ts3native 0\\.36\\.366-savedefer2 ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
@@ -1120,9 +1121,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.resave-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.resave-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.resave-1214-ea169",
+      "asi": "game-copy/ts3native.asi.savedefer3-1214-ea169",
+      "iniBase": "game-copy/ts3native.ini.savedefer3-1214-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savedefer3-1214-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1154,7 +1155,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.366-savemark1214b ": 1,
+        "^ts3native 0\\.36\\.366-savedefer2 ": 1,
         "clouded: saveload defer-list-written lots=[1-9]": 1,
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
@@ -1217,9 +1218,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.resave-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.resave-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.resave-1214-ea169",
+      "asi": "game-copy/ts3native.asi.savedefer3-1214-ea169",
+      "iniBase": "game-copy/ts3native.ini.savedefer3-1214-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savedefer3-1214-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1264,7 +1265,7 @@
         "^OK   clouded: saveload source recorder \\(DBPF vtable 0x00FB2600 slot \\+0x18 -> \\.nhd open\\): read back ok": 1,
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
-        "^ts3native 0\\.36\\.366-savemark1214b ": 1,
+        "^ts3native 0\\.36\\.366-savedefer2 ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
@@ -1338,9 +1339,9 @@
     {
       "id": "sv-workday-resave-off",
       "note": "[est 13 min, not measured] W job C: the same steps with clouding off (control). Short lots only as a note.",
-      "asi": "game-copy/ts3native.asi.resave-1214-ea169",
-      "iniBase": "game-copy/ts3native.ini.resave-1214-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.resave-1214-ea169",
+      "asi": "game-copy/ts3native.asi.savedefer3-1214-ea169",
+      "iniBase": "game-copy/ts3native.ini.savedefer3-1214-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.savedefer3-1214-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
@@ -1366,7 +1367,7 @@
       },
       "logRequire": {
         "^SKIP clouded: born version 1 Born=0 ": 1,
-        "^ts3native 0\\.36\\.366-savemark1214b ": 1
+        "^ts3native 0\\.36\\.366-savedefer2 ": 1
       },
       "logForbid": {
         "A serious error has occurred": 0,
