@@ -30,7 +30,6 @@ namespace Ts3Fixes
             Assembly sc = typeof(ScriptCore.PersistWriter).Assembly;
             Type db = sc.GetType("ScriptCore.PersistedClassDB"), pc = sc.GetType("ScriptCore.PersistedClass");
             if (db == null || pc == null) { AppliedLog().Add("CachedReflection: serializer classes not found, skipped"); return; }
-            Patch(db, "GetPersistedClassRef", null, typeof(SdClassRefHook), "RefHook", "RefOrig");  // swapdelegates, before the probe compiles it
             bool init = Patch(pc, "Init", null, typeof(PersistedClassHook), "InitHook", "InitOrig");
             bool cls = Patch(db, "GetPersistedClass", null, typeof(ClassDBHook), "GetClassHook", "GetClassOrig");
             bool code = Patch(typeof(ScriptCore.Persist), "GetPersistedTypeCode",

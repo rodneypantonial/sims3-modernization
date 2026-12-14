@@ -119,6 +119,7 @@ namespace Ts3Fixes
             // commodmapfast / commodmapshadow (CommodMapFast.cs, docs/313), default off: exact one-pass RemoveObject
             Patch(typeof(Sims3.Gameplay.Autonomy.CommodityInteractionMap), "RemoveObject", new Type[] { typeof(Sims3.Gameplay.Interfaces.IGameObject) }, typeof(CmfHook), "RemoveHook", "RemoveOrig");
             ApplyRefTable();
+            ApplySaveNames();  // before ApplyCachedReflection: its probe compiles the serializer
             ApplyCachedReflection();
             ApplyUiCaches();
             ApplyBuffGridTick();
@@ -3642,6 +3643,8 @@ namespace Ts3Fixes
             try
             {
                 MethodInfo t = args == null ? target.GetMethod(method, all) : target.GetMethod(method, all, null, args, null), r = hook.GetMethod(replacement, all);
+                SaveNames.Target sn = null;
+                if (t != null) try { sn = SaveNames.Record(t, hook); } catch (Exception e) { AppliedLog().Add("savenames: " + TypeName(target) + "." + method + ": " + e.Message); }
                 if (Compiled(t)) throw new InvalidOperationException("already compiled");
                 // the same hook on the same method twice (an Apply call listed twice, 2026-11-18): the stub would then hold the hook's
                 // body and call itself (StackOverflowException on the first call; Gameflow.SetGameSpeed killed every world load)
@@ -3663,7 +3666,7 @@ namespace Ts3Fixes
                 // and the game dies at 0x00E6463F (docs/51 I-530-3); refuse the pair
                 string nb = NoBody(t) ?? NoBody(r) ?? (stub != null ? NoBody(hook.GetMethod(stub, all)) : null);
                 if (nb != null) throw new InvalidOperationException(nb + ": not patched");
-                Type sdOwner = t.DeclaringType;  // docs/576 §1: the class the save must name (SwapMethod moves the class word)
+                Type sdOwner = sn != null ? sn.Owner : t.DeclaringType;  // docs/576 §1: the class the save must name (SwapMethod moves the class word)
                 string swName = AutShadowCore.MemberName(t);  // G-M6: callers' IL hashes name t as before the swap
                 if (swName != null) AutShadowCore.SwapNames[t.MethodHandle.Value] = swName;
                 if (stub != null) { MethodInfo s = hook.GetMethod(stub, all); SwapMethod(s, t); StubDirect(s); }
