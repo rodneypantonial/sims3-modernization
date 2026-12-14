@@ -33,7 +33,7 @@ import { readFileSync } from 'node:fs';
 // mutant: ["late event passes","Math.abs(a - r) > TOLERANCE[e]","false"]
 // mutant: ["early event passes","Math.abs(a - r) > TOLERANCE[e]","a - r > TOLERANCE[e]"]
 // mutant: ["fresh food counts as bad","IsSpoiled\"[^}]*\\}: true$","IsSpoiled\"[^}]*\\}: "]
-// mutant: ["late events not judged","if (!expectLost) bad.push(...late)",""]
+// mutant: ["late events not judged","if (!expectLost) bad.push(...late)","if (!expectLost) {}"]
 
 type Plant = { id: string; household: boolean; state_n: number; progress: number };
 type Census = { household_plants: number; household_plants_no_alarm: number; plants_double: number; household_food_spoil_alarms: number; pregnant: { household: boolean; alarms: string[] }[];
