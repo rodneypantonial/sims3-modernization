@@ -1,7 +1,7 @@
 // A household walk that surely starts (docs/handoff/save-stack-map-1214.md part 1e), for repro.ts:
 //  - local step "walk_target": the @madelot way of duet/own-waits-core-repro (a random routable point on the lot that make_household
-//    reported) with commands the pinned agent already has. Draws: reflect_call <lot>.GetRandomPosition(true, true, LotTerrain), the
-//    game's own random lot point; the Sim's position from sim_where. The draws are sorted farthest from the Sim first; each
+//    reported) with commands the pinned agent already has. Draws: reflect_call <lot>.GetRandomPosition(true, true), the game's own
+//    random lot point (terrain or floor); the Sim's position from sim_where. The draws are sorted farthest from the Sim first; each
 //    candidate (at most 5) gets the route test, sim_route_to {sim, x, z} (the game's planner with the Sim's own route), and its
 //    length, route_points (the planned path). The first candidate whose plan is Succeeded* and whose route is at least minM metres
 //    long gets the player's Go Here (go_here {sim, x, y, z, exact: true}: that very point, no swap). One log line per candidate.
@@ -40,6 +40,7 @@ const f2 = (v: number) => v.toFixed(2), f1 = (v: number) => v.toFixed(1);
 // mutant: ["a short route accepted", "len >= a.minM ?", "len >= 0 ?"]
 // mutant: ["the order goes elsewhere", "{ sim: a.sim, x: c.x, y: c.y, z: c.z, exact: true }", "{ sim: a.sim, x: c.x + 5, y: c.y, z: c.z, exact: true }"]
 // mutant: ["the order may swap the point", ", exact: true }", " }"]
+// mutant: ["the three-argument call no overload takes", "args: [true, true] }", "args: [true, true, 'LotTerrain'] }"]
 // mutant: ["deadline ignored", "if (io.now() > end)", "if (false)"]
 // mutant: ["a draw at the Sim's feet", "flat(p, from) > 3", "flat(p, from) >= 0"]
 export async function walkTarget(a: WalkArgs, io: WalkIO): Promise<{ ok: true; result: any } | { ok: false; error: string }> {
@@ -56,7 +57,8 @@ export async function walkTarget(a: WalkArgs, io: WalkIO): Promise<{ ok: true; r
   let firstErr = '';
   for (let i = 0; i < draws; i++) {
     if (io.now() > end) return fail(`deadline of ${a.deadlineS ?? 45} s passed while drawing points (${usable.length} usable)`);
-    const r = await io.ag('reflect_call', { path: `${a.lot}.GetRandomPosition`, args: [true, true, 'LotTerrain'] });
+    // the two-argument overload: reflect_call wants every parameter, and the others end in a params sbyte[]
+    const r = await io.ag('reflect_call', { path: `${a.lot}.GetRandomPosition`, args: [true, true] });
     const p = r?.ok ? point(r.result) : null;
     if (!r?.ok && !firstErr) firstErr = String(r?.error);
     if (p && flat(p, from) > 3) usable.push(p);
@@ -155,6 +157,9 @@ async function selfCheck() {
       ag: async (cmd, args: any = {}) => {
         calls.push({ cmd, args }); t += o.slow ?? 100;
         if (cmd === 'reflect_call' && args.path.endsWith('.LotId.ToString')) return { ok: true, result: o.lotId ?? '77' };
+        // the agent's binder on the game's overloads (2, 4, 5 and 6 parameters; from 4 on the last is a params array); the fake takes only the first
+        if (cmd === 'reflect_call' && !(args.args?.length === 2 && args.args.every((v: unknown) => typeof v === 'boolean')))
+          return { ok: false, error: `no overload of Sims3.Gameplay.Core.Lot.GetRandomPosition takes ${args.args?.length ?? 0} convertible argument(s)` };
         if (cmd === 'reflect_call') { const p = (o.draws ?? [])[d++ % Math.max(1, (o.draws ?? []).length)]; return p instanceof Error ? { ok: false, error: p.message } : { ok: true, result: p === undefined ? null : { $type: 'Sims3.SimIFace.Vector3', ...p } }; }
         if (cmd === 'sim_where') return o.where ?? { ok: true, result: { x: 0, z: 0, routing: false } };
         if (cmd === 'sim_route_to') { last = `${args.x},${args.z}`; return { ok: true, result: { plan: o.plans?.[last] ?? 'Succeeded' } }; }
@@ -178,6 +183,10 @@ async function selfCheck() {
     assert.match(g.lines.join('\n'), CHOSEN); assert.equal(CHOSEN.exec(g.lines.join('\n'))![1], '1');
     assert.match(g.lines[0], /^walk_target: Bo SaveSm stands at 0\.00,0\.00; 24 draws on @household\.LotHome, \d+ usable, farthest 20\.0 m/);
     assert.ok(g.calls.findIndex(c => c.cmd === 'sim_route_to') < g.calls.findIndex(c => c.cmd === 'go_here'), 'route test before the order');
+  }
+  { // the old call shape (run ssm4, 2026-12-15): the fake binds like the agent, three arguments fit no overload
+    const g = game({ draws: [P(20, 0)] }), call = (args: unknown[]) => g.io.ag('reflect_call', { path: '@household.LotHome.GetRandomPosition', args });
+    assert.match((await call([true, true, 'LotTerrain'])).error, /takes 3 convertible/); assert.ok((await call([true, true])).ok);
   }
   { // failed plans and short routes are logged and skipped; at most 5 candidates, each 2 m apart
     const draws = [P(30, 0), P(29.5, 0), P(0, 29), P(-28, 0), P(0, -27), P(20, 20), P(-20, 20)];
