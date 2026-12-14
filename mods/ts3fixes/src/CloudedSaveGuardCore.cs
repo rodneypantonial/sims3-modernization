@@ -168,6 +168,33 @@ namespace Ts3Fixes
             return r;
         }
 
+        // Review F1 (Rodney: warn, make a full copy of the save, then save). What the player reads, in plain words. lots = how many.
+        static string Lots(int n) { return n == 1 ? "1 lot" : n + " lots"; }
+        // the first refusal of a player's save for lots that would be written as they are
+        public static string AskNotice(int shortLots, int noScriptLots)
+        {
+            return "Not saved yet: " + Damage(shortLots, noScriptLots) + " The game keeps your last save. Save again to save the town as it is now; a full copy of your save is made first.";
+        }
+        static string Damage(int shortLots, int noScriptLots)
+        {
+            string s = shortLots > 0 ? Lots(shortLots) + " in this town came back with objects missing or doubled." : "";
+            if (noScriptLots > 0) s += (s.Length > 0 ? " " : "") + Lots(noScriptLots) + " in this town " + (noScriptLots == 1 ? "has" : "have") + " objects without their saved scripts.";
+            return s;
+        }
+        // right before a save that writes such lots: copy = native took the order to copy the old save first
+        public static string KeepNotice(int shortLots, int noScriptLots, bool copy)
+        {
+            return "Saving the town as it is: " + Damage(shortLots, noScriptLots) + (copy
+                ? " A full copy of your save is made first, next to it in the Saves folder (the copy's name ends in .keep- and the time)."
+                : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
+        }
+        public const string kKeepFailed = "The full copy of your save could not be made. Your save was written; the game's own .backup of your save holds the save before this one until you save again.";
+        // native's answer to a copy (ClIcCarry op 13): 1 copied, 2 no old save of that name (Save As), -1 failed, 0 not reached
+        public static string KeepResult(int armed, int res)
+        {
+            return armed != 1 ? "no copy (save hooks or native not there, arm=" + armed + ")" : res == 1 ? "copied" : res == 2 ? "no old save of that name, the file loaded stays as it was" : res == -1 ? "copy failed" : "not reached";
+        }
+
         // a household or unknown-scope lot (the player may edit it) and a travel save (EA ignores the result) only log.
         // asked = an earlier save was refused for this lot: written now, unless always (kCloudedSaveRefuseShort).
         // A lot that is still out: refused at every save, whatever the setting (SgOutRefuse).

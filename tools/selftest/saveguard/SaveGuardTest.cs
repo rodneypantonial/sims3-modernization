@@ -33,6 +33,8 @@ namespace Ts3Fixes
     static class CloudedIc
     {
         public static int Count() { return Fixes.Rows.Count; }
+        public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
+        public static int Carry(int op, uint lo, uint hi) { Fixes.Order.Add("carry" + op); return op == 12 ? Armed : op == 13 ? KeepRes : -1; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
         public static int LotCount(uint lo, uint hi) { if (Fixes.LineThrows) throw new InvalidOperationException(); return Fixes.OnLot; }
         public static ulong Id(int i) { return Fixes.Rows[i]; }
@@ -116,6 +118,8 @@ namespace Ts3Fixes
         static int CbPageInTreeMerged(ulong id, CbLotState st) { st.Count += TreeN; return TreeN; }
         static void CbLeftDuringWait(ulong id, CbLotState st) { st.Count += LeftN; }
         static bool CarryExempt(Lot lot) { return Exempt.Contains(lot.LotId); }
+        public static List<string> Order = new List<string>(), Notices = new List<string>();   // what the full-copy write did, in order; the player's notices
+        static void SgNotice(string text) { Notices.Add(text); Order.Add("notice"); }
 
         // ---- checks ----
         static int sBad, sN;
@@ -506,9 +510,59 @@ namespace Ts3Fixes
             Reset(); CloudedIc.Skip = false; sCbBackoff.Clear(); sRcDropEnd.Clear();
         }
 
+        static string Did() { string r = string.Join(",", Order.ToArray()); Order.Clear(); return r; }
+        static uint W0() { Order.Add("write"); return 0; }
+
+        // review F1 (Rodney: warn, make a full copy of the save, then save): a lot written as it is over the save file, with the release default
+        static void KeepCases()
+        {
+            List<string> src = Ls(L(1, "A"), L(2, "B"), L(3, "C"));
+            SgWriteFn ea = W0;
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0);
+            CloudedIc.Armed = CloudedIc.KeepRes = 1; Notices.Clear(); Order.Clear();
+            Ok(SgRefuse(false, "save") && Notices.Count == 1 && Notices[0].StartsWith("Not saved yet: 1 lot in this town came back with objects missing"), "copy: the first save is refused and the player is told why");
+            SgBegin(); Notices.Clear(); Order.Clear();
+            Ok(!SgRefuse(false, "save") && Notices.Count == 0 && Order.Count == 0, "copy: the next save is let through");
+            Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices[0].Contains("A full copy of your save is made first")
+                && Logged("full copy before the write kind=save short=1 no-scripts=0: copied write=0"), "copy: told, armed, then written");
+            Notices.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "copy: one write uses the lots once");
+            SgBegin(); Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", ea) == 0 && Did() == "write" && Notices.Count == 0, "copy: once per loss, its save file holds it now");
+            SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "copy: a new loss of the lot gets its own copy");
+            // the copy failed: the save is written, the player is told, the next save copies again
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear();
+            Ok(SgKeepWrite(false, "save", ea) == 0 && Notices.Count == 2 && Notices[1] == CloudedSaveGuardCore.kKeepFailed && Logged(": copy failed write=0"), "copy failed: written, told");
+            CloudedIc.KeepRes = 1; Order.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "copy failed: tried again at the next save");
+            // Save As: no old save of that name, the file loaded stays as it was
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            CloudedIc.KeepRes = 2; Order.Clear(); SgKeepWrite(false, "save", ea); Order.Clear(); SgBegin(); SgRefuse(false, "save");
+            Ok(Logged("no old save of that name") && SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "Save As: no copy needed, not asked again"); CloudedIc.KeepRes = 1;
+            // no copy can be made (save hooks off, older native): the save goes on, the notice says so, once
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            CloudedIc.Armed = -1; Notices.Clear(); Order.Clear();
+            Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write" && Notices[0].Contains("No copy of your save could be made"), "no copy possible: told, written");
+            SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "no copy possible: told once"); CloudedIc.Armed = 1;
+            // a travel save leaves the save file; the travel hold writes nothing; a town move writes the save file
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
+            Ok(!SgRefuse(true, "travel save") && SgKeepWrite(true, "travel save", ea) == 0 && Did() == "write" && Notices.Count == 0, "travel save: no copy");
+            Ok(!SgRefuse(false, CloudedSaveGuardCore.kMove) && SgKeepWrite(false, CloudedSaveGuardCore.kMove, ea) == 0 && Did() == "carry12,notice,write,carry13", "town move: told, copied, written");
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
+            Ok(SgRefuse(false, CloudedSaveGuardCore.kHold) && Notices.Count == 0, "travel hold: refused once, no save notice");
+            SgBegin(); Ok(!SgRefuse(false, CloudedSaveGuardCore.kHold) && SgKeepWrite(false, CloudedSaveGuardCore.kHold, ea) == 0 && Did() == "write", "travel hold: nothing written, no copy");
+            Ok(SgRefuse(false, CloudedSaveGuardCore.kBackground) == false && Notices.Count == 0, "background save after the question: written");
+            Reset(); Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
+            Ok(SgRefuse(false, CloudedSaveGuardCore.kBackground) && Notices.Count == 0, "background save: refused, nobody told");
+            Ok(SgRefuse(false, "save") && Notices.Count == 1, "test setting: told at the first refusal"); SgBegin(); Ok(SgRefuse(false, "save") && Notices.Count == 1, "test setting: told once");
+            // a write without the guard (harness guard off) never uses an earlier write's lots
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            sSgOff = true; Order.Clear(); Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "guard off: no copy of an earlier write's lots"); sSgOff = false;
+            Ok(CloudedSaveGuardCore.AskNotice(2, 1).Contains("2 lots in this town came back") && CloudedSaveGuardCore.AskNotice(0, 1).StartsWith("Not saved yet: 1 lot in this town has objects without") && CloudedSaveGuardCore.AskNotice(0, 2).Contains("2 lots in this town have objects"), "notice words");
+            Reset(); Notices.Clear(); Order.Clear();
+        }
+
         public static int Main()
         {
-            Core(); SavedIds(); Game();
+            Core(); SavedIds(); Game(); KeepCases();
             Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
             return sBad == 0 ? 0 : 1;
         }

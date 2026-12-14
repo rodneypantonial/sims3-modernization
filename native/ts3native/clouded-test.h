@@ -865,6 +865,48 @@ static void TestClouded() {
                 DeleteFileW(nsrc), assert(save(0, 0) == 0 && !ClFileMark(nsrc, &e) && e == ERROR_FILE_NOT_FOUND);
                 assert(ClWriteAll(nsrc, "", 0) && save(0, 0) == 0 && !ClFileMark(nsrc, &e) && e == ERROR_HANDLE_EOF);
                 assert(ClWriteAll(nsrc, body, sizeof body) && ClFileMark(nsrc, &e) == mark && !e);
+                {   // review F1: the armed save copies its old save whole at the info step, before the write; that save only, never a travel save
+                    wchar_t sv[MAX_PATH], kn[MAX_PATH], pat[MAX_PATH];
+                    _snwprintf_s(sv, MAX_PATH, _TRUNCATE, L"%skeep_0x1.sims3", tmp), _snwprintf_s(kn, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", sv);
+                    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s.keep-*", sv);
+                    auto copies = [&]() -> int {  // copies of sv that hold its old world file; removed after the count
+                        WIN32_FIND_DATAW fd;
+                        int n = 0;
+                        HANDLE h = FindFirstFileW(pat, &fd);
+                        for (bool more = h != INVALID_HANDLE_VALUE; more; more = FindNextFileW(h, &fd) != 0) {
+                            wchar_t d[MAX_PATH], w[MAX_PATH];
+                            _snwprintf_s(d, MAX_PATH, _TRUNCATE, L"%s%s", tmp, fd.cFileName), _snwprintf_s(w, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", d);
+                            DWORD ln = 0;
+                            u8* q = ClReadAll(w, &ln);
+                            if (q && ln == 8 && !memcmp(q, "old save", 8)) n++;
+                            free(q), RemoveTree(d);
+                        }
+                        if (h != INVALID_HANDLE_VALUE) FindClose(h);
+                        return n;
+                    };
+                    RemoveTree(sv), assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8));
+                    const LONG ready0 = ts3native_counters.saveReady;
+                    ts3native_counters.saveReady = 0, assert(SwKeep(true) == 0 && !g_swKeepArm);  // no save hooks: nothing can be armed
+                    ts3native_counters.saveReady = 1, to = kn, put = "new save";
+                    save(0, 0), assert(copies() == 0 && SwKeep(false) == 0);  // not armed: no copy
+                    assert(ClWriteAll(kn, "old save", 8) && SwKeep(true) == 1 && g_swKeepArm);
+                    save(0, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // the old save, taken before the write
+                    assert(ClWriteAll(kn, "old save", 8)), save(0, 0), assert(copies() == 0);  // armed for one save only
+                    SwKeep(true), save(1, 0), assert(SwKeep(false) == 0 && !g_swKeepArm && copies() == 0);  // a travel save leaves the save file
+                    SwKeep(true), infoR = 4, save(0, 0), infoR = 0, assert(SwKeep(false) == 0 && copies() == 0);  // the info step failed: nothing is written
+                    SwKeep(true), skipInfo = true, save(0, 0), skipInfo = false, assert(!g_swKeepArm && copies() == 0);  // no info step: the arm ends with its save
+                    RemoveTree(sv), put = NULL, SwKeep(true), save(0, 0), assert(SwKeep(false) == 2 && copies() == 0);  // Save As: no old save of that name
+                    SYSTEMTIME t0 = {2026, 12, 1, 14, 20, 15, 7, 0};
+                    assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && SwKeepCopy(kn, t0) == 1 && ClWriteAll(kn, "new save", 8));
+                    assert(SwKeepCopy(kn, t0) == 1 && copies() == 1);  // a copy of the same second is kept as it is, never written over or removed
+                    assert(SwKeepCopy(NULL, t0) == -1 && SwKeepCopy(nsrc, t0) == -1);  // not <name>.sims3\<world>.nhd
+                    wchar_t half[MAX_PATH];
+                    _snwprintf_s(half, MAX_PATH, _TRUNCATE, L"%s.keep-20261214-201508", sv), t0.wSecond = 8;
+                    HANDLE lk = CreateFileW(kn, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);  // the old save cannot be read: the copy fails
+                    assert(lk != INVALID_HANDLE_VALUE && SwKeepCopy(kn, t0) == -1 && GetFileAttributesW(half) == INVALID_FILE_ATTRIBUTES), CloseHandle(lk);  // no half copy left
+                    RemoveTree(sv);
+                    ts3native_counters.saveReady = ready0, to = nsrc;
+                }
                 DeleteFileW(as), DeleteFileW(fresh), DeleteFileW(other);
                 g_saveGameOrig = sg, g_saveInfoOrig = si, ts3native_counters.saveMode = mode0, g_swTravel = tr0;
             }

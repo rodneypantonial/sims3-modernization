@@ -412,6 +412,43 @@ static void SwNoteNhd(const u8* info) {
     const wchar_t* nhd = (const wchar_t*)(info + kInfoNhdPath);
     if (Readable(nhd, 520 * sizeof(wchar_t)) && wcsnlen(nhd, 520) < MAX_PATH && EndsWithI(nhd, L".nhd")) WCpy(g_swNhd, nhd);
 }
+// Review F1 of bugfix/saveload-resave (Rodney: warn, make a full copy of the save, then save). Before a save writes a lot as it is (a
+// short lot refused once, a lot without its saved scripts after its last try), ts3fixes arms this for that one save (ClIcCarry op 12):
+// the info step copies the old save <name>.sims3 whole to <name>.sims3.keep-<UTC time>, next to it, before anything is written. The
+// copy is never deleted or rotated. Result (op 13): 1 copied, 2 no old save of that name (Save As: the file loaded stays as it was),
+// -1 failed, 0 not reached (no info step, a travel save, or the info step failed and nothing is written).
+// mutant: ["the armed copy is not made", "if (g_swKeepArm) {", "if (false) {"]
+// mutant: ["a travel save copies", "g_swKeepRes = r == 0 && !(travelSave & 0xFF) ?", "g_swKeepRes = r == 0 ?"]
+// mutant: ["the arm stays for the next save", "g_swKeepArm = 0;  // this save only", "// this save only"]
+// mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;", ""]
+// mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(dst);", "if (false) RemoveTree(dst);"]
+// mutant: ["no old save counts as copied", "if (a == INVALID_FILE_ATTRIBUTES) return 2;", "if (a == INVALID_FILE_ATTRIBUTES) return 1;"]
+// mutant: ["armed without the save hooks", "if (!ts3native_counters.saveReady) return 0;", ""]
+static int g_swKeepArm, g_swKeepRes;
+static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
+    wchar_t src[MAX_PATH], dst[MAX_PATH];
+    if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;
+    WCpy(src, nhd);
+    CutLast(src);  // <Saves>\<name>.sims3
+    if (!EndsWithI(src, L".sims3")) return -1;
+    const DWORD a = GetFileAttributesW(src);
+    if (a == INVALID_FILE_ATTRIBUTES) return 2;
+    if (!PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)) return -1;
+    if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;  // a copy of this second: never written over, never removed
+    const bool dir = (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    const bool ok = dir ? CopyTree(src, dst) : CopyFileW(src, dst, TRUE) && FlushPath(dst);
+    if (!ok && dir) RemoveTree(dst);  // a half copy is no copy
+    else if (!ok) DeleteFileW(dst);
+    Log("save keep: full copy of the old save %s %ls -> %ls (err %lu)", ok ? "made" : "FAILED", Tail(src), Tail(dst), ok ? 0 : GetLastError());
+    return ok ? 1 : -1;
+}
+static int SwKeep(bool arm) {  // ClIcCarry op 12 (arm the next save) / op 13 (its result)
+    if (!arm) return g_swKeepRes;
+    if (!ts3native_counters.saveReady) return 0;  // the save hooks are not in: no info step sees the path
+    g_swKeepArm = 1, g_swKeepRes = 0;
+    return 1;
+}
+
 static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSave, int traveling) {
     g_swTravel = ((travelSave & 0xFF) ? 1 : 0) | ((traveling & 0xFF) ? 2 : 0);
     UdSaveStart(travelSave, traveling);  // [UserDiag] "save: start" + watchdog, before anything here can wait
@@ -429,6 +466,7 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     ClSavePre();
     const DWORD r = g_saveGameOrig(lsm, NULL, desc, travelSave, traveling);
     ClSavePost(r, SwMarkFile(g_swTravel, g_swNhd));  // the file is complete after step 9 (0xAB1363)
+    g_swKeepArm = 0;  // this save only
     g_swNhd[0] = 0;  // used
     UdPhase("after the game's save (our flush and log)");
     InterlockedExchange(&g_saveTid, outerTid);
@@ -468,6 +506,13 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
     const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);
     g_st.infoEnd = UsSince(g_st.t0);
     if (r == 0) SwNoteNhd(info);
+    if (g_swKeepArm) {  // before the package write and before the game's own backup touches the old save
+        g_swKeepArm = 0;
+        UdPhase("keep (full copy of the old save)");
+        SYSTEMTIME t;
+        GetSystemTime(&t);
+        g_swKeepRes = r == 0 && !(travelSave & 0xFF) ? SwKeepCopy(g_swNhd, t) : 0;
+    }
     UdInfoDir(info);
     if (r == 0 && !(travelSave & 0xFF)) SlimNote(info);
     UdPhase("write (package)");

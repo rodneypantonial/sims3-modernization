@@ -113,6 +113,14 @@ namespace Ts3Fixes
         static string sSbWhy;
         static int sSbPassN;
 
+        // the save guard's words to the player (CloudedSaveGuard.cs: why a save is refused, what a save writes as it is); a closed world shows none
+        static void SgNotice(string text)
+        {
+            DiagLine("save-guard: notice: " + text);
+            try { Sims3.UI.StyledNotification.Show(new Sims3.UI.StyledNotification.Format(text, Sims3.UI.StyledNotification.NotificationStyle.kSystemMessage)); }
+            catch (Exception x) { ShortcutLog("save-guard: notice threw " + x.GetType().Name); }
+        }
+
         // docs/1001 §9, report only: lots paged in by this save (id -> why) and the Sim count before > after the settle
         static readonly Dictionary<ulong, string> sSbPagedIn = new Dictionary<ulong, string>();
         static void SbPagedNote(ulong id, string why)
@@ -202,7 +210,7 @@ namespace Ts3Fixes
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write ea = write;
-            write = delegate { if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return ea(); };
+            write = delegate { if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return SgKeepWrite(travel, kind, delegate { return ea(); }); };
             uint r = 1;
             sSbPagedIn.Clear();
             try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs

@@ -155,6 +155,20 @@ using Sims3.SimIFace;
 // mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;", ""]
 // mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
 // mutant: ["a refused page-in is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (k.Defer) k.RowLost"]
+// mutant: ["a failed copy is not tried again", "if (armed != 1 || res == 1 || res == 2) { foreach", "if (true) { foreach"]
+// mutant: ["a made copy is made again", "{ foreach (SgEntry e in sh) e.Kept = true;", "{ foreach (SgEntry e in sh) { }"]
+// mutant: ["the player is not told why", "if (sSgAskShort + sSgAskNoScript > 0) SgNotice(", "if (false) SgNotice("]
+// mutant: ["a short lot is written without a full copy", "if (!r && !e.Kept) sSgKeepShort.Add(e);", ""]
+// mutant: ["a refused lot counts as written", "if (!r && !e.Kept) sSgKeepShort.Add(e);", "if (!e.Kept) sSgKeepShort.Add(e);"]
+// mutant: ["a full copy at every save", "if (!r && !e.Kept) sSgKeepShort.Add(e);", "if (!r) sSgKeepShort.Add(e);"]
+// mutant: ["told at every refusal", "if (r && !before && kind == CloudedSaveGuardCore.kGame) sSgAskShort++;", "if (r) sSgAskShort++;"]
+// mutant: ["the copy is not armed", "try { armed = CloudedIc.Carry(12, 0, 0); }", "try { }"]
+// mutant: ["no warning before the write", "SgNotice(CloudedSaveGuardCore.KeepNotice(", "if (false) SgNotice(CloudedSaveGuardCore.KeepNotice("]
+// mutant: ["the travel hold arms a copy", "|| travel || kind == CloudedSaveGuardCore.kHold) return ea();", "|| travel) return ea();"]
+// mutant: ["a travel save arms a copy", "|| travel || kind == CloudedSaveGuardCore.kHold) return ea();", "|| kind == CloudedSaveGuardCore.kHold) return ea();"]
+// mutant: ["a failed copy is silent", "if (armed == 1 && res == -1) SgNotice(", "if (false) SgNotice("]
+// mutant: ["the lots of the last write are used", "sSgAskShort = 0; sSgKeepShort.Clear();   // this write", "// this write"]
+// mutant: ["the next write copies again", "sSgKeepShort.Clear(); sSgKeepNoScript.Clear();   // used", "// used"]
 // mutant: ["load-now: a whole lot is judged by the count", "if (k.RowLost > 0 || k.RowExtra > 0) SgJudge(k, null, null, 0);", "SgJudge(k, null, null, 0);"]
 // mutant: ["one too many is not judged", "if (e.K.RowExtra > 0) { e.What", "if (false) { e.What"]
 // mutant: ["load-now: one too many is fine", "if (k.RowLost > 0 || k.RowExtra > 0) SgJudge", "if (k.RowLost > 0) SgJudge"]
@@ -174,7 +188,7 @@ namespace Ts3Fixes
         static int sSgT0;
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
         // Beside = what stood on the lot before its page loaded beside it (a page-in of this save), BesideLost as Lost
-        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What; }
+        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What; public bool Kept; }   // Kept: a full copy was made before its first write as it is
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();   // stays over saves, until the lot is whole again or the world quits
         static Dictionary<ulong, List<string>> sSgSaved;   // sRcSaved as it was before this save
 
@@ -187,6 +201,11 @@ namespace Ts3Fixes
         static bool sSgMove;   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
 
         static readonly Dictionary<ulong, int> sSgOutAsked = new Dictionary<ulong, int>();   // lot that is out -> the save that was first refused for it
+        // review F1 (Rodney: warn, make a full copy of the save, then save): this save's lots that are first refused (Ask) or written as they are (Keep)
+        static int sSgAskShort, sSgAskNoScript;
+        static readonly List<SgEntry> sSgKeepShort = new List<SgEntry>();   // this write: short lots written as they are for the first time
+        static readonly List<ulong> sSgKeepNoScript = new List<ulong>();   // this write: lots without their scripts written for the first time (sSgNoScriptKept)
+        public delegate uint SgWriteFn();
         static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgOutAsked.Clear(); sSgSaved = null; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
@@ -643,6 +662,7 @@ namespace Ts3Fixes
         // here: a short lot is in, its page is used up (a lot that is out gets its attempts in SgRetry). An unreadable lot counts as short.
         static bool SgRefuse(bool travel, string kind)
         {
+            sSgAskShort = 0; sSgKeepShort.Clear();   // this write
             if (sSgOff) return false;
             bool ignored = CloudedSaveGuardCore.Written(travel, kind);
             SgGraves(ignored);
@@ -662,12 +682,35 @@ namespace Ts3Fixes
                 // EA ignores a background save's result: refused, but the player was not asked yet
                 if (r && kind != CloudedSaveGuardCore.kBackground && !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;
                 refuse |= r;
+                if (r && !before && kind == CloudedSaveGuardCore.kGame) sSgAskShort++;   // the player is told why (SgRefuse's end)
+                if (!r && !e.Kept) sSgKeepShort.Add(e);   // written as it is, the first time: a full copy first (SgKeepWrite; not for a travel save)
                 PatchCounters()[9333]++;
                 string l = "save-guard: lot=0x" + e.Id.ToString("X16") + " " + e.What + " kind=" + kind
                     + (ignored ? " (travel or town move: not refused)" : hh ? " (household or unknown scope: not refused)" : r ? " (save refused: EA keeps the old file)" : " (refused before: written as it is)");
                 ShortcutLog(l); DiagLine(l);
             }
+            if (sSgAskShort + sSgAskNoScript > 0) SgNotice(CloudedSaveGuardCore.AskNotice(sSgAskShort, sSgAskNoScript));   // EA's own error says only that it failed
             return refuse;
+        }
+
+        // The write of a save that SgRefuse / SgOutRefuse let through. Lots written as they are over the save file: the player is told, native
+        // copies the old save whole (savewrite.cpp SwKeepCopy, armed for this save only), then EA writes. A travel save leaves the save file
+        // and the travel hold writes nothing: no copy. No copy possible (old native, save hooks off): the save goes on, the notice says so.
+        static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)
+        {
+            List<SgEntry> sh = new List<SgEntry>(sSgKeepShort); List<ulong> ns = new List<ulong>(sSgKeepNoScript);
+            sSgKeepShort.Clear(); sSgKeepNoScript.Clear();   // used
+            if (sh.Count + ns.Count == 0 || travel || kind == CloudedSaveGuardCore.kHold) return ea();
+            int armed = -1, res = 0;
+            try { armed = CloudedIc.Carry(12, 0, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
+            SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count, armed == 1));
+            uint w = ea();
+            if (armed == 1) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
+            string l = "save-guard: full copy before the write kind=" + kind + " short=" + sh.Count + " no-scripts=" + ns.Count + ": " + CloudedSaveGuardCore.KeepResult(armed, res) + " write=" + w;
+            ShortcutLog(l); DiagLine(l);
+            if (armed == 1 && res == -1) SgNotice(CloudedSaveGuardCore.kKeepFailed);
+            if (armed != 1 || res == 1 || res == 2) { foreach (SgEntry e in sh) e.Kept = true; }   // a failed copy is tried again at the next save
+            return w;
         }
 
         static string SgOp(string op)
