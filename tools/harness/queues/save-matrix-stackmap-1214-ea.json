@@ -57,7 +57,7 @@
       "note": "[est 45 to 60 min] Full save matrix in release mode on Baseline-BP-Spring (docs/TESTING.md), savestackmap on. Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error.",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
-      "fixesPackage": "game-copy/save-stack-map2-1214-ea169/ts3fixes.package",
+      "fixesPackage": "game-copy/ts3fixes.package.save-stack-map2-1214-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -89,7 +89,7 @@
       "note": "[est 45 to 60 min] Full save matrix in release mode on Baseline-SV-Spring (docs/TESTING.md), savestackmap on. Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error.",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
-      "fixesPackage": "game-copy/save-stack-map2-1214-ea169/ts3fixes.package",
+      "fixesPackage": "game-copy/ts3fixes.package.save-stack-map2-1214-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -121,7 +121,7 @@
       "note": "[est 45 to 60 min] Full save matrix in release mode on Baseline-IP-Spring (docs/TESTING.md), savestackmap on. Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error.",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
-      "fixesPackage": "game-copy/save-stack-map2-1214-ea169/ts3fixes.package",
+      "fixesPackage": "game-copy/ts3fixes.package.save-stack-map2-1214-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
