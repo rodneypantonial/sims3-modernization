@@ -94651,7 +94651,7 @@
     "bug": "none: release smoke of the v0.3.5 package with the service and moodlet fixes (docs/2040, docs/2041)",
     "fix": "ts3fixes ServiceFix.cs and BuffFix.cs with the shipped defaults; no switch is set",
     "save": "Baseline-BP-Spring",
-    "note": "Load, status read-back, 2 min fast play, save, load again, status read-back, 1 min fast play. No patches step: the switches= string is the shipped default (servicefix 1110001000, bufffix 1010001011). No case of a fix is forced: this proves load, hooks and save, not the fixes.",
+    "note": "Load, status read-back, 2 min fast play, save, load again, status read-back, 1 min fast play. No patches step: the switches= string is the shipped default (servicefix 1111001100, bufffix 1111001011). No case of a fix is forced: this proves load, hooks and save, not the fixes.",
     "expect": "both status lines before and after the reload: hooks complete, errors=0, not-found=none, shipped switches; the save finishes and loads; 0 script errors",
     "steps": [
       {
@@ -94663,7 +94663,7 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "servicefix: status hooks=6/6 .* errors=0 not-found=none switches=1110001000",
+        "mustMatch": "servicefix: status hooks=6/6 .* errors=0 not-found=none switches=1111001100",
         "note": "hooks and shipped switches"
       },
       {
@@ -94675,7 +94675,7 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1010001011",
+        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111001011",
         "note": "hooks and shipped switches"
       },
       {
@@ -94750,7 +94750,7 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "servicefix: status hooks=6/6 .* errors=0 not-found=none switches=1110001000",
+        "mustMatch": "servicefix: status hooks=6/6 .* errors=0 not-found=none switches=1111001100",
         "note": "same after the reload, errors still 0"
       },
       {
@@ -94762,7 +94762,7 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1010001011",
+        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111001011",
         "note": "same after the reload, errors still 0"
       }
     ]
@@ -94838,11 +94838,11 @@
           "policeprank": true,
           "policeprankhh": true,
           "burglarcriminal": true,
-          "burglarcriminalhh": false,
+          "burglarcriminalhh": true,
           "maidactiveonly": false,
           "maidactiveonlyhh": false,
           "repoarrivesettle": true,
-          "repoarrivesettlehh": false,
+          "repoarrivesettlehh": true,
           "carpoolreset": false,
           "maidbonehildaquit": false
         }
@@ -114892,9 +114892,9 @@
         "cmd": "patches",
         "args": {
           "fulfilledaxis": true,
-          "fulfilledaxishh": false,
+          "fulfilledaxishh": true,
           "zeromoodbuffs": true,
-          "zeromoodbuffshh": false,
+          "zeromoodbuffshh": true,
           "meditatementalcat": false,
           "meditatementalcathh": false,
           "singedreact": true,

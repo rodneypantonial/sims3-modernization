@@ -3210,11 +3210,11 @@ namespace Ts3Fixes
                 case "policeprank": return Instantiator.kPolicePrank;  // EA bug fix, ON, never household Sims (ServiceFix.cs, docs/2040)
                 case "policeprankhh": return Instantiator.kPolicePrankHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "burglarcriminal": return Instantiator.kBurglarCriminal;  // EA bug fix, ON, never household Sims (ServiceFix.cs, docs/2040)
-                case "burglarcriminalhh": return Instantiator.kBurglarCriminalHh;  // the same for household and selected Sims, OFF (no in-game run on a played household yet)
+                case "burglarcriminalhh": return Instantiator.kBurglarCriminalHh;  // the same for household and selected Sims, ON
                 case "maidactiveonly": return Instantiator.kMaidActiveOnly;  // EA bug fix, OFF (design: rotation play), never household Sims (ServiceFix.cs, docs/2040)
                 case "maidactiveonlyhh": return Instantiator.kMaidActiveOnlyHh;  // no effect on the maid wait: unknown scope never waits (docs/2040 section 4)
                 case "repoarrivesettle": return Instantiator.kRepoArriveSettle;  // EA bug fix, ON, never household Sims (ServiceFix.cs, docs/2040)
-                case "repoarrivesettlehh": return Instantiator.kRepoArriveSettleHh;  // the same for household and selected Sims, OFF (no in-game run on a played household yet)
+                case "repoarrivesettlehh": return Instantiator.kRepoArriveSettleHh;  // the same for household and selected Sims, ON
                 case "carpoolreset": return Instantiator.kCarpoolReset;  // EA bug fix, OFF (no in-game run yet), service NPCs only (ServiceFix.cs, docs/2040)
                 case "maidbonehildaquit": return Instantiator.kMaidBonehildaQuit;  // EA bug fix, OFF (no in-game run yet), service NPCs only (ServiceFix.cs, docs/2040)
                 case "petharvestvfx": return Instantiator.kPetHarvestVfx;
@@ -3553,9 +3553,9 @@ namespace Ts3Fixes
                 case "takeariskguard": return Instantiator.kTakeARiskGuard;  // EA bug fix, off (TakeARiskGuard.cs, docs/529 §4)
                 case "playpenflags": return Instantiator.kPlaypenFlags;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "fulfilledaxis": return Instantiator.kFulfilledAxis;  // EA bug fix, ON, never household Sims (BuffFix.cs, docs/2041)
-                case "fulfilledaxishh": return Instantiator.kFulfilledAxisHh;  // the same for household and selected Sims, OFF (no in-game run on a played household yet)
+                case "fulfilledaxishh": return Instantiator.kFulfilledAxisHh;  // the same for household and selected Sims, ON
                 case "zeromoodbuffs": return Instantiator.kZeroMoodBuffs;  // EA bug fix, ON, never household Sims (BuffFix.cs, docs/2041)
-                case "zeromoodbuffshh": return Instantiator.kZeroMoodBuffsHh;  // the same for household and selected Sims, OFF (no in-game run on a played household yet)
+                case "zeromoodbuffshh": return Instantiator.kZeroMoodBuffsHh;  // the same for household and selected Sims, ON
                 case "meditatementalcat": return Instantiator.kMeditateMentalCat;  // EA bug fix, OFF (the Mental list is our choice), never household Sims (BuffFix.cs, docs/2041)
                 case "meditatementalcathh": return Instantiator.kMeditateMentalCatHh;  // the same for household and selected Sims, off
                 case "singedreact": return Instantiator.kSingedReact;  // EA bug fix, ON, never household Sims (BuffFix.cs, docs/2041)

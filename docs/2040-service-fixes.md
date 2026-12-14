@@ -10,17 +10,17 @@ Switches, one per fix; the four that can act on the played household have an `..
 | Switch | Default | `hh` switch | Acts on |
 |---|---|---|---|
 | `policeprank` | on | `policeprankhh` (on) | the prankster, the victim household |
-| `burglarcriminal` | on | `burglarcriminalhh` (**off**, no run on a played household) | the burgled household |
+| `burglarcriminal` | on | `burglarcriminalhh` (on; the in-game check does not name the household) | the burgled household |
 | `maidactiveonly` | **off** (design) | `maidactiveonlyhh` (off; no effect on the maid since 2026-12-14) | the maid's visit to another household |
-| `repoarrivesettle` | on | `repoarrivesettlehh` (**off**, no run on a played household) | the household in debt |
+| `repoarrivesettle` | on | `repoarrivesettlehh` (on; the in-game check does not name the household) | the household in debt |
 | `carpoolreset` | **off** (no in-game run) | none | a maid (service NPC) |
 | `maidbonehildaquit` | **off** (no in-game run) | none | a maid (service NPC) |
 
 The base switch never acts when a household, selected or unknown-scope Sim or household is involved; the `hh` switch
 widens it to them. A household is the player's when it is the active household; with no household or no active
 household its scope is unknown. Burglars, repo men and police pranks on a home only reach the active household, so
-for `burglarcriminal`, `repoarrivesettle` and `policeprank` the `hh` switch does the work. With `burglarcriminalhh` and
-`repoarrivesettlehh` off those two fixes therefore change next to nothing in play. Each fix keeps EA's own path. Code: `mods/ts3fixes/src/ServiceFix.cs`, rules in `ServiceFixCore.cs`, self-check
+for `burglarcriminal`, `repoarrivesettle` and `policeprank` the `hh` switch does the work. With `burglarcriminalhh` or
+`repoarrivesettlehh` off that fix changes next to nothing in play. Each fix keeps EA's own path. Code: `mods/ts3fixes/src/ServiceFix.cs`, rules in `ServiceFixCore.cs`, self-check
 `tools/selftest/servicefix` (44 rows), repro `servicefix-check`, status op `ServiceFixCheck`. No counter slots, nothing
 saved, no save format change.
 
@@ -166,7 +166,7 @@ Tunable values are the shipped tuning where named, else the C# defaults **[infer
   counter): `policeprank` in the daytime, a townie requests the police at the played household's home: off the officer
   lectures, on he picks the prankster up (this run needs `policeprankhh`). `burglarcriminal`: off the burglar is sent, on
   he is not and the request is gone. `repoarrivesettle`: off debt 500, on debt 0. The last two results do not name the
-  household, so their `hh` switches stay off. `carpoolreset`, `maidbonehildaquit`, `maidactiveonly`: no result.
+  household; their `hh` switches are on since 2026-12-15. `carpoolreset`, `maidbonehildaquit`, `maidactiveonly`: no result.
 
 ## 13. Still inferred
 

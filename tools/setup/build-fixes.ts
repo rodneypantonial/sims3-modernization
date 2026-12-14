@@ -529,9 +529,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTakeARiskGuard value="True" />
     <kPlaypenFlags value="True" />
     <kFulfilledAxis value="True" />
-    <kFulfilledAxisHh value="False" />
+    <kFulfilledAxisHh value="True" />
     <kZeroMoodBuffs value="True" />
-    <kZeroMoodBuffsHh value="False" />
+    <kZeroMoodBuffsHh value="True" />
     <kMeditateMentalCat value="False" />
     <kMeditateMentalCatHh value="False" />
     <kSingedReact value="True" />
@@ -839,12 +839,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPolicePrank value="True" />
     <kPolicePrankHh value="True" />
     <kBurglarCriminal value="True" />
-    <kBurglarCriminalHh value="False" />
+    <kBurglarCriminalHh value="True" />
     <kMaidActiveOnly value="False" />
     <kMaidActiveOnlyHh value="False" />
     <kMaidActiveOnlyCapHours value="72" />
     <kRepoArriveSettle value="True" />
-    <kRepoArriveSettleHh value="False" />
+    <kRepoArriveSettleHh value="True" />
     <kCarpoolReset value="False" />
     <kMaidBonehildaQuit value="False" />
     <kPetHarvestVfx value="True" />

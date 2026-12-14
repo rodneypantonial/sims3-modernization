@@ -4,7 +4,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 
 ## v0.3.5 (2026-12-15, contributor release)
 
-A contributor release on top of v0.3.4, with two fixes for our own bugs: children go to school again, and plants and food keep going after you remove the mod. The contributor fixes that are on have in-game proof: a check that shows the bug with the switch off and gone with it on, or a normal run where the fix did its work. Fixes without that proof ship off. The lot clouding code still ships off. There is no new speed number in this release; the table in the README is from v0.3.1.
+A contributor release on top of v0.3.4, with two fixes for our own bugs: children go to school again, and plants and food keep going after you remove the mod. The contributor fixes that are on have in-game proof: a check that shows the bug with the switch off and gone with it on, or a normal run where the fix did its work. For four of them, that check did not record whether it ran on a played household. Fixes without that proof ship off. The lot clouding code still ships off. There is no new speed number in this release; the table in the README is from v0.3.1.
 
 ### Download
 
@@ -40,17 +40,18 @@ A contributor release on top of v0.3.4, with two fixes for our own bugs: childre
 - **Finished routes (PR #1040).** A Sim whose route is already worked out no longer waits for other Sims' routes before it sets off. The route itself is the same, only the wait is shorter (`kReadyOwnDone`, works with `kJobYieldReady`). Checked in the game on the EA app edition. Needs both files of this release.
 - **Moodlet panel (PRs #1078, #1079).** Adding or removing a moodlet no longer rebuilds the whole moodlet panel each time: changes in one frame rebuild it once, and moodlets that stay keep their place (`kBuffGridTick`, `kBuffGridReuse`). This only changes the panel of the selected Sim, nothing in the world or in the save.
 - **Prank victims no longer pay the police (PR #1115, by Dalexlol).** When somebody pranks your home and the police come, the officer picks up the prankster instead of lecturing and charging you. This is for your household too. It works in the daytime; during curfew hours the officer still just leaves and nobody is charged (`kPolicePrank`, `kPolicePrankHh`).
-- **No burglar for a Criminal's home (PR #1115, by Dalexlol).** The game means to spare homes with a Sim in the Criminal career, but sent a new burglar anyway. For now this covers only homes you do not play, and burglars normally only come to the home you play, so you will hardly notice it yet (`kBurglarCriminal`).
-- **The repo man clears the rest of the debt (PR #1115, by Dalexlol).** When he finds nothing left to take, the rest of the debt is cleared instead of growing. For now this covers only homes you do not play, and the repo man normally only comes to the home you play, so you will hardly notice it yet (`kRepoArriveSettle`).
-- **Fulfilled moodlets count (PR #1116, by Dalexlol).** Moodlets like Rare Delicacy and Shared Great Idea now move the mood bar; the game left them out. Only for Sims you do not play (`kFulfilledAxis`).
-- **Moodlets that gave no mood (PR #1116, by Dalexlol).** Enjoying Music from a jukebox or MP3 player, Rejuvenated from the science test and Comfy from a pet bed now give the mood the game meant them to give. Only for Sims you do not play (`kZeroMoodBuffs`).
+- **No burglar for a Criminal's home (PR #1115, by Dalexlol).** The game means to spare homes with a Sim in the Criminal career, but sent a new burglar anyway. This is for your household too (`kBurglarCriminal`, `kBurglarCriminalHh`).
+- **The repo man clears the rest of the debt (PR #1115, by Dalexlol).** When he finds nothing left to take, the rest of the debt is cleared instead of growing. This is for your household too (`kRepoArriveSettle`, `kRepoArriveSettleHh`).
+- **Fulfilled moodlets count (PR #1116, by Dalexlol).** Moodlets like Rare Delicacy and Shared Great Idea now move the mood bar; the game left them out. This is for your household too (`kFulfilledAxis`, `kFulfilledAxisHh`).
+- **Moodlets that gave no mood (PR #1116, by Dalexlol).** Enjoying Music from a jukebox or MP3 player, Rejuvenated from the science test and Comfy from a pet bed now give the mood the game meant them to give. This is for your household too (`kZeroMoodBuffs`, `kZeroMoodBuffsHh`).
+- The in-game checks of these four fixes did not record whether they ran on a played household.
 - **Reactions to a singed Sim (PR #1116, by Dalexlol).** Other Sims now run over and react to a singed Sim; before, only service Sims did. Only Sims you do not play react this way (`kSingedReact`).
 - **Moodlets when you travel (PR #1116, by Dalexlol).** Leaving for a trip no longer fills up the needs of a Sim with Power Nap, and no longer turns a Sim with Botinitus into a PlantSim. This is for your household too. Only the Power Nap case was seen in the game. Depleted Magic behaves as in the unmodded game (`kTravelBuffSideEffects`, `kTravelBuffSideEffectsHh`).
 
 ### Still off
 
-- The household variants of every new fix except `kBunkMakeBedHousehold`, `kPolicePrankHh`, `kTravelBuffSideEffectsHh` and the nine wish fixes named above.
-- For your own household, until they have been checked in the game there: `kBurglarCriminalHh`, `kRepoArriveSettleHh`, `kFulfilledAxisHh`, `kZeroMoodBuffsHh`, `kSingedReactHh`.
+- The household variants of every new fix except `kBunkMakeBedHousehold`, `kPolicePrankHh`, `kBurglarCriminalHh`, `kRepoArriveSettleHh`, `kFulfilledAxisHh`, `kZeroMoodBuffsHh`, `kTravelBuffSideEffectsHh` and the nine wish fixes named above.
+- For your own household: `kSingedReactHh`.
 - Service and moodlet fixes with no in-game result yet, or where we are not sure you want the change (PRs #1115, #1116, by Dalexlol): `kCarpoolReset` (a second maid upsets the first maid's finish time), `kMaidBonehildaQuit` (a maid who quits over Bonehilda), `kMaidActiveOnly` (the maid only visits the home you play) and `kMeditateMentalCat` (Meditate takes away a negative moodlet).
 - **Waiting social worker (ours):** `kSocialWorkerOnLot`, a social worker who arrives on the lot waits on a timer that the game saves. Not yet tested in the game.
 - `kReachDoor` (door openings in the older reach fixes): not proven. The fire put-out reach (`kFireClip`) works exactly as in v0.3.4: the part of PR #1003 that moved it onto the shared reach step is not in this release. The kitchen-chore reach (`kReachUse2`) also keeps its v0.3.4 steps while `kReachDoor` is off.

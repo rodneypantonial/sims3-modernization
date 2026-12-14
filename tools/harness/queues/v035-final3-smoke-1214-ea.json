@@ -46,8 +46,8 @@
       "note": "[est 11 min] [natural play, no cheats] Load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again. Pass: every step, 0 script errors, 0 FAIL lines, native version and package hash read back.",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.v035-final3-1214-ea169",
-      "pinReason": "v0.3.5 candidate: ts3fixes.package.v035-final3-1214-ea169 (f37f1979b747) with asi, ini and agent of earc-v035-1213b (native unchanged)",
+      "fixesPackage": "game-copy/ts3fixes.package.v035-final3-1215-ea169",
+      "pinReason": "v0.3.5 candidate: ts3fixes.package.v035-final3-1215-ea169 (f37f1979b747) with asi, ini and agent of earc-v035-1213b (native unchanged)",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [

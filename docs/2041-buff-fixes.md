@@ -5,7 +5,7 @@ results: section 8. Section number 4 is not used.
 
 Marks: **[verified]** = code read end to end; **[inferred]** = follows from the code, not checked in game.
 
-Switches, one pair per fix (base / `hh`): `fulfilledaxis` on/off, `zeromoodbuffs` on/off, `meditatementalcat` off/off,
+Switches, one pair per fix (base / `hh`): `fulfilledaxis` on/on, `zeromoodbuffs` on/on, `meditatementalcat` off/off,
 `singedreact` on/off, `travelbuffsideeffects` on/on. The base switch never acts for a household,
 selected or unknown-scope Sim; the `hh` switch widens it to them. Code: `mods/ts3fixes/src/BuffFix.cs`, rules in
 `BuffFixCore.cs`, self-check `tools/selftest/bufffix` (36 rows), repro `bufffix-check`, status op `BuffFixCheck`. The
@@ -40,6 +40,8 @@ Tunable values below are the C# defaults; a shipped tuning XML may differ **[inf
   needs `mMoodValue > kMoodSuperBarEnd`, which the clamp in `UpdateMoodLerp` prevents: it was unreachable before and is now.
 - Saved: a remapped instance is saved with axis Happy (an existing field, no format change). With the switch turned off
   later it stays Happy until it ends (360 minutes at most).
+- Without the mod **[verified, code]**: `BuffInstance.OnLoadFixup` adds the saved value to the saved axis and `OnRemoved`
+  takes the same value off the same axis, so such a moodlet ends normally and leaves nothing behind.
 - Scope: the Sim who gets the buff. At load, before the active household is known, every Sim counts as unknown scope:
   only the `hh` switch remaps there **[inferred]**.
 
@@ -129,7 +131,7 @@ Tunable values below are the C# defaults; a shipped tuning XML may differ **[inf
   counter): `fulfilledaxis` (Rare Delicacy and Shared Great Idea land on Happy), `zeromoodbuffs` (0 against 10),
   `singedreact` (0 against 3 reactions, base switch), `meditatementalcat` (none against Scared),
   `travelbuffsideeffects` (a household Sim with Power Nap and Energy -50: 100 against -50). Only the travel result names
-  a household Sim, so only `travelbuffsideeffectshh` is on. Botinitus was not run.
+  a household Sim; `fulfilledaxishh` and `zeromoodbuffshh` are on since 2026-12-15 without such a run. Botinitus was not run.
 
 ## 9. Still inferred
 
