@@ -66,7 +66,7 @@ The full list of what is on, in plain words, is in the release notes on GitHub (
 
 [b]Save safety[/b]
 [list]
-[*][b]Nothing of ours is stored in your saves.[/b] Where a feature must remember something per save, it keeps a small text file in Documents\Electronic Arts\The Sims 3\ts3native\ instead.
+[*][b]We put no data of our own in your saves, but a save can hold the names of some of our functions.[/b] If you remove the mod, a Sim who was busy when you saved may stop and start over once. Up to v0.3.4 our names could also end up in the game's timers (plants growing, food spoiling), and without the mod those timers were lost. From v0.3.5 on, timers are saved under the game's own names (checked outside the game, not yet in it). Where a feature must remember something per save, it keeps a small text file in Documents\Electronic Arts\The Sims 3\ts3native\ instead.
 [*][b]Remove it any time.[/b] Saves made with the mod load in the unmodded game (tested for v0.3.0).
 [*][b]Every fix has its own switch:[/b] a section in ts3native.ini, or one tuning value in ts3fixes.package.
 [*]A few bug fixes clean the game's own leftovers while you play (for example references to Sims who are gone); the game saves that cleaner state as usual. The bigger save clean-ups are off.
