@@ -54,6 +54,16 @@ namespace Ts3Fixes
 
         const int kCell = 8;  // one evaluation stack cell of the game's interpreter (0xE536AC, Steam 1.67)
 
+        // For the writer: Plan, counted; an error leaves the stack as it is.
+        public static Result Decide(IList<Frame> f, out Reason why)
+        {
+            Result r = null;
+            try { r = Plan(f, out why); }
+            catch (Exception) { why = Reason.Error; }
+            Seen[(int)why]++;
+            return r;
+        }
+
         public static Result Plan(IList<Frame> f, out Reason why)
         {
             List<int> kept = new List<int>(), from = new List<int>();  // real frame, and the frame whose position it takes
@@ -182,3 +192,57 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["hook body without its hook passes","else if (f[i].Target != 0) {","else if (false) {"]
+// mutant: ["our code passes","else if (f[i].Ours) {","else if (false) {"]
+// mutant: ["hook frame written","kept.Add(at);","kept.Add(i);"]
+// mutant: ["position of the body kept","from.Add(i);","from.Add(at);"]
+// mutant: ["body written twice","                i = at;","                i = at - 1;"]
+// mutant: ["plain stack gets a plan","if (!mapped) {","if (false) {"]
+// mutant: ["object of ours passes","if (s.HasOurs) {","if (false) {"]
+// mutant: ["reference to nowhere passes","if (to < 0 || r.Written(to) < 0)","if (to >= 0 && r.Written(to) < 0)"]
+// mutant: ["reference into a hook passes","if (to < 0 || r.Written(to) < 0)","if (to < 0)"]
+// mutant: ["position not checked","if (why != Reason.Mapped) return null;",""]
+// mutant: ["plain frames checked too","if (from[k] == r.Kept[k]) continue;",""]
+// mutant: ["caller is the hook's caller frame number","f[r.Kept[k - 1]]","f[r.Kept[k] - 1]"]
+// mutant: ["reviewed ignored","if (!h.Reviewed)","if (false)"]
+// mutant: ["held ignored","if (h.Held)","if (false)"]
+// mutant: ["level from the top","int want = h.Level - 1;","int want = h.Level;"]
+// mutant: ["helper between refused","if (s.Target == 0 && s.Ours) continue;",""]
+// mutant: ["another mod's frame between passes","if (s.Target == 0 && s.Ours) continue;","if (s.Target == 0) continue;"]
+// mutant: ["second call passes","if (s.Top || s.Target != h.Target","if (s.Target != h.Target"]
+// mutant: ["another target passes","s.Target != h.Target || s.Level","s.Level"]
+// mutant: ["level ignored","|| s.Level != want)",")"]
+// mutant: ["types of the stub ignored","!s.SameSignature || ",""]
+// mutant: ["parameter count ignored","s.Params != h.Params || ",""]
+// mutant: ["static and instance mixed"," || s.HasThis != h.HasThis",""]
+// mutant: ["other object passes","if (!ReferenceEquals(s.This, h.This))","if (false)"]
+// mutant: ["outer body taken","if (want-- > 0) continue;",""]
+// mutant: ["argument types ignored","if (!s.TypesFit)","if (false)"]
+// mutant: ["twin passes","if (s.Twin)","if (false)"]
+// mutant: ["asleep named wrong","why = Reason.Asleep;","why = Reason.Other;"]
+// mutant: ["outermost return ignored","ret == 0 && args == 0","args == 0"]
+// mutant: ["outermost arguments ignored","ret == 0 && args == 0","ret == 0"]
+// mutant: ["return position ignored","if (ret - args != kCell * body.Params)","if (false)"]
+// mutant: ["unknown area passes","if (caller.ArgArea < 0) return Reason.NoCheck;","if (caller.ArgArea < 0) return Reason.Mapped;"]
+// mutant: ["unknown area not named","if (caller.ArgArea < 0) return Reason.NoCheck;",""]
+// mutant: ["this not counted","args - (body.HasThis ? kCell : 0)","args"]
+// mutant: ["argument area ignored","caller.ArgArea + kCell * caller.Depth","kCell * caller.Depth"]
+// mutant: ["depth ignored","caller.ArgArea + kCell * caller.Depth","caller.ArgArea"]
+// mutant: ["4 byte cells","const int kCell = 8;","const int kCell = 4;"]
+// mutant: ["error gets out","catch (Exception) { why = Reason.Error; }","catch (ArithmeticException) { why = Reason.Error; }"]
+// mutant: ["not counted","Seen[(int)why]++;",""]
+// mutant: ["unknown struct has a size","if (size < 0) return -1;",""]
+// mutant: ["unknown field has a size","if (n < 0) return -1;",""]
+// mutant: ["argument not aligned","at = Up(at, align) + size;","at += size;"]
+// mutant: ["area not rounded","return Up(at, 8);","return at;"]
+// mutant: ["field not aligned","at = Up(at, a) + n;","at += n;"]
+// mutant: ["struct not rounded","at == 0 ? -1 : Up(at, most)","at == 0 ? -1 : at"]
+// mutant: ["empty struct has a size","at == 0 ? -1 : Up(at, most)","Up(at, most)"]
+// mutant: ["struct alignment lost","align = most;",""]
+// mutant: ["by reference by value","t.IsByRef || ",""]
+// mutant: ["enum always 4","if (t.IsEnum) t = Enum.GetUnderlyingType(t);","if (t.IsEnum) return 4;"]
+// mutant: ["any layout","!t.IsLayoutSequential || ",""]
+// mutant: ["fixed size ignored","t.StructLayoutAttribute.Size != 0 || ",""]
+// mutant: ["packing ignored"," || t.StructLayoutAttribute.Pack != 8 && t.StructLayoutAttribute.Pack != 0",""]
+// mutant: ["mapped counted as left","all - Seen[(int)Reason.Mapped] - Seen[(int)Reason.Plain]","all - Seen[(int)Reason.Plain]"]
+// mutant: ["refused not in the line","+ \", refused=\" + Refused",""]
