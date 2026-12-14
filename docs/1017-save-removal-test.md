@@ -5,6 +5,7 @@ Question: does a save made with our mod lose game timers (alarms by callback nam
 ## Design
 - Queue 1 (`save-removal-1-1214-ea|steam`): unmodded reference (make, one game day), the released v0.3.4 files (make, day without the mod = loss expected, day with the mod = control). Stops at the first FAIL.
 - Queue 2 (`save-removal-2-1214-ea|steam`): the v0.3.4 save loaded and saved once by the fixed build (`ts3fixes.package.v035-saves2-1214-ea169|steam167`, the v0.3.5 candidate of bugfix/v035-saves-1214, with the released v0.3.4 asi and ini), then without the mod; a save made by the fixed build, without the mod and with it. Saves it needs from queue 1: `SaveRm-v034` (`savesFromEarlierQueue`).
+- Queue 3 (`save-removal-3-1214-ea|steam`, own saves `SaveRm3-*`): food going bad and a pregnancy up to the birth, both mandatory; v0.3.4 and the build with the save fix against the unmodded reference (section "Queue 3" below).
 - Verdict: `save-removal-verdict.ts` (names with a count before the save and 0 after the load, minus those the unmodded arm also loses; plant growth steps; plants and pregnancy alarms from the repro gates) and `save-names.ts` per save.
 
 ## Pre-mortem: what could make the test prove nothing
@@ -23,3 +24,24 @@ Question: does a save made with our mod lose game timers (alarms by callback nam
 - `save_census` handler read only; field list in the handoff; gameplay-precondition row added; self-checks for `queue.ts`, `preflight.ts`, `save-names.ts`, `save-removal-verdict.ts` exist and are classified in `tools/selftest-pure.txt`.
 - `fix-repro-check.ts` ok; one full `selftest-all` before the last edits was green except `realism.ts` (fixed by its csv row); a full run on the final head is part of the gate.
 - Mutants for the changed tools: see the `// mutant:` lines in each file and the records in `probe-out/mutation`.
+
+## Queue 3: food and pregnancy (pass rule written 2026-12-14, before its first run)
+Question: do food going bad, pregnancy hour 71 and the birth come at the same Sim time as in the unmodded game, when the save is loaded without our mod and when it is loaded with it?
+
+Judged by `save-removal-verdict.ts <van make log> <van day log> <arm make log> <arm day log> --timers`:
+1. The census before the save must show the meal with its spoil alarm and a household pregnancy with its alarm, in the judged arm and in the reference. A kind missing there is a FAIL, not "not covered".
+2. Each event must have been read back from the game (`IsSpoiled` true, hours left 0 or 1, household of 3 or more). Its time is the next clock answer, counted from the clock answer right after the meal or the pregnancy was made. A missing event is a FAIL in the judged arm and in the reference.
+3. The time may differ from the reference, earlier or later, by at most:
+
+| Event | Tolerance (Sim minutes) | Why |
+|---|---|---|
+| food went bad | 15 | polled at normal speed about every 2 Sim minutes; every 5 in the v0.3.4 load without the mod |
+| pregnancy hour 71 | 15 | polled at normal speed about every 3 Sim minutes |
+| birth | 60 | the trip to the hospital and the birth itself vary between runs |
+
+The tolerances are not changed after a run. All rules of the plant verdict stay in force.
+
+- v0.3.4 without the mod: `--expect-lost --timers`. Its plant loss must show; a missing or late food or pregnancy event is printed as a result about v0.3.4, not judged. Rule 1 applies there too.
+- Shortcuts, not play: the meal and the pregnancy are made by the agent, the pregnancy is set to hour 60, autonomy is off and needs are full in every arm.
+- What a PASS does not show: the long stages of a pregnancy (hours 1 to 59) and the second and later quality steps of the food.
+- If the birth of the reference arm does not come within the day, the reference job fails and there is no result.

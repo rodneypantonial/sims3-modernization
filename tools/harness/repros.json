@@ -248284,5 +248284,2112 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "save-removal-timers-make-van",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "fix": "none here: makes the save the save-removal-timers-day repros load",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Queue 3 (docs/1017). Arm van. All of it is a setup shortcut (make_household, garden_plant, add_platter, pregnancy_advance, SetHourOfPregnancy), not play. Saves as SaveRm3-van; the base save is only read. Food and pregnancy are mandatory here. The time steps are the start times save-removal-verdict.ts --timers reads.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, so nothing would grow in any arm (Baseline-BP-Spring holds our hook names, so it cannot be the base)"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "warm up as make-spring-bp does"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal; EA sets its spoil alarm 8 Sim hours ahead"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "food made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^false$",
+        "note": "the meal nearest to the selected Sim is fresh"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "starts the pregnancy with its hourly alarm"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "pregnancy made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].FullName"
+        },
+        "mustMatch": "Gale SaveRm",
+        "note": "the next steps act on the mother"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            23
+          ]
+        },
+        "waitS": 2,
+        "note": "the stage changes at hour 24 and 32 in the normal order"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 24"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            31
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 32"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            60
+          ]
+        },
+        "waitS": 2,
+        "note": "contractions about 10 h and the birth about 12 h later, after the food has gone bad"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_food_spoil_alarms",
+              "atLeast": 1
+            },
+            {
+              "path": "pregnant",
+              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":1[12],\"alarms\":\\[\"[^\\]]*HourlyCallback"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants, the meal and the pregnancy have their alarm"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveRm3-van"
+        },
+        "waitS": 60,
+        "note": "the save under test"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save is finished"
+      }
+    ],
+    "expect": "four household plants with one growth alarm each, a group meal with its spoil alarm and a pregnancy at hour 60 with its hourly alarm, and the save is written"
+  },
+  {
+    "id": "save-removal-timers-make-v034",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "fix": "none here: makes the save the save-removal-timers-day repros load",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Queue 3 (docs/1017). Arm v034. All of it is a setup shortcut (make_household, garden_plant, add_platter, pregnancy_advance, SetHourOfPregnancy), not play. Saves as SaveRm3-v034; the base save is only read. Food and pregnancy are mandatory here. The time steps are the start times save-removal-verdict.ts --timers reads.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, so nothing would grow in any arm (Baseline-BP-Spring holds our hook names, so it cannot be the base)"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "warm up as make-spring-bp does"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal; EA sets its spoil alarm 8 Sim hours ahead"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "food made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^false$",
+        "note": "the meal nearest to the selected Sim is fresh"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "starts the pregnancy with its hourly alarm"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "pregnancy made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].FullName"
+        },
+        "mustMatch": "Gale SaveRm",
+        "note": "the next steps act on the mother"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            23
+          ]
+        },
+        "waitS": 2,
+        "note": "the stage changes at hour 24 and 32 in the normal order"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 24"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            31
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 32"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            60
+          ]
+        },
+        "waitS": 2,
+        "note": "contractions about 10 h and the birth about 12 h later, after the food has gone bad"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_food_spoil_alarms",
+              "atLeast": 1
+            },
+            {
+              "path": "pregnant",
+              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":1[12],\"alarms\":\\[\"[^\\]]*HourlyCallback"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants, the meal and the pregnancy have their alarm"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveRm3-v034"
+        },
+        "waitS": 60,
+        "note": "the save under test"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save is finished"
+      }
+    ],
+    "expect": "four household plants with one growth alarm each, a group meal with its spoil alarm and a pregnancy at hour 60 with its hourly alarm, and the save is written"
+  },
+  {
+    "id": "save-removal-timers-make-fix",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "fix": "none here: makes the save the save-removal-timers-day repros load",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Queue 3 (docs/1017). Arm fix. All of it is a setup shortcut (make_household, garden_plant, add_platter, pregnancy_advance, SetHourOfPregnancy), not play. Saves as SaveRm3-fix; the base save is only read. Food and pregnancy are mandatory here. The time steps are the start times save-removal-verdict.ts --timers reads.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, so nothing would grow in any arm (Baseline-BP-Spring holds our hook names, so it cannot be the base)"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "warm up as make-spring-bp does"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal; EA sets its spoil alarm 8 Sim hours ahead"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "food made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^false$",
+        "note": "the meal nearest to the selected Sim is fresh"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "starts the pregnancy with its hourly alarm"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "pregnancy made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].FullName"
+        },
+        "mustMatch": "Gale SaveRm",
+        "note": "the next steps act on the mother"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            23
+          ]
+        },
+        "waitS": 2,
+        "note": "the stage changes at hour 24 and 32 in the normal order"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 24"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            31
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 32"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            60
+          ]
+        },
+        "waitS": 2,
+        "note": "contractions about 10 h and the birth about 12 h later, after the food has gone bad"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_food_spoil_alarms",
+              "atLeast": 1
+            },
+            {
+              "path": "pregnant",
+              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":1[12],\"alarms\":\\[\"[^\\]]*HourlyCallback"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants, the meal and the pregnancy have their alarm"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveRm3-fix"
+        },
+        "waitS": 60,
+        "note": "the save under test"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save is finished"
+      }
+    ],
+    "expect": "four household plants with one growth alarm each, a group meal with its spoil alarm and a pregnancy at hour 60 with its hourly alarm, and the save is written"
+  },
+  {
+    "id": "save-removal-timers-day",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016)",
+    "fix": "hook classes a save can name are resolved to EA names (docs/1016)",
+    "save": "any SaveRm3-<arm> save (the queue job names it)",
+    "memory": false,
+    "note": "Queue 3 (docs/1017): for every load that must lose nothing. Autonomy off and full needs in every arm, else the Sims eat the meal. The times of the events are compared with the unmodded reference by save-removal-verdict.ts --timers, not here.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody eats or cleans up the meal"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs in every arm"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "atLeast": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_pregnant_no_alarm",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census right after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitUntil": {
+          "simMinutes": 400
+        },
+        "maxS": 180,
+        "note": "until shortly before the meal goes bad"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^false$",
+        "note": "the meal is still fresh after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 180
+        },
+        "note": "the meal goes bad"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^true$",
+        "note": "read back for the verdict"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "food went bad"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "",
+              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":[012],"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 180
+        },
+        "note": "pregnancy hour 70 (contractions)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "",
+              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":[01],"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "pregnancy hour 71, read back in the \"until met\" line"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "pregnancy hour 71"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@household.NumMembers"
+          },
+          "all": [
+            {
+              "path": "",
+              "atLeast": 3
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "the birth"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.NumMembers"
+        },
+        "mustMatch": "^[3-9]$",
+        "note": "household size, read back for the verdict"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "after the birth"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {
+            "clock": true
+          },
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 1440
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "one game day since the first census (the clock answer is only polled: a logged one would count as a census)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "atLeast": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_pregnant_no_alarm",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census after one game day"
+      }
+    ],
+    "expect": "plants and pregnancy keep their alarms, the meal goes bad, the pregnancy reaches hour 71 and the baby is born within the day"
+  },
+  {
+    "id": "save-removal-timers-day-lost",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016)",
+    "fix": "none: shows the loss of the released v0.3.4",
+    "save": "SaveRm3-v034",
+    "memory": false,
+    "note": "Job without our mod (\"asi\": \"none\", \"ourMods\": false). The plant loss must show. Food, hour 71 and the birth are read up to a time limit and never fail the job: save-removal-verdict.ts --timers --expect-lost reports what is missing or late.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody eats or cleans up the meal"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs in every arm"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "atLeast": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census right after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitUntil": {
+          "simMinutes": 400
+        },
+        "maxS": 180,
+        "note": "until shortly before the meal goes bad"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "the meal is still fresh after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitUntil": {
+          "simMinutes": 5
+        },
+        "maxS": 30,
+        "note": "5 Sim minutes"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "optional": true,
+        "note": "bad yet?"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "time of the answer above"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "",
+              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":[012],|\"minutes_run\":(6[3-9]\\d|[789]\\d\\d|1\\d{3})"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 180
+        },
+        "note": "pregnancy hour 70 (contractions)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "",
+              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":[01],|\"minutes_run\":(7[2-9]\\d|[89]\\d\\d|1\\d{3})"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "pregnancy hour 71, read back in the \"until met\" line"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "pregnancy hour 71"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "show": "pregnant",
+          "all": [
+            {
+              "path": "",
+              "matches": "^(?!.*\"sim\":\"Gale SaveRm\",\"household\":true)|\"minutes_run\":(1[1-9]\\d\\d)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "the birth"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.NumMembers"
+        },
+        "optional": true,
+        "note": "household size, read back for the verdict"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "after the birth"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {
+            "clock": true
+          },
+          "all": [
+            {
+              "path": "minutes_run",
+              "atLeast": 1440
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        },
+        "note": "one game day since the first census (the clock answer is only polled: a logged one would count as a census)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "atLeast": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census after one game day"
+      }
+    ],
+    "expect": "at least one household plant without a growth alarm, right after the load and a game day later"
   }
 ]

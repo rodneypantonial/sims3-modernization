@@ -1,11 +1,15 @@
 // Mod-removal save test: compares the save_census answers of one arm with the unmodded reference arm (docs/handoff/save-removal-1214.md).
-//   node tools/harness/save-removal-verdict.ts <van make log> <van day log> <arm make log> <arm day log> [--expect-lost]
+//   node tools/harness/save-removal-verdict.ts <van make log> <van day log> <arm make log> <arm day log> [--expect-lost] [--timers]
 //   node tools/harness/save-removal-verdict.ts --self-check
 // The logs are the queue's job logs (probe-out/queue/<queue>-<date>-<job>.log). Alarms are compared by the game's callback name:
 // LOST = the count goes to 0, or the household's count falls, between the census before the save and the one right after the load,
 // and the reference arm does not lose the same name. Names the reference never had are judged only when the household had them.
 // --expect-lost (the released v0.3.4): PASS only when a household plant lost its growth alarm and the reference lost none.
 // The judged load must have the counter for Sims that start over armed (queue job key "agentArm": "sim_gone_load"), else no verdict.
+// --timers (queue 3, repros save-removal-timers-*): the food and the pregnancy must be in the save with their alarm, in both arms, and the
+// food going bad, pregnancy hour 71 and the birth must come as long after the making as in the reference arm (TOLERANCE, docs/1017).
+// An event counts only when its value was read back as true; its time is the next `time` answer. With --expect-lost a missing or late
+// event is printed, not judged; a save without the food or the pregnancy fails there too.
 // Exit: 0 PASS, 1 FAIL, 2 no verdict (a census is missing or cut, or that counter was not armed).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,6 +27,13 @@ import { readFileSync } from 'node:fs';
 // mutant: ["bad reference passes","if (van.before.household_plants < 1 ||","if (false ||"]
 // mutant: ["still reference passes","if (vs >= van.loaded.plants.filter(p => p.household).length)","if (false)"]
 // mutant: ["cut census accepted","return [JSON.parse(m[1]) as Census];","return [];"]
+// mutant: ["kind missing before the save passes","if (!h.kinds[k]) bad.push","if (false) bad.push"]
+// mutant: ["missing event passes","if (a === undefined) late.push","if (false) late.push"]
+// mutant: ["reference without the event passes","if (r === undefined) bad.push","if (false) bad.push"]
+// mutant: ["late event passes","Math.abs(a - r) > TOLERANCE[e]","false"]
+// mutant: ["early event passes","Math.abs(a - r) > TOLERANCE[e]","a - r > TOLERANCE[e]"]
+// mutant: ["fresh food counts as bad","IsSpoiled\"[^}]*\\}: true$","IsSpoiled\"[^}]*\\}: "]
+// mutant: ["late events not judged","if (!expectLost) bad.push(...late)",""]
 
 type Plant = { id: string; household: boolean; state_n: number; progress: number };
 type Census = { household_plants: number; household_plants_no_alarm: number; plants_double: number; household_food_spoil_alarms: number; pregnant: { household: boolean; alarms: string[] }[];
@@ -42,6 +53,48 @@ export function arm(make: string, day: string): Arm {
   if (a.length !== 1 || b.length !== 2) throw new Error(`need 1 census in the make log and 2 in the day log, found ${a.length} and ${b.length}`);
   return { before: a[0], loaded: b[0], day: b[1] };
 }
+// Sim minutes between the making (make log) and the event (day log); tolerances fixed before the first run (docs/1017)
+export const TOLERANCE = { 'food went bad': 15, 'pregnancy hour 71': 15, 'birth': 60 };
+type Event = keyof typeof TOLERANCE;
+const SEEN: [string, RegExp][] = [['food made', /\bstep add_platter \{.*?\}: \{/], ['pregnancy made', /\bstep pregnancy_advance \{.*?\}: \{/],
+  ['food went bad', /\bstep reflect_get \{[^}]*IsSpoiled"[^}]*\}: true$/], ['pregnancy hour 71', /\buntil met after .*"sim":"Gale SaveRm","household":true,"hours_left":[01],/],
+  ['birth', /\bstep reflect_get \{[^}]*NumMembers"[^}]*\}: ([3-9]|\d\d)$/]];
+// name -> Sim minute of the first `time` answer after the line that shows it
+export function seenAt(log: string): Record<string, number> {
+  const at: Record<string, number> = {}; let open: string[] = [];
+  for (const l of log.split(/\r?\n/)) {
+    const m = /\bstep time \{[^}]*\}: .*"minutes_total":([\d.]+)/.exec(l);
+    if (m) { for (const n of open) at[n] ??= Number(m[1]); open = []; }
+    else open.push(...SEEN.filter(([, re]) => re.test(l)).map(([n]) => n));
+  }
+  return at;
+}
+export type Timers = { kinds: { food: boolean; pregnancy: boolean }; after: Partial<Record<Event, number>> };
+export function timers(make: string, day: string): Timers {
+  const [c] = censuses(make), m = seenAt(make), d = seenAt(day), after: Timers['after'] = {};
+  if (!c) throw new Error('no census in the make log');
+  for (const e of Object.keys(TOLERANCE) as Event[]) {
+    const from = m[e === 'food went bad' ? 'food made' : 'pregnancy made'];
+    if (from === undefined) throw new Error(`the make log has no start time for: ${e}`);
+    if (d[e] !== undefined) after[e] = Math.round(d[e] - from);
+  }
+  return { kinds: { food: c.household_food_spoil_alarms > 0, pregnancy: c.pregnant.some(p => p.household && p.alarms.length > 0) }, after };
+}
+export function judgeTimers(van: Timers, x: Timers, expectLost = false): { bad: string[]; lines: string[] } {
+  const bad: string[] = [], late: string[] = [], lines: string[] = [];
+  for (const [who, h] of [['the reference', van], ['the judged arm', x]] as const) for (const k of ['food', 'pregnancy'] as const)
+    if (!h.kinds[k]) bad.push(`no ${k} alarm before the save in ${who}`);
+  for (const e of Object.keys(TOLERANCE) as Event[]) {
+    const r = van.after[e], a = x.after[e];
+    lines.push(`${e}: ${a ?? 'never'}${a === undefined ? '' : ' Sim minutes after the making'} (reference ${r ?? 'never'}, tolerance ${TOLERANCE[e]})`);
+    if (r === undefined) bad.push(`the reference has no event '${e}'`);
+    if (a === undefined) late.push(`'${e}' did not happen`);
+    else if (r !== undefined && Math.abs(a - r) > TOLERANCE[e]) late.push(`'${e}' ${a - r} Sim minutes off`);
+  }
+  if (!expectLost) bad.push(...late);
+  else if (late.length) lines.push(`reported, not judged: ${late.join('; ')}`);
+  return { bad, lines };
+}
 const fell = (a: Arm, n: string) => {
   const b = a.before.alarms.by[n] ?? [0, 0], l = a.loaded.alarms.by[n] ?? [0, 0];
   return (b[0] > 0 && l[0] === 0) || l[1] < b[1];
@@ -56,7 +109,7 @@ export const stopped = (a: Arm) => a.loaded.plants.filter(p => p.household).filt
   return !q || (q.state_n === p.state_n && q.progress === p.progress);
 }).length;
 
-export function judge(van: Arm, x: Arm, expectLost = false): { pass: boolean; lines: string[] } {
+export function judge(van: Arm, x: Arm, expectLost = false, t?: { van: Timers; x: Timers }): { pass: boolean; lines: string[] } {
   if (!x.loaded.resets_armed) throw new Error('the counter for Sims that start over (ObjectStackLoadFailed) was not armed before the load');
   const bad: string[] = [], lines: string[] = [], vs = stopped(van), xs = stopped(x), { lost, unjudged } = lostNames(van, x);
   if (van.before.household_plants < 1 || van.loaded.household_plants_no_alarm > 0 || van.day.household_plants_no_alarm > 0) bad.push('the reference arm itself has no plants or lost plant alarms: no comparison possible');
@@ -79,7 +132,8 @@ export function judge(van: Arm, x: Arm, expectLost = false): { pass: boolean; li
   if (!x.before.household_food_spoil_alarms) none.push('food');
   if (!x.before.pregnant.some(p => p.household && p.alarms.length)) none.push('pregnancy');
   lines.push(`resets by the load: household ${x.loaded.reset_household}, others ${x.loaded.reset_other} (reference ${van.loaded.resets_armed ? `${van.loaded.reset_household}, ${van.loaded.reset_other}` : 'not counted'})`);
-  if (none.length) lines.push(`not covered by this run: ${none.join(', ')}`);
+  if (t) { const j = judgeTimers(t.van, t.x, expectLost); lines.push(...j.lines); bad.push(...j.bad); }
+  else if (none.length) lines.push(`not covered by this run: ${none.join(', ')}`);
   lines.push(bad.length ? `verdict: FAIL: ${bad.join('; ')}` : 'verdict: PASS');
   return { pass: !bad.length, lines };
 }
@@ -113,16 +167,39 @@ function selfCheck() {
   assert.ok(!judge(van, { ...ok, loaded: c({ ...noOnce, household_plants: 1 }) }).pass, 'plants gone');
   assert.ok(!judge(van, { ...ok, day: c(noOnce) }).pass, 'plants that did not grow');
   assert.ok(!judge(van, { ...ok, loaded: c({ household_plants_no_alarm: 1 }) }).pass, 'plant without alarm');
+  // --timers: log lines as repro.ts writes them
+  const clock = (n: number) => `12:00:00 step time {}: {"day":"Monday","clock":"11:00","hour":11,"day_number":3,"minutes_total":${n},"speed":"Normal"}\n`;
+  const spoil = (v: boolean) => `12:00:00 step reflect_get {"path":"@type:ServingContainerGroup.CookingProcess.IsSpoiled"}: ${v}\n`;
+  const size = (n: number) => `12:00:00 step reflect_get {"path":"@household.NumMembers"}: ${n}\n`;
+  const left = (n: number) => `12:00:00   until met after 5 s: {"pregnant":[{"sim":"Gale SaveRm","household":true,"hours_left":${n},"alarms":["Pregnancy.HourlyCallback"]}]}\n`;
+  const mk = (o: any = {}) => `12:00:00 step add_platter {"near":"@sim"}: {"servings":8}\n${clock(100)}${spoil(false)}12:00:00 step pregnancy_advance {"to":"pregnant"}: {"hour":0}\n${clock(110)}${line(c(o))}`;
+  const dy = (f = 580, h = 770, b = 900) => spoil(false) + clock(500) + spoil(true) + clock(f) + left(2) + left(1) + clock(h) + size(3) + clock(b) + clock(1500);
+  const ref = timers(mk(), dy()), T = (x: Timers, lost = false, v = ref) => judge(van, lost ? gone : ok, lost, { van: v, x });
+  assert.deepEqual(ref, { kinds: { food: true, pregnancy: true }, after: { 'food went bad': 480, 'pregnancy hour 71': 660, 'birth': 790 } });
+  assert.ok(T(timers(mk(), dy(595, 755, 960))).pass, 'inside the tolerance on both sides');
+  for (const [x, why] of [[dy(596), /'food went bad' 16 /], [dy(564), /'food went bad' -16 /], [dy(580, 786), /hour 71' 16 /], [dy(580, 770, 961), /'birth' 61 /],
+    [dy().replace(spoil(true), spoil(false)), /'food went bad' did not happen/], [dy().replace(left(1), left(9)), /hour 71' did not happen/], [dy().replace(size(3), size(2)), /'birth' did not happen/]] as const) {
+    const r = T(timers(mk(), x)); assert.ok(!r.pass); assert.match(r.lines.at(-1)!, why);
+    assert.ok(T(timers(mk(), x), true).pass, '--expect-lost reports a late or missing event'); assert.match(T(timers(mk(), x), true).lines.join('\n'), /reported, not judged: /);
+    if (/not happen/.test(String(why))) assert.match(T(ref, false, timers(mk(), x)).lines.at(-1)!, /the reference has no event/);
+  }
+  for (const [o, why] of [[{ household_food_spoil_alarms: 0 }, /no food alarm before the save in /], [{ pregnant: [] }, /no pregnancy alarm before the save in /],
+    [{ pregnant: [{ household: true, alarms: [] }] }, /no pregnancy alarm/], [{ pregnant: [{ household: false, alarms: ['a'] }] }, /no pregnancy alarm/]] as const) {
+    const x = timers(mk(o), dy());
+    for (const r of [T(x), T(x, true), T(ref, false, x)]) { assert.ok(!r.pass, 'a kind missing before the save fails'); assert.match(r.lines.at(-1)!, why); }
+  }
+  assert.throws(() => timers(line(c()), dy()), /no start time/);
   console.log('save-removal-verdict self-check ok');
 }
 
 if (import.meta.main) {
   const a = process.argv.slice(2), f = a.filter(x => !x.startsWith('--'));
   if (a.includes('--self-check')) selfCheck();
-  else if (f.length !== 4) { console.error('usage: save-removal-verdict.ts <van make log> <van day log> <arm make log> <arm day log> [--expect-lost] | --self-check'); process.exit(2); }
+  else if (f.length !== 4) { console.error('usage: save-removal-verdict.ts <van make log> <van day log> <arm make log> <arm day log> [--expect-lost] [--timers] | --self-check'); process.exit(2); }
   else {
     try {
-      const t = f.map(x => readFileSync(x, 'utf8')), r = judge(arm(t[0], t[1]), arm(t[2], t[3]), a.includes('--expect-lost'));
+      const t = f.map(x => readFileSync(x, 'utf8')), r = judge(arm(t[0], t[1]), arm(t[2], t[3]), a.includes('--expect-lost'),
+        a.includes('--timers') ? { van: timers(t[0], t[1]), x: timers(t[2], t[3]) } : undefined);
       console.log(r.lines.join('\n')); process.exit(r.pass ? 0 : 1);
     } catch (e: any) { console.error(`no verdict: ${e.message}`); process.exit(2); }
   }
