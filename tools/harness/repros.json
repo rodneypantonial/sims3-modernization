@@ -246034,7 +246034,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -246266,7 +246267,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -246507,7 +246509,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -246850,7 +246853,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -247148,7 +247152,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the save is finished"
       }
@@ -247212,7 +247217,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -247510,7 +247516,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the save is finished"
       }
@@ -247574,7 +247581,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "warm up as make-spring-bp does"
       },
@@ -247872,7 +247880,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the save is finished"
       }
@@ -248013,7 +248022,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the meal goes bad"
       },
@@ -248048,7 +248058,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "pregnancy hour 70 (contractions)"
       },
@@ -248069,7 +248080,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "pregnancy hour 71, read back in the \"until met\" line"
       },
@@ -248097,7 +248109,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "the birth"
       },
@@ -248133,7 +248146,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "one game day since the first census (the clock answer is only polled: a logged one would count as a census)"
       },
@@ -248807,7 +248821,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "pregnancy hour 70 (contractions)"
       },
@@ -248828,7 +248843,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "pregnancy hour 71, read back in the \"until met\" line"
       },
@@ -248855,7 +248871,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "the birth"
       },
@@ -248891,7 +248908,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 120
         },
         "note": "one game day since the first census (the clock answer is only polled: a logged one would count as a census)"
       },
@@ -249018,7 +249036,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "the save is finished"
       }

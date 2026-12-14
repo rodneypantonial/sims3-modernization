@@ -157,3 +157,5 @@ Checked on this content: suites savestackglue 172, savestackmap 205168, savename
 2. Light list checks: selftest-pure, docs index, `repros.json` order.
 3. `selftest-all.ts --defer-timing` and the gate with `--base 052cc15cd` on the branch head; commit nothing afterwards.
 4. Game runs only after Rodney's hold is gone.
+
+Part 1c, E, dry runs (2026-12-14 night): all 7 queues pass `queue.ts --dry-run` (preflight ok, no P lines). Fixed on the way: the two removal queues named the older agent package (repin to save-stack-map2-1214); 5 stackmap and 4 removal repros had long `until` waits without a progress guard (rule wait-progress, a violation from 2026-12-15T04:00Z), they carry `sameMaxS` now (120 s for the warm-up, 150 s for the save wait). Light checks: builds.ts --self-check, fix-repro-check, check-docs-code, lint-repro self-check ok; registry.ts check 5 problems (base has 10). Next: selftest-all and gate on the head, nothing committed after.
