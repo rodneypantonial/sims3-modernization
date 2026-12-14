@@ -195,6 +195,16 @@ static class Test
         }
         Is("growing growing dead harvest growing", string.Join(" ", Array.ConvertAll(all, delegate(Plant p) { return p.State; })), "no plant's state changed");
         Is(1, AlarmManager.Global.Of(bag).Count, "inventory: the world's alarm manager");
+
+        // a lot without an alarm manager, one whose manager has no table, no lot and no plant: counted, and every other plant is repaired
+        Lot bare = new Lot { AlarmManager = null }, empty = new Lot();
+        typeof(AlarmManager).GetField("mTimers", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(empty.AlarmManager, null);
+        LotManager.AllLots.Insert(0, bare); LotManager.AllLots.Insert(1, empty); LotManager.AllLots.Insert(2, null);
+        Sims3.Gameplay.Queries.All.Insert(0, null);
+        Is("plantalarmrepair: daily growth alarm set again for 0 plants, errors=0, lots without alarms=3", Load(), "lots without alarms: healthy plants are left alone");
+        sHome.AlarmManager.Reload(true);
+        Is(Line(1, 0) + ", lots without alarms=3", Load(), "lots without alarms: the lost plant is still repaired");
+        LotManager.AllLots.RemoveRange(0, 3); Sims3.Gameplay.Queries.All.RemoveAt(0);
         Is(1, sHome.AlarmManager.Of(home).Count, "household lot: its own alarm manager");
         Is(0, Timers(never).Count, "a plant EA never gave an alarm is left alone");
         Is(0, Timers(gone).Count, "a destroyed plant is left alone");

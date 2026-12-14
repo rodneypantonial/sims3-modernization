@@ -27,6 +27,7 @@ public class SecondHook : RunHook { public SecondHook(int i) : base(i) { } publi
 public class WideHook : SecondHook { public WideHook(int i) : base(i) { } public void Wide(object e) { } public new void Go(Ea e) { } }
 public class Own : WideHook { public Own(int i) : base(i) { } public void Mine(Ea e) { } public static MethodInfo Init() { return ((Cb)delegate(Ea e) { }).Method; } public void Odd(string a, string b) { } }
 public class Pair { public void Both(object e) { } public void Both(string s) { } } // two hooks of one class and name
+public class Twins { public static MethodInfo[] Init() { return new MethodInfo[] { ((Cb)delegate(Ea e) { }).Method, ((Cb)delegate(Ea e) { e.Id++; }).Method }; } } // one cut name, two methods
 public class Ea2 { public void Theirs(Ea e) { } } // a second owner of the same hook
 
 // A method as reflection described it before its swap, or as a released build named it.
@@ -168,6 +169,7 @@ static class Test
             string.Join(", ", Fixes.Patched.ToArray()), "the four formatter methods are hooked");
         Is(M(typeof(Sims3.Gameplay.Actors.Sim), "LoopIdle"), SaveNames.Resolve("Ts3Fixes.Fixes+RwIdleHook", "LoopIdle", Type.EmptyTypes), "a retired hook class leads to the game's method");
         Is(M(typeof(Sims3.Gameplay.Interactions.InteractionInstance), "RunInteractionWithoutCleanup"), SaveNames.Resolve("Ts3Fixes.Fixes+VnInst", "RunInteractionWithoutCleanup", Type.EmptyTypes), "the venue hook of v0.3.4 leads to the game's method");
+        Is(M(typeof(Sims3.Gameplay.ActorSystems.InteractionQueue), "InsertInteraction"), SaveNames.Resolve("Ts3Fixes.Fixes+VnQueue", "InsertInteraction", Type.EmptyTypes), "a venue hook that is not installed leads to the game's method");
 
         Swap(run, "RunHook", E, "Run", E);
         Swap(stat, "RunHook", E, "Stat", E);
@@ -254,6 +256,7 @@ static class Test
         EaBytes("list with a write error", false, Make(sA, run) + Make(sB, bad) + Make(sA, plain));
         EaBytes("list with a write error first", false, Make(sB, bad) + Make(sA, run));
         Is(sErr + 2, SaveNames.Errors, "write errors in lists counted");
+        Is(sHits, SaveNames.Hits, "a list that went back to the game's bytes is not counted as written");
         Fixes.ThrowOn = true;
         EaBytes("list, throwing switch", false, Make(sA, run) + Make(sA, plain));
         Fixes.ThrowOn = false;
@@ -287,6 +290,11 @@ static class Test
         Is(true, Fixes.NamesFind(anon), "cut name: the game's class and the hook class lead back");
         ScriptCore.Persist.Names["Ea"] = typeof(Pair);
         Is(false, Fixes.NamesFind(anon), "cut name: the game's class has no such method");
+        MethodInfo[] twins = Twins.Init();
+        Swap(twins[0], "TwinHook", E, "<Init>b__6", E);
+        Swap(twins[1], "TwinHook2", E, "<Init>b__7", E);
+        ScriptCore.Persist.Names["Ea"] = typeof(Twins);
+        Is(false, Fixes.NamesFind(twins[0]) || Fixes.NamesFind(twins[1]), "cut name: the game finds none when two methods share it");
         Is(false, Fixes.NamesFind(run), "the game's class has no such method");
         ScriptCore.Persist.Names["Ea"] = E;
         Is(false, Fixes.NamesFind(run), "the game finds another method");

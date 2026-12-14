@@ -33,3 +33,20 @@ Text comparison of class and method names, 13583 in v0.3.4: `W86TimerHook.Remove
 5. Update the candidate's handoff for the full selftest, the gate and the four m1203n files: these belong to the next agent.
 
 Heavy jobs: `bash <scratchpad>/dt/line.sh <script>...`, scripts in `<scratchpad>/dt`, log `dt/line.log` (a line at the start and at every exit; it waits for every running capped.ps1). Not yet used for a real job. Do not use `v35s/line2.sh`: it gives `waitfor.ts --image` a value, the flag takes none, so it ends with code 1 at once; `line.sh` there can wait for ever. Push: `bash <scratchpad>/dt/push.sh` (this branch), `bash <scratchpad>/v35s-push.sh` (candidate).
+
+## Second review (2026-12-14), on top of dfcbe1d98
+
+| Point | Verdict | Result |
+|---|---|---|
+| 1 `mbServiceStarted` not saved | false | saved in 1.67 and 1.69 [verified, IL: `Situation` is `[Persistable]`, base types are walked, the field has no opt-out, all instance fields are taken; the code is the same in both]. All four `RouteToLot.Init` set it first. The repair stays. |
+| 1b order in `SwRouteStart.Run` | true | the destroyed/exited check now comes before `EnableSocialsOnSim` |
+| 2 plant repair stops on a null manager or table | true | guarded per lot and plant, counted as "lots without alarms=" |
+| 3 two methods share a cut name | true, no effect today | two matches = not found, as the game does. None of our swapped methods has a compiler-made name. "written=" no longer counts lists that fell back |
+| 4 teen check armed for any empty list | partly | the game never starts a trip without a teen and sets its return alarm after the last one is deleted. Armed now only without that alarm, and not when the alarm cannot be read |
+| 5 old frames of v0.3.4 | land | `--old` with the v0.3.4 packages of both editions: same checksum `0xb74c8414`, same class and signature |
+| 6 predicate | same | `RunInteractionWithoutCleanup` tests `isinst IImmediateInteraction` before `PushRunningInteraction`, both editions |
+| 6b H2 to H9 installed with the switch off | true, all six | `VnQueue`, `VnService`, `VnServiceSit`, `VnSim`, `VnRealEstate`, `VnGig` sit on methods that can yield (upper bound of the call graph). They are installed only with `kCloudedVenues` now. Their IL is unchanged and unique in both new builds, the game methods are in `sStubs`, and the names are in `SnRetired` |
+
+Open: with `kCloudedVenues` on (default off), whether the page-in path `VnDest` > `CbFirst` > `CbPageIn` can yield, and the missing save and travel check there, were not examined. A frame that slept in that page-in, loaded with the switch off, skips one game call [inferred]. The six hooks going in at tuning time instead of at `Apply` has not run in the game.
+Packages from before this commit (v035-saves2-1214) do not hold these changes: rebuild and repin before the gate.
+Marker mutants of the four changed files: 98 of 98 killed; savedlanding 22 of 22. Still to run: `selftest-all.ts`.

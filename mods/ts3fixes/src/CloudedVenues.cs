@@ -80,21 +80,39 @@ namespace Ts3Fixes
             // docs/1016: saves by v0.3.4 and older hold a stub frame with this method's checksum; savedstacks resumes it here
             MethodBase ran = typeof(InteractionInstance).GetMethod("RunInteractionWithoutCleanup", Type.EmptyTypes);
             if (ran != null) sStubs.Add(ran); else AppliedLog().Add("savedstacks: InteractionInstance.RunInteractionWithoutCleanup not found, old frames reset");
-            Patch(typeof(InteractionQueue), "InsertInteraction", new Type[] { typeof(InteractionInstance), typeof(int) }, typeof(VnQueue), "InsertHook", "InsertOrig");
-            Patch(typeof(Service), "CreateSituation", new Type[] { typeof(Lot), typeof(Sim), typeof(int), typeof(ObjectGuid) }, typeof(VnService), "CreateHook", "CreateOrig");
-            Patch(typeof(ServiceSituation), "DoRouteToLot", typeof(VnServiceSit), "RouteHook", "RouteOrig");
-            Patch(typeof(Sim), "InternalOnSetLotCurrent", new Type[] { typeof(Lot) }, typeof(VnSim), "SetLotHook", "SetLotOrig");
-            Patch(typeof(Sims3.Gameplay.UI.RealEstateModel), "GetPropertiesForSale", typeof(VnRealEstate), "ForSaleHook", "ForSaleOrig");
-            sVnGigLot = typeof(Gig).GetProperty("Lot", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            Patch(typeof(Gig), "PrepareVenueForShow", typeof(VnGig), "ShowHook", "ShowOrig");
+            VnOldFrame(typeof(InteractionQueue), "InsertInteraction");
+            VnOldFrame(typeof(Service), "CreateSituation");
+            VnOldFrame(typeof(ServiceSituation), "DoRouteToLot");
+            VnOldFrame(typeof(Sim), "InternalOnSetLotCurrent");
+            VnOldFrame(typeof(Sims3.Gameplay.UI.RealEstateModel), "GetPropertiesForSale");
+            VnOldFrame(typeof(Gig), "PrepareVenueForShow");
         }
 
-        // H1; from ApplyTuned, so the package tuning is read: switch off = not installed
+        // Releases up to v0.3.4 always had H2-H9 in, and these game methods can sleep: a save can hold our hook's frame and EA's
+        // below it. Not installed, the hook's frame is found by its checksum (SsRemap reads our whole assembly); EA's needs this.
+        // The class names, method names and bodies of these hooks stay, or those frames are lost.
+        // shortcut: a frame that slept inside the hook's own page-in (kCloudedVenues on at the save, off now) goes on in the empty
+        // stub, so that one game call is skipped; give the stubs a forwarding body if a build ever ships the switch on
+        static void VnOldFrame(Type owner, string method)
+        {
+            int n = 0;
+            foreach (MethodInfo m in owner.GetMethods(kSsAll)) if (m.Name == method) { sStubs.Add(m); n++; }
+            if (n != 1) AppliedLog().Add("savedstacks: " + owner.Name + "." + method + ": " + n + " methods, want 1");
+        }
+
+        // All venue hooks; from ApplyTuned, so the package tuning is read: switch off = not installed, so no save names them
         static void ApplyVnInst()
         {
             if (!Instantiator.kCloudedVenues) return;
             TunedLog("kCloudedVenues", Patch(typeof(InteractionQueue), "PushRunningInteraction", new Type[] { typeof(InteractionInstance) }, typeof(VnRun), "RunningHook", "RunningOrig"), "InteractionQueue.PushRunningInteraction");
             TunedLog("kCloudedVenues", Patch(typeof(InteractionInstance), "get_StandardEntryCalled", Type.EmptyTypes, typeof(VnImmediate), "EnteredHook", "EnteredOrig"), "InteractionInstance.get_StandardEntryCalled");
+            sVnGigLot = typeof(Gig).GetProperty("Lot", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            TunedLog("kCloudedVenues", Patch(typeof(InteractionQueue), "InsertInteraction", new Type[] { typeof(InteractionInstance), typeof(int) }, typeof(VnQueue), "InsertHook", "InsertOrig"), "InteractionQueue.InsertInteraction");
+            TunedLog("kCloudedVenues", Patch(typeof(Service), "CreateSituation", new Type[] { typeof(Lot), typeof(Sim), typeof(int), typeof(ObjectGuid) }, typeof(VnService), "CreateHook", "CreateOrig"), "Service.CreateSituation");
+            TunedLog("kCloudedVenues", Patch(typeof(ServiceSituation), "DoRouteToLot", null, typeof(VnServiceSit), "RouteHook", "RouteOrig"), "ServiceSituation.DoRouteToLot");
+            TunedLog("kCloudedVenues", Patch(typeof(Sim), "InternalOnSetLotCurrent", new Type[] { typeof(Lot) }, typeof(VnSim), "SetLotHook", "SetLotOrig"), "Sim.InternalOnSetLotCurrent");
+            TunedLog("kCloudedVenues", Patch(typeof(Sims3.Gameplay.UI.RealEstateModel), "GetPropertiesForSale", null, typeof(VnRealEstate), "ForSaleHook", "ForSaleOrig"), "RealEstateModel.GetPropertiesForSale");
+            TunedLog("kCloudedVenues", Patch(typeof(Gig), "PrepareVenueForShow", null, typeof(VnGig), "ShowHook", "ShowOrig"), "Gig.PrepareVenueForShow");
         }
 
         public class VnRun

@@ -314,6 +314,16 @@ static class SocialWorkerTest
         A.Fire();
         Check(v.Started == 1, "a start that ran after all is not run again");
 
+        // the worker is deleted in our minute: nothing starts, and nothing is changed on a Sim that is gone
+        w = new Sim { LotCurrent = home, SocialsOff = 1 };
+        v = Lost(t, w, home);
+        Fixes.SocialWorkerWorldLoad();
+        w.HasBeenDestroyed = true;
+        A.Fire();
+        Check(v.Started == 0 && w.SocialsOff == 1, "a lost start with a deleted worker touches nothing");
+        A.Clear();
+        Situation.sAllSituations.Remove(v);
+
         // a healthy visit waits in RouteToLot, with any queue: never touched
         v = New(t, new Sim { LotCurrent = home }, home, false);
         A.Fire();
