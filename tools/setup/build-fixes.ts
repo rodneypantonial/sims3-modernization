@@ -358,7 +358,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWindowReachMemo value="True" />
     <kWindowReachMemoHh value="False" />
     <kWindowReachMemoMinutes value="30" />
-    <kReachMemoFire value="False" />
+    <kReachMemoFire value="True" />
     <kReachMemoFireHh value="False" />
     <kReachMemoDish value="True" />
     <kReachMemoDishHh value="False" />
@@ -945,7 +945,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFlagWait value="True" />
     <kFlagWaitHh value="False" />
     <kInventoryBuffSweep value="True" />
-    <kInventoryBuffSweepHh value="False" />
+    <kInventoryBuffSweepHh value="True" />
     <kFlagWaitGraceMinutes value="1" />
     <kFlagWaitCapMinutes value="240" />
     <kFlagWaitToyOvenMinutes value="10" />
@@ -1388,10 +1388,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWishUpdateLost value="True" />
     <kSocialWorkerPromise value="True" />
     <kWishLikingEmpty value="True" />
-    <kWishFortuneBranch value="False" />
-    <kWishFightWinner value="False" />
-    <kWishCanineLittle value="False" />
-    <kWishFashionAdvice value="False" />
+    <kWishFortuneBranch value="True" />
+    <kWishFightWinner value="True" />
+    <kWishCanineLittle value="True" />
+    <kWishFashionAdvice value="True" />
     <kWishTraitRootHh value="True" />
     <kWishNurturingHh value="True" />
     <kWishPhotoSaleHh value="True" />
@@ -1403,9 +1403,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWishGeyserRiftHh value="True" />
     <kWishLearnSkillHh value="True" />
     <kWishNoListHh value="True" />
-    <kWishGolfRange value="False" />
+    <kWishGolfRange value="True" />
     <kWishLifetimeLoad value="False" />
-    <kWishMealSubject value="False" />
+    <kWishMealSubject value="True" />
     <kEnumCmpNoBox value="True" />
     <kAlarmCmpNoBox value="True" />
     <kSarcMummyNpc value="True" />

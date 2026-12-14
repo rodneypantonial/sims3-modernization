@@ -259,8 +259,6 @@ reachmemofirehh
 #   houseboatwait houseboatwaitlog
 # built 2026-12-10 from code (player log 1210c, docs/699), default off, NOT RUN in game; needs ts3native [LevelPin] Enabled=1 (native built by CI):
 #   levelpin levelpinhh
-# reachmemofire (docs/721), NPC gate of reachmemofirehh (same hook), not exercised by its repro yet:
-#   reachmemofire
 # reachmemodish (docs/721 §6, #1025) proven in game s2665 (repro reachmemo-dish), moved to default ON in v0.3.5; the household variant was not run, off:
 #   reachmemodishhh
 # windowreachmemo (docs/714, #1019) proven in game s2591 (forced probe repro), moved to default ON in v0.3.5; the household variant was not run, off:
@@ -324,8 +322,6 @@ reachmemofirehh
 #   objfailmemohh
 # flagwait / flagwaithh (docs/939 §5), default off, built from code, not yet run in game (hook check flagwait-check; self-check tools/selftest/kids):
 #   flagwaithh
-# inventorybuffsweep / inventorybuffsweephh (InvBuffSweep.cs, docs/793, 2026-12-11, post/inventorybuffsweep-1211), default off, forced repro invbuff1211 PASSED (off STUCK; on KEPT / DROPPED / RELEASED), not yet proven ON for a release: buffs EA holds paused for an inventory item (TiberiumNausea, DryingUp, CozyFire, Disgusted, Eggstatic, HereComesTheSun) and the running Seeing Aces of a store LuckyCoin released with EA's own call when the item is gone (self-check tools/selftest/invbuffsweep; held repro inventory-buff-sweep): [v0.3.5 RC: inventorybuffsweep moved to default ON; the household switch stays off, ledger I-958-3 open]
-#   inventorybuffsweephh
 # moodlet grid UI perf (post/buffgridtick-1212, #1078; post/buffgridreuse-1212, #1079), default ON in v0.3.5, not an EA gameplay fix, so not listed: buffgridtick, buffgridreuse
 # npcpop (post/npcpop-1204, docs/997), default off, built from code, not yet run in game: no-op DoorGen bumps skipped; SendSimHome null-Sim guard; role / instantiation churn census (log only):
 #   sendhomenullhh npcpopcensus
@@ -334,8 +330,8 @@ reachmemofirehh
 #   stairadjhh stairobjpasshh stairresethh
 # docs/723 bunkmakebed + bunkmakebedhh: forced repro bunkmakebed1212 PASSED; moved to default ON in the v0.3.5 RC (no longer listed)
 # docs/923 wish content fixes (PR #1013), v0.3.5 RC: the 12 switches with an in-game off BROKEN / on FIXED check (sections 1 and 9 to 19 of docs/923:
-# all except the seven below) moved to default ON (no longer listed). The seven below were verified only in the decompiled
-# code plus a live-path check (hook runs), no behavioural off/on result, so they stay off until an in-game check shows the fix:
-#   wishfortunebranch wishfightwinner wishcaninelittle wishfashionadvice wishgolfrange wishlifetimeload wishmealsubject
+# all except the one below) and six more on offline tests only (wishfortunebranch, wishfightwinner, wishcaninelittle, wishfashionadvice,
+# wishgolfrange, wishmealsubject) are default ON in v0.3.5 (no longer listed). Off until an in-game check shows the fix:
+#   wishlifetimeload
 # preplancbgreet (#1039): moved to default ON in the v0.3.5 RC (forced repros ungreeted-frontdoor s2870 and ungreeted-celebrity: off enters, on stays outside), so no longer listed
 # readyowndone (#1040): default ON in v0.3.5, in-game proof PASS on EA 1.69 (docs/664 §8), so no longer listed

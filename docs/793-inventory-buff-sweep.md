@@ -1,7 +1,7 @@
 # 793. Buffs EA holds paused for an inventory item: `inventorybuffsweep`
 
 2026-12-11, branch `post/inventorybuffsweep-1211` off upstream/main (built on `fix/invbuff-1211`). Decompiled code (ilspycmd)
-+ one player report. `inventorybuffsweep` ON in the v0.3.5 RC, `inventorybuffsweephh` default off; forced repro `invbuff1211` PASSED in game (§6). Ledger §958. Counters 9400-9407 (`kCounterSlots` 9420).
++ one player report. `inventorybuffsweep` ON in the v0.3.5 RC, `inventorybuffsweephh` ON since 2026-12-15; forced repro `invbuff1211` PASSED in game (§6). Ledger §958. Counters 9400-9407 (`kCounterSlots` 9420).
 
 ## 1. Report
 
@@ -108,7 +108,7 @@ Each pass, for each instantiated Sim (`LotManager.Actors`) and each table row:
 - Held-running row (Seeing Aces, §2b): EA adds it running, so the buff counts whether its timeout is paused or not; with
   no `WishingWell.LuckyCoin` carried the pass calls `RemoveElement(guid)` (live or pending), as the coin's remove handler
   does.
-- Scope: `inventorybuffsweep` acts on NPCs; household and selected Sims (`IsPlayerSim`) only with `inventorybuffsweephh`,
+- Both switches are ON since v0.3.5 (2026-12-15). Scope: `inventorybuffsweep` acts on NPCs; household and selected Sims (`IsPlayerSim`) only with `inventorybuffsweephh`,
   which does nothing without the base. The player-reported case is a household Sim: it needs both.
 
 Counters: [9400] unpaused, [9401] dropped (pending add dropped, buff or source removed), [9402] kept (item still

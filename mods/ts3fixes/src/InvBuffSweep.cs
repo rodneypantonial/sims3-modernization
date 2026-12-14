@@ -15,8 +15,8 @@ using Sims3.Store.Objects;
 
 namespace Ts3Fixes
 {
-    // inventorybuffsweep / inventorybuffsweephh (kInventoryBuffSweep / kInventoryBuffSweepHh, default off; docs/793).
-    // Built from code, not yet run in game.
+    // inventorybuffsweep / inventorybuffsweephh (kInventoryBuffSweep / kInventoryBuffSweepHh, both ON since v0.3.5; docs/793).
+    // Forced repro invbuff1211 passed in game on a household Sim (docs/793 §6).
     // [verified, decompiled] EA adds some buffs PAUSED while an item sits in a Sim's inventory and lets them time out only
     // from that item's remove handler: Tiberium.OnAddToIventory -> AddElementPaused(TiberiumNausea) (DelayTimer 480: a
     // pending delayed add, paused), OnRemoveFromInventory -> RemoveElement (pending) or UnpauseBuff (live). Same shape in
