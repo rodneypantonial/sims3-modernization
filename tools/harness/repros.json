@@ -248611,7 +248611,7 @@
             },
             {
               "path": "pregnant",
-              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":1[12],\"alarms\":\\[\"[^\\]]*HourlyCallback"
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)(?=[^{}]*HourlyCallback)[^{}]*\"hours_left\":1[12][,}]"
             }
           ],
           "everyS": 5,
@@ -248973,7 +248973,7 @@
             },
             {
               "path": "pregnant",
-              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":1[12],\"alarms\":\\[\"[^\\]]*HourlyCallback"
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)(?=[^{}]*HourlyCallback)[^{}]*\"hours_left\":1[12][,}]"
             }
           ],
           "everyS": 5,
@@ -249335,7 +249335,7 @@
             },
             {
               "path": "pregnant",
-              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":1[12],\"alarms\":\\[\"[^\\]]*HourlyCallback"
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)(?=[^{}]*HourlyCallback)[^{}]*\"hours_left\":1[12][,}]"
             }
           ],
           "everyS": 5,
@@ -249524,7 +249524,7 @@
           "all": [
             {
               "path": "",
-              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":[012],"
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)[^{}]*\"hours_left\":[012][,}]"
             }
           ],
           "everyS": 1,
@@ -249545,7 +249545,7 @@
           "all": [
             {
               "path": "",
-              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":[01],"
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)[^{}]*\"hours_left\":[01][,}]"
             }
           ],
           "everyS": 2,
@@ -250267,7 +250267,7 @@
           "all": [
             {
               "path": "",
-              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":[012],|\"minutes_run\":(6[3-9]\\d|[789]\\d\\d|1\\d{3})"
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)[^{}]*\"hours_left\":[012][,}]|\"minutes_run\":(6[3-9]\\d|[789]\\d\\d|1\\d{3})"
             }
           ],
           "everyS": 1,
@@ -250288,7 +250288,7 @@
           "all": [
             {
               "path": "",
-              "matches": "\"sim\":\"Gale SaveRm\",\"household\":true,\"hours_left\":[01],|\"minutes_run\":(7[2-9]\\d|[89]\\d\\d|1\\d{3})"
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)[^{}]*\"hours_left\":[01][,}]|\"minutes_run\":(7[2-9]\\d|[89]\\d\\d|1\\d{3})"
             }
           ],
           "everyS": 2,
@@ -250315,7 +250315,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^(?!.*\"sim\":\"Gale SaveRm\",\"household\":true)|\"minutes_run\":(1[1-9]\\d\\d)"
+              "matches": "^(?!.*\"sim\":\"Gale SaveRm\")|\"minutes_run\":(1[1-9]\\d\\d)"
             }
           ],
           "everyS": 2,

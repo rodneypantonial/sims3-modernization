@@ -57,7 +57,7 @@ export function arm(make: string, day: string): Arm {
 export const TOLERANCE = { 'food went bad': 15, 'pregnancy hour 71': 15, 'birth': 60 };
 type Event = keyof typeof TOLERANCE;
 const SEEN: [string, RegExp][] = [['food made', /\bstep add_platter \{.*?\}: \{/], ['pregnancy made', /\bstep pregnancy_advance \{.*?\}: \{/],
-  ['food went bad', /\bstep reflect_get \{[^}]*IsSpoiled"[^}]*\}: true$/], ['pregnancy hour 71', /\buntil met after .*"sim":"Gale SaveRm","household":true,"hours_left":[01],/],
+  ['food went bad', /\bstep reflect_get \{[^}]*IsSpoiled"[^}]*\}: true$/], ['pregnancy hour 71', /\buntil met after .*\{(?=[^{}]*"sim":"Gale SaveRm")(?=[^{}]*"household":true)[^{}]*"hours_left":[01][,}]/],
   ['birth', /\bstep reflect_get \{[^}]*NumMembers"[^}]*\}: ([3-9]|\d\d)$/]];
 // name -> Sim minute of the first `time` answer after the line that shows it
 export function seenAt(log: string): Record<string, number> {
@@ -171,7 +171,7 @@ function selfCheck() {
   const clock = (n: number) => `12:00:00 step time {}: {"day":"Monday","clock":"11:00","hour":11,"day_number":3,"minutes_total":${n},"speed":"Normal"}\n`;
   const spoil = (v: boolean) => `12:00:00 step reflect_get {"path":"@type:ServingContainerGroup.CookingProcess.IsSpoiled"}: ${v}\n`;
   const size = (n: number) => `12:00:00 step reflect_get {"path":"@household.NumMembers"}: ${n}\n`;
-  const left = (n: number) => `12:00:00   until met after 5 s: {"pregnant":[{"sim":"Gale SaveRm","household":true,"hours_left":${n},"alarms":["Pregnancy.HourlyCallback"]}]}\n`;
+  const left = (n: number) => `12:00:00   until met after 5 s: {"pregnant":[{"alarms":["Pregnancy.HourlyCallback"],"hours_left":1,"household":false,"sim":"Ann Town"},{"alarms":["Pregnancy.HourlyCallback"],"hours_left":${n},"household":true,"sim":"Gale SaveRm"}]}\n`;
   const mk = (o: any = {}) => `12:00:00 step add_platter {"near":"@sim"}: {"servings":8}\n${clock(100)}${spoil(false)}12:00:00 step pregnancy_advance {"to":"pregnant"}: {"hour":0}\n${clock(110)}${line(c(o))}`;
   const dy = (f = 580, h = 770, b = 900) => spoil(false) + clock(500) + spoil(true) + clock(f) + left(2) + left(1) + clock(h) + size(3) + clock(b) + clock(1500);
   const ref = timers(mk(), dy()), T = (x: Timers, lost = false, v = ref) => judge(van, lost ? gone : ok, lost, { van: v, x });
