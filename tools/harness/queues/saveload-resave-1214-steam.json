@@ -3,7 +3,7 @@
   "note": "Steam 1.67, correctness only, NOT RUN. Set csfix-1214-steam167b (asi, ini, ts3fixes, ts3agent). Order: A guid of the defer list changed (load-now, the job that lost scripts), W workday resave with clouding on, S smoke (stops the queue on a FAIL), T two games of the same world, H furnished NPC homes held over save, load, save, load, W with clouding off (control). \"defer-match NO\" is expected exactly once in A (the job changes the guid) and forbidden elsewhere. \"saves are refused\" is forbidden outright, which is stricter than \"no save written after it\". No travel. Saves only under Repro-* names (backup-docs runs at the start). A run cut off by the window is a FAIL, never a PASS.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.csfix-1214-steam167b",
+  "agentPackage": "game-copy/ts3agent.package.clouding-1215-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": {
       "match": [
@@ -817,9 +817,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.csfix-1214-steam167b",
-      "iniBase": "game-copy/ts3native.ini.csfix-1214-steam167b",
-      "fixesPackage": "game-copy/ts3fixes.package.csfix-1214-steam167b",
+      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -918,9 +918,9 @@
     {
       "id": "sv-workday-resave-on",
       "note": "[est 15 min, not measured] W job B (branch test/workday-repro-ea-1213): clouding on, three saves of Baseline-SV each loaded again. Short lots in the saves are a note for the report, not a verdict; whether the saves load is the repro verdict. rc=-21 and the merge line are forbidden.",
-      "asi": "game-copy/ts3native.asi.csfix-1214-steam167b",
-      "iniBase": "game-copy/ts3native.ini.csfix-1214-steam167b",
-      "fixesPackage": "game-copy/ts3fixes.package.csfix-1214-steam167b",
+      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
@@ -1010,9 +1010,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.csfix-1214-steam167b",
-      "iniBase": "game-copy/ts3native.ini.csfix-1214-steam167b",
-      "fixesPackage": "game-copy/ts3fixes.package.csfix-1214-steam167b",
+      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1123,9 +1123,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.csfix-1214-steam167b",
-      "iniBase": "game-copy/ts3native.ini.csfix-1214-steam167b",
-      "fixesPackage": "game-copy/ts3fixes.package.csfix-1214-steam167b",
+      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1221,9 +1221,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.csfix-1214-steam167b",
-      "iniBase": "game-copy/ts3native.ini.csfix-1214-steam167b",
-      "fixesPackage": "game-copy/ts3fixes.package.csfix-1214-steam167b",
+      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1342,9 +1342,9 @@
     {
       "id": "sv-workday-resave-off",
       "note": "[est 13 min, not measured] W job C: the same steps with clouding off (control). Short lots only as a note.",
-      "asi": "game-copy/ts3native.asi.csfix-1214-steam167b",
-      "iniBase": "game-copy/ts3native.ini.csfix-1214-steam167b",
-      "fixesPackage": "game-copy/ts3fixes.package.csfix-1214-steam167b",
+      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
