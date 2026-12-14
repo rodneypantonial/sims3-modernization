@@ -581,3 +581,6 @@ tools/harness/save-names.ts PURE
 tools/harness/save-removal-verdict.ts PURE
 tools/harness/save-stackmap-verdict.ts PURE
 tools/selftest/savedlanding/run.ts PURE
+tools/selftest/plantalarms/run.ts PURE
+tools/saved-hook-names.ts PURE
+tools/harness/save-names.ts PURE

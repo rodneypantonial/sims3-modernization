@@ -28,6 +28,7 @@ namespace Ts3Fixes
             SnRetired(typeof(Sims3.Gameplay.Actors.Sim), "LoopIdle", "RwIdleHook");
             SnRetired(typeof(Sims3.Gameplay.Abstracts.RabbitHole), "RouteNearEntranceAndEnterRabbitHole", "RabbitHoleHook");
             SnRetired(typeof(Sims3.Gameplay.DreamsAndPromises.ActiveTimerNode), "RemoveListenerFromTracker", "W86TimerHook");
+            SnRetired(typeof(Sims3.Gameplay.Interactions.InteractionInstance), "RunInteractionWithoutCleanup", "VnInst");  // CloudedVenues.cs: class kept for saved stacks only
         }
 
         // A game test fails on this line: without all four hooks a save can hold names only our package knows.
@@ -53,6 +54,7 @@ namespace Ts3Fixes
             MethodInfo w = SaveNames.ForSave(live);
             if (w == live) return false;
             Type[] now = SaveNames.TypesOf(live);
+            if (!SnGameFinds(w, live, now)) return false;
             foreach (SaveNames.Target t in SaveNames.All)
             {
                 if (t.Saved != w) continue;
@@ -61,6 +63,19 @@ namespace Ts3Fixes
                 return SnIs(SaveNames.Resolve(w.DeclaringType.FullName, SaveNames.Written(w.Name), SaveNames.TypesOf(w)), live);
             }
             return false;
+        }
+
+        // The written class and name through the game's own lookup (PersistReader's MethodInst case, same IL in 1.67 and 1.69).
+        // The types asked for are those the live method has now: a hook with other parameter types hides EA's from reflection.
+        static bool SnGameFinds(MethodInfo w, MethodInfo live, Type[] now)
+        {
+            Type c = ScriptCore.Persist.GetTypeByUnqualifiedName(w.DeclaringType.FullName);
+            if (c == null) return false;
+            string name = SaveNames.Written(w.Name);
+            if (name == w.Name) return SnIs(c.GetMethod(name, (BindingFlags)0x1007c, null, now, null), live);
+            bool found = false;  // a cut name: EA takes the only method that starts with it, and none when two do (EA's own loss)
+            foreach (MethodInfo m in c.GetMethods((BindingFlags)62)) if (m.Name.StartsWith(name) && SnIs(m, live)) found = true;
+            return found;
         }
 
         internal delegate string SnRead(MethodInfo m);  // null when a save of m was read back, else the name it was written under
@@ -88,9 +103,9 @@ namespace Ts3Fixes
             public void WriteHook(object obj, FastStreamWriter writer, IPersistWriter pw)
             {
                 Delegate d = (Delegate)obj;
-                object target = d.Target;
-                MethodInfo m = SnForSave(d.Method);
-                pw.WriteReference(target);
+                MethodInfo live = d.Method, m = SnForSave(live);
+                if (ReferenceEquals(m, live)) { WriteOrig(obj, writer, pw); return; }  // not ours: EA's own bytes
+                pw.WriteReference(d.Target);
                 pw.WriteReference(m);
             }
 
@@ -109,13 +124,21 @@ namespace Ts3Fixes
             public void WriteHook(object obj, FastStreamWriter writer, IPersistWriter pw)
             {
                 Delegate[] list = ((MulticastDelegate)obj).GetInvocationList();
-                ScriptCore.Persist.WriteCompressedUint(writer, (uint)list.Length);
-                foreach (Delegate d in list)
+                MethodInfo[] saved = new MethodInfo[list.Length];
+                bool ours = false;
+                int errors = SaveNames.Errors;
+                for (int i = 0; i < list.Length; i++)
                 {
-                    object target = d.Target;
-                    MethodInfo m = SnForSave(d.Method);
-                    pw.WriteReference(target);
-                    pw.WriteReference(m);
+                    MethodInfo live = list[i].Method;
+                    saved[i] = SnForSave(live);
+                    if (!ReferenceEquals(saved[i], live)) ours = true;
+                }
+                if (!ours || SaveNames.Errors != errors) { WriteOrig(obj, writer, pw); return; }  // none is ours, or an error: EA's own bytes
+                ScriptCore.Persist.WriteCompressedUint(writer, (uint)list.Length);
+                for (int i = 0; i < list.Length; i++)
+                {
+                    pw.WriteReference(list[i].Target);
+                    pw.WriteReference(saved[i]);
                 }
             }
 
@@ -137,12 +160,17 @@ namespace Ts3Fixes
             public object PrecreateOrig(FastStreamReader reader, IPersistReader pr, Type type) { return null; }
         }
 
+        // Runs inside the save: never throws, and an error gives m back, so EA's Write runs.
         static MethodInfo SnForSave(MethodInfo m)
         {
-            int errors = SaveNames.Errors;
-            MethodInfo r = ShortcutOn("swapdelegates") ? SaveNames.ForSave(m) : m;
-            if (SaveNames.Errors != errors) SnLost(false, "write error", m == null ? "?" : m.Name);
-            return r;
+            try
+            {
+                int errors = SaveNames.Errors;
+                MethodInfo r = ShortcutOn("swapdelegates") ? SaveNames.ForSave(m) : m;
+                if (SaveNames.Errors != errors) SnLost(false, "write error", m == null ? "?" : m.Name);
+                return r;
+            }
+            catch (Exception) { SaveNames.Errors++; return m; }
         }
 
         // Reads n (target, method) pairs again from `at`, with our names resolved. Returns `had` (EA's result) when nothing more
@@ -204,7 +232,8 @@ namespace Ts3Fixes
             string cls = null;
             if (SnSeek(reader, offsets, clsIndex, 26))
             {
-                object pc = ((Array)sSnClasses.GetValue(pr)).GetValue((int)ScriptCore.Persist.ReadCompressedUint(reader) - 1);
+                int c = (int)ScriptCore.Persist.ReadCompressedUint(reader);  // one-based; 0: the save has no class here
+                object pc = c == 0 ? null : ((Array)sSnClasses.GetValue(pr)).GetValue(c - 1);
                 if (pc != null && sSnFullName == null) sSnFullName = pc.GetType().GetField("mFullName", kSnField);
                 if (pc != null) cls = (string)sSnFullName.GetValue(pc);
             }
@@ -217,8 +246,13 @@ namespace Ts3Fixes
         // One line per save and per world load that met a swapped method's name.
         public static void SaveNamesLog(string what)
         {
-            string line = SaveNames.Since(what);
-            if (line != null) ShortcutLog(line);
+            // the save hooks call this before ScAfterSave, which must always run
+            try
+            {
+                string line = SaveNames.Since(what);
+                if (line != null) ShortcutLog(line);
+            }
+            catch (Exception) { SaveNames.Errors++; }
         }
 
         static readonly List<string> sSnLost = new List<string>();  // first 64 different lines
@@ -234,7 +268,18 @@ namespace Ts3Fixes
     }
 }
 // tools/selftest/savenames/run.ts
+// mutant: ["single not left to the game","if (ReferenceEquals(m, live)) { WriteOrig(obj, writer, pw); return; }",""]
+// mutant: ["list not left to the game","if (!ours || SaveNames.Errors != errors) {","if (false) {"]
+// mutant: ["a list with an error half ours","if (!ours || SaveNames.Errors != errors) {","if (!ours) {"]
+// mutant: ["a mixed list left to the game","if (!ReferenceEquals(saved[i], live)) ours = true;",""]
+// mutant: ["a throwing switch ends the save","catch (Exception) { SaveNames.Errors++; return m; }","catch (Exception) { throw; }"]
+// mutant: ["a throwing log ends the save","catch (Exception) { SaveNames.Errors++; }","catch (Exception) { throw; }"]
+// mutant: ["no class ends the reread","object pc = c == 0 ? null : ","object pc = "]
+// mutant: ["the game's lookup not asked","if (!SnGameFinds(w, live, now)) return false;",""]
+// mutant: ["any method of that name will do","null, now, null), live);","null, now, null), live) || true;"]
+// mutant: ["a cut name of no method found","m.Name.StartsWith(name) && SnIs(m, live)","true"]
 // mutant: ["reader drops the result of the game","return r != null ? r : SnReread(reader, pr, type, at, 1, null);","return SnReread(reader, pr, type, at, 1, null);"]
+// mutant: ["old venue hook name forgotten","SnRetired(typeof(Sims3.Gameplay.Interactions.InteractionInstance), \"RunInteractionWithoutCleanup\", \"VnInst\");",""]
 // mutant: ["single not read again","return r != null ? r : SnReread(reader, pr, type, at, 1, null);","return r;"]
 // mutant: ["list not read again","if (n == (r == null ? 0 : ((Delegate)r).GetInvocationList().Length)) return r;","if (n >= 0) return r;"]
 // mutant: ["partial list not completed","if (n == (r == null ? 0 : ((Delegate)r).GetInvocationList().Length)) return r;","if (r != null) return r;"]

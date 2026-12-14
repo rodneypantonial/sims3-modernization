@@ -25,7 +25,8 @@ public class Ea
 public class RunHook : Ea { public RunHook(int i) : base(i) { } public new void Run(Ea e) { } public static new void Stat(Ea e) { } }
 public class SecondHook : RunHook { public SecondHook(int i) : base(i) { } public new void Twice(Ea e) { } public new void Bad(Ea e) { } }
 public class WideHook : SecondHook { public WideHook(int i) : base(i) { } public void Wide(object e) { } public new void Go(Ea e) { } }
-public class Own : WideHook { public Own(int i) : base(i) { } public void Mine(Ea e) { } public void Anon(Ea e) { } public void Odd(string a, string b) { } }
+public class Own : WideHook { public Own(int i) : base(i) { } public void Mine(Ea e) { } public static MethodInfo Init() { return ((Cb)delegate(Ea e) { }).Method; } public void Odd(string a, string b) { } }
+public class Pair { public void Both(object e) { } public void Both(string s) { } } // two hooks of one class and name
 public class Ea2 { public void Theirs(Ea e) { } } // a second owner of the same hook
 
 // A method as reflection described it before its swap, or as a released build named it.
@@ -112,7 +113,17 @@ static class Test
     // One delegate on sA to hook::name(types), as a released build saved it.
     static PersistWriter Old(bool one, string hook, string name, params Type[] types)
     {
-        return Today(one, new Raw { Target = sA, Method = new Before(M(E, "Plain"), new Gone(hook), name, types) });
+        return Today(one, (object)new Raw[] { OldRaw(hook, name, types) });
+    }
+    static Raw OldRaw(string hook, string name, params Type[] types) { return new Raw { Target = sA, Method = new Before(M(E, "Plain"), new Gone(hook), name, types) }; }
+
+    // Saved through our hooks, but the game's own Write made every byte.
+    static void EaBytes(string what, bool one, Cb d)
+    {
+        int n = ScriptCore.Persist.EaWrites;
+        PersistWriter w = Save(one, true, d);
+        Is(n + 1, ScriptCore.Persist.EaWrites, what + ": the game's own Write ran once");
+        Is(true, SameSave(w, Today(one, d)), what + ": the bytes of the game");
     }
 
     static string Text(object d)
@@ -156,6 +167,7 @@ static class Test
         Is("DelegateFormatter.Write=SnOneHook.WriteHook/WriteOrig, MulticastDelegateFormatter.Write=SnManyHook.WriteHook/WriteOrig, DelegateFormatter.Precreate=SnOneHook.PrecreateHook/PrecreateOrig, MulticastDelegateFormatter.Precreate=SnManyHook.PrecreateHook/PrecreateOrig",
             string.Join(", ", Fixes.Patched.ToArray()), "the four formatter methods are hooked");
         Is(M(typeof(Sims3.Gameplay.Actors.Sim), "LoopIdle"), SaveNames.Resolve("Ts3Fixes.Fixes+RwIdleHook", "LoopIdle", Type.EmptyTypes), "a retired hook class leads to the game's method");
+        Is(M(typeof(Sims3.Gameplay.Interactions.InteractionInstance), "RunInteractionWithoutCleanup"), SaveNames.Resolve("Ts3Fixes.Fixes+VnInst", "RunInteractionWithoutCleanup", Type.EmptyTypes), "the venue hook of v0.3.4 leads to the game's method");
 
         Swap(run, "RunHook", E, "Run", E);
         Swap(stat, "RunHook", E, "Stat", E);
@@ -181,17 +193,32 @@ static class Test
             RoundTrip(k + "our own method", one, Make(sA, mine), 0, "Own.Mine@1", "nothing");
 
             foreach (Cb d in new Cb[] { Make(sA, mine), Make(sA, plain) })   // nothing of the game's to name: as today, byte for byte
-                Is(true, SameSave(Save(one, true, d), Today(one, d)), k + d.Method.Name + " written as today");
+                EaBytes(k + d.Method.Name, one, d);
 
             Mark();   // an error in the write lookup: today's output, counted
-            Is(true, SameSave(Save(one, true, Make(sA, bad)), Today(one, Make(sA, bad))), k + "a write error gives today's output");
+            EaBytes(k + "a write error", one, Make(sA, bad));
             Counts(k + "write error", 0, 0, 0, 1);
+
+            Mark();   // the switch itself throws inside the save
+            Fixes.ThrowOn = true;
+            EaBytes(k + "a throwing switch", one, Make(sA, run));
+            Fixes.ThrowOn = false;
+            Counts(k + "throwing switch", 0, 0, 0, 1);
+
+            Mark();   // a save that has no class for the method (class index 0)
+            Is("nothing", Load(Old(one, null, "Run", E), sMod), k + "no class in the save");
+            Counts(k + "no class in the save", 0, 0, 1, 0);
+
+            Mark();   // Situation.OnReset(Sim) of v0.3.4: the swap was refused, and one parameter is not none
+            Is("nothing", Load(Old(one, "RunHook", "Run"), sMod), k + "a hook name with another parameter count");
+            Counts(k + "another parameter count", 0, 0, 1, 0);
 
             Mark();   // switch off: today's output and today's read
             PersistWriter old = Save(one, false, Make(sA, run), Make(sB, run));
             Is(true, SameSave(old, Today(one, Make(sA, run), Make(sB, run))), k + "switch off writes as today");
             Fixes.On = false;
             Is("nothing", Load(old, sMod), k + "switch off reads as today");
+            Is("Ea.Plain@1", Load(Today(one, Make(sA, plain)), sMod), k + "switch off keeps what the game read");
             Fixes.On = true;
             Counts(k + "switch off", 0, 0, 0, 0);
 
@@ -217,6 +244,24 @@ static class Test
             Counts(k + "read error", 0, 0, 0, 1);
         }
 
+        // lists: none ours = the game's bytes; one ours = our names; an error in one entry = the game's bytes for the whole list
+        EaBytes("list, none ours", false, Make(sA, plain) + Make(sB, mine) + Make(sA, plain));
+        int ea = ScriptCore.Persist.EaWrites;
+        foreach (Cb d in new Cb[] { Make(sA, plain) + Make(sB, run), Make(sB, run) + Make(sA, plain) })
+            Is(Text(d).Replace("RunHook", "Ea"), Load(Save(false, true, d), sBare), "list, one ours");
+        Is(ea, ScriptCore.Persist.EaWrites, "a list with one of ours is not written by the game");
+        Mark();
+        EaBytes("list with a write error", false, Make(sA, run) + Make(sB, bad) + Make(sA, plain));
+        EaBytes("list with a write error first", false, Make(sB, bad) + Make(sA, run));
+        Is(sErr + 2, SaveNames.Errors, "write errors in lists counted");
+        Fixes.ThrowOn = true;
+        EaBytes("list, throwing switch", false, Make(sA, run) + Make(sA, plain));
+        Fixes.ThrowOn = false;
+
+        Mark();   // the entry after one without a class is still found
+        Is("RunHook.Run@1", Load(Today(false, (object)new Raw[] { OldRaw(null, "Run", E), OldRaw("RunHook", "Run", E) }), sMod), "list with an entry without a class");
+        Counts("list with an entry without a class", 0, 1, 1, 0);
+
         Cb all = Make(sA, run) + Make(sB, plain) + Make(sB, mine) + Make(null, stat);
         RoundTrip("mixed list", false, all, 2, "RunHook.Run@1 + Ea.Plain@2 + Own.Mine@2 + RunHook.Stat", "Ea.Run@1 + Ea.Plain@2 + Ea.Stat");
         Mark();
@@ -233,11 +278,29 @@ static class Test
         Is(null, SaveNames.Resolve("GoHook", "Go", new Type[] { E }), "two owners: the hook's name alone is left alone");
 
         Is("<Init> Run", SaveNames.Written("<Init>b__5") + " " + SaveNames.Written("Run"), "compiler-made names are cut in a save");
-        MethodInfo anon = M(typeof(Own), "Anon");
+        MethodInfo anon = Own.Init();
         Swap(anon, "AnonHook", E, "<Init>b__5", E);
         Is(anon, SaveNames.Resolve("AnonHook", "<Init>", new Type[] { E }), "cut name resolved");
         Is(null, SaveNames.Resolve("Ea", "<Init>", new Type[] { E }), "a cut name with the game's class fits any method made by Init");
-        Is(true, Fixes.NamesFind(anon), "cut name: the hook class leads back");
+        Is(false, Fixes.NamesFind(anon), "cut name: no class in the game, the name is lost");
+        ScriptCore.Persist.Names["Ea"] = typeof(Own);   // after a swap the game's class answers with the live methods, as Own does here
+        Is(true, Fixes.NamesFind(anon), "cut name: the game's class and the hook class lead back");
+        ScriptCore.Persist.Names["Ea"] = typeof(Pair);
+        Is(false, Fixes.NamesFind(anon), "cut name: the game's class has no such method");
+        Is(false, Fixes.NamesFind(run), "the game's class has no such method");
+        ScriptCore.Persist.Names["Ea"] = E;
+        Is(false, Fixes.NamesFind(run), "the game finds another method");
+        ScriptCore.Persist.Names.Clear();
+        Is(false, Fixes.NamesFind(run), "the game does not find the class, our table alone does not count");
+        ScriptCore.Persist.Names["Ea"] = typeof(Own);
+        foreach (MethodInfo m in new MethodInfo[] { run, stat, twice, wide }) Is(true, Fixes.NamesFind(m), "the game finds " + m.Name);
+
+        // one hook class on two overloads, saved with the hooks' own parameter types: only those types tell them apart
+        MethodInfo both1 = typeof(Pair).GetMethod("Both", new Type[] { O }), both2 = typeof(Pair).GetMethod("Both", new Type[] { typeof(string) });
+        Swap(both1, "BothHook", E, "Both", E);
+        Swap(both2, "BothHook", E, "Both", typeof(Ea2));
+        Is(both1, SaveNames.Resolve("BothHook", "Both", new Type[] { O }), "two overloads, the hook's types: first");
+        Is(both2, SaveNames.Resolve("BothHook", "Both", new Type[] { typeof(string) }), "two overloads, the hook's types: second");
 
         // another mod swapped the method before us: reflection already answers with its class
         MethodInfo theirs = M(typeof(Ea2), "Theirs");
@@ -285,5 +348,12 @@ static class Test
         Save(false, true, Make(sA, bad));
         Is("savenames load: written=0, mapped=1, unresolved=1, errors=1", SaveNames.Since("load"), "the line of a load");
         Is(hits + 3, SaveNames.Hits, "the totals stay");
+
+        Mark();   // the save hooks call it before ScAfterSave
+        Save(false, true, Make(sA, run));
+        Fixes.ThrowLog = true;
+        Fixes.SaveNamesLog("save");
+        Fixes.ThrowLog = false;
+        Counts("a throwing log does not stop the save", 1, 0, 0, 1);
     }
 }

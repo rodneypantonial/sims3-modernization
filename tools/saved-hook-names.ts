@@ -4,6 +4,12 @@
 //   node tools/saved-hook-names.ts               check the source against docs/data/saved-hook-names.txt (exit 1 on a lost name)
 //   node tools/saved-hook-names.ts --add <tag>   add the names of a release tag (at every release)
 //   node tools/saved-hook-names.ts --self-check  fixtures, then the check (selftest-all.ts runs this)
+// mutant: ["names kept by SaveNames.cs ignored","return !retired.has(l) && (","return ("]
+// mutant: ["a hook class that is gone accepted"," || !new RegExp(`\\\\bclass ${cls}\\\\b`).test(source))",")"]
+// mutant: ["a changed method accepted","!now.has(l) || ",""]
+// mutant: ["a nested hook class keeps its outer name","m[2].split('.').pop()","m[2]"]
+// mutant: ["a lost name passes","gone > 0 || ",""]
+// mutant: ["a short or missing list passes"," || saved < 1000",""]
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -31,6 +37,9 @@ export function lost(saved: string[], source: string): string[] {
   });
 }
 
+// a short list means the data file is missing or cut, not that nothing was released
+export const failed = (gone: number, saved: number) => gone > 0 || saved < 1000;
+
 const read = () => existsSync(DATA) ? readFileSync(DATA, 'utf8').split(/\r?\n/).filter(l => l && !l.startsWith('#')) : [];
 
 function main(args: string[]): void {
@@ -39,7 +48,8 @@ function main(args: string[]): void {
     const ok = [...names(src)].join() === 'XHook\tRun,YHook\tGo' && lost(['XHook\tRun', 'YHook\tGo'], src).length === 0
       && lost(['XHook\tRun'], src.replace('class XHook', 'class ZHook')).length === 1
       && lost(['ZHook\tGo'], src + 'SnRetired(typeof(B.T), "Go", "ZHook");').length === 0
-      && lost(['YHook\tGo'], src.replace('"Go"', '"Gone"')).length === 1;
+      && lost(['YHook\tGo'], src.replace('"Go"', '"Gone"')).length === 1
+      && failed(1, 5000) && failed(0, 999) && !failed(0, 1000);
     console.log(`saved-hook-names self-check: ${ok ? 'ok' : 'FAIL'}`);
     if (!ok) process.exit(1);
   }
@@ -60,7 +70,7 @@ function main(args: string[]): void {
   const saved = read(), gone = lost(saved, source);
   for (const l of gone) console.log(`LOST ${l.replace('\t', '::')}`);
   console.log(`saved hook names: ${saved.length} released, ${gone.length} lost`);
-  if (gone.length || saved.length < 1000) process.exit(1);
+  if (failed(gone.length, saved.length)) process.exit(1);
 }
 
 if (resolve(process.argv[1] ?? '') === import.meta.filename) main(process.argv.slice(2));

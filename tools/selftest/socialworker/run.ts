@@ -42,6 +42,17 @@ const visits = ['SocialWorkerChildAbuseSituation', 'SocialWorkerAdoptionSituatio
             }
             public override void CleanUp() { AlarmManager.Global.RemoveAlarm(mAlarmHandle); base.CleanUp(); }
         }
+        public class Later : State
+        {
+            public Later(${t} p) { Parent = p; }
+            AlarmHandle mAlarmHandle;
+            public override void Init(Visit p)
+            {
+                mAlarmHandle = AlarmManager.Global.AddAlarm(1f, TimeUnit.Minutes, new AlarmTimerCallback(Tick), "EA", AlarmType.AlwaysPersisted, p.Worker);
+                AlarmManager.Global.Timers[0].RepeatLength = 1f;
+            }
+            void Tick() { }
+        }
         public class RouteToLot : RouteState
         {
             public RouteToLot(${t} p) { Parent = p; }

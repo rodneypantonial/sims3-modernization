@@ -12,11 +12,13 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
-// In the game a Precreate stub receives EA's body at the swap; here it calls the fake formatter.
-let n = 0;
+// In the game a Precreate or Write stub receives EA's body at the swap; here it calls the fake formatter.
+let n = 0, w = 0;
 const hooks = readFileSync(join(SRC, 'SaveNames.cs'), 'utf8').replace(/(object PrecreateOrig\([^)]*\) \{ return )null;/g,
-  (_, a) => `${a}ScriptCore.${['DelegateFormatter', 'MulticastDelegateFormatter'][n++]}.Ea(reader, pr, type);`);
-if (n !== 2) throw new Error(`expected 2 PrecreateOrig stubs, found ${n}`);
+  (_, a) => `${a}ScriptCore.${['DelegateFormatter', 'MulticastDelegateFormatter'][n++]}.Ea(reader, pr, type);`)
+  .replace(/(public void WriteOrig\(object obj, FastStreamWriter writer, IPersistWriter pw\) \{) \}/g,
+  (_, a) => `${a} ${['DelegateFormatter.EaWrite(obj, pw)', 'MulticastDelegateFormatter.EaWrite(obj, writer, pw)'][w++].replace(/^/, 'ScriptCore.')}; }`);
+if (n !== 2 || w !== 2) throw new Error(`expected 2 PrecreateOrig and 2 WriteOrig stubs, found ${n} and ${w}`);
 const copy = join(out, 'SaveNames.stubbed.cs');
 writeFileSync(copy, hooks);
 const exe = join(out, 'savenames-test.exe');

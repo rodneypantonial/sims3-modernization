@@ -26,15 +26,28 @@ During our 10-minute teen check EA's own return alarm is still in the save (`mNo
 - `SaveNames.cs`: plain `Patch` calls again, so that check-live-map and the swap audit see the four formatter hooks.
 - Swap audit: eight rows added and read by hand (four waits, four formatter hooks).
 
-## Plant growth alarms lost in older saves: not built, what is known
+## Plant growth alarms lost in older saves: built
+
+`PlantAlarms.cs`, switch `plantalarmrepair` (`kPlantAlarmRepair`, on), called once at every world load; suite `tools/selftest/plantalarms/run.ts`.
+
+- A plant whose handle is in no `mTimers` (the world's and every lot's) gets EA's alarm again, with the same values as `Plant.OnCreation`, and its last evaluation time is set to now. Growing, dead and harvestable plants and plants in an inventory alike; household plants too.
+- Left alone: a plant with a known handle (also when the alarm is due now or is kept by another lot), the constructor's invalid handle, a destroyed plant.
+- One log line with the number repaired and the number of errors; no line when every plant is healthy.
+- Not proven: that `Queries.GetObjects<Plant>` returns plants in an inventory [inferred]. Lots that are parked at world load have no plants to repair; their plants are looked at in a later load where the lot is there. No game run yet.
+
+What is known about the alarm:
 
 - [verified, IL, EA 1.69] Only `Plant.OnCreation` makes the alarm (5:00 plus a random part of the variance, all days, type 0, `GameObject.AddAlarmDay`); nothing removes it. `CrystalPlant` calls it too; no other Plant subclass overrides it. So no Plant class goes without it by design; only the constructor's invalid handle means it was never made. `GardenStation` has its own field of the same name and is not a Plant.
 - `mDailyEvaluatePlantGrowthAlarm` and `mLastEvaluationTime` are normal saved fields. Look the handle up in `mTimers` of the plant's lot AND of `AlarmManager.Global` (`MoveAlarms`).
 - `OnCreation` also sets `mLastEvaluationTime` to now. A repair must do that too, or the first evaluation counts the whole lost time at once (docs/593 G2).
-- Open: EA drops a repeating alarm whose callback threw, so a missing alarm is not proof that our mod lost it; and parked lots at world load.
+- EA drops a repeating alarm whose callback threw, so a missing alarm is not proof that our mod lost it. The repair sets it again at the next load in both cases.
 
 ## Open
 
+- **Next (sixth agent stopped at its context limit, 635bafc8e):** the plant repair is not compiled against the game's assemblies yet, and none of its 16 mutants was run. Offline suites pass: plantalarms 81 checks, savenames 194. The two old survivors below now have cases (read with the switch off; two overloads of one hook class), their mutants were not run again.
+  1. Wait until the checks of `bugfix/vninst-stack-1214` and the gate of `test/save-removal-1214` are done (they go first) and no timing job runs.
+  2. `bash <scratchpad>/sal/line.sh pb.sh` (free slot, capped): both builds to the new folders `game-copy/save-alarms-1214b-ea169` and `-steam167` (stops when one exists), suites, mutants of the four files, `selftest-all.ts`. Results in `sal/pb.log`.
+  3. Check that `git status` shows no leftover mutant. Register both packages in `builds.json` as `ts3fixes.package.save-alarms-1214b-<edition>` (`sal/reg.mjs` did it for the old names), then commit and push with `sal/push.sh`. The packages of 1f392bf6b stay as they are: a game test uses them.
 - Packages from 1f392bf6b: `ts3fixes.package.save-alarms-1214-ea169` (sha256 1487176ba5f6, build name in the tuning `save-alarms-1214-ea169`) and `ts3fixes.package.save-alarms-1214-steam167` (sha256 bff0ed3c34c4, build name in the tuning `save-alarms-1214-steam167`). They replace the "Open" builds above; the version line is that build name.
 - Mutants: SwOnLot 24 of 24 killed, SaveNames 19 of 20, SaveNamesCore 20 of 21. Two survivors, not judged yet: "reader drops the result of the game" and "old name by the game's types only". Each needs a case or a proof that it changes nothing.
 - `selftest-all.ts` was not run on this state. The four visit types have no forced repro in the game.
