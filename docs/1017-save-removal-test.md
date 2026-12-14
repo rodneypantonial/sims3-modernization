@@ -4,7 +4,7 @@ Question: does a save made with our mod lose game timers (alarms by callback nam
 
 ## Design
 - Queue 1 (`save-removal-1-1214-ea|steam`): unmodded reference (make, one game day), the released v0.3.4 files (make, day without the mod = loss expected, day with the mod = control). Stops at the first FAIL.
-- Queue 2 (`save-removal-2-1214-ea|steam`): the v0.3.4 save loaded and saved once by the fixed build (`ts3fixes.package.save-alarms-1214-ea169|steam167`, released v0.3.4 asi and ini), then without the mod; a save made by the fixed build, without the mod and with it. Saves it needs from queue 1: `SaveRm-v034` (`savesFromEarlierQueue`).
+- Queue 2 (`save-removal-2-1214-ea|steam`): the v0.3.4 save loaded and saved once by the fixed build (`ts3fixes.package.v035-saves2-1214-ea169|steam167`, the v0.3.5 candidate of bugfix/v035-saves-1214, with the released v0.3.4 asi and ini), then without the mod; a save made by the fixed build, without the mod and with it. Saves it needs from queue 1: `SaveRm-v034` (`savesFromEarlierQueue`).
 - Verdict: `save-removal-verdict.ts` (names with a count before the save and 0 after the load, minus those the unmodded arm also loses; plant growth steps; plants and pregnancy alarms from the repro gates) and `save-names.ts` per save.
 
 ## Pre-mortem: what could make the test prove nothing
