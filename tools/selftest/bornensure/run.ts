@@ -47,7 +47,7 @@ need(/if \(left <= 0\) return false;\s+try \{ CslLoadNowLeft\(\); \} catch \(Exc
 need(/if \(!spi && CslKeepLoaded\(id, why\)\) return true;/.test(born) && born.split('sCslNoReader.Clear();').length === 3, 'a lot whose saved objects are in and has no reader is never loaded again');
 need(/bool blind = !spi && k\.Defer && sCslReader == null;/.test(born) && /SgPageInEnd\(k, rc\);\s+try \{ CslBlindIn\(id, blind, rc\); \}/.test(born), 'a page-in without its reader is marked after its result');
 need(/bool refuse = SgOutRefuse\(ids, ignored, why\);\s+if \(ids != null\) left = ids\.Count;/.test(src('CloudedSaveLoad.cs')), 'the refusal names the lots without scripts');
-need(/ClSavePost\(r, SwMarkFile\(g_swTravel, /.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8')), 'a travel save writes a list without a mark');
+need(/ClSavePost\(r, SwMarkFile\(g_swTravel, |const wchar_t\* const done = SwMarkFile\(g_swTravel, g_swNhd\);\s+ClSavePost\(r, done\);/.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8')), 'a travel save writes a list without a mark');
 if (fails.length) { fails.forEach(f => console.log('FAIL wiring: ' + f)); process.exit(1); }
 
 const mutants: [string, string, string][] = [
