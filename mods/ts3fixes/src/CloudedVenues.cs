@@ -17,9 +17,11 @@ namespace Ts3Fixes
     // Switch kCloudedVenues (default off) on top of cloudedborn. The mark lifts rule 14 through CloudedCore.Decide(f, vacant,
     // venues); rabbit holes, role givers, untagged lots (§43.4), resorts keep their pins and rules.
     // Destination page-in, synchronous, before the original body (a born lot not listed = no-op):
-    //   H1 InteractionInstance.StartInteraction (every run, queued or not; covers VisitCommunityLot / GoToLot). Its one caller is
-    //      RunInteractionWithoutCleanup, before it reads the target; it returns before the interaction yields, so no frame of
-    //      ours is on a saved stack (docs/1016). Installed only with kCloudedVenues on (ApplyVnInst, from ApplyTuned)
+    //   H1 every run, queued or not (covers VisitCommunityLot / GoToLot), on two small methods that InteractionInstance
+    //      .RunInteractionWithoutCleanup calls before Run and that cannot yield, so no frame of ours is on a saved stack
+    //      (docs/1016): InteractionQueue.PushRunningInteraction (its one caller; not called for immediate interactions) and
+    //      InteractionInstance.get_StandardEntryCalled (its first call; used for immediate interactions only). Not on
+    //      StartInteraction: LeaveConversation in it can yield. Installed only with kCloudedVenues on (ApplyVnInst, from ApplyTuned)
     //   H2 InteractionQueue.InsertInteraction (the one private insert every Add / AddNext / PushAsContinuation /
     //      ForceSituationSpecificInteraction (H7) ends in: early page-in while the Sim is still on its way)
     //   H5 Service.CreateSituation, H6 ServiceSituation.DoRouteToLot (service Sims, may teleport onto the lot)
@@ -91,17 +93,31 @@ namespace Ts3Fixes
         static void ApplyVnInst()
         {
             if (!Instantiator.kCloudedVenues) return;
-            TunedLog("kCloudedVenues", Patch(typeof(InteractionInstance), "StartInteraction", Type.EmptyTypes, typeof(VnStart), "StartHook", "StartOrig"), "InteractionInstance.StartInteraction");
+            TunedLog("kCloudedVenues", Patch(typeof(InteractionQueue), "PushRunningInteraction", new Type[] { typeof(InteractionInstance) }, typeof(VnRun), "RunningHook", "RunningOrig"), "InteractionQueue.PushRunningInteraction");
+            TunedLog("kCloudedVenues", Patch(typeof(InteractionInstance), "get_StandardEntryCalled", Type.EmptyTypes, typeof(VnImmediate), "EnteredHook", "EnteredOrig"), "InteractionInstance.get_StandardEntryCalled");
         }
 
-        public class VnStart
+        public class VnRun
         {
-            public void StartHook()
+            public void RunningHook(InteractionInstance ii)
             {
-                try { InteractionInstance ii = (InteractionInstance)(object)this; VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
-                StartOrig();
+                try { if (ii != null) VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
+                RunningOrig(ii);
             }
-            public void StartOrig() { } // receives InteractionInstance.StartInteraction()
+            public void RunningOrig(InteractionInstance ii) { } // receives InteractionQueue.PushRunningInteraction(ii)
+        }
+
+        // shortcut: the getter is also read by Cleanup, so an immediate interaction dropped before it ran pages its lot in too
+        // (harmless, the lot is only born again later); upgrade if "venue run" lines show up for interactions that never ran
+        public class VnImmediate
+        {
+            public bool EnteredHook()
+            {
+                bool entered = EnteredOrig();
+                try { InteractionInstance ii = (InteractionInstance)(object)this; if (!entered && ii is IImmediateInteraction && !OnWorker()) VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
+                return entered;
+            }
+            public bool EnteredOrig() { return false; } // receives InteractionInstance.get_StandardEntryCalled()
         }
 
         // docs/1016: landing place for saves by v0.3.4 and older, never installed. Their hook frame is named VnInst +
