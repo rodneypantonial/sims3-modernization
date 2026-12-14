@@ -579,8 +579,10 @@ namespace Ts3Fixes
             Rehook();
             // holds a change, our helper calls the body, our code in the stack
             Route held = new Route(); held.DoRouteFail = false;
+            SmQuietBegin(held);  // docs/1016 §14.2: only a quiet walk's route is held
             Set(Walk(1, true, held, "who"), WalkVia(3, new Route()), Task(4, Outer(), new F(typeof(Mine), "Say", 1, new Mine(), 0, "x")));
             Save();
+            SmQuietEnd(held);
             Ok(Stack(2) == "savestackmap stack: n=1 sim=Bo SaveSm scope=household method=Sim.Walk hooks=BuRouteHook result=hook holds a change by=BuRouteHook", Stack(2));
             Ok(Stack(1) == "savestackmap stack: n=2 sim=Pat Town scope=other method=Sim.Walk hooks=BuRouteHook result=our helper calls the body by=BuRouteHook", Stack(1));
             Ok(Stack(0) == "savestackmap stack: n=3 sim=? scope=unknown method=Sim.Loop hooks=none result=our code in the stack by=none", Stack(0));
