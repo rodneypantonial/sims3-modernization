@@ -773,6 +773,8 @@ static void TestClouded() {
                 CL_WM_PP = pp0, CL_RD(W + 0x9C) = v0, CL_RD(W + 0xA0) = v1;
                 const ClU64 w3[] = {1, 2, 3}, o3[] = {3, 1, 2}, o2[] = {3, 1};
                 assert(ClIdsIn(w3, 3, o3, 3) == 3 && ClIdsIn(w3, 3, o2, 2) == 2 && ClIdsIn(o2, 2, w3, 3) == 2);
+                const ClU64 w21[] = {2, 1};
+                assert(ClIdsIn(w21, 2, w3, 3) == 2);  // the second one stands before the last hit
             }
             // the row's ext word, not its object count
             g_clSet[0] = row, g_clSet[0].ext = 0x21, g_clSetN = 1, assert(ClIcExpect((DWORD)lotId, 0, 5) == 0x21 && ClIcExpect((DWORD)lotId + 1, 0, 5) == 0), g_clSetN = 0;
