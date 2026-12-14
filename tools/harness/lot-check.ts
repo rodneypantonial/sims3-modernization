@@ -2,14 +2,16 @@
 //   lot_census {lot, label | same, maxS?}                the live lot (agent lot_objects): total and count per name; polled up to maxS (default 0)
 //   save_lot   {name, world, lot, label | same | lost}   the lot's object record in <user>\Saves\<name>.sims3\<world>_*.nhd, no reload needed
 //                                                        lot "all": one count per lot id; a label answers "... lots=N empty=M" (M = lots without objects)
-//                                                        lot "pairs": per lot the script objects Mailbox* and TrashcanOutside, key "<lot> <class>" (a mailbox without its script is
-//                                                        not counted: missing); more than one of a class on a lot is an error ("more than one"), with or without label / same
+//                                                        lot "pairs": per lot the script objects Mailbox* and TrashcanOutside, key "<lot> <class>" (a mailbox whose
+//                                                        script has no saved number, index -1, lost its script: an error, with or without label / same); more than one of a class on a lot is an error ("more than one"), with or without label / same
 // label keeps the counts. same: no name may be fewer than under that label (more is only reported: the game went on). lost (a control): answers
 // "lost=yes" when under half of the labelled objects are left, else "lost=no"; the repro judges it with mustMatch.
 //   node tools/harness/lot-check.ts --self-test
 // mutant: ["a missing object passes", "const miss = fewer(was, now),", "const miss: string[] = [],"]
 // mutant: ["an empty lot not counted", "filter(n => !n).length", "filter(n => n < 0).length"]
 // mutant: ["a second mailbox on a lot passes", "dup = pairs ? Object.entries(now.names).filter(([, v]) => v > 1) : [];", "dup: [string, number][] = [];"]
+// mutant: ["a mailbox without its script passes", "const lost = pairs ? Object.keys(now.names).filter(k => k.endsWith(NO_SCRIPT)) : [];", "const lost: string[] = [];"]
+// mutant: ["index -1 counts as a script", "(s.v < 0 ? NO_SCRIPT : '')", "''"]
 // mutant: ["an empty reference accepted", "if (a.label && !now.total)", "if (false)"]
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,9 +31,16 @@ const fewer = (was: Counts, now: Counts): string[] => [
   ...Object.entries(was.names).filter(([k, v]) => (now.names[k] ?? 0) < v).map(([k, v]) => `${k} ${v}->${now.names[k] ?? 0}`),
   ...(now.total < was.total ? [`total ${was.total}->${now.total}`] : [])];
 
+const NO_SCRIPT = ' without its script';
+// lot "pairs": the key of one object, null = not a mailbox or trash can
+export const pairKey = (lot: bigint, s: { name: string; v: number } | null): string | null => s && PAIR_CLASS.test(s.name) ? `0x${lot.toString(16).toUpperCase().padStart(16, '0')} ${s.name}` + (s.v < 0 ? NO_SCRIPT : '') : null;
+
 export function judge(cmd: string, a: Args, now: Counts, store: LotStore): Answer {
   if (a.label && !now.total) return { ok: false, error: `${cmd}: the reference lot is empty, nothing to compare with` };
-  const pairs = a.lot === 'pairs', dup = pairs ? Object.entries(now.names).filter(([, v]) => v > 1) : [];
+  const pairs = a.lot === 'pairs';
+  const lost = pairs ? Object.keys(now.names).filter(k => k.endsWith(NO_SCRIPT)) : [];
+  if (lost.length) return { ok: false, error: `${cmd} pairs: ${lost.length} without script: ${lost.slice(0, 12).join(', ')}` };
+  const dup = pairs ? Object.entries(now.names).filter(([, v]) => v > 1) : [];
   if (dup.length) return { ok: false, error: `${cmd} pairs: more than one on a lot: ${dup.slice(0, 12).map(([k, v]) => `${k} x${v}`).join(', ')}` };
   const all = pairs ? ` lots=${new Set(Object.keys(now.names).map(k => k.split(' ')[0])).size} mailboxes=${Object.entries(now.names).filter(([k]) => /Mailbox/.test(k)).length} trashcans=${Object.entries(now.names).filter(([k]) => /Trashcan/.test(k)).length}` : a.lot === 'all' ? ` lots=${Object.keys(now.names).length} empty=${Object.values(now.names).filter(n => !n).length}` : '';
   if (a.label) { store.set(`${cmd}/${a.label}`, now); return { ok: true, result: `${cmd} ${a.label} objects=${now.total}${all}` }; }
@@ -55,7 +64,7 @@ export function saveLotCounts(user: string, name: string, world: string, lot: st
   const objs = (e: (typeof ix)[number]) => readLot(get(e), i => i < O.n && O.o[O.off(i)] === TAG.Object ? O.classes[O.o.readInt32LE(O.off(i) + 1)].name : '').objs;
   if (lot === 'pairs') {
     const n: Record<string, number> = {};
-    for (const e of recs) for (const o of objs(e)) if (o.script && PAIR_CLASS.test(o.script.name)) { const k = `0x${e.inst.toString(16).toUpperCase().padStart(16, '0')} ${o.script.name}`; n[k] = (n[k] ?? 0) + 1; }
+    for (const e of recs) for (const o of objs(e)) { const k = pairKey(e.inst, o.script); if (k) n[k] = (n[k] ?? 0) + 1; }
     return { total: Object.values(n).reduce((x, y) => x + y, 0), names: n };
   }
   if (lot !== 'all') return count(objs(recs[0]).map(o => o.script?.name ?? '(no script)'));
@@ -110,6 +119,11 @@ if (process.argv[1]?.endsWith('lot-check.ts') && process.argv[2] === '--self-tes
   assert.match(judge('save_lot', { lot: 'pairs', same: 'p' }, c({ [`0x01 ${M}`]: 1, [`0x01 ${T}`]: 1, [`0x02 ${M}`]: 1 }), st).error!, /same=NO .*fewer .*0x02 .*TrashcanOutside 1->0/);
   assert.equal(judge('save_lot', { lot: 'pairs', same: 'p' }, c({ [`0x01 ${M}`]: 2, [`0x01 ${T}`]: 1, [`0x02 ${M}`]: 1, [`0x02 ${T}`]: 1 }), st).error, `save_lot pairs: more than one on a lot: 0x01 ${M} x2`);
   assert.match(judge('save_lot', { lot: 'pairs', label: 'q' }, c({ [`0x01 ${T}`]: 3 }), st).error!, /more than one on a lot: 0x01 .* x3/);
+  // script index -1 (the object came back without its saved script): fails as a label and against one; -1 without a name is no mailbox
+  assert.equal(pairKey(1n, { name: M, v: 7 }), `0x0000000000000001 ${M}`);
+  assert.equal(pairKey(1n, { name: '', v: -1 }), null);
+  const bad1 = c({ [`0x01 ${M}`]: 1, [pairKey(2n, { name: M, v: -1 })!]: 1 });
+  for (const a of [{ lot: 'pairs', label: 'z' }, { lot: 'pairs', same: 'p' }]) assert.equal(judge('save_lot', a, bad1, st).error, `save_lot pairs: 1 without script: 0x0000000000000002 ${M} without its script`);
   assert.equal(judge('save_lot', { lot: 'all', label: 'r' }, c({ '0x01': 2 }), st).ok, true, 'only "pairs" has the limit');
   assert.equal(judge('save_lot', { same: 'nolabel' }, full, st).ok, false);
   assert.equal(judge('lot_census', { same: 'ref' }, full, st).ok, false, 'labels of the two steps do not mix');
