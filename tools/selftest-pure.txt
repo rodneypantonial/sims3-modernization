@@ -573,3 +573,6 @@ tools/selftest/frontroomonce/run.ts PURE
 tools/selftest/invbuffsweep/run.ts PURE
 tools/selftest/socialjigclip/run.ts PURE
 tools/selftest/wishcontent/run.ts PURE
+tools/selftest/savenames/run.ts PURE
+tools/selftest/plantalarms/run.ts PURE
+tools/saved-hook-names.ts PURE

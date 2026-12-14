@@ -43845,7 +43845,7 @@
   {
     "id": "bp-socialworker-onlot",
     "bug": "issue #87: SocialWorker*Situation WaitToRoute.Init goes to RouteToLot at once when the worker is already on the lot, inside the situation's constructor; child abuse then sleeps (ShiftKidsToNewHouseholds / MoveSimDescriptionToNewHousehold): NotSupportedException \"yield in a non-yielding context\", a half-built situation left in Situation.sAllSituations",
-    "fix": "ts3fixes socialworkeronlot (EaFixes.cs, default off): that on-lot RouteToLot.Init runs 1 sim-minute later from a yielding alarm, if the situation is still in that state",
+    "fix": "ts3fixes socialworkeronlot (EaFixes.cs, default off): the on-lot visit waits 1 sim-minute in WaitToRoute on EA's own saved alarm, marked as yielding (SwOnLot.cs)",
     "save": "Baseline-BP",
     "note": "NATURAL ONLY (no forced trigger built): forcing a child abuse visit takes the household's children; the on-lot case needs a social worker already on the lot (e.g. there for a neglected pet). This entry only reads state: \"swstate\" lists social worker situations and their state; a SocialWorker*Situation/RouteToLot that stays with the worker idle is the bug's leftover. Watch socialworkeronlot_deferred / _dropped in long natural runs with the switch on.",
     "steps": [
@@ -43871,7 +43871,7 @@
         "note": "socialworkeronlot_deferred / _dropped"
       }
     ],
-    "expect": "swstate lists no SocialWorker*Situation/RouteToLot that stays for more than a few sim-hours; with the switch on, every deferred visit runs (socialworkeronlot_dropped only when the situation ended first) and no NotSupportedException from SocialWorker* in ScriptError files."
+    "expect": "swstate lists no SocialWorker*Situation/RouteToLot that stays for more than a few sim-hours; with the switch on, every visit that waited (socialworkeronlot_deferred) runs and no NotSupportedException from SocialWorker* in ScriptError files."
   },
   {
     "id": "posture-pop-loop-check",
