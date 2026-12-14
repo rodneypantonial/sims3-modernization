@@ -61,7 +61,7 @@ static class SaveStackMapTest
         public object This;
         public object[] Args = new object[0], Locals = new object[0];
         public int Params;
-        public bool HasThis, SameTypes = true, AreaUnknown, Reviewed = true, Held;
+        public bool HasThis, SameTypes = true, AreaUnknown, Reviewed = true, Held, Helpers = true;
         public long Depth, CodeDepth, Ret, ArgsAt;
         public List<Real> Refs = new List<Real>();  // null = points nowhere we know
         public bool Ours { get { return Kind == Kind.Helper || Kind == Kind.Stub; } }
@@ -115,6 +115,7 @@ static class SaveStackMapTest
             f.Level = r.Level;
             f.Reviewed = r.Reviewed;
             f.Held = r.Held;
+            f.Helpers = r.Helpers;
             f.SameSignature = r.SameTypes;
             f.TypesFit = r.M == null || Fits(r);
             f.Twin = r.Kind == Kind.Stub && r.Level == 0 && sums[r.M.Sum] != 1;
@@ -354,6 +355,13 @@ static class SaveStackMapTest
                 if (what != 1) rs[top].ArgsAt += by;
                 return Reason.Depth;
             }
+            case 14:
+            {
+                // F1 (BuRouteHook): a hook that may not have helpers, with one of ours between it and the body
+                rs[top].Helpers = false;
+                if (Find(rs, Kind.Helper, g, -1) < 0) rs.Insert(top + 1, Helper(rnd, g));
+                return Reason.Helper;
+            }
             default:
             {
                 if (top == 0 || rs[top - 1] == null) return Reason.Plain;
@@ -362,7 +370,7 @@ static class SaveStackMapTest
             }
         }
     }
-    const int kFaults = 15;
+    const int kFaults = 16;
 
     // The invariant: as it came in, or a stack the game takes. Returns the reason.
     static Reason Check(Stack st, string what)
@@ -380,6 +388,12 @@ static class SaveStackMapTest
         string bad = Load(w, sums);
         Ok(bad == null, what + ": game refuses frame " + bad);
         for (int i = 0; i < st.Rs.Count; i++) Ok(r.Written(i) >= 0 || st.Rs[i].Reviewed && !st.Rs[i].Held && (st.Rs[i].Ours || st.Rs[i].Kind == Kind.Top), what + ": left out frame " + i);
+        for (int i = 0; i < st.Rs.Count; i++)
+            if (r.Written(i) < 0 && st.Rs[i].Kind == Kind.Helper)
+            {
+                int top = Find(st.Rs, Kind.Top, st.Rs[i].Group, -1);
+                Ok(top >= 0 && st.Rs[top].Helpers, what + ": helper " + i + " left out under a hook that may have none");
+            }
         return why;
     }
 
@@ -427,6 +441,17 @@ static class SaveStackMapTest
         Ok(Why(F(1, 0, true), F(1, 0, false)) == Reason.Other, "hooked method without a hook");
         Ok(SaveStackMap.Decide(null, out w) == null && w == Reason.Error, "no list");
         Ok(Why(F(1, 1, true), F(1, 0, true)) == Reason.Other, "hooked method itself at the body's level");
+        // F1: BuRouteHook's rules call the body from a helper, with a route of their own; the save would hand that walk's answer
+        // to DoRoute's caller. A hook that may not have helpers refuses; one that may, maps.
+        Frame ht = F(1, 1, true), hh = F(0, 0, false), hb = F(1, 0, false);
+        hh.Ours = true;
+        Ok(Why(ht, hh, hb) == Reason.Mapped, "helper between, allowed");
+        ht.Helpers = false;
+        Ok(Why(ht, hh, hb) == Reason.Helper, "helper between a hook that may have none and its body");
+        Ok(Why(ht, hb) == Reason.Mapped, "no helper between a hook that may have none and its body");
+        Frame h2 = F(1, 2, true), s1 = F(1, 1, false);
+        h2.Helpers = false;
+        Ok(Why(h2, s1, hh, hb) == Reason.Helper, "helper between two stubs of a hook that may have none");
         Frame a = F(0, 0, false), t = F(1, 1, true), b = F(1, 0, false), last = F(0, 0, false);
         a.Depth = 2; a.ArgArea = 16; t.Params = b.Params = 1; t.HasThis = b.HasThis = true; t.This = b.This = new object();
         t.Args = 40; t.Ret = 48;  // 16 + 2 * 8 + 8 for this; one argument

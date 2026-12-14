@@ -39,7 +39,7 @@ namespace Ts3Fixes
             public int Id, Hooks;
             public MethodInfo Live;
             public Type Return;  // the game's
-            public bool Reviewed = true, Route;
+            public bool Reviewed = true, Route, Helpers = true;
         }
         class SmStub { public SmTarget On; public int Level; public bool Same; }
 
@@ -52,6 +52,12 @@ namespace Ts3Fixes
             typeof(VnInst), typeof(FvRouteHook), typeof(RwRadialHook), typeof(SfHook), typeof(LoopIdleHook), typeof(SrSetupHook),
             typeof(ReceiveHook), typeof(SyncWaitHook), typeof(BuRouteHook)
         };
+
+        // Of those, the hooks whose helpers between the hook and the game's body pass the hook's own arguments on and return the
+        // body's answer as it is (docs/1016 §12). Every other hook: a helper between = "our helper calls the body". BuRouteHook
+        // is not here: its rules walk other routes from helpers (BlockedUse.cs RouteUse, RouteSnap, RouteReach, RouteReach2,
+        // RouteView, RouteSocial, RouteStuck) and put route changes back after the body (RouteJig, RouteUse, RouteReach2).
+        static readonly Type[] sSmHelpers = { typeof(ReceiveHook), typeof(SyncWaitHook) };
 
         static void ApplySaveStacks()
         {
@@ -75,6 +81,7 @@ namespace Ts3Fixes
                 sSmTargets[t.MethodHandle.Value] = r;
             }
             if (Array.IndexOf(sSmAllowed, hook) < 0) r.Reviewed = false;
+            if (Array.IndexOf(sSmHelpers, hook) < 0) r.Helpers = false;
             if (hook == typeof(BuRouteHook)) r.Route = true;
             if (stub != null)
             {
@@ -251,6 +258,7 @@ namespace Ts3Fixes
                 x.Level = m.Level;
                 x.Top = m.Top;
                 x.Reviewed = m.On == null || m.On.Reviewed;
+                x.Helpers = m.On == null || m.On.Helpers;
                 x.SameSignature = m.Same;
                 x.Params = m.Types == null ? 0 : m.Types.Length;
                 x.HasThis = m.HasThis;
@@ -360,6 +368,7 @@ namespace Ts3Fixes
 // mutant: ["switch ignored","!ShortcutOn(\"savestackmap\") || ",""]
 // mutant: ["refused hook ignored"," || SaveStackMap.Refused != 0",""]
 // mutant: ["not reviewed hooks pass","if (Array.IndexOf(sSmAllowed, hook) < 0) r.Reviewed = false;",""]
+// mutant: ["any hook may have helpers","if (Array.IndexOf(sSmHelpers, hook) < 0) r.Helpers = false;",""]
 // mutant: ["route hook not marked","if (hook == typeof(BuRouteHook)) r.Route = true;",""]
 // mutant: ["stub level off by one","s.Level = r.Hooks;","s.Level = r.Hooks + 1;"]
 // mutant: ["return type not compared","stub.ReturnType == r.Return && ",""]
@@ -395,6 +404,7 @@ namespace Ts3Fixes
 // mutant: ["error not counted","SaveStackMap.Failed(r != null);",""]
 // mutant: ["mapped not taken back","SaveStackMap.Failed(r != null);","SaveStackMap.Failed(false);"]
 // mutant: ["review not looked at","x.Reviewed = m.On == null || m.On.Reviewed;",""]
+// mutant: ["helpers not looked at","x.Helpers = m.On == null || m.On.Helpers;",""]
 // mutant: ["signature not looked at","x.SameSignature = m.Same;",""]
 // mutant: ["this not compared","x.This = fs[i].mThisObj;",""]
 // mutant: ["twin not looked at","f[i].Twin = !SsFinds(fs[i].mMethodHandle, fs[i].mMethodChecksum);",";"]
