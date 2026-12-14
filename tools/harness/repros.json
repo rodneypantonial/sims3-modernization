@@ -249429,7 +249429,7 @@
           "all": [
             {
               "path": "household_plants",
-              "atLeast": 4
+              "equals": 4
             },
             {
               "path": "household_plants_no_alarm",
@@ -249448,6 +249448,18 @@
           "maxS": 30
         },
         "note": "census right after the load"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "after every load, in every arm in the same way: it is not known that the forced summer survives a load, and frost makes plants dormant"
       },
       {
         "cmd": "set_speed",
@@ -249635,7 +249647,7 @@
           "all": [
             {
               "path": "household_plants",
-              "atLeast": 4
+              "equals": 4
             },
             {
               "path": "household_plants_no_alarm",
@@ -249648,15 +249660,19 @@
             {
               "path": "household_pregnant_no_alarm",
               "equals": 0
+            },
+            {
+              "path": "plants",
+              "matches": "^(?![\\s\\S]*\\{(?=[^{}]*\"household\":true)(?=[^{}]*\"state_n\":0[,}])(?=[^{}]*\"progress\":0[,}])[^{}]*\\})"
             }
           ],
           "everyS": 5,
           "maxS": 30
         },
-        "note": "census after one game day"
+        "note": "census after one game day; every household plant has grown (none is still at state 0 with progress 0)"
       }
     ],
-    "expect": "plants and pregnancy keep their alarms, the meal goes bad, the pregnancy reaches hour 71 and the baby is born within the day"
+    "expect": "exactly four household plants with one growth alarm each, right after the load and a game day later, all four grown; the pregnancy keeps its alarm, the meal goes bad, the pregnancy reaches hour 71 and the baby is born within the day"
   },
   {
     "id": "save-removal-timers-day-lost",
@@ -249716,7 +249732,7 @@
           "all": [
             {
               "path": "household_plants",
-              "atLeast": 4
+              "equals": 4
             },
             {
               "path": "household_plants_no_alarm",
@@ -249727,6 +249743,18 @@
           "maxS": 30
         },
         "note": "census right after the load"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "after every load, in every arm in the same way: it is not known that the forced summer survives a load, and frost makes plants dormant"
       },
       {
         "cmd": "set_speed",
@@ -250377,7 +250405,7 @@
           "all": [
             {
               "path": "household_plants",
-              "atLeast": 4
+              "equals": 4
             },
             {
               "path": "household_plants_no_alarm",
@@ -250390,6 +250418,103 @@
         "note": "census after one game day"
       }
     ],
-    "expect": "at least one household plant without a growth alarm, right after the load and a game day later"
+    "expect": "exactly four household plants, at least one of them without a growth alarm, right after the load and a game day later"
+  },
+  {
+    "id": "save-removal-timers-resave",
+    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "fix": "hook classes a save can name are resolved to EA names (docs/1016)",
+    "save": "SaveRm3-v034",
+    "memory": false,
+    "note": "An old save is healed by loading and saving it once with the fixed build. Loads the v0.3.4 save of the same queue, saves it as SaveRm3-up; the v0.3.4 save is only read. No game time is skipped, so the start times of the food and the pregnancy stay those of the v0.3.4 make log.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_pregnant_no_alarm",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census after loading the v0.3.4 save with the fixed build: nothing lost"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "after every load, in every arm in the same way: it is not known that the forced summer survives a load, and frost makes plants dormant"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveRm3-up"
+        },
+        "waitS": 60,
+        "note": "saved again by the fixed build"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save is finished"
+      }
+    ],
+    "expect": "exactly four household plants with one growth alarm each and the save is written"
   }
 ]

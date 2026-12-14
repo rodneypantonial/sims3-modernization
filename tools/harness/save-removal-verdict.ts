@@ -11,6 +11,7 @@
 // An event counts only when its value was read back as true; its time is the next `time` answer. With --expect-lost a missing or late
 // event is printed, not judged; a save without the food or the pregnancy fails there too.
 // Exit: 0 PASS, 1 FAIL, 2 no verdict (a census is missing or cut, or that counter was not armed).
+import { condMet, type UntilCond } from './repro-loop.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // mutant: ["plants stopped growing not judged","if (xs > vs) bad.push('plants stopped growing');",""]
@@ -189,6 +190,19 @@ function selfCheck() {
     for (const r of [T(x), T(x, true), T(ref, false, x)]) { assert.ok(!r.pass, 'a kind missing before the save fails'); assert.match(r.lines.at(-1)!, why); }
   }
   assert.throws(() => timers(line(c()), dy()), /no start time/);
+  // the plant gates of the day repros (repros.json) against census rows as the game answered them (removal1-1214, 2026-12-14)
+  const repro = (id: string) => (JSON.parse(readFileSync(new URL('repros.json', import.meta.url), 'utf8')) as { id: string; steps: any[] }[]).find(r => r.id === id)!;
+  const row = (state_n: number, progress: number, household = true) => ({ dormant: false, progress, alarms: 1, evaluated: 347.272888, state_n, state: 'Planted', type: 'HarvestPlantFrostable', household, id: '18433797282633511792' });
+  const gates = (id: string) => repro(id).steps.filter(s => s.cmd === 'save_census').map(s => s.until.all as UntilCond[]);
+  const met = (g: UntilCond[], v: any) => g.every(x => condMet(x, v[x.path]));
+  const census = (o: object) => ({ household_plants: 4, household_plants_no_alarm: 0, plants_double: 0, household_pregnant_no_alarm: 0, plants: [row(0, 0, false), row(1, 0), row(0, 0.25), row(2, 0.5), row(1, 0)], ...o });
+  const [first, last] = gates('save-removal-timers-day'), young = { plants: [row(4, 0, false), row(0, 0), row(0, 0), row(0, 0), row(0, 0)] };
+  assert.ok(met(first, census(young)), 'planted and not grown is right after the load'); assert.ok(met(last, census({})), 'all grown; a wild plant at 0 does not count');
+  assert.ok(!met(last, census(young)), 'none grown'); assert.ok(!met(last, census({ plants: [row(1, 0), row(1, 0), row(1, 0), row(0, 0)] })), 'one of four not grown');
+  assert.ok(!met(last, census({ plants: [Object.fromEntries(Object.entries(row(0, 0)).reverse())] })), 'keys in another order');
+  for (const g of [first, last]) for (const o of [{ household_plants: 3 }, { household_plants: 5 }, { household_plants: 0 }, { household_plants_no_alarm: 1 }, { plants_double: 1 }]) assert.ok(!met(g, census({ ...o })), JSON.stringify(o));
+  for (const g of gates('save-removal-timers-day-lost')) { assert.ok(met(g, census({ household_plants_no_alarm: 4 }))); assert.ok(!met(g, census({}))); assert.ok(!met(g, census({ household_plants: 3, household_plants_no_alarm: 3 }))); }
+  assert.ok(gates('save-removal-timers-resave').length === 1 && !met(gates('save-removal-timers-resave')[0], census({ household_plants: 3 })));
   console.log('save-removal-verdict self-check ok');
 }
 
