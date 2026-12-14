@@ -37,8 +37,62 @@ namespace Ts3Fixes
         static void PwLotWhole(ulong lotId)
         {
             PwReset();
-            try { CbFirst(LotManager.GetLot(lotId), "play"); }
+            PwAsk(lotId, "play");
+            // not a task here: what is left is waited for in WaitForLotHook, before EA's own wait
+            if (PwOut(lotId)) DiagLine("play: lot 0x" + lotId.ToString("X16") + " is not in yet at Play, the loading screen waits for it");
+        }
+
+        // not in: clouded, half dropped, loading, or only half there. Not readable = not in.
+        static bool PwOut(ulong id)
+        {
+            try { return HpClouded(id) || sSgPartial.ContainsKey(id) || sSgNoScript.ContainsKey(id); }
+            catch (Exception) { return true; }
+        }
+
+        // one try: a drop of this lot ends first, then the page-in. Still out = it also waits in the page-in queue.
+        static void PwAsk(ulong id, string why)
+        {
+            try
+            {
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null) return;
+                if (RcSlicing(id)) RcSliceFlushLot(lot, why);
+                CbFirst(lot, why);
+                if (CbIndex(id) >= 0) sCbAfterFlush.Defer(id, why);
+            }
             catch (Exception e) { DiagLine("play: page-in of the chosen lot threw " + e.GetType().Name + ": " + e.Message); }
+        }
+
+        // in a task only: the chosen lot is in before the flow goes on. false = its page-in failed or the limit is over.
+        static bool PwLotIn(ulong id)
+        {
+            PwAsk(id, "play wait");
+            int last = System.Environment.TickCount, ms = 0, asked = 0;
+            for (bool first = true; ; first = false)
+            {
+                bool failed = true;
+                try { failed = !HpClouded(id) || CbBackedOff(id) || SgHold(id); } catch (Exception) { }
+                PlayInStep st = PlayWaitCore.InStep(PwOut(id), failed, ms, CloudedLimits.kLoadMs);
+                if (st == PlayInStep.Wait && first) PatchCounters()[CloudedLimits.kCtrPlayWait]++;
+                if (st != PlayInStep.Wait)
+                {
+                    if (st == PlayInStep.Limit) LimitHit("play-load", id, ms, CloudedLimits.kLoadMs, "refused");
+                    if (!first || st != PlayInStep.In) DiagLine("play: lot 0x" + id.ToString("X16") + (st == PlayInStep.In ? " is in after " : " is NOT in after ") + ms + " ms" + (st == PlayInStep.Failed ? ", its page-in failed" : ""));
+                    return st == PlayInStep.In;
+                }
+                Simulator.Sleep(0);
+                if (GameStates.IsWorldShuttingDown) return false;
+                int now = System.Environment.TickCount;
+                ms += PlayWaitCore.StepMs(unchecked(now - last)); last = now;
+                if (ms - asked >= 50) { asked = ms; PwAsk(id, "play wait"); }
+            }
+        }
+
+        // PLAYWAIT-1214 CALL PLACE: the only one. The second page-in and the message of bugfix/playwait-1214 (PwFlow.Retry, then
+        // PwFlow.Tell) go here when that branch is merged. Until then the line is all that happens and EA's own wait goes on.
+        static void PwInFailed(ulong id)
+        {
+            DiagLine("play: ERROR the chosen lot 0x" + id.ToString("X16") + " is not whole, the game goes on without it");
         }
 
         public class PlayWaitHooks
@@ -51,6 +105,7 @@ namespace Ts3Fixes
                 sPwLot = lotID; sPwIn = true; sPwDone = false;
                 try
                 {
+                    if (!PwLotIn(lotID) && !GameStates.IsWorldShuttingDown) PwInFailed(lotID);
                     if (sPwOff || !ShortcutOn("playwaitguard")) return WaitForLotOrig(lotID, waitForSims, waitForObjects);
                     return PwGuarded(this, lotID, waitForSims, waitForObjects);
                 }
@@ -127,7 +182,7 @@ namespace Ts3Fixes
             catch (Exception) { }
             try { f.OursLeft = Math.Max(CbCount(), 0) + sSpiQueue.Count + sCbChecks.Count; } catch (Exception) { }
             // not SpiAny(): that is true whenever the sliced page-in is switched on
-            try { f.OursBusy = sSpiFlight != 0 || sRcSlice != null || SpiLoading(lotId); } catch (Exception) { }
+            try { f.OursBusy = sSpiFlight != 0 || sRcSlice != null && (sRcSlice.Id == lotId || !RcPaused()) || SpiLoading(lotId); } catch (Exception) { }   // a paused drop of another lot does not move
             return f;
         }
 

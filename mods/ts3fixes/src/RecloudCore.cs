@@ -19,6 +19,32 @@ namespace Ts3Fixes
     // Household = the chain meets a Sim or an owner of unknown scope: untouched, never paged.
     // Every class but Paged gets a token in the page, so nothing outside the vector is ever written inline (Atlas P1
     // rerun1-1204 wrote inventory contents inline: 169 objects after page-in for 167 in the page).
+    // Every time limit of a lot going out or coming in, and the counters of lot-race-1214. A limit always ends in one of three ways:
+    // the work is finished at once, rolled back, or refused; each hit has one "lot-limit:" line (Fixes.LimitHit).
+    public static class CloudedLimits
+    {
+        public const int kLoadMs = 15000;          // a load in progress (199 logs: p90 7.6 s, longest 14.2 s up to the end of its check)
+        public const int kDropMs = 15000;          // a take-out in progress (same logs: longest 2.7 s; 726 objects need 6-8 s at the 5 ms slices)
+        public const int kRetryMs = 60000;         // a queued take-out that waits for its Sims to leave
+        public const int kNeededMs = 5000;         // a queued load somebody needs: from then on it goes first
+        // The save's own limits stay in CloudedCore: kSaveRetryMs, kSaveRetryTravelMs (30 s).
+
+        // half of the limit is over: the work gets the full play budget, so that the limit is rarely reached with much left
+        public static bool Hurry(long usedMs, int limitMs) { return usedMs * 2 >= limitMs; }
+        public static bool Over(long usedMs, int limitMs) { return usedMs >= limitMs; }
+        // a queued load is late: not a preload, and waiting since it was asked for and since its deadline
+        public static bool Late(bool preload, long askedUs, long deadlineUs, long nowUs) { return !preload && nowUs - Math.Max(askedUs, deadlineUs) >= kNeededMs * 1000L; }
+
+        // [9377] Play waits for a lot that was not in, [9378] failed queued page-ins that stayed queued, [9379] limits hit,
+        // [9380-9382] route check of the recloud trigger: Sims decided by distance / box / segments
+        public const int kCtrPlayWait = 9377, kCtrRequeued = 9378, kCtrLimit = 9379, kCtrRtDist = 9380, kCtrRtBox = 9381, kCtrRtSeg = 9382;
+
+        public static string Line(string what, ulong id, long ms, long limitMs, string end)
+        {
+            return "lot-limit: " + what + " lot=0x" + id.ToString("X16") + " ms=" + ms + " limit-ms=" + limitMs + " end=" + end;
+        }
+    }
+
     public static class RecloudCore
     {
         // docs/370 §205 (quit cancel): a sliced drop in flight at world quit is dropped, not finished (nothing is saved at quit; a
@@ -550,10 +576,10 @@ namespace Ts3Fixes
 
         // R5 (docs/370 §66): a queued re-cloud runs only unpaused and never during a save, including our pre-save page-in (EA sets
         // SaveGameInProgress inside OptionsModel.SaveGame, after the hook; the page-in yields to the clouded task).
-        // docs/370 §114: the re-cloud drop runs in slices across sim steps. 10 ms of drop work per step: one EA Destroy averages ~2.7 ms on
-        // a big lot (SV Central Park 726 objects in ~1.95 s), so a slice is ~3-4 objects and the step stays inside one 60 fps frame
-        // (16.7 ms) with room for one slow Destroy past the check; a lower budget only adds steps. The check runs before each object.
-        public const long kSliceBudgetUs = 10000;
+        // docs/370 §114: the re-cloud drop runs in slices across sim steps. One EA Destroy averages ~2.7 ms on a big lot (SV Central Park
+        // 726 objects in ~1.95 s) and the check runs before each object, so 5 ms of budget plus one Destroy stays under the 8 ms a step
+        // may take during play. Jobs of the trigger use 1 ms (RtBudget).
+        public const long kSliceBudgetUs = 5000;
         // At least one object per slice (doneThisTick 0): the outside-dead absorb before the loop walks every object token (12660 on SV)
         // and alone took 15-19 ms a step, so the budget was gone before the first Destroy and the drop stalled at 1/190 for 7978 steps
         // (preload-ring-sv-1207 c1207r2f rerun).
@@ -728,7 +754,8 @@ namespace Ts3Fixes
             // true = new entry (logged once); a second ask for the same lot keeps the first reason
             public bool Defer(ulong id, string why) { if (mWhy.ContainsKey(id)) return false; mWhy[id] = why; mOrder.Add(id); return true; }
             public void Done(ulong id) { if (mWhy.Remove(id)) mOrder.Remove(id); }
-            // the oldest entry due now (window over, not backed off), taken out; false = none due
+            // the oldest entry due now (window over, not backed off); it goes to the end and leaves only with Done: a page-in that fails
+            // or throws is asked again. false = none due
             public bool Next(Predicate<ulong> clouded, Converter<ulong, long> sinceFlushUs, Predicate<ulong> backedOff, out ulong id, out string why)
             {
                 for (int i = 0; i < mOrder.Count; i++)
@@ -736,7 +763,7 @@ namespace Ts3Fixes
                     ulong k = mOrder[i];
                     if (!clouded(k)) { Done(k); i--; continue; }
                     if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;
-                    id = k; why = mWhy[k]; Done(k);
+                    id = k; why = mWhy[k]; mOrder.RemoveAt(i); mOrder.Add(k);
                     return true;
                 }
                 id = 0; why = null;

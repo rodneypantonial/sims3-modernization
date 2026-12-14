@@ -10428,6 +10428,8 @@ EA code read in both editions (EA 1.69 `game-copy/assemblies-ea169` and Steam 1.
 ## 859. Re-cloud: planned route against the lot (2026-12-13, docs/416 §8; not run)
 - [verified, TS3W.exe 1.67] A route segment is not a straight line: it is a run of path nodes with one id (`+0x28`; count `0x81DF30`), and `Route_GetSegmentStartPoint` / `EndPoint` read only the two ends, of the route's current or first path; `Route_GetRouteLength 0x751AE0` (`0x74FEF0`) walks the route's path list. So segments shorter than the length are normal, and the old guard (below 95% less 1 m = hold) did not depend on the lot. Now it holds only within length + 5 m of the Sim (household, selected, unknown: everywhere).
 - [inferred] That guard, not a blind route, refused the 52 rounds of sv-rcauto-visits (1212e): it and the blind routes are the branches that do not depend on the lot, and one Sim held all lots for minutes. Check: `held=` in the `pre-refused` lines of the next run.
+- [verified in the logs of sv-rcauto-hh and sv-rcauto-stale, 2026-12-14] Blind routes do refuse whole rounds: 36 of 41 refusals and 53 of 89 were `held=blind-vehicle` or `held=blind`.
+- [inferred] The 44 and 65 ms steps of those runs are the unsliced reference walk (up to 5000 nodes) of a routing Sim without a readable route end (`RtRouteTo`). Check: `recloud-auto: step max ... at=check route-walk-us=` close to the maximum; otherwise the named phase is the one to slice.
 - [inferred] Most of the 97 near refusals of sv-rcauto-visits (1212d) had a route that passes the lot by; the log holds no route geometry. Check: the `sum` line with the switch on.
 
 ## 860. Lots loaded while no household is active (2026-12-13, docs/handoff/no-active-household-pagein-1213.md; compiled, not run)

@@ -280,7 +280,7 @@ namespace Ts3Fixes
             int left = Math.Max(0, CslDeferCount() - sCarry.Count);   // docs/1001: carried lots stay out on purpose
             CarryRefuseCheck();
             string l = "save-barrier: not settled passes=" + passes + " left=checks:" + sCbChecks.Count + ",deferred:" + left + ",catchup:" + sCxJobs.Count
-                + ",slice:" + (sRcSlice != null || sSpiFlight != 0 ? 1 : 0) + " (written as is; a save is never blocked)";
+                + ",slice:" + (sRcSlice != null || sSpiFlight != 0 ? 1 : 0) + " (the save guard decides: a lot that is out, half in or half dropped refuses a normal save)";
             if (left > 0) PatchCounters()[6077]++;   // deferred lots left at a save (was CslBeforeSave's error)
             ShortcutLog(l); DiagLine(l);
         }

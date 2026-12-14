@@ -176,7 +176,7 @@ namespace Ts3Fixes
             if (sFs != null) { sFs.Reset(); FsCounters(); }
             sFs = null;
             FpUnparkAll(false);  // FS-7: every parked Sim unparked and woken first (FarSimPark.cs)
-            FrReset();  // FS-11 place grid and viewer slots
+            FsrReset();  // FS-11 place grid and viewer slots
             FsvReset();  // FS-12 prebuilt set, visit tables, load window
             LgReset();  // docs/1002 G1/G2/G5: pending, draw, plan, visitor and club tables (Liveness.cs)
             sFslSeen.Clear();  // FS-9 observation requests

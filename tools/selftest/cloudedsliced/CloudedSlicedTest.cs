@@ -11,15 +11,16 @@ static class CloudedSlicedTest
     {
         // §3 budget: clamp(W x 1.5 / F, 2, 10); F = (deadline - 1 s) / frame
         Check(CloudedSlicedCore.BudgetMs(600, 61000, 16, false, 0, 0, 0) == 2, "far deadline: floor 2 ms");
-        double b = CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 0, 0);   // F = 100, 900/100 = 9
-        Check(Math.Abs(b - 9) < 1e-9, "mid deadline: W*1.5/F (" + b + ")");
-        Check(CloudedSlicedCore.BudgetMs(600, 1500, 20, false, 0, 0, 0) == 10, "near deadline: cap 10 ms");
-        Check(CloudedSlicedCore.BudgetMs(600, 500, 20, false, 0, 0, 0) == 10, "past the margin: 10 ms");
+        double b = CloudedSlicedCore.BudgetMs(400, 3000, 20, false, 0, 0, 0);   // F = 100, 600/100 = 6
+        Check(Math.Abs(b - 6) < 1e-9, "mid deadline: W*1.5/F (" + b + ")");
+        Check(CloudedSlicedCore.BudgetMs(600, 1500, 20, false, 0, 0, 0) == 8, "near deadline: cap 8 ms");
+        Check(CloudedSlicedCore.BudgetMs(600, 500, 20, false, 0, 0, 0) == 8, "past the margin: 8 ms");
         Check(CloudedSlicedCore.BudgetMs(600, 3000, 0, false, 0, 0, 0) > 0, "frame 0 does not divide by zero");
         Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 0, 1) == 1, "forced 1 ms replaces the formula (boundary: any forced value > 0)");
-        Check(CloudedSlicedCore.BudgetMs(2, 1020, 20, false, 0, 0, 0) == 10, "deadline minus margin exactly one frame: cap 10 ms (boundary t <= frame)");
-        Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 4, 0, 0) == 4 && CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 30, 0, 0) == 10 && CloudedSlicedCore.BudgetMs(600, 3000, 20, true, -3, 0, 0) == 0, "preload: min(10, slack), never negative");
-        Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 4, 1, 0) == 35 && CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 2, 2) == 50, "household wait 35, past the cap 50, over the forced knob");
+        Check(CloudedSlicedCore.BudgetMs(2, 1020, 20, false, 0, 0, 0) == 8, "deadline minus margin exactly one frame: cap 8 ms (boundary t <= frame)");
+        Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 1, 0, 0) == 1 && Math.Abs(CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 30, 0, 0) - 2.4) < 1e-9 && CloudedSlicedCore.BudgetMs(100, 3000, 20, true, 30, 0, 0) == 2
+            && CloudedSlicedCore.BudgetMs(9000, 3000, 20, true, 30, 0, 0) == 8 && CloudedSlicedCore.BudgetMs(600, 3000, 20, true, -3, 0, 0) == 0, "preload: 2 ms, up to 8 for much work, never over the slack or negative");
+        Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 4, 1, 0) == 8 && CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 2, 2) == 8, "household wait 8, also past the cap, over the forced knob");
         Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 0, 2) == 2, "forced knob replaces the formula");
         // ETA
         Check(Math.Abs(CloudedSlicedCore.EtaMs(14, 1) - 10000) < 1e-6, "14 m at normal speed = 10 s");

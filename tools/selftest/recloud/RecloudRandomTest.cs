@@ -319,7 +319,9 @@ static class RecloudRandom
         Predicate<ulong> cl = delegate (ulong k) { return k != 1; };
         Converter<ulong, long> due = delegate (ulong k) { return RecloudCore.kFlushSettleUs; };
         Predicate<ulong> no = delegate (ulong k) { return false; };
-        Chk(q.Next(cl, due, no, out id, out why) && id == 2 && why == "c" && !q.Has(1) && !q.Has(2) && q.Count == 1, "after-flush: an entry no longer clouded leaves; the next due one is taken out");
+        Chk(q.Next(cl, due, no, out id, out why) && id == 2 && why == "c" && !q.Has(1) && q.Has(2) && q.Count == 2, "after-flush: an entry no longer clouded leaves; the next due one stays until its page-in is done");
+        Chk(q.Next(cl, due, no, out id, out why) && id == 3 && q.Next(cl, due, no, out id, out why) && id == 2 && why == "c", "after-flush: a tried entry goes behind the others and keeps its reason");
+        q.Done(2);
         Chk(!q.Next(cl, delegate (ulong k) { return RecloudCore.kFlushSettleUs - 1; }, no, out id, out why) && q.Has(3), "after-flush: inside the window it waits");
         Chk(!q.Next(cl, due, delegate (ulong k) { return true; }, out id, out why) && q.Has(3), "after-flush: backed off it waits");
         q.Done(3); q.Done(3);
@@ -340,12 +342,14 @@ static class RecloudRandom
             ulong lastId = 0; long now = 0; int slicing = 0;
             Dictionary<ulong, long> fl = new Dictionary<ulong, long>();
             int[] askedSettleOnly = new int[lots + 1];   // deferred asks not answered yet
+            bool mayFail = true;
             Converter<ulong, long> since = delegate (ulong k) { return RecloudCore.SinceFlushUs(k, fl, now); };
             Func<int, string, bool> pageIn = delegate (int id, string why)
             {
                 bool flushedNow = false;
                 if (slicing == id) { slicing = 0; lastId = (ulong)id; RecloudCore.NoteFlush(fl, lastId, now); flushedAt[id] = now; flushedNow = true; }
                 if (!RecloudCore.PageInAfterFlush(flushedNow, since((ulong)id))) { if (q.Defer((ulong)id, why)) askedSettleOnly[id]++; return false; }
+                if (mayFail && r.Next(5) == 0) { backoff[id] = now + 1000000L; return false; }   // a failed page-in: it must stay queued
                 q.Done((ulong)id);
                 if (flushedAt[id] != long.MinValue && now - flushedAt[id] < RecloudCore.kFlushSettleUs && early++ == 0)
                     firstEarly = "round " + round + " lot " + id + " paged in " + (now - flushedAt[id]) + " us after its own flush (last flushed lot " + lastId + ")";
@@ -367,6 +371,7 @@ static class RecloudRandom
                 for (int i = 1; i <= lots; i++) if (askedSettleOnly[i] > 0 && clouded[i] && !q.Has((ulong)i)) { bad++; if (firstBad == null) firstBad = "round " + round + " frame " + frame + " lot " + i + " deferred ask dropped"; }
             }
             // quiet tail: no new flushes or asks; every deferred ask pages in
+            mayFail = false;
             for (int frame = 0; frame < 200; frame++)
             {
                 now += 50000;

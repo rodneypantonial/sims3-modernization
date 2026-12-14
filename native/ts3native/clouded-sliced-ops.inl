@@ -24,6 +24,7 @@ struct ClSlLoad {
 };
 static ClSlLoad g_clSlL;
 static bool g_clSlOn, g_clSlBad;
+static ClU64 ClSlInFlight() { return g_clSlL.on ? g_clSlL.id : 0; }
 static LONG g_clSlLogN[6];  // per log code: first 5 lines, then counted only (Verbose logs all)
 enum { CL_SLL_BEGIN, CL_SLL_DONE, CL_SLL_FLUSH, CL_SLL_REFUSED, CL_SLL_CREATEFAIL, CL_SLL_VT };
 // begin / done / create-fail: every line (one per page-in or failed record); docs/384 §15.2: with 5 per session a born fill
@@ -256,7 +257,7 @@ static int ClSlOneCall(ClU64 id) {
 }
 static int ClSlBeginImpl(ClU64 id, DWORD budgetUs) {
     ClSlLoad& L = g_clSlL;
-    if (L.on || L.rcReady) return -2;  // busy: one in flight, or its rc not read yet (as g_clReq)
+    if (L.on || L.rcReady || ClPageInBusy()) return -2;  // busy: one in flight, or its rc not read yet (as g_clReq)
     if (!g_clSlOn) return ClPageInImpl(id);
     if (const int nFreed = ClSlDropFree()) Log("sliced-pagein: dropped fibers freed n=%d total=%ld", nFreed, (long)ts3native_counters.spFiberFreed);  // docs/384 §16: also after a fault (no ClSlStart then)
     if (g_clSlBad) return ClSlRefused(id, "a fault in an earlier sliced page-in"), ClPageInImpl(id);

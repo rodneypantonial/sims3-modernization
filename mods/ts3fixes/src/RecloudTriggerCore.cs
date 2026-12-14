@@ -73,6 +73,12 @@ namespace Ts3Fixes
         // nodes and only its two ends are read, so most long routes are "short"; without the reach test one such Sim held every lot (run
         // sv-rcauto-visits, 2026-12-13). A household, selected or unknown-scope Sim holds there at any distance. seg = ax, az, bx, bz per segment.
         public const float kPathPadM = 5f;
+        // a route that cannot be read (docs/416 sec. 8): a known NPC holds only the lots within nearM of it, the rule from before the crossing test;
+        // a household, selected or unknown-scope Sim, or a position that is not a number, holds every lot
+        public static bool BlindHolds(float px, float pz, float[] box, bool household, float nearM)
+        {
+            return household || !(CloudedHouseholdCore.BoxDist(px, pz, box[0], box[1], box[2], box[3]) >= nearM);
+        }
         // answer: null = free, else the branch that holds (for the log)
         public static string PathHolds(float[] seg, float px, float pz, float len, float[] box, bool household)
         {
@@ -89,6 +95,53 @@ namespace Ts3Fixes
             }
             if (!(sum < len * 0.95 - 1)) return null;
             return household || CloudedHouseholdCore.BoxDist(px, pz, box[0], box[1], box[2], box[3]) <= len + kPathPadM ? "longer-than-segments" : null;
+        }
+
+        // who hangs on whom: Sims and the things that carry them are nodes; one household, selected or unknown-scope member, or one link that
+        // cannot be read, makes the whole group household (docs/416 sec. 8). Decided before any distance rule.
+        public sealed class SimGroups
+        {
+            readonly List<int> up = new List<int>(); readonly List<bool> hh = new List<bool>();
+            public int Add(bool household) { up.Add(up.Count); hh.Add(household); return up.Count - 1; }
+            int Root(int i) { while (up[i] != i) i = up[i]; return i; }
+            public void Link(int a, int b) { a = Root(a); b = Root(b); if (a == b) return; up[b] = a; if (hh[b]) hh[a] = true; }
+            public void Unreadable(int i) { hh[Root(i)] = true; }
+            public bool Household(int i) { return hh[Root(i)]; }
+        }
+
+        // one planned route, read once per scan: its points, the box around them and the Sim (or its vehicle) that drives it
+        public sealed class RoutePath
+        {
+            public readonly float[] Seg; public readonly float X, Z, Len;
+            readonly float x0, z0, x1, z1;
+            public RoutePath(float[] seg, float x, float z, float len)
+            {
+                Seg = seg; X = x0 = x1 = x; Z = z0 = z1 = z; Len = len;
+                for (int i = 0; i < seg.Length; i += 2)
+                {
+                    x0 = Math.Min(x0, seg[i]); x1 = Math.Max(x1, seg[i]);   // NaN stays NaN: Apart is then false and the segments decide
+                    z0 = Math.Min(z0, seg[i + 1]); z1 = Math.Max(z1, seg[i + 1]);
+                }
+            }
+            public bool Apart(float[] box) { return x1 + kPathPadM < box[0] || x0 - kPathPadM > box[2] || z1 + kPathPadM < box[1] || z0 - kPathPadM > box[3]; }
+            double PathLen()
+            {
+                double sum = 0;
+                for (int i = 0; i < Seg.Length; i += 4) { double dx = Seg[i + 2] - Seg[i], dz = Seg[i + 3] - Seg[i + 1]; sum += Math.Sqrt(dx * dx + dz * dz); }
+                return sum;
+            }
+            // the box answers only for a route whose points are all there (else PathHolds' length rule decides)
+            public bool BoxFrees(float[] box) { return Seg.Length > 0 && Len >= 0f && Apart(box) && !(PathLen() < Len * 0.95 - 1); }
+        }
+
+        public const int kByDistance = 0, kByBox = 1, kBySegments = 2;   // the stage that decided; counters kCtrRtDist + stage
+        // the rest of the order for one route (the distance stage is BlindHolds, before the route is read). null = free, else the branch that holds
+        public static string RouteHolds(RoutePath r, float[] box, bool household, out int stage)
+        {
+            stage = kByBox;
+            if (r.BoxFrees(box)) return null;
+            stage = kBySegments;
+            return PathHolds(r.Seg, r.X, r.Z, r.Len, box, household);
         }
 
         // the passive summary: an answer without Sim names and ids (null = the lot went out), and the line itself (asks/different lots)
@@ -177,3 +230,15 @@ namespace Ts3Fixes
 // mutant: ["exempt","if (exempt || npcHome || clouded) return kSkip;","if (npcHome || clouded) return kSkip;"]
 // mutant: ["seen","held || seen || !far","held || !far"]
 // mutant: ["cap off by one","outs.Count < kMaxOutsHour ? 0","outs.Count <= kMaxOutsHour ? 0"]
+// mutant: ["blind household","return household || !(CloudedHouseholdCore.BoxDist","return !(CloudedHouseholdCore.BoxDist"]
+// mutant: ["blind NPC holds all","return household || !(CloudedHouseholdCore.BoxDist","return true || !(CloudedHouseholdCore.BoxDist"]
+// mutant: ["blind edge",">= nearM","> nearM"]
+// mutant: ["blind position unreadable","!(CloudedHouseholdCore.BoxDist(px, pz, box[0], box[1], box[2], box[3]) >= nearM)","CloudedHouseholdCore.BoxDist(px, pz, box[0], box[1], box[2], box[3]) < nearM"]
+// mutant: ["group: scope not merged","if (hh[b]) hh[a] = true;",""]
+// mutant: ["group: unreadable is an NPC","{ hh[Root(i)] = true; }","{ }"]
+// mutant: ["group: asks the node, not the group","return hh[Root(i)];","return hh[i];"]
+// mutant: ["box: pad dropped","x1 + kPathPadM < box[0]","x1 < box[0]"]
+// mutant: ["box: short route freed"," && !(PathLen() < Len * 0.95 - 1)",""]
+// mutant: ["box: route start left out","X = x0 = x1 = x;","X = x; x0 = x1 = seg.Length > 0 ? seg[0] : x;"]
+// mutant: ["box frees all","if (r.BoxFrees(box)) return null;","return null;"]
+// mutant: ["box never frees","if (r.BoxFrees(box)) return null;",""]

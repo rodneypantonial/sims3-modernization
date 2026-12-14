@@ -397,7 +397,7 @@ namespace Ts3Fixes
             if (CloudedReentryCore.OurDestroy(sCbNativeEv.Src)) PatchCounters()[kDgDeferred]++;   // docs/405 §9
             if (CloudedVenuesCore.ExtendedSrc(sCbNativeEv.Src)) PatchCounters()[kNevExtended]++;
             foreach (KeyValuePair<ulong, string> q in sNevFlush) if (q.Key == id) return;
-            if (sNevFlush.Count >= kNevMax) return;
+            if (sNevFlush.Count >= kNevMax) { DiagLine("cloudedborn: ERROR native-defer flush list full, not queued lot=0x" + id.ToString("X16") + " why=" + why + " (the drop goes on in slices)"); return; }
             sNevFlush.Add(new KeyValuePair<ulong, string>(id, why));
             if (sNevLines++ < 50) DiagLine("cloudedborn: native-defer kind=flush lot=0x" + id.ToString("X16") + " depth=" + sCbNativeEv.Depth + " src=" + sCbNativeEv.Src);
         }

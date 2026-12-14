@@ -135,6 +135,7 @@ namespace Ts3Fixes
         static bool sRcQuitHold;   // harness recloud-quithold only, cleared at world quit
         static void RcWorldQuit()
         {
+            HmWorldQuit();
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcQuitHold = false;
@@ -337,6 +338,7 @@ namespace Ts3Fixes
         {
             if (!RecloudOn() || !RcNative()) return;
             try { sRcBorn[id] = RcCensus(id, null); } catch (Exception) { }
+            HmPagedIn(id);
         }
 
         // ---- facts ----
@@ -380,7 +382,7 @@ namespace Ts3Fixes
             if (sRcUnitHb != 0 && lot.LotId == sRcUnitHb) f.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: as the full decide
             int known = f.HouseholdKnown == CloudedCore.kYes ? CloudedCore.kNo : f.HouseholdKnown == CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kUnknown;
             int r = FrozenPageOutCore.PreDecide(
-                new int[] { f.WorldLot, known, f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.HouseholdNear, f.SelectedNear, CldHeld(lot, Household.ActiveHousehold) },
+                new int[] { f.WorldLot, known, f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.HouseholdNear, f.SelectedNear, CldHeld(lot, Household.ActiveHousehold, false) },
                 new int[] { CloudedCore.kWorldLot, CloudedCore.kNoHousehold, CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear, CloudedCore.kHouseholdHeld },
                 CloudedCore.kUnknownFact);
             if (r < 0) return null;
@@ -1445,13 +1447,15 @@ namespace Ts3Fixes
             List<string> before = RcCensus(id, vector);
             string rkWhy = RkBegin(lot, id, vector);   // docs/1003 RabbitHoleCloud: kept rabbit holes + door jigs leave the vector (off: null, nothing trimmed)
             if (rkWhy != null) { c[kRcRefused]++; string rkl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(rkl); ans[0] = "recloud: " + rkl; yield break; }
+            OhSeen ohSeen = new OhSeen();
             if (stepped)
             {
                 // docs/399 sec. 10.2 O1-a: the household facts decide before the freeze acts (Global hold, reset, NPC user cancels): a household
                 // property, home, active, held or near lot (or one of unknown scope) is refused here, untouched. The full decide below still runs.
                 string pre = null;
+                // the owner test last, and before the freeze resets anything; a keep op drops less than the census: its test is at the write
                 RcWalk keep = sRcOp; if (sw != null) sRcOp = sw.W;
-                try { pre = RcPreDecide(lot, vector); }
+                try { pre = RcPreDecide(lot, vector); if (pre == null && !sRcKeepWant.ContainsKey(id) && !sHsKeepPort.ContainsKey(id)) pre = OhRefusal(lot, vector, null, ohSeen); }
                 catch (Exception x) { pre = "check threw " + x.GetType().Name + " (unknown scope)"; }
                 finally { sRcOp = keep; }
                 if (pre != null)
@@ -1510,7 +1514,7 @@ namespace Ts3Fixes
                 if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStoneKept(rkKept), rkKinds);   // docs/370 §215.3: only a keep op that keeps the live stone
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
-                if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold));   // docs/370 §167 hard check
+                if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold, false));   // docs/370 §167 hard check; household things: OhRefusal
                 sRcLastReason = r;
                 if (r == CloudedCore.kPendingRoutes) why = CloudedCore.Name(r) + RcHouseholdRouters();
                 else if (r != CloudedCore.kCloudable) why = CloudedCore.Name(r);
@@ -1570,6 +1574,7 @@ namespace Ts3Fixes
                 if (why == null) FpoGlobalRelease(id, true);
             }
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
+            if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §65.1: catalogue release last, all-or-nothing
             if (why != null)
@@ -1700,7 +1705,7 @@ namespace Ts3Fixes
             // docs/384 §4.1 r2k destroy ring: Seq = next record to read (-1 = full walk), Seq0 = the ring head at the index (an ours record
             // counts only from there), Ours / Game = outside object ids with a record of that kind, RingLost = reads that found records gone
             public int Seq = -1, Seq0, RingLost, RingN, RingMaxStep; public bool RingOn; public Dictionary<ulong, bool> Ours, Game;
-            public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, T0 = CbNowUs(); public string Cancel;
+            public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, LiveUs, LastUs, T0 = CbNowUs(); public string Cancel;
             public int OwnNext, OwnObjs, OwnKids, OwnSlices; public long OwnUs, OwnMaxUs;
             public Dictionary<ulong, bool> RkKept;   // docs/370 §217.6: a keep re-cloud's kept ids (live, never dropped); null = a plain re-cloud   // docs/399 sec. 10.3: the frozen cascade pre-pass cursor and cost
         }
@@ -2086,6 +2091,7 @@ namespace Ts3Fixes
             RcLot r;
             if (!sRcLots.TryGetValue(k.Id, out r)) return;
             sRcLots.Remove(k.Id);
+            HmPagedIn(k.Id);
             if (r.RhKept) RkIn(k.Why);   // docs/1003
             Dictionary<ulong, bool> sail = HsSkip(k.Id);   // docs/394 §15: kept and visiting boat objects are out of every compare
             if (sail != null)
@@ -2706,7 +2712,8 @@ namespace Ts3Fixes
             // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             long waited = CbNowUs() - sRcNpcT0;
-            if (r != null && r.Contains(" in flight") && waited < 60000000L) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }   // desim / route cancel (§11.9)
+            if (r != null && r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }   // desim / route cancel (§11.9)
+            if (r != null && r.Contains(" in flight")) LimitHit("queued-take-out", sRtPending, waited / 1000, CloudedLimits.kRetryMs, "refused");   // lot=0: not a job of the trigger, its answer names the lot
             sRcRetryAt = 0;
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }
@@ -2726,6 +2733,10 @@ namespace Ts3Fixes
                 if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);   // docs/399 S4 harness: F ended in one step, the arrival goes before the first slice
                 string fw = FpoDropGate(s);   // docs/399: the freeze cap ran out, or the lot became household scope: the rest drops now
                 if (fw != null) { RcSliceFlush(s.Id, fw); return; }
+                long now = CbNowUs();
+                s.LiveUs += Math.Min(250000, now - (s.LastUs == 0 ? s.T0 : s.LastUs)); s.LastUs = now;   // shortcut: steps apart more than 250 ms (a pause) count as 250 ms
+                if (CloudedLimits.Over(s.LiveUs / 1000, CloudedLimits.kDropMs)) { RcSliceFlush(s.Id, "limit"); LimitHit("take-out", s.Id, s.LiveUs / 1000, CloudedLimits.kDropMs, "finished"); return; }
+                if (s.Next < s.Vector.Count + s.NativeOnly.Count && CloudedLimits.Hurry(s.LiveUs / 1000, CloudedLimits.kDropMs)) { RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }
                 if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RtBudget(s.Id, RecloudCore.kSliceBudgetUs)); return; }
                 sRcSlice = null;
                 RcSliceAbsorb(s);   // the sim step since the last slice is not the drop's
@@ -2908,7 +2919,7 @@ namespace Ts3Fixes
             {
                 string rkWhy = RkBegin(lot, lot.LotId, ids, true);
                 d = CloudedCore.RecloudDecide(RcFacts(lot, ids));
-                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) : null;
+                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) : null;
                 return d == CloudedCore.kCloudable && obj == null;
             }
             finally { sRkKeep = keep; sRkInside = inside; sRkLot = rk; }

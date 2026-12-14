@@ -8,6 +8,18 @@ static class TriggerTest
     static int fails;
     static void Eq(object want, object got, string what) { if (!Equals(want, got)) { fails++; Console.WriteLine("FAIL " + what + ": want " + want + " got " + got); } }
 
+    static bool Scope(bool[] household, int ask, params int[] links)
+    {
+        RecloudTriggerCore.SimGroups g = new RecloudTriggerCore.SimGroups();
+        foreach (bool h in household) g.Add(h);
+        for (int i = 0; i < links.Length; i += 2) g.Link(links[i], links[i + 1]);
+        return g.Household(ask);
+    }
+    static string Stage(float[] seg, float x, float z, float len, float[] box, bool household)
+    {
+        int st; string why = RecloudTriggerCore.RouteHolds(new RecloudTriggerCore.RoutePath(seg, x, z, len), box, household, out st);
+        return st + " " + (why ?? "free");
+    }
     static int Main()
     {
         const float F = 250f, X = float.MaxValue;
@@ -142,6 +154,40 @@ static class TriggerTest
         Eq(null, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 50, 0 }, 0, 0, 50, bx, true), "household Sim, whole path read, passes by: free as before");
         Eq("no-segments", RecloudTriggerCore.PathHolds(new float[0], 0, 0, 10, bx, false), "branch name: no segments, far lot");
         Eq("length-unreadable", RecloudTriggerCore.PathHolds(shortSeg, 0, 120, float.NaN, bx, false), "branch name: length");
+        // a route that cannot be read: a known NPC holds the lots within 250 m, everyone else every lot
+        Eq(true, RecloudTriggerCore.BlindHolds(120, 120, bx, false, 250), "blind NPC on the lot: holds");
+        Eq(true, RecloudTriggerCore.BlindHolds(120, -149, bx, false, 250), "blind NPC 249 m away: holds");
+        Eq(false, RecloudTriggerCore.BlindHolds(120, -150, bx, false, 250), "blind NPC 250 m away: free");
+        Eq(false, RecloudTriggerCore.BlindHolds(120, 1200, bx, false, 250), "blind NPC 1 km away (run sv-rcauto-hh): free");
+        Eq(true, RecloudTriggerCore.BlindHolds(120, 1200, bx, true, 250), "blind household, selected or unknown-scope Sim 1 km away: holds");
+        Eq(true, RecloudTriggerCore.BlindHolds(float.NaN, 0, bx, false, 250), "blind NPC, position unreadable: holds");
+        // the far rule (RtFar passes kCldFarM = 250 m): a plain NPC with an unreadable route or in a parked vehicle, 250 m or more away, holds nothing
+        Eq(false, RecloudTriggerCore.BlindHolds(120, 4000, bx, false, 250), "NPC in a car 4 km away: free (no distance promises a car's arrival)");
+        Eq(true, RecloudTriggerCore.BlindHolds(120, -149, bx, false, 250), "the same car 249 m away at the last check: holds");
+        Eq(true, RecloudTriggerCore.BlindHolds(120, 25000, bx, true, 250), "household group at any distance: holds");
+        // groups: 0 NPC, 1 toddler, 2 car or horse, 3 household Sim, 4 another NPC
+        Eq(true, Scope(new bool[] { false, true }, 0, 1, 0), "household toddler in an NPC's arms on foot: the NPC counts as household");
+        Eq(true, Scope(new bool[] { false, true, false, false }, 2, 1, 0, 0, 2, 3, 2), "household toddler in the arms of an NPC in a car: the car");
+        Eq(true, Scope(new bool[] { false, true, false, false }, 3, 1, 0, 0, 2, 3, 2), "household toddler in a taxi: its NPC driver too");
+        Eq(true, Scope(new bool[] { false, true }, 0, 1, 0), "household Sim on an NPC's horse: the horse");
+        Eq(true, Scope(new bool[] { true, false }, 1, 1, 0), "NPC on a household horse: the NPC");
+        Eq(false, Scope(new bool[] { false, false }, 0, 1, 0), "NPC with an NPC toddler: an NPC group");
+        Eq(false, Scope(new bool[] { false, false, true }, 0, 1, 0), "a household Sim outside the group changes nothing");
+        Eq(true, Scope(new bool[] { false, true, false, false }, 3, 0, 1, 2, 3, 0, 2), "four levels, joined last");
+        RecloudTriggerCore.SimGroups ug = new RecloudTriggerCore.SimGroups(); int ua = ug.Add(false), ub = ug.Add(false), uc = ug.Add(false);
+        ug.Link(ua, ub); ug.Unreadable(ub);
+        Eq(true, ug.Household(ua) && ug.Household(ub), "a group that cannot be read counts as household");
+        Eq(false, ug.Household(uc), "and only that group");
+        // box, then segments
+        Eq("2 segment", Stage(new float[] { -900, 120, 900, 120 }, -900, 120, 1800, bx, false), "NPC 1 km away, its route crosses the lot: holds");
+        Eq("1 free", Stage(new float[] { 0, 0, 90, 0 }, 0, 0, 90, bx, false), "near NPC passes outside the box: free without the segments");
+        Eq("2 free", Stage(new float[] { 0, 0, 200, 0, 200, 0, 200, 200 }, 0, 0, 400, bx, false), "near NPC goes round the lot: the segments free it");
+        Eq("2 segment", Stage(new float[] { 90, 120, 150, 120 }, 90, 120, 60, bx, false), "near NPC crosses: holds");
+        Eq("2 segment", Stage(new float[] { -9000, 120, 900, 120 }, -9000, 120, 9900, bx, true), "household Sim 9 km away with a route through the lot: holds");
+        Eq("1 free", Stage(new float[] { -9000, 0, 900, 0 }, -9000, 0, 9900, bx, true), "household Sim 9 km away, its whole route passes by: free");
+        Eq("2 longer-than-segments", Stage(new float[] { 0, 0, 50, 0 }, 0, 0, 80, bx, true), "household route with points missing: the box does not free it");
+        Eq("2 at-lot", Stage(new float[] { 0, 0, 50, 0 }, 120, 120, 50, bx, false), "the Sim stands in the box, its route lies elsewhere: holds");
+        Eq("2 segment", Stage(new float[] { 0, 120, 96, 120 }, 0, 120, 96, bx, false), "route ends 4 m before the lot: the box keeps the 5 m");
         Eq("a planned route crosses the lot", RecloudTriggerCore.Reason("a planned route crosses the lot: A B held=blind (retry)"), "reason: the branch stays out of the summary key");
         Eq("out", RecloudTriggerCore.Reason(null), "reason: out");
         Eq("a Sim routes to the lot", RecloudTriggerCore.Reason("recloud: recloud refused lot=0x6C11001CC6D05A30: a Sim routes to the lot: sim=A B route=near (retry)"), "reason: job answer");
