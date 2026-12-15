@@ -18,3 +18,27 @@ Open (next agent):
 3. ts3-rule-reviewer verdict on de041d1da..HEAD (was running).
 4. `node tools/publish-public.ts sync --ref merge/redemptor-all-1216 --message-file <f>` (dry run, no --yes); fix tool faults.
 5. AW33 sv-mbx-npchome stays pending (design question), not in this branch.
+
+## Update 2026-12-16 (second agent, stopped at its context cap)
+
+Done (commits e413fbae3..HEAD):
+- Rule-review fixes: save-removal-1214.md:49 uses `<repo>`; RhExitShare.cs says disassembly-verified; tools/ci fixture name neutral.
+- Rodney 12-16 "allow clipping if it's to reduce gameplay issues": `kStairObjPassHh`, `kRhExitShareHh` stay ON; 7 clip / snap twins ON
+  (`kBlockedUseHousehold`, `kSocialJigClipHousehold`, `kTendClipHh`, `kUnstuckHousehold`, `kReachUseHousehold`, `kReachUse2Household`,
+  `kReachMoreHousehold`); `kFireClipHh` (base offline-proven only), `kPetRelaxHousehold`, `kReachPlayHousehold` kept off.
+  docs/handoff/household-on-1215.md rows + "Clip accepted" section; docs/23 "Clipping trade-offs (help wanted)".
+- Set `redemptor-all-1216` registered (8 rows, `builds.ts check` OK): ts3native asi Steam/retail167/ea169 (0.36.350-v035rc1), ini,
+  ts3fixes ea169 ed5f013d014d / steam167 86fe9cc32d31 (built at 0228d5437), ts3agent both editions.
+- household-on-1215-ea.json pinned to the set with the version read-back; new jobs hh-rhexitsharehh-force-ea, hh-stairobjpasshh-check-ea
+  (stairnear-check is not a forced household repro: write one). Dry run exit 0 after sameMaxS guards on rhexitshare-force / stairnear-check.
+- Slots 9549-9551 OK (registry row, reservation, source). `registry.ts check` problems are pre-existing (6060-6139 overlaps, 4 unlisted ranges).
+- public-strip.json drops dev-native.yml, tools/ci, Facts.java, docs/1022 (public-strip-preview.json does not; not needed).
+
+Open (next agent, in order):
+1. selftest-all ran from 47989fbcb (log: the parent's scratchpad selftest.log); this handoff commit changed the tree, so no stamp: rerun
+   `node tools/selftest-all.ts --failed` or a full run; split FAILs vs de041d1da (known: routefailflagfix, interaction-sweep-report, savenames 1/262).
+2. Mutants (no record): SsRemapCore.cs, WalkHandCore.cs, StairWaitEndCore.cs (0 mutant lines: add some), tools/ci/*.ts (6),
+   fix-repro-check.ts, save-stackmap-verdict.ts, publish-public.ts, release/pre-gate.ts, release/release-combine.ts, selftest-all.ts,
+   setup/build-fixes.ts (`--check` per its header), static/household-sleep-hooks.ts: `gate-check.ts --run-mutants <file>` each.
+3. refs-resolve-check was skipped for the last ts3fixes builds (no game-copy in the worktree; only Tunable defaults changed since the 0/0/0/0 run).
+4. PLAN.md top line: add the clip decision and the set; then `publish-public.ts sync --ref merge/redemptor-all-1216 --message-file <f>` dry run.
