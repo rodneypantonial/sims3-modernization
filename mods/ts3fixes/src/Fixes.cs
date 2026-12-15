@@ -539,6 +539,7 @@ namespace Ts3Fixes
             ApplySocialAvail();  // docs/2032: saaallgroups, akttfix, juicedromance, frankentopicbot (+ hh), EA social availability bugs
             ApplyLtwFix();  // docs/2031: ltwcashcount, bsltwguard, ltwretest, ltwrecurse, ltwcountnull, ltwcareerhighest (+ hh), EA lifetime wish bugs
             ApplyLifeStageFix();  // docs/2037: resurrectmarryable, npcageoccult, twingenderdraw, lifefruitextend, tripregnancymerge, supervampelder, petaginground (+ hh), lifespantext, EA life-stage bugs
+            ApplyCareerFix();  // docs/2035: careerclonefresh, reportsalarmkeep, skillstipendload, xplossbuffs, overmaxgoal, embezzleclamp (+ hh), EA career bugs
             ApplyEpBatch6();   // docs/587 EP6 §12.1
             ApplyOccultFix();  // docs/2036: vampcuretrait, curebite, zombieflagswap, werewolfvoice, mermaidtimer (+ hh), zombiegohomehh, brainfreezechance, EA occult bugs
             ApplyStoreBatch1();   // docs/587 store §13
@@ -3655,6 +3656,18 @@ namespace Ts3Fixes
                 case "petaginground": return Instantiator.kPetAgingRound;  // EA bug fix, ON, acts only with petagingroundhh (one setting for every pet) (LifeStageFix.cs, docs/2037)
                 case "petagingroundhh": return Instantiator.kPetAgingRoundHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "lifespantext": return Instantiator.kLifeSpanText;  // EA bug fix, ON, options panel text only (LifeStageFix.cs, docs/2037)
+                case "careerclonefresh": return Instantiator.kCareerCloneFresh;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "careerclonefreshhh": return Instantiator.kCareerCloneFreshHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "reportsalarmkeep": return Instantiator.kReportsAlarmKeep;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "reportsalarmkeephh": return Instantiator.kReportsAlarmKeepHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "skillstipendload": return Instantiator.kSkillStipendLoad;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "skillstipendloadhh": return Instantiator.kSkillStipendLoadHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "xplossbuffs": return Instantiator.kXpLossBuffs;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "xplossbuffshh": return Instantiator.kXpLossBuffsHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "overmaxgoal": return Instantiator.kOvermaxGoal;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "overmaxgoalhh": return Instantiator.kOvermaxGoalHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "embezzleclamp": return Instantiator.kEmbezzleClamp;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "embezzleclamphh": return Instantiator.kEmbezzleClampHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "voodoobindwait": return Instantiator.kVoodooBindWait;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "saunawoohoopreg": return Instantiator.kSaunaWooHooPreg;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "vampcuretrait": return Instantiator.kVampCureTrait;  // EA bug fix, ON, never household Sims (OccultFix.cs, docs/2036)
