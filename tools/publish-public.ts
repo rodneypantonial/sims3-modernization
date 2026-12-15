@@ -69,6 +69,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 // mutant: ["missing CI job accepted","if (at < 0) throw","if (at < -1) throw"]
 // mutant: ["empty CI job accepted","if (!cmds.length) throw","if (false) throw"]
 // mutant: ["CI sweep gets the short timeout","? 1_800_000 : 600_000","? 600_000 : 600_000"]
+// mutant: ["CI step without CI=true","run(process.execPath, args, clone, undefined, { CI: 'true' });","run(process.execPath, args, clone, undefined, {});"]
 const SCRUB: [RegExp, string][] = [[new RegExp('rod' + 'ne\\b', 'gi'), '<user>'], [new RegExp('LAPTOP' + '-M15', 'gi'), '<pc>'], [new RegExp('ALRPan' + 'tonial1', 'gi'), '<pc2>'], [new RegExp('RPan' + 'tonial', 'gi'), '<user>'], // host before user: the host name contains the user name
   // any Windows home folder: back/forward/doubled slashes, 8.3 names (ABC~1); Public/Default stay, <user> and other <placeholders> never match.
   // `someone` is the made-up name for test data (queue regexCases, self-check paths): it stays, or the scrubbed copy fails its own checks (PR 1060)
@@ -326,10 +327,10 @@ export function timeoutFor(cmd: string, args: string[]): number {
   return 30_000;
 }
 const BIG = { maxBuffer: 1 << 30 };
-function run(cmd: string, args: string[], cwd?: string, input?: Buffer | string): string {
+function run(cmd: string, args: string[], cwd?: string, input?: Buffer | string, extraEnv: Record<string, string> = {}): string {
   const timeout = timeoutFor(cmd, args);
   try {
-    return execFileSync(cmd, args, { windowsHide: true, cwd, input, ...BIG, timeout, killSignal: 'SIGKILL', env: childEnv(process.env, token()),
+    return execFileSync(cmd, args, { windowsHide: true, cwd, input, ...BIG, timeout, killSignal: 'SIGKILL', env: childEnv({ ...process.env, ...extraEnv }, token()),
       stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] }).toString().trim();
   } catch (e: any) {
     if (e?.code === 'ETIMEDOUT') {
@@ -473,7 +474,7 @@ function publishIn(o: Opts, tmp: string): { clone: string; commit: string } {
   // the public CI `node` job on the committed, stripped tree: a red public check stops here, before any push (v0.3.5 PR #1129)
   for (const args of ciJobCommands(readFileSync(join(clone, '.github/workflows/build.yml'), 'utf8'), 'node')) {
     step(`public CI node job: node ${args.join(' ')}`);
-    run(process.execPath, args, clone);
+    run(process.execPath, args, clone, undefined, { CI: 'true' }); // GitHub Actions sets CI=true; scripts skip private-history checks on it
   }
   step('final check of the committed tree (private patterns from the strip list)');
   const pub = new Set(publicPaths);
@@ -716,7 +717,7 @@ function selfCheck(): void {
     copyFileSync(join(ROOT, 'tools/check-docs-code.ts'), join(src, 'tools/check-docs-code.ts'));
     mkdirSync(join(src, '.github/workflows'), { recursive: true }); // public CI node job: the dry run runs its node steps in the clone
     writeFileSync(join(src, '.github/workflows/build.yml'), 'jobs:\n  native:\n    steps:\n      - run: native\\build.cmd\n  node:\n    steps:\n      - name: ci\n        run: node tools/ci-ok.ts\n  release:\n    steps:\n      - run: |\n          gh x\n');
-    writeFileSync(join(src, 'tools/ci-ok.ts'), "import { writeFileSync } from 'node:fs';\nwriteFileSync('ci-ran.txt', 'x');\n");
+    writeFileSync(join(src, 'tools/ci-ok.ts'), "import { writeFileSync } from 'node:fs';\nwriteFileSync('ci-ran.txt', String(process.env.CI));\n");
     writeFileSync(join(src, 'docs/a.md'), `log in C:\\Users\\${user}\\Documents on ${pc}\n`);
     writeFileSync(join(src, 'bin.dat'), Buffer.from([1, 0, 2]));
     // strip lists: base (private, removes itself) with guard patterns, and an extra list; both must remove something
@@ -735,7 +736,7 @@ function selfCheck(): void {
     assert.ok(!existsSync(join(r.clone, 'OLD.md')), 'old tree removed');
     assert.equal(run('git', ['show', '-s', '--format=%an <%ae>|%s'], r.clone), 't <t@example.com>|Sync', 'commit author + summary');
     assert.equal(head(), before, 'dry run pushed nothing');
-    assert.ok(existsSync(join(r.clone, 'ci-ran.txt')), 'public CI node job ran in the clone');
+    assert.equal(readFileSync(join(r.clone, 'ci-ran.txt'), 'utf8'), 'true', 'public CI node job ran in the clone with CI=true like GitHub Actions');
     assert.equal(run('git', ['--git-dir', bare, 'branch', '--list', 'sync/test']), '', 'no branch on the remote');
     const nm = publish({ ...o, branch: 'sync/test-nm', noMerge: true }); // dry run: stops after the PR step, nothing pushed
     assert.ok(nm.commit, '--no-merge still commits in the clone');
