@@ -1584,11 +1584,15 @@ static ClU64 ClTakeMark(wchar_t* path) {  // once: the path is used up, so the n
 static ClU64 ClSavedMark() { return ClTakeMark(g_swDone); }
 static ClU64 ClLoadedMark() { return ClTakeMark(g_clLoadNhd); }
 
+// docs/370 §236: the lot load call of our own page-in (ClLayerRun calls the slot) always goes to EA. Load-now runs before the world
+// counts as loaded, with the page-in's set in save-load mode: ClWhy deferred the lot a second time and nothing loaded.
+static bool ClOwnLoad(ClU64 req, ClU64 id) { return req && req == id; }
 static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* defer) {
     // docs/370 sec. 233: our own page-in calls this slot too. During load-now the world is not up yet, so without this the thunk
     // deferred the same lot again: 0 objects, a second row of the lot (sv-int1212e-matrix: 10 of 10 lots, left 11..20)
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || CL_RB(wm + 0x41) || g_clInLoad) return 1;
     if (!Readable((const void*)(uintptr_t)lot, 0x410) || CL_RD(lot) != CL_LOT_VT) return 2;
+    if (ClOwnLoad(g_clReq, CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32)) return 1;
     if (CL_RB(lot + 0xC1)) return 3;
     const DWORD type = CL_RD(lot + 0x408);  // World_GetLotType 0x787FF0: 0 residential, 1 community, 2 tutorial
     if (type != 0 && type != 1) return 10;
