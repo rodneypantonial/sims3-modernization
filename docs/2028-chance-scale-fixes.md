@@ -135,3 +135,7 @@ A class's tuning XML is the instance FNV-64 of its lower-case full name (checked
   event listener]. A guard skips the fix if a second call starts inside the first.
 - Other packages (EP, store) could ship their own tuning for these classes; only the base `GameplayData.package` was
   read. The status line prints what the game loaded.
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1103 with these switches off: `consignfeedbackscale`, `consignfeedbackscalehh`, `hecklefailscale`, `hecklefailscalehh`, `ufogemweights`, `ufogemweightshh`, `horsethoughtballoon`, `horsethoughtballoonhh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). hecklefailscalehh would raise the magician-heckle death chance for household Sims from 3% to 13%. Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

@@ -128,3 +128,7 @@ True; vampire (`kVampireReactionParams`) radius 3, room only, repeat 5, `TimeDur
 - That each hook goes in (`hooks=8/8`): the targets resolve at build time, the swap itself runs in game.
 - §1 and §2 intent; §5 order and pace; §7's later trips.
 - §2 relies on `CalculateSimEnvironmentBuffs` not yielding (the tunable is out of reach only during that call).
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1104 with these switches off: `evilfirelaugh`, `evilfirelaughhh`, `dancetargetexit`, `dancetargetexithh`, `interviewanims`, `interviewanimshh`, `mournguard`, `mournguardhh`, `heartbrokentravel`, `heartbrokentravelhh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

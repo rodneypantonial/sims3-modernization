@@ -199,3 +199,7 @@ Shipped tuning (base game XML): `kMaxMoneyTransferredNormal` 5000, `kMaxMoneyTra
 - §2: the size of the change in play (needs a household of 4+ on one side).
 - §5: how often the total is 0, and which lot is first in `AllLots`.
 - §7: that two residential entries never coexist.
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1109 with these switches off: `inlawmarriedonly`, `inlawmarriedonlyhh`, `newbornparentltr`, `newbornparentltrhh`, `paparazzizeroweight`, `paparazzizeroweighthh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

@@ -103,3 +103,7 @@ why). Code: `mods/ts3fixes/src/SpawnPop.cs`, rules in `SpawnPopCore.cs`, self-ch
 - That each hook goes in (`hooks=9/9`): the targets resolve at build time, the swap itself runs in game.
 - §2's size: read it from the status line after a story progression tick.
 - §2 assumes EA's story progression runs; a mod that turns it off (NRaas StoryProgression does) makes the fix idle.
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1118 with these switches off: `mausoleumghostguard`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

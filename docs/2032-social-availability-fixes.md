@@ -117,3 +117,7 @@ In a 20-minute ultra soak (Baseline-BP-Spring) the fix merged Default into a loo
 - Section 1's counts: they come from a model of EA's parser; the status line reads EA's live table.
 - That each hook goes in (`hooks=4/4`): the targets resolve at build time, the swap itself runs in game.
 - Section 2's list of unguarded socials (from the scan).
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1105 with these switches off: `saaallgroups`, `saaallgroupshh`, `akttfix`, `akttfixhh`, `juicedromance`, `juicedromancehh`, `frankentopicbot`, `frankentopicbothh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

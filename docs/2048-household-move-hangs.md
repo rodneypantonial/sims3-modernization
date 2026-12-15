@@ -194,3 +194,7 @@ movers, `automovelotpickhh` (default on) when one is a player Sim, the gate of t
 expects `0101010101010001` off and `1111111111111111` on. `kickoutofflot` is unchanged. Every action of `movefinish` and
 `movereachguard` has its `hh` partner (default on); `moveflagkeep` acts on one global flag that every move, the
 player's included, shares, so it has none.
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1123 with these switches off: `automovelotpickhh`, `movefinishhh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). movefinishhh teleports household Sims after a 240 sim-minute deadline; teleports on household Sims stay exempt. automovelotpickhh follows automovelotpick (off). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

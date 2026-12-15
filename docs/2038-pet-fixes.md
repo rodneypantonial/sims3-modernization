@@ -155,3 +155,7 @@ Numbers below are the shipped tuning XML (the C# defaults differ for several of 
 - That each hook goes in (`hooks=8/8`, `mounthook=in`): the targets resolve at build time, the swaps run in game.
 - §1: how often a ridden horse's mood changes, so how fast an untrained horse throws.
 - §2: the global saddle value during a Mount; §3: where the dog-weight bed spot took a horse; §9: the repair's match.
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1113 with these switches off: `horsethrowrider`, `horsemountltr`, `horsemountltrhh`, `horsesleepspot`, `horsesleepspothh`, `shoostrayroute`, `shoostrayroutehh`, `littledoggreet`, `littledoggreethh`, `littledoggrowl`, `littledoggrowlhh`, `litterboxnausea`, `litterboxnauseahh`, `feedtreatskittish`, `feedtreatskittishhh`, `lazyracing`, `lazyracinghh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

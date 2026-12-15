@@ -95851,7 +95851,7 @@
         "args": {
           "npcanimalbigpark": true,
           "occultpopdenom": true,
-          "mausoleumghostguard": true
+          "mausoleumghostguard": false
         }
       }
     ]
@@ -114847,7 +114847,10 @@
           "movesharegiver": false,
           "inlawmarriedonly": false,
           "newbornparentltr": false,
-          "paparazzizeroweight": false
+          "paparazzizeroweight": false,
+          "inlawmarriedonlyhh": true,
+          "newbornparentltrhh": true,
+          "paparazzizeroweighthh": true
         },
         "note": "off first",
         "waitS": 1
@@ -114910,12 +114913,12 @@
           "marrymovefundshh": true,
           "movesharegiver": true,
           "movesharegiverhh": true,
-          "inlawmarriedonly": true,
-          "inlawmarriedonlyhh": true,
-          "newbornparentltr": true,
-          "newbornparentltrhh": true,
-          "paparazzizeroweight": true,
-          "paparazzizeroweighthh": true
+          "inlawmarriedonly": false,
+          "inlawmarriedonlyhh": false,
+          "newbornparentltr": false,
+          "newbornparentltrhh": false,
+          "paparazzizeroweight": false,
+          "paparazzizeroweighthh": false
         }
       }
     ]
@@ -114938,7 +114941,10 @@
           "privatelotcarpool": false,
           "automoveinventory": false,
           "kickoutofflot": false,
-          "movebiokeep": false
+          "movebiokeep": false,
+          "boardingmoveinhh": true,
+          "automovelotpickhh": true,
+          "privatelotcarpoolhh": true
         },
         "note": "off first",
         "waitS": 1
@@ -114996,12 +115002,12 @@
           "marrymovehomevaluehh": true,
           "marrymoveinventory": true,
           "marrymoveinventoryhh": true,
-          "boardingmovein": true,
-          "boardingmoveinhh": true,
-          "automovelotpick": true,
-          "automovelotpickhh": true,
-          "privatelotcarpool": true,
-          "privatelotcarpoolhh": true,
+          "boardingmovein": false,
+          "boardingmoveinhh": false,
+          "automovelotpick": false,
+          "automovelotpickhh": false,
+          "privatelotcarpool": false,
+          "privatelotcarpoolhh": false,
           "automoveinventory": true,
           "automoveinventoryhh": true,
           "kickoutofflot": false,
@@ -115025,7 +115031,8 @@
         "args": {
           "movefinish": false,
           "movereachguard": false,
-          "moveflagkeep": false
+          "moveflagkeep": false,
+          "movefinishhh": true
         },
         "note": "off first",
         "waitS": 1
@@ -115069,7 +115076,7 @@
         "cmd": "patches",
         "args": {
           "movefinish": true,
-          "movefinishhh": true,
+          "movefinishhh": false,
           "movereachguard": true,
           "movereachguardhh": true,
           "moveflagkeep": true
@@ -115338,7 +115345,13 @@
           "stcdecayoffender": false,
           "contextswitchfun": false,
           "petbonushuman": false,
-          "dislikeschildrenvisit": false
+          "dislikeschildrenvisit": false,
+          "ltrgainlosshh": true,
+          "kissmakeuplikinghh": true,
+          "petbffactorhh": true,
+          "stcdecayoffenderhh": true,
+          "contextswitchfunhh": true,
+          "petbonushumanhh": true
         },
         "note": "off first",
         "waitS": 1
@@ -115390,18 +115403,18 @@
       {
         "cmd": "patches",
         "args": {
-          "ltrgainloss": true,
-          "ltrgainlosshh": true,
-          "kissmakeupliking": true,
-          "kissmakeuplikinghh": true,
-          "petbffactor": true,
-          "petbffactorhh": true,
-          "stcdecayoffender": true,
-          "stcdecayoffenderhh": true,
-          "contextswitchfun": true,
-          "contextswitchfunhh": true,
-          "petbonushuman": true,
-          "petbonushumanhh": true,
+          "ltrgainloss": false,
+          "ltrgainlosshh": false,
+          "kissmakeupliking": false,
+          "kissmakeuplikinghh": false,
+          "petbffactor": false,
+          "petbffactorhh": false,
+          "stcdecayoffender": false,
+          "stcdecayoffenderhh": false,
+          "contextswitchfun": false,
+          "contextswitchfunhh": false,
+          "petbonushuman": false,
+          "petbonushumanhh": false,
           "dislikeschildrenvisit": true,
           "dislikeschildrenvisithh": true
         }
@@ -115425,7 +115438,12 @@
           "dancetargetexit": false,
           "interviewanims": false,
           "mournguard": false,
-          "heartbrokentravel": false
+          "heartbrokentravel": false,
+          "evilfirelaughhh": true,
+          "dancetargetexithh": true,
+          "interviewanimshh": true,
+          "mournguardhh": true,
+          "heartbrokentravelhh": true
         },
         "note": "off first",
         "waitS": 1
@@ -115481,16 +115499,16 @@
           "vampiredangeronenterhh": false,
           "shycountfilter": false,
           "shycountfilterhh": false,
-          "evilfirelaugh": true,
-          "evilfirelaughhh": true,
-          "dancetargetexit": true,
-          "dancetargetexithh": true,
-          "interviewanims": true,
-          "interviewanimshh": true,
-          "mournguard": true,
-          "mournguardhh": true,
-          "heartbrokentravel": true,
-          "heartbrokentravelhh": true
+          "evilfirelaugh": false,
+          "evilfirelaughhh": false,
+          "dancetargetexit": false,
+          "dancetargetexithh": false,
+          "interviewanims": false,
+          "interviewanimshh": false,
+          "mournguard": false,
+          "mournguardhh": false,
+          "heartbrokentravel": false,
+          "heartbrokentravelhh": false
         }
       }
     ]
@@ -115509,7 +115527,11 @@
           "saaallgroups": false,
           "akttfix": false,
           "juicedromance": false,
-          "frankentopicbot": false
+          "frankentopicbot": false,
+          "saaallgroupshh": true,
+          "akttfixhh": true,
+          "juicedromancehh": true,
+          "frankentopicbothh": true
         },
         "note": "off first",
         "waitS": 1
@@ -115555,14 +115577,14 @@
       {
         "cmd": "patches",
         "args": {
-          "saaallgroups": true,
-          "saaallgroupshh": true,
-          "akttfix": true,
-          "akttfixhh": true,
-          "juicedromance": true,
-          "juicedromancehh": true,
-          "frankentopicbot": true,
-          "frankentopicbothh": true
+          "saaallgroups": false,
+          "saaallgroupshh": false,
+          "akttfix": false,
+          "akttfixhh": false,
+          "juicedromance": false,
+          "juicedromancehh": false,
+          "frankentopicbot": false,
+          "frankentopicbothh": false
         }
       }
     ]
@@ -115583,7 +115605,10 @@
           "ltwretest": false,
           "ltwrecurse": false,
           "ltwcountnull": false,
-          "ltwcareerhighest": false
+          "ltwcareerhighest": false,
+          "bsltwguardhh": true,
+          "ltwretesthh": true,
+          "ltwcareerhighesthh": true
         },
         "note": "off first",
         "waitS": 1
@@ -115630,15 +115655,15 @@
       {
         "cmd": "patches",
         "args": {
-          "ltwcashcount": true,
-          "bsltwguard": true,
-          "bsltwguardhh": true,
-          "ltwretest": true,
-          "ltwretesthh": true,
-          "ltwrecurse": true,
-          "ltwcountnull": true,
-          "ltwcareerhighest": true,
-          "ltwcareerhighesthh": true
+          "ltwcashcount": false,
+          "bsltwguard": false,
+          "bsltwguardhh": false,
+          "ltwretest": false,
+          "ltwretesthh": false,
+          "ltwrecurse": false,
+          "ltwcountnull": false,
+          "ltwcareerhighest": false,
+          "ltwcareerhighesthh": false
         }
       }
     ]
@@ -115654,7 +115679,8 @@
       {
         "cmd": "patches",
         "args": {
-          "traitlearnempty": false
+          "traitlearnempty": false,
+          "traitlearnemptyhh": true
         },
         "note": "off first",
         "waitS": 1
@@ -115694,8 +115720,8 @@
       {
         "cmd": "patches",
         "args": {
-          "traitlearnempty": true,
-          "traitlearnemptyhh": true
+          "traitlearnempty": false,
+          "traitlearnemptyhh": false
         }
       }
     ]
@@ -115718,7 +115744,14 @@
           "tripregnancymerge": false,
           "supervampelder": false,
           "petaginground": false,
-          "lifespantext": false
+          "lifespantext": false,
+          "resurrectmarryablehh": true,
+          "npcageocculthh": true,
+          "twingenderdrawhh": true,
+          "lifefruitextendhh": true,
+          "tripregnancymergehh": true,
+          "supervampelderhh": true,
+          "petagingroundhh": true
         },
         "note": "off first",
         "waitS": 1
@@ -115771,21 +115804,21 @@
       {
         "cmd": "patches",
         "args": {
-          "resurrectmarryable": true,
-          "resurrectmarryablehh": true,
-          "npcageoccult": true,
-          "npcageocculthh": true,
-          "twingenderdraw": true,
-          "twingenderdrawhh": true,
-          "lifefruitextend": true,
-          "lifefruitextendhh": true,
-          "tripregnancymerge": true,
-          "tripregnancymergehh": true,
-          "supervampelder": true,
-          "supervampelderhh": true,
-          "petaginground": true,
-          "petagingroundhh": true,
-          "lifespantext": true
+          "resurrectmarryable": false,
+          "resurrectmarryablehh": false,
+          "npcageoccult": false,
+          "npcageocculthh": false,
+          "twingenderdraw": false,
+          "twingenderdrawhh": false,
+          "lifefruitextend": false,
+          "lifefruitextendhh": false,
+          "tripregnancymerge": false,
+          "tripregnancymergehh": false,
+          "supervampelder": false,
+          "supervampelderhh": false,
+          "petaginground": false,
+          "petagingroundhh": false,
+          "lifespantext": false
         }
       }
     ]
@@ -115796,7 +115829,7 @@
     "fix": "ts3fixes CareerFix.cs: careerclonefresh, reportsalarmkeep, skillstipendload, xplossbuffs, overmaxgoal, embezzleclamp (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), docs/2035",
     "save": "any world with working Sims (arm and status check)",
     "note": "CareerFixCheck 'status' prints the hooks in place, shared-at-load (careers found sharing a container with the static career or another Sim's at the last world load; -1 = no scan), shared-now and unshared (careers given their own copies, load + status), and how often each fix acted this session. The status call unshares as the load does (not while careerclonefresh is off). The other five fixes are only armed here: no step forces a case. The harness does not save.",
-    "expect": "every status line: hooks=10/10 errors=0 not-found=none; switches=111111111111 at load, 010101010101 off, 111111111111 on; shared-at-load >= 0; the last line shared-now=0. 0 script errors.",
+    "expect": "every status line: hooks=10/10 errors=0 not-found=none; switches=110000000000 at load (careerclonefresh and its hh switch on, the rest off by default), 010101010101 off (the off step pins the hh switches on), 111111111111 on; shared-at-load >= 0; the last line shared-now=0. 0 script errors.",
     "steps": [
       {
         "cmd": "reflect_call",
@@ -115807,7 +115840,7 @@
           ]
         },
         "waitS": 1,
-        "note": "on at load (the default): shared-at-load is the in-game count, unshared what the load and this call copied"
+        "note": "at load (the defaults: careerclonefresh on, the rest off): shared-at-load is the in-game count, unshared what the load and this call copied"
       },
       {
         "cmd": "patches",
@@ -115817,7 +115850,12 @@
           "skillstipendload": false,
           "xplossbuffs": false,
           "overmaxgoal": false,
-          "embezzleclamp": false
+          "embezzleclamp": false,
+          "reportsalarmkeephh": true,
+          "skillstipendloadhh": true,
+          "xplossbuffshh": true,
+          "overmaxgoalhh": true,
+          "embezzleclamphh": true
         },
         "note": "off",
         "waitS": 1
@@ -115831,7 +115869,7 @@
           ]
         },
         "waitS": 1,
-        "note": "off: the switches read 01 each, unshared unchanged"
+        "note": "off: the switches read 01 each (hh switches pinned on), unshared unchanged"
       },
       {
         "cmd": "patches",
@@ -115849,7 +115887,7 @@
           "embezzleclamp": true,
           "embezzleclamphh": true
         },
-        "note": "on (the default), household Sims too",
+        "note": "on, household Sims too",
         "waitS": 1
       },
       {
@@ -115880,16 +115918,16 @@
         "args": {
           "careerclonefresh": true,
           "careerclonefreshhh": true,
-          "reportsalarmkeep": true,
-          "reportsalarmkeephh": true,
-          "skillstipendload": true,
-          "skillstipendloadhh": true,
-          "xplossbuffs": true,
-          "xplossbuffshh": true,
-          "overmaxgoal": true,
-          "overmaxgoalhh": true,
-          "embezzleclamp": true,
-          "embezzleclamphh": true
+          "reportsalarmkeep": false,
+          "reportsalarmkeephh": false,
+          "skillstipendload": false,
+          "skillstipendloadhh": false,
+          "xplossbuffs": false,
+          "xplossbuffshh": false,
+          "overmaxgoal": false,
+          "overmaxgoalhh": false,
+          "embezzleclamp": false,
+          "embezzleclamphh": false
         }
       }
     ]
@@ -115913,7 +115951,15 @@
           "littledoggrowl": false,
           "litterboxnausea": false,
           "feedtreatskittish": false,
-          "lazyracing": false
+          "lazyracing": false,
+          "horsemountltrhh": true,
+          "horsesleepspothh": true,
+          "shoostrayroutehh": true,
+          "littledoggreethh": true,
+          "littledoggrowlhh": true,
+          "litterboxnauseahh": true,
+          "feedtreatskittishhh": true,
+          "lazyracinghh": true
         },
         "note": "off first",
         "waitS": 1
@@ -115969,24 +116015,24 @@
       {
         "cmd": "patches",
         "args": {
-          "horsethrowrider": true,
+          "horsethrowrider": false,
           "horsethrowriderhh": false,
-          "horsemountltr": true,
-          "horsemountltrhh": true,
-          "horsesleepspot": true,
-          "horsesleepspothh": true,
-          "shoostrayroute": true,
-          "shoostrayroutehh": true,
-          "littledoggreet": true,
-          "littledoggreethh": true,
-          "littledoggrowl": true,
-          "littledoggrowlhh": true,
-          "litterboxnausea": true,
-          "litterboxnauseahh": true,
-          "feedtreatskittish": true,
-          "feedtreatskittishhh": true,
-          "lazyracing": true,
-          "lazyracinghh": true
+          "horsemountltr": false,
+          "horsemountltrhh": false,
+          "horsesleepspot": false,
+          "horsesleepspothh": false,
+          "shoostrayroute": false,
+          "shoostrayroutehh": false,
+          "littledoggreet": false,
+          "littledoggreethh": false,
+          "littledoggrowl": false,
+          "littledoggrowlhh": false,
+          "litterboxnausea": false,
+          "litterboxnauseahh": false,
+          "feedtreatskittish": false,
+          "feedtreatskittishhh": false,
+          "lazyracing": false,
+          "lazyracinghh": false
         }
       }
     ]
@@ -115997,7 +116043,7 @@
     "fix": "ts3fixes SeasonFix1214.cs: kissboothpay, lovetesteroccult, giftpileempty, snowdayoff, snowballhitchance, insideoutsidespam (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path); giftodds and giftoddshh (default off: design call); vaccinationfill (default on, NPCs only, no hh switch), docs/2045",
     "save": "any world (arm and status check)",
     "note": "SeasonFix1214Check 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step forces a case. The harness does not save.",
-    "expect": "three status lines: hooks=10/10 errors=0 not-found=none; the first ends switches=010100010101010 (giftoddshh is off by default), the second switches=111111111111111, the third (defaults) switches=111100111111111. 0 script errors.",
+    "expect": "three status lines: hooks=10/10 errors=0 not-found=none; the first ends switches=010100010101010 (giftoddshh is off by default), the second switches=111111111111111, the third (defaults) switches=111100111111110. 0 script errors.",
     "steps": [
       {
         "cmd": "patches",
@@ -116075,10 +116121,10 @@
           "snowballhitchancehh": true,
           "insideoutsidespam": true,
           "insideoutsidespamhh": true,
-          "vaccinationfill": true
+          "vaccinationfill": false
         },
         "waitS": 1,
-        "note": "the defaults (giftodds and giftoddshh off)"
+        "note": "the defaults (giftodds, giftoddshh and vaccinationfill off)"
       },
       {
         "cmd": "reflect_call",
@@ -116109,7 +116155,7 @@
           "snowballhitchancehh": true,
           "insideoutsidespam": true,
           "insideoutsidespamhh": true,
-          "vaccinationfill": true
+          "vaccinationfill": false
         }
       }
     ]
@@ -116267,17 +116313,17 @@
       {
         "cmd": "patches",
         "args": {
-          "vampcuretrait": true,
-          "vampcuretraithh": true,
+          "vampcuretrait": false,
+          "vampcuretraithh": false,
           "curebite": false,
           "curebitehh": false,
-          "zombieflagswap": true,
-          "zombieflagswaphh": true,
-          "werewolfvoice": true,
-          "werewolfvoicehh": true,
-          "mermaidtimer": true,
-          "mermaidtimerhh": true,
-          "zombiegohomehh": true,
+          "zombieflagswap": false,
+          "zombieflagswaphh": false,
+          "werewolfvoice": false,
+          "werewolfvoicehh": false,
+          "mermaidtimer": false,
+          "mermaidtimerhh": false,
+          "zombiegohomehh": false,
           "brainfreezechance": false
         }
       }
@@ -116501,8 +116547,8 @@
         "args": {
           "socialruleties": true,
           "socialruletieshh": true,
-          "socialdesiretarget": true,
-          "socialdesiretargethh": true
+          "socialdesiretarget": false,
+          "socialdesiretargethh": false
         }
       }
     ]
@@ -257599,10 +257645,10 @@
       {
         "cmd": "patches",
         "args": {
-          "forcedtraitroomhh": true,
-          "simbotwatergatehh": true,
-          "hydrophobicwaterplayhh": true,
-          "mermaidhydrophobichh": true
+          "forcedtraitroomhh": false,
+          "simbotwatergatehh": false,
+          "hydrophobicwaterplayhh": false,
+          "mermaidhydrophobichh": false
         }
       }
     ]
@@ -257621,7 +257667,11 @@
           "consignfeedbackscale": false,
           "hecklefailscale": false,
           "ufogemweights": false,
-          "horsethoughtballoon": false
+          "horsethoughtballoon": false,
+          "consignfeedbackscalehh": true,
+          "hecklefailscalehh": true,
+          "ufogemweightshh": true,
+          "horsethoughtballoonhh": true
         },
         "note": "off first",
         "waitS": 1
@@ -257667,14 +257717,14 @@
       {
         "cmd": "patches",
         "args": {
-          "consignfeedbackscale": true,
-          "consignfeedbackscalehh": true,
-          "hecklefailscale": true,
-          "hecklefailscalehh": true,
-          "ufogemweights": true,
-          "ufogemweightshh": true,
-          "horsethoughtballoon": true,
-          "horsethoughtballoonhh": true
+          "consignfeedbackscale": false,
+          "consignfeedbackscalehh": false,
+          "hecklefailscale": false,
+          "hecklefailscalehh": false,
+          "ufogemweights": false,
+          "ufogemweightshh": false,
+          "horsethoughtballoon": false,
+          "horsethoughtballoonhh": false
         }
       }
     ]

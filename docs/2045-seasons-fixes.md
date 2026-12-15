@@ -176,3 +176,7 @@ the shipped XML unless marked "code default".
 - §4: that the player's "bus on a snow day" was the next-morning stale flag.
 - §6: the allergy rate in play (the roll count is the self-check's model).
 - §7: that a second route call can pick an NPC the first one already sent (EA's tests do not exclude it); unchanged.
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1119 with these switches off: `vaccinationfill`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). vaccinationfill runs a retyped copy of EA's method body instead of calling the game's own method. Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

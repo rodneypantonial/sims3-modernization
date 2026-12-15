@@ -129,3 +129,7 @@ call is behind its own switch and never throws.
 - §3: that `System.Random` in the game draws as the self-check's does (the order of draws is what the fix changes).
 - §7: that the panel always writes the pet options (a 0 keeps EA's default and is left alone).
 - §1: how many saves hold stuck Sims (`stuck-unmarryable` counts them).
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1111 with these switches off: `resurrectmarryable`, `resurrectmarryablehh`, `npcageoccult`, `npcageocculthh`, `twingenderdraw`, `twingenderdrawhh`, `lifefruitextend`, `lifefruitextendhh`, `tripregnancymerge`, `tripregnancymergehh`, `supervampelder`, `supervampelderhh`, `petaginground`, `petagingroundhh`, `lifespantext`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

@@ -109,3 +109,7 @@ rolls to EA's random-trait arm that EA's empty-list branch would have dropped. E
 - That the hook goes in (`hooks=1/1`): the target resolves at build time, the swap itself runs in game.
 - §1 relies on the method running on the sim thread only.
 - §5: which objects fall between the two predicates.
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1108 with these switches off: `traitlearnempty`, `traitlearnemptyhh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

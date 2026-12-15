@@ -126,3 +126,7 @@ Several fixes touch code EA runs for household Sims only (`xplossbuffs`: EA retu
 - `ActiveCareer` perfect-day bonus when no job is left (timed-out jobs cleaned first): needs a look in game.
 - Lead from the static scan, not checked: the Journalism level 7 row seems to lack the `StoriesAndReviews` metric, so
   `CanInterview()` would be false there and EA removes the alarm at that level (data).
+
+## Import defaults (2026-12-15)
+
+Imported from PR #1112 with these switches off: `reportsalarmkeep`, `reportsalarmkeephh`, `skillstipendload`, `skillstipendloadhh`, `xplossbuffs`, `xplossbuffshh`, `overmaxgoal`, `overmaxgoalhh`, `embezzleclamp`, `embezzleclamphh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.
