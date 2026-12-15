@@ -250196,6 +250196,864 @@
     ]
   },
   {
+    "id": "stairwaitendhh-check",
+    "bug": "A household, selected or unknown-scope Sim stuck in a stair wait (Stairs+StairsPortalComponent.OnPortalStart sleeps until the native stair callback; no deadline) keeps waiting: stairwaitend ends NPC waits at EA's 30 sim-min failsafe with a reset and keeps household waits (docs/612 §2; Dalexlol #1134 asks a 5 sim-min walk-through, never a reset)",
+    "fix": "ts3fixes StairDup82.cs + StairWaitEndCore.cs: stairwaitendhh (default off, acts only with stairwaitend), docs/handoff/household-on-1215.md",
+    "save": "any world (pure rule check; the live path is stairwaitendhh-landing)",
+    "note": "UNVERIFIED (2026-12-15, offline only, never run). StairWaitEndHhCheck run evaluates StairWaitEndCore.HhPass with controls (base off, NPC, awake entry, 0.1 sim-min early -> EA; twin off -> would) and that a 31 sim-min household wait is still no reset; result shows the proposed counters 9530-9532 (the regexes name no slot number, so a renumber keeps them valid).",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 'controls ok=True' and 'members found=True' in both.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": false
+        },
+        "note": "off first (stairwaitend at its default ON)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: EA's household wait",
+        "waitS": 2,
+        "mustMatch": "stairwaitendhh check \\(switch off\\): .*; verdict: BROKEN;"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: the walk-through rule",
+        "waitS": 2,
+        "mustMatch": "stairwaitendhh check \\(switch on\\): .*; verdict: FIXED;"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitendhh": false
+        },
+        "note": "back to the default",
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": false
+        }
+      }
+    ],
+    "regexCases": {
+      "stairwaitendhh check \\(switch on\\): .*; verdict: FIXED;": {
+        "match": [
+          "stairwaitendhh check (switch on): household wait walks through after 5.0 sim-min, no reset=True; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: FIXED; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True"
+        ],
+        "noMatch": [
+          "stairwaitendhh check (switch off): household wait walks through after 5.0 sim-min, no reset=False; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: BROKEN; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True",
+          "stairwaitendhh check (switch on): household wait walks through after 5.0 sim-min, no reset=True; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: UNEXPECTED; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True"
+        ]
+      },
+      "stairwaitendhh check \\(switch off\\): .*; verdict: BROKEN;": {
+        "match": [
+          "stairwaitendhh check (switch off): household wait walks through after 5.0 sim-min, no reset=False; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: BROKEN; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True"
+        ],
+        "noMatch": [
+          "stairwaitendhh check (switch on): household wait walks through after 5.0 sim-min, no reset=True; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: FIXED; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True",
+          "stairwaitendhh check (switch off): household wait walks through after 5.0 sim-min, no reset=False; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: UNEXPECTED; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True"
+        ]
+      }
+    }
+  },
+  {
+    "id": "stairwaitendhh-landing",
+    "bug": "A household, selected or unknown-scope Sim stuck in a stair wait (Stairs+StairsPortalComponent.OnPortalStart sleeps until the native stair callback; no deadline) keeps waiting: stairwaitend ends NPC waits at EA's 30 sim-min failsafe with a reset and keeps household waits (docs/612 §2; Dalexlol #1134 asks a 5 sim-min walk-through, never a reset)",
+    "fix": "ts3fixes StairDup82.cs + StairWaitEndCore.cs: stairwaitendhh (default off, acts only with stairwaitend), docs/handoff/household-on-1215.md",
+    "save": "IslaParadiso.world fresh start, largest household (Collins) active: the load of standwait-landing-crowd (the four Collins Sims on the third-floor landing of Colonial Casa)",
+    "area": [
+      930.5,
+      1202
+    ],
+    "note": "UNVERIFIED (2026-12-15, offline only, never run). Two arms in one load, off then on, the steps of standwait-landing-crowd arms 2 (four goals 0.5 m apart) with 150 s of play per arm (~5 sim-min at x1 is about 5 real minutes: the arm runs at normal speed, so the arm waits long enough only with set_speed fast; it is set below). Every household stair wait that is still asleep after 5 sim-min counts 9531 (off) or 9530 (on, the game's ignore-obstacles timer started). The jam does not form in every load: an off arm with 9531=0 proves nothing (N/A), rerun. Read per arm: the counters, HiddenRoomCheck level per Sim, no reset (no 'Reset' of a Collins Sim in ts3native.log, 3446 unchanged).",
+    "expect": "off arm: 9531 >= 1 when a household stair wait passed 5 sim-min, 9530 = 0, Sims may still be upstairs. on arm: 9530 >= 1, every Sim at level 0 by the end of the arm, errors 0, 3446 (NPC resets) unchanged, no Sim reset.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 2,
+        "note": "fast: 5 sim-min pass within the arm"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": false,
+          "standwaitfix": true,
+          "standwaitfixhh": false,
+          "sharelaneshh": false,
+          "spiralsharehh": false,
+          "laddersharehh": false,
+          "stairstophh": false,
+          "simpasshh": false,
+          "clipwaithh": false
+        },
+        "note": "arm off: stairwaitendhh off; the household lane, stop and stand-wait twins off in both arms so the stair wait itself is what differs",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "stairwaitendhh-off"
+        },
+        "note": "log marker stairwaitendhh-off"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins"
+          ],
+          "x": 929.4,
+          "y": 61,
+          "z": 1201.5,
+          "autonomy": false
+        },
+        "note": "off Rosemarie place",
+        "max": 400
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Omar Collins"
+          ],
+          "x": 932.4,
+          "y": 61,
+          "z": 1203.1,
+          "autonomy": false
+        },
+        "note": "off Omar place",
+        "max": 400
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Cristobel Collins"
+          ],
+          "x": 931.4,
+          "y": 61,
+          "z": 1203.5,
+          "autonomy": false
+        },
+        "note": "off Cristobel place",
+        "max": 400
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Christopher Collins"
+          ],
+          "x": 929.9,
+          "y": 61,
+          "z": 1202.1,
+          "autonomy": false
+        },
+        "note": "off Christopher place",
+        "max": 400,
+        "waitS": 8
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55,
+          "z": 1206.5
+        },
+        "note": "off Rosemarie go (four goals 0.5 m apart: the jam of standwait-landing-crowd arms 2)",
+        "max": 300
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 936.9,
+          "y": 55,
+          "z": 1206.5
+        },
+        "note": "off Omar go (four goals 0.5 m apart: the jam of standwait-landing-crowd arms 2)",
+        "max": 300
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Cristobel Collins",
+          "x": 936.4,
+          "y": 55,
+          "z": 1207
+        },
+        "note": "off Cristobel go (four goals 0.5 m apart: the jam of standwait-landing-crowd arms 2)",
+        "max": 300
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Christopher Collins",
+          "x": 936.9,
+          "y": 55,
+          "z": 1207
+        },
+        "note": "off Christopher go (four goals 0.5 m apart: the jam of standwait-landing-crowd arms 2)",
+        "max": 300,
+        "waitS": 150
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DD00"
+          ]
+        },
+        "note": "off Rosemarie after (level 0 = down)",
+        "waitS": 0,
+        "max": 900
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DD10"
+          ]
+        },
+        "note": "off Omar after (level 0 = down)",
+        "waitS": 0,
+        "max": 900
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DD20"
+          ]
+        },
+        "note": "off Cristobel after (level 0 = down)",
+        "waitS": 0,
+        "max": 900
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DCF0"
+          ]
+        },
+        "note": "off Christopher after (level 0 = down)",
+        "waitS": 0,
+        "max": 900
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: counters after the arm (9530 walk-throughs on, 9531 would off)",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: stairwaitend counters (3448 household waits past 30 sim-min kept, never 3446 for them)",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": true,
+          "standwaitfix": true,
+          "standwaitfixhh": false,
+          "sharelaneshh": false,
+          "spiralsharehh": false,
+          "laddersharehh": false,
+          "stairstophh": false,
+          "simpasshh": false,
+          "clipwaithh": false
+        },
+        "note": "arm on: stairwaitendhh on; the household lane, stop and stand-wait twins off in both arms so the stair wait itself is what differs",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "stairwaitendhh-on"
+        },
+        "note": "log marker stairwaitendhh-on"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Rosemarie Collins"
+          ],
+          "x": 929.4,
+          "y": 61,
+          "z": 1201.5,
+          "autonomy": false
+        },
+        "note": "on Rosemarie place",
+        "max": 400
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Omar Collins"
+          ],
+          "x": 932.4,
+          "y": 61,
+          "z": 1203.1,
+          "autonomy": false
+        },
+        "note": "on Omar place",
+        "max": 400
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Cristobel Collins"
+          ],
+          "x": 931.4,
+          "y": 61,
+          "z": 1203.5,
+          "autonomy": false
+        },
+        "note": "on Cristobel place",
+        "max": 400
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Christopher Collins"
+          ],
+          "x": 929.9,
+          "y": 61,
+          "z": 1202.1,
+          "autonomy": false
+        },
+        "note": "on Christopher place",
+        "max": 400,
+        "waitS": 8
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Rosemarie Collins",
+          "x": 936.4,
+          "y": 55,
+          "z": 1206.5
+        },
+        "note": "on Rosemarie go (four goals 0.5 m apart: the jam of standwait-landing-crowd arms 2)",
+        "max": 300
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Omar Collins",
+          "x": 936.9,
+          "y": 55,
+          "z": 1206.5
+        },
+        "note": "on Omar go (four goals 0.5 m apart: the jam of standwait-landing-crowd arms 2)",
+        "max": 300
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Cristobel Collins",
+          "x": 936.4,
+          "y": 55,
+          "z": 1207
+        },
+        "note": "on Cristobel go (four goals 0.5 m apart: the jam of standwait-landing-crowd arms 2)",
+        "max": 300
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Christopher Collins",
+          "x": 936.9,
+          "y": 55,
+          "z": 1207
+        },
+        "note": "on Christopher go (four goals 0.5 m apart: the jam of standwait-landing-crowd arms 2)",
+        "max": 300,
+        "waitS": 150
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DD00"
+          ]
+        },
+        "note": "on Rosemarie after (level 0 = down)",
+        "waitS": 0,
+        "max": 900
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DD10"
+          ]
+        },
+        "note": "on Omar after (level 0 = down)",
+        "waitS": 0,
+        "max": 900
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DD20"
+          ]
+        },
+        "note": "on Cristobel after (level 0 = down)",
+        "waitS": 0,
+        "max": 900
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "sim 374A00554313DCF0"
+          ]
+        },
+        "note": "on Christopher after (level 0 = down)",
+        "waitS": 0,
+        "max": 900
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: counters after the arm (9530 walk-throughs on, 9531 would off)",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: stairwaitend counters (3448 household waits past 30 sim-min kept, never 3446 for them)",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "end: walk-throughs >= 1 (on arm), errors 0",
+        "waitS": 2,
+        "mustMatch": "household walk-throughs \\d+=[1-9]\\d*, .*errors \\d+=0;"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": false,
+          "standwaitfix": true,
+          "standwaitfixhh": true,
+          "sharelaneshh": true,
+          "spiralsharehh": true,
+          "laddersharehh": true,
+          "stairstophh": true,
+          "simpasshh": false,
+          "clipwaithh": false
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        }
+      }
+    ],
+    "regexCases": {
+      "household walk-throughs \\d+=[1-9]\\d*, .*errors \\d+=0;": {
+        "match": [
+          "stairwaitendhh: household walk-throughs 9530=3, would (stairwaitendhh off) 9531=2, errors 9532=0; members found=True"
+        ],
+        "noMatch": [
+          "stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=2, errors 9532=0; members found=True",
+          "stairwaitendhh: household walk-throughs 9530=3, would (stairwaitendhh off) 9531=2, errors 9532=1; members found=True"
+        ]
+      }
+    }
+  },
+  {
+    "id": "privacyshoo-household-force",
+    "bug": "GenericPrivacySituation.ClearRoom waits the whole 7 sim-min (kWaitBetweenShooAttempts) for a Sim on the shoo list whose current interaction already aims outside the room: it is put on the list without the exit callback, so the wait does not end when the room is empty (docs/686 §51). Dalexlol #1134 names privacyshoo for a household run first (base off).",
+    "fix": "ts3fixes PrivacyShoo.cs: privacyshoo + privacyshoohh (both default off), privacyshoolog, docs/686 §51",
+    "save": "Sunset Valley new game: the Bunch house (the default active household; ToiletCheap and ToiletModerate on one lot, as lineswitch-force)",
+    "note": "UNVERIFIED (2026-12-15, offline only, never run). Jack uses the moderate toilet, is cancelled after 8 s and sent to the cheap toilet (heading out of the room); at once Lisa uses the moderate toilet, so her ClearRoom shoos Jack while his interaction aims outside the room. privacyshoolog writes one 'privacyshoo:' line per ClearRoom in both arms. If both toilets are in one room Jack is not heading out: the off arm then shows 'room clear while waiting 0.00' and the run is N/A (not triggered), not FAIL. Household Sims, so privacyshoohh is the switch under test.",
+    "expect": "off arm: a 'privacyshoo: Lisa Bunch (household) ...' line with about 7 sim-min to the outcome, 'room clear while waiting' > 0 and 'ended by us 0'. on arm: the same line with 'ended by us 1' (or more) and fewer sim-min to the outcome; nobody moved or cancelled by us; 0 script errors.",
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 20
+        },
+        "note": "evening: everybody home",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "nothing but the orders moves the Sims",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "speed x1",
+        "waitS": 2,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "privacyshoolog": true,
+          "privacyshoo": false,
+          "privacyshoohh": false
+        },
+        "note": "arm off: privacyshoo + privacyshoohh off, privacyshoolog on",
+        "waitS": 1
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Jack Bunch"
+        },
+        "note": "queues empty",
+        "waitS": 2,
+        "max": 60,
+        "optional": true
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Lisa Bunch"
+        },
+        "note": "queues empty",
+        "waitS": 2,
+        "max": 60,
+        "optional": true
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Jack Bunch",
+          "motive": "Bladder",
+          "value": -60
+        },
+        "note": "off: Jack needs the toilet",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Lisa Bunch",
+          "motive": "Bladder",
+          "value": -80
+        },
+        "note": "off: Lisa needs it",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "privacyshoohh-off"
+        },
+        "note": "log marker privacyshoohh-off",
+        "waitS": 0,
+        "max": 300
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Jack Bunch",
+          "target": "@type:ToiletModerate",
+          "interaction": "use"
+        },
+        "note": "off: Jack walks into the moderate toilet's room",
+        "waitS": 8,
+        "max": 300
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Jack Bunch"
+        },
+        "note": "off: Jack stops",
+        "waitS": 0,
+        "max": 60
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Jack Bunch",
+          "target": "@type:ToiletCheap",
+          "interaction": "use"
+        },
+        "note": "off: Jack heads out to the cheap toilet",
+        "waitS": 0,
+        "max": 300
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Lisa Bunch",
+          "target": "@type:ToiletModerate",
+          "interaction": "use"
+        },
+        "note": "off: Lisa takes the moderate toilet: her ClearRoom shoos Jack, who is heading out",
+        "waitS": 45,
+        "max": 300
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "off: who uses what",
+        "waitS": 30,
+        "max": 800
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "privacyshoolog": true,
+          "privacyshoo": true,
+          "privacyshoohh": true
+        },
+        "note": "arm on: privacyshoo + privacyshoohh on, privacyshoolog on",
+        "waitS": 1
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Jack Bunch"
+        },
+        "note": "queues empty",
+        "waitS": 2,
+        "max": 60,
+        "optional": true
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Lisa Bunch"
+        },
+        "note": "queues empty",
+        "waitS": 2,
+        "max": 60,
+        "optional": true
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Jack Bunch",
+          "motive": "Bladder",
+          "value": -60
+        },
+        "note": "on: Jack needs the toilet",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Lisa Bunch",
+          "motive": "Bladder",
+          "value": -80
+        },
+        "note": "on: Lisa needs it",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "privacyshoohh-on"
+        },
+        "note": "log marker privacyshoohh-on",
+        "waitS": 0,
+        "max": 300
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Jack Bunch",
+          "target": "@type:ToiletModerate",
+          "interaction": "use"
+        },
+        "note": "on: Jack walks into the moderate toilet's room",
+        "waitS": 8,
+        "max": 300
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Jack Bunch"
+        },
+        "note": "on: Jack stops",
+        "waitS": 0,
+        "max": 60
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Jack Bunch",
+          "target": "@type:ToiletCheap",
+          "interaction": "use"
+        },
+        "note": "on: Jack heads out to the cheap toilet",
+        "waitS": 0,
+        "max": 300
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Lisa Bunch",
+          "target": "@type:ToiletModerate",
+          "interaction": "use"
+        },
+        "note": "on: Lisa takes the moderate toilet: her ClearRoom shoos Jack, who is heading out",
+        "waitS": 45,
+        "max": 300
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "on: who uses what",
+        "waitS": 30,
+        "max": 800
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "privacyshoo": false,
+          "privacyshoohh": false,
+          "privacyshoolog": false
+        },
+        "note": "back to the defaults",
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "privacyshoo": false,
+          "privacyshoohh": false,
+          "privacyshoolog": false
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        }
+      }
+    ],
+    "regexCases": {
+      "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [0-9.]+ sim-min to \\w+, room clear while waiting [0-9.]+ sim-min, ended by us [1-9]": {
+        "match": [
+          "privacyshoo: Lisa Bunch (household) ToiletPrivacySituation: 1 round(s), 1.25 sim-min to Undisturbed, room clear while waiting 0.25 sim-min, ended by us 1; list: Jack Bunch (Use)"
+        ],
+        "noMatch": [
+          "privacyshoo: Lisa Bunch (household) ToiletPrivacySituation: 1 round(s), 7.00 sim-min to Undisturbed, room clear while waiting 6.50 sim-min, ended by us 0; list: Jack Bunch (Use)",
+          "privacyshoo: Gobias Koffi (NPC) ToiletPrivacySituation: 1 round(s), 1.25 sim-min to Undisturbed, room clear while waiting 0.25 sim-min, ended by us 1; list: -"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
