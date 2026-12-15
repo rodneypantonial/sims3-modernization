@@ -1305,7 +1305,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReachDoor value="False" />
     <kReachDoorHousehold value="False" />
     <kReachProp value="True" />
-    <kReachPropHousehold value="False" />
+    <kReachPropHousehold value="True" />
     <kReachPlay value="True" />
     <kReachPlayHousehold value="False" />
     <kLineWaitLog value="False" />
@@ -1319,10 +1319,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kShowerPeeHousehold value="False" />
     <kShowerShareLog value="False" />
     <kViewLenient value="True" />
-    <kViewLenientHousehold value="False" />
+    <kViewLenientHousehold value="True" />
     <kViewLenientLog value="False" />
     <kSocialReach value="True" />
-    <kSocialReachHousehold value="False" />
+    <kSocialReachHousehold value="True" />
     <kSocialReachLog value="False" />
     <kUnstuck value="True" />
     <kUnstuckHousehold value="False" />
