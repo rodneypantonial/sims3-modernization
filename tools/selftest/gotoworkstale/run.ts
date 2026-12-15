@@ -18,7 +18,7 @@ function take(re: RegExp, text = src): string {
   return m[1];
 }
 // the hook itself: anything but kPush returns before EA's push
-take(/(int p = GwPush\(c\);[^}]*?if \(p != CloudedRhHouseholdCore\.kPush\) return;)/);
+take(/(int p = (?:Fixes\.)?GwPush\(c\);[^}]*?if \(p != CloudedRhHouseholdCore\.kPush\) return;)/);
 const code = `public static class CloudedRhHouseholdCore
 {
 ${take(/\n( +public const int kPush = 0[^\n]*\n +public static int WorkPush\([\s\S]*?\n {8}\}\n)/, core)}
