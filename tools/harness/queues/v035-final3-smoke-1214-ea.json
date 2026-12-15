@@ -1,8 +1,8 @@
 {
-  "note": "v035-final3-smoke-1214-ea: one short EA smoke of the v0.3.5 release candidate release/v035-final-3 (package with the service and moodlet fixes). A FAIL stops the queue.",
+  "note": "v035-final3-smoke-1214-ea: one short EA smoke of the v0.3.5 release candidate release/v035-final-4 (package with the service and moodlet fixes). A FAIL stops the queue.",
   "stopQueueOnFail": true,
   "agentPackage": "game-copy/earc-v035-1213b/ts3agent.package",
-  "gateBranch": "release/v035-final-3",
+  "gateBranch": "release/v035-final-4",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
@@ -46,8 +46,8 @@
       "note": "[est 11 min] [natural play, no cheats] Load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again. Pass: every step, 0 script errors, 0 FAIL lines, native version and package hash read back.",
       "asi": "game-copy/earc-v035-1213b/ts3native.asi",
       "iniBase": "game-copy/earc-v035-1213b/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.v035-final3-1215b-ea169",
-      "pinReason": "v0.3.5 candidate: ts3fixes.package.v035-final3-1215b-ea169 (bf61e2cb4389) with asi, ini and agent of earc-v035-1213b (native unchanged)",
+      "fixesPackage": "game-copy/ts3fixes.package.v035-final4-1215-ea169",
+      "pinReason": "v0.3.5 candidate: ts3fixes.package.v035-final4-1215-ea169 (78e88cc97f3c) with asi, ini and agent of earc-v035-1213b (native unchanged)",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [

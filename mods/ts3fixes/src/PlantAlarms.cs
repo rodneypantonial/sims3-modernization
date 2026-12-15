@@ -11,9 +11,9 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
-        // plantalarmrepair: a save made with v0.3.0 to v0.3.4 and then played without the mod has lost the daily growth alarm of its
-        // plants for good (docs/handoff/save-alarms-1214.md). EA sets it once, when the plant is made, and nothing removes it; so a
-        // plant whose handle no alarm manager knows gets the same alarm again. Household plants too: this only restores EA's game.
+        // plantalarmrepair: plants that stopped growing after our mod was removed grow again (CHANGELOG v0.3.5). EA sets the daily growth
+        // alarm once, when the plant is made, and nothing removes it; so a plant whose handle no alarm manager knows gets the same
+        // alarm again. Household plants too: this only restores EA's game.
         static readonly FieldInfo sPaDaily = typeof(Plant).GetField("mDailyEvaluatePlantGrowthAlarm", kInstAll);
         static readonly FieldInfo sPaLast = typeof(Plant).GetField("mLastEvaluationTime", kInstAll);
         static readonly FieldInfo sPaVariance = typeof(Plant).GetField("kDailyEvaluatePlantGrowthVarianceInSimMinutes", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);

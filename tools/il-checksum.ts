@@ -3,6 +3,9 @@
 // Shared by tools/selftest/savedlanding and tools/selftest/ssremap.
 import { decodeAll, loadStandalone, rva } from './managed-callgraph.ts';
 
+// mutant: ["seed", "let h = 0x50c5d1e;", "let h = 0x50c5d1f;"]
+// mutant: ["last byte read", "if (il.length - i.at <= 1) break;", "if (il.length - i.at <= 0) break;"]
+// mutant: ["tokens hashed", "const end = i.tok ? i.next - 4 : i.next;", "const end = i.next;"]
 export function ilSum(il: Buffer): number {
   let h = 0x50c5d1e;
   for (const i of decodeAll(il, 0, il.length).ins) {

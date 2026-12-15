@@ -225,6 +225,10 @@
         [
           "^tools/mts-helper/.*\\r?\\n",
           ""
+        ],
+        [
+          "^[.]claude/hooks/night-ask-guard[.]ts SLOW\\r?\\n",
+          ""
         ]
       ]
     },

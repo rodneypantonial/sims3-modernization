@@ -244280,7 +244280,7 @@
   },
   {
     "id": "save-removal-make-van",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "none here: makes the save the save-removal-day repros load",
     "save": "Baseline-BP",
     "memory": false,
@@ -244553,7 +244553,7 @@
   },
   {
     "id": "save-removal-make-v034",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "none here: makes the save the save-removal-day repros load",
     "save": "Baseline-BP",
     "memory": false,
@@ -244826,7 +244826,7 @@
   },
   {
     "id": "save-removal-make-fix",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "none here: makes the save the save-removal-day repros load",
     "save": "Baseline-BP",
     "memory": false,
@@ -245099,7 +245099,7 @@
   },
   {
     "id": "save-removal-resave",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "hook classes a save can name are resolved to EA names (docs/1016)",
     "save": "SaveRm-v034",
     "memory": false,
@@ -245184,7 +245184,7 @@
   },
   {
     "id": "save-removal-day-lost",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016)",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "none: shows the loss of the released v0.3.4",
     "save": "SaveRm-v034",
     "memory": false,
@@ -245300,7 +245300,7 @@
   },
   {
     "id": "save-removal-day",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016)",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "hook classes a save can name are resolved to EA names (docs/1016)",
     "save": "any SaveRm-<arm> save (the queue job names it)",
     "memory": false,
@@ -245432,7 +245432,7 @@
   },
   {
     "id": "save-removal-timers-make-van",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "none here: makes the save the save-removal-timers-day repros load",
     "save": "Baseline-BP",
     "memory": false,
@@ -245796,7 +245796,7 @@
   },
   {
     "id": "save-removal-timers-make-v034",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "none here: makes the save the save-removal-timers-day repros load",
     "save": "Baseline-BP",
     "memory": false,
@@ -246160,7 +246160,7 @@
   },
   {
     "id": "save-removal-timers-make-fix",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "none here: makes the save the save-removal-timers-day repros load",
     "save": "Baseline-BP",
     "memory": false,
@@ -246524,7 +246524,7 @@
   },
   {
     "id": "save-removal-timers-day",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016)",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "hook classes a save can name are resolved to EA names (docs/1016)",
     "save": "any SaveRm3-<arm> save (the queue job names it)",
     "memory": false,
@@ -247832,7 +247832,7 @@
   },
   {
     "id": "save-removal-timers-day-lost",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016)",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "none: shows the loss of the released v0.3.4",
     "save": "SaveRm3-v034",
     "memory": false,
@@ -249138,7 +249138,7 @@
   },
   {
     "id": "save-removal-timers-resave",
-    "bug": "a save made with our mod loses EA alarms when it is loaded without our script package (docs/1016): an alarm whose callback is a method of one of our classes cannot be restored",
+    "bug": "plants stop growing and food does not go bad after our mod is removed (fixed in v0.3.5, CHANGELOG; docs/1016)",
     "fix": "hook classes a save can name are resolved to EA names (docs/1016)",
     "save": "SaveRm3-v034",
     "memory": false,
@@ -249236,7 +249236,7 @@
   },
   {
     "id": "plant-alarm-repair",
-    "bug": "a save made with v0.3.0 to v0.3.4 and then played without the mod has lost the daily growth alarm of its plants for good: they never grow again (docs/1016 §9)",
+    "bug": "plants stop growing after our mod is removed, in saves of versions before v0.3.5 (CHANGELOG; docs/1016 §9)",
     "fix": "ts3fixes PlantAlarms.cs: plantalarmrepair (default on), one pass per world load",
     "save": "Baseline-BP",
     "memory": false,
