@@ -224,7 +224,7 @@ export function selfCheck(): void {
   assert.throws(() => parseConfig(JSON.stringify({ ...cfg, rea: { headless: 'C:\\g\\analyzeHeadless.bat', editions: { steam167: { project: 'C:\\p', name: 'TS3', program: 'TS3W.exe & x' } } } }), 'win32'), /plain file names/);
   // safeLine
   assert.equal(safeLine('a`b`c @user'), "a'b'c (at)user");
-  assert.equal(safeLine('C:\\Users\\rodney\\x.ts(1,2): error CS1002'), 'C:\\Users\\<user>\\x.ts(1,2): error CS1002');
+  assert.equal(safeLine('C:\\Users\\someone\\x.ts(1,2): error CS1002'), 'C:\\Users\\<user>\\x.ts(1,2): error CS1002');
   assert.equal(safeLine('dump ' + 'QUJD'.repeat(12)), 'dump <blob>');
   assert.equal(safeLine('ab '.repeat(100)).length, 200);
   assert.equal(safeLine('a\u0000b\nc\u00e9'), 'a b c?');
