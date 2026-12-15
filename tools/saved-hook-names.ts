@@ -30,7 +30,7 @@ export function names(source: string): Set<string> {
 export function lost(saved: string[], source: string): string[] {
   const now = names(source);
   // a class that is gone, its names kept by SaveNames.cs
-  const retired = new Set([...source.matchAll(/\bSnRetired\(typeof\([\w.]+\), "(\w+)", "(\w+)"\)/g)].map(m => `${m[2]}\t${m[1]}`));
+  const retired = new Set([...source.matchAll(/\bSnRetired\(typeof\([\w.]+\)(?:\.GetNestedType\("\w+"[^)]*\))?, "(\w+)", "(\w+)"\)/g)].map(m => `${m[2]}\t${m[1]}`));
   return saved.filter(l => {
     const cls = l.split('\t')[0];
     return !retired.has(l) && (!now.has(l) || !new RegExp(`\\bclass ${cls}\\b`).test(source));
@@ -48,6 +48,7 @@ function main(args: string[]): void {
     const ok = [...names(src)].join() === 'XHook\tRun,YHook\tGo' && lost(['XHook\tRun', 'YHook\tGo'], src).length === 0
       && lost(['XHook\tRun'], src.replace('class XHook', 'class ZHook')).length === 1
       && lost(['ZHook\tGo'], src + 'SnRetired(typeof(B.T), "Go", "ZHook");').length === 0
+      && lost(['NHook\tGo'], src + 'SnRetired(typeof(B.T).GetNestedType("D", BindingFlags.NonPublic), "Go", "NHook");').length === 0
       && lost(['YHook\tGo'], src.replace('"Go"', '"Gone"')).length === 1
       && failed(1, 5000) && failed(0, 999) && !failed(0, 1000);
     console.log(`saved-hook-names self-check: ${ok ? 'ok' : 'FAIL'}`);

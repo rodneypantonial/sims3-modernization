@@ -18,11 +18,12 @@ namespace Ts3Fixes
     // Switch kCloudedVenues (default off) on top of cloudedborn. The mark lifts rule 14 through CloudedCore.Decide(f, vacant,
     // venues); rabbit holes, role givers, untagged lots (§43.4), resorts keep their pins and rules.
     // Destination page-in, synchronous, before the original body (a born lot not listed = no-op):
-    //   H1 every run, queued or not (covers VisitCommunityLot / GoToLot), on two small methods that InteractionInstance
-    //      .RunInteractionWithoutCleanup calls before Run and that cannot yield, so no frame of ours is on a saved stack
-    //      (docs/1016): InteractionQueue.PushRunningInteraction (its one caller; not called for immediate interactions) and
-    //      InteractionInstance.get_StandardEntryCalled (its first call; used for immediate interactions only). Not on
-    //      StartInteraction: LeaveConversation in it can yield. Installed only with kCloudedVenues on (ApplyVnInst, from ApplyTuned)
+    //   H1 every run, queued or not (covers VisitCommunityLot / GoToLot): VnRunGate on InteractionInstance.RunInteractionWithoutCleanup,
+    //      because the run gate (frozen page-out, trips, sliced page-in, far arm) must be able to refuse a run. That method yields,
+    //      so with kCloudedVenues on a saved stack can hold a VnRunGate.RunHook frame (stub RunOrig; docs/1016, swap-stack-audit.csv).
+    //      Open design question since the clouding-1216-main merge: v0.3.5 had H1 on the non-yielding pair VnRun
+    //      (InteractionQueue.PushRunningInteraction) / VnImmediate (get_StandardEntryCalled), which cannot refuse; those classes
+    //      stay, not installed. Installed only with kCloudedVenues on (ApplyVnInst, from ApplyTuned)
     //   H2 InteractionQueue.InsertInteraction (the one private insert every Add / AddNext / PushAsContinuation /
     //      ForceSituationSpecificInteraction (H7) ends in: early page-in while the Sim is still on its way)
     //   H5 Service.CreateSituation, H6 ServiceSituation.DoRouteToLot (service Sims, may teleport onto the lot)
