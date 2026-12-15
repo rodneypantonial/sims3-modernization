@@ -59,3 +59,6 @@ Done (commits 25afff7f2..HEAD):
 
 Open: publish-public.ts sync dry run (no --yes) on this head, then the real publish after Rodney's OK. AW33 stays pending.
 The game-copy junction in this worktree must be removed before the worktree is removed.
+- Dry run 2026-12-16 at 21ed98921: exit 1, "public-strip: banned text left in: docs/index-by-area.md". The strip rule
+  `^- \[1022-redemptor-ci-builds\].*\r?\n` exists (public-strip.json ~line 316) and line 493 matches it by eye; find which banned
+  text is left (run publish-public.ts with the strip step's detail, or grep the strip's ban list against the file), fix, rerun.
