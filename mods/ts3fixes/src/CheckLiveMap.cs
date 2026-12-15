@@ -265,6 +265,8 @@ namespace Ts3Fixes
                 case "farthestsorted": return EpLive(typeof(FarthestLotHook), 1);
                 case "fastreftable": return EpLive(typeof(RefTableHook), 0);
                 case "fearfaintundo": return EpLive(typeof(B12FfHook), 1, "sFfJig", sFfJig, null);
+                case "feedtreatskittish": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
+                case "feedtreatskittishhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "fertilitybuff": return EpLive(typeof(ShFbHook), 0);
                 case "fertilitybuffhh": return EpLive(typeof(ShFbHook), 0);
                 case "fglcensus": return EpJoin(EpLive(typeof(FgpPoolHook), 1), EpLive(typeof(SpkPlaceHook), 2));
@@ -347,6 +349,8 @@ namespace Ts3Fixes
                 case "horsejumploop": return EpLive(typeof(HjJumpHook), 1, "sHjClaimed", sHjClaimed, typeof(bool), "sHjRoute", sHjRoute, null);
                 case "horsejumploophh": return EpLive(typeof(HjJumpHook), 1, "sHjClaimed", sHjClaimed, typeof(bool), "sHjRoute", sHjRoute, null);
                 case "horselotentry": return EpLive(typeof(E500LotEntryHook), 0);
+                case "horsemountltr": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
+                case "horsemountltrhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "horseranchchallenge": return EpLive(typeof(BHrHook), 1);
                 case "horsethoughtballoon": return EpJoin(EpJoin(EpJoin(EpLive(typeof(MthBalloonHook), 0, "sMthBalloon", sMthBalloon, null), EpLive(typeof(MthConsignHook), 3)), EpLive(typeof(MthHeckleHook), 1)), EpLive(typeof(MthUfoHook), 0, "sMthUfoGuids", sMthUfoGuids, null));
                 case "horsethoughtballoonhh": return EpJoin(EpJoin(EpJoin(EpLive(typeof(MthBalloonHook), 0, "sMthBalloon", sMthBalloon, null), EpLive(typeof(MthConsignHook), 3)), EpLive(typeof(MthHeckleHook), 1)), EpLive(typeof(MthUfoHook), 0, "sMthUfoGuids", sMthUfoGuids, null));
@@ -407,6 +411,10 @@ namespace Ts3Fixes
                 case "lightningweights": return EpLive(typeof(B13LwHook), 1, "sLwWeights", sLwWeights, null, "sLwWeights", sLwWeights, "static");
                 case "linewaitlog": return EpJoin(EpJoin(EpLive(typeof(LdsQueueHook), 1), EpLive(typeof(ShlAcquireHook), 0)), EpLive(typeof(ShlLaneHook), 1));
                 case "littercap": return EpLive(typeof(LitterCapHook), 1);
+                case "littledoggreet": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
+                case "littledoggreethh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
+                case "littledoggrowl": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
+                case "littledoggrowlhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "lookatcopy": return EpLive(typeof(B12LaHook), 1);
                 case "lotentrypet": return EpLive(typeof(E500LotEntryHook), 0);
                 case "lotmgrcallbacks": return EpLive(typeof(LmcLoadHook), 2);
@@ -668,6 +676,8 @@ namespace Ts3Fixes
                 case "shelldoorsummon": return EpLive(typeof(BSdHook), 1);
                 case "shelllighting": return EpLive(typeof(ShHook), 0);
                 case "shoodef": return EpLive(typeof(B12SdHook), 1);
+                case "shoostrayroute": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
+                case "shoostrayroutehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "shorememo": return EpLive(typeof(ShoreMemoHook), 0);
                 case "shorememoverify": return EpLive(typeof(ShoreMemoHook), 0);
                 case "showstagerelease": return EpJoin(EpLive(typeof(SsrDjHook), 0), EpLive(typeof(SsrShowHook), 0));

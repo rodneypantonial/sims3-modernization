@@ -546,6 +546,7 @@ namespace Ts3Fixes
             ApplyEaBugs500();   // docs/500, default ON since the 2026-12-10 import (playpenflags, voodoobindwait, saunawoohoopreg, lotentrypet, horselotentry)
             ApplySocialRules();  // docs/2023: socialruleties (reply rule ties in a defined order), socialdesiretarget (desired social commodity per target) (+ hh)
             ApplyLeftovers();  // docs/2033: traitlearnempty (+ hh), EA bug: an empty target-trait list blocks trait learning
+            ApplyPetFix();  // docs/2038: horsethrowrider, horsemountltr, horsesleepspot, shoostrayroute, littledoggreet, littledoggrowl, litterboxnausea, feedtreatskittish, lazyracing (+ hh), EA pet bugs
             ApplyFakeMetaSeen();  // docs/854: fakemetaseen / fakemetabackoff (ON since the 2026-12-10 import): fake meta-autonomy NPCs only onto seen / not failing lots
             ApplyPlaceholderUnseen();  // docs/854: placeholderunseen (opt-in, NPC households): children stay placeholders on unseen home lots
             ApplyDeadTuning();  // docs/2024: consignskillcurve, studybuffbonus, geniusiqboost, lunacychance (+ hh)
@@ -3668,6 +3669,24 @@ namespace Ts3Fixes
                 case "overmaxgoalhh": return Instantiator.kOvermaxGoalHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "embezzleclamp": return Instantiator.kEmbezzleClamp;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
                 case "embezzleclamphh": return Instantiator.kEmbezzleClampHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "horsethrowrider": return Instantiator.kHorseThrowRider;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "horsethrowriderhh": return Instantiator.kHorseThrowRiderHh;  // the same for household and selected Sims and pets, OFF (balance change for the player's horses: the user decides)
+                case "horsemountltr": return Instantiator.kHorseMountLtr;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "horsemountltrhh": return Instantiator.kHorseMountLtrHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "horsesleepspot": return Instantiator.kHorseSleepSpot;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "horsesleepspothh": return Instantiator.kHorseSleepSpotHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "shoostrayroute": return Instantiator.kShooStrayRoute;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "shoostrayroutehh": return Instantiator.kShooStrayRouteHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "littledoggreet": return Instantiator.kLittleDogGreet;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "littledoggreethh": return Instantiator.kLittleDogGreetHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "littledoggrowl": return Instantiator.kLittleDogGrowl;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "littledoggrowlhh": return Instantiator.kLittleDogGrowlHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "litterboxnausea": return Instantiator.kLitterBoxNausea;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "litterboxnauseahh": return Instantiator.kLitterBoxNauseaHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "feedtreatskittish": return Instantiator.kFeedTreatSkittish;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "feedtreatskittishhh": return Instantiator.kFeedTreatSkittishHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "lazyracing": return Instantiator.kLazyRacing;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "lazyracinghh": return Instantiator.kLazyRacingHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
                 case "voodoobindwait": return Instantiator.kVoodooBindWait;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "saunawoohoopreg": return Instantiator.kSaunaWooHooPreg;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "vampcuretrait": return Instantiator.kVampCureTrait;  // EA bug fix, ON, never household Sims (OccultFix.cs, docs/2036)
