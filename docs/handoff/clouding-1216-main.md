@@ -43,3 +43,22 @@ Keep-both resolver used: scratchpad kb.cjs (per-hunk modes o/t/b); rewrite if go
 - **Open question for Rodney (kept as built, do not change without his answer):** CloudedVenues.cs VnRunGate is installed on
   `RunInteractionWithoutCleanup` instead of the VnRun/VnImmediate pair, so a gated run yields a frame again. It was moved
   there because the gate must be able to refuse runs and VnInst went back to the v0.3.4 landing body (docs/1016).
+
+## State at stop (part 2, context cap)
+- Committed: merge 401741db5 (clouding-1216) + merge of bugfix/clouded-yield-lotsim-1216 (ledger §994, no clash).
+- Fixed after the handoff: retail C4505 (SwKeep guarded `#ifndef TS3A_RETAIL`), sSmSave name clash (clouding's -> sSmSaveNo),
+  v0.3.4-signature wrappers ScPageInAll()/CbSaveFlush(bool) for the frozen save hooks, Fixes.GwPush qualification (live map).
+- Built in the worktree, NOT registered (rebuild from the committed tree before registering): ts3native Steam (out/, selftest:
+  1st run saveslim-test.h:208 assert, rerun ok = flake), retail167 (out-retail/), ea169 (out-ea169/, cl /DTS3A_TABLE, script
+  scratchpad build-ea169.cmd: same line as build-retail.cmd without /DTS3A_RETAIL, -> out-ea169\ts3native-ea169.asi);
+  ts3fixes EA and Steam compile (TS3_REF_DIR absolute: game-copy/assemblies-ea169, game-copy/incoming-steam167/x/assemblies-steam167).
+- Known: hookbodies selftest FAILs 117 hooks vs dev/release/v035-final-3 (clouding hook changes without kept _v034 bodies or
+  allow.txt lines); check on 87e6d7786 whether it fails the same (expected) and decide allow.txt vs kept bodies.
+- queue.ts --self-check passes only with TS3_LAUNCH unset (machine env).
+- Game-copy junction exists in this worktree: remove it before any worktree removal.
+
+## Next
+1. `node tools/agent-merge.cjs finish merge/clouding-1216` and `... finish bugfix/clouded-yield-lotsim-1216` (main checkout).
+2. Rebuild native x3 + ts3fixes/ts3agent x2 from HEAD, park under game-copy/*.clouding-1216-main, `builds.ts add` + check.
+3. selftest-all (split new vs known on 7f7f71150 / 87e6d7786), mutants for changed files, repin queues naming clouding
+   1215/1216 sets (0.36.368-cm1216 read-back + regexCases, dry-run each), LAN share copy with README + SHA-256, PLAN.md, push.
