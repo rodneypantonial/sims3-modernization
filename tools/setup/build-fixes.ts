@@ -564,6 +564,14 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPetBonusHumanHh value="False" />
     <kDislikesChildrenVisit value="False" />
     <kDislikesChildrenVisitHh value="False" />
+    <kConsignFeedbackScale value="False" />
+    <kConsignFeedbackScaleHh value="False" />
+    <kHeckleFailScale value="False" />
+    <kHeckleFailScaleHh value="False" />
+    <kUfoGemWeights value="False" />
+    <kUfoGemWeightsHh value="False" />
+    <kHorseThoughtBalloon value="False" />
+    <kHorseThoughtBalloonHh value="False" />
     <kVoodooBindWait value="True" />
     <kSaunaWooHooPreg value="True" />
     <kLotEntryPet value="False" />
