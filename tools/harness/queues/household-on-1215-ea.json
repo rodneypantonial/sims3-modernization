@@ -1,0 +1,165 @@
+{
+  "note": "household-on-1215-ea (2026-12-15, written, not run; R6 of PR #3): the new household repros of docs/handoff/household-on-1215.md, for Dalexlol or the laptops. Correctness only, one game at a time via chain.ts. Every other household-repro row of that table names an existing repro (run as is with the twin on). Pins wait for the build of redemptor/household-on-1215 (see pinReason); no version read-back until that build has a version string (the laptops add it at registration).",
+  "edition": "ea",
+  "stopQueueOnFail": false,
+  "gateBranch": "redemptor/household-on-1215",
+  "agentPackage": "game-copy/ts3agent.package.household-on-1215-ea169",
+  "rewind": "auto",
+  "jobs": [
+    {
+      "id": "hh-stairwaitendhh-check-ea",
+      "note": "[est 4 min] stairwaitendhh rule check (pure, both arms in one load) on Baseline-BP; stairwaitend read back ON. Pass: repro steps ok (mustMatch BROKEN off / FIXED on), 0 FAIL lines, 0 script errors.",
+      "asi": "game-copy/household-on-1215-ea169/ts3native.asi",
+      "iniBase": "game-copy/household-on-1215-ea169/ts3native.ini",
+      "fixesPackage": "game-copy/household-on-1215-ea169/ts3fixes.package",
+      "pinReason": "redemptor/household-on-1215 (R6: household twins ON, stairwaitendhh, privacyshoo household repro), NOT BUILT YET: the laptops build it with the EA refs, register it as household-on-1215-ea169 (docs/data/builds.json) and this path; the agent package must carry the new patch name stairwaitendhh (PatchHandlers.cs)",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP",
+      "run": {
+        "profile": {
+          "minutes": 2,
+          "seed": 12345,
+          "noSamplers": true,
+          "noProf": true,
+          "repro": "stairwaitendhh-check"
+        }
+      },
+      "timeoutMin": 15,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kStairWaitEnd(, |$)": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: settings on: (.*, )?kStairWaitEnd(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kAgeUpAbort, kStairWaitEnd, kZzz",
+            "ts3fixes: settings on: kStairWaitEnd"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kStairWaitEndHh, kZzz",
+            "ts3fixes: settings off: kStairWaitEnd"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL stairwaitendhh-check step 2: mustMatch"
+          ],
+          "noMatch": [
+            "FAILED to read x",
+            "repro: PASS"
+          ]
+        }
+      }
+    },
+    {
+      "id": "hh-stairwaitendhh-landing-ea",
+      "note": "[est 14 min] household stair jam (Collins landing, the load of standwait-landing-crowd), stairwaitendhh off then on. Pass: on arm 9530 >= 1, errors 0, no Collins Sim reset; an off arm with 9531 = 0 is N/A (jam not formed), rerun.",
+      "asi": "game-copy/household-on-1215-ea169/ts3native.asi",
+      "iniBase": "game-copy/household-on-1215-ea169/ts3native.ini",
+      "fixesPackage": "game-copy/household-on-1215-ea169/ts3fixes.package",
+      "pinReason": "redemptor/household-on-1215 (R6: household twins ON, stairwaitendhh, privacyshoo household repro), NOT BUILT YET: the laptops build it with the EA refs, register it as household-on-1215-ea169 (docs/data/builds.json) and this path; the agent package must carry the new patch name stairwaitendhh (PatchHandlers.cs)",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-IP",
+      "run": {
+        "profile": {
+          "minutes": 12,
+          "seed": 12345,
+          "noSamplers": true,
+          "noProf": true,
+          "repro": "stairwaitendhh-landing"
+        }
+      },
+      "timeoutMin": 25,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kStairWaitEnd(, |$)": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: settings on: (.*, )?kStairWaitEnd(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kAgeUpAbort, kStairWaitEnd, kZzz",
+            "ts3fixes: settings on: kStairWaitEnd"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kStairWaitEndHh, kZzz",
+            "ts3fixes: settings off: kStairWaitEnd"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL stairwaitendhh-check step 2: mustMatch"
+          ],
+          "noMatch": [
+            "FAILED to read x",
+            "repro: PASS"
+          ]
+        }
+      }
+    },
+    {
+      "id": "hh-privacyshoo-household-ea",
+      "note": "[est 10 min] privacyshoo + privacyshoohh, household shooer (Bunch house, Baseline-SV-Spring), off then on. Pass: an on-arm privacyshoo: line of a household shooer ended by us; off arm about 7 sim-min with the room clear while waiting (else N/A: not triggered).",
+      "asi": "game-copy/household-on-1215-ea169/ts3native.asi",
+      "iniBase": "game-copy/household-on-1215-ea169/ts3native.ini",
+      "fixesPackage": "game-copy/household-on-1215-ea169/ts3fixes.package",
+      "pinReason": "redemptor/household-on-1215 (R6: household twins ON, stairwaitendhh, privacyshoo household repro), NOT BUILT YET: the laptops build it with the EA refs, register it as household-on-1215-ea169 (docs/data/builds.json) and this path; the agent package must carry the new patch name stairwaitendhh (PatchHandlers.cs)",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-SV-Spring",
+      "run": {
+        "profile": {
+          "minutes": 8,
+          "seed": 12345,
+          "noSamplers": true,
+          "noProf": true,
+          "repro": "privacyshoo-household-force"
+        }
+      },
+      "timeoutMin": 20,
+      "logRequire": {
+        "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [0-9.]+ sim-min to \\w+, room clear while waiting [0-9.]+ sim-min, ended by us [1-9]": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [0-9.]+ sim-min to \\w+, room clear while waiting [0-9.]+ sim-min, ended by us [1-9]": {
+          "match": [
+            "privacyshoo: Lisa Bunch (household) ToiletPrivacySituation: 1 round(s), 1.25 sim-min to Undisturbed, room clear while waiting 0.25 sim-min, ended by us 1; list: Jack Bunch (Use)"
+          ],
+          "noMatch": [
+            "privacyshoo: Lisa Bunch (household) ToiletPrivacySituation: 1 round(s), 7.00 sim-min to Undisturbed, room clear while waiting 6.50 sim-min, ended by us 0; list: Jack Bunch (Use)",
+            "privacyshoo: Gobias Koffi (NPC) ToiletPrivacySituation: 1 round(s), 1.25 sim-min to Undisturbed, room clear while waiting 0.25 sim-min, ended by us 1; list: -"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL stairwaitendhh-check step 2: mustMatch"
+          ],
+          "noMatch": [
+            "FAILED to read x",
+            "repro: PASS"
+          ]
+        }
+      }
+    }
+  ]
+}
