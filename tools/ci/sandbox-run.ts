@@ -16,6 +16,8 @@
 // mutant: ["build exit code ignored", "r.code === 0 && e.exists(pkg)", "e.exists(pkg)"]
 // mutant: ["no EA refs counted as PASS", "verdict: 'SKIP'", "verdict: 'PASS'"]
 // mutant: ["failing list not capped", ".slice(0, 20)", ".slice(0)"]
+// mutant: ["csc message text kept", "return `${rel}:${m[2]} ${m[3]}`;", "return l;"]
+// mutant: ["absolute csc path kept", "if (/^[A-Za-z]:|^[\\\\/]/.test(rel)) return m[3];", "if (false) return m[3];"]
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -38,19 +40,32 @@ export const NOT_PASS = /^\s*NOT PASS (.+)$/gm;
 export const UNLISTED = /^\s*UNLISTED (\S+)\s*$/gm;
 // csc errors (`file.cs(12,5): error CS1002: ; expected`), build-fixes' own refusals, and node's uncaught errors
 export const BUILD_ERR = /error CS\d{4}:|^missing game DLLs|^Error: |^\S+Error: /m;
+// Failing lines carry names and file:line only (docs/1022 §1, Rodney's Q4 + review): the poller withholds any other line, so this
+// script never writes message text, log tails or paths outside the source tree.
+export const NOT_PASS_NAME = /^(COMPILE FAIL|FAIL|TIMEOUT|SKIP) ([^\s:]+)(?::|\s|$)/;
+export const CSC_ERR = /^\s*(.+?)\((\d{1,6}),\d{1,6}\): error (CS\d{4}):/;
+export const selftestName = (l: string) => { const m = NOT_PASS_NAME.exec(l.trim()); return m ? `${m[1]} ${m[2].replace(/\\/g, '/')}` : null; };
+// `C:\work\src\mods\x.cs(12,5): error CS1002: ; expected` -> `mods/x.cs:12 CS1002`; a path outside the copied source -> the code alone
+export function buildName(l: string, srcRoot: string): string | null {
+  const m = CSC_ERR.exec(l);
+  if (!m) return /^\s*missing game DLLs/.test(l) ? 'missing game DLLs' : null;
+  const root = srcRoot.replace(/[\\/]+$/, '') + '\\';
+  const rel = (m[1].toLowerCase().startsWith(root.toLowerCase()) ? m[1].slice(root.length) : m[1]).replace(/\\/g, '/');
+  if (/^[A-Za-z]:|^[\\/]/.test(rel)) return m[3];
+  return `${rel}:${m[2]} ${m[3]}`;
+}
 
 export function parseSelftest(out: string, code: number) {
   const m = SUMMARY.exec(out);
-  const notPass = [...out.matchAll(NOT_PASS)].map(x => x[1].trim()), unlisted = [...out.matchAll(UNLISTED)].map(x => `UNLISTED ${x[1]}`);
-  if (!m) return { ran: false, pass: 0, fail: 0, timeout: 0, skip: 0, lines: ['selftest-all printed no summary (crashed or timed out)', ...notPass, ...tail(out, 3)], ok: false };
+  const notPass = [...out.matchAll(NOT_PASS)].map(x => selftestName(x[1])).filter((x): x is string => !!x), unlisted = [...out.matchAll(UNLISTED)].map(x => `UNLISTED ${x[1]}`);
+  if (!m) return { ran: false, pass: 0, fail: 0, timeout: 0, skip: 0, lines: ['selftest-all printed no summary', ...notPass], ok: false };
   const summary = { pass: Number(m[1]), fail: Number(m[2]), timeout: Number(m[3]), skip: Number(m[4]) };
   const s = { ...summary, fail: summary.fail + unlisted.length };
   return { ran: true, ...s, lines: [...notPass, ...unlisted], ok: code === 0 && s.fail === 0 && s.timeout === 0 };
 }
-const tail = (out: string, n: number) => out.split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(-n);
-export function buildLines(out: string): string[] {
-  const hits = out.split(/\r?\n/).filter(l => BUILD_ERR.test(l)).map(l => l.trim());
-  return hits.length ? hits : tail(out, 3);
+// the build's error lines as names: csc file:line + code, or the fixed phrase; anything else stays in the log only
+export function buildLines(out: string, srcRoot: string): string[] {
+  return [...new Set(out.split(/\r?\n/).filter(l => BUILD_ERR.test(l)).map(l => buildName(l, srcRoot)).filter((x): x is string => !!x))];
 }
 
 export function runAll(o: Opts, e: Env): Record<string, unknown> {
@@ -66,7 +81,7 @@ export function runAll(o: Opts, e: Env): Record<string, unknown> {
     e.write(`${tag}-build.log`, r.out);
     const pkg = join(dir, 'ts3fixes.package');
     const ok = r.code === 0 && e.exists(pkg);
-    if (!ok) failing.push(...buildLines(r.out).map(l => `${tag}: ${l}`), ...(r.code === 0 ? [`${tag}: exit 0 but no ts3fixes.package`] : [`${tag}: build-fixes exit ${r.code}`]));
+    if (!ok) failing.push(...buildLines(r.out, src).map(l => `${tag}: ${l}`), ...(r.code === 0 ? [`${tag}: exit 0 but no ts3fixes.package`] : [`${tag}: build-fixes exit ${r.code}`]));
     return { verdict: ok ? 'PASS' : 'FAIL', seconds: Math.round(r.seconds), ...(ok ? { sha256: e.sha256(pkg) } : {}) };
   };
   const steam = build('steam', o.steamRef), ea = build('ea', o.eaRef);
@@ -108,13 +123,21 @@ export function selfCheck(): void {
   assert.deepEqual([...'  UNLISTED tools/new.ts\nUNLISTED a b'.matchAll(UNLISTED)].map(m => m[1]), ['tools/new.ts']);
   const p = parseSelftest(so, 1);
   assert.deepEqual({ ran: p.ran, pass: p.pass, fail: p.fail, ok: p.ok, lines: p.lines }, { ran: true, pass: 812, fail: 2, ok: false, lines: ['FAIL tools/x.ts', 'UNLISTED tools/new.ts'] });
+  // names only: the status and the file, never the reason text (real selftest-all.ts notPass shapes)
+  for (const [l, want] of [['TIMEOUT tools/y.ts (120 s)', 'TIMEOUT tools/y.ts'], ['COMPILE FAIL tools/z.ts: SyntaxError: Unexpected token', 'COMPILE FAIL tools/z.ts'], ['FAIL tools/x.ts', 'FAIL tools/x.ts'],
+    ['SKIP tools\\w.ts', 'SKIP tools/w.ts'], ['weird text 4d5a9000', null]] as [string, string | null][]) assert.equal(selftestName(l), want, l);
+  assert.deepEqual(parseSelftest('  NOT PASS COMPILE FAIL tools/z.ts: SyntaxError: x\nboom: secret tail line\n', 1).lines, ['selftest-all printed no summary', 'COMPILE FAIL tools/z.ts'], 'no log tail');
   assert.equal(parseSelftest('self-checks: 5 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP\n', 0).ok, true);
   assert.equal(parseSelftest('self-checks: 5 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP\n', 1).ok, false, 'a non-zero exit (compile error) is not green');
   assert.equal(parseSelftest('self-checks: 5 PASS, 0 FAIL, 1 TIMEOUT, 0 SKIP\n', 0).ok, false);
   assert.equal(parseSelftest('FAIL run aborted: x\n', 1).ran, false);
-  assert.ok(BUILD_ERR.test('mods\\ts3fixes\\src\\Fixes.cs(12,5): error CS1002: ; expected') && BUILD_ERR.test('missing game DLLs in C:\\ci\\ref-ea: UI. Run tools/extract-assemblies.ts first.')
+  assert.ok(BUILD_ERR.test('mods\\ts3fixes\\src\\Sample.cs(12,5): error CS1002: ; expected') && BUILD_ERR.test('missing game DLLs in C:\\ci\\ref-ea: UI. Run tools/extract-assemblies.ts first.')
     && BUILD_ERR.test('TypeError: x is not a function') && !BUILD_ERR.test('warning CS0168: unused') && !BUILD_ERR.test('built build/ts3fixes.package'));
-  assert.deepEqual(buildLines('a\nb\nc\nd\n'), ['b', 'c', 'd']);
+  assert.deepEqual(buildLines('a\nb\nc\nd\n', 'C:\\work\\src'), [], 'no log tail');
+  assert.deepEqual(buildLines(['C:\\work\\src\\mods\\ts3fixes\\src\\Sample.cs(12,5): error CS1002: ; expected', 'mods\\ts3fixes\\src\\B.cs(3,1): error CS0246: The type or namespace name \'Foo\' could not be found',
+    'C:\\ci\\ref-ea\\UI.dll(1,1): error CS0009: Metadata file could not be opened', 'missing game DLLs in C:\\ci\\ref-ea: UI. Run tools/extract-assemblies.ts first.', 'TypeError: x is not a function',
+    'C:\\WORK\\SRC\\mods\\ts3fixes\\src\\Sample.cs(12,9): error CS1002: ; expected'].join('\r\n'), 'C:\\work\\src'),
+    ['mods/ts3fixes/src/Sample.cs:12 CS1002', 'mods/ts3fixes/src/B.cs:3 CS0246', 'CS0009', 'missing game DLLs']);
   // a whole run with fakes: Steam builds, EA refs missing, selftest with one failure
   const files = new Set(['C:\\ci\\ref-steam']), wrote: Record<string, string> = {}, calls: string[] = [];
   const env = (over: Partial<Env> = {}): Env => ({
@@ -138,9 +161,9 @@ export function selfCheck(): void {
   const many = Array.from({ length: 30 }, (_, i) => `F${i}.cs(1,1): error CS1002: ; expected`).join('\n');
   const r2 = runAll(o, env({ exec: (step) => step === 'selftest' ? { code: 0, out: 'self-checks: 3 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP', seconds: 1 } : step === 'steam-build' ? { code: 1, out: many, seconds: 5 } : { code: 0, out: 'ok', seconds: 5 } })) as any;
   assert.deepEqual(r2.steam, { verdict: 'FAIL', seconds: 5 }); assert.equal(r2.ea.verdict, 'FAIL');
-  assert.equal(r2.failing.length, 20); assert.equal(r2.failing[0], 'steam: F0.cs(1,1): error CS1002: ; expected');
+  assert.equal(r2.failing.length, 20); assert.equal(r2.failing[0], 'steam: F0.cs:1 CS1002');
   const r3 = runAll(o, env({ exec: (step) => step === 'selftest' ? { code: 0, out: 'self-checks: 3 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP', seconds: 1 } : { code: 0, out: 'ok', seconds: 5 } })) as any;
-  assert.deepEqual(r3.failing, ['steam: ok', 'steam: exit 0 but no ts3fixes.package', 'ea: ok', 'ea: exit 0 but no ts3fixes.package']);
+  assert.deepEqual(r3.failing, ['steam: exit 0 but no ts3fixes.package', 'ea: exit 0 but no ts3fixes.package']);
   // a package left from a build that then failed (non-zero exit) is not a PASS
   files.add(join('C:\\work', 'build-steam', 'ts3fixes.package'));
   const r4 = runAll(o, env({ exec: (step) => step === 'selftest' ? { code: 0, out: 'self-checks: 3 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP', seconds: 1 } : { code: 2, out: 'late failure', seconds: 5 } })) as any;
