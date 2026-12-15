@@ -46,7 +46,7 @@ Sandbox tool: classic `WindowsSandbox.exe <file.wsb>` (Windows 10/11 Pro, built 
 1. The scheduled task cannot start Sandbox under a non-interactive low-rights user. The poller then reports `no-start` 3 times and a FAIL comment says so; fallback: run the task only when that user is logged on, or `wsb` CLI.
 2. Sandbox process names differ by build, so the stop or the busy check misses one: `SANDBOX_PROC` covers WindowsSandbox, -Client, -RemoteSession, -Server and wsb `[inferred]`; preflight lists what it sees.
 3. csc is missing inside the Sandbox. It uses the host's OS image, so the .NET Framework 4 csc should be there `[inferred]`; a missing one shows as a build FAIL line `build-fixes exit`.
-4. A branch makes its own run look green. Expected (§1); the comment says the result comes from the branch's own run. Cross-check: the package sha256 can be rebuilt by any laptop agent.
+4. A branch makes its own run look green. Expected (§1): the comment's numbers are what the run reported, and the run shares the Sandbox with that branch's code, so a green from a branch nobody reviewed proves nothing. Cross-check: the package sha256 can be rebuilt by any laptop agent.
 5. Game work starts in the middle: the 15 s check stops the Sandbox; the sha is not marked done.
 6. The mirror grows: depth-1 fetches only; prune is a manual step (open question 8).
 7. A request makes Ghidra slow: one request per tick, 15 min timeout, the busy guard, and the Ghidra project opened `-readOnly`.
