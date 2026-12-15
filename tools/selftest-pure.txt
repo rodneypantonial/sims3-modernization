@@ -55,6 +55,7 @@ tools/harness/snap-report.ts
 tools/harness/snapshot-worlds.ts
 tools/harness/stove-repeat-core.ts
 tools/harness/verify-verdicts.ts
+tools/harness/venue-gate-verdict.ts
 tools/hook-sites.ts
 tools/indirect-live-vs-static.ts
 tools/install-lot.ts
@@ -594,6 +595,7 @@ tools/save-objs.ts PURE
 tools/selftest/careerssettle/run.ts PURE
 tools/selftest/cloudedalarmcarry/run.ts PURE
 tools/selftest/cloudedarrive/run.ts PURE
+tools/selftest/venuegate/run.ts PURE
 tools/selftest/cloudedcache/run.ts SLOW
 tools/selftest/cloudedcarry/run.ts TIMING
 tools/selftest/cloudedcensusflags/run.ts TIMING
