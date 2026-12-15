@@ -35,8 +35,8 @@ namespace Ts3Fixes
         // (stairwaitendhh-landing) is the proof.
         // Counters: [3446] waits ended at the deadline, [3447] waits past the deadline with the switch turned off since
         // arming, [3448] waits past the deadline kept by the household rule, [3449] errors.
-        // stairwaitendhh, PROPOSED slots (not reserved; the laptops reserve 9530-9533 or renumber): [9530] household
-        // walk-throughs started, [9531] would (stairwaitendhh off), [9532] errors.
+        // stairwaitendhh, slots fixes-9549 (reserved 2026-12-16): [9549] household
+        // walk-throughs started, [9550] would (stairwaitendhh off), [9551] errors.
         const float kStairWaitEndMinutes = 30f;   // EA's elevator portal failsafe (ElevatorPortalComponent.OnPortalStart)
         static readonly FieldInfo sSweTasks = typeof(Stairs.StairsPortalComponent).GetField("mSleepingTasks", kInstAll);
         static readonly Type sSweEntryType = typeof(Stairs.StairsPortalComponent).GetNestedType("ActiveUserEntry", BindingFlags.Public | BindingFlags.NonPublic);
@@ -103,7 +103,7 @@ namespace Ts3Fixes
             return h;
         }
 
-        const int kSweHhPass = 9530, kSweHhWould = 9531, kSweHhErrors = 9532;  // PROPOSED slots, see the header
+        const int kSweHhPass = 9549, kSweHhWould = 9550, kSweHhErrors = 9551;  // fixes-9549, see the header
 
         // stairwaitendhh: the household wait's repeating walk-through alarm (InvalidHandle unless stairwaitend is on and the
         // Sim is household scope at the start of the wait; the twin itself is asked when the alarm fires).

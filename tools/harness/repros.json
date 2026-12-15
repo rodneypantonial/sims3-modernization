@@ -250200,7 +250200,7 @@
     "bug": "A household, selected or unknown-scope Sim stuck in a stair wait (Stairs+StairsPortalComponent.OnPortalStart sleeps until the native stair callback; no deadline) keeps waiting: stairwaitend ends NPC waits at EA's 30 sim-min failsafe with a reset and keeps household waits (docs/612 §2; Dalexlol #1134 asks a 5 sim-min walk-through, never a reset)",
     "fix": "ts3fixes StairDup82.cs + StairWaitEndCore.cs: stairwaitendhh (default off, acts only with stairwaitend), docs/handoff/household-on-1215.md",
     "save": "any world (pure rule check; the live path is stairwaitendhh-landing)",
-    "note": "UNVERIFIED (2026-12-15, offline only, never run). StairWaitEndHhCheck run evaluates StairWaitEndCore.HhPass with controls (base off, NPC, awake entry, 0.1 sim-min early -> EA; twin off -> would) and that a 31 sim-min household wait is still no reset; result shows the proposed counters 9530-9532 (the regexes name no slot number, so a renumber keeps them valid).",
+    "note": "UNVERIFIED (2026-12-15, offline only, never run). StairWaitEndHhCheck run evaluates StairWaitEndCore.HhPass with controls (base off, NPC, awake entry, 0.1 sim-min early -> EA; twin off -> would) and that a 31 sim-min household wait is still no reset; result shows counters 9549-9551 (fixes-9549) (the regexes name no slot number, so a renumber keeps them valid).",
     "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 'controls ok=True' and 'members found=True' in both.",
     "steps": [
       {
@@ -250277,20 +250277,20 @@
     "regexCases": {
       "stairwaitendhh check \\(switch on\\): .*; verdict: FIXED;": {
         "match": [
-          "stairwaitendhh check (switch on): household wait walks through after 5.0 sim-min, no reset=True; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: FIXED; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True"
+          "stairwaitendhh check (switch on): household wait walks through after 5.0 sim-min, no reset=True; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: FIXED; stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0; members found=True"
         ],
         "noMatch": [
-          "stairwaitendhh check (switch off): household wait walks through after 5.0 sim-min, no reset=False; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: BROKEN; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True",
-          "stairwaitendhh check (switch on): household wait walks through after 5.0 sim-min, no reset=True; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: UNEXPECTED; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True"
+          "stairwaitendhh check (switch off): household wait walks through after 5.0 sim-min, no reset=False; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: BROKEN; stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0; members found=True",
+          "stairwaitendhh check (switch on): household wait walks through after 5.0 sim-min, no reset=True; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: UNEXPECTED; stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0; members found=True"
         ]
       },
       "stairwaitendhh check \\(switch off\\): .*; verdict: BROKEN;": {
         "match": [
-          "stairwaitendhh check (switch off): household wait walks through after 5.0 sim-min, no reset=False; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: BROKEN; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True"
+          "stairwaitendhh check (switch off): household wait walks through after 5.0 sim-min, no reset=False; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: BROKEN; stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0; members found=True"
         ],
         "noMatch": [
-          "stairwaitendhh check (switch on): household wait walks through after 5.0 sim-min, no reset=True; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: FIXED; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True",
-          "stairwaitendhh check (switch off): household wait walks through after 5.0 sim-min, no reset=False; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: UNEXPECTED; stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=0, errors 9532=0; members found=True"
+          "stairwaitendhh check (switch on): household wait walks through after 5.0 sim-min, no reset=True; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: FIXED; stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0; members found=True",
+          "stairwaitendhh check (switch off): household wait walks through after 5.0 sim-min, no reset=False; control: base off / NPC / awake / early -> EA, twin off -> would=True; controls ok=True; verdict: UNEXPECTED; stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0; members found=True"
         ]
       }
     }
@@ -250304,8 +250304,8 @@
       930.5,
       1202
     ],
-    "note": "UNVERIFIED (2026-12-15, offline only, never run). Two arms in one load, off then on, the steps of standwait-landing-crowd arms 2 (four goals 0.5 m apart) with 150 s of play per arm (~5 sim-min at x1 is about 5 real minutes: the arm runs at normal speed, so the arm waits long enough only with set_speed fast; it is set below). Every household stair wait that is still asleep after 5 sim-min counts 9531 (off) or 9530 (on, the game's ignore-obstacles timer started). The jam does not form in every load: an off arm with 9531=0 proves nothing (N/A), rerun. Read per arm: the counters, HiddenRoomCheck level per Sim, no reset (no 'Reset' of a Collins Sim in ts3native.log, 3446 unchanged).",
-    "expect": "off arm: 9531 >= 1 when a household stair wait passed 5 sim-min, 9530 = 0, Sims may still be upstairs. on arm: 9530 >= 1, every Sim at level 0 by the end of the arm, errors 0, 3446 (NPC resets) unchanged, no Sim reset.",
+    "note": "UNVERIFIED (2026-12-15, offline only, never run). Two arms in one load, off then on, the steps of standwait-landing-crowd arms 2 (four goals 0.5 m apart) with 150 s of play per arm (~5 sim-min at x1 is about 5 real minutes: the arm runs at normal speed, so the arm waits long enough only with set_speed fast; it is set below). Every household stair wait that is still asleep after 5 sim-min counts 9550 (off) or 9549 (on, the game's ignore-obstacles timer started). The jam does not form in every load: an off arm with 9550=0 proves nothing (N/A), rerun. Read per arm: the counters, HiddenRoomCheck level per Sim, no reset (no 'Reset' of a Collins Sim in ts3native.log, 3446 unchanged).",
+    "expect": "off arm: 9550 >= 1 when a household stair wait passed 5 sim-min, 9549 = 0, Sims may still be upstairs. on arm: 9549 >= 1, every Sim at level 0 by the end of the arm, errors 0, 3446 (NPC resets) unchanged, no Sim reset.",
     "steps": [
       {
         "cmd": "set_speed",
@@ -250497,7 +250497,7 @@
             "result"
           ]
         },
-        "note": "off: counters after the arm (9530 walk-throughs on, 9531 would off)",
+        "note": "off: counters after the arm (9549 walk-throughs on, 9550 would off)",
         "waitS": 2
       },
       {
@@ -250693,7 +250693,7 @@
             "result"
           ]
         },
-        "note": "on: counters after the arm (9530 walk-throughs on, 9531 would off)",
+        "note": "on: counters after the arm (9549 walk-throughs on, 9550 would off)",
         "waitS": 2
       },
       {
@@ -250746,11 +250746,11 @@
     "regexCases": {
       "household walk-throughs \\d+=[1-9]\\d*, .*errors \\d+=0;": {
         "match": [
-          "stairwaitendhh: household walk-throughs 9530=3, would (stairwaitendhh off) 9531=2, errors 9532=0; members found=True"
+          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=0; members found=True"
         ],
         "noMatch": [
-          "stairwaitendhh: household walk-throughs 9530=0, would (stairwaitendhh off) 9531=2, errors 9532=0; members found=True",
-          "stairwaitendhh: household walk-throughs 9530=3, would (stairwaitendhh off) 9531=2, errors 9532=1; members found=True"
+          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=2, errors 9551=0; members found=True",
+          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=1; members found=True"
         ]
       }
     }

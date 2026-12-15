@@ -60,7 +60,7 @@
     },
     {
       "id": "hh-stairwaitendhh-landing-ea",
-      "note": "[est 14 min] household stair jam (Collins landing, the load of standwait-landing-crowd), stairwaitendhh off then on. Pass: on arm 9530 >= 1, errors 0, no Collins Sim reset; an off arm with 9531 = 0 is N/A (jam not formed), rerun.",
+      "note": "[est 14 min] household stair jam (Collins landing, the load of standwait-landing-crowd), stairwaitendhh off then on. Pass: on arm 9549 >= 1, errors 0, no Collins Sim reset; an off arm with 9550 = 0 is N/A (jam not formed), rerun.",
       "asi": "game-copy/household-on-1215-ea169/ts3native.asi",
       "iniBase": "game-copy/household-on-1215-ea169/ts3native.ini",
       "fixesPackage": "game-copy/household-on-1215-ea169/ts3fixes.package",

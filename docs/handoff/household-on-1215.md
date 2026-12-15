@@ -187,4 +187,4 @@ household Sim walks on through the jam. Never a reset, never a teleport, never e
 3. `kPartnerPullHh`, `kReactOverlayHh`: cut a partner's action / a queued reaction; kept.
 4. `kReachCacheHh`: base off and a cached refusal; household repro listed, but even after it the cache rule says keep.
 5. `kFrontDoorNullHh`, `kAutonomyFailCooldownHh`, `kObjFailMemoHh` (Dalexlol's list C): memo / cache, kept.
-6. Counter slots 9530-9532 for `stairwaitendhh`.
+6. Counter slots 9530-9532 for `stairwaitendhh`. Done at the merge (2026-12-16): renumbered to 9549-9551 (`fixes-9549`), `kCounterSlots` 9552.
