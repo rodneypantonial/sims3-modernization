@@ -320,6 +320,53 @@
           ""
         ]
       ]
+    },
+    {
+      "file": "tools/selftest-all.ts",
+      "replace": [
+        [
+          "repro-gif 14, ",
+          ""
+        ],
+        [
+          "^ *'tools/harness/repro-gif[.]ts': [0-9]+,\r?\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "match": "^tools/harness/queues/.*[.]json$",
+      "replace": [
+        [
+          ",\\r?\\n *\"recordGif\": \\{[^}]*\\}",
+          ""
+        ],
+        [
+          "Apex baseline, no recordGif[.]",
+          "Apex baseline."
+        ]
+      ]
+    },
+    {
+      "match": "^docs/(370|51)-.*[.]md$",
+      "replace": [
+        [
+          "anim_b29_ForwardEnabled",
+          "0x582610"
+        ],
+        [
+          "anim_b29_Forward",
+          "0x5825E0"
+        ],
+        [
+          "anim_m97_ParentEvent",
+          "0x582930"
+        ],
+        [
+          "anim_m98_impl_HandleEffect",
+          "0x5835C0"
+        ]
+      ]
     }
   ]
 }
