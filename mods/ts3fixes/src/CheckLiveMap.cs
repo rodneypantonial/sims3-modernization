@@ -642,6 +642,8 @@ namespace Ts3Fixes
                 case "snowfightjoinwait": return EpLive(typeof(SnowFightHook), 0);
                 case "snublistener": return EpLive(typeof(BSnlHook), 1);
                 case "soakedstat": return EpLive(typeof(SoakReAddHook), 1);
+                case "socialdesiretarget": return EpJoin(EpJoin(EpLive(typeof(SrDesireCalcHook), 0, "sSrScSim", sSrScSim, null), EpLive(typeof(SrDesireHook), 0)), EpLive(typeof(SrPickHook), 1));
+                case "socialdesiretargethh": return EpJoin(EpJoin(EpLive(typeof(SrDesireCalcHook), 0, "sSrScSim", sSrScSim, null), EpLive(typeof(SrDesireHook), 0)), EpLive(typeof(SrPickHook), 1));
                 case "socialfinish": return EpLive(typeof(SfHook), 1);
                 case "socialnoeffect": return EpJoin(EpLive(typeof(BSnHook), 1, "sSnEffect", sSnEffect, null), EpLive(typeof(SocialNoEffectHook), 1, "sSnEffect", sSnEffect, null));
                 case "socialworkeronlot": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwAbuseHook), 1), EpLive(typeof(SwAbuseWaitHook), 1)), EpLive(typeof(SwAdoptHook), 1)), EpLive(typeof(SwAdoptWaitHook), 1)), EpLive(typeof(SwPetAdoptHook), 1)), EpLive(typeof(SwPetAdoptWaitHook), 1)), EpLive(typeof(SwPutUpHook), 1)), EpLive(typeof(SwPutUpWaitHook), 1));
