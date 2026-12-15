@@ -383,6 +383,15 @@ namespace Ts3Fixes
         [Tunable] public static bool kJuicedRomanceHh = false;   // juicedromancehh: juicedromance for household and selected Sims too (with juicedromance)
         [Tunable] public static bool kFrankenTopicBot = false;  // frankentopicbot (docs/2032): Show Off Features, Talk About Oil Brands and Boast About Computing Power pass the Frankenstein test for a plumbot; never household, selected or unknown-scope Sims
         [Tunable] public static bool kFrankenTopicBotHh = false;   // frankentopicbothh: frankentopicbot for household and selected Sims too (with frankentopicbot)
+        [Tunable] public static bool kLtwCashCount = false;  // ltwcashcount (docs/2031): the "$n simoleons in cash" LTW progress text shows the target the LTW tests (EA shows its base number); display only
+        [Tunable] public static bool kBsLtwGuard = false;  // bsltwguard (docs/2031): a boarding school graduate without a wish manager gets no LTW picker (EA throws after it); never household, selected or unknown-scope Sims for the LTW part
+        [Tunable] public static bool kBsLtwGuardHh = false;  // bsltwguardhh: a household graduate who had an LTW keeps it, no picker (with bsltwguard)
+        [Tunable] public static bool kLtwRetest = false;  // ltwretest (docs/2031): an active-career "Level 10" LTW of a Sim already at level 10 completes at EA's retest; never household, selected or unknown-scope Sims
+        [Tunable] public static bool kLtwRetestHh = false;  // ltwretesthh: ltwretest for household and selected Sims too (with ltwretest)
+        [Tunable] public static bool kLtwRecurse = false;  // ltwrecurse (docs/2031): TryAddLifetimeWish stops instead of calling itself without end when no LTW can be picked
+        [Tunable] public static bool kLtwCountNull = false;  // ltwcountnull (docs/2031): the "Raise $n children" and "Have $n friends" progress texts use their checks' guards and lookup; display only
+        [Tunable] public static bool kLtwCareerHighest = false;  // ltwcareerhighest (docs/2031): "Reach level 5 in 4 careers" counts the highest level reached in each career; never household, selected or unknown-scope Sims
+        [Tunable] public static bool kLtwCareerHighestHh = false;  // ltwcareerhighesthh: ltwcareerhighest for household and selected Sims too (with ltwcareerhighest)
         [Tunable] public static bool kVoodooBindWait = true;      // ON by default (2026-12-10 import, docs/500): voodoo Bind's wait for a sleeping Sim ends on cancel or when the sleeper is gone (EaBugs500.cs)
         [Tunable] public static bool kSaunaWooHooPreg = true;     // ON by default (2026-12-10 import, docs/500): sauna WooHoo is not offered on a visibly pregnant target (EA tested the actor twice) (EaBugs500.cs)
         [Tunable] public static bool kLotEntryPet = false;        // off by default (v0.3.4 RC 2026-12-10: fired in natural play only, no off/on check), docs/500: a horse's or pet's failed door plan does not validate Lot.PlanRouteIntoLot's cache for everyone (EaBugs500.cs)

@@ -594,6 +594,15 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kJuicedRomanceHh value="False" />
     <kFrankenTopicBot value="False" />
     <kFrankenTopicBotHh value="False" />
+    <kLtwCashCount value="False" />
+    <kBsLtwGuard value="False" />
+    <kBsLtwGuardHh value="False" />
+    <kLtwRetest value="False" />
+    <kLtwRetestHh value="False" />
+    <kLtwRecurse value="False" />
+    <kLtwCountNull value="False" />
+    <kLtwCareerHighest value="False" />
+    <kLtwCareerHighestHh value="False" />
     <kVoodooBindWait value="True" />
     <kSaunaWooHooPreg value="True" />
     <kLotEntryPet value="False" />
