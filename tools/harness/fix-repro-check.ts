@@ -130,7 +130,6 @@ export const EXEMPT: Record<string, string> = {
   householdtargets: 'default on, not proven in game: lots named by household wishes, opportunities and jobs stay in; no forced repro for a wish or opportunity on a lot that goes out; rules in selftests cloudedcensus (HouseholdTargetKeep) and rhhousehold; the work and school part runs in play in queue integration-1212e-workday; not run yet',
   cloudedrecloudroutecross: 'docs/416 sec. 8: default off, on in the integration-1212e test variants; judged by the in-play trigger queue integration-1212e-recloud-auto, not a repro step; rule RecloudTriggerCore.PathHolds in its selftest; not run yet',
   cloudedrecloudhomes: 'docs/416 sec. 6 NPC homes in the re-cloud trigger (off; on in the -homes variant): judged by the in-play trigger queues, not a repro step',
-  farsimoccult: 'docs/handoff/far-search-1212.md M5: default off = occults refused, the safe side, and off in every test package; stays off until a round-trip repro exists; rule FarSimWhoCore in selftest farsimsearch',
   cloudedcensus: DIAG + ' (docs/370 P1: must-load census lines at world load, changes nothing; set on at startup by the census package variant, queue clouded-census-1204)',
   ladderkeep: 'docs/992: built from code + logs (37 of 147 ladder uses stopped in the approach and walked it again), not yet run in game; needs a second Sim moving at the ladder foot during the approach (spool job s2230-ladderkeep); rule LadderKeepCore in tools/selftest/ladderkeep',
   ladderkeephh: 'household gate of ladderkeep (docs/992), same rule and selftest',
