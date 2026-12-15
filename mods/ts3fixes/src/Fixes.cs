@@ -536,6 +536,7 @@ namespace Ts3Fixes
             ApplySocialRel();  // docs/2026: ltrgainloss, kissmakeupliking, petbffactor, stcdecayoffender, contextswitchfun, petbonushuman, dislikeschildrenvisit (+ hh), EA social and relationship bugs
             ApplyMathScan();  // docs/2028: consignfeedbackscale, hecklefailscale, ufogemweights, horsethoughtballoon (+ hh), EA chance-scale and weight-list bugs
             ApplyReactions();  // docs/2029: vampiredangeronenter (off), shycountfilter (off), evilfirelaugh, dancetargetexit, interviewanims, mournguard, heartbrokentravel (+ hh), EA reaction and behaviour bugs
+            ApplySocialAvail();  // docs/2032: saaallgroups, akttfix, juicedromance, frankentopicbot (+ hh), EA social availability bugs
             ApplyEpBatch6();   // docs/587 EP6 §12.1
             ApplyStoreBatch1();   // docs/587 store §13
             ApplyEaBugs500();   // docs/500, default ON since the 2026-12-10 import (playpenflags, voodoobindwait, saunawoohoopreg, lotentrypet, horselotentry)
@@ -3618,6 +3619,14 @@ namespace Ts3Fixes
                 case "mournguardhh": return Instantiator.kMournGuardHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "heartbrokentravel": return Instantiator.kHeartBrokenTravel;  // EA bug fix, ON, never household Sims (Reactions.cs, docs/2029)
                 case "heartbrokentravelhh": return Instantiator.kHeartBrokenTravelHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "saaallgroups": return Instantiator.kSaaAllGroups;  // EA bug fix, ON, never household Sims (SocialAvail.cs, docs/2032)
+                case "saaallgroupshh": return Instantiator.kSaaAllGroupsHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "akttfix": return Instantiator.kAkttFix;  // EA bug fix, ON, never household Sims (SocialAvail.cs, docs/2032)
+                case "akttfixhh": return Instantiator.kAkttFixHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "juicedromance": return Instantiator.kJuicedRomance;  // EA bug fix, ON, never household Sims (SocialAvail.cs, docs/2032)
+                case "juicedromancehh": return Instantiator.kJuicedRomanceHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "frankentopicbot": return Instantiator.kFrankenTopicBot;  // EA bug fix, ON, never household Sims (SocialAvail.cs, docs/2032)
+                case "frankentopicbothh": return Instantiator.kFrankenTopicBotHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "voodoobindwait": return Instantiator.kVoodooBindWait;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "saunawoohoopreg": return Instantiator.kSaunaWooHooPreg;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "lotentrypet": return Instantiator.kLotEntryPet;  // EA bug fix, off in the v0.3.4 RC (EaBugs500.cs, docs/500)

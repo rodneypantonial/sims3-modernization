@@ -586,6 +586,14 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMournGuardHh value="False" />
     <kHeartBrokenTravel value="False" />
     <kHeartBrokenTravelHh value="False" />
+    <kSaaAllGroups value="False" />
+    <kSaaAllGroupsHh value="False" />
+    <kAkttFix value="False" />
+    <kAkttFixHh value="False" />
+    <kJuicedRomance value="False" />
+    <kJuicedRomanceHh value="False" />
+    <kFrankenTopicBot value="False" />
+    <kFrankenTopicBotHh value="False" />
     <kVoodooBindWait value="True" />
     <kSaunaWooHooPreg value="True" />
     <kLotEntryPet value="False" />
