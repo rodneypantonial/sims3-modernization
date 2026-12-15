@@ -542,6 +542,7 @@ namespace Ts3Fixes
             ApplyStoreBatch1();   // docs/587 store §13
             ApplyEaBugs500();   // docs/500, default ON since the 2026-12-10 import (playpenflags, voodoobindwait, saunawoohoopreg, lotentrypet, horselotentry)
             ApplySocialRules();  // docs/2023: socialruleties (reply rule ties in a defined order), socialdesiretarget (desired social commodity per target) (+ hh)
+            ApplyLeftovers();  // docs/2033: traitlearnempty (+ hh), EA bug: an empty target-trait list blocks trait learning
             ApplyFakeMetaSeen();  // docs/854: fakemetaseen / fakemetabackoff (ON since the 2026-12-10 import): fake meta-autonomy NPCs only onto seen / not failing lots
             ApplyPlaceholderUnseen();  // docs/854: placeholderunseen (opt-in, NPC households): children stay placeholders on unseen home lots
             ApplyDeadTuning();  // docs/2024: consignskillcurve, studybuffbonus, geniusiqboost, lunacychance (+ hh)
@@ -3645,6 +3646,8 @@ namespace Ts3Fixes
                 case "socialruletieshh": return Instantiator.kSocialRuleTiesHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "socialdesiretarget": return Instantiator.kSocialDesireTarget;  // EA bug fix, ON, never household Sims (SocialRules.cs, docs/2023)
                 case "socialdesiretargethh": return Instantiator.kSocialDesireTargetHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "traitlearnempty": return Instantiator.kTraitLearnEmpty;  // EA bug fix, ON, never household Sims (Leftovers.cs, docs/2033)
+                case "traitlearnemptyhh": return Instantiator.kTraitLearnEmptyHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "fakemetaseen": return Instantiator.kFakeMetaSeen;
                 case "fakemetabackoff": return Instantiator.kFakeMetaBackoff;
                 case "placeholderunseen": return Instantiator.kPlaceholderUnseen;

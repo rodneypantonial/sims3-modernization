@@ -611,6 +611,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSocialRuleTiesHh value="True" />
     <kSocialDesireTarget value="False" />
     <kSocialDesireTargetHh value="False" />
+    <kTraitLearnEmpty value="False" />
+    <kTraitLearnEmptyHh value="False" />
     <kMiniHomeLot value="True" />
     <kConsignSkillCurve value="True" />
     <kConsignSkillCurveHh value="True" />
