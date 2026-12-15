@@ -260,7 +260,7 @@ export type Runner = 'repro' | 'prof' | 'loop' | 'reload';
 const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args note setup waitS timeoutS mustMatch hollow until';
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog`;
 const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused`,
-  prof: PROF_KEYS, loop: `${PROF_KEYS} count`, reload: BASE_KEYS };
+  prof: PROF_KEYS, loop: `${PROF_KEYS} count`, reload: `${BASE_KEYS} soft` };
 const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS retryOn moves modalMaxS progress naOn', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS',
   loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS', reload: 'cmd args all everyS maxS timeoutS hollow' };
 const CLEANUP_KEYS: Partial<Record<Runner, string>> = { repro: 'cmd args max waitS optional note', prof: 'cmd args max waitS optional note' };
@@ -905,7 +905,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual(ig({ cmd: 'a', until: { cmd: 'b', all: [], moves: { time: 2 } } }), ['step 0 a until.moves: time']);
     assert.deepEqual(ig({ cmd: 'a', keep: { l: 'lot' } }, 'prof'), ['step 0 a: keep']);
     assert.deepEqual(ig({ cmd: 'a', expectError: 'no', waitS: 3 }), ['step 0 a: until / mustMatch / waitUntil / waitS after expectError']);
-    assert.deepEqual(ig({ cmd: 'clouded_sweep', args: { reload: [{ cmd: 'load_world', soft: true }] } }), ['step 0 clouded_sweep reload 0 load_world: soft']);
+    assert.deepEqual(ig({ cmd: 'clouded_sweep', args: { reload: [{ cmd: 'load_world', optional: true }, { cmd: 'reflect_call', soft: true }] } }), ['step 0 clouded_sweep reload 0 load_world: optional']);
     assert.match(ig({ cmd: 'a', waitUntil: { simMinutes: 4 } })[0], /maxS/);
     const lp = { loop: { steps: [{ cmd: 'f', count: {} }] }, cleanup: [{ cmd: 'c', until: {} }] };
     assert.deepEqual(ignoredKeys(lp, 'prof'), ['cleanup 0 c: until']); assert.equal(ignoredKeys(lp, 'repro')[0], 'loop: only profile-world.ts runs it');
