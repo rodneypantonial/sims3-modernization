@@ -43,6 +43,35 @@ namespace Ts3Fixes
         {
             return "lot-limit: " + what + " lot=0x" + id.ToString("X16") + " ms=" + ms + " limit-ms=" + limitMs + " end=" + end;
         }
+
+        // AW33: a lot a queue hands to the re-cloud job (save-complete ScStep, ep-venue EvrStep) waits for its Sims (kRetryMs) from
+        // its own first try, never from the start of an older job: those hand-offs kept the last harness / trigger begin's start,
+        // so the first "in flight" answer already read as over the limit (sv-mbx-npchome-1215: two queued-take-out refusals at
+        // ms=192955 and 194078, 1.1 s apart, i.e. one shared start, no retry). No first try, or one in the future: now.
+        public static long HandT0(long firstUs, long nowUs) { return firstUs > 0 && firstUs <= nowUs ? firstUs : nowUs; }
+
+        // AW33: the lot a queued-take-out limit line names: the op's own "recloud:0x<16 hex>", else the first "lot=0x<16 hex>" of
+        // its answer, else 0 (a bare harness op that never picked a lot). The trigger's pending lot is 0 for every other job.
+        public static ulong LimitLot(string op, string answer)
+        {
+            ulong v;
+            if (op != null && op.StartsWith("recloud:0x", StringComparison.Ordinal) && Hex16(op, 10, out v)) return v;
+            int at = answer == null ? -1 : answer.IndexOf("lot=0x", StringComparison.Ordinal);
+            return at >= 0 && Hex16(answer, at + 6, out v) ? v : 0;
+        }
+        static bool Hex16(string s, int at, out ulong v)
+        {
+            v = 0;
+            if (at < 0 || at + 16 > s.Length) return false;
+            for (int i = at; i < at + 16; i++)
+            {
+                char c = s[i];
+                int d = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+                if (d < 0) return false;
+                v = (v << 4) | (uint)d;
+            }
+            return true;
+        }
     }
 
     public static class RecloudCore

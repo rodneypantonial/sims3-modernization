@@ -2691,6 +2691,14 @@ namespace Ts3Fixes
             return null;
         }
 
+        // AW33: a queue hands a lot to the re-cloud job (save-complete ScStep, ep-venue EvrStep) with the begin state the harness
+        // begin and the trigger set; the take-out wait counts from the lot's own first try (CloudedLimits.HandT0), not from an older job
+        static void RcHand(string op, long firstUs)
+        {
+            sRcNpcT0 = CloudedLimits.HandT0(firstUs, CbNowUs()); sRcNpcPick = 0; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
+            sRcJob = op; sRcJobAnswer = null;
+        }
+
         // ---- begin + poll (docs/370 §29) ----
         // "recloud[:<id>]" only queues the op and answers at once; CbStep runs it on the next unpaused frame of the clouded task
         // (one sim-thread call, so every fact is read at one moment); "recloud-poll" answers "recloud: running ..." until then,
@@ -2722,7 +2730,7 @@ namespace Ts3Fixes
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             long waited = CbNowUs() - sRcNpcT0;
             if (r != null && r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }   // desim / route cancel (§11.9)
-            if (r != null && r.Contains(" in flight")) LimitHit("queued-take-out", sRtPending, waited / 1000, CloudedLimits.kRetryMs, "refused");   // lot=0: not a job of the trigger, its answer names the lot
+            if (r != null && r.Contains(" in flight")) LimitHit("queued-take-out", CloudedLimits.LimitLot(op, r), waited / 1000, CloudedLimits.kRetryMs, "refused");   // AW33: the op's lot (was the trigger's pending lot, 0 for any other job)
             sRcRetryAt = 0;
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }

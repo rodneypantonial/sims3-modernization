@@ -10,6 +10,11 @@ Done
 - 2: `RecloudCore.AfterFlush.Next` moves an entry to the end; only `Done` (lot in) takes it out. Line `pagein-queued FAILED`.
 - 3: slice budgets, table below.
 - 4: `CloudedLimits` (RecloudCore.cs), line `lot-limit:`, counter 9379. Travel and save limits unchanged (CloudedCore).
+  AW33 (2026-12-15): the 60 s queued take-out wait of a lot that save-complete (ScStep) or the ep-venue queue (EvrStep) hands
+  to the re-cloud job counts from that lot's first try (`RcHand`, `CloudedLimits.HandT0`). Before, those hand-offs kept the
+  start of the last harness / trigger begin, so the first "in flight" answer was refused at once as over the limit
+  (sv-mbx-npchome-1215: `queued-take-out lot=0x0000000000000000 ms=192955` and `194078`, 1.1 s apart = one stale start). The
+  `queued-take-out` line names the op's lot (`CloudedLimits.LimitLot`); `lot=0` was the trigger's pending lot, 0 for any other job.
 
 | Slice | When | Old | New |
 |---|---|---|---|

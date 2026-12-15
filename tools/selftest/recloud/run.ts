@@ -209,6 +209,14 @@ const MUTATIONS: [string, string, string][] = [
   ['withoutids: short line dropped', 'return s.Length < at + 16 || ', 'return '],
   ['withoutids: unparsable line dropped', ' || !ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) || ', ' || ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id) && '],
   ['withoutids: keeps the boat', '|| !ids.ContainsKey(id);', '|| ids.ContainsKey(id);'],
+  ['AW33 hand: waits from the stale start', 'return firstUs > 0 && firstUs <= nowUs ? firstUs : nowUs; }', 'return 0; }'],
+  ['AW33 hand: a retried lot starts again', 'return firstUs > 0 && firstUs <= nowUs ? firstUs : nowUs; }', 'return nowUs; }'],
+  ['AW33 hand: a future first try kept', 'return firstUs > 0 && firstUs <= nowUs ? firstUs : nowUs; }', 'return firstUs > 0 ? firstUs : nowUs; }'],
+  ['AW33 limit lot: op lot ignored', 'if (op != null && op.StartsWith("recloud:0x", StringComparison.Ordinal) && Hex16(op, 10, out v)) return v;', ''],
+  ['AW33 limit lot: answer ignored', 'return at >= 0 && Hex16(answer, at + 6, out v) ? v : 0;', 'return 0;'],
+  ['AW33 limit lot: short id read', 'if (at < 0 || at + 16 > s.Length) return false;', 'if (at < 0 || at >= s.Length) return false;'],
+  ['AW33 limit lot: lower-case digits refused', ": c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;", ': -1;'],
+  ['AW33 limit lot: bad digit read as 0', 'if (d < 0) return false;', 'if (d < 0) d = 0;'],
   ['AW25 token maps dropped while a drop is in flight', 'return lotsOut == 0 && !dropInFlight; }', 'return lotsOut == 0; }'],
   ['AW25 token maps dropped while a lot is out', 'return lotsOut == 0 && !dropInFlight; }', 'return !dropInFlight; }'],
 ];
@@ -235,6 +243,12 @@ const rc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
 const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string) => [string, string]][] = [
+  // AW33: every queue hand-off (save-complete, ep-venue) starts the take-out wait from its lot's first try; the limit line names the op's lot
+  ['AW33 queue hand-offs set the begin state', (b, r) => r.includes('sRcNpcT0 = CloudedLimits.HandT0(firstUs, CbNowUs()); sRcNpcPick = 0; sRcRetryAt = 0; sRcRetries = 0;') && b.includes('RcHand(sEvrJob, sEvrFirst);')
+      && !/sRcJob = (sEvrJob = )?"recloud:0x"/.test(b) && readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveAll.cs'), 'utf8').includes('RcHand("recloud:0x" + next.ToString("X16"), sScFirst[next]);'),
+    (b, r) => [b.replace('RcHand(sEvrJob, sEvrFirst);', 'sRcJob = sEvrJob; sRcJobAnswer = null;'), r]],
+  ['AW33 the queued-take-out line names the op lot', (_b, r) => r.includes('LimitHit("queued-take-out", CloudedLimits.LimitLot(op, r), waited / 1000, CloudedLimits.kRetryMs, "refused");'),
+    (b, r) => [b, r.replace('CloudedLimits.LimitLot(op, r)', 'sRtPending')]],
   // docs/389 S3 (r2j): same answers, fewer reads
   ['S3 RcObjectsRefusal assembly verdict per type', (_b, r) => r.includes('bool generic = !RcKnownAsm(g.GetType());') && r.includes('sRcKnownAsm[t] = k = Array.IndexOf(kRcGameplay, t.Assembly.GetName().Name) >= 0;'),
     (b, r) => [b, r.replace('bool generic = !RcKnownAsm(g.GetType());', 'bool generic = RcKnownAsm(g.GetType());')]],

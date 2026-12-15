@@ -115,7 +115,7 @@ namespace Ts3Fixes
             if (LotManager.GetLot(next) == null) { sScRefused++; return; }
             if (!sScFirst.ContainsKey(next)) sScFirst[next] = CbNowUs();
             sScRunning = next;
-            sRcJob = "recloud:0x" + next.ToString("X16"); sRcJobAnswer = null;
+            RcHand("recloud:0x" + next.ToString("X16"), sScFirst[next]);   // AW33: the take-out wait counts from this lot's first try
         }
 
         // harness ops (CloudedBornCheck): savecomplete-hold / -go / -status
