@@ -153,6 +153,30 @@ namespace Ts3Fixes
         public static string RevealLine(int n) { return "clouded-sliced: reveal-at-unpause n=" + n; }
         public static string FallbackLine(int version) { return "sliced-pagein: p2 missing (native ic version " + version + " < 5), single-call page-in"; }
 
+        // AW34 (ip-clouded-sweep-1215, Nautical Museum 0x08F30052956C2AB0 "no pagein line in 120 s"): the silent ends of a sliced ask.
+        // Why SpiWantLot leaves a clouded lot out of the queue (null = it is queued, or already loading / in flight). Order as the old
+        // one-line test: save-guard hold, save-guard backoff, a stuck re-cloud drop, a save-load deferred row (one-call bind).
+        public static string WantNo(bool sgHold, bool sgWait, bool dropStuck, bool saveLoadDeferred)
+        {
+            if (sgHold) return "save-guard-hold";
+            if (sgWait) return "save-guard-wait";
+            if (dropStuck) return "recloud-drop-stuck";
+            if (saveLoadDeferred) return "save-load-deferred";
+            return null;
+        }
+        // a flight whose CbPageIn ended in a settle wait (docs/370 §58 lag: "tried again next frame", no failure counted, no line) goes
+        // back in the queue. Before, a one-shot ask (harness recloud-in, a ring or camera ask with the fill held) had nobody to ask
+        // again: no pagein line ever. The wait keeps its ceiling (CloudedCore.SettleWait: 60 tries, 600 for the household lag).
+        public static bool RequeueLag(bool settling, bool stillClouded, bool queued) { return settling && stillClouded && !queued; }
+        // once per lot and settle run: the lag that held the page-in back (view / destroy / household), and the path
+        public static string LagLine(ulong id, string lag, string why, bool sliced)
+        {
+            return "cloudedborn: pagein-lag lot=" + Hex(id) + " lag=" + lag + " why=" + why + " path=" + (sliced ? "sliced" : "single") + " (tried again, no failure counted)";
+        }
+        public static string RequeueLine(ulong id, string lag, int tries) { return "sliced-pagein: requeued lot=" + Hex(id) + " lag=" + lag + " tries=" + tries; }
+        public static string NotQueuedLine(ulong id, string reason) { return "recloud: in lot=" + Hex(id) + " not queued: " + reason; }
+        public static string DroppedLine(ulong id, string reason, string why) { return "sliced-pagein: dropped lot=" + Hex(id) + " reason=" + reason + " why=" + why; }
+
         // docs/370 §155 read slicing: EA's PersistReader.ReadObjects order, resumable. Pass 0 = Precreate, pass 1 = Create, each from
         // the last record down to 0 (decompiled ScriptCore PersistReader.ReadObjects; EA 1.69 has the same members, enum values and IL lengths) [verified, reflection]. Pass 2 = done.
         public sealed class ReadCursor { public int Count, Pass, Next; public ReadCursor(int count) { Count = count; Pass = count > 0 ? 0 : 2; Next = count - 1; } }

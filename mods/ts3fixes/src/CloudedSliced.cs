@@ -30,7 +30,7 @@ namespace Ts3Fixes
         static bool SpiOn() { return Instantiator.kCloudedSlicedPageIn && ShortcutOn("cloudedborn") && CbLive(); }
         static bool SpiEtaOn() { return Instantiator.kCloudedPageInEta && SpiOn(); }
 
-        class SpiWant { public long AskedUs; public bool LateTold; public ulong Id; public int Prio; public long DeadlineUs; public float Dist; public bool Preload; public string Why, Floor; }   // Floor: "fill" / "preload" = a floor start (docs/370 §154), null = not
+        class SpiWant { public long AskedUs; public bool LateTold, Lagged; public ulong Id; public int Prio; public long DeadlineUs; public float Dist; public bool Preload; public string Why, Floor; }   // Floor: "fill" / "preload" = a floor start (docs/370 §154), null = not
         class SpiFrozen { public ulong Id; public List<ObjectGuid> Ids = new List<ObjectGuid>(); public List<uint> Flags = new List<uint>(); public long StartUs; public int Ticks, Prio = CloudedSlicedCore.kPrioFill; public double MaxTickMs, NativeMs, LiveMs; public bool Preload, PausedLoad; public string Path; }
 
         static readonly List<SpiWant> sSpiQueue = new List<SpiWant>();
@@ -39,6 +39,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, KeyValuePair<int, double>> sSpiDone = new Dictionary<ulong, KeyValuePair<int, double>>();
         static readonly Dictionary<ulong, int> sSpiWaiters = new Dictionary<ulong, int>();   // lot -> wait state (1 edge, 2 ceiling)
         static ulong sCbNow;   // the lot whose CbPageIn is between its native load and Done (native g_clReq), 0 = none
+        static ulong sCbLagId;   // AW34: the lot whose last CbPageIn ended in a settle wait (docs/370 §58 lag), 0 = none; read by SpiRequeueLag
         static ulong sSpiFlight; static SpiWant sSpiFlightWant; static SpiFrozen sSpiFlightRec; static Dictionary<ulong, bool> sSpiPre;
         static bool sSpiFallbackLogged;
         static long sSpiPausedNextUs;   // paused single-call page-ins: next start (duty cycle, §13.2)
@@ -97,7 +98,7 @@ namespace Ts3Fixes
         {
             sSpiQueue.Clear(); sSpiLoading.Clear(); sSpiLoadedAt.Clear(); sSpiDone.Clear(); sSpiWaiters.Clear();
             sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null; sSpiPausedNextUs = 0;
-            sSpiQuitHold = false; sCbNow = 0;
+            sSpiQuitHold = false; sCbNow = 0; sCbLagId = 0;
             sSpiFloorLastUs = 0; sSpiFloorWholeLogUs = 0; sSpiFloorWholeN = 0;
             RsReset();   // docs/370 §155
             RcFillReset();
@@ -148,13 +149,34 @@ namespace Ts3Fixes
         // queue a lot (no-op when it is not clouded or already ahead); a better priority / earlier deadline wins
         static void SpiWantLot(ulong id, int prio, long deadlineUs, float dist, bool preload, string why)
         {
-            if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id) || SgHold(id) || SgWait(id) || RcDropStuck(id)) return;
-            if (CslDeferred(id)) return;   // docs/370 §10.2: a save-load deferred row binds against the held reader in the one-call page-in
+            if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id) || SpiWantNo(id) != null) return;   // docs/370 §10.2: a save-load deferred row binds against the held reader in the one-call page-in
             if (sSpiFlight == id) { if (prio < sSpiFlightWant.Prio) { sSpiFlightWant.Prio = prio; sSpiFlightWant.Preload = false; } sSpiFlightWant.DeadlineUs = Math.Min(sSpiFlightWant.DeadlineUs, deadlineUs); return; }
             SpiWant w = sSpiQueue.Find(x => x.Id == id);
             if (w == null) { w = new SpiWant(); w.Id = id; w.Prio = prio; w.DeadlineUs = deadlineUs; w.Dist = dist; w.Preload = preload; w.Why = why; sSpiQueue.Add(w); return; }
             if (prio < w.Prio) { w.Prio = prio; w.Preload = preload; w.Why = why; }
             w.DeadlineUs = Math.Min(w.DeadlineUs, deadlineUs); w.Dist = Math.Min(w.Dist, dist);
+        }
+
+        // AW34: why SpiWantLot leaves this clouded lot out (null = queued, loading or in flight); the harness recloud-in names it
+        static string SpiWantNo(ulong id) { return CloudedSlicedCore.WantNo(SgHold(id), SgWait(id), RcDropStuck(id), CslDeferred(id)); }
+
+        // AW34 harness (recloud-instate:<hex>, read only): where a lot's page-in stands, for a sweep stall ("no pagein line in 120 s")
+        static string SpiStateLine(ulong id)
+        {
+            SpiWant w = sSpiQueue.Find(x => x.Id == id);
+            CbCheck k = sCbChecks.Find(c => c.Id == id);
+            long now = CbNowUs(), bo; int f; int[] st;
+            sCbBackoff.TryGetValue(id, out bo); sCbFails.TryGetValue(id, out f); sCbSettle.TryGetValue(id, out st);
+            string no = CbIndex(id) >= 0 ? SpiWantNo(id) : null;
+            return "recloud: instate lot=0x" + id.ToString("X16") + " clouded=" + (CbIndex(id) >= 0 ? 1 : 0) + " sliced=" + (SpiOn() ? 1 : 0)
+                + " queued=" + (w == null ? "0" : "1 prio=" + w.Prio + " preload=" + (w.Preload ? 1 : 0) + " asked-ms=" + (w.AskedUs == 0 ? -1 : (now - w.AskedUs) / 1000) + " late=" + (w.LateTold ? 1 : 0) + " why=" + w.Why)
+                + " flight=" + (sSpiFlight == id ? 1 : 0) + (sSpiFlight != 0 && sSpiFlight != id ? " other-flight=0x" + sSpiFlight.ToString("X16") : "")
+                + " queue=" + sSpiQueue.Count + " loading=" + (sSpiLoading.ContainsKey(id) ? 1 : 0)
+                + " check=" + (k == null ? "none" : "passes=" + k.Passes + " replayed=" + (k.Replayed ? 1 : 0) + " held=" + k.Held + " parked=" + (k.Parked ? 1 : 0) + " wbd-left=" + k.WbdLeft)
+                + " checks=" + sCbChecks.Count + " frozen-checks=" + (sCbFreezeChecks ? 1 : 0)
+                + " backoff-s=" + (bo > now ? Math.Min(999999, (bo - now) / 1000000) : 0) + " fails=" + f + " settle=" + (st == null ? "none" : st[0] + "/" + CloudedCore.LagName(st[1]))
+                + " after-flush=" + (sCbAfterFlush.Has(id) ? 1 : 0) + " not-queued=" + (no ?? "-") + " hold=" + (sCbHold ? 1 : 0) + " barrier=" + (sSaveBarrier ? 1 : 0)
+                + " speed=" + Sims3.Gameplay.Gameflow.CurrentGameSpeed + " locked=" + (Sims3.Gameplay.Gameflow.GameSpeedLocked ? 1 : 0) + " must=" + (sCbMust.Exists(m => m.Key == id) ? 1 : 0);
         }
 
         // ids in the lot's native vector now (the page-in hides only the ones it adds: Sims and kept spawns stay as they are)
@@ -266,10 +288,26 @@ namespace Ts3Fixes
             SpiFrozen f = sSpiFlightRec; SpiWant w = sSpiFlightWant; Dictionary<ulong, bool> pre = sSpiPre;
             sSpiFlight = 0; sSpiFlightRec = null; sSpiFlightWant = null; sSpiPre = null;
             sSpiDone[id] = new KeyValuePair<int, double>(rc, f.NativeMs);
-            if (!CbPageIn(id, w.Why) || !sCbChecks.Exists(c => c.Id == id)) return;
+            sCbLagId = 0;
+            if (!CbPageIn(id, w.Why)) { SpiRequeueLag(w); return; }
+            if (!sCbChecks.Exists(c => c.Id == id)) return;
             // docs/370 §154: with P1 off a floor lot is never frozen (as a whole page-in, visible once in); its line names path=floor
             if (why == null && SpiOn()) SpiFreeze(id, pre, f); else SpiLogUnfrozen(id, f, why ?? "floor");
         }
+        // AW34: CbPageIn ended this flight in a settle wait (sCbLagId, docs/370 §58): back in the queue with its own ask, so the next
+        // SpiStep tries it again as the one-call callers do next frame. A real refusal (counted, backoff, its line) is not requeued here.
+        static void SpiRequeueLag(SpiWant w)
+        {
+            bool settling = sCbLagId == w.Id;
+            sCbLagId = 0;
+            if (!CloudedSlicedCore.RequeueLag(settling, CbIndex(w.Id) >= 0, sSpiQueue.Find(x => x.Id == w.Id) != null)) return;   // raw dedupe, as SpiWantLot
+            w.Lagged = true;   // its retries are no new preload request (counter 6027, preload line)
+            sSpiQueue.Add(w);
+            int[] st; sCbSettle.TryGetValue(w.Id, out st);
+            // no counter slot yet (AW34 needs one; registry.md is reserved by the orchestrator): the line is once per settle run
+            if (st != null && st[0] == 1) DiagLine(CloudedSlicedCore.RequeueLine(w.Id, CloudedCore.LagName(st[1]), st[0]));
+        }
+
         // the rest of the native part at once (sync reader, save, mode, hard cap)
         // false = refused: we stand inside one of its slices (a script its object create runs). The flight stays as it is, on both sides.
         static bool SpiSliceRest(string why)
@@ -387,10 +425,10 @@ namespace Ts3Fixes
             if (floorNo != null) SpiFloorWhole(id, w.Floor, floorNo);   // docs/370 §154: kept whole (P1 on: below, unit or no native slicing)
             if (floorNo != null && !SpiOn()) { CbPageIn(id, w.Why); return true; }   // P1 off: today's whole page-in
             if (HbUnitBorn(id) > 0) { CbPageIn(id, w.Why); return true; }   // docs/370 §44 units page in whole (port lot first): not sliced
-            if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + w.Why), RcSinceFlushUs(id))) { if (!RcDropStuck(id)) sSpiQueue.Add(w); return false; }
+            if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + w.Why), RcSinceFlushUs(id))) { if (!RcDropStuck(id)) sSpiQueue.Add(w); else DiagLine(CloudedSlicedCore.DroppedLine(id, "recloud-drop-stuck", w.Why)); return false; }   // AW34: the drop was silent
             SpiFrozen f = new SpiFrozen(); f.Id = id; f.StartUs = CbNowUs(); f.Preload = w.Preload; f.Prio = w.Prio;
             Dictionary<ulong, bool> pre = SpiVector(id);
-            if (w.Prio == CloudedSlicedCore.kPrioRing) { PatchCounters()[6027]++; DiagLine(CloudedSlicedCore.PreloadLine(id, w.Dist)); }
+            if (w.Prio == CloudedSlicedCore.kPrioRing && !w.Lagged) { PatchCounters()[6027]++; DiagLine(CloudedSlicedCore.PreloadLine(id, w.Dist)); }
             if (SpiP2())
             {
                 f.Path = "sliced";
@@ -406,7 +444,9 @@ namespace Ts3Fixes
             }
             f.Path = "single";
             long t0 = CbNowUs();
+            sCbLagId = 0;
             bool inNow = CbPageIn(id, w.Why);
+            if (!inNow) SpiRequeueLag(w);   // AW34: a settle wait goes back in the queue (single-call path too)
             double ms = (CbNowUs() - t0) / 1000.0;
             f.Ticks = 1; f.MaxTickMs = ms; f.NativeMs = ms;
             // shortcut: without P2 a paused page-in is one uncapped call; the next waits 3x its time (UI keeps >= 75 % of the frames). P2 caps it.

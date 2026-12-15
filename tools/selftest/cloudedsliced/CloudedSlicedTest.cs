@@ -76,6 +76,14 @@ static class CloudedSlicedTest
             Check(seq == "0:1 0:0 1:1 1:0 " && CloudedSlicedCore.ReadDone(c) && !CloudedSlicedCore.ReadNext(c, out ix, out ps), "ReadNext: precreate 1,0 then create 1,0, then done (" + seq + ")");
             Check(CloudedSlicedCore.ReadDone(new CloudedSlicedCore.ReadCursor(0)) && CloudedSlicedCore.ReadDone(null), "ReadDone: empty and null cursors are done");
         }
+        // AW34: why a sliced ask is left out (order: hold, wait, stuck drop, save-load deferred), and the lag requeue
+        Check(CloudedSlicedCore.WantNo(false, false, false, false) == null, "WantNo: nothing in the way = queued");
+        Check(CloudedSlicedCore.WantNo(true, true, true, true) == "save-guard-hold" && CloudedSlicedCore.WantNo(false, true, true, true) == "save-guard-wait"
+            && CloudedSlicedCore.WantNo(false, false, true, true) == "recloud-drop-stuck" && CloudedSlicedCore.WantNo(false, false, false, true) == "save-load-deferred", "WantNo: each reason, in order");
+        Check(CloudedSlicedCore.RequeueLag(true, true, false), "RequeueLag: a settle wait of a clouded lot not queued goes back");
+        Check(!CloudedSlicedCore.RequeueLag(false, true, false), "RequeueLag: a counted refusal (no settle) is not requeued here");
+        Check(!CloudedSlicedCore.RequeueLag(true, false, false), "RequeueLag: a lot whole by now is not requeued");
+        Check(!CloudedSlicedCore.RequeueLag(true, true, true), "RequeueLag: never a second entry");
         // lines (queue regexes in run.ts)
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 1840, "single"));
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 5020, "ceiling"));
@@ -86,6 +94,9 @@ static class CloudedSlicedTest
         Console.WriteLine("LINE " + CloudedSlicedCore.RevealLine(1));
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 9100, "unpause"));
         Console.WriteLine("LINE " + CloudedSlicedCore.QuitCancelLine(0x7D6F001A00D62480UL, 1, 2));
+        Console.WriteLine("LINE " + CloudedSlicedCore.LagLine(0x08F30052956C2AB0UL, "view", "recloud-in", true));
+        Console.WriteLine("LINE " + CloudedSlicedCore.RequeueLine(0x08F30052956C2AB0UL, "view", 1));
+        Console.WriteLine("LINE " + CloudedSlicedCore.NotQueuedLine(0x08F30052956C2AB0UL, "save-guard-hold"));
         Console.WriteLine(sFail == 0 ? "cloudedsliced core ok" : "cloudedsliced core FAIL " + sFail);
         return sFail == 0 ? 0 : 1;
     }

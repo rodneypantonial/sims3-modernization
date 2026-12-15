@@ -2660,20 +2660,29 @@ namespace Ts3Fixes
             // docs/370 §205 harness: a sliced drop stops after its first slice until the world quit (a save still flushes it)
             if (op == "recloud-quithold") { sRcQuitHold = true; return "recloud: quithold on"; }
             if (op == "recloud-quitstate") { RcSlice q = sRcSlice; return "recloud: quitstate lot=0x" + (q != null ? q.Id : 0UL).ToString("X16") + " at=" + (q != null ? q.Next : 0) + " hold=" + (sRcQuitHold ? 1 : 0); }
+            if (op.StartsWith("recloud-instate:"))   // AW34: read only, where the lot's page-in stands (sweep stall detail)
+            {
+                ulong sid; if (!RcParse(op.Substring(16), out sid)) return "recloud: REFUSED bad lot id";
+                string sl = SpiStateLine(sid); DiagLine(sl); return sl;
+            }
             if (op == "recloud-in" || op.StartsWith("recloud-in:"))
             {
                 List<ulong> ids = new List<ulong>();
                 if (op == "recloud-in") ids.AddRange(sRcLots.Keys);
                 else { ulong one; if (!RcParse(op.Substring(11), out one)) return "recloud: REFUSED bad lot id"; ids.Add(one); }
                 int ok = 0;
+                string notQ = "";
                 foreach (ulong id in ids)
                 {
                     if (CbIndex(id) < 0) continue;
                     // docs/384 §14.2: sliced like a must-load (queued, deadline now; the native part slices with P2), else one call
+                    // AW34: a lot SpiWantLot leaves out was counted as started and never paged in (sweep "no pagein line"): named, not counted
+                    string no = SpiOn() && !CslDeferred(id) ? SpiWantNo(id) : null;
+                    if (no != null) { string nl = CloudedSlicedCore.NotQueuedLine(id, no); DiagLine(nl); notQ += " " + nl.Substring(9); continue; }
                     if (SpiOn() && !CslDeferred(id)) { SpiWantLot(id, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "recloud-in"); ok++; continue; }
                     if (CbPageIn(id, "recloud-in")) ok++;
                 }
-                string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending() + " deferred " + CbAfterFlushCount(ids);
+                string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending() + " deferred " + CbAfterFlushCount(ids) + notQ;
                 DiagLine(r);
                 return r;
             }
