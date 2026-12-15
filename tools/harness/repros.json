@@ -226709,7 +226709,7 @@
             "poll"
           ]
         },
-        "note": "on: the walk, then EA's fade (after the walk, unseen, or the 30 sim-minute cap)",
+        "note": "on: the walk, then EA's fade (after the walk, unseen, or the 30 sim-minute cap). Progress guard: the whole poll answer (max_moved sampled every 0.25 sim-minute, walk counters) unchanged for 90 s fails the wait; the 30 sim-minute cap (about 30 s at normal speed) fades the Sim well before that",
         "max": 2500,
         "waitS": 1,
         "until": {
@@ -226722,12 +226722,13 @@
           },
           "all": [
             {
-              "path": "gone",
-              "equals": true
+              "path": "",
+              "matches": "\"gone\":true"
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 90
         },
         "timeoutS": 360
       },

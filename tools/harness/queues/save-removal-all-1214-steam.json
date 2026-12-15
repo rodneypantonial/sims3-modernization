@@ -3,7 +3,7 @@
   "edition": "steam",
   "stopQueueOnFail": true,
   "gateBranch": "test/v035-steam-queues-1214",
-  "agentPackage": "game-copy/ts3agent.package.removal-plant-1214-steam167",
+  "agentPackage": "game-copy/ts3agent.package.plant-alarm-2-1214-steam167",
   "rewind": "off",
   "regexCases": {
     "^FAIL\\b": {
