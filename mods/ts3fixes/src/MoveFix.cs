@@ -67,7 +67,7 @@ namespace Ts3Fixes
         static void ApplyMoveFix()
         {
             string missing = MvfMissing();
-            if (missing.Length == 0) Patch(typeof(GameplayMovingModel), "Apply", Type.EmptyTypes, typeof(MvfModelHook), "ApplyHook", "ApplyOrig");
+            if (missing.Length == 0) Patch(typeof(GameplayMovingModel), "Apply", Type.EmptyTypes, typeof(MvfModelHook), "ApplyHook", "MvfApplyOrig");
             else AppliedLog().Add("marrymoveinventory, boardingmovein, automoveinventory, kickoutofflot, movebiokeep: not found:" + missing);
             Patch(typeof(GameplayMovingModel), "TryInstantiateSim", new Type[] { typeof(SimDescription) }, typeof(MvfModelHook), "InstHook", "InstOrig");
             Patch(typeof(Household), "HandleLastSimsDeath", Type.EmptyTypes, typeof(MvfObjHook), "LastHook", "LastOrig");
@@ -273,13 +273,13 @@ namespace Ts3Fixes
                 try { if (c != null && mSellHome && SourceIsActiveHousehold() && MvfKeepBio(mTargetHouseholdDescription, mSourceHouseholdDescription)) mTargetHouseholdDescription = mSourceHouseholdDescription; }
                 catch (Exception) { sMvfErrors++; }
                 if (c != null) sMvfCtx = c;
-                try { ApplyOrig(); }
+                try { MvfApplyOrig(); }
                 finally { sMvfCtx = prev; }
                 try { if (c != null) MvfKickOut(c); }
                 catch (ResetException) { throw; }
                 catch (Exception) { sMvfErrors++; }
             }
-            public void ApplyOrig() { } // receives GameplayMovingModel.Apply's original header
+            public void MvfApplyOrig() { } // receives GameplayMovingModel.Apply's original header
 
             public void InstHook(SimDescription simDesc)
             {

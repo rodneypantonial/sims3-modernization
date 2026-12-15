@@ -254312,6 +254312,471 @@
     "expect": "ts3native.log holds savestackdump lines of frames other than #0 that fit, none that is OFF, and session totals with off=0"
   },
   {
+    "id": "deadtuning-check",
+    "bug": "docs/2024: the consignment, bot shop and potion shop registers build the skill curve of the sale chance from the consign-attempts arrays, so a higher Consignment skill lowers the chance; also the three study buffs' academic performance bonus, the Genius IQ performance multiplier and the Lunacy freak-out chance tunable have no reader",
+    "fix": "ts3fixes DeadTuning.cs: consignskillcurve, studybuffbonus, geniusiqboost, lunacychance (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own tunables), docs/2024",
+    "save": "Baseline-BP",
+    "note": "Forced check of fix 1: DeadTuningCheck 'consign' runs the curve step the three daily alarms run and prints each register's skill term at Consignment level 0 / level 5 and its direction. On: rising (EA's skill arrays). With consignskillcurvehh off: falling (EA's curve from the consign-attempts arrays, the bug). The other three fixes are only armed here (their hooks are in the applied log); 'status' prints their hit counts and the tuned values as the game loaded them (lunacy-chance, study-bonus, genius, class-list).",
+    "expect": "on: three registers rising; hh off: three falling; status errors=0 hooks=5/5. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "consignskillcurve": true,
+          "consignskillcurvehh": true,
+          "studybuffbonus": true,
+          "studybuffbonushh": true,
+          "geniusiqboost": true,
+          "geniusiqboosthh": true,
+          "lunacychance": true,
+          "lunacychancehh": true
+        },
+        "note": "all four fixes, household Sims too (the default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
+          "args": [
+            "consign"
+          ]
+        },
+        "note": "on: the skill term rises with the skill",
+        "mustMatch": "deadtuning: consign ConsignmentRegister=[0-9.-]+/[0-9.-]+/rising BotShopRegister=[0-9.-]+/[0-9.-]+/rising PotionShopConsignmentRegister=[0-9.-]+/[0-9.-]+/rising errors=0 "
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "consignskillcurvehh": false
+        },
+        "note": "every sale roll is for an active-household Sim: without hh the fix is off",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
+          "args": [
+            "consign"
+          ]
+        },
+        "note": "off: EA's curve, the skill term falls with the skill (the bug)",
+        "mustMatch": "deadtuning: consign ConsignmentRegister=[0-9.-]+/[0-9.-]+/falling BotShopRegister=[0-9.-]+/[0-9.-]+/falling PotionShopConsignmentRegister=[0-9.-]+/[0-9.-]+/falling errors=0 "
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "consignskillcurvehh": true
+        },
+        "note": "back to the default",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
+          "args": [
+            "consign"
+          ]
+        },
+        "note": "on again",
+        "mustMatch": "deadtuning: consign ConsignmentRegister=[0-9.-]+/[0-9.-]+/rising BotShopRegister=[0-9.-]+/[0-9.-]+/rising PotionShopConsignmentRegister=[0-9.-]+/[0-9.-]+/rising errors=0 "
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "30 s live"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "all five hooks in place, no error",
+        "mustMatch": "deadtuning: status consign-skill-days=[0-9]+ .* errors=0 hooks=5/5 switches=11111111"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "consignskillcurvehh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "simbotwater-check",
+    "bug": "docs/2025: EA's sites that force one trait ignore TraitManager.AddElement's false answer (wrong hidden flag, a conflicting trait, the trait cap) and make room with a random pick over hidden and reward traits too: a SimBot with Loves To Swim gets no Hydrophobic, angry ghosts never get Hydrophobic or Technophobe, a mummy-curse death or a cursed sarcophagus sleep can take a hidden trait; seven autonomous water tests refuse a SimBot only by the Hydrophobic trait and three later ones (sprinkler, puddle, water balloon) have no gate; a Hydrophobic Sim that becomes a mermaid keeps Hydrophobic",
+    "fix": "ts3fixes SimbotWater.cs: forcedtraitroom, simbotwatergate, hydrophobicwaterplay, mermaidhydrophobic (default on) and their hh switches for household and selected Sims (default on: EA bugs), docs/2025",
+    "save": "Baseline-BP",
+    "note": "Arm check. SimbotWaterCheck 'status' prints hooks=n/20 and the counts of natural hits (forced-landed / forced-removed / forced-blocked / forced-failed / cursed-undone / gate-simbot / gate-hydrophobic / mermaid-dropped). No SimBot, mermaid or angry ghost is made here: the rule itself is checked offline (tools/selftest/simbotwater). gate-hydrophobic counts when a Hydrophobic Sim of the save autonomously tests a sprinkler, puddle or water balloon fight.",
+    "expect": "simbotwater: status ... errors=0 hooks=20/20 switches=11111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "forcedtraitroom": true,
+          "forcedtraitroomhh": true,
+          "simbotwatergate": true,
+          "simbotwatergatehh": true,
+          "hydrophobicwaterplay": true,
+          "hydrophobicwaterplayhh": true,
+          "mermaidhydrophobic": true,
+          "mermaidhydrophobichh": true
+        },
+        "note": "the four fixes, household Sims too (the default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "30 s live"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimbotWaterCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "all hooks in, no error",
+        "mustMatch": "simbotwater: status forced-landed=[0-9]+ .* errors=0 hooks=20/20 "
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "forcedtraitroomhh": false,
+          "simbotwatergatehh": false,
+          "hydrophobicwaterplayhh": false,
+          "mermaidhydrophobichh": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "mathscan-check",
+    "bug": "docs/2028: four EA chance-scale and weight-list bugs: the consignment positive-feedback chance (0-1 tuning, 0-100 roll: 0.2%-0.7%); the heckle-fail chance added as 0.1 points at five 0-100 sites (Sing-a-Gram, Box of Danger, Box of Mystery); the UFO space gem reward picked with the 5 metal weights (5 of the 10 gems never come); the horse thought balloon chance (75, a percent, in a 0-1 roll: always)",
+    "fix": "ts3fixes MathScan.cs: consignfeedbackscale, hecklefailscale, ufogemweights, horsethoughtballoon (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), docs/2028",
+    "save": "any world (arm and status check)",
+    "note": "MathScanCheck 'status' prints the hooks in place, how often each fix acted this session and the tuning values the game loaded. The four fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=6/6 errors=0 not-found=none consign=0.2/0.6,0.2/0.6,0.2/0.6 bornsalesman=0.3/0.7 heckle=0.1 ufo-gems=10/10 balloon=75 (shipped tuning); the first ends switches=01010101, the second switches=11111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "consignfeedbackscale": false,
+          "hecklefailscale": false,
+          "ufogemweights": false,
+          "horsethoughtballoon": false,
+          "consignfeedbackscalehh": true,
+          "hecklefailscalehh": true,
+          "ufogemweightshh": true,
+          "horsethoughtballoonhh": true
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MathScanCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 each"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "consignfeedbackscale": true,
+          "consignfeedbackscalehh": true,
+          "hecklefailscale": true,
+          "hecklefailscalehh": true,
+          "ufogemweights": true,
+          "ufogemweightshh": true,
+          "horsethoughtballoon": true,
+          "horsethoughtballoonhh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MathScanCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=6/6, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "consignfeedbackscale": false,
+          "consignfeedbackscalehh": false,
+          "hecklefailscale": false,
+          "hecklefailscalehh": false,
+          "ufogemweights": false,
+          "ufogemweightshh": false,
+          "horsethoughtballoon": false,
+          "horsethoughtballoonhh": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "move-apartment-bp",
+    "bug": "player report: the game \"freezes\" after the household moves into an apartment: Household.SetLot fires for the new lot (kLotChosenForActiveHousehold), the move never completes, the sim thread keeps ticking, no script error",
+    "fix": "none yet: repro only. Suspects: GameplayMovingModel.Apply -> Lot.MoveSelectableIntoRoommateLot / MoveIn -> MovingSituation.MoveAllActiveSimsToActiveLot never finishes, or Apply's ProgressDialog (\"Processing\") stays open",
+    "save": "Baseline-BP",
+    "note": "move_active_household (MoveHouseholdHandlers.cs) makes the Move dialog's model calls for a whole-household move without the dialog, so the simulator is not paused during Apply as it is under the dialog. kind house: the lowest-id free furnished lot of the dialog's house list, as both player moves (an unoccupied lot in a custom world; Bridgeport has no University Life apartment lots, mvr-1213a)",
+    "steps": [
+      {
+        "cmd": "move_active_household",
+        "args": {
+          "kind": "house"
+        },
+        "waitS": 1,
+        "note": "queue the move; FAILS when Apply threw or the move was refused (error), or Apply has not returned in 120 s",
+        "until": {
+          "cmd": "move_active_household_status",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "move_active_household_status",
+        "note": "right after Apply: state, funds, modal, where every Sim is",
+        "mustMatch": "\"state\":\"applied\""
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 90,
+        "note": "let the moving situation walk the household to the new lot"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "note": "FAILS unless the home is the target lot, no modal window is open (a stuck Processing dialog) and no Sim is still in the moving situation",
+        "mustMatch": "\"state\":\"applied\"",
+        "until": {
+          "cmd": "move_active_household_status",
+          "all": [
+            {
+              "path": "home_is_target",
+              "equals": true
+            },
+            {
+              "path": "modal",
+              "equals": false
+            },
+            {
+              "path": "moving",
+              "equals": 0
+            },
+            {
+              "path": "moving_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
+      }
+    ],
+    "expect": "Apply returns (state applied, no error); 90-150 s later the household's home is the target apartment, no modal window is open, moving 0 and moving_in_progress false. A FAIL at step 1 = Apply threw / never returned; at step 4 = the move never completed (the player's freeze): the last answer's modal_title and each Sim's lot / interaction say where it hangs"
+  },
+  {
+    "id": "datingfix-check",
+    "bug": "docs/2050: eight EA dating and break-up defects: a date an NPC asked for is led by the NPC and never scored (no Great / Bad Date, cooldown, date count or liking); Cancel Wedding leaves the pair Fiance(e) without partners; dates between two household Sims get no Great / Bad Date; joining a group sets Fun and Social to 10; an attracted NPC calls for dates at any liking, as an enemy or in the bad-date cooldown; Declare Nemesis on a partner, fiance(e) or spouse is a hidden break-up; the phone's Ask on Date exempts the receiver's Hopeless Romantic, not the caller's; a loaded wedding ceremony loses its ring-Sim-died and arch listeners",
+    "fix": "ts3fixes DatingFix.cs: datenpcask, jiltbreakup, dateresult, groupmotiveraise, ceremonylisten (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), attractioncallgate, nemesispartner, phonedatecooldown (default on, an NPC call gate and two menu tests), docs/2050",
+    "save": "any world (arm and status check)",
+    "note": "DatingFixCheck 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=7/7 missed=none wc-hook=1 errors=0 not-found=none; the first ends switches=0101010101000, the second switches=1111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "datenpcask": false,
+          "jiltbreakup": false,
+          "dateresult": false,
+          "groupmotiveraise": false,
+          "ceremonylisten": false,
+          "attractioncallgate": false,
+          "nemesispartner": false,
+          "phonedatecooldown": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DatingFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the pairs read 01, the singles 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "datenpcask": true,
+          "datenpcaskhh": true,
+          "jiltbreakup": true,
+          "jiltbreakuphh": true,
+          "dateresult": true,
+          "dateresulthh": true,
+          "groupmotiveraise": true,
+          "groupmotiveraisehh": true,
+          "ceremonylisten": true,
+          "ceremonylistenhh": true,
+          "attractioncallgate": true,
+          "nemesispartner": true,
+          "phonedatecooldown": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DatingFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=7/7 missed=none, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "datenpcask": true,
+          "datenpcaskhh": true,
+          "jiltbreakup": true,
+          "jiltbreakuphh": true,
+          "dateresult": true,
+          "dateresulthh": true,
+          "groupmotiveraise": true,
+          "groupmotiveraisehh": true,
+          "ceremonylisten": true,
+          "ceremonylistenhh": true,
+          "attractioncallgate": true,
+          "nemesispartner": true,
+          "phonedatecooldown": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "travelfix1214-check",
+    "bug": "docs/2052: eight EA travel defects: early leavers count nowhere during a trip (household cap of 8 broken); a rezoned vacation home is refunded on every trip and stays on the bills; trip bills (restaurant, bar, Eiffel Tower) are lost on the return; midlife crisis records of a trip are lost and a repeat visit keeps the last trip's; the last-trip day is never set, so 'N days since last trip' wish and challenge nodes are always thrown away; a reset before boarding keeps the trip cost or tuition; a dying Sim on the trip-over night adds the days twice and shows 'trip over' without a return; the time portal's boarding check skips the Sim who travels",
+    "fix": "ts3fixes TravelFix1214.cs: earlydepcap, vachomerezone, tripbillsmerge, midlifetripmerge, lasttriptime, tripcostreset, dyingtripend, portalboarding (default on, one switch each: only the active household travels), docs/2052",
+    "save": "any world (arm and status check)",
+    "note": "TravelFix1214Check 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step travels or forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=11/11 missed=none errors=0 not-found=none; the first ends switches=00000000, the second switches=11111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "earlydepcap": false,
+          "vachomerezone": false,
+          "tripbillsmerge": false,
+          "midlifetripmerge": false,
+          "lasttriptime": false,
+          "tripcostreset": false,
+          "dyingtripend": false,
+          "portalboarding": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TravelFix1214Check",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: switches all 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "earlydepcap": true,
+          "vachomerezone": true,
+          "tripbillsmerge": true,
+          "midlifetripmerge": true,
+          "lasttriptime": true,
+          "tripcostreset": true,
+          "dyingtripend": true,
+          "portalboarding": true
+        },
+        "note": "on (the default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TravelFix1214Check",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=11/11 missed=none, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "earlydepcap": true,
+          "vachomerezone": true,
+          "tripbillsmerge": true,
+          "midlifetripmerge": true,
+          "lasttriptime": true,
+          "tripcostreset": true,
+          "dyingtripend": true,
+          "portalboarding": true
+        }
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -257496,470 +257961,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "deadtuning-check",
-    "bug": "docs/2024: the consignment, bot shop and potion shop registers build the skill curve of the sale chance from the consign-attempts arrays, so a higher Consignment skill lowers the chance; also the three study buffs' academic performance bonus, the Genius IQ performance multiplier and the Lunacy freak-out chance tunable have no reader",
-    "fix": "ts3fixes DeadTuning.cs: consignskillcurve, studybuffbonus, geniusiqboost, lunacychance (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own tunables), docs/2024",
-    "save": "Baseline-BP",
-    "note": "Forced check of fix 1: DeadTuningCheck 'consign' runs the curve step the three daily alarms run and prints each register's skill term at Consignment level 0 / level 5 and its direction. On: rising (EA's skill arrays). With consignskillcurvehh off: falling (EA's curve from the consign-attempts arrays, the bug). The other three fixes are only armed here (their hooks are in the applied log); 'status' prints their hit counts and the tuned values as the game loaded them (lunacy-chance, study-bonus, genius, class-list).",
-    "expect": "on: three registers rising; hh off: three falling; status errors=0 hooks=5/5. 0 script errors.",
-    "steps": [
-      {
-        "cmd": "patches",
-        "args": {
-          "consignskillcurve": true,
-          "consignskillcurvehh": true,
-          "studybuffbonus": true,
-          "studybuffbonushh": true,
-          "geniusiqboost": true,
-          "geniusiqboosthh": true,
-          "lunacychance": true,
-          "lunacychancehh": true
-        },
-        "note": "all four fixes, household Sims too (the default)",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
-          "args": [
-            "consign"
-          ]
-        },
-        "note": "on: the skill term rises with the skill",
-        "mustMatch": "deadtuning: consign ConsignmentRegister=[0-9.-]+/[0-9.-]+/rising BotShopRegister=[0-9.-]+/[0-9.-]+/rising PotionShopConsignmentRegister=[0-9.-]+/[0-9.-]+/rising errors=0 "
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "consignskillcurvehh": false
-        },
-        "note": "every sale roll is for an active-household Sim: without hh the fix is off",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
-          "args": [
-            "consign"
-          ]
-        },
-        "note": "off: EA's curve, the skill term falls with the skill (the bug)",
-        "mustMatch": "deadtuning: consign ConsignmentRegister=[0-9.-]+/[0-9.-]+/falling BotShopRegister=[0-9.-]+/[0-9.-]+/falling PotionShopConsignmentRegister=[0-9.-]+/[0-9.-]+/falling errors=0 "
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "consignskillcurvehh": true
-        },
-        "note": "back to the default",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
-          "args": [
-            "consign"
-          ]
-        },
-        "note": "on again",
-        "mustMatch": "deadtuning: consign ConsignmentRegister=[0-9.-]+/[0-9.-]+/rising BotShopRegister=[0-9.-]+/[0-9.-]+/rising PotionShopConsignmentRegister=[0-9.-]+/[0-9.-]+/rising errors=0 "
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 30,
-        "note": "30 s live"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "all five hooks in place, no error",
-        "mustMatch": "deadtuning: status consign-skill-days=[0-9]+ .* errors=0 hooks=5/5 switches=11111111"
-      }
-    ],
-    "cleanup": [
-      {
-        "cmd": "patches",
-        "args": {
-          "consignskillcurvehh": true
-        }
-      }
-    ]
-  },
-  {
-    "id": "simbotwater-check",
-    "bug": "docs/2025: EA's sites that force one trait ignore TraitManager.AddElement's false answer (wrong hidden flag, a conflicting trait, the trait cap) and make room with a random pick over hidden and reward traits too: a SimBot with Loves To Swim gets no Hydrophobic, angry ghosts never get Hydrophobic or Technophobe, a mummy-curse death or a cursed sarcophagus sleep can take a hidden trait; seven autonomous water tests refuse a SimBot only by the Hydrophobic trait and three later ones (sprinkler, puddle, water balloon) have no gate; a Hydrophobic Sim that becomes a mermaid keeps Hydrophobic",
-    "fix": "ts3fixes SimbotWater.cs: forcedtraitroom, simbotwatergate, hydrophobicwaterplay, mermaidhydrophobic (default on) and their hh switches for household and selected Sims (default on: EA bugs), docs/2025",
-    "save": "Baseline-BP",
-    "note": "Arm check. SimbotWaterCheck 'status' prints hooks=n/20 and the counts of natural hits (forced-landed / forced-removed / forced-blocked / forced-failed / cursed-undone / gate-simbot / gate-hydrophobic / mermaid-dropped). No SimBot, mermaid or angry ghost is made here: the rule itself is checked offline (tools/selftest/simbotwater). gate-hydrophobic counts when a Hydrophobic Sim of the save autonomously tests a sprinkler, puddle or water balloon fight.",
-    "expect": "simbotwater: status ... errors=0 hooks=20/20 switches=11111111. 0 script errors.",
-    "steps": [
-      {
-        "cmd": "patches",
-        "args": {
-          "forcedtraitroom": true,
-          "forcedtraitroomhh": true,
-          "simbotwatergate": true,
-          "simbotwatergatehh": true,
-          "hydrophobicwaterplay": true,
-          "hydrophobicwaterplayhh": true,
-          "mermaidhydrophobic": true,
-          "mermaidhydrophobichh": true
-        },
-        "note": "the four fixes, household Sims too (the default)",
-        "waitS": 1
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 30,
-        "note": "30 s live"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SimbotWaterCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "all hooks in, no error",
-        "mustMatch": "simbotwater: status forced-landed=[0-9]+ .* errors=0 hooks=20/20 "
-      }
-    ],
-    "cleanup": [
-      {
-        "cmd": "patches",
-        "args": {
-          "forcedtraitroomhh": false,
-          "simbotwatergatehh": false,
-          "hydrophobicwaterplayhh": false,
-          "mermaidhydrophobichh": false
-        }
-      }
-    ]
-  },
-  {
-    "id": "mathscan-check",
-    "bug": "docs/2028: four EA chance-scale and weight-list bugs: the consignment positive-feedback chance (0-1 tuning, 0-100 roll: 0.2%-0.7%); the heckle-fail chance added as 0.1 points at five 0-100 sites (Sing-a-Gram, Box of Danger, Box of Mystery); the UFO space gem reward picked with the 5 metal weights (5 of the 10 gems never come); the horse thought balloon chance (75, a percent, in a 0-1 roll: always)",
-    "fix": "ts3fixes MathScan.cs: consignfeedbackscale, hecklefailscale, ufogemweights, horsethoughtballoon (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), docs/2028",
-    "save": "any world (arm and status check)",
-    "note": "MathScanCheck 'status' prints the hooks in place, how often each fix acted this session and the tuning values the game loaded. The four fixes are only armed here: no step forces a case. The harness does not save.",
-    "expect": "both status lines: hooks=6/6 errors=0 not-found=none consign=0.2/0.6,0.2/0.6,0.2/0.6 bornsalesman=0.3/0.7 heckle=0.1 ufo-gems=10/10 balloon=75 (shipped tuning); the first ends switches=01010101, the second switches=11111111. 0 script errors.",
-    "steps": [
-      {
-        "cmd": "patches",
-        "args": {
-          "consignfeedbackscale": false,
-          "hecklefailscale": false,
-          "ufogemweights": false,
-          "horsethoughtballoon": false,
-          "consignfeedbackscalehh": true,
-          "hecklefailscalehh": true,
-          "ufogemweightshh": true,
-          "horsethoughtballoonhh": true
-        },
-        "note": "off first",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.MathScanCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "waitS": 1,
-        "note": "off: the switches read 01 each"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "consignfeedbackscale": true,
-          "consignfeedbackscalehh": true,
-          "hecklefailscale": true,
-          "hecklefailscalehh": true,
-          "ufogemweights": true,
-          "ufogemweightshh": true,
-          "horsethoughtballoon": true,
-          "horsethoughtballoonhh": true
-        },
-        "note": "on (the default), household Sims too",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.MathScanCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "on: hooks=6/6, switches all 1"
-      }
-    ],
-    "cleanup": [
-      {
-        "cmd": "patches",
-        "args": {
-          "consignfeedbackscale": false,
-          "consignfeedbackscalehh": false,
-          "hecklefailscale": false,
-          "hecklefailscalehh": false,
-          "ufogemweights": false,
-          "ufogemweightshh": false,
-          "horsethoughtballoon": false,
-          "horsethoughtballoonhh": false
-        }
-      }
-    ]
-  },
-  {
-    "id": "move-apartment-bp",
-    "bug": "player report: the game \"freezes\" after the household moves into an apartment: Household.SetLot fires for the new lot (kLotChosenForActiveHousehold), the move never completes, the sim thread keeps ticking, no script error",
-    "fix": "none yet: repro only. Suspects: GameplayMovingModel.Apply -> Lot.MoveSelectableIntoRoommateLot / MoveIn -> MovingSituation.MoveAllActiveSimsToActiveLot never finishes, or Apply's ProgressDialog (\"Processing\") stays open",
-    "save": "Baseline-BP",
-    "note": "move_active_household (MoveHouseholdHandlers.cs) makes the Move dialog's model calls for a whole-household move without the dialog, so the simulator is not paused during Apply as it is under the dialog. kind house: the lowest-id free furnished lot of the dialog's house list, as both player moves (an unoccupied lot in a custom world; Bridgeport has no University Life apartment lots, mvr-1213a)",
-    "steps": [
-      {
-        "cmd": "move_active_household",
-        "args": {
-          "kind": "house"
-        },
-        "waitS": 1,
-        "note": "queue the move; FAILS when Apply threw or the move was refused (error), or Apply has not returned in 120 s",
-        "until": {
-          "cmd": "move_active_household_status",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "failOn": "error",
-          "everyS": 2,
-          "maxS": 120
-        }
-      },
-      {
-        "cmd": "move_active_household_status",
-        "note": "right after Apply: state, funds, modal, where every Sim is",
-        "mustMatch": "\"state\":\"applied\""
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 90,
-        "note": "let the moving situation walk the household to the new lot"
-      },
-      {
-        "cmd": "move_active_household_status",
-        "note": "FAILS unless the home is the target lot, no modal window is open (a stuck Processing dialog) and no Sim is still in the moving situation",
-        "mustMatch": "\"state\":\"applied\"",
-        "until": {
-          "cmd": "move_active_household_status",
-          "all": [
-            {
-              "path": "home_is_target",
-              "equals": true
-            },
-            {
-              "path": "modal",
-              "equals": false
-            },
-            {
-              "path": "moving",
-              "equals": 0
-            },
-            {
-              "path": "moving_in_progress",
-              "equals": false
-            }
-          ],
-          "everyS": 5,
-          "maxS": 60
-        }
-      }
-    ],
-    "expect": "Apply returns (state applied, no error); 90-150 s later the household's home is the target apartment, no modal window is open, moving 0 and moving_in_progress false. A FAIL at step 1 = Apply threw / never returned; at step 4 = the move never completed (the player's freeze): the last answer's modal_title and each Sim's lot / interaction say where it hangs"
-  },
-  {
-    "id": "datingfix-check",
-    "bug": "docs/2050: eight EA dating and break-up defects: a date an NPC asked for is led by the NPC and never scored (no Great / Bad Date, cooldown, date count or liking); Cancel Wedding leaves the pair Fiance(e) without partners; dates between two household Sims get no Great / Bad Date; joining a group sets Fun and Social to 10; an attracted NPC calls for dates at any liking, as an enemy or in the bad-date cooldown; Declare Nemesis on a partner, fiance(e) or spouse is a hidden break-up; the phone's Ask on Date exempts the receiver's Hopeless Romantic, not the caller's; a loaded wedding ceremony loses its ring-Sim-died and arch listeners",
-    "fix": "ts3fixes DatingFix.cs: datenpcask, jiltbreakup, dateresult, groupmotiveraise, ceremonylisten (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), attractioncallgate, nemesispartner, phonedatecooldown (default on, an NPC call gate and two menu tests), docs/2050",
-    "save": "any world (arm and status check)",
-    "note": "DatingFixCheck 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step forces a case. The harness does not save.",
-    "expect": "both status lines: hooks=7/7 missed=none wc-hook=1 errors=0 not-found=none; the first ends switches=0101010101000, the second switches=1111111111111. 0 script errors.",
-    "steps": [
-      {
-        "cmd": "patches",
-        "args": {
-          "datenpcask": false,
-          "jiltbreakup": false,
-          "dateresult": false,
-          "groupmotiveraise": false,
-          "ceremonylisten": false,
-          "attractioncallgate": false,
-          "nemesispartner": false,
-          "phonedatecooldown": false
-        },
-        "note": "off first",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DatingFixCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "waitS": 1,
-        "note": "off: the pairs read 01, the singles 0"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "datenpcask": true,
-          "datenpcaskhh": true,
-          "jiltbreakup": true,
-          "jiltbreakuphh": true,
-          "dateresult": true,
-          "dateresulthh": true,
-          "groupmotiveraise": true,
-          "groupmotiveraisehh": true,
-          "ceremonylisten": true,
-          "ceremonylistenhh": true,
-          "attractioncallgate": true,
-          "nemesispartner": true,
-          "phonedatecooldown": true
-        },
-        "note": "on (the default), household Sims too",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.DatingFixCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "on: hooks=7/7 missed=none, switches all 1"
-      }
-    ],
-    "cleanup": [
-      {
-        "cmd": "patches",
-        "args": {
-          "datenpcask": true,
-          "datenpcaskhh": true,
-          "jiltbreakup": true,
-          "jiltbreakuphh": true,
-          "dateresult": true,
-          "dateresulthh": true,
-          "groupmotiveraise": true,
-          "groupmotiveraisehh": true,
-          "ceremonylisten": true,
-          "ceremonylistenhh": true,
-          "attractioncallgate": true,
-          "nemesispartner": true,
-          "phonedatecooldown": true
-        }
-      }
-    ]
-  },
-  {
-    "id": "travelfix1214-check",
-    "bug": "docs/2052: eight EA travel defects: early leavers count nowhere during a trip (household cap of 8 broken); a rezoned vacation home is refunded on every trip and stays on the bills; trip bills (restaurant, bar, Eiffel Tower) are lost on the return; midlife crisis records of a trip are lost and a repeat visit keeps the last trip's; the last-trip day is never set, so 'N days since last trip' wish and challenge nodes are always thrown away; a reset before boarding keeps the trip cost or tuition; a dying Sim on the trip-over night adds the days twice and shows 'trip over' without a return; the time portal's boarding check skips the Sim who travels",
-    "fix": "ts3fixes TravelFix1214.cs: earlydepcap, vachomerezone, tripbillsmerge, midlifetripmerge, lasttriptime, tripcostreset, dyingtripend, portalboarding (default on, one switch each: only the active household travels), docs/2052",
-    "save": "any world (arm and status check)",
-    "note": "TravelFix1214Check 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step travels or forces a case. The harness does not save.",
-    "expect": "both status lines: hooks=11/11 missed=none errors=0 not-found=none; the first ends switches=00000000, the second switches=11111111. 0 script errors.",
-    "steps": [
-      {
-        "cmd": "patches",
-        "args": {
-          "earlydepcap": false,
-          "vachomerezone": false,
-          "tripbillsmerge": false,
-          "midlifetripmerge": false,
-          "lasttriptime": false,
-          "tripcostreset": false,
-          "dyingtripend": false,
-          "portalboarding": false
-        },
-        "note": "off first",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.TravelFix1214Check",
-          "args": [
-            "status"
-          ]
-        },
-        "waitS": 1,
-        "note": "off: switches all 0"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "earlydepcap": true,
-          "vachomerezone": true,
-          "tripbillsmerge": true,
-          "midlifetripmerge": true,
-          "lasttriptime": true,
-          "tripcostreset": true,
-          "dyingtripend": true,
-          "portalboarding": true
-        },
-        "note": "on (the default)",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.TravelFix1214Check",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "on: hooks=11/11 missed=none, switches all 1"
-      }
-    ],
-    "cleanup": [
-      {
-        "cmd": "patches",
-        "args": {
-          "earlydepcap": true,
-          "vachomerezone": true,
-          "tripbillsmerge": true,
-          "midlifetripmerge": true,
-          "lasttriptime": true,
-          "tripcostreset": true,
-          "dyingtripend": true,
-          "portalboarding": true
-        }
-      }
-    ]
   }
 ]

@@ -341,9 +341,9 @@ namespace Ts3Fixes
         {
             sick = null; any = null; fail = null;
             if (v == null || sSfxVacCount == null || sSfxVacSick == null || sSfxVacAny == null || sSfxVacFail == null || !ShortcutOn("vaccinationfill")) return false;
-            sick = (Lot.RouteRandomNPCSimsToLotTest)Delegate.CreateDelegate(typeof(Lot.RouteRandomNPCSimsToLotTest), v, sSfxVacSick);
-            any = (Lot.RouteRandomNPCSimsToLotTest)Delegate.CreateDelegate(typeof(Lot.RouteRandomNPCSimsToLotTest), v, sSfxVacAny);
-            fail = (Sims3.Gameplay.Autonomy.Callback)Delegate.CreateDelegate(typeof(Sims3.Gameplay.Autonomy.Callback), v, sSfxVacFail);
+            sick = (Lot.RouteRandomNPCSimsToLotTest)Bind(typeof(Lot.RouteRandomNPCSimsToLotTest), v, sSfxVacSick);
+            any = (Lot.RouteRandomNPCSimsToLotTest)Bind(typeof(Lot.RouteRandomNPCSimsToLotTest), v, sSfxVacAny);
+            fail = (Sims3.Gameplay.Autonomy.Callback)Bind(typeof(Sims3.Gameplay.Autonomy.Callback), v, sSfxVacFail);
             return sick != null && any != null && fail != null;
         }
 
