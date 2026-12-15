@@ -62,3 +62,28 @@ Keep-both resolver used: scratchpad kb.cjs (per-hunk modes o/t/b); rewrite if go
 2. Rebuild native x3 + ts3fixes/ts3agent x2 from HEAD, park under game-copy/*.clouding-1216-main, `builds.ts add` + check.
 3. selftest-all (split new vs known on 7f7f71150 / 87e6d7786), mutants for changed files, repin queues naming clouding
    1215/1216 sets (0.36.368-cm1216 read-back + regexCases, dry-run each), LAN share copy with README + SHA-256, PLAN.md, push.
+
+## Part 3 (2026-12-16, build set + checks)
+- finish done for bugfix/clouded-yield-lotsim-1216 and merge/clouding-1216 (local ref made at dev tip 87e6d7786).
+- Set `clouding-1216-main` registered (lineages per edition: clouding-1216-main, -ea169, -retail167; one lineage for all
+  editions made the Steam pins "superseded"). Native from 7473aa778 (native/ unchanged since), packages from 0404d8f93;
+  refs-resolve-check 0 for Ts3Fixes on EA 1.69 and Steam 1.67.
+- Native selftest: 3/3 pass from PowerShell/cmd; 3/3 FAIL on different file asserts when run from the sandboxed Git Bash
+  tool (saveslim-test.h:208, selftest.cpp:2393, clouded-offload-test.h:16) = sandbox file writes, not a code flake.
+- hookbodies: 0 FAIL (821a7ebdf: 17 kept _v035 bodies, 100 hooks allowed with reasons, docs/1021 §5). Some "never yields"
+  reasons for EA methods are inferred, not checked in the disassembly.
+- selftest-all FAILs on the merged tree, all new (pass on both parents), fixed: gotoworkstale, cloudedspawngate (c4ee11c82),
+  saved-hook-names (BurntTileHook retired), savedlanding, swap-stack-audit (0404d8f93). Full selftest-all rerun: NOT done.
+- Queues repinned (tools/harness/queues/*-clouding-1216-main.json): clouding-1215-steam, hhtwins-readback-1216,
+  saveload-resave-1214-steam. Dry runs: hhtwins + saveload exit 0; clouding-1215-steam exit 2 on an inherited repro issue
+  (clouded-sweep-ip step 15 `reflect_call: soft` "keys the runner ignores"; the original queue fails the same).
+  save-matrix-csfix-1214-steam not repinned (only its agent names a clouding set; it tests the csfix set).
+- LAN share: \\LAPTOP-M15\ts3-exchange\from-lenovo\clouding-1216-main\ (Steam asi, ini, ts3fixes, ts3agent, README SHA-256).
+
+## Next
+1. Mutants: a loop over 82 changed files without a record was running in scratch worktree wt-mut (c4ee11c82; records go to
+   main probe-out/mutation); rerun for files changed since (SaveNames.cs, hookbodies run.ts, saved-hook-names.ts, savedlanding,
+   swap-stack-audit.ts) and any survivors.
+2. Full selftest-all on HEAD (0 FAIL expected), then gate-check --full-timing.
+3. Fix the clouded-sweep-ip repro `soft` key on reflect_call (or the runner).
+4. Rodney: VnRunGate sits on RunInteractionWithoutCleanup (yields) with kCloudedVenues on: keep or move?
