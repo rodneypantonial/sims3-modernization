@@ -124,6 +124,21 @@ namespace Ts3Fixes
                 catch (Exception) { PatchCounters()[2673]++; }
                 PushOrig();
             }
+            // v0.3.5 body of PushHook, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            public void PushHook_v035()
+            {
+                try
+                {
+                    Career c = (Career)(object)this;
+                    if (ShortcutOn("gotoworkstale") && GwSkip(true, GwOwners(c), c.CareerLoc != null, c.CurLevel != null))
+                    {
+                        PatchCounters()[2672]++;
+                        return;
+                    }
+                }
+                catch (Exception) { PatchCounters()[2673]++; }
+                PushOrig();
+            }
 
             // GoToWorkStaleHook.PushHook as released in v0.3.4, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap,
             // docs/1021-old-hook-bodies.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).

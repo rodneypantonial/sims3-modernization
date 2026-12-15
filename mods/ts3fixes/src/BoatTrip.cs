@@ -455,6 +455,24 @@ namespace Ts3Fixes
                 int ms = unchecked((int)((SrcNowUs() - t0) / 1000));
                 return boat != null ? BtBoat(kind, from, r, ms, sim, boat, goal) : BtStart(kind, r, ms, sim, goal);
             }
+            // v0.3.5 body of BtAfter, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            RoutePlanResult BtAfter_v035(int kind, Vector3 from, RoutePlanResult r, uint t0)
+            {
+                if ((kind & 1) != 0 || r.mType == RoutePlanResultType.Succeeded || r.mDistanceTotal > 0f) return r;
+                Sim sim = null;
+                Boat boat = null;
+                Vector3 goal = Vector3.Invalid;
+                try
+                {
+                    if (!BtWho(out sim, out boat)) return r;
+                    goal = GetApproximateOriginalDestination();
+                    if (goal == Vector3.Invalid || goal == Vector3.Origin) return r;
+                    BtSweepSoon();
+                }
+                catch (Exception __swx) { VlThrew("boattrip", __swx); return r; }
+                int ms = unchecked((int)((SrcNowUs() - t0) / 1000));
+                return boat != null ? BtBoat(kind, from, r, ms, sim, boat, goal) : BtStart(kind, r, ms, sim, goal);
+            }
 
             RoutePlanResult BtBoat(int kind, Vector3 from, RoutePlanResult r, int ms, Sim sim, Boat boat, Vector3 goal)
             {
@@ -540,6 +558,121 @@ namespace Ts3Fixes
                             }
                             bool seated = sim.Posture is SittingInBoat, drives = boat.Driver == sim, sunk = boat.HasBeenDestroyed;
                             if (BoatTripCore.Step4(seated, drives, sunk, seated && drives && !sunk ? UfWhy(sim) : -1))  // step 4 puts the Sim ashore up to 120 m on: unseen only
+                            {
+                                Vector3 shore;
+                                if (BtShore(sim, boat.Position, goal, out shore))
+                                {
+                                    boat.GetOut(sim, shore, false, false, null, Vector3.Invalid);
+                                    if (!(sim.Posture is SittingInBoat))
+                                    {
+                                        BtParkEmpty(boat, sim);
+                                        RoutePlanResult s4 = BtOnFoot(sim);
+                                        c[4072]++;
+                                        BtLog("step 4: Sim " + BtId(sim) + " out at " + V(sim.Position) + " from boat " + BtId(boat) + ", walk " + s4.mType + " "
+                                            + BtM(s4.mDistanceTotal) + " m, goal " + V(goal));
+                                        return BtOk(s4);
+                                    }
+                                }
+                            }
+                        }
+                        catch (ResetException) { throw; }
+                        catch (Exception __swx)
+                        {
+                            VlThrew("boattrip", __swx);
+                            // the Sim may be out of the boat by now: then the route is its own again and it plans on foot
+                            if (!(sim.Posture is SittingInBoat) && !sim.HasBeenDestroyed) return BtOnFoot(sim);
+                        }
+                    }
+                    c[4073]++;
+                    BtLog("failed: boat " + BtId(boat) + " at " + V(start) + ", Sim " + BtId(sim) + ", " + r.mType + " blocker " + r.mBlockerType + " " + ms + " ms, goal " + V(goal)
+                        + (yieldOk ? "" : ", no step 3/4 here"));
+                    return planned ? FailFast(r) : r;
+                }
+                finally { sBtBusy.Remove(sid); }
+            }
+            // v0.3.5 body of BtBoat, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            RoutePlanResult BtBoat_v035(int kind, Vector3 from, RoutePlanResult r, int ms, Sim sim, Boat boat, Vector3 goal)
+            {
+                if (BtBusy(sim)) return r;  // a plan of our own step (step 3's drive): not a trip failure
+                if (!BtDue(sim)) return r;
+                int[] c = PatchCounters();
+                ulong sid = sim.ObjectId.Value;
+                bool planned = false, yieldOk = false;
+                Vector3 start = kind >= 2 ? from : boat.Position;
+                sBtBusy[sid] = System.Environment.TickCount;
+                try
+                {
+                    try
+                    {
+                        // step 1
+                        Boat other = BtBlockerBoat(r.mBlockerObjectId, boat);
+                        if (other != null && BoatTownie(other))  // household rule: never drive through a household or unknown-owner boat
+                        {
+                            AddObjectToIgnoreForRoute(other.ObjectId);
+                            planned = true;
+                            KdRescope(); RoutePlanResult s1 = kind == 0 ? PlanOrig() : PlanFromPointOrig(from);
+                            if (s1.mType == RoutePlanResultType.Succeeded)
+                            {
+                                c[4072]++;
+                                BtLog("step 1: boat " + BtId(boat) + " ignores boat " + BtId(other) + ", path " + BtM(s1.mDistanceTotal) + " m, Sim " + BtId(sim));
+                                return BtOk(s1);
+                            }
+                            RemoveObjectToIgnoreForRoute(other.ObjectId);
+                        }
+                        // step 2: the boat jumps to the cell, so only for an unseen driver; a seen boat goes on to step 3
+                        if (BtRealLot(start) && UfWhy(sim) == 0)
+                        {
+                            BtDeadLot(start);
+                            Vector3 cell;
+                            float d;
+                            bool same;
+                            if (BtCell(start, boat, sBtLogged < kBtMaxLog, out cell, out d, out same) == 0)
+                            {
+                                planned = true;
+                                KdRescope(); RoutePlanResult s2 = PlanFromPointOrig(cell);
+                                if (s2.mType == RoutePlanResultType.Succeeded)
+                                {
+                                    boat.SetPosition(cell);
+                                    BoatRoutingComponent brc = boat.RoutingComponent as BoatRoutingComponent;
+                                    if (brc != null) brc.ForceUpdateDynamicFootprint();
+                                    BtTrack(boat, sim);
+                                    c[4070]++;
+                                    c[4072]++;
+                                    BtLog("step 2: boat " + BtId(boat) + " moved from lot water " + V(start) + " to " + V(cell) + " (" + BtM(d) + " m), path "
+                                        + BtM(s2.mDistanceTotal) + " m, Sim " + BtId(sim));
+                                    return BtOk(s2);
+                                }
+                            }
+                        }
+                        yieldOk = kind == 0 && MayYield() && Simulator.CurrentTask == sim.ObjectId && boat.Driver == sim && sim.Posture is SittingInBoat
+                            && !(sim.RoutingComponent != null && sim.RoutingComponent.IsRouting) && !(boat.RoutingComponent != null && boat.RoutingComponent.IsRouting)
+                            && !GetOption2(Sims3.SimIFace.Route.RouteOption2.EndAsBoat) && !GetOption2(Sims3.SimIFace.Route.RouteOption2.DestinationMustBeInDeepWater);
+                    }
+                    catch (ResetException) { throw; }
+                    catch (Exception __swx) { VlThrew("boattrip", __swx); yieldOk = false; }
+                    if (yieldOk)
+                    {
+                        // steps 3 and 4 sleep (a boat route, EA's get-out): a task reset must pass through, anything else is ours
+                        try
+                        {
+                            if (!BtWater(goal))
+                            {
+                                Vector3 land;
+                                if (BtDriveToLanding(sim, boat, goal, out land))
+                                {
+                                    if (sim.Posture is SittingInBoat) boat.GetOut(sim, land, false, false, null, Vector3.Invalid);
+                                    if (!(sim.Posture is SittingInBoat))
+                                    {
+                                        BtParkEmpty(boat, sim);
+                                        RoutePlanResult s3 = BtOnFoot(sim);
+                                        c[4072]++;
+                                        BtLog("step 3: Sim " + BtId(sim) + " landed at " + V(sim.Position) + " from boat " + BtId(boat) + ", walk " + s3.mType + " "
+                                            + BtM(s3.mDistanceTotal) + " m, goal " + V(goal));
+                                        return BtOk(s3);
+                                    }
+                                }
+                            }
+                            if (sim.Posture is SittingInBoat && boat.Driver == sim && !boat.HasBeenDestroyed && UfWhy(sim) == 0)  // step 4 puts the Sim ashore up to 120 m on: unseen only
                             {
                                 Vector3 shore;
                                 if (BtShore(sim, boat.Position, goal, out shore))
