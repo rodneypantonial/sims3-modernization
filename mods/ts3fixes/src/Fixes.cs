@@ -542,6 +542,7 @@ namespace Ts3Fixes
             ApplyLtwFix();  // docs/2031: ltwcashcount, bsltwguard, ltwretest, ltwrecurse, ltwcountnull, ltwcareerhighest (+ hh), EA lifetime wish bugs
             ApplyLifeStageFix();  // docs/2037: resurrectmarryable, npcageoccult, twingenderdraw, lifefruitextend, tripregnancymerge, supervampelder, petaginground (+ hh), lifespantext, EA life-stage bugs
             ApplyCareerFix();  // docs/2035: careerclonefresh, reportsalarmkeep, skillstipendload, xplossbuffs, overmaxgoal, embezzleclamp (+ hh), EA career bugs
+            ApplySeasonFix1214();  // docs/2045: kissboothpay, lovetesteroccult, giftodds (off), giftpileempty, snowdayoff, snowballhitchance, insideoutsidespam (+ hh), vaccinationfill, EA Seasons bugs
             ApplyEpBatch6();   // docs/587 EP6 §12.1
             ApplyOccultFix();  // docs/2036: vampcuretrait, curebite, zombieflagswap, werewolfvoice, mermaidtimer (+ hh), zombiegohomehh, brainfreezechance, EA occult bugs
             ApplyStoreBatch1();   // docs/587 store §13
@@ -3694,6 +3695,21 @@ namespace Ts3Fixes
                 case "feedtreatskittishhh": return Instantiator.kFeedTreatSkittishHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
                 case "lazyracing": return Instantiator.kLazyRacing;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
                 case "lazyracinghh": return Instantiator.kLazyRacingHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "kissboothpay": return Instantiator.kKissBoothPay;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "kissboothpayhh": return Instantiator.kKissBoothPayHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "lovetesteroccult": return Instantiator.kLoveTesterOccult;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "lovetesterocculthh": return Instantiator.kLoveTesterOccultHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "giftodds": return Instantiator.kGiftOdds;  // EA tuning fix, OFF (design call), never household Sims (SeasonFix1214.cs, docs/2045)
+                case "giftoddshh": return Instantiator.kGiftOddsHh;  // the same for household and selected Sims, off
+                case "giftpileempty": return Instantiator.kGiftPileEmpty;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "giftpileemptyhh": return Instantiator.kGiftPileEmptyHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "snowdayoff": return Instantiator.kSnowDayOff;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "snowdayoffhh": return Instantiator.kSnowDayOffHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "snowballhitchance": return Instantiator.kSnowballHitChance;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "snowballhitchancehh": return Instantiator.kSnowballHitChanceHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "insideoutsidespam": return Instantiator.kInsideOutsideSpam;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "insideoutsidespamhh": return Instantiator.kInsideOutsideSpamHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "vaccinationfill": return Instantiator.kVaccinationFill;  // EA bug fix, ON, moves NPCs only (SeasonFix1214.cs, docs/2045)
                 case "voodoobindwait": return Instantiator.kVoodooBindWait;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "saunawoohoopreg": return Instantiator.kSaunaWooHooPreg;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "vampcuretrait": return Instantiator.kVampCureTrait;  // EA bug fix, ON, never household Sims (OccultFix.cs, docs/2036)
