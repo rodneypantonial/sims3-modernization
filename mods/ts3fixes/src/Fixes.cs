@@ -120,6 +120,7 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.Autonomy.CommodityInteractionMap), "RemoveObject", new Type[] { typeof(Sims3.Gameplay.Interfaces.IGameObject) }, typeof(CmfHook), "RemoveHook", "RemoveOrig");
             ApplyRefTable();
             ApplySaveNames();  // before ApplyCachedReflection: its probe compiles the serializer
+            ApplySaveStacks();  // savestackmap, savestackdump (SaveStackHooks.cs, docs/1016): the task writer and its readers
             ApplyCachedReflection();
             ApplyUiCaches();
             ApplyBuffGridTick();
@@ -576,7 +577,7 @@ namespace Ts3Fixes
             ApplyRouteLen();  // docs/246 §6 counters 1/3/4, diagnostic, off (routelen)
             ApplyDisposeSpread();
             ApplyMemAlive();
-            ApplyUfFinish();
+            ApplyUfFinish();  // docs/1016 §13.1: the landing place for old saves only; the hook goes in from ApplyTuned (ApplyUfFinishHook)
             ApplySavedStacks();  // docs/242
             ApplyPosturePop();
             ApplySeasonImposter();
@@ -639,6 +640,7 @@ namespace Ts3Fixes
             ApplyCarpetFailMemo();     // CarpetFailMemo.cs (docs/960 �4.4): carpetfailmemo / carpetfailmemohh, off; swaps Sim+PetPlayOnCarpet.GetCarpetLocation
             ApplyHotCallCensus();      // HotCallCensus.cs (docs/960): FindGoodLocation / Queries.GetObjects caller census, swaps only with tuning kHotCallCensus (off)
             ApplyStandWait();          // docs/686 (StandWait.cs): standwaitfix / standwaitfixhh, and §7 standwaitlocked / standwaitlockedhh (StandWaitLocked.cs), off by default (counts either way)
+            ApplyUfFinishHook();       // docs/202 §3.4.2 (UnseenFallbackFinish.cs): unseenfbfinish, off; swaps FollowSubPathRouteAction.PerformAction only when it is on at load (docs/1016 §13.1)
             ApplyStairFlow();          // docs/686 §32 (StairFlow.cs): stairflow / stairflowhh, stairtimelog, off by default (counts either way); swaps FollowRouteAction.PerformRoute and PortalAnimateThroughAction.UseStartAnimWhenExitingPortal
             ApplyLadderKeep();         // docs/992 (LadderKeep.cs): ladderkeep / spiralkeep, off by default (counts either way); swaps PortalAnimateThroughAction.ForceReplan
             ApplyReactOverlay();       // docs/686 §26 (ReactOverlay.cs): reactoverlay / reactoverlayhh, off by default (counts either way); swaps Sim.PlayReaction
@@ -2256,6 +2258,7 @@ namespace Ts3Fixes
         {
             switch (name)
             {
+                case "savestackmap": return false;  // SaveStackHooks.cs (docs/1016 §9): off until its game tests have passed
                 case "gohome": return Instantiator.kGoHomeShortcut;
                 case "visitarrive": return Instantiator.kVisitArrive;
                 case "visitonlot": return Instantiator.kVisitOnLot;
@@ -3693,6 +3696,8 @@ namespace Ts3Fixes
                 Type sdOwner = sn != null ? sn.Owner : t.DeclaringType;  // docs/576 §1: the class the save must name (SwapMethod moves the class word)
                 string swName = AutShadowCore.MemberName(t);  // G-M6: callers' IL hashes name t as before the swap
                 if (swName != null) AutShadowCore.SwapNames[t.MethodHandle.Value] = swName;
+                try { SmRecord(t, hook, stub != null ? hook.GetMethod(stub, all) : null, sn != null ? sn.Types : null); }  // savestackmap
+                catch (Exception e) { AppliedLog().Add("savestackmap: " + TypeName(target) + "." + method + ": " + e.Message); }
                 if (stub != null) { MethodInfo s = hook.GetMethod(stub, all); SwapMethod(s, t); StubDirect(s); }
                 SwapMethod(t, r);
                 sStubs.Add(t);  // docs/242: a frame in the hook's body saves as the hook's class, which often cannot find it again
@@ -4856,3 +4861,6 @@ namespace Ts3Fixes
 
     }
 }
+// Order of the two hooks on a save's Write: node tools/harness/run-mutants.ts mods/ts3fixes/src/Fixes.cs --check "node tools/selftest/savestackglue/run.ts"
+// mutant: ["saved stacks before saved names","ApplySaveNames();  // before","ApplySaveStacks(); ApplySaveNames();  // before"]
+// mutant: ["serializer compiled before saved stacks","ApplySaveStacks();  // savestackmap","ApplyCachedReflection(); ApplySaveStacks();  // savestackmap"]

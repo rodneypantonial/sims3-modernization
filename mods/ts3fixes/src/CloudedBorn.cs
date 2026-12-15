@@ -781,6 +781,7 @@ namespace Ts3Fixes
         static bool sCbSaving;
         static void CbSaveFlush(bool travel)
         {
+            try { WalkHandSave(); } catch (Exception) { }  // docs/1016 §15: savestackmap's walk-style hand-over, before anything is written
             sCbFreezeChecks = false;
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
             if (sCbChecks.Count == 0 || !CbLive()) return;

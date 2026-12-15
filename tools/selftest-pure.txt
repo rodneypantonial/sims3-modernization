@@ -224,6 +224,7 @@ tools/setup/publicize.ts
 tools/sigmap.ts
 tools/static/check-live-map.ts
 tools/static/game-data-check.ts
+tools/static/household-sleep-hooks.ts
 tools/static/reflect-members-check.ts
 tools/static/refs-resolve-check.ts
 tools/static/ui-subscription-scan.ts
@@ -573,16 +574,19 @@ tools/selftest/frontroomonce/run.ts PURE
 tools/selftest/invbuffsweep/run.ts PURE
 tools/selftest/socialjigclip/run.ts PURE
 tools/selftest/wishcontent/run.ts PURE
-tools/harness/save-names.ts PURE
-tools/harness/save-removal-verdict.ts PURE
-tools/selftest/savedlanding/run.ts PURE
 tools/selftest/savenames/run.ts PURE
 tools/selftest/hookbodies/run.ts PURE
-tools/selftest/ssremap/run.ts PURE
-tools/selftest/plantalarms/run.ts PURE
+tools/selftest/savestackglue/run.ts PURE
+tools/selftest/savestackmap/run.ts PURE
+tools/selftest/walkhand/run.ts PURE
 tools/saved-hook-names.ts PURE
 tools/harness/save-names.ts PURE
+tools/harness/save-removal-verdict.ts PURE
+tools/harness/save-stackmap-verdict.ts PURE
+tools/harness/walk-target.ts PURE
 tools/selftest/savedlanding/run.ts PURE
+tools/selftest/ssremap/run.ts PURE
+tools/selftest/plantalarms/run.ts PURE
 tools/selftest/socialworker/run.ts PURE
 tools/selftest/servicefix/run.ts PURE
 tools/selftest/bufffix/run.ts PURE
