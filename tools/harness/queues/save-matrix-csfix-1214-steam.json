@@ -1,7 +1,7 @@
 {
   "note": "save-matrix-csfix-1214-steam (2026-12-15, written, NOT RUN): the Steam 1.67 save matrix on the clouding build csfix-1214-steam167b (native 0.36.366-savedefer3, clouding on: Clouded.Born and Clouded.SaveLoad), BP, SV and IP, fixes shipped. Duet's queue save-matrix-v035-saves-1214-steam (duet/steam-save-matrix 0e383d217) repinned from steam-v035-1213b to this build; it plays after the save tests of saveload-resave-1214-steam. Clouding build, proven on Steam only: no EA twin. Pass rules as in the original.",
   "stopQueueOnFail": true,
-  "agentPackage": "game-copy/ts3agent.package.csfix-1214-steam167b",
+  "agentPackage": "game-copy/ts3agent.package.clouding-1216-steam167",
   "gateBranch": "test/clouded-save-fix-steam-1214",
   "edition": "steam",
   "rewind": "off",

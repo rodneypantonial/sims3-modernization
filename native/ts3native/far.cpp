@@ -1,4 +1,4 @@
-// docs/900 FX-1 far call surface, native side ([Far] Surface, default 0). Exports `ts3native_far`: scope and park READS for
+// docs/900 FX-1 far call surface, native side ([Far] Surface, code default 0; the shipped ts3native.ini sets 1 since 2026-12-16). Exports `ts3native_far`: scope and park READS for
 // native callers (another module finds it with GetProcAddress(GetModuleHandleW(L"ts3native.asi"), "ts3native_far"), the
 // pattern of ts3native_caps). Size first, append-only; every pointer is non-null and answers 0 ("not available": FarScope
 // Unknown / not parked / not held) unless ALL of this holds:

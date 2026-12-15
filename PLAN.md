@@ -2628,6 +2628,8 @@ content health: 1 warning(s) (details: node tools/setup/content-health.ts)
 
 ## Next tasks (backlog, by area)
 
+- **R6 household twins (2026-12-16, set clouding-1216-steam167):** run `tools/harness/queues/hhtwins-readback-1216.json` (repros `hhtwins-readback`, `hhtoo-twins-readback`, `hhtoo-twins-readback-off`: the 19 EA-fix twins answer ON, the 9 realistic twins follow HouseholdToo). Split autographfanhh / showstagereleasehh / sinkfreehh so their EA-fix half can default ON while the cancel/push/hand-in half stays exempt (docs/271 §5).
+
 - **born-gaps-1213** (branch `bugfix/born-gaps-1213`, WIP): five gaps of the double mailbox review are written, compiled for both editions and pass their self-tests and mutants; no game run yet. Next steps: `docs/handoff/born-gaps-1213.md`.
 
 **Clouding switched off, to fix** (Alienware rows; docs/handoff/clouding-off-alienware-1213.md):

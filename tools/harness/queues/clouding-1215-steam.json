@@ -3,7 +3,7 @@
   "note": "Steam 1.67, NOT RUN. Set clouding-1215-steam167. Independent jobs, a FAIL stops nothing: far-search clouded, Isla Paradiso sweep, travel with lots out (3 repros), China and Oasis Landing sweeps, save matrix (BP SV IP), sv-mbx-guid rerun (AW27 ensure gate), sv-mbx-npchome with the far gate read back (AW28, N/A when closed). Saves only under Repro-* names.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouding-1215-steam167",
+  "agentPackage": "game-copy/ts3agent.package.clouding-1216-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -2390,9 +2390,9 @@
         "pkglock: Mode 0, idle closes run 4, deferred 0"
       ]
     },
-    "^ts3native 0\\.36\\.366-savedefer3 ": {
+    "^ts3native 0\\.36\\.366-cc1216 ": {
       "match": [
-        "ts3native 0.36.366-savedefer3 loaded"
+        "ts3native 0.36.366-cc1216 loaded"
       ],
       "noMatch": [
         "ts3native 0.36.366-savemark1214b loaded",
@@ -2738,9 +2738,9 @@
     {
       "id": "bp-far-search-clouded-1215",
       "note": "The far Sim's home is clouded: built on a footpath, no page-in. [est 20 min]",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -2766,7 +2766,7 @@
       ],
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": 1,
-        "^ts3native 0\\.36\\.366-savedefer3 ": 1
+        "^ts3native 0\\.36\\.366-cc1216 ": 1
       },
       "logForbid": {
         "^FAIL( |$)": 0
@@ -2777,9 +2777,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2825,7 +2825,7 @@
         "^OK   clouded: saveload source recorder \\(DBPF vtable 0x00FB2600 slot \\+0x18 -> \\.nhd open\\): read back ok": 1,
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
-        "^ts3native 0\\.36\\.366-savedefer3 ": 1,
+        "^ts3native 0\\.36\\.366-cc1216 ": 1,
         "clouded: saveload defer list .* ids=[1-9]": 1,
         "clouded: identity collisions=0 fails=0 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
@@ -2902,9 +2902,9 @@
         "cloudableLots"
       ],
       "note": "Sunset Valley full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208u, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-sv). Hollow guard: the summary line requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2981,7 +2981,7 @@
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
-        "^ts3native 0\\.36\\.366-savedefer3 ": 1
+        "^ts3native 0\\.36\\.366-cc1216 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -3010,9 +3010,9 @@
     },
     {
       "id": "bp-vacation-saves-1215",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-BP",
@@ -3048,9 +3048,9 @@
     },
     {
       "id": "travelhome-sv-1215",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3086,9 +3086,9 @@
     },
     {
       "id": "travel-during-pageout-sv-1215",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3125,9 +3125,9 @@
     {
       "id": "bp-savematrix-1215-steam",
       "note": "[est 45 to 60 min] Full save matrix in release mode on Baseline-BP-Spring (docs/TESTING.md). Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error.",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -3144,9 +3144,9 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
-        "^ts3native 0\\.36\\.366-savedefer3 ": 1
+        "^ts3native 0\\.36\\.366-cc1216 ": 1
       },
-      "pinReason": "csfix-1214-steam167b: test/clouded-save-fix-steam-1214, asi, ini, ts3fixes and agent of one set (clouding on)",
+      "pinReason": "clouding-1216-steam167: merge/clouding-1216 @976e07fdf5, asi, ini, ts3fixes and agent of one set (clouding on, far-Sim ON) [previous] csfix-1214-steam167b: test/clouded-save-fix-steam-1214, asi, ini, ts3fixes and agent of one set (clouding on)",
       "ini": {
         "Clouded.Born": 1,
         "Clouded.SaveLoad": 1
@@ -3155,9 +3155,9 @@
     {
       "id": "sv-savematrix-1215-steam",
       "note": "[est 45 to 60 min] Full save matrix in release mode on Baseline-SV-Spring (docs/TESTING.md). Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error.",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -3174,9 +3174,9 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
-        "^ts3native 0\\.36\\.366-savedefer3 ": 1
+        "^ts3native 0\\.36\\.366-cc1216 ": 1
       },
-      "pinReason": "csfix-1214-steam167b: test/clouded-save-fix-steam-1214, asi, ini, ts3fixes and agent of one set (clouding on)",
+      "pinReason": "clouding-1216-steam167: merge/clouding-1216 @976e07fdf5, asi, ini, ts3fixes and agent of one set (clouding on, far-Sim ON) [previous] csfix-1214-steam167b: test/clouded-save-fix-steam-1214, asi, ini, ts3fixes and agent of one set (clouding on)",
       "ini": {
         "Clouded.Born": 1,
         "Clouded.SaveLoad": 1
@@ -3185,9 +3185,9 @@
     {
       "id": "ip-savematrix-1215-steam",
       "note": "[est 45 to 60 min] Full save matrix in release mode on Baseline-IP-Spring (docs/TESTING.md). Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error.",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -3204,9 +3204,9 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
-        "^ts3native 0\\.36\\.366-savedefer3 ": 1
+        "^ts3native 0\\.36\\.366-cc1216 ": 1
       },
-      "pinReason": "csfix-1214-steam167b: test/clouded-save-fix-steam-1214, asi, ini, ts3fixes and agent of one set (clouding on)",
+      "pinReason": "clouding-1216-steam167: merge/clouding-1216 @976e07fdf5, asi, ini, ts3fixes and agent of one set (clouding on, far-Sim ON) [previous] csfix-1214-steam167b: test/clouded-save-fix-steam-1214, asi, ini, ts3fixes and agent of one set (clouding on)",
       "ini": {
         "Clouded.Born": 1,
         "Clouded.SaveLoad": 1
@@ -3217,9 +3217,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3251,7 +3251,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.366-savedefer3 ": 1,
+        "^ts3native 0\\.36\\.366-cc1216 ": 1,
         "clouded: saveload defer-list-written lots=[1-9]": 1,
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
@@ -3321,9 +3321,9 @@
         "cloudableLots"
       ],
       "note": "China full clouded sweep (repro clouded-sweep-china) on set clouded-cost-1208x3, exactness only; hollow guard needs cloudableLots, summary requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3400,7 +3400,7 @@
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
-        "^ts3native 0\\.36\\.366-savedefer3 ": 1
+        "^ts3native 0\\.36\\.366-cc1216 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -3433,9 +3433,9 @@
         "cloudableLots"
       ],
       "note": "Oasis Landing full clouded sweep (repro clouded-sweep-ol) on set clouded-cost-1208x3, exactness only; hollow guard needs cloudableLots, summary requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.clouding-1215-steam167",
-      "iniBase": "game-copy/ts3native.ini.clouding-1215-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-1215-steam167",
+      "asi": "game-copy/ts3native.asi.clouding-1216-steam167",
+      "iniBase": "game-copy/ts3native.ini.clouding-1216-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-1216-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3512,7 +3512,7 @@
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
-        "^ts3native 0\\.36\\.366-savedefer3 ": 1
+        "^ts3native 0\\.36\\.366-cc1216 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

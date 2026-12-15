@@ -1,6 +1,6 @@
 # 2020: occult Sims as far Sims (clouding item 4, `kFarSimOccult`)
 
-2026-12-13. Read from the decompiled game code, compiled, selftested. **NOT RUN in the game.** Everything here is default off.
+2026-12-13. Read from the decompiled game code, compiled, selftested. **NOT RUN in the game.** The switch `farsimoccult` is default off; the type mask `kFarSimOccultTypes` defaults to 0x80000605 since 2026-12-16 (Mummy, Vampire, Witch, PlantSim, aliens), so those types go far by default (§3).
 
 Tags: [verified] = read in the decompiled code or measured; [inferred] = follows from what was read, not seen running;
 [unknown] = not read far enough or only a game run can tell.
