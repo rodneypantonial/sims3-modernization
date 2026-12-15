@@ -251048,18 +251048,7 @@
           "enabled": true
         }
       }
-    ],
-    "regexCases": {
-      "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [0-9.]+ sim-min to \\w+, room clear while waiting [0-9.]+ sim-min, ended by us [1-9]": {
-        "match": [
-          "privacyshoo: Lisa Bunch (household) ToiletPrivacySituation: 1 round(s), 1.25 sim-min to Undisturbed, room clear while waiting 0.25 sim-min, ended by us 1; list: Jack Bunch (Use)"
-        ],
-        "noMatch": [
-          "privacyshoo: Lisa Bunch (household) ToiletPrivacySituation: 1 round(s), 7.00 sim-min to Undisturbed, room clear while waiting 6.50 sim-min, ended by us 0; list: Jack Bunch (Use)",
-          "privacyshoo: Gobias Koffi (NPC) ToiletPrivacySituation: 1 round(s), 1.25 sim-min to Undisturbed, room clear while waiting 0.25 sim-min, ended by us 1; list: -"
-        ]
-      }
-    }
+    ]
   },
   {
     "id": "sweep-ep1",

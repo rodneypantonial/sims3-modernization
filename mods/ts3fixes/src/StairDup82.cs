@@ -211,6 +211,34 @@ namespace Ts3Fixes
                     if (!normal) SnrCameraAfter(s, wasActive, false);  // stairreset: camera stair mode left on by a reset in the walk
                 }
             }
+            // SwePortalHook.StartHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap,
+            // docs/1021-old-hook-bodies.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            public bool StartHook_v035(Sim s)
+            {
+                AlarmHandle h = AlarmHandle.kInvalidHandle;
+                try
+                {
+                    if (s != null && sSweMissing.Length == 0 && ShortcutOn("stairwaitend"))
+                    {
+                        Stairs.StairsPortalComponent pc = (object)this as Stairs.StairsPortalComponent;
+                        long t0 = SimClock.CurrentTicks;
+                        h = AlarmManager.Global.AddAlarm(kStairWaitEndMinutes, TimeUnit.Minutes, delegate { SweFire(pc, s, t0); },
+                            "Ts3Fixes.StairWaitEnd", AlarmType.NeverPersisted, null);
+                    }
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { PatchCounters()[3449]++; }
+                SflStep((object)this as Stairs.StairsPortalComponent, s);  // stairflow / stairtimelog (StairFlow.cs, docs/686 §32): the first step
+                AlarmHandle g = SnrResetArm((object)this as Stairs.StairsPortalComponent, s);  // stairreset (StairNear.cs, docs/876): stairs gone or hidden
+                bool wasActive = s != null && s.IsActiveSim, normal = false;
+                try { bool res = StartOrig(s); normal = true; return res; }
+                finally
+                {
+                    if (h != AlarmHandle.kInvalidHandle) { try { AlarmManager.Global.RemoveAlarm(h); } catch (Exception) { } }
+                    SnrResetDisarm(g);
+                    if (!normal) SnrCameraAfter(s, wasActive, false);  // stairreset: camera stair mode left on by a reset in the walk
+                }
+            }
             public bool StartOrig(Sim s) { return false; } // receives Stairs+StairsPortalComponent.OnPortalStart
         }
 
