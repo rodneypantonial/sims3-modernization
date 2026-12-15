@@ -347347,6 +347347,480 @@
     ]
   },
   {
+    "id": "hhtwins-readback",
+    "bug": "none (read-back only, docs/271 §5): the 19 household EA-fix twins of the R6 review are default ON since 2026-12-16",
+    "fix": "no fix: proves the shipped package answers ON for each twin with no ini entry for it",
+    "save": "any save",
+    "note": "Written 2026-12-16, NOT RUN. Read-back only: asks Fixes.ShortcutOn per switch (the live answer: ini entry, else the tuning default, else HouseholdToo).",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "sendhomenullhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "sibstalehh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "horsejumploophh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "tvdisclistenhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "fryertargethh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "weatherstonestuckhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "fertilitybuffhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "celebwaitreacthh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "celebimpresshh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "npcshowautonomyhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "beeperendhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "inusesweephh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "siteatchairhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "napseathh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "tileguardhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "penwaithh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "portalaskhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "fglnadjroomhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "fglropfloorhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "EA-fix twin, default ON"
+      }
+    ],
+    "expect": "every step answers true"
+  },
+  {
+    "id": "hhtoo-twins-readback",
+    "bug": "none (read-back only, docs/271 §5): the 9 realistic-only household twins follow [Experimental] HouseholdToo",
+    "fix": "no fix: with HouseholdToo=1 (preview/clouding-1216 ini) each twin answers ON; with HouseholdToo=0 use hhtoo-twins-readback-off",
+    "save": "any save",
+    "note": "Written 2026-12-16, NOT RUN. Read-back only: asks Fixes.ShortcutOn per switch (the live answer: ini entry, else the tuning default, else HouseholdToo).",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "flagwaithh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "realistic twin, ON only with HouseholdToo=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "fglsocialmidhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "realistic twin, ON only with HouseholdToo=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "fglnsaneanyhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "realistic twin, ON only with HouseholdToo=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "viewlenienthh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "realistic twin, ON only with HouseholdToo=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "socialreachhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "realistic twin, ON only with HouseholdToo=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "lineswitchhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "realistic twin, ON only with HouseholdToo=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "bathtwinhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "realistic twin, ON only with HouseholdToo=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "elevholdhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "realistic twin, ON only with HouseholdToo=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "elevparkedhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(true|True)$",
+        "note": "realistic twin, ON only with HouseholdToo=1"
+      }
+    ],
+    "expect": "every step answers true"
+  },
+  {
+    "id": "hhtoo-twins-readback-off",
+    "bug": "none (read-back only, docs/271 §5): with HouseholdToo=0 (master default) the 9 realistic-only twins stay off",
+    "fix": "no fix: each twin answers OFF with HouseholdToo=0",
+    "save": "any save",
+    "note": "Written 2026-12-16, NOT RUN. Read-back only: asks Fixes.ShortcutOn per switch (the live answer: ini entry, else the tuning default, else HouseholdToo).",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "flagwaithh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(false|False)$",
+        "note": "realistic twin, OFF with HouseholdToo=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "fglsocialmidhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(false|False)$",
+        "note": "realistic twin, OFF with HouseholdToo=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "fglnsaneanyhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(false|False)$",
+        "note": "realistic twin, OFF with HouseholdToo=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "viewlenienthh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(false|False)$",
+        "note": "realistic twin, OFF with HouseholdToo=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "socialreachhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(false|False)$",
+        "note": "realistic twin, OFF with HouseholdToo=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "lineswitchhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(false|False)$",
+        "note": "realistic twin, OFF with HouseholdToo=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "bathtwinhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(false|False)$",
+        "note": "realistic twin, OFF with HouseholdToo=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "elevholdhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(false|False)$",
+        "note": "realistic twin, OFF with HouseholdToo=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "elevparkedhh"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^(false|False)$",
+        "note": "realistic twin, OFF with HouseholdToo=0"
+      }
+    ],
+    "expect": "every step answers false"
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -350531,479 +351005,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "hhtwins-readback",
-    "bug": "none (read-back only, docs/271 §5): the 19 household EA-fix twins of the R6 review are default ON since 2026-12-16",
-    "fix": "no fix: proves the shipped package answers ON for each twin with no ini entry for it",
-    "save": "any save",
-    "note": "Written 2026-12-16, NOT RUN. Read-back only: asks Fixes.ShortcutOn per switch (the live answer: ini entry, else the tuning default, else HouseholdToo).",
-    "steps": [
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "sendhomenullhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "sibstalehh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "horsejumploophh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "tvdisclistenhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "fryertargethh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "weatherstonestuckhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "fertilitybuffhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "celebwaitreacthh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "celebimpresshh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "npcshowautonomyhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "beeperendhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "inusesweephh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "siteatchairhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "napseathh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "tileguardhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "penwaithh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "portalaskhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "fglnadjroomhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "fglropfloorhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "EA-fix twin, default ON"
-      }
-    ],
-    "expect": "every step answers true"
-  },
-  {
-    "id": "hhtoo-twins-readback",
-    "bug": "none (read-back only, docs/271 §5): the 9 realistic-only household twins follow [Experimental] HouseholdToo",
-    "fix": "no fix: with HouseholdToo=1 (preview/clouding-1216 ini) each twin answers ON; with HouseholdToo=0 use hhtoo-twins-readback-off",
-    "save": "any save",
-    "note": "Written 2026-12-16, NOT RUN. Read-back only: asks Fixes.ShortcutOn per switch (the live answer: ini entry, else the tuning default, else HouseholdToo).",
-    "steps": [
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "flagwaithh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "realistic twin, ON only with HouseholdToo=1"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "fglsocialmidhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "realistic twin, ON only with HouseholdToo=1"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "fglnsaneanyhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "realistic twin, ON only with HouseholdToo=1"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "viewlenienthh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "realistic twin, ON only with HouseholdToo=1"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "socialreachhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "realistic twin, ON only with HouseholdToo=1"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "lineswitchhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "realistic twin, ON only with HouseholdToo=1"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "bathtwinhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "realistic twin, ON only with HouseholdToo=1"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "elevholdhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "realistic twin, ON only with HouseholdToo=1"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "elevparkedhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(true|True)$",
-        "note": "realistic twin, ON only with HouseholdToo=1"
-      }
-    ],
-    "expect": "every step answers true"
-  },
-  {
-    "id": "hhtoo-twins-readback-off",
-    "bug": "none (read-back only, docs/271 §5): with HouseholdToo=0 (master default) the 9 realistic-only twins stay off",
-    "fix": "no fix: each twin answers OFF with HouseholdToo=0",
-    "save": "any save",
-    "note": "Written 2026-12-16, NOT RUN. Read-back only: asks Fixes.ShortcutOn per switch (the live answer: ini entry, else the tuning default, else HouseholdToo).",
-    "steps": [
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "flagwaithh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(false|False)$",
-        "note": "realistic twin, OFF with HouseholdToo=0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "fglsocialmidhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(false|False)$",
-        "note": "realistic twin, OFF with HouseholdToo=0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "fglnsaneanyhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(false|False)$",
-        "note": "realistic twin, OFF with HouseholdToo=0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "viewlenienthh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(false|False)$",
-        "note": "realistic twin, OFF with HouseholdToo=0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "socialreachhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(false|False)$",
-        "note": "realistic twin, OFF with HouseholdToo=0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "lineswitchhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(false|False)$",
-        "note": "realistic twin, OFF with HouseholdToo=0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "bathtwinhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(false|False)$",
-        "note": "realistic twin, OFF with HouseholdToo=0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "elevholdhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(false|False)$",
-        "note": "realistic twin, OFF with HouseholdToo=0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.ShortcutOn",
-          "args": [
-            "elevparkedhh"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^(false|False)$",
-        "note": "realistic twin, OFF with HouseholdToo=0"
-      }
-    ],
-    "expect": "every step answers false"
   }
 ]

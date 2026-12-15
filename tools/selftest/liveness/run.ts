@@ -32,7 +32,7 @@ assert.equal(lv.split('EcMake(').length - 1, 1, 'one make site');
 assert.ok(lv.includes('if (was && !CbOut(home)) sLg.A[LivenessCore.APaged]++;'), 'a home paged in by a make is counted (must be 0)');
 assert.ok(lv.includes('static bool LaOn() { return ShortcutOn("farsimaway") && sFs != null && FsoLive(); }'), 'switch');
 const fx = readFileSync(src('Fixes.cs'), 'utf8'), ins = readFileSync(src('Instantiator.cs'), 'utf8');
-assert.ok(fx.includes('case "farsimaway": return Instantiator.kFarSimAway;') && /public static bool kFarSimAway = false;/.test(ins), 'farsimaway is off by default');
+assert.ok(fx.includes('case "farsimaway": return Instantiator.kFarSimAway;') && /public static bool kFarSimAway = true;/.test(ins), 'farsimaway is ON by default (far-Sim set, clouding release 2026-12-16)');
 // far-park-crowd-1213: the floor asks the venue near the viewers before the radius count can stop it
 assert.ok(!lv.includes('if (sLg.Need(live, target) == 0) return false;'), 'the radius count alone no longer ends the floor check');
 assert.ok(lv.includes('Lot venue = LgVenue(rCm, hour, out gap); if (sLg.Short(live, target, venue != null ? (int)gap : 0) == 0) return false;'), 'venue gap goes into LivenessCore.Short');
