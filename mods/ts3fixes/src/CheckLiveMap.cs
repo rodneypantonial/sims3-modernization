@@ -394,8 +394,11 @@ namespace Ts3Fixes
                 case "lecturebroadcaster": return EpLive(typeof(BLbHook), 1, "sLbParams", sLbParams, null, "sLbParams", sLbParams, "static");
                 case "legreplanskip": return EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(VehicleLegHook), 1));
                 case "lifeeventidfirst": return EpLive(typeof(LeIdHook), 3);
+                case "lifefruitextend": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
+                case "lifefruitextendhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "lifeguardquit": return EpLive(typeof(B12LqHook), 1);
                 case "lifeguardsurvey": return EpLive(typeof(BLgHook), 1, "sLgAlarm", sLgAlarm, null, "sLgRemove", sLgRemove, 0);
+                case "lifespantext": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "lightcustom": return EpLive(typeof(B12LcHook), 2);
                 case "lightningweights": return EpLive(typeof(B13LwHook), 1, "sLwWeights", sLwWeights, null, "sLwWeights", sLwWeights, "static");
                 case "linewaitlog": return EpJoin(EpJoin(EpLive(typeof(LdsQueueHook), 1), EpLive(typeof(ShlAcquireHook), 0)), EpLive(typeof(ShlLaneHook), 1));
@@ -500,6 +503,8 @@ namespace Ts3Fixes
                 case "perfjobmissedlistener": return EpLive(typeof(PjmHook), 1);
                 case "permamemo": return EpJoin(EpLive(typeof(BuffParseHook), 0), EpLive(typeof(PermaMemoHook), 0));
                 case "permazombiemoon": return EpLive(typeof(PermaZombieHook), 1);
+                case "petaginground": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
+                case "petagingroundhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "petarrivepoint": return EpLive(typeof(PetArriveHook), 1);
                 case "petbffactor": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "petbffactorhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
@@ -595,6 +600,8 @@ namespace Ts3Fixes
                 case "residentspawnwalk": return EpLive(typeof(BRsHook), 1);
                 case "resortweddingalarm": return EpLive(typeof(ResortWeddingHook), 0, "sRwAlarm", sRwAlarm, null);
                 case "resumetns": return EpLive(typeof(ResumeTnsHook), 0, "sRtDegree", sRtDegree, null);
+                case "resurrectmarryable": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
+                case "resurrectmarryablehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "retryscope": return EpLive(typeof(RouteBackoffHook), 4);
                 case "rewardgiver": return EpLive(typeof(RewardGiverHook), 1, "sObjComponents", sObjComponents, null);
                 case "rhentryrelax": return EpLive(typeof(RheEnterHook), 1);
@@ -747,6 +754,8 @@ namespace Ts3Fixes
                 case "stuckcheckown": return EpLive(typeof(RouteBackoffHook), 4);
                 case "stuckhbskip": return EpLive(typeof(StuckCheckBusyHook), 1);
                 case "subroutefail": return EpJoin(EpLive(typeof(SrfPlayHook), 1), EpLive(typeof(SrfTryHook), 1));
+                case "supervampelder": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
+                case "supervampelderhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "surfline": return EpLive(typeof(SurfLineHook), 1, "sSuQueue", sSuQueue, null);
                 case "swapdelegates": return EpJoin(EpLive(typeof(SnManyHook), 2), EpLive(typeof(SnOneHook), 2));
                 case "swapinvokediag": return EpLive(typeof(SidHook), 1);
@@ -780,6 +789,8 @@ namespace Ts3Fixes
                 case "travelbuffsideeffectshh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
                 case "trickortreatalarm": return EpLive(typeof(TrickOrTreatHook), 1);
                 case "tricksocials": return EpLive(typeof(B12MtHook), 1);
+                case "tripregnancymerge": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
+                case "tripregnancymergehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "tspawninvdup": return EpLive(typeof(TspHook), 1);
                 case "turnjigskip": return EpLive(typeof(FpYieldHook), 3);
                 case "turnrealwalk": return EpLive(typeof(SfCuTurnReal), 1);

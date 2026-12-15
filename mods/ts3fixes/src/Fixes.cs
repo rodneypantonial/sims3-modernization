@@ -538,6 +538,7 @@ namespace Ts3Fixes
             ApplyReactions();  // docs/2029: vampiredangeronenter (off), shycountfilter (off), evilfirelaugh, dancetargetexit, interviewanims, mournguard, heartbrokentravel (+ hh), EA reaction and behaviour bugs
             ApplySocialAvail();  // docs/2032: saaallgroups, akttfix, juicedromance, frankentopicbot (+ hh), EA social availability bugs
             ApplyLtwFix();  // docs/2031: ltwcashcount, bsltwguard, ltwretest, ltwrecurse, ltwcountnull, ltwcareerhighest (+ hh), EA lifetime wish bugs
+            ApplyLifeStageFix();  // docs/2037: resurrectmarryable, npcageoccult, twingenderdraw, lifefruitextend, tripregnancymerge, supervampelder, petaginground (+ hh), lifespantext, EA life-stage bugs
             ApplyEpBatch6();   // docs/587 EP6 §12.1
             ApplyOccultFix();  // docs/2036: vampcuretrait, curebite, zombieflagswap, werewolfvoice, mermaidtimer (+ hh), zombiegohomehh, brainfreezechance, EA occult bugs
             ApplyStoreBatch1();   // docs/587 store §13
@@ -3639,6 +3640,21 @@ namespace Ts3Fixes
                 case "ltwcountnull": return Instantiator.kLtwCountNull;  // EA bug fix, ON, display only (LtwFix.cs, docs/2031)
                 case "ltwcareerhighest": return Instantiator.kLtwCareerHighest;  // EA bug fix, ON, never household Sims (LtwFix.cs, docs/2031)
                 case "ltwcareerhighesthh": return Instantiator.kLtwCareerHighestHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "resurrectmarryable": return Instantiator.kResurrectMarryable;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "resurrectmarryablehh": return Instantiator.kResurrectMarryableHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "npcageoccult": return Instantiator.kNpcAgeOccult;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "npcageocculthh": return Instantiator.kNpcAgeOccultHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "twingenderdraw": return Instantiator.kTwinGenderDraw;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "twingenderdrawhh": return Instantiator.kTwinGenderDrawHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "lifefruitextend": return Instantiator.kLifeFruitExtend;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "lifefruitextendhh": return Instantiator.kLifeFruitExtendHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "tripregnancymerge": return Instantiator.kTripPregnancyMerge;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "tripregnancymergehh": return Instantiator.kTripPregnancyMergeHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "supervampelder": return Instantiator.kSuperVampElder;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "supervampelderhh": return Instantiator.kSuperVampElderHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "petaginground": return Instantiator.kPetAgingRound;  // EA bug fix, ON, acts only with petagingroundhh (one setting for every pet) (LifeStageFix.cs, docs/2037)
+                case "petagingroundhh": return Instantiator.kPetAgingRoundHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "lifespantext": return Instantiator.kLifeSpanText;  // EA bug fix, ON, options panel text only (LifeStageFix.cs, docs/2037)
                 case "voodoobindwait": return Instantiator.kVoodooBindWait;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "saunawoohoopreg": return Instantiator.kSaunaWooHooPreg;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "vampcuretrait": return Instantiator.kVampCureTrait;  // EA bug fix, ON, never household Sims (OccultFix.cs, docs/2036)

@@ -133,6 +133,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/socialrel/run.ts': CSC,
   'tools/selftest/ltwfix/run.ts': CSC,
   'tools/selftest/leftovers/run.ts': CSC,
+  'tools/selftest/lifestagefix/run.ts': CSC,
   'tools/selftest/sibhits/run.ts': CSC,
   'tools/selftest/socialavail/run.ts': CSC,
   'tools/selftest/socialunlinkend/run.ts': CSC,
