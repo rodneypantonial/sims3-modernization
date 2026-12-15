@@ -602,7 +602,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarSimSearch value="True" />
     <kFarSimBuffs value="True" />
     <kFarSimOccult value="False" />
-    <kFarSimOccultTypes value="0" />
+    <kFarSimOccultTypes value="2147485189" />
     <kFarFirst value="True" />
     <kFarSimRing value="False" />
     <kFarSimNraas value="True" />

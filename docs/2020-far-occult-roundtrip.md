@@ -55,7 +55,7 @@ Bit = the `OccultTypes` value [verified by reflection on UI.dll]. "Elsewhere" = 
 ## 3. Switch and mask
 
 - `farsimoccult` (`Instantiator.kFarSimOccult`, default False): ON = every occult type and aliens may go far, as before.
-- `Instantiator.kFarSimOccultTypes` (uint, default 0, new): with the switch OFF, the types that may go far. Bit = the
+- `Instantiator.kFarSimOccultTypes` (uint, default 0x80000605 since 2026-12-16 = Mummy, Vampire, Witch, PlantSim and aliens, the "allow after one green run" rows, so the first runs test them; was 0): with the switch OFF, the types that may go far. Bit = the
   `OccultTypes` value of §2; aliens are bit 2147483648 (`FarSimWhoCore.kAlienBit`). A Sim passes only when every one of its
   types is in the mask (a hybrid needs all its bits; an alien vampire needs both). 0 = none = today's behaviour.
   Example: vampires and witches = 4 + 512 = 516.
