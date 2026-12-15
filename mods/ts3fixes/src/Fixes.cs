@@ -525,6 +525,7 @@ namespace Ts3Fixes
             ApplyFutureDescendantSize0();   // docs/587 EP4 §9.5
             ApplyJungleGymExitQueue();   // docs/587 EP4 §10.1
             ApplyWildHorseLot();   // docs/587 EP4 §10.2
+            ApplySpawnPop();  // docs/2043: npcanimalbigpark, occultpopdenom, mausoleumghostguard (default ON), EA spawn and population bugs, NPC only
             ApplyHarvesterUnripe();   // docs/587 EP4 §10.3
             ApplyHotTubSeatPosture();   // docs/587 EP4 §10.4
             ApplyTeenPartyBreakUp();   // docs/587 EP4 §10.5
@@ -3745,6 +3746,9 @@ namespace Ts3Fixes
                 case "socialdesiretargethh": return Instantiator.kSocialDesireTargetHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "traitlearnempty": return Instantiator.kTraitLearnEmpty;  // EA bug fix, ON, never household Sims (Leftovers.cs, docs/2033)
                 case "traitlearnemptyhh": return Instantiator.kTraitLearnEmptyHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "npcanimalbigpark": return Instantiator.kNpcAnimalBigPark;  // EA bug fix, ON, NPC only (SpawnPop.cs, docs/2043)
+                case "occultpopdenom": return Instantiator.kOccultPopDenom;  // EA bug fix, ON, NPC only (SpawnPop.cs, docs/2043)
+                case "mausoleumghostguard": return Instantiator.kMausoleumGhostGuard;  // EA bug fix, ON, no household gate: also keeps a playable ghost out of the NPC household (SpawnPop.cs, docs/2043 §3)
                 case "fakemetaseen": return Instantiator.kFakeMetaSeen;
                 case "fakemetabackoff": return Instantiator.kFakeMetaBackoff;
                 case "placeholderunseen": return Instantiator.kPlaceholderUnseen;

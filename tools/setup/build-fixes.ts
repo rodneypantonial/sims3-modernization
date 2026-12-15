@@ -704,6 +704,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSocialDesireTargetHh value="False" />
     <kTraitLearnEmpty value="False" />
     <kTraitLearnEmptyHh value="False" />
+    <kNpcAnimalBigPark value="True" />
+    <kOccultPopDenom value="True" />
+    <kMausoleumGhostGuard value="False" />
     <kMiniHomeLot value="True" />
     <kConsignSkillCurve value="True" />
     <kConsignSkillCurveHh value="True" />
