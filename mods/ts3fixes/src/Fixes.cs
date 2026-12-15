@@ -2229,9 +2229,29 @@ namespace Ts3Fixes
             return SwDefault(name);
         }
 
+        // Household twins that [Experimental] HouseholdToo=1 turns on (docs/271; R6 of dev PR #3 on 2026-12-15, gated instead of
+        // default ON until Rodney decides #1134). Only twins whose result stays realistic: EA's own call or EA's missing check,
+        // EA's intended placement, a reach with no clip or snap, a free object of the same kind, EA's elevator calls, a walk
+        // that is no longer stopped. Never the twins that overlap or clip Sims, skip an animation, push, reset or end an action
+        // (sharelanes*, *sharehh, lanewaitspothh, stairadj/objpass/flow/chain/stophh, doorstophh, standwait*hh, linestalehh,
+        // mopclaimhh, ladderfootshoohh, stairwaitendhh stay household-exempt). An ini entry for the twin still wins.
+        static readonly Dictionary<string, bool> sHhTooTwins = HhTooTwins("sendhomenullhh", "sibstalehh", "horsejumploophh",
+            "tvdisclistenhh", "fryertargethh", "weatherstonestuckhh", "fertilitybuffhh", "celebwaitreacthh", "celebimpresshh",
+            "autographfanhh", "showstagereleasehh", "npcshowautonomyhh", "beeperendhh", "inusesweephh", "siteatchairhh", "napseathh",
+            "tileguardhh", "penwaithh", "flagwaithh", "portalaskhh", "boxstallwaithh", "fglnadjroomhh", "fglsocialmidhh",
+            "fglropfloorhh", "fglnsaneanyhh", "viewlenienthh", "socialreachhh", "sinkfreehh", "lineswitchhh", "bathtwinhh",
+            "elevholdhh", "elevparkedhh", "fridgelinehh", "ladderkeephh", "spiralkeephh");
+        static Dictionary<string, bool> HhTooTwins(params string[] names)
+        {
+            Dictionary<string, bool> d = new Dictionary<string, bool>();  // HashSet is not in the game's mscorlib
+            foreach (string n in names) d[n] = true;
+            return d;
+        }
+
         // The tuning default of a switch name (no table entry).
         static bool SwDefault(string name)
         {
+            if (sHhTooTwins.ContainsKey(name) && HouseholdTooOn()) return true;
             switch (name)
             {
                 case "gohome": return Instantiator.kGoHomeShortcut;
