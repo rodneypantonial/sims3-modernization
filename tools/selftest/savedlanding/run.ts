@@ -63,12 +63,16 @@ function bodies(file: string): Dll {
   return { old, vn, frame, hookUsers, apply, tuning, dup: (sum) => all.filter(([, s]) => s === sum).map(([n]) => n) };
 }
 
-type Src = { venues: string; fixes: string; audit: string };
+type Src = { venues: string; fixes: string; audit: string; gate: string };
 export function check(s: Src): string[] {
   const bad: string[] = [], code = s.venues.replace(/\/\/.*$/gm, '');
   if (!s.venues.includes(LANDING)) bad.push('the landing place VnInst changed: class, method name and body are frozen');
   if (/typeof\(VnInst\)/.test(code)) bad.push('VnInst is installed again');
   if (/Patch\([^;]*"(RunInteractionWithoutCleanup|RunInteraction|Run|StartInteraction)"/.test(code)) bad.push('a venue hook sits on a method that yields');
+  // R12 (CloudedVenueGate.cs): the one yielding venue hook is the fallback VnRunGate, only inside its own switch (default off)
+  const gate = s.gate.replace(/\/\/.*$/gm, ''), fb = gate.indexOf('if (Instantiator.kCloudedVenueRunGate)'), fbEnd = gate.indexOf('return;', fb);
+  const outside = fb < 0 ? gate : gate.slice(0, fb) + gate.slice(fbEnd);
+  if (/Patch\([^;]*"(RunInteractionWithoutCleanup|RunInteraction|Run|StartInteraction)"/.test(outside)) bad.push('a venue gate hook sits on a method that yields outside the fallback switch');
   if (!/static void ApplyVnInst\(\)\s*\{\s*if \(!Instantiator\.kCloudedVenues\) return;\s*TunedLog\("kCloudedVenues", Patch\(typeof\(InteractionQueue\), "PushRunningInteraction", new Type\[\] \{ typeof\(InteractionInstance\) \}, typeof\(VnRun\), "RunningHook", "RunningOrig"\)[^;]*;\s*TunedLog\("kCloudedVenues", Patch\(typeof\(InteractionInstance\), "get_StandardEntryCalled", Type\.EmptyTypes, typeof\(VnImmediate\), "EnteredHook", "EnteredOrig"\)/.test(code))
     bad.push('VnRun and VnImmediate must go in only with kCloudedVenues on');
   for (const h of ['VnRun.RunningHook', 'VnImmediate.EnteredHook'])
@@ -84,14 +88,15 @@ export function check(s: Src): string[] {
   const tuned = s.fixes.slice(s.fixes.indexOf('internal static void ApplyTuned('), s.fixes.indexOf('static void TunedLog('));
   if (!/^\s*ApplyVnInst\(\);/m.test(tuned) || s.fixes.split(/^\s*ApplyVnInst\(\);/m).length !== 2) bad.push('ApplyVnInst must run once, in ApplyTuned (Apply cannot read the package tuning)');
   const part = (a: string, b: string) => code.slice(code.indexOf(a), code.indexOf(b));
-  if (!/\{ if \(ii != null\) VnDest\(VnLotOf\(ii\.Target\)[^}]*\} catch \(Exception\) \{ \}\s*RunningOrig\(ii\);/.test(part('public void RunningHook(', 'public void RunningOrig('))) bad.push('RunningHook: page in, then always the game code');
-  if (!/bool entered = EnteredOrig\(\);[^}]*if \(!entered && ii is IImmediateInteraction && !OnWorker\(\)\) VnDest\(VnLotOf\(ii\.Target\)[^}]*\} catch \(Exception\) \{ \}\s*return entered;/.test(part('public bool EnteredHook(', 'public bool EnteredOrig(')))
+  // R12: VgRun (CloudedVenueGate.cs) pages in and flushes; it never refuses (venuegate selftest)
+  if (!/\{ if \(ii != null\) (VnDest\(VnLotOf\(ii\.Target\)|VgRun\(ii\))[^}]*\} catch \(Exception\) \{ \}[^\n]*\n\s*RunningOrig\(ii\);/.test(part('public void RunningHook(', 'public void RunningOrig('))) bad.push('RunningHook: page in, then always the game code');
+  if (!/bool entered = EnteredOrig\(\);[^}]*if \(!entered && ii is IImmediateInteraction && !OnWorker\(\)\) (VnDest\(VnLotOf\(ii\.Target\)|VgRun\(ii\))[^}]*\} catch \(Exception\) \{ \}\s*return entered;/.test(part('public bool EnteredHook(', 'public bool EnteredOrig(')))
     bad.push('EnteredHook: the game\'s answer unchanged, page-in only for an immediate interaction that did not start, never on a worker');
   return bad;
 }
 
 const rd = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').replace(/\r\n/g, '\n');
-const src: Src = { venues: rd('CloudedVenues.cs'), fixes: rd('Fixes.cs'), audit: readFileSync(join(ROOT, 'docs', 'data', 'swap-stack-audit.csv'), 'utf8').replace(/\r\n/g, '\n') };
+const src: Src = { venues: rd('CloudedVenues.cs'), fixes: rd('Fixes.cs'), gate: rd('CloudedVenueGate.cs'), audit: readFileSync(join(ROOT, 'docs', 'data', 'swap-stack-audit.csv'), 'utf8').replace(/\r\n/g, '\n') };
 const args = process.argv.slice(2);
 if (args[0] === '--print') {
   for (const f of args.slice(1)) for (const [n, s] of bodies(f).vn) console.log(`${n} 0x${s.toString(16)} ${f}`);
@@ -125,7 +130,9 @@ const mut: [string, keyof Src, string, string][] = [
   ['game frame below an old hook dropped', 'venues', '            VnOldFrame(typeof(InteractionQueue), "InsertInteraction");\n', ''],
   ['game frames never in the table', 'venues', 'sStubs.Add(m); n++;', 'n++;'],
   ['old hook never installed', 'venues', 'typeof(VnQueue), "InsertHook"', 'typeof(VnSim), "InsertHook"'],
-  ['page-in after the game code', 'venues', 'catch (Exception) { }\n                RunningOrig(ii);', 'catch (Exception) { }'],
+  ['game code dropped', 'venues', 'catch (Exception) { }   // R12: page-in and flush, never a refusal (CloudedVenueGate.cs)\n                RunningOrig(ii);', 'catch (Exception) { }'],
+  ['no page-in before the game code', 'venues', 'try { if (ii != null) VgRun(ii); } catch (Exception) { }', 'try { } catch (Exception) { }'],
+  ['fallback out of its switch', 'gate', 'if (Instantiator.kCloudedVenueRunGate)   // fallback', 'if (Instantiator.kCloudedVenues)   // fallback'],
   ['never installed', 'fixes', '            ApplyVnInst();', '            //'],
   ['installed before the tuning', 'fixes', '            ApplyCloudedVenues();', '            ApplyVnInst();\n            ApplyCloudedVenues();'],
 ];

@@ -23,6 +23,8 @@ namespace Ts3Fixes
     //      (docs/1016): InteractionQueue.PushRunningInteraction (its one caller; not called for immediate interactions) and
     //      InteractionInstance.get_StandardEntryCalled (its first call; used for immediate interactions only). Not on
     //      StartInteraction: LeaveConversation in it can yield. Installed only with kCloudedVenues on (ApplyVnInst, from ApplyTuned)
+    //      R12 (CloudedVenueGate.cs): H1 also ends a freeze or re-cloud slice of the lot (VgRun) and never refuses; an NPC is
+    //      refused at H2 or at InteractionQueue.RunTest (VnTestGate), before Run
     //   H2 InteractionQueue.InsertInteraction (the one private insert every Add / AddNext / PushAsContinuation /
     //      ForceSituationSpecificInteraction (H7) ends in: early page-in while the Sim is still on its way)
     //   H5 Service.CreateSituation, H6 ServiceSituation.DoRouteToLot (service Sims, may teleport onto the lot)
@@ -189,8 +191,10 @@ namespace Ts3Fixes
         static void ApplyVnInst()
         {
             if (!Instantiator.kCloudedVenues) return;
-            // clouding-1216-main: the run gate replaces the non-yielding H1 pair (VnRun, VnImmediate): it must be able to refuse a run
-            TunedLog("kCloudedVenues", Patch(typeof(InteractionInstance), "RunInteractionWithoutCleanup", Type.EmptyTypes, typeof(VnRunGate), "RunHook", "RunOrig"), "InteractionInstance.RunInteractionWithoutCleanup");
+            TunedLog("kCloudedVenues", Patch(typeof(InteractionQueue), "PushRunningInteraction", new Type[] { typeof(InteractionInstance) }, typeof(VnRun), "RunningHook", "RunningOrig"), "InteractionQueue.PushRunningInteraction");
+            TunedLog("kCloudedVenues", Patch(typeof(InteractionInstance), "get_StandardEntryCalled", Type.EmptyTypes, typeof(VnImmediate), "EnteredHook", "EnteredOrig"), "InteractionInstance.get_StandardEntryCalled");
+            // R12 (docs/370 sec. 237, PROPOSED): the refusal of a run moved to the test stage (VnTestGate, CloudedVenueGate.cs); the run
+            // gate VnRunGate on RunInteractionWithoutCleanup is the fallback, only with kCloudedVenueRunGate (ApplyVenueGateTuned)
             sVnGigLot = typeof(Gig).GetProperty("Lot", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
             TunedLog("kCloudedVenues", Patch(typeof(InteractionQueue), "InsertInteraction", new Type[] { typeof(InteractionInstance), typeof(int) }, typeof(VnQueue), "InsertHook", "InsertOrig"), "InteractionQueue.InsertInteraction");
             TunedLog("kCloudedVenues", Patch(typeof(Service), "CreateSituation", new Type[] { typeof(Lot), typeof(Sim), typeof(int), typeof(ObjectGuid) }, typeof(VnService), "CreateHook", "CreateOrig"), "Service.CreateSituation");
@@ -204,7 +208,7 @@ namespace Ts3Fixes
         {
             public void RunningHook(InteractionInstance ii)
             {
-                try { if (ii != null) VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
+                try { if (ii != null) VgRun(ii); } catch (Exception) { }   // R12: page-in and flush, never a refusal (CloudedVenueGate.cs)
                 RunningOrig(ii);
             }
             public void RunningOrig(InteractionInstance ii) { } // receives InteractionQueue.PushRunningInteraction(ii)
@@ -217,7 +221,7 @@ namespace Ts3Fixes
             public bool EnteredHook()
             {
                 bool entered = EnteredOrig();
-                try { InteractionInstance ii = (InteractionInstance)(object)this; if (!entered && ii is IImmediateInteraction && !OnWorker()) VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
+                try { InteractionInstance ii = (InteractionInstance)(object)this; if (!entered && ii is IImmediateInteraction && !OnWorker()) VgRun(ii); } catch (Exception) { }
                 return entered;
             }
             public bool EnteredOrig() { return false; } // receives InteractionInstance.get_StandardEntryCalled()
@@ -281,7 +285,8 @@ namespace Ts3Fixes
         }
 
         // the clouding line's run gate (frozen page-out, trips, sliced page-in, far arm): it can refuse a run, so it stays on
-        // RunInteractionWithoutCleanup (a yielding frame, docs/1016) and is not the v0.3.4 landing place above; merge clouding-1216-main
+        // RunInteractionWithoutCleanup (a yielding frame, docs/1016) and is not the v0.3.4 landing place above; merge clouding-1216-main.
+        // R12: fallback only, installed by ApplyVenueGateTuned with kCloudedVenueRunGate (default false); body unchanged
         public class VnRunGate
         {
             public bool RunHook()
@@ -296,7 +301,7 @@ namespace Ts3Fixes
         {
             public bool InsertHook(InteractionInstance entry, int index)
             {
-                try { if (entry != null) { Lot vl = VnLotOf(entry.Target); VnCost(1); if (FpoGate(vl, entry.InstanceActor as Sim, entry, false)) return false; RcSliceFlushLot(vl, "queue"); if (SpiQueueHook(entry, vl)) return false; if (!TgFarCandidate(entry.InstanceActor as Sim, vl)) VnDestOf(vl, "queue ", entry, entry.InstanceActor); } } catch (Exception) { }   // docs/370 §136: the far arm takes it at H1
+                try { if (entry != null) { Lot vl = VnLotOf(entry.Target); VnCost(1); if (VgInsert(entry, vl)) return false; RcSliceFlushLot(vl, "queue"); SpiQueueWant(entry, vl); if (!TgFarCandidate(entry.InstanceActor as Sim, vl)) VnDestOf(vl, "queue ", entry, entry.InstanceActor); } } catch (Exception) { }   // docs/370 §136: the far arm takes it at H1
                 return InsertOrig(entry, index);
             }
             public bool InsertOrig(InteractionInstance entry, int index) { return false; } // receives InteractionQueue.InsertInteraction

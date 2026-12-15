@@ -70,7 +70,7 @@ else {
 }
 
 // ---- wiring pins (source shape) ----
-const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs', 'CloudedBorn.cs', 'DeadRefsPerLot.cs', 'Fixes.cs', 'PlayerSims.cs', 'SpawnerMapTag79.cs'];
+const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs', 'CloudedBorn.cs', 'DeadRefsPerLot.cs', 'Fixes.cs', 'PlayerSims.cs', 'SpawnerMapTag79.cs', 'CloudedVenueGate.cs'];
 function pins(s: Record<string, string>, xml: string): string[] {
   const f: string[] = [];
   const need = (ok: boolean, m: string) => { if (!ok) f.push(m); };
@@ -85,9 +85,12 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/static bool FpoSkip\(object am\)[\s\S]*?FrozenPageOutCore\.SkipManager\(true, true, FarLotExempt\(LotManager\.GetLot\(id\)\)\)/.test(fp), 'FpoSkip re-reads the household exemption on every call');
   // the Vn hooks refuse an NPC before the flush
   const ru = vn.indexOf('FpoGate(vl, ii.InstanceActor as Sim, ii, true)'), ruF = vn.indexOf('RcSliceFlushLot(vl, "run")');
-  const qu = vn.indexOf('FpoGate(vl, entry.InstanceActor as Sim, entry, false)'), quF = vn.indexOf('RcSliceFlushLot(vl, "queue")');
-  need(ru > 0 && ru < ruF && vn.slice(ru, ruF).includes('return false;'), 'VnInst.RunHook refuses before the flush');
+  // R12: the insert refusal is the venue gate's (VgInsert: frozen read as FpoGate did, counters kFpo+6/7 kept; tools/selftest/venuegate)
+  const qu = vn.indexOf('VgInsert(entry, vl)'), quF = vn.indexOf('RcSliceFlushLot(vl, "queue")');
+  need(ru > 0 && ru < ruF && vn.slice(ru, ruF).includes('return false;'), 'VnRunGate.RunHook (fallback) refuses before the flush');
   need(qu > 0 && qu < quF && vn.slice(qu, quF).includes('return false;'), 'VnQueue.InsertHook refuses before the flush');
+  const vg = s['CloudedVenueGate.cs'];
+  need(vg.includes('f.Frozen = forced == 1 || FpoOn() && FpoFrozen(vl.LotId);') && vg.includes('if (why == VenueGateCore.kWhyFrozen) c[kFpo + (stage == VenueGateCore.kStageTest ? 7 : 6)]++;') && vg.includes('f.Linked = !f.Player && HhLinkedNpc(a, ii);'), 'venue gate: frozen lot, FpoGate counters, linked NPC = household');
   need(/static bool FpoGate\(Lot vl, Sim actor, InteractionInstance ii, bool run\)[\s\S]*?bool hh = IsPlayerSim\(actor\);[\s\S]*?FrozenPageOutCore\.InsertAct\(FpoOn\(\), true, hh\) != FrozenPageOutCore\.kActRefuse\) return false;/.test(fp), 'FpoGate: household / selected / unknown scope (IsPlayerSim) is never refused');
   // census after the freeze: the wrapper freezes first, then the old body runs
   const w = fp.slice(fp.indexOf('static string RcOut(ulong id, bool sliced)'), fp.indexOf('static bool FpoBegin'));
@@ -435,8 +438,8 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'Hook A reads the household exemption never', 'FarLotExempt(LotManager.GetLot(id))', 'false'],
     ['FarHold.cs', 'Hook A after the farhold gate', 'if (sFpoId != 0 && FpoSkip(this)) return;   // docs/399: the frozen re-cloud lot, before the farhold switch gate\n                if (FarHoldCore.Lots != 0 && (sFhOn || sFhShadow) && FhSkip(this)) return;', 'if (FarHoldCore.Lots != 0 && (sFhOn || sFhShadow) && FhSkip(this)) return;\n                if (sFpoId != 0 && FpoSkip(this)) return;'],
     ['CloudedVenues.cs', 'RunHook never refuses', 'if (FpoGate(vl, ii.InstanceActor as Sim, ii, true)) return false; ', ''],
-    ['CloudedVenues.cs', 'InsertHook never refuses', 'if (FpoGate(vl, entry.InstanceActor as Sim, entry, false)) return false; ', ''],
-    ['CloudedVenues.cs', 'InsertHook refuses after the flush', 'if (FpoGate(vl, entry.InstanceActor as Sim, entry, false)) return false; RcSliceFlushLot(vl, "queue");', 'RcSliceFlushLot(vl, "queue"); if (FpoGate(vl, entry.InstanceActor as Sim, entry, false)) return false;'],
+    ['CloudedVenues.cs', 'InsertHook never refuses', 'if (VgInsert(entry, vl)) return false; ', ''],
+    ['CloudedVenues.cs', 'InsertHook refuses after the flush', 'if (VgInsert(entry, vl)) return false; RcSliceFlushLot(vl, "queue");', 'RcSliceFlushLot(vl, "queue"); if (VgInsert(entry, vl)) return false;'],
     ['CloudedFrozenPageOut.cs', 'gate refuses household', 'bool hh = IsPlayerSim(actor);', 'bool hh = !IsPlayerSim(actor);'],
     ['CloudedFrozenPageOut.cs', 'freeze starts after the body', 'bool frozen = FpoBegin(id);\n            if (frozen && sliced)', 'bool frozen = false;\n            if (frozen && sliced)'],
     ['CloudedFrozenPageOut.cs', 'an exempt lot is frozen', 'if (lot == null || FarLotExempt(lot)) return false;', 'if (lot == null) return false;'],
