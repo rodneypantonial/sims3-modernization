@@ -72,7 +72,6 @@ tools/probe-swap-order.ts
 tools/product-names.ts
 tools/release-features.ts
 tools/release/atlas-kit.ts
-tools/release/release-combine.ts
 tools/retail-port-check.ts
 tools/rtdata-decode.ts
 tools/selftest/ageupabort/run.ts
@@ -430,6 +429,7 @@ tools/mts-helper/cli/mts.ts TIMING
 tools/publish-public.ts TIMING
 tools/registry.ts TIMING
 tools/release/natural-hits.ts TIMING
+tools/release/release-combine.ts TIMING
 tools/selftest-all.ts TIMING
 tools/selftest-lock.ts TIMING
 tools/selftest/autlive/run.ts TIMING
