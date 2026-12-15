@@ -2229,7 +2229,7 @@ namespace Ts3Fixes
             return SwDefault(name);
         }
 
-        // Household twins that [Experimental] HouseholdToo=1 turns on (docs/271; R6 of dev PR #3, classified per site on
+        // Household twins that [Experimental] HouseholdToo=1 turns on (docs/271 §5; the R6 review, classified per site on
         // 2026-12-16). Only realistic-only twins: same outcome reached another way (a chat from the midpoint or from 3 m, a look
         // from where the Sim stands, a reachable jig spot, a free object of the same kind for an autonomous action, EA's own
         // elevator calls earlier, a flag wait capped). The 19 EA bug fix twins (sendhomenull, sibstale, horsejumploop,

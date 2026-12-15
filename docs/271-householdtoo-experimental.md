@@ -63,7 +63,7 @@ Older audit of the same rule: docs/249 (`docs/data/household-audit.csv`), whose 
 Correctness only (no timing claim): one load with `HouseholdToo=1`, DoorMemoX=3 and the go-live shadow switches, household Sims routing through doors and taking autonomous actions; `hhTooLift` and slot 1057 above 0, `dmx` self-check mismatches 0, no new exceptions or stuck household Sims. A flag-off load must show both counters at 0.
 
 ## 5. Household twins of R6 (2026-12-16)
-R6 of dev PR #3 wanted 37 household twins default ON. Each was classified by reading its gating site (merge/clouding-1216):
+The R6 review (2026-12-15) wanted 37 household twins default ON. Each was classified by reading its gating site (merge/clouding-1216):
 - **Default ON, EA bug fix** (household rule allows EA bug fixes; base switch is ON for all): sendhomenullhh, sibstalehh,
   horsejumploophh, tvdisclistenhh, fryertargethh, weatherstonestuckhh, fertilitybuffhh, celebwaitreacthh, celebimpresshh,
   npcshowautonomyhh, beeperendhh, inusesweephh, siteatchairhh, napseathh, tileguardhh, penwaithh, portalaskhh,
