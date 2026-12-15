@@ -232,7 +232,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStairAdj value="True" />
     <kStairAdjHh value="True" />
     <kStairObjPass value="True" />
-    <kStairObjPassHh value="True" />
+    <kStairObjPassHh value="False" />
     <kStairReset value="True" />
     <kStairResetHh value="False" />
     <kSeatReach value="True" />
@@ -1360,7 +1360,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCrowdPortMin value="3" />
     <kCrowdPortWait value="1" />
     <kRhExitShare value="True" />
-    <kRhExitShareHh value="True" />
+    <kRhExitShareHh value="False" />
     <kRhExitGap value="1" />
     <kTreasureSpawnInvDup value="True" />
     <kRouteFailProbe value="True" />

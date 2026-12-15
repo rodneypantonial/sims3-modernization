@@ -719,7 +719,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kStairAdj = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); stairadj (docs/876): plans to objects by a stair landing ignore the landing's keep-clear area at the destination after a failure
         [Tunable] public static bool kStairAdjHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); stairadjhh: the same for household and selected Sims (acts only with stairadj)
         [Tunable] public static bool kStairObjPass = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); stairobjpass (docs/876): stairs whose every lane end is obstructed by an object are walked, not failed
-        [Tunable] public static bool kStairObjPassHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); stairobjpasshh: the same for household and selected Sims (acts only with stairobjpass)
+        [Tunable] public static bool kStairObjPassHh = false;  // household repro first (clip twin; docs/handoff/household-on-1215.md, rule review 2026-12-16); stairobjpasshh: the same for household and selected Sims (acts only with stairobjpass)
         [Tunable] public static bool kStairReset = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); stairreset (docs/876): a stair walk on deleted or hidden stairs ends; camera stair mode reset after a reset mid-walk
         [Tunable] public static bool kStairResetHh = false;  // stairresethh: the same for household and selected Sims (acts only with stairreset)
         [Tunable] public static bool kSeatReach = true;  // seatreach: an NPC that cannot reach a seat (chair, stool, sofa, bench) waits a grace, walks there through objects, or (seatsnap) is put on the slot (DoorSeat.cs, docs/686 §39.4)
@@ -858,7 +858,7 @@ namespace Ts3Fixes
         [Tunable] public static int kCrowdPortMin = 3;  // crowdport: Sims waiting for or using the portal, this one included, that make a crowd (2 at least)
         [Tunable] public static float kCrowdPortWait = 1f;  // crowdport: sim-minutes a Sim waits behind another Sim before it skips without a crowd (0-15)
         [Tunable] public static bool kRhExitShare = true;   // rhexitshare (docs/686 §50): a Sim the player does not control that leaves a rabbit hole while every exit slot is held comes out by the held slot whose last Sim came out longest ago, kRhExitGap after it (Sims clip at the door). Mounted exits, horses, riders, carriers and toddlers keep the game's wait
-        [Tunable] public static bool kRhExitShareHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); rhexitsharehh: rhexitshare for household and selected Sims too
+        [Tunable] public static bool kRhExitShareHh = false;  // household repro first (overlap twin; docs/handoff/household-on-1215.md, rule review 2026-12-16); rhexitsharehh: rhexitshare for household and selected Sims too
         [Tunable] public static float kRhExitGap = 1f;  // rhexitshare: sim-minutes between two Sims coming out of one exit slot (0-5)
         [Tunable] public static bool kDoorShare = false;  // doorshare (docs/674): tell ts3native which door answers do not depend on the Sim ([RouteSnap] DoorShare shares them between route jobs); needs doorgen; off until its in-game A/B
         [Tunable] public static bool kTrainBoost = true;    // trainboost (docs/569 §1): a trainer reset during Train Sim leaves the trainee's doubled Athletic / shape gain for good

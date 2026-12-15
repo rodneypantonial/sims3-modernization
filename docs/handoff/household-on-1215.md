@@ -11,12 +11,12 @@ Defaults change in `mods/ts3fixes/src/Instantiator.cs` and in the shipped tuning
 (`release-defaults-check.ts --self-check` fails when the two differ). `native/ts3native/ts3native.ini` is unchanged: its household keys
 (`DoorShareHousehold`, base `DoorShare=0`, a shared cached answer; `[Experimental] HouseholdToo`) keep 0.
 
-Counts: 56 turned ON, 24 household repro first (incl. the new stairwaitendhh), 2 save matrix, 29 kept, 31 already ON (141 twins + 1 new).
+Counts: 54 turned ON, 26 household repro first (2026-12-16 rule review moved the clip / overlap twins `kStairObjPassHh` and `kRhExitShareHh` here) (incl. the new stairwaitendhh), 2 save matrix, 29 kept, 31 already ON (141 twins + 1 new).
 A twin acts only with its base switch (vanilla when the base is off); twin off = vanilla for household Sims, as before.
 
 | Twin | Base (default) | Old | New | Action | Class | Reason | Proof needed | Repro / queue job |
 |---|---|---|---|---|---|---|---|---|
-| `kStairObjPassHh` | `kStairObjPass` (true) | false | true | ON | EA intent | EA's fallback lane on an obstructed landing (small clip) | none (laptops / Dalexlol soak) | - |
+| `kStairObjPassHh` | `kStairObjPass` (true) | false | false | household repro | clip twin (rule review 12-16) | EA's fallback lane on an obstructed landing (small clip) | household repro | NEW stairobjpasshh-force (queue household-on-1215-ea) |
 | `kStairAdjHh` | `kStairAdj` (true) | false | true | ON | removes a failed route | keep-clear of a landing ignored after a failure | none (laptops / Dalexlol soak) | - |
 | `kStairFlowHousehold` | `kStairFlow` (true) | false | true | ON | removes a stop | no stop/start animation on straight stairs | none (laptops / Dalexlol soak) | - |
 | `kStairChainHousehold` | `kStairChain` (true) | false | true | ON | removes a stop | chained flights, no stop/start animation | none (laptops / Dalexlol soak) | - |
@@ -33,7 +33,7 @@ A twin acts only with its base switch (vanilla when the base is off); twin off =
 | `kSpiralShareHousehold` | `kSpiralShare` (true) | false | true | ON | share, not queue | spiral lane shared | none (laptops / Dalexlol soak) | - |
 | `kLaneWaitSpotHousehold` | `kLaneWaitSpot` (true) | false | true | ON | removes a failed route | wait where the Sim stands when no waiting spot | none (laptops / Dalexlol soak) | - |
 | `kRhShareHousehold` | `kRhShare` (true) | false | true | ON | share, not queue | rabbit hole door shared | none (laptops / Dalexlol soak) | - |
-| `kRhExitShareHh` | `kRhExitShare` (true) | false | true | ON | share, not queue | exit by a held slot (clip at the door) | none (laptops / Dalexlol soak) | - |
+| `kRhExitShareHh` | `kRhExitShare` (true) | false | false | household repro | overlap twin (rule review 12-16) | exit by a held slot (clip at the door) | household repro | NEW rhexitsharehh-force (queue household-on-1215-ea) |
 | `kServingShareHousehold` | `kServingShare` (true) | false | true | ON | share, not queue | platter shared | none (laptops / Dalexlol soak) | - |
 | `kSinkFreeHh` | `kSinkFree` (true) | false | true | ON | share, not queue | free sink instead of the line | none (laptops / Dalexlol soak) | - |
 | `kLineSwitchHh` | `kLineSwitch` (true) | false | true | ON | share, not queue | free twin object after the wait (own picks only) | none (laptops / Dalexlol soak) | - |
