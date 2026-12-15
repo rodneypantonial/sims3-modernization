@@ -28,7 +28,10 @@ const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? p
 if (process.argv.includes('--print-on')) { console.log(set.on.join(',')); process.exit(0); }
 
 const fixes = read('mods', 'ts3fixes', 'src', 'Fixes.cs'), inst = read('mods', 'ts3fixes', 'src', 'Instantiator.cs');
-const xml0 = tuningXmlOf(read('tools', 'setup', 'build-fixes.ts'));
+// the shipped package has the set on since 2026-12-16 (clouding release); xml0 = the same XML with the set off, the base the
+// -on step and checks 1, 3, 4 start from
+const xmlShip = tuningXmlOf(read('tools', 'setup', 'build-fixes.ts'));
+const xml0 = set.on.reduce((x, k) => x.replace(`<${k} value="True" />`, `<${k} value="False" />`), xmlShip);
 type Tuning = Record<string, boolean | number | string>;
 // the tuning XML as the package holds it: written as the Instantiator resource, read back like queue.ts / preflight.ts do
 const viaPackage = (xml: string): Tuning => packageTuning(writePackage([{ type: 0x0333406c, group: 0, instance: fnv64('Ts3Fixes.Instantiator'), data: Buffer.from(xml, 'utf8') }])).tuning;
@@ -80,6 +83,7 @@ for (const k of set.on) want(offT[k] === false, `default: tuning ${k} is not Fal
 for (const n of ['farfirst', 'farsim', 'farsimt3', 'farsimt4', 'farsimoneinst', 'farhold', 'farsimring', 'farsimnraas', 'farsimfloor']) want(sw0.get(n) === false, `default: switch ${n} is not off`);
 want(sw0.get('eventcrowd') === true && sw0.get('clouddesimreturn') === true, 'default: eventcrowd and clouddesimreturn are on (2026-12-13)');
 want(problems(offT).length > 0, 'default package passes the -on check');
+for (const b of problems(viaPackage(xmlShip))) fail.push(`shipped package (far-Sim ON since 2026-12-16): ${b}`);
 // 2. the -on package
 for (const b of problems(onT)) fail.push(`-on package: ${b}`);
 // 3. farsimring

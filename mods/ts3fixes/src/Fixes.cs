@@ -2229,18 +2229,19 @@ namespace Ts3Fixes
             return SwDefault(name);
         }
 
-        // Household twins that [Experimental] HouseholdToo=1 turns on (docs/271; R6 of dev PR #3 on 2026-12-15, gated instead of
-        // default ON until Rodney decides #1134). Only twins whose result stays realistic: EA's own call or EA's missing check,
-        // EA's intended placement, a reach with no clip or snap, a free object of the same kind, EA's elevator calls, a walk
-        // that is no longer stopped. Never the twins that overlap or clip Sims, skip an animation, push, reset or end an action
-        // (sharelanes*, *sharehh, lanewaitspothh, stairadj/objpass/flow/chain/stophh, doorstophh, standwait*hh, linestalehh,
-        // mopclaimhh, ladderfootshoohh, stairwaitendhh stay household-exempt). An ini entry for the twin still wins.
-        static readonly Dictionary<string, bool> sHhTooTwins = HhTooTwins("sendhomenullhh", "sibstalehh", "horsejumploophh",
-            "tvdisclistenhh", "fryertargethh", "weatherstonestuckhh", "fertilitybuffhh", "celebwaitreacthh", "celebimpresshh",
-            "autographfanhh", "showstagereleasehh", "npcshowautonomyhh", "beeperendhh", "inusesweephh", "siteatchairhh", "napseathh",
-            "tileguardhh", "penwaithh", "flagwaithh", "portalaskhh", "boxstallwaithh", "fglnadjroomhh", "fglsocialmidhh",
-            "fglropfloorhh", "fglnsaneanyhh", "viewlenienthh", "socialreachhh", "sinkfreehh", "lineswitchhh", "bathtwinhh",
-            "elevholdhh", "elevparkedhh", "fridgelinehh", "ladderkeephh", "spiralkeephh");
+        // Household twins that [Experimental] HouseholdToo=1 turns on (docs/271; R6 of dev PR #3, classified per site on
+        // 2026-12-16). Only realistic-only twins: same outcome reached another way (a chat from the midpoint or from 3 m, a look
+        // from where the Sim stands, a reachable jig spot, a free object of the same kind for an autonomous action, EA's own
+        // elevator calls earlier, a flag wait capped). The 19 EA bug fix twins (sendhomenull, sibstale, horsejumploop,
+        // tvdisclisten, fryertarget, weatherstonestuck, fertilitybuff, celebwaitreact, celebimpress, npcshowautonomy, beeperend,
+        // inusesweep, siteatchair, napseat, tileguard, penwait, portalask, fglnadjroom, fglropfloor) are default ON instead.
+        // Never the twins that overlap or clip Sims, skip an animation, push, reset or end an action: autographfanhh (cancels
+        // the ask), showstagereleasehh (pushes a death), boxstallwaithh (ends a possibly ordered action), sinkfreehh (dishes
+        // handed in), fridgelinehh (no route-fail animation, clicked order retried), ladderkeephh / spiralkeephh (portal clip),
+        // sharelanes*, *sharehh, lanewaitspothh, stair*hh, doorstophh, standwait*hh, linestalehh, mopclaimhh, ladderfootshoohh
+        // stay household-exempt. An ini entry for the twin still wins.
+        static readonly Dictionary<string, bool> sHhTooTwins = HhTooTwins("flagwaithh", "fglsocialmidhh", "fglnsaneanyhh",
+            "viewlenienthh", "socialreachhh", "lineswitchhh", "bathtwinhh", "elevholdhh", "elevparkedhh");
         static Dictionary<string, bool> HhTooTwins(params string[] names)
         {
             Dictionary<string, bool> d = new Dictionary<string, bool>();  // HashSet is not in the game's mscorlib
@@ -3474,7 +3475,7 @@ namespace Ts3Fixes
                 case "farhold": return Instantiator.kFarHold || ShortcutOn("farfirst");  // docs/358, off; docs/410 S6: on with farfirst
                 case "farsimring": return Instantiator.kFarSimRing || ShortcutOn("farfirst");  // FarSimRing.cs (FS-11), off; on with farfirst like farhold: had no case, so no package could turn it on
                 case "farsimnraas": return Instantiator.kFarSimNraas && ShortcutOn("farfirst");  // FarSimNraas.cs (FS-14): on with farfirst (had no case: with NRaas StoryProgression loaded the far gate stayed closed in every package); kFarSimNraas=False in a package wins over farfirst, so the NRaas shims can ship off
-                case "farfirst": return Instantiator.kFarFirst;  // docs/410 S6 far-first arm, OFF until RX-9 sign-off
+                case "farfirst": return Instantiator.kFarFirst;  // docs/410 S6 far-first arm, ON in the clouding release (Rodney 2026-12-12)
                 case "farsim": case "farsimt3": case "farsimt4": case "farsimoneinst": return ShortcutOn("farfirst");  // docs/410 S6: were off through the default; farsim too, else FsOn never starts the far driver (UhGate 11)
                 case "farholdshadow": return Instantiator.kFarHoldShadow;  // docs/358 diagnostic, off
                 case "farobj": return Instantiator.kFarObj;  // docs/358, off
