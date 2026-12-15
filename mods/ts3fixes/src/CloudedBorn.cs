@@ -822,7 +822,7 @@ namespace Ts3Fixes
             }
 
             // CbSaveHook.SaveGameHook as released in v0.3.4, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap,
-            // docs/handoff/old-hook-bodies-1214.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            // docs/1021-old-hook-bodies.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
             public static uint SaveGameHook_v034(LoadSaveFileInfo info, bool bIsTravelling)
             {
                 long t0 = CbNowUs();
@@ -837,7 +837,7 @@ namespace Ts3Fixes
             public static uint SaveTravelHook() { long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); SaveNamesLog("save"); ScAfterSave(sc, true, r, ms); return r; }
 
             // CbSaveHook.SaveTravelHook as released in v0.3.4, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap,
-            // docs/handoff/old-hook-bodies-1214.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            // docs/1021-old-hook-bodies.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
             public static uint SaveTravelHook_v034() { long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
         }
