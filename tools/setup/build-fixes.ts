@@ -138,6 +138,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFireplaceHerb value="True" />
     <kRummageBcast value="True" />
     <kStairWaitEnd value="True" />
+    <kStairWaitEndHh value="False" />
+    <kStairWaitEndHhMinutes value="5" />
+    <kStairWaitEndHhPassMinutes value="5" />
     <kPrivacyRoom value="True" />
     <kBathroomWait value="True" />
     <kPrivacyShoo value="False" />

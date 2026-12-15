@@ -19,6 +19,7 @@ The public repo lags the private one, so contributor PRs (currently alexvixell35
 
 | Kind | Contributor range | Maintainers use |
 |---|---|---|
+| 9530-9532 | `StairDup82.cs` `stairwaitendhh` (docs/612 §2, docs/handoff/household-on-1215.md, `kCounterSlots` 9540; PROPOSED 2026-12-15 by the R6 agent on `redemptor/household-on-1215`, NOT reserved: reserve with `registry.ts reserve fixes 3 --at 9530` or renumber before the merge) | 9530 household stair waits walked through (ignore-obstacles timer), 9531 would (stairwaitendhh off), 9532 errors |
 | 9040-9043 | `HouseboatWait.cs` `houseboathelmend` (docs/711 §7, `kCounterSlots` 9080; slots 9040-9079 assigned to this agent 2026-12-10, branch `post/houseboat-1210`) | 9040 helm returns ended (EA cancel + EA autopilot return), 9041 kept (NPC on screen, asked again), 9042 kept (boat not eligible or household Sim aboard), 9043 errors |
 | 8810-8814 | `HouseboatWait.cs` helm step log (docs/711 §6, `kCounterSlots` 8820; assigned by hand 2026-12-10, branch `post/houseboat-1210`), `houseboatwaitlog` | 8810 Helm+ReturnToPort stall lines past kHouseboatWaitMinutes, 8811 lines at npcstallend's cut, 8812 of those before Run, 8813 in Run, 8814 errors |
 | 8752-8755 | `HouseboatWait.cs` (docs/711, `kCounterSlots` 8760; assigned by hand 2026-12-10 (8740-8759 for this wave), branch `post/houseboat-1210`), `houseboatwait`, `houseboatwaitlog` | 8752 driver waits seen, 8753 waits past kHouseboatWaitMinutes, 8754 ended (NPC driver, switch on), 8755 errors |

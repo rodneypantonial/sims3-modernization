@@ -536,6 +536,7 @@ tools/selftest/stab1205/run.ts PURE
 tools/selftest/stairchain/run.ts PURE
 tools/selftest/stairnear/run.ts PURE
 tools/selftest/stairstop/run.ts PURE
+tools/selftest/stairwaitend/run.ts PURE
 tools/selftest/standwaitnodest/run.ts PURE
 tools/selftest/vhomefadewalk/run.ts PURE
 tools/swap-stack-audit.ts PURE-TRAP
