@@ -5,7 +5,7 @@
     "^docs/archive/handoff/",
     "^docs/data/results/",
     "^docs/101[679]-",
-    "^tools/harness/queues/save-removal-",
+    "^tools/harness/queues/(archive/)?save-removal-",
     "^tools/harness/queues/(plant-alarm-repair-1214|save-matrix-v035-saves)-",
     "^tools/harness/save-removal-verdict[.]ts$"
   ],
