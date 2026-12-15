@@ -4,6 +4,12 @@ namespace Ts3Fixes
     // docs/handoff/household-on-1215.md). Offline selftest: tools/selftest/stairwaitend.
     public static class StairWaitEndCore
     {
+        // mutant: ["household test dropped", "if (!baseOn || !sleeping || !householdExempt) return kNone;", "if (!baseOn || !sleeping) return kNone;"]
+        // mutant: ["base switch ignored", "if (!baseOn || !sleeping || !householdExempt) return kNone;", "if (!sleeping || !householdExempt) return kNone;"]
+        // mutant: ["awake Sim passed", "if (!baseOn || !sleeping || !householdExempt) return kNone;", "if (!baseOn || !householdExempt) return kNone;"]
+        // mutant: ["wait not long enough", "if (waitedMinutes < Clamp(minutes)) return kNone;", "if (waitedMinutes < 0f) return kNone;"]
+        // mutant: ["twin off acts", "return hhOn ? kPass : kWould;", "return kPass;"]
+        // mutant: ["clamp dropped", "return minutes < 1f ? 1f : minutes;", "return minutes;"]
         public const int kNone = 0, kWould = 1, kPass = 2;
 
         // A household, selected or unknown-scope Sim still asleep in a stair wait: once it has waited `minutes`, the
