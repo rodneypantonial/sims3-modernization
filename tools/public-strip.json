@@ -1,11 +1,15 @@
 {
-  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Rules with \"match\" cover every queue, so a new queue with a recordGif key or note needs no rule of its own. Atlas docs, queues and results are public since 2026-12-03 (Rodney); Atlas binaries and kits stay off (publish-public.ts refuses .asi/.zip/... tree files). banned also stops OpenBarrio name rows copied from the local game-copy/names list (provenance tags), since OpenBarrio names stay local. The anim_* rules: the same, names that reached two docs by hand.",
+  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Rules with \"match\" cover every queue, so a new queue with a recordGif key or note needs no rule of its own. Atlas docs, queues and results are public since 2026-12-03 (Rodney); Atlas binaries and kits stay off (publish-public.ts refuses .asi/.zip/... tree files). banned also stops OpenBarrio name rows copied from the local game-copy/names list (provenance tags), since OpenBarrio names stay local. The anim_* rules: the same, names that reached two docs by hand. Redemptor dev CI (docs/1022: .github/workflows/dev-native.yml, tools/ci, tools/ghidra/Facts.java) runs only on the private dev repo and stays off the public tree (2026-12-16).",
   "remove": [
     "tools/harness/repro-gif.ts",
     ".claude/skills/ts3-repro-gif",
     "tools/public-strip.json",
     "tools/public-strip-preview.json",
-    ".claude/hooks/night-ask-guard.ts"
+    ".claude/hooks/night-ask-guard.ts",
+    ".github/workflows/dev-native.yml",
+    "tools/ci",
+    "tools/ghidra/Facts.java",
+    "docs/1022-redemptor-ci-builds.md"
   ],
   "removeMatch": [
     "^(native/ts3native/out-[^/]+|out-master)/"
@@ -287,6 +291,33 @@
         [
           "Claude-Session:",
           "Session:"
+        ]
+      ]
+    },
+    {
+      "file": "tools/selftest-pure.txt",
+      "replace": [
+        [
+          "^tools/ci/.*\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "docs/index.md",
+      "replace": [
+        [
+          "^- `docs/1022-redemptor-ci-builds\\.md`.*\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "docs/index-by-area.md",
+      "replace": [
+        [
+          "^- \\[1022-redemptor-ci-builds\\].*\\r?\\n",
+          ""
         ]
       ]
     }
