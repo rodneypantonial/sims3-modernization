@@ -1120,13 +1120,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFglnMemo value="True" />
     <kFglnMemoHh value="False" />
     <kFglnAdjRoom value="True" />
-    <kFglnAdjRoomHh value="False" />
+    <kFglnAdjRoomHh value="True" />
     <kFglnSaneAny value="True" />
-    <kFglnSaneAnyHh value="False" />
+    <kFglnSaneAnyHh value="True" />
     <kFglSocialMid value="True" />
-    <kFglSocialMidHh value="False" />
+    <kFglSocialMidHh value="True" />
     <kFglRopFloor value="True" />
-    <kFglRopFloorHh value="False" />
+    <kFglRopFloorHh value="True" />
     <kFglnNearSpot value="False" />
     <kFglnNearSpotMargin value="4" />
     <kFollowerLastTry value="True" />

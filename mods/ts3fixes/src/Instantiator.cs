@@ -460,12 +460,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFglnMemoHh = false;  // fglnmemohh: household, selected and unknown Sims too
         [Tunable] public static bool kFglnAdjRoom = true; // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); fglnadjroom (docs/931): EA bug, adjoining rooms of the start room, not of the placed object (NPC tasks)
         [Tunable] public static bool kFglnSaneAny = true; // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); fglnsaneany (docs/931): a routable lot spot before EA's constraint-free anywhere stage (NPC tasks)
-        [Tunable] public static bool kFglnSaneAnyHh = false; // fglnsaneanyhh: household, selected and unknown Sims too
+        [Tunable] public static bool kFglnSaneAnyHh = true; // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); fglnsaneanyhh: household, selected and unknown Sims too
         [Tunable] public static bool kFglSocialMid = true; // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); fglsocialmid (docs/931): outdoor two-person social jig from the Sims' midpoint, not the mailbox (NPC pairs)
-        [Tunable] public static bool kFglSocialMidHh = false; // fglsocialmidhh: household, selected and unknown Sims too
+        [Tunable] public static bool kFglSocialMidHh = true; // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); fglsocialmidhh: household, selected and unknown Sims too
         [Tunable] public static bool kFglRopFloor = true; // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); fglropfloor (docs/931): outdoor-only PlaceObjectOnLot with no floors given starts on floor 0 (NPC tasks, not the active lot)
-        [Tunable] public static bool kFglRopFloorHh = false; // fglropfloorhh: household Sims and the active household's lot too
-        [Tunable] public static bool kFglnAdjRoomHh = false; // fglnadjroomhh: household, selected and unknown Sims too
+        [Tunable] public static bool kFglRopFloorHh = true; // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); fglropfloorhh: household Sims and the active household's lot too
+        [Tunable] public static bool kFglnAdjRoomHh = true; // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); fglnadjroomhh: household, selected and unknown Sims too
         [Tunable] public static bool kFglnNearSpot = false;  // fglnnearspot (docs/675, relaxed rule): the nearest valid spot of the lot wins unless an indoor one lies within kFglnNearSpotMargin metres further out (EA: any indoor spot first); NPC Sims only; includes the one scan
         [Tunable] public static float kFglnNearSpotMargin = 4f;  // fglnnearspot: metres an indoor spot may be further out than the nearest spot and still win
         [Tunable] public static bool kFollowerLastTry = true;   // followerlasttry (docs/675, relaxed rule): an NPC follower's last meet-up try plans to the full ring around the meeting point instead of the two side arcs
