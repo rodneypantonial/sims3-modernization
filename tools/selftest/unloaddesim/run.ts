@@ -33,7 +33,7 @@ const frb = rdn(join(SRC, 'FarSimRebuild.cs'), 'utf8').replace(/^\s*\/\/ mutant:
 const dr = rdn(join(SRC, 'DesimReturn.cs'), 'utf8'), rcl = rdn(join(SRC, 'CloudedRecloud.cs'), 'latin1');
 const shape: [string, boolean][] = [
   // docs/handoff/far-rebuild-1212.md
-  ['rebuild: the three switches default off', ['kFarRebuildUnseen', 'kCloudedDesimWake', 'kCloudedDesimTied'].every(k => inst.includes(`public static bool ${k} = false;`))],
+  ['rebuild: the three switches default on (far-Sim set, 2026-12-12)', ['kFarRebuildUnseen', 'kCloudedDesimWake', 'kCloudedDesimTied'].every(k => inst.includes(`public static bool ${k} = true;`))],
   ['rebuild: household, selected, unknown keep the caller\'s spot and never wait', frb.split('if (!FrbOn() || IsPlayerDesc(d)) return false;').length === 3],
   ['rebuild: an unseen spot by UfPosUnseen, a home that is out gives none', frb.includes('if (UfPosUnseen(p, kUfSimRadiusM)) return true;') && frb.includes('if (CbIndex(home.LotId) < 0)')],
   ['rebuild: the wait is bounded', frb.includes('if (!UD.RebuildWaits(FrbFind(d, own, ownFirst, out at), have ? us - w.Since : 0)) { sFrbWaits.Remove(d.SimDescriptionId); return false; }')],
@@ -64,7 +64,7 @@ const shape: [string, boolean][] = [
   ['rebuild: reset per world', ud.includes('DrReset(); FrbReset();') && frb.includes('sFrbWaits.Clear(); sFrbLines = 0; sTieLots.Clear(); Array.Clear(sTieN, 0, sTieN.Length);')],
   ['claim wake: scope, dead, odd, away through ClaimWakes before Instantiate', /if \(!UD\.ClaimWakes\(d\.CreatedSim != null, GameStates\.IsGameShuttingDown \|\| GameStates\.IsWorldShuttingDown, DrReturnable\(d\), home != null && UdAway\(d, home\)\)\) return;[\s\S]*?s = d\.Instantiate\(at\);/.test(frb)],
   ['claim wake: switch and claims asked first', frb.includes('static bool ClwAny() { return sDs.Count != 0 && ShortcutOn("clouddesimwake") && UdOn(); }') && frb.includes('if (!ClwHas(d)) return;')],
-  ['claim wake: reached from the far hooks', t4.includes('if (sFt4.Count == 0 || !sFt4.Has(d.SimDescriptionId)) { ClwWake(d, kind); return; }') && t4.includes('(owner == d && ClwHas(d))') && fhs.includes('sFt4.Count != 0 || ClwAny(); }') && fhs.includes('(sFt4.Count != 0 || ClwAny())) Ft4DueNote(o);')],
+  ['claim wake: reached from the far hooks', t4.includes('if (sFt4.Count == 0 || !sFt4.Has(d.SimDescriptionId)) { ClwWake(d, kind); return; }') && t4.includes('(owner == d && ClwHas(d))') && fhs.includes('sFt4.Count != 0 || ClwAny(); }') && fhs.includes('(sFt4.Count != 0 || ClwAny())) Ft4DueNote(o, t);')],
   ['claim wake: elder back, scope first', frb.includes('if (!ShortcutOn("clouddesimwake") || IsPlayerDesc(d) || !d.Elder') && ds.includes('ClwElder(d);')],
   ['tied: switch first, no household or an error = tied', /static int UdTieWhy\(Sim s\)\s*\{\s*if \(!ShortcutOn\("clouddesimtied"\) \|\| !UdOn\(\)\) return 0;[\s\S]*?if \(d == null \|\| hh == null\) return UD\.kTieUnknown;\s*return UD\.TieWhy\(d\.IsPregnant, TieRomance\(d\), TieGuest\(s, d, hh\), TiePhone\(hh\)\);\s*\}\s*catch \(Exception\) \{ return UD\.kTieUnknown; \}/.test(frb)],
   ['tied: romance only with a household Sim', frb.includes('if (r.AreRomantic() && IsPlayerDesc(r.GetOtherSimDescription(d))) return true;')],
@@ -153,7 +153,7 @@ const shape: [string, boolean][] = [
     && rcl.includes('still = l != null && !l.IsWorldLot && l.Household != null && l.Household != Household.ActiveHousehold && CbIndex(pre) < 0;') && rcl.includes('if (!still) sRcNpcPrepared = 0;')
     && rcl.split('RcRankNpc()').length === 3 && ft.includes('sRcNpcPrepared = id;') && /sRcNpcPrepared = 0;\r?\n\s*return "clouded-desim: farnpc " \+ at \+ " none eligible";/.test(ft)],
   ['farcensus: wired, changes nothing', (() => { const b = ft.match(/static string UhCensus\(\)\r?\n([\s\S]*?)\r?\n        \}\r?\n/)?.[1] ?? ''; return b.includes('UD.CensusWhy(') && !/UhCount|Instantiate|Destroy\(|SetPosition|Ft4Wake|sFt4\.(Held|Wake|Refuse)/.test(b); })()],
-  ['go-live log: at the rebuild, where the viewers are', /if \(r == 1\) Ft4GoLog\(d, kind\);/.test(t4)],
+  ['go-live log: at the rebuild, where the viewers are', /if \(r == 1\) Ft4GoLog\(d, kind, heldAt\);/.test(t4)],
   ['gate: farstate names the gate and save keep', /" gate=" \+ sUhGateName\[g\] \+ " save-keep=" \+ ShortcutOn\("unloaddesimfarsave"\)/.test(ft)],
   // docs/410 S2 save keep
   ['save keep: only on the save / travel path with the switch on, clouding takes only', /sFt4\.Flush\(sFt4Ops, save, savePath && ShortcutOn\("unloaddesimfarsave"\) \? sUhNoPh : null\)/.test(t4)],
@@ -184,7 +184,7 @@ const shape: [string, boolean][] = [
   ['S3: take + T4 wake use WakeCm (clouding radius for no-placeholder holds)', /UD\.WakeCm\(true, ShortcutOn\("unloaddesimfarwake"\), sFs\.C\.FarRadiusCm, kUhCldCm\)/.test(ft) && /UnloadDesimCore\.WakeCm\(sUhNoPh\.ContainsKey\(id\), cld, sFs\.C\.FarRadiusCm, kUhCldCm\)/.test(t4)],
   ['S4: visitor held at home via HoldAtHome', /UD\.HoldAtHome\(ShortcutOn\("unloaddesimfarblock"\), home != null \? home\.LotId : 0, from\)\) \{ t\.At = home\.EntryPoint\(\)/.test(ft)],
   ['S6: reinstate holds clouded-home residents far, scope first', /r == UnloadDesimCore\.kRsClouded && UdRsHoldFar\(d, home\)/.test(ud) && /d\.CreatedSim != null \|\| IsPlayerDesc\(d\)\) return false;/.test(ft)],
-  ['S6 switches: farfirst OFF, farsim/t3/t4/oneinst follow it', /public static bool kFarFirst = false;/.test(inst) && /case "farsim": case "farsimt3": case "farsimt4": case "farsimoneinst": return ShortcutOn\("farfirst"\);/.test(rdn(join(SRC, 'Fixes.cs'), 'latin1'))],
+  ['S6 switches: farfirst ON (far-Sim set, 2026-12-12), farsim/t3/t4/oneinst follow it', /public static bool kFarFirst = true;/.test(inst) && /case "farsim": case "farsimt3": case "farsimt4": case "farsimoneinst": return ShortcutOn\("farfirst"\);/.test(rdn(join(SRC, 'Fixes.cs'), 'latin1'))],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }

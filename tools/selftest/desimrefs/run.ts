@@ -23,7 +23,8 @@ function run(core: string, tag: string): boolean {
 }
 
 const core = readFileSync(join(SRC, 'DesimRefsCore.cs'), 'utf8');
-const dh = readFileSync(join(SRC, 'DesimRefs.cs'), 'utf8'), ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
+const dh = readFileSync(join(SRC, 'DesimRefs.cs'), 'utf8').replace(/\r\n/g, '\n'),   // pins are written LF; the tree is CRLF on Windows
+  ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
 const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
 const rc = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'latin1'), fpo = readFileSync(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1'), urn = readFileSync(join(SRC, 'CloudedIdentityUrn.cs'), 'latin1');
 const dsv = readFileSync(join(SRC, 'DesimSave.cs'), 'latin1');
