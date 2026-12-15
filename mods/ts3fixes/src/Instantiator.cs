@@ -888,6 +888,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kHydrophobicWaterPlayHh = false;  // hydrophobicwaterplayhh: hydrophobicwaterplay for household and selected Sims too (with hydrophobicwaterplay)
         [Tunable] public static bool kMermaidHydrophobic = false;  // mermaidhydrophobic (docs/2025): a Sim that becomes a mermaid loses Hydrophobic; never household, selected or unknown-scope Sims
         [Tunable] public static bool kMermaidHydrophobicHh = false;  // mermaidhydrophobichh: mermaidhydrophobic for household and selected Sims too (with mermaidhydrophobic)
+        [Tunable] public static bool kMoveApplyGuard = true;  // moveapplyguard (docs/2022): an exception in GameplayMovingModel.Apply (the Move dialog's Accept) is logged in full and ProgressDialog is closed, so the dialog ends and the game can be played (EA: move dialog and "Processing" stay for good, nothing logged); the half-applied move is not rolled back  ON
         [Tunable] public static bool kSeatReach = true;  // seatreach: an NPC that cannot reach a seat (chair, stool, sofa, bench) waits a grace, walks there through objects, or (seatsnap) is put on the slot (DoorSeat.cs, docs/686 §39.4)
         [Tunable] public static bool kSeatReachHh = true;  // seatreachhh: the same for household and selected Sims
         [Tunable] public static bool kSeatSnapHh = true;  // seatsnaphh: household, selected and unknown-scope Sims snap onto a seat only when unseen at the Sim and at the seat (camsafe household test); off = they never snap
