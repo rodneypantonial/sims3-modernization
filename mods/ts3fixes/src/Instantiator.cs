@@ -500,7 +500,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kFglInBoundHousehold = false;  // fglinboundhh: fglinbound for household and selected Sims too (EA's answer; own switch until the shadow counts are in)
         [Tunable] public static bool kFglInBoundShadow = false;  // fglinbound: also run EA's indoors stage, return its answer and count / log a difference (costs EA's full time; for the first runs only)
         [Tunable] public static bool kStandWaitFix = true;  // standwaitfix (docs/686): in a blocked cycle of the obstacle stand-and-wait (replan failed) a Sim obeys a push or cancel, pushes the Sims in its way and, when only people block, walks on with the game's ignore-obstacles timer
-        [Tunable] public static bool kStandWaitFixHousehold = false;  // standwaitfixhh: standwaitfix for household and selected Sims too (their result differs from EA's 50-minute wait)
+        [Tunable] public static bool kStandWaitFixHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); standwaitfixhh: standwaitfix for household and selected Sims too (their result differs from EA's 50-minute wait)
         [Tunable] public static bool kStandWaitLog = false;  // standwaitlog: one ts3native.log line per stand-and-wait that had blocked cycles (either switch state)
         [Tunable] public static bool kReactOverlay = true;  // reactoverlay (docs/686 §26): an NPC busy standing or seated reacts at once as EA's overlay instead of a ReactionInteraction queued behind its action; a queued one is dropped after kReactOverlayStaleMs
         [Tunable] public static bool kReactOverlayHh = false;  // reactoverlayhh: household and selected Sims too
@@ -525,10 +525,10 @@ namespace Ts3Fixes
         [Tunable] public static int kStandWaitPassCycle = 2;  // blocked cycle from which the route is planned once without people (0 = never)
         [Tunable] public static int kStandWaitPassEvery = 3;  // blocked cycles between two such plans
         [Tunable] public static bool kStandWaitSocial = true;  // standwaitsocial (docs/686 §30): an NPC social half (SocialInteractionA/B) whose stand-and-wait failed kStandWaitSocialPasses people-free passes ends the wait as the timeout does (needs standwaitfix)
-        [Tunable] public static bool kStandWaitSocialHh = false;  // standwaitsocialhh: household and selected Sims too
+        [Tunable] public static bool kStandWaitSocialHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); standwaitsocialhh: household and selected Sims too
         [Tunable] public static int kStandWaitSocialPasses = 2;  // standwaitsocial: failed people-free passes before the wait ends (1-10)
         [Tunable] public static bool kStandWaitNoDest = true;  // ON in the v0.3.4 RC (offline-proven, Rodney 2026-12-10); standwaitnodest (docs/955 §2): an NPC stand-and-wait whose people-free passes found no destination kStandWaitSocialPasses times in a row ends as the timeout ends it
-        [Tunable] public static bool kStandWaitNoDestHh = false;  // standwaitnodesthh: household and selected Sims too
+        [Tunable] public static bool kStandWaitNoDestHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); standwaitnodesthh: household and selected Sims too
         [Tunable] public static float kStandWaitPassMinutes = 5f;  // sim-minutes of the game's ignore-obstacles timer after a pass
         [Tunable] public static int kStandWaitLogLines = 300;  // standwaitlog lines per session
         [Tunable] public static bool kStandWaitLocked = true;   // standwaitlocked (docs/686 §7): a blocked obstacle stand-and-wait whose destination room is privacy-locked for the Sim ends after kStandWaitLockedCycles cycles the way the game's own timeout ends it (route failed), instead of standing out the 20 sim-minutes

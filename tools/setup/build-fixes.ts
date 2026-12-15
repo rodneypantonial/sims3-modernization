@@ -1163,7 +1163,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFglInBoundHousehold value="False" />
     <kFglInBoundShadow value="False" />
     <kStandWaitFix value="True" />
-    <kStandWaitFixHousehold value="False" />
+    <kStandWaitFixHousehold value="True" />
     <kStandWaitLog value="False" />
     <kReactOverlay value="True" />
     <kReactOverlayHh value="False" />
@@ -1188,7 +1188,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStandWaitPassCycle value="2" />
     <kStandWaitPassEvery value="3" />
     <kStandWaitSocial value="True" />
-    <kStandWaitSocialHh value="False" />
+    <kStandWaitSocialHh value="True" />
     <kStandWaitSocialPasses value="2" />
     <kStandWaitPassMinutes value="5" />
     <kStandWaitLogLines value="300" />
@@ -1230,7 +1230,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCelebWaitReact value="True" />
     <kAutographFan value="True" />
     <kCelebImpress value="True" />
-    <kStandWaitNoDestHh value="False" />
+    <kStandWaitNoDestHh value="True" />
     <kCelebWaitReactHousehold value="False" />
     <kAutographFanHousehold value="False" />
     <kCelebImpressHousehold value="False" />
