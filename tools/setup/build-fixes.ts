@@ -711,6 +711,14 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMoveReachGuard value="True" />
     <kMoveReachGuardHh value="True" />
     <kMoveFlagKeep value="True" />
+    <kFunExitTest value="False" />
+    <kFunExitTestHh value="False" />
+    <kBedtimeEnergyDesire value="True" />
+    <kBedtimeEnergyDesireHh value="True" />
+    <kResortPoolHygiene value="True" />
+    <kResortPoolHygieneHh value="True" />
+    <kDecayFreezeRestore value="True" />
+    <kDecayFreezeRestoreHh value="True" />
     <kLotEntryPet value="False" />
     <kHorseLotEntry value="False" />
     <kSocialRuleTies value="True" />

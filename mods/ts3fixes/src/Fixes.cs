@@ -545,6 +545,7 @@ namespace Ts3Fixes
             ApplySeasonFix1214();  // docs/2045: kissboothpay, lovetesteroccult, giftodds (off), giftpileempty, snowdayoff, snowballhitchance, insideoutsidespam (+ hh), vaccinationfill, EA Seasons bugs
             ApplyEpBatch6();   // docs/587 EP6 §12.1
             ApplyOccultFix();  // docs/2036: vampcuretrait, curebite, zombieflagswap, werewolfvoice, mermaidtimer (+ hh), zombiegohomehh, brainfreezechance, EA occult bugs
+            ApplyAutonomyFix();  // docs/2034: funexittest, bedtimeenergydesire, resortpoolhygiene, decayfreezerestore (+ hh), EA autonomy and motive bugs
             ApplyStoreBatch1();   // docs/587 store §13
             ApplyEaBugs500();   // docs/500, default ON since the 2026-12-10 import (playpenflags, voodoobindwait, saunawoohoopreg, lotentrypet, horselotentry)
             ApplySocialRules();  // docs/2023: socialruleties (reply rule ties in a defined order), socialdesiretarget (desired social commodity per target) (+ hh)
@@ -3755,6 +3756,14 @@ namespace Ts3Fixes
                 case "movereachguard": return Instantiator.kMoveReachGuard;  // EA bug fix, ON, never household, selected or unknown-scope Sims (MoveHang.cs, docs/2048)
                 case "movereachguardhh": return Instantiator.kMoveReachGuardHh;  // the same for household and selected Sims, on (EA's own Exit)
                 case "moveflagkeep": return Instantiator.kMoveFlagKeep;  // EA bug fix, ON, no hh switch: the global moving flag (MoveHang.cs, docs/2048)
+                case "funexittest": return Instantiator.kFunExitTest;  // EA bug fix, OFF (A/B: symptom never seen), never household Sims (AutonomyFix.cs, docs/2034)
+                case "funexittesthh": return Instantiator.kFunExitTestHh;  // the same for household and selected Sims, off (with funexittest)
+                case "bedtimeenergydesire": return Instantiator.kBedtimeEnergyDesire;  // EA bug fix, ON, never household Sims (AutonomyFix.cs, docs/2034)
+                case "bedtimeenergydesirehh": return Instantiator.kBedtimeEnergyDesireHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "resortpoolhygiene": return Instantiator.kResortPoolHygiene;  // EA bug fix, ON, never household Sims (AutonomyFix.cs, docs/2034)
+                case "resortpoolhygienehh": return Instantiator.kResortPoolHygieneHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "decayfreezerestore": return Instantiator.kDecayFreezeRestore;  // EA bug fix, ON, never household Sims (AutonomyFix.cs, docs/2034)
+                case "decayfreezerestorehh": return Instantiator.kDecayFreezeRestoreHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "lotentrypet": return Instantiator.kLotEntryPet;  // EA bug fix, off in the v0.3.4 RC (EaBugs500.cs, docs/500)
                 case "horselotentry": return Instantiator.kHorseLotEntry;  // EA bug fix, off in the v0.3.4 RC (EaBugs500b.cs, docs/500)
                 case "socialruleties": return Instantiator.kSocialRuleTies;  // EA bug fix, ON, never household Sims (SocialRules.cs, docs/2023)
