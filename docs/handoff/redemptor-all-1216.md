@@ -42,3 +42,20 @@ Open (next agent, in order):
    setup/build-fixes.ts (`--check` per its header), static/household-sleep-hooks.ts: `gate-check.ts --run-mutants <file>` each.
 3. refs-resolve-check was skipped for the last ts3fixes builds (no game-copy in the worktree; only Tunable defaults changed since the 0/0/0/0 run).
 4. PLAN.md top line: add the clip decision and the set; then `publish-public.ts sync --ref merge/redemptor-all-1216 --message-file <f>` dry run.
+
+## Update 2026-12-16 (third agent)
+
+Done (commits 25afff7f2..HEAD):
+- selftest-all full run at 25afff7f2: 582 PASS, 5 FAIL, all fixed, then `--failed` runs green:
+  hookbodies (new, R6 changed SwePortalHook.StartHook: released body kept as StartHook_v035), tendskip (kTendClipHh ON is intended),
+  fixes-require (privacyshoo-household-force carried the queue's regexCases; dropped from repros.json), proven-fixes (63 twins now
+  default ON, removed from the set; stairwaitendhh in the excluded block), interaction-sweep-report (7 save-stackmap repros were
+  after the sweep-* block; moved), release-combine.ts PURE violation (now TIMING in selftest-pure.txt).
+- ts3fixes rebuilt at a28ec44f3 and re-registered under the same names: EA be2e8ebf9e7e, Steam 9bf21512d7f8 (tuning digests
+  unchanged); refs-resolve-check 0/0/0/0 on game-copy/assemblies and assemblies-ea169; household-on-1215-ea dry run OK.
+- Mutants (records in probe-out/mutation, all killed, 0 survived): StairWaitEndCore.cs (6 new markers), SsRemapCore.cs,
+  WalkHandCore.cs, tools/ci/*.ts (6), fix-repro-check.ts, save-stackmap-verdict.ts, publish-public.ts, pre-gate.ts,
+  release-combine.ts, selftest-all.ts, build-fixes.ts, household-sleep-hooks.ts.
+
+Open: publish-public.ts sync dry run (no --yes) on this head, then the real publish after Rodney's OK. AW33 stays pending.
+The game-copy junction in this worktree must be removed before the worktree is removed.
