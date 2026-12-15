@@ -591,4 +591,5 @@ tools/ci/ci-common.ts PURE-TRAP
 tools/ci/mod-poller.ts PURE-TRAP
 tools/ci/native-result.ts PURE-TRAP
 tools/ci/preflight.ts PURE-TRAP
+tools/ci/rea-runner.ts PURE-TRAP
 tools/ci/sandbox-run.ts PURE-TRAP
