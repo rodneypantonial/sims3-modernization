@@ -1,0 +1,140 @@
+# ts3native for redemptor/* branches on the private dev repo (docs/1022 §3 A): the three Windows jobs of build.yml with the build log
+# kept and one small result per job (tools/ci/native-result.ts: a ::notice annotation and result.json), read back with
+# `node tools/ci/native-result.ts <sha>`. Runs only on the private repo; build.yml is unchanged. About 9-10 runner minutes per run,
+# Windows minutes billed twice (docs/1022 §3 A).
+name: dev-native
+
+on:
+  push:
+    branches: ['redemptor/**']
+    paths:
+      - 'native/**'
+      - 'tools/ea-ini.ts'
+      - 'tools/addr-codemod.ts'
+      - 'tools/ini-sections.json'
+      - 'tools/ci/native-result.ts'
+      - '.github/workflows/dev-native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    if: ${{ github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+      - name: Build ts3native and run selftest.exe
+        id: build
+        shell: cmd
+        run: |
+          call native\ts3native\build.cmd > "%GITHUB_WORKSPACE%\native-build.log" 2>&1
+          set RC=%ERRORLEVEL%
+          type "%GITHUB_WORKSPACE%\native-build.log"
+          exit /b %RC%
+      - name: Result
+        if: always()
+        shell: bash
+        run: mkdir -p native/ts3native/out && node tools/ci/native-result.ts --write --job native --sha "$GITHUB_SHA" --outcome "${{ steps.build.outcome }}" --log native-build.log --out native/ts3native/out/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dev-ts3native
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            native/ts3native/out/ts3native.asi
+            native/ts3native/out/ts3native.ini
+            native/ts3native/out/ts3native.map
+            native/ts3native/out/result.json
+
+  native-retail167:
+    if: ${{ github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+      - name: Build ts3native-retail167.asi (/DTS3A_TABLE /DTS3A_RETAIL)
+        id: build
+        shell: cmd
+        run: |
+          call native\ts3native\build-retail.cmd > "%GITHUB_WORKSPACE%\native-build.log" 2>&1
+          set RC=%ERRORLEVEL%
+          type "%GITHUB_WORKSPACE%\native-build.log"
+          exit /b %RC%
+      - name: Result
+        if: always()
+        shell: bash
+        run: mkdir -p native/ts3native/out-retail && node tools/ci/native-result.ts --write --job native-retail167 --sha "$GITHUB_SHA" --outcome "${{ steps.build.outcome }}" --log native-build.log --out native/ts3native/out-retail/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dev-ts3native-retail167
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            native/ts3native/out-retail/ts3native-retail167.asi
+            native/ts3native/out-retail/ts3native-retail167.map
+            native/ts3native/ts3native.ini
+            native/ts3native/out-retail/result.json
+
+  native-ea169:
+    if: ${{ github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+      # same compile line as build.yml native-ea169, then the EA inis (tools/ea-ini.ts, same ALLOW / ALLOW_ON as build.yml)
+      - name: Build ts3native-ea169.asi (/DTS3A_TABLE) and the EA inis
+        id: build
+        shell: cmd
+        env:
+          ALLOW: Decompress OptsInit WaterJps HostMapIterFix
+          ALLOW_ON: FootprintIndex LotSinCos ImageGuard
+        run: |
+          call :build > "%GITHUB_WORKSPACE%\native-build.log" 2>&1
+          set RC=%ERRORLEVEL%
+          type "%GITHUB_WORKSPACE%\native-build.log"
+          exit /b %RC%
+          :build
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          if not defined VSDIR (echo Visual Studio with the C++ tools not found & exit /b 1)
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars32.bat" >nul || exit /b 1
+          pushd native\ts3native
+          if not exist out-ea169 mkdir out-ea169
+          cl /nologo /LD /O2 /MT /W4 /WX /DTS3A_TABLE /Foout-ea169\ /Feout-ea169\ts3native-ea169.asi ts3native.cpp /link /DLL /MAP:out-ea169\ts3native-ea169.map kernel32.lib || exit /b 1
+          popd
+          node tools/ea-ini.ts --out native/ts3native/out-ea169 || exit /b 1
+          exit /b 0
+      - name: Result
+        if: always()
+        shell: bash
+        run: mkdir -p native/ts3native/out-ea169 && node tools/ci/native-result.ts --write --job native-ea169 --sha "$GITHUB_SHA" --outcome "${{ steps.build.outcome }}" --log native-build.log --out native/ts3native/out-ea169/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dev-ts3native-ea169
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            native/ts3native/out-ea169/ts3native-ea169.asi
+            native/ts3native/out-ea169/ts3native-ea169.map
+            native/ts3native/out-ea169/ts3native-ea169.ini
+            native/ts3native/out-ea169/ts3native-ea169-rc.ini
+            native/ts3native/out-ea169/ts3native-ea169-test.ini
+            native/ts3native/out-ea169/result.json
