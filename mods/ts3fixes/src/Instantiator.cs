@@ -539,11 +539,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kHouseboatHelmEnd = true;  // ON in the v0.3.5 import (#1037, in-game proof by the contributor);   // houseboathelmend (docs/711 §7): an unseen NPC's Helm+ReturnToPort that stays still at the head of its queue for kHouseboatWaitMinutes gets EA's cancel and the boat EA's own autopilot return to port (as Helm.OnRentalEnded); never a household or selected Sim, a Sim on screen or a boat with a household Sim aboard
         [Tunable] public static float kHouseboatWaitMinutes = 60f;  // houseboatwait: sim-minutes a driver may wait for safe to route (EA freezes the boat 15 sim-min per Sim near the gangway)
         [Tunable] public static bool kShareLanes = true;   // sharelanes (docs/686 §8): a lane of stairs, a door, a gate or a ladder that another Sim holds from the other end is given to the arriving Sim as well (the game shares a lane only in one direction and sends the Sim to a waiting spot for up to 20 sim-minutes); a stand-and-wait whose plan calls a portal locked plans without people at once
-        [Tunable] public static bool kShareLanesHousehold = false;  // sharelaneshh: sharelanes for household and selected Sims too, as the arriving Sim and as a Sim that holds the lane
+        [Tunable] public static bool kShareLanesHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); sharelaneshh: sharelanes for household and selected Sims too, as the arriving Sim and as a Sim that holds the lane
         [Tunable] public static bool kLadderShare = true;   // laddershare (docs/686 §8): a ladder climb does not wait for its turn in the ladder's one-climber line; Sims climb at the same time and through each other
-        [Tunable] public static bool kLadderShareHousehold = false;  // laddersharehh: laddershare for household and selected Sims too
+        [Tunable] public static bool kLadderShareHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); laddersharehh: laddershare for household and selected Sims too
         [Tunable] public static bool kSpiralShare = true;   // spiralshare (docs/686 §8): a spiral staircase's one lane is given to a Sim coming the other way too, and the walk does not wait for its turn in the staircase's line; Sims walk it at the same time and through each other
-        [Tunable] public static bool kSpiralShareHousehold = false;  // spiralsharehh: spiralshare for household and selected Sims too
+        [Tunable] public static bool kSpiralShareHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); spiralsharehh: spiralshare for household and selected Sims too
         [Tunable] public static bool kStairFlow = true;   // stairflow (docs/686 §32): straight stairs, the planned lane: the approach is walked without the stop animation and the walk after them starts without the start animation when the heading is within kStairFlowDeg of the lane (flags EA clears for other portals); NPCs
         [Tunable] public static bool kStairFlowHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); stairflowhh: stairflow for household and selected Sims too
         [Tunable] public static bool kStairChain = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); stairchain (docs/877): chained straight flights (the next flight's approach right after a flight, at most kStairChainLen): no start anim after the first, no stop anim before the next, at any angle; stairflow's exit decision kept across the next portal (our bug); NPCs
@@ -573,7 +573,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kAngleEntry = false;  // angleentry (docs/686 §8): the approach to stairs, and to a ladder climbed from below, is a plan to the lane's start point without facing; the stair walk and the climb set the Sim's facing themselves
         [Tunable] public static bool kAngleEntryHousehold = false;  // angleentryhh: angleentry for household and selected Sims too
         [Tunable] public static bool kLaneWaitSpot = true;  // lanewaitspot (docs/686 §49): when the game's walk to a lane-waiting spot has no spot (failed plan), the Sim waits for the lane where it stands instead of the whole route failing
-        [Tunable] public static bool kLaneWaitSpotHousehold = false;  // lanewaitspothh: lanewaitspot for household and selected Sims too
+        [Tunable] public static bool kLaneWaitSpotHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); lanewaitspothh: lanewaitspot for household and selected Sims too
         [Tunable] public static bool kLaneWaitLog = false;  // lanewaitlog (docs/686 §8): one "lanewait:" line per wait for a portal lane (who, which portal, how long, who held it); test runs
         [Tunable] public static bool kBlockedUse = true;   // blockeduse (docs/686 §10): a Sim the player does not control whose route to an object's routing slot fails because furniture or a wall closes the slot or the last stretch walks up to the object, then walks the last stretch through objects, or is put on the slot and back where it came from afterwards
         [Tunable] public static bool kBlockedUseHousehold = false;  // blockedusehh: blockeduse for household and selected Sims (stands alone)
@@ -659,9 +659,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFireClipHh = false;  // firecliphh: the same for household and selected Sims (snap only when unseen)
         [Tunable] public static bool kLineWaitLog = false;  // linewaitlog (docs/686 §14): one "linewait:" ts3native.log line per finished wait in an object's line (from half a sim-minute) and per wait for a rabbit hole's enter slot, and one line per rhshare / servingshare act
         [Tunable] public static bool kRhShare = true;  // rhshare (docs/686 §14): a Sim the player does not control whose rabbit hole enter slot is held by another such Sim walks to it and enters (Sims overlap at the door); a reservation whose Sim is gone is removed; a cancelled Sim leaves the wait. Horses, riders, carriers and toddlers keep the game's wait
-        [Tunable] public static bool kRhShareHousehold = false;  // rhsharehh: rhshare for household and selected Sims too, as the one who walks and as the holder
+        [Tunable] public static bool kRhShareHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); rhsharehh: rhshare for household and selected Sims too, as the one who walks and as the holder
         [Tunable] public static bool kServingShare = true;  // servingshare (docs/686 §14): Sims the player does not control grab servings from one platter or buffet at the same time (no line, no in-use refusal, Sims overlap); the last serving is taken once
-        [Tunable] public static bool kServingShareHousehold = false;  // servingsharehh: servingshare for household and selected Sims too
+        [Tunable] public static bool kServingShareHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); servingsharehh: servingshare for household and selected Sims too
         [Tunable] public static bool kShowerTogether = true;  // showertogether (docs/686 §15): a Sim the player does not control that wants a shower (or all-in-one bathroom) its romantic partner is in joins it instead of queueing: both young adults or older, not disliking each other; they overlap and step out one at a time
         [Tunable] public static bool kShowerTogetherHousehold = false;  // showertogetherhh: showertogether for household and selected Sims too (both Sims must be in scope)
         [Tunable] public static bool kShowerPee = true;  // showerpee (docs/686 §15): a Sim the player does not control that has to pee on a lot with no usable toilet (none, broken, in use, queued for) takes the game's own shower instead of the bladder failure; that shower refills its bladder
@@ -689,7 +689,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kPartnerPullHh = false;  // partnerpullhh: partnerpull for household and selected partners (and heads linked to one) too
         [Tunable] public static bool kPartnerPullLog = false;  // partnerpulllog: one ts3native.log line per pull or kept case
         [Tunable] public static bool kLineSwitch = true;  // lineswitch (docs/686 §25): an NPC waiting in a toilet, sink, shower or bath line takes a free, reachable object of the same kind on the lot after kLineSwitchMinutes
-        [Tunable] public static bool kLineSwitchHh = false;  // lineswitchhh: household and selected Sims too (actions they picked themselves only)
+        [Tunable] public static bool kLineSwitchHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); lineswitchhh: household and selected Sims too (actions they picked themselves only)
         [Tunable] public static bool kLineSwitchLog = false;  // lineswitchlog: one ts3native.log line per case
         [Tunable] public static bool kLineSwitchAio = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); lineswitchaio (docs/967 §4): lineswitch's free-twin rule for AllInOneBathroom / SonicShower lines (household also needs lineswitchhh)
         [Tunable] public static bool kTvDiscListen = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); tvdisclisten (docs/967 §2): TV home-movie disc listener replaced without removing the old one (TVs off the household's lots)
@@ -710,7 +710,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kSlideHang = false;  // slidehang (docs/686 §37, EA bug): an NPC on a slide's HangOutOn that holds the ladder line past EA's HangOutTimeMax with a Sim waiting behind slides down (ExitReason.Finished, as PlayOn)
         [Tunable] public static bool kSlideHangHh = false;  // slidehanghh: slidehang for household heads on an autonomous hang-out too (not the selected Sim)
         [Tunable] public static bool kLineStale = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); linestale (docs/686 §29): the head of an object's line whose turn-taking action ended or waits in its queue behind another action leaves the line after kLineStaleMinutes; NPC heads
-        [Tunable] public static bool kLineStaleHh = false;  // linestalehh: household and selected heads too
+        [Tunable] public static bool kLineStaleHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); linestalehh: household and selected heads too
         [Tunable] public static bool kLineStaleLog = false;  // linestalelog: one ts3native.log line per case
         [Tunable] public static float kLineStaleMinutes = 5f;  // linestale: sim-minutes a head is not coming before it leaves the line (1-60)
         [Tunable] public static float kLineSwitchMinutes = 2f;  // lineswitch: sim-minutes in the line before a free twin is looked for (0.5-15)
@@ -730,7 +730,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kNextPlanHh = true;  // nextplanhh: household and selected Sims too; a non-active household Sim also skips EA's 5 sim-min delay after a player's action (the active Sim keeps it)
         [Tunable] public static bool kNextPlanLog = false;  // nextplanlog: one ts3native.log line per pass (capped)
         [Tunable] public static bool kSinkFree = true;  // sinkfree (docs/686 §40, ON for NPCs since the 2026-11-28 import): an NPC's dish cleanup whose EA sink is in use or has a line washes at the nearest free sink of the lot
-        [Tunable] public static bool kSinkFreeHh = false;  // sinkfreehh: the same for household and selected Sims (with sinkfree)
+        [Tunable] public static bool kSinkFreeHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); sinkfreehh: the same for household and selected Sims (with sinkfree)
         [Tunable] public static bool kSinkFreeLog = false;  // sinkfreelog: one ts3native.log line per busy pick (switched / would / none free)
         [Tunable] public static int kNextPlanNpcPerTick = 1;  // nextplan: NPC passes per sim tick at most (household Sims are not counted)
         [Tunable] public static float kNextPlanClaimMinutes = 5f;  // nextplan: a claimed single-use target expires after this many sim-min (or when its entry leaves the queue)
@@ -778,7 +778,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kSeatClashLog = false;  // seatclashlog: one ts3native.log line per failed seat approach, push wait and changed pick
         [Tunable] public static bool kSeatClashArrive = false;  // seatclasharrive: the "taken on arrival" part of seatclash (chair held from pick/approach, a pick of a held chair made again, no walk to a seat another Sim is on its way to); not proven in a forced repro (PR #771), off
         [Tunable] public static bool kMopClaim = true;  // mopclaim (docs/686 §43): the puddle an NPC mops is held for it; another Sim's own pick of that puddle takes a free one or ends without a walk (MopClaim.cs)
-        [Tunable] public static bool kMopClaimHh = false;  // mopclaimhh: the same for household and selected Sims
+        [Tunable] public static bool kMopClaimHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); mopclaimhh: the same for household and selected Sims
         [Tunable] public static bool kMopClaimLog = false;  // mopclaimlog: one ts3native.log line per pick of a held puddle and per failed mop run
         [Tunable] public static bool kFamilyBath = true;  // familybath (docs/686 §44): in households the player does not control, a household member may enter a room with shower, bath or toilet privacy to use another fixture (EA lets only toddlers and partners in); never past a door the player locked (FamilyBath.cs)
         [Tunable] public static bool kFamilyBathHh = true;  // familybathhh: the same for the active household
@@ -846,11 +846,11 @@ namespace Ts3Fixes
         [Tunable] public static float kElevSkipRepeatMin = 5f;  // elevskip: a Sim set through an elevator less than this many sim-minutes ago keeps the game's wait
         [Tunable] public static bool kElevTripLog = false;  // elevtriplog: one ts3native.log line per car launch, per Sim set through and per parked-car boarding (either switch state)
         [Tunable] public static bool kElevParked = true;  // elevparked (docs/686 §34): an NPC boarding at closed doors where the column's car last stopped gets the doors opened at once (EA's OpenElevatorDoors) instead of the 7 sim-minute call
-        [Tunable] public static bool kElevParkedHousehold = false;  // elevparkedhh: elevparked for household and selected Sims too
+        [Tunable] public static bool kElevParkedHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); elevparkedhh: elevparked for household and selected Sims too
         [Tunable] public static bool kElevHold = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); elevhold (docs/952): a held car with only NPC riders launches once nobody on its floor can still board (EA's own OnSimApproachTimeout), and waits up to 2 sim-min longer for a joiner it would just miss
-        [Tunable] public static bool kElevHoldHousehold = false;  // elevholdhh: elevhold for cars with household or selected riders too
+        [Tunable] public static bool kElevHoldHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); elevholdhh: elevhold for cars with household or selected riders too
         [Tunable] public static bool kBathTwin = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); bathtwin (docs/953): an NPC whose walk to a toilet / sink / shower / bath ended at a privacy-locked room (standwaitlocked) walks on to a free twin of the same kind (same action, its test and a plan must pass)
-        [Tunable] public static bool kBathTwinHousehold = false;  // bathtwinhh: bathtwin for household and selected Sims too (never a player's order)
+        [Tunable] public static bool kBathTwinHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); bathtwinhh: bathtwin for household and selected Sims too (never a player's order)
         [Tunable] public static bool kPoolShare = false;  // poolshare (docs/686 §35): a pool ladder lane held from the other end is given to the swimmer too (sharelanes' search); the two climb at once
         [Tunable] public static bool kPoolShareHousehold = false;  // poolsharehh: poolshare for household and selected Sims too
         [Tunable] public static bool kCrowdPortHousehold = false;  // crowdporthh: crowdport for household and selected Sims too
@@ -858,7 +858,7 @@ namespace Ts3Fixes
         [Tunable] public static int kCrowdPortMin = 3;  // crowdport: Sims waiting for or using the portal, this one included, that make a crowd (2 at least)
         [Tunable] public static float kCrowdPortWait = 1f;  // crowdport: sim-minutes a Sim waits behind another Sim before it skips without a crowd (0-15)
         [Tunable] public static bool kRhExitShare = true;   // rhexitshare (docs/686 §50): a Sim the player does not control that leaves a rabbit hole while every exit slot is held comes out by the held slot whose last Sim came out longest ago, kRhExitGap after it (Sims clip at the door). Mounted exits, horses, riders, carriers and toddlers keep the game's wait
-        [Tunable] public static bool kRhExitShareHh = false;  // rhexitsharehh: rhexitshare for household and selected Sims too
+        [Tunable] public static bool kRhExitShareHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); rhexitsharehh: rhexitshare for household and selected Sims too
         [Tunable] public static float kRhExitGap = 1f;  // rhexitshare: sim-minutes between two Sims coming out of one exit slot (0-5)
         [Tunable] public static bool kDoorShare = false;  // doorshare (docs/674): tell ts3native which door answers do not depend on the Sim ([RouteSnap] DoorShare shares them between route jobs); needs doorgen; off until its in-game A/B
         [Tunable] public static bool kTrainBoost = true;    // trainboost (docs/569 §1): a trainer reset during Train Sim leaves the trainee's doubled Athletic / shape gain for good
@@ -1140,7 +1140,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kPrivacyShooHousehold = false; // privacyshoohh: privacyshoo for household and selected shooers too
         [Tunable] public static bool kPrivacyShooLog = false; // privacyshoolog: one privacyshoo: line per room clearing (rounds, sim-min, time the room was clear while EA waited), switch on or off
         [Tunable] public static bool kFridgeLine = true; // fridgeline (FridgeBusy.cs): an NPC's soft fail at a fridge's line (line full, pushed out, timed out, wait walk failed) is quiet; a clicked action waits and asks again
-        [Tunable] public static bool kFridgeLineHousehold = false; // fridgelinehh: fridgeline for household and selected Sims too
+        [Tunable] public static bool kFridgeLineHousehold = true; // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); fridgelinehh: fridgeline for household and selected Sims too
         [Tunable] public static bool kFridgeLineFill = false; // fridgelinefill: with fridgeline(hh), a clicked Sim washes its hands at a free sink while the fridge line is full, then tries the fridge again
         [Tunable] public static bool kSimDisposeLink = true; // simdisposelink (docs/612 §3): Sim.Dispose of an unbound Sim keeps its description's link to the live Sim (EA unbound it: next Instantiate made a duplicate Sim)
         [Tunable] public static bool kBirthdayAgers = true;    // birthdayagers (docs/571 §1): birthday party records only the first Sim who ages up

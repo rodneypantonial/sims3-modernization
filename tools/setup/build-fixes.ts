@@ -144,7 +144,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPrivacyShooHousehold value="False" />
     <kPrivacyShooLog value="False" />
     <kFridgeLine value="True" />
-    <kFridgeLineHousehold value="False" />
+    <kFridgeLineHousehold value="True" />
     <kFridgeLineFill value="False" />
     <kSimDisposeLink value="True" />
     <kWakeHooks value="False" />
@@ -203,7 +203,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPartnerPullHh value="False" />
     <kPartnerPullLog value="False" />
     <kLineSwitch value="True" />
-    <kLineSwitchHh value="False" />
+    <kLineSwitchHh value="True" />
     <kLineSwitchLog value="False" />
     <kRhSkipUnseen value="True" />
     <kRhSkipHhUnseen value="False" />
@@ -211,7 +211,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBookSkipUnseen value="True" />
     <kAlibiWalk value="False" />
     <kLineStale value="True" />
-    <kLineStaleHh value="False" />
+    <kLineStaleHh value="True" />
     <kLineStaleLog value="False" />
     <kLineStaleMinutes value="5" />
     <kAlibiWalkLog value="False" />
@@ -240,7 +240,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kNextPlanHh value="True" />
     <kNextPlanLog value="False" />
     <kSinkFree value="True" />
-    <kSinkFreeHh value="False" />
+    <kSinkFreeHh value="True" />
     <kSinkFreeLog value="False" />
     <kNextPlanNpcPerTick value="1" />
     <kNextPlanClaimMinutes value="5" />
@@ -311,7 +311,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSeatClashLog value="False" />
     <kSeatClashArrive value="False" />
     <kMopClaim value="True" />
-    <kMopClaimHh value="False" />
+    <kMopClaimHh value="True" />
     <kMopClaimLog value="False" />
     <kFamilyBath value="True" />
     <kFamilyBathHh value="True" />
@@ -1199,11 +1199,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHouseboatWaitLog value="False" />
     <kHouseboatWaitMinutes value="60" />
     <kShareLanes value="True" />
-    <kShareLanesHousehold value="False" />
+    <kShareLanesHousehold value="True" />
     <kLadderShare value="True" />
-    <kLadderShareHousehold value="False" />
+    <kLadderShareHousehold value="True" />
     <kSpiralShare value="True" />
-    <kSpiralShareHousehold value="False" />
+    <kSpiralShareHousehold value="True" />
     <kStairFlow value="True" />
     <kStairFlowHousehold value="True" />
     <kStairFlowDeg value="30" />
@@ -1259,7 +1259,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAngleEntry value="False" />
     <kAngleEntryHousehold value="False" />
     <kLaneWaitSpot value="True" />
-    <kLaneWaitSpotHousehold value="False" />
+    <kLaneWaitSpotHousehold value="True" />
     <kLaneWaitLog value="False" />
     <kBlockedUse value="True" />
     <kBlockedUseHousehold value="False" />
@@ -1310,9 +1310,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReachPlayHousehold value="False" />
     <kLineWaitLog value="False" />
     <kRhShare value="True" />
-    <kRhShareHousehold value="False" />
+    <kRhShareHousehold value="True" />
     <kServingShare value="True" />
-    <kServingShareHousehold value="False" />
+    <kServingShareHousehold value="True" />
     <kShowerTogether value="True" />
     <kShowerTogetherHousehold value="False" />
     <kShowerPee value="True" />
@@ -1344,11 +1344,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kElevSkipRepeatMin value="5" />
     <kElevTripLog value="False" />
     <kElevParked value="True" />
-    <kElevParkedHousehold value="False" />
+    <kElevParkedHousehold value="True" />
     <kElevHold value="True" />
-    <kElevHoldHousehold value="False" />
+    <kElevHoldHousehold value="True" />
     <kBathTwin value="True" />
-    <kBathTwinHousehold value="False" />
+    <kBathTwinHousehold value="True" />
     <kPoolShare value="False" />
     <kPoolShareHousehold value="False" />
     <kCrowdPort value="True" />
@@ -1357,7 +1357,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCrowdPortMin value="3" />
     <kCrowdPortWait value="1" />
     <kRhExitShare value="True" />
-    <kRhExitShareHh value="False" />
+    <kRhExitShareHh value="True" />
     <kRhExitGap value="1" />
     <kTreasureSpawnInvDup value="True" />
     <kRouteFailProbe value="True" />
