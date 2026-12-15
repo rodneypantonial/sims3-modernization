@@ -547,6 +547,7 @@ namespace Ts3Fixes
             ApplySocialRules();  // docs/2023: socialruleties (reply rule ties in a defined order), socialdesiretarget (desired social commodity per target) (+ hh)
             ApplyLeftovers();  // docs/2033: traitlearnempty (+ hh), EA bug: an empty target-trait list blocks trait learning
             ApplyPetFix();  // docs/2038: horsethrowrider, horsemountltr, horsesleepspot, shoostrayroute, littledoggreet, littledoggrowl, litterboxnausea, feedtreatskittish, lazyracing (+ hh), EA pet bugs
+            ApplyFamilyFix();  // docs/2030: marrymovefunds, movesharegiver, inlawmarriedonly, newbornparentltr, paparazzizeroweight (+ hh), EA family-tie, moving-money and paparazzi bugs
             ApplyFakeMetaSeen();  // docs/854: fakemetaseen / fakemetabackoff (ON since the 2026-12-10 import): fake meta-autonomy NPCs only onto seen / not failing lots
             ApplyPlaceholderUnseen();  // docs/854: placeholderunseen (opt-in, NPC households): children stay placeholders on unseen home lots
             ApplyDeadTuning();  // docs/2024: consignskillcurve, studybuffbonus, geniusiqboost, lunacychance (+ hh)
@@ -3701,6 +3702,16 @@ namespace Ts3Fixes
                 case "mermaidtimerhh": return Instantiator.kMermaidTimerHh;  // the same for household and selected Sims, on (EA bug, EA's own alarm)
                 case "zombiegohomehh": return Instantiator.kZombieGoHomeHh;  // EA bug fix, ON, household and selected Sims only: NPCs keep EA's go-home (OccultFix.cs, docs/2036)
                 case "brainfreezechance": return Instantiator.kBrainFreezeChance;  // EA tuning reading, OFF, every Sim (OccultFix.cs, docs/2036)
+                case "marrymovefunds": return Instantiator.kMarryMoveFunds;  // EA bug fix, ON, never the player's household money (FamilyFix.cs, docs/2030)
+                case "marrymovefundshh": return Instantiator.kMarryMoveFundsHh;  // EA bug fix, ON: the player's household gains what the family loses, and the source side when the family is or becomes the player's household
+                case "movesharegiver": return Instantiator.kMoveShareGiver;  // EA bug fix, ON, never the player's household money (FamilyFix.cs, docs/2030)
+                case "movesharegiverhh": return Instantiator.kMoveShareGiverHh;  // the same with the player's household in the move, on (EA bug, EA's own path)
+                case "inlawmarriedonly": return Instantiator.kInLawMarriedOnly;  // EA bug fix, ON, never household Sims (FamilyFix.cs, docs/2030)
+                case "inlawmarriedonlyhh": return Instantiator.kInLawMarriedOnlyHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "newbornparentltr": return Instantiator.kNewbornParentLtr;  // EA bug fix, ON, never household Sims (FamilyFix.cs, docs/2030)
+                case "newbornparentltrhh": return Instantiator.kNewbornParentLtrHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "paparazzizeroweight": return Instantiator.kPaparazziZeroWeight;  // EA bug fix, ON, never household Sims (FamilyFix.cs, docs/2030)
+                case "paparazzizeroweighthh": return Instantiator.kPaparazziZeroWeightHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "lotentrypet": return Instantiator.kLotEntryPet;  // EA bug fix, off in the v0.3.4 RC (EaBugs500.cs, docs/500)
                 case "horselotentry": return Instantiator.kHorseLotEntry;  // EA bug fix, off in the v0.3.4 RC (EaBugs500b.cs, docs/500)
                 case "socialruleties": return Instantiator.kSocialRuleTies;  // EA bug fix, ON, never household Sims (SocialRules.cs, docs/2023)

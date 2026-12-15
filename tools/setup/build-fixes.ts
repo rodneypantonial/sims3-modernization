@@ -662,6 +662,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMermaidTimerHh value="False" />
     <kZombieGoHomeHh value="False" />
     <kBrainFreezeChance value="False" />
+    <kMarryMoveFunds value="True" />
+    <kMarryMoveFundsHh value="True" />
+    <kMoveShareGiver value="True" />
+    <kMoveShareGiverHh value="True" />
+    <kInLawMarriedOnly value="False" />
+    <kInLawMarriedOnlyHh value="False" />
+    <kNewbornParentLtr value="False" />
+    <kNewbornParentLtrHh value="False" />
+    <kPaparazziZeroWeight value="False" />
+    <kPaparazziZeroWeightHh value="False" />
     <kLotEntryPet value="False" />
     <kHorseLotEntry value="False" />
     <kSocialRuleTies value="True" />
