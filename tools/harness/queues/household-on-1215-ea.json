@@ -1,5 +1,5 @@
 {
-  "note": "household-on-1215-ea (2026-12-15, written, not run; R6 of PR #3): the new household repros of docs/handoff/household-on-1215.md, for Dalexlol or the laptops. Correctness only, one game at a time via chain.ts. Every other household-repro row of that table names an existing repro (run as is with the twin on). Pinned 2026-12-16 to set redemptor-all-1216-ea169 with the version read-back 0.36.350-v035rc1. 2026-12-16 rule review: stairobjpasshh and rhexitsharehh moved to household repro first (jobs hh-rhexitsharehh-force-ea, hh-stairobjpasshh-check-ea).",
+  "note": "household-on-1215-ea (2026-12-15, written, not run; R6 of PR #3): the new household repros of docs/handoff/household-on-1215.md, for Dalexlol or the laptops. Correctness only, one game at a time via chain.ts. Every other household-repro row of that table names an existing repro (run as is with the twin on). Pinned 2026-12-16 to set redemptor-all-1216-ea169 with the version read-back 0.36.350-v035rc1. stairobjpasshh and rhexitsharehh stay ON (clip accepted, Rodney 12-16); their household proof runs (jobs hh-rhexitsharehh-force-ea, hh-stairobjpasshh-check-ea).",
   "edition": "ea",
   "stopQueueOnFail": false,
   "gateBranch": "merge/redemptor-all-1216",
@@ -12,7 +12,7 @@
       "asi": "game-copy/ts3native.asi.redemptor-all-1216-ea169",
       "iniBase": "game-copy/ts3native.ini.redemptor-all-1216",
       "fixesPackage": "game-copy/ts3fixes.package.redemptor-all-1216-ea169",
-      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh and rhexitsharehh default off after the rule review): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
+      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh, rhexitsharehh and 7 clip / snap recovery twins ON, clip accepted (Rodney 12-16)): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -74,7 +74,7 @@
       "asi": "game-copy/ts3native.asi.redemptor-all-1216-ea169",
       "iniBase": "game-copy/ts3native.ini.redemptor-all-1216",
       "fixesPackage": "game-copy/ts3fixes.package.redemptor-all-1216-ea169",
-      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh and rhexitsharehh default off after the rule review): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
+      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh, rhexitsharehh and 7 clip / snap recovery twins ON, clip accepted (Rodney 12-16)): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -136,7 +136,7 @@
       "asi": "game-copy/ts3native.asi.redemptor-all-1216-ea169",
       "iniBase": "game-copy/ts3native.ini.redemptor-all-1216",
       "fixesPackage": "game-copy/ts3fixes.package.redemptor-all-1216-ea169",
-      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh and rhexitsharehh default off after the rule review): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
+      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh, rhexitsharehh and 7 clip / snap recovery twins ON, clip accepted (Rodney 12-16)): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -193,11 +193,11 @@
     },
     {
       "id": "hh-rhexitsharehh-force-ea",
-      "note": "[est 15 min] rhexitsharehh household repro (rule review 2026-12-16: overlap twin, repro first): rhexitshare-force, six household young adults at City Hall, Sunset Valley new game; the repro sets rhsharehh / rhexitshare / rhexitsharehh off then on itself. Pass: off verdict BROKEN, on verdict FIXED (shared a held exit slot up), errors 0, no Sim reset, 0 script errors; then Rodney decides kRhExitShareHh ON.",
+      "note": "[est 15 min] rhexitsharehh household repro (ON since 12-16, clip accepted; household repro still wanted as proof): rhexitshare-force, six household young adults at City Hall, Sunset Valley new game; the repro sets rhsharehh / rhexitshare / rhexitsharehh off then on itself. Pass: off verdict BROKEN, on verdict FIXED (shared a held exit slot up), errors 0, no Sim reset, 0 script errors; FAIL = turn kRhExitShareHh back off.",
       "asi": "game-copy/ts3native.asi.redemptor-all-1216-ea169",
       "iniBase": "game-copy/ts3native.ini.redemptor-all-1216",
       "fixesPackage": "game-copy/ts3fixes.package.redemptor-all-1216-ea169",
-      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh and rhexitsharehh default off after the rule review): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
+      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh, rhexitsharehh and 7 clip / snap recovery twins ON, clip accepted (Rodney 12-16)): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -261,11 +261,11 @@
     },
     {
       "id": "hh-stairobjpasshh-check-ea",
-      "note": "[est 4 min] stairobjpasshh (rule review 2026-12-16: clip twin, repro first): stairnear-check rule check + active lot stair scan on Baseline-BP. It does NOT force an obstructed landing for a household Sim: a forced household repro (object on every lane end of a stair, household Sim ordered upstairs, stairobjpass + stairobjpasshh on) is still to write before kStairObjPassHh can go ON. Pass: repro steps ok, 0 FAIL lines, 0 script errors.",
+      "note": "[est 4 min] stairobjpasshh (ON since 12-16, clip accepted; household repro still wanted as proof): stairnear-check rule check + active lot stair scan on Baseline-BP. It does NOT force an obstructed landing for a household Sim: a forced household repro (object on every lane end of a stair, household Sim ordered upstairs, stairobjpass + stairobjpasshh on) is still to write. Pass: repro steps ok, 0 FAIL lines, 0 script errors.",
       "asi": "game-copy/ts3native.asi.redemptor-all-1216-ea169",
       "iniBase": "game-copy/ts3native.ini.redemptor-all-1216",
       "fixesPackage": "game-copy/ts3fixes.package.redemptor-all-1216-ea169",
-      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh and rhexitsharehh default off after the rule review): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
+      "pinReason": "repinned 2026-12-16 to set redemptor-all-1216-ea169 (branch merge/redemptor-all-1216: v0.3.5 final-7 + stack-map-next + Redemptor R1/R3/R4/R6/R7; stairobjpasshh, rhexitsharehh and 7 clip / snap recovery twins ON, clip accepted (Rodney 12-16)): ts3native.asi.redemptor-all-1216-ea169, ts3native.ini.redemptor-all-1216, ts3fixes.package.redemptor-all-1216-ea169, ts3agent.package.redemptor-all-1216-ea169 (docs/data/builds.json)",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [

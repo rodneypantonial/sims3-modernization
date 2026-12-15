@@ -11,12 +11,12 @@ Defaults change in `mods/ts3fixes/src/Instantiator.cs` and in the shipped tuning
 (`release-defaults-check.ts --self-check` fails when the two differ). `native/ts3native/ts3native.ini` is unchanged: its household keys
 (`DoorShareHousehold`, base `DoorShare=0`, a shared cached answer; `[Experimental] HouseholdToo`) keep 0.
 
-Counts: 54 turned ON, 26 household repro first (2026-12-16 rule review moved the clip / overlap twins `kStairObjPassHh` and `kRhExitShareHh` here) (incl. the new stairwaitendhh), 2 save matrix, 29 kept, 31 already ON (141 twins + 1 new).
+Counts: 63 turned ON (incl. 7 clip / snap recoveries turned ON 2026-12-16: clip accepted to reduce gameplay issues, Rodney 12-16; household repro still wanted as proof), 17 household repro first (incl. the new stairwaitendhh), 2 save matrix, 29 kept, 31 already ON (141 twins + 1 new).
 A twin acts only with its base switch (vanilla when the base is off); twin off = vanilla for household Sims, as before.
 
 | Twin | Base (default) | Old | New | Action | Class | Reason | Proof needed | Repro / queue job |
 |---|---|---|---|---|---|---|---|---|
-| `kStairObjPassHh` | `kStairObjPass` (true) | false | false | household repro | clip twin (rule review 12-16) | EA's fallback lane on an obstructed landing (small clip) | household repro | NEW stairobjpasshh-force (queue household-on-1215-ea) |
+| `kStairObjPassHh` | `kStairObjPass` (true) | false | true | ON, clip accepted (Rodney 12-16) | EA intent, clip | EA's fallback lane on an obstructed landing (small clip) | household repro still wanted as proof | NEW hh-stairobjpasshh-check-ea (queue household-on-1215-ea; a forced household repro is still to write) |
 | `kStairAdjHh` | `kStairAdj` (true) | false | true | ON | removes a failed route | keep-clear of a landing ignored after a failure | none (laptops / Dalexlol soak) | - |
 | `kStairFlowHousehold` | `kStairFlow` (true) | false | true | ON | removes a stop | no stop/start animation on straight stairs | none (laptops / Dalexlol soak) | - |
 | `kStairChainHousehold` | `kStairChain` (true) | false | true | ON | removes a stop | chained flights, no stop/start animation | none (laptops / Dalexlol soak) | - |
@@ -33,7 +33,7 @@ A twin acts only with its base switch (vanilla when the base is off); twin off =
 | `kSpiralShareHousehold` | `kSpiralShare` (true) | false | true | ON | share, not queue | spiral lane shared | none (laptops / Dalexlol soak) | - |
 | `kLaneWaitSpotHousehold` | `kLaneWaitSpot` (true) | false | true | ON | removes a failed route | wait where the Sim stands when no waiting spot | none (laptops / Dalexlol soak) | - |
 | `kRhShareHousehold` | `kRhShare` (true) | false | true | ON | share, not queue | rabbit hole door shared | none (laptops / Dalexlol soak) | - |
-| `kRhExitShareHh` | `kRhExitShare` (true) | false | false | household repro | overlap twin (rule review 12-16) | exit by a held slot (clip at the door) | household repro | NEW rhexitsharehh-force (queue household-on-1215-ea) |
+| `kRhExitShareHh` | `kRhExitShare` (true) | false | true | ON, clip accepted (Rodney 12-16) | share, not queue, clip | exit by a held slot (clip at the door) | household repro still wanted as proof | NEW hh-rhexitsharehh-force-ea (rhexitshare-force, queue household-on-1215-ea) |
 | `kServingShareHousehold` | `kServingShare` (true) | false | true | ON | share, not queue | platter shared | none (laptops / Dalexlol soak) | - |
 | `kSinkFreeHh` | `kSinkFree` (true) | false | true | ON | share, not queue | free sink instead of the line | none (laptops / Dalexlol soak) | - |
 | `kLineSwitchHh` | `kLineSwitch` (true) | false | true | ON | share, not queue | free twin object after the wait (own picks only) | none (laptops / Dalexlol soak) | - |
@@ -72,14 +72,14 @@ A twin acts only with its base switch (vanilla when the base is off); twin off =
 | `kFlagWaitHh` | `kFlagWait` (true) | false | true | ON | EA bug | restores EA's intended result (its file's [verified] note) | none (laptops / Dalexlol soak) | - |
 | `kPortalAskHousehold` | `kPortalAsk` (true) | false | true | ON | EA bug | planner answers locked where the portal refuses anyway | none (laptops / Dalexlol soak) | - |
 | `kBoxStallWaitHousehold` | `kBoxStallWait` (true) | false | true | ON | EA bug | EA's loop has no timeout; wait capped, horse's action stays queued | none (laptops / Dalexlol soak) | - |
-| `kBlockedUseHousehold` | `kBlockedUse` (true) | false | false | household repro | clip/snap recovery | walk through objects or put on the slot | household repro | blockeduse-check, blockeduse-force |
-| `kSocialJigClipHousehold` | `kSocialJigClip` (true) | false | false | household repro | clip recovery | walk through a pair jig | household repro | socialjigclip-force |
-| `kTendClipHh` | `kTendClip` (true) | false | false | household repro | clip recovery | walk through what boxes a plant | household repro | tendclip-check |
+| `kBlockedUseHousehold` | `kBlockedUse` (true) | false | true | ON, clip accepted (Rodney 12-16) | clip/snap recovery | walk through objects or put on the slot | household repro still wanted as proof | blockeduse-check, blockeduse-force |
+| `kSocialJigClipHousehold` | `kSocialJigClip` (true) | false | true | ON, clip accepted (Rodney 12-16) | clip recovery | walk through a pair jig | household repro still wanted as proof | socialjigclip-force |
+| `kTendClipHh` | `kTendClip` (true) | false | true | ON, clip accepted (Rodney 12-16) | clip recovery | walk through what boxes a plant | household repro still wanted as proof | tendclip-check |
 | `kFireClipHh` | `kFireClip` (true) | false | false | household repro | clip/snap recovery | walk through furniture and fire, snap 1.5 m last | household repro | fire-clip |
-| `kUnstuckHousehold` | `kUnstuck` (true) | false | false | household repro | clip recovery | walk out through objects (12 m) | household repro | unstuck-force |
-| `kReachUseHousehold` | `kReachUse` (true) | false | false | household repro | clip/snap recovery | near place; slot chores take blockeduse's clip/snap | household repro | reachuse-check, reachuse-force |
-| `kReachUse2Household` | `kReachUse2` (true) | false | false | household repro | clip/snap recovery | clip walk, faded snap 1.5-2 m | household repro | reachuse2-force |
-| `kReachMoreHousehold` | `kReachMore` (true) | false | false | household repro | clip recovery | clip walk to a ring (no snap) | household repro | reachmore-scare-force |
+| `kUnstuckHousehold` | `kUnstuck` (true) | false | true | ON, clip accepted (Rodney 12-16) | clip recovery | walk out through objects (12 m) | household repro still wanted as proof | unstuck-force |
+| `kReachUseHousehold` | `kReachUse` (true) | false | true | ON, clip accepted (Rodney 12-16) | clip/snap recovery | near place; slot chores take blockeduse's clip/snap | household repro still wanted as proof | reachuse-check, reachuse-force |
+| `kReachUse2Household` | `kReachUse2` (true) | false | true | ON, clip accepted (Rodney 12-16) | clip/snap recovery | clip walk, faded snap 1.5-2 m | household repro still wanted as proof | reachuse2-force |
+| `kReachMoreHousehold` | `kReachMore` (true) | false | true | ON, clip accepted (Rodney 12-16) | clip recovery | clip walk to a ring (no snap) | household repro still wanted as proof | reachmore-scare-force |
 | `kReachPlayHousehold` | `kReachPlay` (true) | false | false | household repro | placement change | household parent's put-down on the nearest free floor (household-only path) | household repro | reachplay-merged, reachplay-siblings, reachplay-perform |
 | `kPetRelaxHousehold` | `kPetRelax` (true) | false | false | household repro | clip + choice | walk through at once, lying pet moved off a lane end | household repro | petrelax-check, petrelax-force |
 | `kFridgeSkipHh` | `kFridgeSkip` (true) | false | false | household repro | skip (memo in one run) | a failed fridge not tried again in the same put-away | household repro | fridgeskip-check |
@@ -170,6 +170,16 @@ household Sim walks on through the jam. Never a reset, never a teleport, never e
 9532 errors. `kCounterSlots` 9530 -> 9540 and a `docs/registry.md` row (marked PROPOSED). Checks: `tools/selftest/stairwaitend`
 (10 cases, PASS); repros `stairwaitendhh-check`, `stairwaitendhh-landing`; queue `tools/harness/queues/household-on-1215-ea.json`
 (not run, pins not built). Mod code [not compiled] against the game.
+
+## Clip accepted (Rodney 2026-12-16)
+
+Rodney 12-16: "allow clipping if it's to reduce gameplay issues". `kStairObjPassHh` and `kRhExitShareHh` stay ON; the clip / snap
+recovery twins whose base is ON and ran in game go ON too: `kBlockedUseHousehold`, `kSocialJigClipHousehold`, `kTendClipHh`,
+`kUnstuckHousehold`, `kReachUseHousehold`, `kReachUse2Household`, `kReachMoreHousehold`. Each row: "ON, clip accepted (Rodney 12-16),
+household repro still wanted as proof" (repros as listed). Kept as they were: `kFireClipHh` (base `fireclip` ON since the v0.3.4 RC
+but offline-proven only, no in-game run in `tools/harness/sets/proven-fixes.txt`), `kPetRelaxHousehold` (also changes a pet's choice),
+`kReachPlayHousehold` (placement change), the skip / memo twins and every twin whose base is off or never ran. Teleport, fake, skip,
+cut, cache and save-touching twins stay OFF.
 
 ## Mismatches settled
 

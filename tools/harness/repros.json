@@ -177070,7 +177070,8 @@
           ],
           "maxS": 300,
           "everyS": 1,
-          "hollow": "the six never all got inside City Hall"
+          "hollow": "the six never all got inside City Hall",
+          "sameMaxS": 150
         }
       },
       {
@@ -177163,7 +177164,8 @@
           ],
           "maxS": 300,
           "everyS": 1,
-          "hollow": "the six never all came out of City Hall"
+          "hollow": "the six never all came out of City Hall",
+          "sameMaxS": 150
         }
       },
       {
@@ -177339,7 +177341,8 @@
           ],
           "maxS": 300,
           "everyS": 1,
-          "hollow": "the six never all got inside City Hall"
+          "hollow": "the six never all got inside City Hall",
+          "sameMaxS": 150
         }
       },
       {
@@ -177432,7 +177435,8 @@
           ],
           "maxS": 300,
           "everyS": 1,
-          "hollow": "the six never all came out of City Hall"
+          "hollow": "the six never all came out of City Hall",
+          "sameMaxS": 150
         }
       },
       {
@@ -227878,7 +227882,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 60
         }
       },
       {
@@ -227901,7 +227906,8 @@
           ],
           "everyS": 0.25,
           "maxS": 90,
-          "hollow": "the active Sim never entered a straight stair walk (off arm)"
+          "hollow": "the active Sim never entered a straight stair walk (off arm)",
+          "sameMaxS": 60
         }
       },
       {
@@ -227956,7 +227962,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 60
         }
       },
       {
@@ -227979,7 +227986,8 @@
           ],
           "everyS": 0.25,
           "maxS": 90,
-          "hollow": "the active Sim never entered a straight stair walk (on arm)"
+          "hollow": "the active Sim never entered a straight stair walk (on arm)",
+          "sameMaxS": 60
         }
       },
       {

@@ -232,7 +232,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStairAdj value="True" />
     <kStairAdjHh value="True" />
     <kStairObjPass value="True" />
-    <kStairObjPassHh value="False" />
+    <kStairObjPassHh value="True" />
     <kStairReset value="True" />
     <kStairResetHh value="False" />
     <kSeatReach value="True" />
@@ -369,7 +369,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTendSkip value="True" />
     <kTendSkipHh value="False" />
     <kTendClip value="True" />
-    <kTendClipHh value="False" />
+    <kTendClipHh value="True" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
     <kWildLotSkipWalkHours value="8" />
@@ -1228,7 +1228,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFrontRoomOnce value="False" />
     <kFrontRoomOnceHh value="False" />
     <kSocialJigClip value="True" />
-    <kSocialJigClipHousehold value="False" />
+    <kSocialJigClipHousehold value="True" />
     <kStandWaitNoDest value="True" />
     <kCelebWaitReact value="True" />
     <kAutographFan value="True" />
@@ -1265,7 +1265,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLaneWaitSpotHousehold value="True" />
     <kLaneWaitLog value="False" />
     <kBlockedUse value="True" />
-    <kBlockedUseHousehold value="False" />
+    <kBlockedUseHousehold value="True" />
     <kMakeBedBoth value="True" />
     <kMakeBedBothHousehold value="False" />
     <kMakeBedBothLog value="False" />
@@ -1298,13 +1298,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPetRelaxPortalClear value="1.25" />
     <kPetRelaxLog value="False" />
     <kReachUse value="True" />
-    <kReachUseHousehold value="False" />
+    <kReachUseHousehold value="True" />
     <kReachUseLog value="False" />
     <kReachUse2 value="True" />
-    <kReachUse2Household value="False" />
+    <kReachUse2Household value="True" />
     <kReachUse2Log value="False" />
     <kReachMore value="True" />
-    <kReachMoreHousehold value="False" />
+    <kReachMoreHousehold value="True" />
     <kReachDoor value="False" />
     <kReachDoorHousehold value="False" />
     <kReachProp value="True" />
@@ -1328,7 +1328,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSocialReachHousehold value="True" />
     <kSocialReachLog value="False" />
     <kUnstuck value="True" />
-    <kUnstuckHousehold value="False" />
+    <kUnstuckHousehold value="True" />
     <kUnstuckLog value="False" />
     <kElevSkip value="True" />
     <kElevSkipHousehold value="False" />
@@ -1360,7 +1360,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCrowdPortMin value="3" />
     <kCrowdPortWait value="1" />
     <kRhExitShare value="True" />
-    <kRhExitShareHh value="False" />
+    <kRhExitShareHh value="True" />
     <kRhExitGap value="1" />
     <kTreasureSpawnInvDup value="True" />
     <kRouteFailProbe value="True" />
