@@ -224,6 +224,7 @@ tools/setup/publicize.ts
 tools/sigmap.ts
 tools/static/check-live-map.ts
 tools/static/game-data-check.ts
+tools/static/household-sleep-hooks.ts
 tools/static/reflect-members-check.ts
 tools/static/refs-resolve-check.ts
 tools/static/ui-subscription-scan.ts

@@ -320,7 +320,286 @@ Save run (about 15 min): savestackmap on, a busted party or `gohome-walkstyle-le
 
 Counters: hand-overs count into gohomewalk's 2477 and vhomewalk's 3402 (released or handed), errors 2478 / 3404; own slots are asked for. Default unchanged: nothing happens with savestackmap off.
 
-## 16. Lambdas and closures of ours in a save (2026-12-15, static on EA 1.69 plus one real dump)
+## 16. The next deciding hooks, and the two held routes of round 2 (2026-12-15, branch `duet/stack-map-hooks-3`, static, not compiled, not run in the game)
+
+Answers the first part of the request after round 2 on EA (2fd696d8b: 124 stacks, 15 mapped, both household Sims among them). Rule as in §13-15: a hook joins `sSmAllowed` only when nothing after EA's body is lost when its frame is dropped, a household Sim loses nothing, nothing of ours is saved (none of the files below has a `[PersistableStatic]`), and no helper of ours sits between hook and body (none goes on `sSmHelpers`). No hook body changed: `tools/selftest/hookbodies` now compares 3242 methods (9 more, the new classes) with `release/v035-final-3`, only the two known `BuffAddHook` diffs. Every line is [read in the code] unless marked.
+
+### 16.1 The six deciding hooks (and the one that shares a method)
+
+| Hook (file:line, target) | After EA's body | Verdict |
+|---|---|---|
+| `CpExitHook` (`CrowdPort.cs:324`, `RabbitHole.AnimateExitRabbitHole`, 5 arguments) | nothing: every path ends `return ExitOrig(...)`. crowdport's NPC exit wait (`CpExitWait`, our own `Simulator.Sleep`) runs before the body, then the body gets `skipWait` true; a Sim asleep in that wait has no body under the hook ("our code sleeps"). Household only with crowdporthh | **on the list** |
+| `RheEnterHook` (`RhEntry627.cs:166`, `RabbitHole.RouteNearEntranceAndEnterRabbitHole`) | with rhentryrelax (ON) and a failed body: `Relaxed`, an unseen NPC's route-less or alternate-slot entry; it returns false for `IsPlayerSim` and the selected Sim before it acts. Skipped = EA's failure (exit reason RouteFailed, false). `EnterPre` (rabbitholedirect, the rabbithole shortcut) runs before the body | **on the list**. With rhentryrelax on and a `beforeEntering` delegate the body's argument is our wrapper (a closure of ours): that stack stays "object of ours" [inferred: most rabbit hole interactions pass one, `RabbitHoleDirect.cs` comment]. Mapping it would mean writing EA's delegate in place of the wrapper's argument value: about 1-2 h plus one save run, not built |
+| `CbTruckHook` (`CloudedBorn.cs:1370`, `FoodTruckBase.OneShotRouteToLot`; `IceHook` on the `IceCreamTruck` override) | nothing: `PageDest(); RouteOrig();` (the page-in runs before). A truck's task, no Sim | **on the list** |
+| `IceCreamHook` (`IceCreamDirect.cs:41`, `IceCreamTruck.OneShotRouteToLot`, went in before `CbTruckHook`'s `IceHook`) | nothing: both paths end `OneShotOrig(); return;`; the direct skip (`IcFinish`) runs EA's after-drive steps with no body under the hook | **on the list** (the second hook on the ice cream truck's method; without it that method stays "not reviewed") |
+| `SlrPartsHook` (`SlotRetry.cs:158`, `SimRoutingComponent.RouteToUnusedPart`) | `finally` puts `PlayRouteFailFrequency` back after the first try (slotretry ON: `NeverPlayRouteFail` during the body), then up to 2 retries, every human Sim, household included | **out**, as §13.4: a mapped stack leaves the Sim without route-fail balloons for good. The save holds the changed value whatever the map does [inferred: that the field is saved is not read]. Fix without a body change: read the hook frame's `freq` local and write it to the Sim at the save's start, set it back after; needs where the Sim's field is written (in or outside `TaskStateCollection.Write`) [not known]: about 1-2 h plus one save run |
+| `DanceFloorDiagHook` (`DanceFloorDiag.cs:40`, `DanceFloor.FindAndRouteOntoADanceFloorWithFollower`) | switch path off (dancefloorlistguard and -diag off): counters only (`c[893]`, and `c[894]` on EA's own throw) | **on the list**, but in the default (dancefloorlistguard ON) the hook never calls EA's body: `DfGuard` runs EA's steps over a snapshot and calls `RouteOntoADanceFloorWithFollower` itself, so the stack is "our helper calls the body" with `by=DanceFloorDiagHook`. There is no EA frame of this method to write; a household Sim dancing with a follower keeps that stack: **open** for the household list (the guard is an EA bug fix; only a load with the mod resumes it) |
+| `EpkApproachHook` (`ElevParked.cs:48`, `ElevatorDoorsPortalComponent.OnApproachingPortalObject`) | on success, `sEpkCarAt[column] = doors` (where the car stopped, our memory) and a counter | **on the list**: skipped, the memo keeps the column's older stop. The next boarding at these doors waits EA's 7 minutes (EA's behaviour); one at the older stop with an empty car gets the doors opened at once, for NPCs, household only with elevparkedhh (off). Finding, not from the map: `sEpkCarAt` is never cleared at a world load, so after any load in the same session it holds the old session's stops; the file's comment ("after a load the position is unknown") holds only if object ids change at a load [inferred] |
+
+Same method, second hook (`SmRecord` marks a method not reviewed when any hook on it is unlisted): `AnimateExitRabbitHole`, `RouteNearEntranceAndEnterRabbitHole` (`RabbitHoleHook.EnterPre` is a call, not a hook), `FoodTruckBase.OneShotRouteToLot`, `RouteToUnusedPart`, `FindAndRouteOntoADanceFloorWithFollower` and `OnApproachingPortalObject` carry one hook of ours each; `IceCreamTruck.OneShotRouteToLot` carries `IceCreamHook` and `CbTruckHook`, both listed now. The round-2 stack named `CbTruckHook` on `FoodTruckBase.OneShotRouteToLot`, so it was a food truck. Hooks on callees that may decide these stacks next: `RabbitHoleHook.OutsideHook` (`RabbitHole.RouteOutside`, EA's entry retries: nothing after the body, `return OutsideOrig(...)`) and `RxsSlotHook` (`RabbitHole.GetExitSlot`), both unlisted, not reviewed here.
+
+### 16.2 BuRouteHook "holds a change", two stacks, under the round-2 rule
+
+Round 2 (`test/stack-map-round2-1215`) holds a `DoRoute` frame when the route's `DoRouteFail` is off and a bool local of `RouteHook`'s frame is true (`show`, or the return value's local). `show` is set only in the quiet walk: `RouteBlocked` returned `kStQuiet`, which only `RouteView` gives, only before a walk, only when `VlBegin` found a view kind (`ViewLenientCore.Kind`: Contemplate, ViewObjects, a performer's Watch, WatchTV, WatchTheStars) as the Sim's running interaction.
+
+| Stack (hooks) | Quiet walk? | A route of ours? | Most likely [inferred] |
+|---|---|---|---|
+| `VclSubHook0`, `FvRouteHook`, `VlGetInCarHook`, `BuRouteHook` | no: the running interaction is a visit trip (another mod's `VisitCommunityLot` subclass), not a view kind | no: `VclSubHook0` only shortcuts before `RunOrig`, `FvRouteHook` passes the follower list on, `VlGetInCarHook` counts; none walks a route of its own | a walk to or into the car whose flag EA's get-in step cleared [guess: not read], read as held because a bool local was true outside the quiet walk |
+| `PpcHook`, `PrHook`, `SflRouteHook`, `BuRouteHook` | no: `FollowCelebrity` is no view kind | no: `PrHook`'s own copy (paparazziradius, off) walks by `actor.DoRoute` with no body under `PrHook`, and `SaveStackMap.Body` would refuse it at `PrHook` ("another method between") before `DoRoute` | EA's own `RouteCloseToSim` route, which sets `DoRouteFail = false` itself (our copy keeps EA's step order); held because a bool local was true |
+
+So neither hold is a change of ours: the save already writes EA's value, and nothing has to be finished before the save. Both are NPCs (both household Sims of the run were mapped). Why a bool local reads true without the quiet branch is not known. Candidates: the frame's locals were not cleared on entry (mint clears `RuntimeMethod +0x3C` bytes when flag `0x800` is set, docs/130; whether the swapped header brings `RouteHook`'s size and flag is not read) [guess]; or the Sim whose `DoRoute` runs is not the one whose interaction is on the stack (a follower) and its running interaction is a view kind [unlikely]. Our branch's rule (`sSmQuiet`, noted by `VlQuietEnd`) never noted these routes, so it maps both [inferred].
+
+For the merge (no code here: the round-2 `SmValues` is not on this branch, and no sleeping body changes): hold only when the frame read says quiet **and** the Sim's running interaction is a view kind (`VlKindOf`, read only), or the route was noted this session; and print the route flag and the three locals in the held stack line. About 45 min with suite cases, one save run (the same make-on job) to see the values. A real quiet walk (viewlenient on, NPC only unless viewlenienthh) stays held; writing EA's flag for it needs the `Route` to be written inside `TaskStateCollection.Write`, so `SmWriteHook` could set it before `WriteOrig` and clear it in its `finally` [not known], about 1 h plus a save run.
+
+### 16.3 Tests
+
+`tools/selftest/savestackglue` (`Reviewed`): each of the six new classes is mapped with EA's body asleep under it and refused with a helper between; `SlrPartsHook` stays "hook not reviewed"; `IceCreamHook` under `CbTruckHook` on one method is mapped through both stubs. Mutants in `SaveStackHooks.cs`: one per new entry, one that lists `SlrPartsHook`, one that puts `DanceFloorDiagHook` on `sSmHelpers`. Not known: the position checks of these hooks on real stacks (a `savestackdump` run), and the round-2 bool values of the two held frames.
+
+## 17. Household stacks: every hook that can sleep (2026-12-15, branch `duet/stack-map-hooks-3`, static, not run in the game)
+
+Answers the second part of request 7715970837: every hook of ours that can sleep on a household Sim's stack, seen in a dump or not, with a verdict. **We cannot say "household never restarts" yet**: 157 hook classes have a real path to a wait, run for household Sims in the v0.3.5 tuning and are not on `sSmAllowed`. Marks as in §13; most verdicts here come from a scan, so read the limits in 17.6. Likely the most frequent of them [inferred from the targets, not measured]: `AutMetaHook` and `AutLocalHook` (AutShadow, installed always, pass-through while `autshadow` is off) sit on `Autonomy.ScoreInteractionsForMetaAutonomy` / `ScoreInteractionsOnObjects`, which sleep in `YieldIfPossible` during every autonomy pass of a household Sim with free will.
+
+### 17.1 Counts (hook classes)
+
+| Verdict | Classes | Of these |
+|---|---|---|
+| listed (`sSmAllowed`) | 35 | `VclSubHook0`-`5` counted once; `VnInst` is on the list but never installed (§12) |
+| in review (G) | 7 | `CpExitHook`, `RheEnterHook`, `CbTruckHook`, `SlrPartsHook`, `DanceFloorDiagHook`, `EpkApproachHook`, `BuRouteHook` (listed, its held stacks in review) |
+
+Outcome of §16 (same branch): `CpExitHook`, `RheEnterHook`, `CbTruckHook`, `EpkApproachHook`, `DanceFloorDiagHook` and `IceCreamHook` (second hook on the ice cream truck's method) joined the list, so listed is 41 now; `DanceFloorDiagHook` stays open for household stacks while dancefloorlistguard runs EA's steps from a helper; `SlrPartsHook` stays open (route-fail frequency put back after the body); `BuRouteHook`'s two held stacks are NPCs (§16.2). The CSV is not regenerated for this.
+| not needed | 411 | 300 cannot yield (swap table); 53 not installed with the v0.3.5 tuning; 27 UI, CAS, save, spawner or story-progression targets; 22 NPC or no-Sim roles read by hand; 9 other mods' own tasks |
+| **open, strong path** | **157** | 28 nothing of ours after the body, 3 a helper calls the body, 126 code of ours after the body |
+| open, weak path | 555 | the call graph reaches a yield only through an unrelated override or a long chain [inferred: most never sleep in play] |
+| not classified | 1 | `AutLocHook` (`Localization.LocalizeString`, weak): its install path was not found by the scan |
+
+1,166 hook classes in `docs/data/swap-stack-audit.csv`, 866 of them with a swap that can yield. Hooks swapped outside that table: 17.5.
+
+### 17.2 How each verdict was reached
+
+`tools/static/household-sleep-hooks.ts --write` writes the full table, one row per hook class, open first, to `docs/data/household-sleep-hooks.csv` (columns: verdict, yield strength, reason, shape, install path, targets). Per class:
+
+1. **Can sleep**: the swap table's `yields` column (managed call graph of the 1.67 assemblies, every override of a virtual call followed) [verified for the path, not for play]. A path is **strong** when it reaches a waiting EA method (animation, route, sync, loop, `Simulator.Sleep`) before any hop through an unrelated class's override, or the row was written by hand; else **weak** (paths through a buoy's state machine, a skill meter's `Dispose`, a posture idle, `Localization`, getters) [inferred].
+2. **Installed in v0.3.5**: the `Patch` call (or a wrapper such as `Hook(failed, ..)` and AutShadow's helper) and every caller up to `Apply` (C# defaults, docs/124 §17.8), `ApplyTuned` (package tuning) or the world-load handlers in `Instantiator`. Gates are `if (..) return;` before the call and `if (..)` / `else` around it; only conditions made of switch reads are evaluated, with `TUNING_XML` of `origin/release/v035-final-3` (`tools/setup/build-fixes.ts`), else its `[Tunable]` default [verified by reading for the 16 switches of the not-installed hooks, all False in the release]. The scan agrees with §3 on `WpSimHook` and `LsWaitHook`.
+3. **On a household stack**: a hook installed for a Sim method runs for every Sim; an `IsPlayerSim` or `HouseholdExempt` early-out does not help, because the hook frame stays under EA's body either way. So only the target's role can rule a household Sim out: UI, CAS, save and spawner targets by name, and the 22 read by hand below [inferred].
+4. **What blocks an open one** (the hook method's own text around the stub call): nothing after the body (`return Orig(..)` last, no `finally`), a helper of ours calls the body, or code of ours after it. Not checked by the scan: by-reference arguments into the hook frame, changes held during the body (`SlrSlotsHook`, §13.4), our own waits.
+
+### 17.3 Open, strong path (157)
+
+Sorted by what blocks them: the first 28 are the cheap ones (review as in §13: a by-reference argument, a change held during the body, our own wait). "Apply" = installed always, pass-through while its switch is off: the frame is there anyway.
+
+| Hook | Target (EA method) | What blocks it | Installed (v0.3.5 tuning) |
+|---|---|---|---|
+| `B12LvHook` | SocialComponent.LeaveConversation | nothing after the body: review to list | Apply |
+| `B13MfHook` | Fishing.HaveFishMounted.RunFromInventory | nothing after the body: review to list | Apply |
+| `BBsHook` | BoatMultipleOccupancy.OnRouteStarted | nothing after the body: review to list | Apply |
+| `BBsfTubHook` | Bathtub.DoTakeBathPreLoop | nothing after the body: review to list | Apply |
+| `BCgHook` | CatJungleGym.WatchCatJungleGym.Run | nothing after the body: review to list | Apply |
+| `BSt1PkHook` | PokerTable.WaitForPlayersToCompleteAction | nothing after the body: review to list | Apply |
+| `BSt1SmHook` | SlotMachine+PlaySlots.Run | nothing after the body: review to list | Apply |
+| `BTgHook` | AthleticGameObject.TrainSim.Run | nothing after the body: review to list | Apply |
+| `BoatRouteNullHook` | Vehicles.Boat.RouteBoatToLandOnWayToPosition | nothing after the body: review to list | Apply |
+| `BpwWaitHook` | BarAdvanced+PutDownCarriedObjectHelper.Wait | nothing after the body: review to list | Apply |
+| `BrcRunHook` | Boat.BoatAround.Run | nothing after the body: review to list | Apply |
+| `BridgeGuardStanceHook` | Socializing.SocialComponent.GoToStance | nothing after the body: review to list | Apply |
+| `CarryHook` | CarrySystem.EnterWhileHolding | nothing after the body: review to list | Apply |
+| `CdHook` | Toilet.Clean.Run | nothing after the body: review to list | Apply |
+| `CfReactHook` | Celebrity.OnEntered | nothing after the body: review to list | ApplyTuned if !(!kCelebWaitReact && !kAutographFan) & kCe... |
+| `E500BindHook` | VoodooDoll+Bind.RunFromInventory | nothing after the body: review to list | Apply |
+| `EskSkipHook` | ElevatorDoors.ElevatorDoorsPortalComponent.TryTeleportSkip | nothing after the body: review to list | ApplyTuned |
+| `FlowersInUseHook` | Socializing.SocialInteractionA.Cleanup | nothing after the body: review to list | Apply |
+| `LswExitHook` | SimQueue.WaitForExitReasonOnSim | nothing after the body: review to list; lineswitch, our own wait step | ApplyTuned |
+| `PeBreakHook` | PrivateEyeInteractions.BreakIntoHouse.Run; PrivateEyeInteractions.BreakI... | nothing after the body: review to list | Apply |
+| `PetPuddleHook` | Terrain.DrinkPuddle.Run; Terrain.PlayInPuddle.Run | nothing after the body: review to list | Apply |
+| `RabbitHoleHook` | RabbitHole.RouteOutside | nothing after the body: review to list; `OutsideHook`: counters and rhoutside before, `return OutsideOrig(..)` last; frames seen in the EA laptop dump (docs/1018) | Apply |
+| `RideRunHook` | Sim.Mount.Run; Sim.Dismount.Run; Sim.BeingDismounted.Run | nothing after the body: review to list | Apply |
+| `SlHook` | BoxOfDanger.DoTrick.Cleanup; BoxOfDanger.DoTrick.LowLODPose; BoxOfDanger... | nothing after the body: review to list | Apply |
+| `SrfPlayHook` | SimQueue.PlayRouteFail | nothing after the body: review to list | Apply |
+| `UnsBookHook` | Bookshelf_ReadSomething.Run | nothing after the body: review to list | ApplyTuned |
+| `VfwFadeHook` | GameObject.FadeOut | nothing after the body: review to list | ApplyTuned if vhomefadewalk |
+| `WsrHook` | WeatherStone.AnimateChangeWeatherStoneState | nothing after the body: review to list | Apply |
+| `AutLocalHook` | Autonomy.Autonomy.ScoreInteractionsOnObjects | a helper of ours calls the body; autonomy scoring yields (`YieldIfPossible`): every household Sim with free will | Apply |
+| `MotivesUpdateHook` | Motives.UpdateMotives | a helper of ours calls the body; motive update on the Sim's update | Apply |
+| `RouteBackoffHook` | ScriptCore.Route.Plan; ScriptCore.Route.Replan; ScriptCore.Route.PlanFro... | a helper of ours calls the body; our own sleeps under the hook (gap 3, §14.1) | Apply |
+| `AutMetaHook` | Autonomy.Autonomy.ScoreInteractionsForMetaAutonomy | code after the body; as AutLocalHook | Apply |
+| `B12EpHook` | CatHuntingComponent.PetEatPrey.Run; CatHuntingComponent.PetEatPrey.Share... | code after the body | Apply |
+| `B12FfHook` | TraitFunctions.FearOfHumansFaint.Run | code after the body | Apply |
+| `B12FtgHook` | CookingFoodTray_Prepare.BringTrayToGrill | code after the body | Apply |
+| `B12IlHook` | Terrain.MakeIgloo.Run | code after the body | Apply |
+| `B12LbHook` | Environment.LeafPile+Burn.Run | code after the body | Apply |
+| `B12MtHook` | MagicianCareer.MagicianSocialTricks.Run | code after the body | Apply |
+| `B12PdHook` | SleepAndNapOnObject.SleepLoop | code after the body | Apply |
+| `BBtTipHook` | MagicBroomArena.RouteToTipJar | code after the body | Apply |
+| `BCgtHook` | Computer.PlayComputerGames.Run | code after the body | Apply |
+| `BE2Hook` | ElevatorInterior.ElevatorPortalComponent.OnPortalStart | code after the body | Apply |
+| `BEp2BaHook` | HobbiesSkills.MagicBroomArena+RideBroomArena.AfterRouteRun | code after the body | Apply |
+| `BEp3BmHook` | BoxOfMystery.WooHooInBoxOfMystery.Run | code after the body | Apply |
+| `BEp3BsHook` | Rewards.BodySculptor+ChangeShape.Run | code after the body | Apply |
+| `BEp4BpHook` | AcademicBusinessPlanner.UseBusinessPlanner.Run | code after the body | Apply |
+| `BEp4DsHook` | DoggySwimHere.RouteActorToDestination | code after the body | Apply |
+| `BEp4FrHook` | TombFragmentedObject+Reconstruct.RunFromInventory | code after the body | Apply |
+| `BEp4JgHook` | JungleGymLookOutTower.RouteOutOfJungleGym | code after the body | Apply |
+| `BEp4TpHook` | TeenParty.BreakUpParty.Run | code after the body | Apply |
+| `BEp5SpHook` | ActorSystems.BuffSoakedPet+ShakeWaterOff.Run | code after the body | Apply |
+| `BFbHook` | SocialInteractionA.Cleanup | code after the body | Apply |
+| `BGgHook` | HobbiesSkills.Guitar+Play.Run | code after the body | Apply |
+| `BHcHook` | Miscellaneous.Homework+CopyHomework.LoopDel | code after the body | Apply |
+| `BMsHook` | OccultMermaid.SummonShark.Run | code after the body | Apply |
+| `BPdHook` | Door+PrankDoorbellDitch.Run | code after the body | Apply |
+| `BPgRunHook` | ActorSystems.Pregnancy+InternalHaveBabyHome.Run | code after the body | Apply |
+| `BScHook` | ScavengerOpportunity.OnAdded | code after the body | Apply |
+| `BSt1HtHook` | Hypnotizer.PerformTrick.Run | code after the body | Apply |
+| `BSt1StHook` | SaunaClassic+BatheInWater.Run | code after the body | Apply |
+| `BbHook` | BubbleBar+BlowBubbles.Run | code after the body | Apply |
+| `BfRunHook` | BonFire.SpiceItUp.Run | code after the body | Apply |
+| `BkRouteHook` | BedMakeBed.Route | code after the body | ApplyTuned if !(!BunkMakeBedCore.Install(kBunkMakeBed, kB... |
+| `BlLaneHook` | BowlingLane.RouteToBowl; BowlingLane.EndBowlerTurn | code after the body | Apply |
+| `BoatLandStuckHook` | Boat.GetOutOfBoat.Run | code after the body | Apply |
+| `BoatLegHook` | BoatFollowSubPathRouteAction.PerformAction | code after the body | Apply |
+| `BookCarryHook` | Book.StopUsingBook | code after the body | Apply |
+| `CareerSkillNullHook` | Careers.Career.GiveCareerLevelSkills | code after the body | Apply |
+| `CfBasketHook` | PicnicBasket.CleanUp.Run | code after the body | Apply |
+| `CfPitHook` | FirePit+PutAway.Run | code after the body | Apply |
+| `DrPinBonehildaHook` | BonehildaCoffin.SpawnBonehilda | code after the body | Apply |
+| `DrPinCoopHook` | ChickenCoopClassic+HarvestEggs.Run | code after the body | Apply |
+| `DrPinFvHook` | FVShoppingRegister+TendRegister.Run | code after the body | Apply |
+| `DrPinIceCreamHook` | IceCreamMaker+MakeDeepFriedIceCreamFritter.Run | code after the body | Apply |
+| `DrPinLemonBuyHook` | LemonadeStand+Purchase.Run | code after the body | Apply |
+| `DrPinLemonHelpHook` | LemonadeStand+GetPsychiatricHelp.Run | code after the body | Apply |
+| `DrPinLemonSellHook` | LemonadeStand+Sell.Run | code after the body | Apply |
+| `DrPinPicnicHook` | PicnicBasket+SitDown.Run | code after the body | Apply |
+| `DrPinPlaypenHook` | PlaypenClassic+InPenIdle.Run | code after the body | Apply |
+| `DrPinStoneHook` | PhilosopherStone+TransmuteGold.Run | code after the body | Apply |
+| `DrPinTeppanyakiHook` | TeppanyakiGrill+TGCook.Run | code after the body | Apply |
+| `E500LotEntryHook` | Lot.PlanRouteIntoLot | code after the body | Apply |
+| `E500OutsideHook` | PlaypenClassic+PlayWithOutsideSim.Run | code after the body | Apply |
+| `E500SocialHook` | PlaypenClassic+PlaySocial.Run | code after the body | Apply |
+| `E500TakeOutHook` | PlaypenClassic+TakeOut.Run | code after the body | Apply |
+| `Ep2CaveHook` | sEp2Cave.Run | code after the body | ApplyTuned |
+| `Ep2PingPongHook` | sEp2PingPong.Run | code after the body | ApplyTuned |
+| `Ep2SerenadeHook` | sEp2Serenade.PerformSetup | code after the body | ApplyTuned |
+| `Ep2SnuggleHook` | sEp2Snuggle.Run | code after the body | ApplyTuned |
+| `EskRideHook` | ElevatorInterior.ElevatorPortalComponent.OnPortalStart | code after the body | ApplyTuned |
+| `EventCrowdRingHook` | CityHall.RouteToGatheringArea | code after the body | Apply |
+| `EventRouteRetryHook` | CityHall.GiveAward.Run | code after the body | Apply |
+| `FcpRemoveHook` | ExtinguishBase.RemoveFire | code after the body | ApplyTuned if !(sFcpHooked || (!kFireClip && !kFireClipHh)) |
+| `FfHaveHook` | Fridge_Have.Run | code after the body | ApplyTuned |
+| `FgpPoolHook` | GlobalFunctions.PlaceObjectOnLot | code after the body | Apply |
+| `FskHook` | Fridge.RouteToOpen | code after the body | ApplyTuned if kFridgeSkip |
+| `FwBasketHook` | BabyBasket.InBabyBasket.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `FwDjHook` | DJTurntable.DoPlay.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `FwOvenHook` | ToyOven.Bake.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `FwPingHook` | PingPongTable+PlayPingPong.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `FwShowerHook` | Shower.TakeShower.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `FwTattooHook` | TattooChair+GiveTattoo.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `GbHook` | OccultGenie.RemoveSim.Run | code after the body | Apply |
+| `HandsetResetHook` | Phone.ReplaceHandset | code after the body | Apply |
+| `MbRunHook` | BedMakeBed.Run | code after the body | ApplyTuned |
+| `McRunHook` | Terrain.Mopping.Run | code after the body | Apply |
+| `MopRunHook` | Terrain.Mopping.Run | code after the body | Apply |
+| `NapSeatHook` | Nap.Run | code after the body | Apply |
+| `OjsRhHook` | RabbitHole.WaitForEnterSlot | code after the body | ApplyTuned |
+| `OjsServeHook` | ServingContainerGroup.RunBodyForGrabAServing | code after the body | ApplyTuned |
+| `OsGrabRunHook` | sOsGrab.Run | code after the body | ApplyTuned |
+| `OsSnoopRunHook` | sOsSnoop.Run | code after the body | ApplyTuned |
+| `OutfitWaitHook` | Sim.SwitchOutfitHelper.Wait | code after the body | Apply |
+| `OwRunHook` | Actors.Sim+ChangeIntoOuterwear.Run | code after the body | Apply |
+| `PbHook` | PhotoBooth.TakePhoto.Run; PhotoBooth.TakePhotoWith.Run | code after the body | Apply |
+| `PdHook` | ChildUtils.PutDownClass.PutDownChild | code after the body | Apply |
+| `PduSurfaceHook` | PutDown.TryToPlaceOnSurface | code after the body | Apply |
+| `PeGarbageHook` | PrivateEyeInteractions.SearchThroughGarbage.Run | code after the body | Apply |
+| `PeMailHook` | PrivateEyeInteractions+LookThroughMail.Run | code after the body | Apply |
+| `PenPickHook` | PlaypenClassic+BeingPickedUp.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `PenPlayingHook` | PlaypenClassic+PlayingWithOutsideSim.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `PenSocialHook` | PlaypenClassic+PlaySocial.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `PenWkPickHook` | WalkerClassic+BeingPickedUp.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `PenWkTakeOutHook` | WalkerClassic+TakeOut.Run | code after the body; flagwait / penwait: our own wait above EA's body (§13.4, own-waits) | Apply |
+| `PetSleepHook` | GeneticsPet.SleepIfPossible | code after the body | Apply |
+| `PrsJigHook` | SocialJigTwoPerson.PlanRouteToJigA; SocialJigTwoPerson.RouteToJigB | code after the body | ApplyTuned |
+| `PwHook` | RoutingComponent.PushSimsStatic | code after the body; our own wait (docs/1019 row 22, §13.4) | Apply |
+| `RaFridgeHook` | Fridge.RouteToOpen | code after the body | ApplyTuned if reachuse2 |
+| `RaSynthHook` | FutureFoodSynthesizer.RouteToOpen | code after the body | ApplyTuned if reachuse2 |
+| `ResumeTnsHook` | CollegeGraduation.GraduateInPlace.Run | code after the body | Apply |
+| `RovHook` | Sim.PlayReaction | code after the body | ApplyTuned |
+| `RxsSlotHook` | RabbitHole.GetExitSlot | code after the body | ApplyTuned |
+| `ScChairHook` | ChairDining.RouteToForSitting | code after the body | Apply |
+| `ScStoolHook` | ChairBarStool.RouteToForSitting | code after the body | Apply |
+| `SdiHouseStaticsHook` | Household.Cleanup; Household.Startup; Household.Shutdown; Household.Dest... | code after the body | Apply |
+| `SfwCleanHook` | ServiceSituation.CleanUp | code after the body | ApplyTuned if servicefadewalk |
+| `ShsRouteHook` | SimRoutingComponent.RouteToSlotAndCheckInUse | code after the body | ApplyTuned |
+| `SimFestKeepHook` | ShowStage+EmceePresentSimFestAward.Run | code after the body | Apply |
+| `SlrSlotsHook` | RoutingComponent.RouteToSlot | code after the body; holds a change during the body (§13.4) | ApplyTuned |
+| `SnfWashHook` | Sink.WashDishes.Run | code after the body | ApplyTuned |
+| `SocialNoEffectHook` | Socializing.SocialInteractionA.GetStateMachine | code after the body | Apply |
+| `SrHook` | BedSleep.LoopHandler | code after the body | Apply |
+| `SsHook` | SpaceSimulator.RideWith.Run | code after the body | Apply |
+| `SvcEnqHook` | BarAdvanced.EnqueueInteractionAndWait | code after the body | Apply |
+| `TbHook` | AthleticGameObject.TrainSim.Run | code after the body | Apply |
+| `TgNauseaHook` | BuffNauseous.ThrowUpOutside.Run | code after the body | Apply |
+| `TgRainbowHook` | BuffWretchingRainbows.VomitRainbow.Run | code after the body | Apply |
+| `UfaHook` | UpgradableComponent.StartUpgrade; UpgradableComponent.GetUpgradeResult | code after the body | Apply |
+| `VenuePickHook` | Lot.MakeSimDoSomethingAfterArrivingAtVenue; Autonomy.Autonomy.FindBestAc... | code after the body | Apply |
+| `VfwLotHook` | RoutingComponent.RouteToLot | code after the body | ApplyTuned if vhomefadewalk |
+| `VfwShellHook` | ShellWithDoor.RouteInsideShell | code after the body | ApplyTuned if vhomefadewalk |
+| `WeddingArchRouteHook` | WeddingArch+RouteToWeddingArchSlot.Run | code after the body | Apply |
+| `WfRunHook` | FireSource.WatchFire.Run | code after the body | ApplyTuned |
+| `WooHootyWaitHook` | Phone.SendWooHootyText.GoToLotSuccess | code after the body | Apply |
+| `WsCurseHook` | BabyDragon+PhantasmalCurse.DoAnimation | code after the body | Apply |
+| `WsMegaHook` | Sim+WakeWithMegaphone.Run | code after the body | Apply |
+| `WwWatchHook` | WhackASupernatural.Watch.Run | code after the body | Apply |
+
+### 17.4 Not needed
+
+- **Not installed with the v0.3.5 tuning (53)**: `AdOutfitHook`, `AdStartSyncHook`, `MtSaveHook`, `RhHhFilmHook`, `VnServiceSit`, `HcInstHook`, `HcProtectHook`, `HcResetHook`, `HcTailHook`, `HbwHook`, `LsWaitHook`, `NpcPopTaskHook`, `PcgHook`, `PcgPaperHook`, `PcgWatchHook`, `WpSimHook`, `AdInstHook`, `AdRouteHook`, `AdSmcHook`, `MtHooks`, `MtShellHooks`, `RhHhBeepLawHook`, `RhHhBeepMedHook`, `RhHhBegHook`, `RhHhCareerHook`, `RhHhCarMenuHook`, `RhHhCarpoolDbgHook`, `RhHhCostHook`, `RhHhFixUpHook`, `RhHhManagerHook`, `RhHhOppHook`, `RhHhOppMgrHook`, `RhHhPhoneHook`, `RhHhRepairHook`, `RhHhRoutineHook`, `RhHhSchoolHook`, `RhHhSchoolLeaveHook`, `RhHhSimHook`, `RhHhStartHook`, `RhHhStaticHooks`, `RhHhTeleHook`, `RhHhWorkHook`, `VnGig`, `VnQueue`, `VnRealEstate`, `VnService`, `VnSim`, `NpcPopRoleHook`, `PtHook`, `RmFireHook`, `SwCheckHook`, `VenueScoreHook`, `WpLotHook`. Each is installed only with a switch that is False in the release tuning (actdelay, clouded venues, clouded rabbit-hole household, clouded map tags, hitchcause test hooks, wake hooks, unseenloopskipstep, posturecastguard, npcpopcensus, houseboatwait, petidletrace, reachmemofire, venuememo). A player who turns one on gets these frames: they then count as open.
+- **Never on a Sim task, by the target's name (27)** [inferred]: `BjHook`, `BSpTryHook`, `CastFillHook`, `CtKeepSaveHook`, `CbSaveHook`, `MtkCtlHook`, `BOtHook`, `BSpCollectHook`, `BuffGridTickHook`, `BilHook`, `CasHairHook`, `CasMakeupHook`, `CasOccHook`, `CasPropHook`, `CrlCategoryHook`, `CrlRowHook`, `CmlHook`, `DisposeSaveHook`, `FglHook`, `SpawnFixHook`, `GfRecalcHook`, `GfSpeedHook`, `HskHook`, `HudUnsubHook`, `MapViewKeepHook`, `PlayHooks`, `BuffGridHook`.
+- **Another mod's own task (9)** [inferred], installed only when NRaas Overwatch or ErrorTrap is in the game: `EtdHook`, `ErrorTrapSpreadHook`, `HcOnPerformHook`, `OwResetHook`, `OwPostPlanHook`, `OverwatchSpreadHook`, `OwAlarmHook`, `OverwatchSelectHook`, `OverwatchStuckHook`.
+- **Never on a household stack, read by hand (22)** [inferred from the role]:
+
+| Hook | Why |
+|---|---|
+| `ElHooks` | build/buy exit and lot placement of objects: build mode and lot setup [inferred] |
+| `BNcHook` | an NPC car with no driver: the car's own task |
+| `BCsHook` | the carpool driver's run (an NPC); riders wait in their own interactions |
+| `CompactSaveTaskHook` | OptionsModel.SaveGameTask is the save task itself, not a Sim |
+| `DestroyMyselfHook` | Sim.DestroyMyself: pushed on NPCs that leave the world |
+| `TrafficReleaseHook` | an NPC car driving off and released: the car's own task |
+| `AgeUpAbortHook` | AgingState.PreInstantiateSim: Sims that are not in the world; the active household is [inferred] |
+| `BEp4FdInfoHook` | future descendant households built at world load (no Sim task) |
+| `HrCreateHook` | Service.CreateSim: the service creating its NPC |
+| `IceCreamHook` | the ice cream truck's own route task (G reviews the food truck's CbTruckHook) |
+| `IpAgeHook` | AgingState.PreInstantiateSim, as AgeUpAbortHook |
+| `NpcPopSendHook` | SendSimHome: role Sims (bartenders, staff) whose role ends; household Sims hold no role [inferred] |
+| `NpcPopServicesHook` | Services.Simulate: the services manager's task |
+| `BouncerHook` | the bouncer NPC's door watch (BouncerRunHook on its Run is listed) |
+| `UsfRunHook` | the unicorn spawn function (world), not a Sim |
+| `SlkHook` | selection-change handlers of the HUD, camera and trackers: the UI task |
+| `MtkVisHook` | the map tag visibility task (UI), not a Sim |
+| `SwAbuseWaitHook` | a social worker situation state (NPC), started from the situation, not a household interaction |
+| `SwAdoptWaitHook` | a social worker situation state (NPC) |
+| `SwPetAdoptWaitHook` | a social worker situation state (NPC) |
+| `SwPutUpWaitHook` | a social worker situation state (NPC) |
+| `WlsHerdHook` | the wild horse herd callback (NPC horses) |
+
+- **Cannot yield (300)**: every swap of the class has `yields = no` in the swap table (no path in the call graph; delegates are not followed).
+
+### 17.5 Outside the swap table
+
+| Swap | Can sleep | Household stack | Verdict |
+|---|---|---|---|
+| CompatResolve `kCrHooks` (`CompatResolve.cs`), installed at world load on other mods' copies of EA methods, only when such a mod is in the game | Cleanup, SurveyLot, PortalStart, HarvestCopy, OccultAdd, OccultRemove, BoatRun, BirthHave, BirthCleanup, BreakRun, BreakCleanup, WooHootyWait: yes or likely, as the EA method each copies [inferred]; QuitGuard, RouteOpts, WishCopy, ElevReset, CasAdd, CasRow: no or not a Sim task [inferred] | yes for the first group when the mod's interaction runs for a household Sim | **open** for the first group (only with that mod), not needed for the second; none is in the swap table, so `tools/swap-stack-audit.ts` does not see them either |
+| `CopyStub` (`UiCaches.cs`: `MotiveBarHook.ArrowOrig`, `BuffGridHook.TimeoutsOrig`) | UI methods | no (UI task) | not needed |
+| `VirtualSwap.cs`, `SavedStacks.cs` test swaps | test targets of our own | no | not needed |
+| `VnInst` | landing class only, never installed (§9) | none | listed |
+
+IL patches (`mods/ilpatch`) change EA's own methods and are not hooks; they are not covered here.
+
+### 17.6 Limits, and what it takes to say "household never restarts"
+
+- The scan is static and reads text: a gate written in another form (a field set elsewhere, a non-switch condition) counts as "installed"; a caller reached only through a delegate or reflection is not followed ("not classified" when no caller is found). The shape is read for the first yielding method of a class only.
+- Weak paths are a judgement on the call graph, not a proof. To close them: rerun the call graph with the unrelated overrides cut, or the dump.
+- Roles are read from names and purpose comments [inferred]; no target was read in the game's code for this section.
+- Steps, cheapest first: (1) review the 28 pass-through hooks of 17.3 and list them (about 1-2 h with suites, as §13); (2) the 129 others one by one, or move their after-work into the interaction's `Cleanup` as §15 did (hours per group); (3) a `savestackdump` / `savestackmap` run with `scope=household` lines (docs/1018), which names the hooks that really sleep under household Sims, whether this table calls them strong, weak or not needed.
+
+## 18. Lambdas and closures of ours in a save (2026-12-15, static on EA 1.69 plus one real dump)
 
 The compiler numbers its names (`<EnterHook>b__3ad`, `<>c__DisplayClass3ad`), and the numbers shift with every build. A save can name both: the dump of the 2026-12-14 run holds two frames of `RheEnterHook.EnterHook` with a `<>c__DisplayClass3ad` local and its delegate [measured]. This build calls that class `3ae`.
 
