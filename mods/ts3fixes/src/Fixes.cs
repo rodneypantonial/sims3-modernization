@@ -545,6 +545,7 @@ namespace Ts3Fixes
             ApplyLifeStageFix();  // docs/2037: resurrectmarryable, npcageoccult, twingenderdraw, lifefruitextend, tripregnancymerge, supervampelder, petaginground (+ hh), lifespantext, EA life-stage bugs
             ApplyCareerFix();  // docs/2035: careerclonefresh, reportsalarmkeep, skillstipendload, xplossbuffs, overmaxgoal, embezzleclamp (+ hh), EA career bugs
             ApplySeasonFix1214();  // docs/2045: kissboothpay, lovetesteroccult, giftodds (off), giftpileempty, snowdayoff, snowballhitchance, insideoutsidespam (+ hh), vaccinationfill, EA Seasons bugs
+            ApplyTraitScan();  // docs/2027: traitinheritweight, traitrandomweight, lovestoswimscuba, traitrollconflicts, couchpotatojog, hydrophobicpetpuddle (+ hh), EA trait bugs
             ApplyEpBatch6();   // docs/587 EP6 §12.1
             ApplyOccultFix();  // docs/2036: vampcuretrait, curebite, zombieflagswap, werewolfvoice, mermaidtimer (+ hh), zombiegohomehh, brainfreezechance, EA occult bugs
             ApplyAutonomyFix();  // docs/2034: funexittest, bedtimeenergydesire, resortpoolhygiene, decayfreezerestore (+ hh), EA autonomy and motive bugs
@@ -3735,6 +3736,17 @@ namespace Ts3Fixes
                 case "insideoutsidespam": return Instantiator.kInsideOutsideSpam;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
                 case "insideoutsidespamhh": return Instantiator.kInsideOutsideSpamHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "vaccinationfill": return Instantiator.kVaccinationFill;  // EA bug fix, ON, moves NPCs only (SeasonFix1214.cs, docs/2045)
+                case "traitinheritweight": return Instantiator.kTraitInheritWeight;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "traitinheritweighthh": return Instantiator.kTraitInheritWeightHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "traitrandomweight": return Instantiator.kTraitRandomWeight;  // EA data bug fix, ON, the game's own trait rolls only (TraitScan.cs, docs/2027)
+                case "lovestoswimscuba": return Instantiator.kLovesToSwimScuba;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "lovestoswimscubahh": return Instantiator.kLovesToSwimScubaHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "traitrollconflicts": return Instantiator.kTraitRollConflicts;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "traitrollconflictshh": return Instantiator.kTraitRollConflictsHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "couchpotatojog": return Instantiator.kCouchPotatoJog;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "couchpotatojoghh": return Instantiator.kCouchPotatoJogHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "hydrophobicpetpuddle": return Instantiator.kHydrophobicPetPuddle;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "hydrophobicpetpuddlehh": return Instantiator.kHydrophobicPetPuddleHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
                 case "voodoobindwait": return Instantiator.kVoodooBindWait;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "saunawoohoopreg": return Instantiator.kSaunaWooHooPreg;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "vampcuretrait": return Instantiator.kVampCureTrait;  // EA bug fix, ON, never household Sims (OccultFix.cs, docs/2036)
