@@ -24,7 +24,9 @@ namespace Ts3Fixes
     //      InteractionInstance.get_StandardEntryCalled (its first call; used for immediate interactions only). Not on
     //      StartInteraction: LeaveConversation in it can yield. Installed only with kCloudedVenues on (ApplyVnInst, from ApplyTuned)
     //      R12 (CloudedVenueGate.cs): H1 also ends a freeze or re-cloud slice of the lot (VgRun) and never refuses; an NPC is
-    //      refused at H2 or at InteractionQueue.RunTest (VnTestGate), before Run
+    //      refused at H2 or at InteractionQueue.RunTest (VnTestGate), before Run. This answers the open design question of the
+    //      clouding-1216-main merge (its run gate VnRunGate on the yielding RunInteractionWithoutCleanup, a frame a saved stack
+    //      can hold): VnRunGate stays as the fallback, installed only with kCloudedVenueRunGate (default false; ApplyVenueGateTuned)
     //   H2 InteractionQueue.InsertInteraction (the one private insert every Add / AddNext / PushAsContinuation /
     //      ForceSituationSpecificInteraction (H7) ends in: early page-in while the Sim is still on its way)
     //   H5 Service.CreateSituation, H6 ServiceSituation.DoRouteToLot (service Sims, may teleport onto the lot)

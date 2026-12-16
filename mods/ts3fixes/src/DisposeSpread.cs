@@ -204,6 +204,23 @@ namespace Ts3Fixes
                 try { if (saved) StoneSidecarSave(); } catch (Exception) { } // docs/924 §4: the stone lot into the same per-save sidecar (CloudedWeatherStone.cs)
                 return saved;
             }
+            // v0.3.5 body of SaveHook, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            public bool SaveHook_v035(bool synchronous, bool forceUseSaveName, bool forceSaveAs)
+            {
+                try { PatchCounters(); DisposeSpreadFlush(); } catch (Exception) { } // never block a save
+                try { SeasonImposterFlush(); } catch (Exception) { } // seasonimposter: the save holds fresh imposters (SeasonImposter.cs)
+                try { PreferredServiceSweep(); } catch (Exception) { } // preferredservice (EaFixes.cs)
+                try { FirePitChairSweep(); } catch (Exception) { } // firepitchair (EaFixes.cs)
+                try { OdFlushAll(); } catch (Exception) { } // unseenoutfitdefer: every waiting outfit is on its Sim before the save (UnseenOutfitDefer.cs)
+                try { DeadRefSavePass(); } catch (Exception) { } // deadrefsweep: cheap final pass, the rest is spread hourly (DeadRefs.cs)
+                try { RecloudSavePageIn(); } catch (Exception) { } // re-cloud D3: changed re-clouded lots page in before EA writes (CloudedRecloud.cs; no-op without re-clouded lots)
+                try { BsSavePageIn(); } catch (Exception) { } // born script state: born lots page in while a world-file logic is held (CloudedBornScript.cs)
+                try { BuSaveAttach(); } catch (Exception) { } // born cemeteries: parked urn logics ride in the write as vanilla's (CloudedBornUrn.cs)
+                bool saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
+                try { BuSaveDetach(); } catch (Exception) { } // no-op while EA's save is still in progress (CbStep detaches later)
+                try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)
+                return saved;
+            }
             public bool SaveOrig(bool synchronous, bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGame(bool, bool, bool)
         }
 

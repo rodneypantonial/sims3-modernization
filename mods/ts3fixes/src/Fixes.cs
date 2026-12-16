@@ -3893,6 +3893,61 @@ namespace Ts3Fixes
                 }
                 finally { if (ghBefore >= 0) GhWalkRelease(Actor, WalkStyle, ghBefore); }
             }
+            // v0.3.5 body of RunHook, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            public bool RunHook_v035()
+            {
+                PlhBefore(Actor, Target, SimFollowers, "gohome");  // docs/656 §8.2 petlonghome (PetLongHome.cs): pets only, off by default
+                // docs/560 gohomewalk: EA requests WalkStyle on the Sim and never unrequests it
+                int ghBefore = -1;
+                if (WalkStyle != Sims3.Gameplay.Actors.Sim.WalkStyle.AutoSelect && ShortcutOn("gohomewalk")) ghBefore = GhWalkCount(Actor, WalkStyle);
+                try
+                {
+                    if (sCounters == null) sCounters = PatchCounters();
+                    sCounters[0]++;
+                    sGhDestSeen = false;
+                    if (!ShortcutOn("gohome") || !Unseen(Actor, Target))
+                    {
+                        if (sGhDestSeen) Stage();
+                        return HgrRun(RunOrig());
+                    }
+                    // a Sim shortcut twice within 10 sim-minutes is in some loop the game drives: let it walk
+                    ulong id = Actor.SimDescription.SimDescriptionId;
+                    long now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
+                    long last;
+                    if (sLastShortcut.TryGetValue(id, out last) && now - last < kLoopTicks)
+                    {
+                        sCounters[3]++;
+                        return HgrRun(RunOrig());
+                    }
+                    Sims3.SimIFace.Vector3 pos, fwd;
+                    if (sGhShell) return ShellArrive(id, now);
+                    if (!SafeSpot(Actor, Target, Target.GetRandomPosition(false, true), out pos, out fwd, "gohome", true)
+                        && !(ShortcutOn("gohomespot2") && GhSecondSpot(Actor, Target, out pos, out fwd)))
+                    {
+                        sCounters[2]++;
+                        return HgrRun(RunOrig());
+                    }
+                    // spotcheck (default ON): Unseen(Actor, Target) judged the home lot, but the spot is a random outdoor point
+                    // anywhere on it (up to ~45 m from the centre on a 64 m lot): one in view = the Sim walks.
+                    // (A merged copy of this check counted into 2713, which docs/registry.md never gave spotcheck; 2702 is its slot.)
+                    if (ShortcutOn("spotcheck") && !UfGoalUnseen(pos)) { sCounters[2702]++; return HgrRun(RunOrig()); }
+                    // docs/202 §3.6.4 unseenfbtriphold: D's walk-time hold first; given up = the game's own trip
+                    if (UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")) == 2 && !UfTripHold(Actor, Target, pos)) return HgrRun(RunOrig());
+                    sLastShortcut[id] = now;
+                    ShortcutLog(Actor.FullName + " -> " + Target.Name + " from " + (Actor.LotCurrent != null ? Actor.LotCurrent.Name : "street"));
+                    // same lead-in as GoHome.Run
+                    if (!Sims3.Gameplay.Objects.Vehicles.CarpoolManager.WaitForCarpool(Actor)) return false;
+                    Sims3.Gameplay.Situations.VisitSituation.OnSimLeavingLot(Actor);
+                    Sims3.Gameplay.Situations.GroupingSituation.RemoveSimFromGroupSituation(Actor);
+                    PlaceSim(Actor, pos, fwd, "home " + Target.Name);
+                    sCounters[1]++;
+                    NumSuccess++;
+                    BeginCommodityUpdates();
+                    EndCommodityUpdates(true);
+                    return true;
+                }
+                finally { if (ghBefore >= 0) GhWalkRelease(Actor, WalkStyle, ghBefore); }
+            }
             public bool RunOrig() { return false; } // receives GoHome.Run's original header
             // houseboatgangwayrescue (HouseboatGangwayRescue.cs): EA's GoHome.Run gave up; a Sim marked by a no-path gangway leg
             // is placed on its houseboat here, in its own task after Run, never inside the routing callback
@@ -3932,6 +3987,32 @@ namespace Ts3Fixes
                 Sims3.SimIFace.Vector3 room = Target.GetRandomPosition(true, false);
                 int walk = room == Sims3.SimIFace.Vector3.Invalid ? 1297 : !SafeSpot(Actor, Target, room, out pos, out fwd, "homeshell", false) ? 1298
                     : Math.Abs(pos.y - room.y) > 1f || LotManager.GetLotAtPoint(pos) != Target ? 1299 : !UfGoalUnseen(pos) ? 1300 : TgRefuse(Actor, pos, "homeshell", Target.Name) ? 1300 : 0;   // 1300 also counts a clouded-gate refusal (docs/370 136)
+                if (walk != 0)
+                {
+                    sCounters[1296]++;
+                    sCounters[walk]++;
+                    return RunOrig();
+                }
+                sLastShortcut[id] = now;
+                ShortcutLog(Actor.FullName + " -> inside " + Target.Name + " from " + (Actor.LotCurrent != null ? Actor.LotCurrent.Name : "street"));
+                // same lead-in as GoHome.Run
+                if (!Sims3.Gameplay.Objects.Vehicles.CarpoolManager.WaitForCarpool(Actor)) return false;
+                Sims3.Gameplay.Situations.VisitSituation.OnSimLeavingLot(Actor);
+                Sims3.Gameplay.Situations.GroupingSituation.RemoveSimFromGroupSituation(Actor);
+                PlaceSim(Actor, pos, fwd, "homeshell " + Target.Name);
+                sCounters[1295]++;
+                NumSuccess++;
+                BeginCommodityUpdates();
+                EndCommodityUpdates(true);
+                return true;
+            }
+            // v0.3.5 body of ShellArrive, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            bool ShellArrive_v035(ulong id, long now)
+            {
+                Sims3.SimIFace.Vector3 pos = Sims3.SimIFace.Vector3.Invalid, fwd = Sims3.SimIFace.Vector3.Invalid;
+                Sims3.SimIFace.Vector3 room = Target.GetRandomPosition(true, false);
+                int walk = room == Sims3.SimIFace.Vector3.Invalid ? 1297 : !SafeSpot(Actor, Target, room, out pos, out fwd, "homeshell", false) ? 1298
+                    : Math.Abs(pos.y - room.y) > 1f || LotManager.GetLotAtPoint(pos) != Target ? 1299 : !UfGoalUnseen(pos) ? 1300 : 0;
                 if (walk != 0)
                 {
                     sCounters[1296]++;

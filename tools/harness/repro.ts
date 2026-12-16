@@ -116,8 +116,9 @@ function sweepDeps(a: any): Partial<SweepDeps> {
         const gone = s.cmd === 'load_save' ? missingSave(s.args?.file) : '';
         if (gone) return `load_save: ${gone}`;
         const res = await ag(s.cmd, s.args, s.timeoutS), mm = mustMatchFail(s, res);
-        if (!res?.ok && !s.until) return `${s.cmd}: ${res?.error ?? 'failed'}`;
-        if (mm) return mm;
+        const err = !res?.ok && !s.until ? `${s.cmd}: ${res?.error ?? 'failed'}` : mm;
+        if (err && s.soft) { console.log(`${stamp()} SOFT FAIL reload ${s.cmd}: ${String(err).slice(0, 900)}`); continue; } // a status read, not the load
+        if (err) return err;
         if (s.waitS) await sleep(s.waitS * 1000);
         if (!s.until) continue;
         const u = s.until, t0 = Date.now(), base: Record<string, number> = {}, get = (o: any, p: string) => p ? p.split('.').reduce((x, k) => x?.[k], o) : o;

@@ -123,11 +123,11 @@ if (existsSync(q)) {
   const musts = JSON.stringify(sv ?? {});
   if (!musts.includes(JSON.stringify(reBlock.source).slice(1, -1)) || !musts.includes(JSON.stringify(reHeld.source).slice(1, -1))) fail('repro clouded-spawngate-sv-b must require block world-delta=0 and the held step');
 }
-// docs/389 S1a: venue hooks build the reason only past the checks; spawn gate uses the per-Type verdict
+// docs/389 S1a: venue hooks build the reason only past the checks; spawn gate uses the per-Type verdict (the run gate VnRunGate.RunHook, since the clouding-1216-main merge; VnInst keeps the v0.3.4 landing body)
 {
   const vn = src('CloudedVenues.cs');
-  // H1 is VnRunGate.RunHook (the R12 fallback); VnInst's IL stub of the same name sits before it since the clouding-1216 merge
-  const rh = between(between(vn, 'public class VnRunGate', 'public class VnQueue'), 'public bool RunHook()', 'public bool RunOrig()') + between(vn, 'public bool InsertHook(', 'public bool InsertOrig(');
+  // R12: the run gate VnRunGate.RunHook is the fallback (kCloudedVenueRunGate); H1 proper is VnRun / VnImmediate (VgRun, no reason string)
+  const rh = between(vn.slice(vn.indexOf('public class VnRunGate')), 'public bool RunHook()', 'public bool RunOrig()') + between(vn, 'public bool InsertHook(', 'public bool InsertOrig(');
   if (/"(run|queue) " \+/.test(rh) || (rh.match(/VnLotOf\(/g) ?? []).length !== 2) fail('S1a: H1/H2 must read VnLotOf once each and build no reason string');
   { const d = between(vn, 'static void VnDestOf(Lot lot, string pre, object inst, Sim actor)', 'static int sVnCostN'), k = d.indexOf('if (!VnDestPass(lot, actor, null, pre, inst)) return;'); if (k < 0 || d.indexOf('"venue " + pre') < k) fail('S1a: VnDestOf checks (VnDestPass) before the string'); }
   if (/SgChain\(/.test(between(gate, 'static bool SgOneShot(', 'static bool SgOneShotClearable(')) || !gate.includes('static bool SgExcluded(GameObject g) { return SgVerdict(g).Excluded; }')) fail('S1a: class verdict must come from the per-Type cache');

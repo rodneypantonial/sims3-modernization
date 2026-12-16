@@ -221280,7 +221280,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         },
         "soft": true
       },
@@ -230108,7 +230115,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -230306,7 +230318,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -230460,7 +230479,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 100
         },
         "soft": true
       },
@@ -283594,7 +283614,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -283722,7 +283747,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 75
         },
         "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
       },
@@ -283934,7 +283960,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 100
+          }
         },
         "note": "live mode entered (InWorldState.Startup finished)"
       },
@@ -339019,7 +339050,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -339119,7 +339155,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 300
         },
         "note": "the second pass uses the same single job slot and may take this lot itself: let it finish"
       },
@@ -339220,7 +339257,14 @@
           ],
           "everyS": 2,
           "maxS": 180,
-          "hollow": "the re-cloud job slot never got free"
+          "hollow": "the re-cloud job slot never got free",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
         },
         "note": "one job slot for the whole game"
       },
@@ -339265,7 +339309,14 @@
           },
           "everyS": 5,
           "maxS": 180,
-          "hollow": "the sliced drop of 0x6C11001CBF267060 never began"
+          "hollow": "the sliced drop of 0x6C11001CBF267060 never began",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
         },
         "note": "sent again while no drop is open (a busy or refused begin); the save below then comes in the middle of the drop"
       },

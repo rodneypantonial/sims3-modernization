@@ -20,6 +20,8 @@ const SRC = 'mods/ts3fixes/src';
 const ALLOW = join(import.meta.dirname, 'allow.txt');
 // v0.3.5's release branch: on the public clone, else on the dev remote, else its commit
 const DEFAULT_BASES = ['origin/release/v035-final-3', 'dev/release/v035-final-3', '429e60cb16'];
+// allow.txt lines `@v0.3.5` count against any of them (the name differs per clone)
+const DEFAULT_TAG = 'v0.3.5';
 // The first of them this clone has; none: the first, so the message names it.
 // mutant: ["only the first default base tried", "refs.find(has) ??", "refs.slice(0, 1).find(has) ??"]
 export function pickBase(refs: string[], has: (ref: string) => boolean): string { return refs.find(has) ?? refs[0]; }
@@ -513,7 +515,7 @@ if (!args.includes('--self-check')) {
   const was = new Map<string, Cls[]>(), sb = new Map<string, string[]>(), kb: Consts = { values: new Map(), parents: new Map() };
   for (const f of baseSources(ref)) { classesOf(f, was); structsOf(f, sb); constsOf(f, kb); }
   const list = targets(files, now);
-  const v = compare(list, now, was, parseAllow(readFileSync(ALLOW, 'utf8'), ref), { structs: [sb, sh], consts: [kb, kh] });
+  const v = compare(list, now, was, parseAllow(readFileSync(ALLOW, 'utf8'), DEFAULT_BASES.includes(ref) ? DEFAULT_TAG : ref), { structs: [sb, sh], consts: [kb, kh] });
   // a base that is not an ancestor: a method HEAD still has as at the merge base changed on the base's side only (merge it first)
   let fork: Map<string, Cls[]> | null = null;
   if (v.changed.length) {
