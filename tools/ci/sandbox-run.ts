@@ -85,6 +85,9 @@ export function runAll(o: Opts, e: Env): Record<string, unknown> {
     return { verdict: ok ? 'PASS' : 'FAIL', seconds: Math.round(r.seconds), ...(ok ? { sha256: e.sha256(pkg) } : {}) };
   };
   const steam = build('steam', o.steamRef), ea = build('ea', o.eaRef);
+  // the git archive has no .git; selftest-all and some checks ask git (HEAD, --changed vs master): a one-commit repo on master
+  for (const a of [['init', '-q', '-b', 'master'], ['add', '-A'], ['-c', 'user.name=ts3-ci', '-c', 'user.email=ci@localhost', 'commit', '-q', '--no-verify', '-m', o.sha]])
+    e.exec('git', 'git', a, { cwd: src, env: {}, timeoutS: 300 });
   const t = e.exec('selftest', o.node, [join('tools', 'selftest-all.ts'), '--no-lock', '--defer-timing'], { cwd: src, env: {}, timeoutS: 1200 });
   e.write('selftest.log', t.out);
   const s = parseSelftest(t.out, t.code);
@@ -154,6 +157,8 @@ export function selfCheck(): void {
   assert.equal(r.durationS, 400);
   assert.ok(calls[0].startsWith('copy C:\\ci\\src') && calls[1].startsWith('link C:\\ci\\ref-steam') && calls[2].includes('"TS3_REF_DIR":"C:\\\\ci\\\\ref-steam"'));
   assert.ok(calls.some(c => c.startsWith('selftest ') && c.includes('--no-lock --defer-timing')));
+  const gc = calls.findIndex(c => c.startsWith('git ') && c.includes(' commit -q'));
+  assert.ok(gc >= 0 && gc < calls.findIndex(c => c.startsWith('selftest ')) && calls.some(c => c.startsWith('git init -q -b master')), 'git repo made before selftest');
   assert.deepEqual(Object.keys(wrote), ['steam-build.log', 'selftest.log', 'result.json', 'done.flag'], 'result.json, then done.flag, last');
   assert.deepEqual(Object.keys(JSON.parse(wrote['result.json'])).sort(), ['durationS', 'ea', 'failing', 'schema', 'selftest', 'sha', 'steam']);
   // a failed build: no hash, error lines kept; exit 0 without a package is a FAIL too; failing capped at 20
