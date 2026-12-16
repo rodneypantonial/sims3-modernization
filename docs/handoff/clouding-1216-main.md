@@ -110,3 +110,43 @@ Keep-both resolver used: scratchpad kb.cjs (per-hunk modes o/t/b); rewrite if go
 - PUBLISH BLOCKER: preview/clouding-1216 already exists on the public repo (6bc327af0, 12-15 21:10 UTC, from 87e6d7786).
   publish-public.ts --branch-only refuses an existing branch. Rodney's OK names that branch: ask him for a new name
   (e.g. preview/clouding-1216-main) before publishing. Message file draft: scratchpad preview-1216-msg.txt (re-create).
+
+## Part 5 (2026-12-16, markers, publish --append, selftest) - stopped by the coordinator: Redemptor runs the 7 mutants
+- MARKERS REVERTED (commit after ea4dfddb8): offline selftests (cloudedcensusflags: 'mutation anchor not unique or missing') need each mutated code text to occur ONCE in the file, so a marker line repeating it breaks them; careerssettle replaces the first match. Redemptor: keep the markers in a scratch copy only, or give each marker a 'from' that is unique after masking and change those selftests to mask '// mutant:' lines first. Planned markers were (placement below the code tried: tools/selftest/careerssettle and others mutate by first-match
+  replace, a marker above the code made 9 of its own mutants "survive"; selftest FAIL on ea4dfddb8, fixed in the next commit):
+  | file | markers |
+  |---|---|
+  | mods/ts3fixes/src/BoatTripCore.cs | 15 |
+  | mods/ts3fixes/src/CatchupTimedCore.cs | 5 |
+  | mods/ts3fixes/src/CloudedAlarmParkCore.cs | 9 |
+  | mods/ts3fixes/src/CloudedArriveCore.cs | 8 |
+  | mods/ts3fixes/src/CloudedCareersSettleCore.cs | 8 |
+  | mods/ts3fixes/src/CloudedCarryCore.cs | 24 |
+  | mods/ts3fixes/src/CloudedCensusCore.cs | 11 |
+  None run (local loop stopped at the coordinator's word; CatchupTimedCore restored by repairInflight, no journal left).
+- **For Redemptor** (run from the branch head, one file at a time; never two run-mutants on one worktree, the compile gate
+  of one sees the other's mutant):
+  `node tools/harness/run-mutants.ts <file> --check "node tools/selftest-all.ts --only <each tools/selftest/<dir>/run.ts whose dir mentions the file name> --timing --no-lock"`
+  Test dirs: BoatTrip/CatchupTimed farsimshells; CloudedAlarmPark/CloudedCensus cloudedcensus + cloudedcensusflags;
+  CloudedArrive cloudedarrive + farsimsearch; CloudedCareersSettle careerssettle; CloudedCarry cloudedcarry + namedwarphold.
+  Record: `probe-out/mutation/<git blob sha of the file at the head>.json` in the MAIN checkout (probe-out/ is gitignored:
+  records are not pushed by git; copy the json files into this machine's probe-out/mutation/). Format:
+  `{"file":..., "killed":N, "survived":N, "equivalent":[], "ran":true, "mutants":[{"name":..., "result":"killed"|...}], "mutantHashes":[...]}`.
+  gate-check reads `probe-out/mutation/<blob>.json`: killed >= 1, survived - equivalent.length == 0; `ran: true` is needed
+  only on a --full-timing gate. The blob must equal the file at the gated head (any later edit of the file = new blob, rerun).
+  Survivors: fix with a selftest case, rerun.
+- Other missing mutation records vs 7f7f71150 at ea4dfddb8: 138 (74 of them have no markers at all). List:
+  docs/handoff/clouding-1216-main-missing-mutants.txt (path, blob, markers/NO-MARKERS). The local loop
+  scratchpad/mutloop.cjs (wt-mut at c4ff1a3f5) still runs some of them; its blobs differ from the head for files changed since.
+  repro.ts, repro-loop.ts, builds.ts, publish-public.ts: runs failed (started beside the .cs loop: compile gate clash), no record.
+- publish-public.ts `--append <tip sha>` (ea4dfddb8, self-check ok): `sync --branch-only --branch preview/clouding-1216
+  --append 6bc327af0 ...` fetches the public branch, refuses unless its tip is exactly 6bc327af0, commits the scrubbed tree as
+  its child, plain push (no force). Exact dry run (no --yes; GH_TOKEN="$PERSONAL_GITHUB_TOKEN" from PowerShell):
+  `node tools/publish-public.ts sync --branch-only --branch preview/clouding-1216 --append 6bc327af0 --ref <head> --message-file <msg>`
+  First dry run on ea4dfddb8 stopped at the strip: public-strip.json rule for propagate.ts / docs/377 ("Claude-Session:")
+  matched nothing (the merge kept clouding's 943b31f5e, which dropped that trailer); rule removed in the next commit. Rerun
+  the dry run for the scrubbed diff size (its "stage" step prints the shortstat vs 6bc327af0).
+  Private-side sizes: main side, 87e6d7786..401741db5: 406 files, +135201 / -73269; clouding after the merge,
+  401741db5..HEAD: ~35 files, +7.6k / -0.1k.
+- selftest-all --defer-timing on ea4dfddb8: 615 PASS, 1 FAIL (careerssettle, marker placement above; fixed). gate-check has no
+  --defer-timing flag: an integration/* branch is a lane gate, a deferred stamp passes there. Gate not run (waits for records).

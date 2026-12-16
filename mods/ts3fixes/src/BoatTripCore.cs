@@ -3,21 +3,6 @@ namespace Ts3Fixes
     // Pure decisions of BoatTrip.cs (test audit docs/393 part B, gap 9): the household rule (a household, selected, no-household or
     // unknown-scope Sim, and a boat BoatTownie keeps EA's, never take a step), the unseen-only steps 2 and 4, the placement move
     // and the leftover-boat sweep. No game types: compiled offline by tools/selftest/farsimshells.
-    // mutant: ["player townie","return !player && hasHousehold;","return hasHousehold;"]
-    // mutant: ["no-household Sim taken","return !player && hasHousehold;","return !player;"]
-    // mutant: ["household boat in scope","return simTownie && boatTownie;","return simTownie;"]
-    // mutant: ["seated Sim follows","townie && !seatedInBoat && planningAsBoat","townie && planningAsBoat"]
-    // mutant: ["retry plan stepped","(kind & 1) != 0 || succeeded","succeeded"]
-    // mutant: ["partial path stepped","|| distanceTotal > 0f;","|| false;"]
-    // mutant: ["move anywhere","return lotWater || boatNear;","return true;"]
-    // mutant: ["household blocker ignored","return blockerBoat && blockerTownie;","return blockerBoat;"]
-    // mutant: ["seen driver jumps","return realLot && ufWhy == 0;","return realLot;"]
-    // mutant: ["seen Sim ashore","!boatGone && ufWhy == 0;","!boatGone;"]
-    // mutant: ["gone boat ashore","isDriver && !boatGone","isDriver"]
-    // mutant: ["household boat swept","|| !loose || !boatTownie;","|| !loose;"]
-    // mutant: ["routing boat idle","|| passengersInWater || routing;","|| passengersInWater;"]
-    // mutant: ["household Sim parks","simAlive && simTownie && inventory","simAlive && inventory"]
-    // mutant: ["any boat parked","&& (generated || homeBoat);",";"]
     public static class BoatTripCore
     {
         // BtTownie: player = IsPlayerSim (household, selected, unknown scope); a Sim with no household keeps EA's too

@@ -2,11 +2,6 @@ namespace Ts3Fixes
 {
     // Pure decisions of CatchupTimed.cs (docs/404 ranks 1-5; docs/370 54.9). Each row is inert without its switch (on = switch and
     // cloudedborn where the row needs a born lot). No game types: compiled offline by tools/selftest/farsimshells (area TIMED).
-    // mutant: ["page without switch","return hasLot && on && born;","return hasLot && born;"]
-    // mutant: ["page unborn lot","return hasLot && on && born;","return hasLot && on;"]
-    // mutant: ["household lights touched","!engineLit && !householdOrUnknown;","!engineLit;"]
-    // mutant: ["lit lot relit","&& recordedLit && !engineLit","&& recordedLit"]
-    // mutant: ["lights always kept","public static bool LightsKeep(bool enable) { return enable; }","public static bool LightsKeep(bool enable) { return true; }"]
     public static class CatchupTimedCore
     {
         // ranks 1 / 4: the lot a holiday party, gift pile or protest is placed on pages in first when it is a born row. Born lots hold

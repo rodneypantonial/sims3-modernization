@@ -4,17 +4,6 @@ namespace Ts3Fixes
 {
     // Pure census rules behind CloudedCensus.cs (docs/370, test audit docs/393 gap 4): the lot facts the shell reads from the game
     // fold into CloudedCore.LotFacts here, the per-lot pins and the census totals. No game types; tools/selftest/cloudedcensusflags.
-    // mutant: ["pending lot not active","return B(isActive || isPending);","return B(isActive);"]
-    // mutant: ["thrown walk says no","return refsKnown ? B(refers) : CloudedCore.kUnknown;","return B(refers);"]
-    // mutant: ["residential purchasable","return B(community && purchasableType);","return B(purchasableType);"]
-    // mutant: ["residential untagged","return B(!residentialType && commercialUndefined);","return B(commercialUndefined);"]
-    // mutant: ["shell missed","return B(tombMarker || aptSlots);","return B(tombMarker);"]
-    // mutant: ["scan stops early","return f.PinnedObject == null || allPins;","return f.PinnedObject == null;"]
-    // mutant: ["last pin decides","if (f.PinnedObject == null) f.PinnedObject = pin;","f.PinnedObject = pin;"]
-    // mutant: ["pins listed twice","if (f.Pins.IndexOf(key) < 0) f.Pins.Add(key);","f.Pins.Add(key);"]
-    // mutant: ["cloudable not counted","Cloudable++; CloudObjects += objects;","CloudObjects += objects;"]
-    // mutant: ["vacant not counted","if (vacantLater) { Vacant++;","if (vacantLater) {"]
-    // mutant: ["unknown counter","if (r == CloudedCore.kUnknownFact && c != null) c[1978]++;",""]
     public static class CloudedCensusCore
     {
         public static int B(bool b) { return b ? CloudedCore.kYes : CloudedCore.kNo; }

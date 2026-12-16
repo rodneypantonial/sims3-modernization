@@ -2,14 +2,6 @@ namespace Ts3Fixes
 {
     // docs/391 §5 a1 (MP-1 cloudedarrive): pure rules of the arrival guard in Sim.InternalOnSetLotCurrent (CloudedArrive.cs).
     // No game types: the selftest (tools/selftest/cloudedarrive) compiles this file alone.
-    // mutant: ["loading before unloading","if (unloading) return kUnloading;",""]
-    // mutant: ["household handed to far","if (!household && unseen && farOn) return kFarNext;","if (unseen && farOn) return kFarNext;"]
-    // mutant: ["seen Sim handed to far","!household && unseen && farOn","!household && farOn"]
-    // mutant: ["far without switch","unseen && farOn) return kFarNext","unseen) return kFarNext"]
-    // mutant: ["loaded lot paged","if (state == kLoaded) return kNone;",""]
-    // mutant: ["loading paged in","return state == kLoading ? kActivate : kPageIn;","return kPageIn;"]
-    // mutant: ["retry for ever","stillOut && ticks < kRetryTicks","stillOut"]
-    // mutant: ["scope word","household ? \"household\" : \"npc\"","\"npc\""]
     public static class CloudedArriveCore
     {
         public const int kLoaded = 0, kClouded = 1, kLoading = 2, kUnloading = 3;

@@ -10,14 +10,6 @@ namespace Ts3Fixes
     //   building. Nothing here reads or writes a Sim, a career or a save: no household rule is needed, every scope equals vanilla.
     // Three managed rule sites call this file (mark, live scan, re-cloud); ts3native enforces the same rule at the lot load
     // (clouded.cpp ClStaysIn, why 13), before any managed code of the session has run. Offline self-test: tools/selftest/careerssettle.
-    // mutant: ["rabbit hole proxied","return pin != \"rabbit hole\";","return true;"]
-    // mutant: ["any proxy must-load","(rowFlags & CloudedReaderProxyCore.kFlagProxy) != 0 && (rowFlags & CloudedReaderProxyCore.kPxRabbitHole) != 0","(rowFlags & CloudedReaderProxyCore.kFlagProxy) != 0"]
-    // mutant: ["failed read clouds","return !known || rabbitHoles > 0 ? kWhy : null;","return rabbitHoles > 0 ? kWhy : null;"]
-    // mutant: ["rabbit hole lot clouds","return !known || rabbitHoles > 0 ? kWhy : null;","return !known ? kWhy : null;"]
-    // mutant: ["must-load ignored at load","if (MustLoad(rowFlags)) return true;",""]
-    // mutant: ["keep lot with keepOn loads whole","&& !(keepOn && cloudCount > 0);",";"]
-    // mutant: ["unlisted lot out","if (!listed || StaysIn(rowFlags, keepOn, cloudCount)) return kWhole;","if (StaysIn(rowFlags, keepOn, cloudCount)) return kWhole;"]
-    // mutant: ["keep set ignored","return rabbitHoleInKeepSet ? kKept : kOut;","return kKept;"]
     public static class CloudedCareersSettleCore
     {
         public const string kWhy = "rabbit hole (never out, docs/370 sec. 201)";

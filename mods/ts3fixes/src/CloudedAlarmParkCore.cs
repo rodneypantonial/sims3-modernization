@@ -2,15 +2,6 @@ namespace Ts3Fixes
 {
     // Pure rules behind CloudedAlarmPark.cs (docs/376 §11.2 GC-9, test audit docs/393 gap 4). Household / selected / unknown:
     // a Sim target is never local (never parked, never fired by the catch-up).
-    // mutant: ["Sim target local","if (!isObject || isSim) return false;","if (!isObject) return false;"]
-    // mutant: ["other lot local","return isOwner || (lotKnown && sameLot());","return isOwner || lotKnown;"]
-    // mutant: ["static callback walked","if (!hasTarget) return \"static callback\";",""]
-    // mutant: ["no callback walked","if (!hasCallback) return \"no callback\";",""]
-    // mutant: ["read out local","read < 0 ? \"read reaches outside\" : kWalk","kWalk"]
-    // mutant: ["newobj not followed","|| op == 0x73 ?","?"]
-    // mutant: ["stsfld not followed","op == 0x80 || op == 0x7F ? \"stsfld\"","op == 0x80 ? \"stsfld\""]
-    // mutant: ["fires without switch","return on && hasCallback && targetLocal && reachLocal();","return hasCallback && targetLocal && reachLocal();"]
-    // mutant: ["fires off-lot code","&& targetLocal && reachLocal();","&& targetLocal;"]
     public static class CloudedAlarmParkCore
     {
         // the callback's object is the owner, one of its components (resolved by the shell) or another object on the same lot

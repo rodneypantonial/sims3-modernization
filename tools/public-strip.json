@@ -286,15 +286,6 @@
       ]
     },
     {
-      "match": "^(tools/harness/propagate[.]ts|docs/377-fix-propagation[.]md)$",
-      "replace": [
-        [
-          "Claude-Session:",
-          "Session:"
-        ]
-      ]
-    },
-    {
       "file": "tools/selftest-pure.txt",
       "replace": [
         [
