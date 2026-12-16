@@ -28,7 +28,3 @@ Result: see the PR.
 ## Not covered
 
 Other repeating notices (NPC party reminders that arrive hours late, and more): a survey is in progress, separate PRs.
-
-## Import defaults (2026-12-15)
-
-Imported from PR #1085 with these switches off: `notraittips`. The on/off check passed; this is not an EA bug fix but a player-facing UI change (EA's trait tips are hidden), so it ships off until the maintainer decides it should be on by default.

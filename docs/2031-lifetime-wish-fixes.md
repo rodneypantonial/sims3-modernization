@@ -119,7 +119,3 @@ Where a hook replaces EA's method, the hook is EA's body with the one change; ev
 `LtwFixCheck status` (repro `ltwfix-check`): `hooks=9/9` on a full install, per fix how often it acted this session (cash
 texts with the node's target, graduate LTW steps left out, slot-0 LTWs completed, endless calls stopped, progress-text
 rows EA would have thrown on, 4-careers checks that complete where EA's would not), `errors`, `not-found`, and the switches (base and hh) in the order of this doc.
-
-## Import defaults (2026-12-15)
-
-Imported from PR #1106 with these switches off: `ltwcashcount`, `bsltwguard`, `bsltwguardhh`, `ltwretest`, `ltwretesthh`, `ltwrecurse`, `ltwcountnull`, `ltwcareerhighest`, `ltwcareerhighesthh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

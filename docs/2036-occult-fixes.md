@@ -136,7 +136,3 @@ Hooks: every target was grepped in `mods/` first. `OccultManager.RemoveOccultTyp
 - §2 and §6: EA's intent (both default OFF).
 - §7: the Scratch ITUN age list.
 - §9: that the global alarm manager is loaded before `SetupSimHandlers` runs at a world load (if not, EA's method runs).
-
-## Import defaults (2026-12-15)
-
-Imported from PR #1110 with these switches off: `vampcuretrait`, `vampcuretraithh`, `zombieflagswap`, `zombieflagswaphh`, `werewolfvoice`, `werewolfvoicehh`, `mermaidtimer`, `mermaidtimerhh`, `zombiegohomehh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

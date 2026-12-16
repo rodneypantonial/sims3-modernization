@@ -178,7 +178,3 @@ gate-hydrophobic=N mermaid-dropped=N errors=0 hooks=20/20 switches=11111111`
 - Item 9 (PlantSim water rate in the All-in-One Bathroom and the sprinkler): both are lines inside yielding Run
   loops, not a small hook.
 - A repair pass for SimBots that already lack Hydrophobic: fix 2 makes the trait unnecessary for autonomy.
-
-## Import defaults (2026-12-15)
-
-Imported from PR #1089 with these switches off: `forcedtraitroom`, `forcedtraitroomhh`, `simbotwatergate`, `simbotwatergatehh`, `hydrophobicwaterplay`, `hydrophobicwaterplayhh`, `mermaidhydrophobic`, `mermaidhydrophobichh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

@@ -166,7 +166,3 @@ method; the hooks of Apply's callees act only while an Apply runs and only on th
 - Not yet seen in game: every section. A marriage into the spouse's home with and without packing, an Ask to Move In
   with a pupil away at school, a Move Out with the automatic move, and Move To This Lot with a Sim at work are the
   in-game checks.
-
-## Import defaults (2026-12-15)
-
-Imported from PR #1117 with these switches off: `boardingmovein`, `boardingmoveinhh`, `automovelotpick`, `privatelotcarpool`, `privatelotcarpoolhh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

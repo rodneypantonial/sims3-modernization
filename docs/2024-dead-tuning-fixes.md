@@ -151,7 +151,3 @@ Repro `deadtuning-check` (Baseline-BP): `consign` must print three `rising` with
 - The shipped tuning XML: the sale arrays, the study bonuses, `kBuffsThatModifyAcademic`, `kChanceFreakOutSocial`.
 - `BuffLunacy` keeps its Sim in a field of the buff object (`mActorSim`); if one buff object serves every Sim with
   the buff, the roll acts on the last Sim that got it [inferred, not read]. The hook uses the field as EA does.
-
-## Import defaults (2026-12-15)
-
-Imported from PR #1088 with these switches off: `studybuffbonus`, `studybuffbonushh`, `geniusiqboost`, `geniusiqboosthh`, `lunacychance`, `lunacychancehh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). lunacychance also runs a retyped copy of EA's method body instead of calling the game's own method. Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.

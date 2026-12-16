@@ -154,7 +154,3 @@ game frequencies:
 - The simulated shares: synthetic Sims, not a save.
 - That the offline parser matches the game's for every rule (it mirrors `SocialRuleLHSBase` and `ParseXML`; the
   in-game `run` line is the check).
-
-## Import defaults (2026-12-15)
-
-Imported from PR #1087 with these switches off: `socialdesiretarget`, `socialdesiretargethh`. A switch ships on here only where an in-game off/on case showed the fix acting (the import rule: defaults follow the in-game evidence; an arm check or a soak alone is not enough). Each can be turned on with its switch once an in-repo repro (repros.json entry plus a results file) shows it.
