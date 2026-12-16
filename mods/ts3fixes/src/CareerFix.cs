@@ -44,7 +44,8 @@ namespace Ts3Fixes
     // 4. xplossbuffs: XpBasedCareer.UpdateXp multiplies by the Jobtastic and Basil multipliers whatever the sign; every
     //    other modifier waits for xp >= 0 or kApplyXpBonusToXpLoss. A hook before EA's method divides a loss by them first.
     // 5. overmaxgoal: XpBasedCareer.GetCurrentLevelGoalXp adds kOvermaxXpRequiredToLevelUpInitialMultiplier (1.17) to the
-    //    goal; its tunable is a multiplier. In overmax the hook returns EA's body with `*=` (overmax becomes harder).
+    //    goal; its tunable is a multiplier. In overmax the hook runs EA's method and rescales its result by
+    //    GoalXp * initial / (GoalXp + initial), which turns the added multiplier into a multiplied one (overmax becomes harder).
     // 6. embezzleclamp: Political.EventTakeCampaignFunds.RunEvent lifts the amount to kEmbezzleMin (50) and takes it from
     //    the fund whatever it holds: the fund goes negative and the money comes from nowhere. When EA's amount is more than
     //    the fund, the event does not run (no dialog), as when EA's own ShouldShowNotification test fails.
@@ -433,13 +434,18 @@ namespace Ts3Fixes
                 XpBasedCareer c = (XpBasedCareer)(object)this;
                 bool fix = false;
                 try { fix = CrxGoalFix(c); } catch (Exception) { sCrxErrors++; fix = false; }
-                if (!fix) return GoalOrig();
-                // EA's body, the initial overmax multiplier multiplied in
-                XpBasedCareerLevelStaticData data = c.GetCurrentLevelStaticDataForXpBasedCareer();
-                if (data == null) return -1f;
-                sCrxGoal++;
-                return CareerFixCore.OvermaxGoal(data.GoalXp, c.OvermaxLevel, XpBasedCareer.kOvermaxXpRequiredToLevelUpInitialMultiplier,
-                    XpBasedCareer.kOvermaxXpRequiredToLevelUpAdditionalLevelMultiplier);
+                float ea = GoalOrig();
+                if (!fix) return ea;
+                // EA's goal, (GoalXp + initial) * additional^level, turned into GoalXp * initial * additional^level
+                try
+                {
+                    XpBasedCareerLevelStaticData data = c.GetCurrentLevelStaticDataForXpBasedCareer();
+                    if (data == null) return ea;
+                    float goal = CareerFixCore.OvermaxFixUp(ea, data.GoalXp, XpBasedCareer.kOvermaxXpRequiredToLevelUpInitialMultiplier);
+                    if (goal != ea) sCrxGoal++;
+                    return goal;
+                }
+                catch (Exception) { sCrxErrors++; return ea; }
             }
             public float GoalOrig() { return 0f; } // receives XpBasedCareer.GetCurrentLevelGoalXp's original body
         }
