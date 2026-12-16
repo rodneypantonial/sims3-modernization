@@ -38,7 +38,8 @@ namespace Ts3Fixes
     //    kPercentChancePermaZombified as percent, the shipped tuning has 0.5 / 0.1 (code defaults 50 / 50). A shipped
     //    value <= 1 is read as a 0-1 fraction for the call.
     // 9. mermaidtimer: OccultMermaid.SetupSimHandlers (every load and instantiation) removes and re-adds the 24-hour
-    //    Diving Deficiency alarm. When the mermaid's own alarm is still pending, EA's body is skipped.
+    //    Diving Deficiency alarm. When the mermaid's own alarm is still pending, EA's method runs with the field cleared,
+    //    then its fresh alarm is removed and the pending one put back.
     public static partial class Fixes
     {
         static readonly FieldInfo sOccOwner = typeof(OccultManager).GetField("mOwnerDescription", kInstAll);
@@ -283,15 +284,35 @@ namespace Ts3Fixes
             return OccultFixCore.Applies(true, ShortcutOn("mermaidtimerhh"), IsPlayerDesc(sOccMermDesc.GetValue(m) as SimDescription));
         }
 
+        static void OccMermaidPutBack(OccultMermaid m, AlarmHandle old)
+        {
+            try
+            {
+                AlarmHandle fresh = (AlarmHandle)sOccMermAlarm.GetValue(m);
+                bool oldPending = AlarmManager.Global.GetTimeLeft(old, TimeUnit.Minutes) > 0f && OccAlarmOwnedBy(old, m);
+                bool freshValid = fresh != AlarmHandle.kInvalidHandle;
+                if (!OccultFixCore.PutAlarmBack(true, oldPending)) return;  // the kept alarm is gone after all: EA's result stays
+                if (OccultFixCore.RemoveFresh(true, freshValid, fresh == old)) AlarmManager.Global.RemoveAlarm(fresh);
+                sOccMermAlarm.SetValue(m, old);
+                sOccMerm++;
+            }
+            catch (Exception) { sOccErrors++; }
+        }
+
         public class OccMermaidHook
         {
             public void SetupHook()
             {
+                OccultMermaid m = (OccultMermaid)(object)this;
                 bool keep = false;
-                try { keep = OccMermaidKeep((OccultMermaid)(object)this); } catch (Exception) { sOccErrors++; keep = false; }
-                // EA's body: base.SetupSimHandlers() (OccultBaseClass's is empty), then stop and re-add the 24-hour alarm
-                if (keep) { sOccMerm++; return; }
-                SetupOrig();
+                AlarmHandle old = AlarmHandle.kInvalidHandle;
+                try { keep = OccMermaidKeep(m); if (keep) { old = (AlarmHandle)sOccMermAlarm.GetValue(m); sOccMermAlarm.SetValue(m, AlarmHandle.kInvalidHandle); } }
+                catch (Exception) { sOccErrors++; keep = false; }
+                if (!keep) { SetupOrig(); return; }
+                // EA's method runs with the field cleared, so its stop finds no alarm and the pending one keeps its time;
+                // then EA's fresh 24-hour alarm is removed and the pending one goes back into the field
+                try { SetupOrig(); }
+                finally { OccMermaidPutBack(m, old); }
             }
             public void SetupOrig() { } // receives OccultMermaid.SetupSimHandlers's original body
         }

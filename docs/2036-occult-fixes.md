@@ -8,7 +8,7 @@ Switches, one pair per fix unless noted: `vampcuretrait`, `curebite`, `zombiefla
 with an `...hh` switch, plus `zombiegohomehh` and `brainfreezechance` (single switches, sections 5 and 6). The base switch
 never acts when a household, selected or unknown-scope Sim is involved; the `hh` switch widens it to them (each is an EA
 bug and the fix keeps EA's own path). Defaults: all on except `curebite` / `curebitehh` and `brainfreezechance`. Code:
-`mods/ts3fixes/src/OccultFix.cs`, rules in `OccultFixCore.cs`, self-check `tools/selftest/occultfix` (34 rows), repro
+`mods/ts3fixes/src/OccultFix.cs`, rules in `OccultFixCore.cs`, self-check `tools/selftest/occultfix` (40 rows), repro
 `occultfix-check`, status op `OccultFixCheck`. No counters, nothing saved, no save format change.
 
 Hooks: every target was grepped in `mods/` first. `OccultManager.RemoveOccultType` is already swapped by `DoorGen.cs`
@@ -122,13 +122,22 @@ Hooks: every target was grepped in `mods/` first. `OccultManager.RemoveOccultTyp
 - Effect **[inferred]**: a mermaid that is saved and loaded (or re-instantiated) within 24 hours never gets Diving
   Deficiency, so never dries out to human.
 - Fix: when the mermaid's own alarm is still pending (valid handle, time left in `AlarmManager.Global`, and the timer's
-  callback belongs to this mermaid, so a handle from another world after travel does not count), EA's body is skipped.
-  EA's body is the empty base call plus that re-add. Otherwise EA's method runs.
+  callback belongs to this mermaid, so a handle from another world after travel does not count), the hook clears the
+  handle field and runs EA's `SetupSimHandlers` as it is: its stop finds no alarm, so the pending one keeps its time.
+  Afterwards, while the kept alarm is still pending, EA's fresh 24-hour alarm is removed and the kept handle goes back
+  into the field (`OccultFixCore.PutAlarmBack`, `RemoveFresh`); if the kept alarm went away meanwhile, EA's result
+  stays. Otherwise (switch off, no pending own alarm) EA's method runs with nothing changed.
+- Fact request R7-MER (no decompiling; answer from the game): (1) does `BeginDivingDeficiencyAlarm` stop the old alarm
+  only through `mDivingDeficiencyAlarm` (`AlarmManager.Global.RemoveAlarm(field)`) and store the new handle back in that
+  field; (2) is `RemoveAlarm(AlarmHandle.kInvalidHandle)` a no-op; (3) does `SetupSimHandlers` read the field anywhere
+  else. Why: if (1) reaches the alarm another way the kept alarm is gone after EA's method and the fix does nothing
+  (`mermaidtimer=0`, EA's result); if (2) throws, the hook's finally still puts the handle back but EA's re-add after
+  the throw does not run.
 - Scope: the mermaid's Sim (`IsPlayerDesc`).
 
 ## 10. Checks
 
-- `node tools/selftest/occultfix/run.ts`: 34 rows (household gate, each rule, EA's rules as mutants).
+- `node tools/selftest/occultfix/run.ts`: 40 rows (household gate, each rule, EA's rules as mutants).
 - Repro `occultfix-check`: switches off, `OccultFixCheck status`, switches on, `status`. Expected: `hooks=12/12 errors=0
   not-found=none` (the 12 include DoorGen.cs's two `OccultManager` swaps).
 - `OccultFixCheck status`: per fix, how often it acted this session (`werewolfvoice=restored/EA-writes-undone`; the
