@@ -42,7 +42,8 @@ namespace Ts3Fixes
     //    functions guard (a child with no description, a friend whose genealogy is not a Genealogy), and the friends
     //    text looks the friend up in the other order. The texts use the checks' own lookup and guards.
     // 10. ltwcareerhighest: ReachLevel5In4CareersMajorDreamCheckFunction (and its feedback, which calls it) counts the
-    //    level a career is at now, so a career left or demoted after level 5 does not count. It counts the highest level.
+    //    level a career is at now, so a career left or demoted after level 5 does not count. EA's check runs; when it
+    //    says not yet, the hook counts the highest level reached in each career and completes the wish at 4.
     public static partial class Fixes
     {
         static readonly FieldInfo sLtwRetestFlag = typeof(DreamsAndPromisesManager).GetField("mSouldRetestVisibleNodes", kInstAll);
@@ -282,33 +283,31 @@ namespace Ts3Fixes
             {
                 bool fix = false;
                 try { fix = node != null && ShortcutOn("ltwcareerhighest") && LtwApplies(true, ShortcutOn("ltwcareerhighesthh"), node.Owner); } catch (Exception) { sLtwErrors++; fix = false; }
-                if (!fix) return CareersOrig(node);
-                // EA's body; a career counts with the highest level reached in it (numEa: EA's count, for the status only)
-                int num = 0, numEa = 0;
-                OccupationNames occupationNames = OccupationNames.Undefined, eaNames = OccupationNames.Undefined;
-                Occupation current = node.Owner.Occupation;
-                if (current != null && LtwFixCore.ReachedLevel(current.CareerLevel, current.HighestLevelAchieved) >= 5)
+                ActiveNodeBase.CheckResult ea = CareersOrig(node);
+                if (!fix || ea == ActiveNodeBase.CheckResult.kMajorDreamComplete) return ea;
+                // EA said not yet: count again with the highest level reached in each career, and complete at 4
+                try
                 {
-                    num++;
-                    occupationNames = current.Guid;
-                }
-                if (current != null && current.CareerLevel >= 5)
-                {
-                    numEa++;
-                    eaNames = current.Guid;
-                }
-                foreach (OccupationNames key in node.Owner.CareerManager.QuitCareers.Keys)
-                {
-                    Occupation occupation = node.Owner.CareerManager.QuitCareers[key];
-                    if (key != occupationNames && LtwFixCore.ReachedLevel(occupation.CareerLevel, occupation.HighestLevelAchieved) >= 5) num++;
-                    if (key != eaNames && occupation.CareerLevel >= 5) numEa++;
-                }
-                if (num >= 4)
-                {
-                    if (numEa < 4) sLtwCareers++;
+                    Occupation current = node.Owner.Occupation;
+                    var quit = node.Owner.CareerManager.QuitCareers;
+                    int n = quit == null ? 0 : quit.Count, i = 0;
+                    bool[] isCurrent = new bool[n];
+                    int[] levels = new int[n], highest = new int[n];
+                    if (quit != null)
+                        foreach (OccupationNames key in quit.Keys)
+                        {
+                            Occupation o = quit[key];
+                            isCurrent[i] = current != null && key == current.Guid;
+                            levels[i] = o == null ? -1 : o.CareerLevel;
+                            highest[i] = o == null ? -1 : o.HighestLevelAchieved;
+                            i++;
+                        }
+                    int reached = LtwFixCore.ReachedCount(current != null, current == null ? -1 : current.CareerLevel, current == null ? -1 : current.HighestLevelAchieved, isCurrent, levels, highest);
+                    if (!LtwFixCore.CareersPromote(false, reached)) return ea;
+                    sLtwCareers++;
                     return ActiveNodeBase.CheckResult.kMajorDreamComplete;
                 }
-                return ActiveNodeBase.CheckResult.kBecomeActive;
+                catch (Exception) { sLtwErrors++; return ea; }
             }
             public static ActiveNodeBase.CheckResult CareersOrig(ActiveDreamNode node) { return default(ActiveNodeBase.CheckResult); } // receives ReachLevel5In4CareersMajorDreamCheckFunction's original body
         }
