@@ -88,7 +88,8 @@ export function runAll(o: Opts, e: Env): Record<string, unknown> {
   // the git archive has no .git; selftest-all and some checks ask git (HEAD, --changed vs master): a one-commit repo on master
   for (const a of [['init', '-q', '-b', 'master'], ['add', '-A'], ['-c', 'user.name=ts3-ci', '-c', 'user.email=ci@localhost', 'commit', '-q', '--no-verify', '-m', o.sha]])
     e.exec('git', 'git', a, { cwd: src, env: {}, timeoutS: 300 });
-  const t = e.exec('selftest', o.node, [join('tools', 'selftest-all.ts'), '--no-lock', '--defer-timing'], { cwd: src, env: {}, timeoutS: 1200 });
+  // CI=1: the one-commit repo has no old base ref, which hookbodies reports as SKIP under CI instead of FAIL (smoke 1, 12-16)
+  const t = e.exec('selftest', o.node, [join('tools', 'selftest-all.ts'), '--no-lock', '--defer-timing'], { cwd: src, env: { CI: '1' }, timeoutS: 1200 });
   e.write('selftest.log', t.out);
   const s = parseSelftest(t.out, t.code);
   if (!s.ok) failing.push(...s.lines.map(l => `selftest: ${l}`), ...(s.ran && t.code !== 0 && !s.lines.length ? [`selftest: selftest-all exit ${t.code}`] : []));
