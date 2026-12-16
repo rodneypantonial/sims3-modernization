@@ -39,9 +39,15 @@ import { buildLines, parseSelftest } from './sandbox-run.ts';
 
 // ---------- patterns (each has matching and non-matching cases in selfCheck) ----------
 export const SHA = /^[0-9a-f]{40}$/;
-// redemptor/<topic>, up to 4 path parts of [A-Za-z0-9._-]; '..' and a '.lock' end refused separately (git refuses them too)
-export const BRANCH = /^redemptor\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?:\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}){0,3}$/;
+// redemptor/<topic> (Redemptor) or duet/<topic> (Claude Duet, which cannot build itself), up to 4 path parts of [A-Za-z0-9._-]; '..' and a '.lock' end refused separately (git refuses them too)
+export const BRANCH = /^(?:redemptor|duet)\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?:\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}){0,3}$/;
 export const branchOk = (b: string) => BRANCH.test(b) && !b.includes('..') && !b.endsWith('.lock');
+// the GitHub token: TS3_CI_TOKEN in the environment (the task wrapper decrypts it, DPAPI for the CI user); never a readable file
+export function ciToken(env: Record<string, string | undefined> = process.env): string {
+  const t = (env.TS3_CI_TOKEN ?? '').trim();
+  if (!TOKEN.test(t)) throw new Error('TS3_CI_TOKEN unset or of an unexpected form');
+  return t;
+}
 export const REPO = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 // absolute Windows path without the characters cmd.exe, PowerShell or XML treat specially (& | < > ^ % " ' ` ! ; , = $ @)
 export const WIN_ABS = /^[A-Za-z]:\\(?:[A-Za-z0-9 _.()+-]+\\)*[A-Za-z0-9 _.()+-]*$/;
@@ -182,7 +188,9 @@ export function buildComment(o: { sha: string; branch: string; parsed?: Parsed; 
 export type Proc = { pid: number; ppid: number; name: string; cmd: string; start?: string; mppid?: number; owner?: string };
 // TS3W.exe is in harnessBusy (track.ts classify, GAME_EXE); the EA edition runs as these two
 export const OTHER_GAME_EXES = ['ts3.exe', 'sims3launcher.exe'];
-export const SANDBOX_PROC = /^(WindowsSandbox(Client|RemoteSession|Server)?|wsb)(\.exe)?$/i;
+// wsb CLI (docs/1022 §9b): WindowsSandboxServer.exe stays resident after `wsb stop`, so it is not a run; the VM's vmmemWindowsSandbox is.
+// The launcher (desktop user) also checks `wsb list` before it starts one.
+export const SANDBOX_PROC = /^(WindowsSandbox(Client|RemoteSession)?|vmmemWindowsSandbox|wsb)(\.exe)?$/i;
 // queue.ts, chains and apex-run are found by their command line, which Windows hides for another user's processes unless the reader
 // is an admin; the poller runs as a low-rights user, so such a process it cannot read counts as busy (fail closed)
 export const SHELL_IMAGE = /^(node|bash|sh|powershell|pwsh)(\.exe)?$/i;
@@ -266,9 +274,9 @@ export const gitAuthEnv = (token: string): Record<string, string> => {
 export function fetchHeads(run: Run, git: string, mirror: string, repo: string, token: string, have: (p: string) => boolean): Head[] {
   if (!REPO.test(repo)) throw new Error('bad repo');
   if (!have(join(mirror, 'HEAD'))) { const i = run(git, ['init', '--bare', '--quiet', mirror]); if (i.code) throw new Error(`git init: ${safeLine(i.out)}`); }
-  const f = run(git, ['-c', 'fetch.fsckObjects=true', '-C', mirror, 'fetch', '--quiet', '--no-tags', '--prune', '--depth=1', `https://github.com/${repo}.git`, '+refs/heads/redemptor/*:refs/heads/redemptor/*'], { env: gitAuthEnv(token) });
+  const f = run(git, ['-c', 'fetch.fsckObjects=true', '-C', mirror, 'fetch', '--quiet', '--no-tags', '--prune', '--depth=1', `https://github.com/${repo}.git`, '+refs/heads/redemptor/*:refs/heads/redemptor/*', '+refs/heads/duet/*:refs/heads/duet/*'], { env: gitAuthEnv(token) });
   if (f.code) throw new Error(`git fetch: ${safeLine(f.out)}`);
-  return parseHeads(run(git, ['-C', mirror, 'for-each-ref', '--format=%(refname:strip=2) %(objectname) %(committerdate:unix)', 'refs/heads/redemptor/']).out);
+  return parseHeads(run(git, ['-C', mirror, 'for-each-ref', '--format=%(refname:strip=2) %(objectname) %(committerdate:unix)', 'refs/heads/redemptor/', 'refs/heads/duet/']).out);
 }
 // lines "<branch> <sha> <unix time>"; anything else is dropped
 export const HEAD_LINE = /^(\S+) ([0-9a-f]{40}) (\d{1,12})$/;
@@ -293,8 +301,8 @@ export function selfCheck(): void {
   const sha = 'a'.repeat(40);
   // patterns: matching and non-matching cases
   assert.ok(SHA.test('de041d1da0000000000000000000000000000000') && !SHA.test('de041d1da') && !SHA.test('G'.repeat(40)));
-  for (const b of ['redemptor/ci-build-1216', 'redemptor/stack-map-hooks-3', 'redemptor/a/b.c_d']) assert.ok(branchOk(b), b);
-  for (const b of ['master', 'redemptor/', 'redemptor/../x', 'redemptor/a..b', 'redemptor/x.lock', 'redemptor/-x', 'redemptor/a b', 'redemptor/$(x)', 'feature/redemptor/x']) assert.ok(!branchOk(b), b);
+  for (const b of ['redemptor/ci-build-1216', 'redemptor/stack-map-hooks-3', 'redemptor/a/b.c_d', 'duet/ci-smoke-1216']) assert.ok(branchOk(b), b);
+  for (const b of ['master', 'redemptor/', 'redemptor/../x', 'redemptor/a..b', 'redemptor/x.lock', 'redemptor/-x', 'redemptor/a b', 'redemptor/$(x)', 'feature/redemptor/x', 'duet/', 'duet/../x', 'duets/x', 'feature/duet/x']) assert.ok(!branchOk(b), b);
   assert.ok(REPO.test('owner/sims3-modernization-dev') && !REPO.test('owner/x;rm') && !REPO.test('x'));
   for (const p of ['C:\\ci\\tools', 'D:\\SteamLibrary\\ref (1.67)\\', 'C:\\']) assert.ok(absPathOk(p, 'win32'), p);
   for (const p of ['C:\\a&b', 'C:\\a"b', 'relative\\x', 'C:\\x\\..\\y', 'C:\\%TEMP%', 'C:\\a;b', '\\\\server\\share']) assert.ok(!absPathOk(p, 'win32'), p);
@@ -391,7 +399,7 @@ export function selfCheck(): void {
   assert.deepEqual(busyNow(env({ procs: [pr('node.exe', 'node tools/harness/status.ts')] })), []);
   assert.deepEqual(busyNow(env({ procs: [pr('WindowsSandboxRemoteSession.exe')] })), ['a Windows Sandbox runs (WindowsSandboxRemoteSession.exe)']);
   assert.deepEqual(busyNow(env({ procs: [pr('WindowsSandboxRemoteSession.exe')], ignoreSandbox: true })), []);
-  assert.ok(SANDBOX_PROC.test('WindowsSandbox.exe') && SANDBOX_PROC.test('WindowsSandboxServer.exe') && !SANDBOX_PROC.test('vmmem') && !SANDBOX_PROC.test('MyWindowsSandboxTool.exe'));
+  assert.ok(SANDBOX_PROC.test('WindowsSandbox.exe') && !SANDBOX_PROC.test('WindowsSandboxServer.exe') && SANDBOX_PROC.test('vmmemWindowsSandbox') && !SANDBOX_PROC.test('vmmem') && !SANDBOX_PROC.test('MyWindowsSandboxTool.exe'));
   assert.deepEqual(busyNow(env({ allowedUtcHours: [1, 2] })), ['outside allowedUtcHours']);
   assert.deepEqual(busyNow(env({ allowedUtcHours: [3] })), []);
   // fail closed: a queue folder this user cannot see is busy; another user's shell-like process with a hidden command line is busy
@@ -438,6 +446,9 @@ export function selfCheck(): void {
   assert.deepEqual(calls[1].slice(1, 5), ['-c', 'fetch.fsckObjects=true', '-C', join(M, 'probe-out', 'ci', 'mirror.git')], 'fetch checks objects');
   assert.match(gitAuthEnv('ghp_' + 'x'.repeat(36)).GIT_CONFIG_VALUE_0, /^AUTHORIZATION: basic [A-Za-z0-9+/=]+$/);
   assert.throws(() => gitAuthEnv('ghp_x\r\nHost: evil'), /unexpected form/);
+  assert.equal(ciToken({ TS3_CI_TOKEN: ` ghp_${'x'.repeat(36)}\r\n` }), 'ghp_' + 'x'.repeat(36));
+  for (const t of [undefined, '', 'ghp_x\nHost: evil', 'plain']) assert.throws(() => ciToken({ TS3_CI_TOKEN: t }), /TS3_CI_TOKEN/);
+  assert.ok(calls[1].includes('+refs/heads/duet/*:refs/heads/duet/*') && calls[2].includes('refs/heads/duet/'), 'duet/* fetched and listed');
   console.log('ci-common self-check ok');
 }
 

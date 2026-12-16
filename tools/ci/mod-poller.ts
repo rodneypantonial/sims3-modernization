@@ -10,7 +10,10 @@
 // Paths: TS3_QUEUE_DIR (the main checkout's probe-out\queue) and TS3_CI_DIR must both be set; nothing is derived from git
 // (ci-common ciPaths: fail closed). Files (all under TS3_CI_DIR, the only place it writes or deletes):
 //   config.json (see docs/1022 §6), state.json, poller.log, off (off switch: any content), tick.lock, mirror.git (depth-1 fetch of
-//   redemptor/*), runs/<sha12>/{src,out,stage,run.wsb} (deleted after each run).
+//   redemptor/* and duet/*), runs/<sha12>/{src,out,stage} (deleted after each run), launch/{job.json,status.json,stop}.
+// Sandbox start (docs/1022 §9b): this user (batch logon) cannot host the Store Sandbox, so it writes launch/job.json ({sha} only)
+// and starts the fixed task ts3-ci-launcher (the desktop user, interactive): tools/ci/sandbox-launcher.ts validates the job and
+// runs wsb start / exec -r System / stop. Desktop user not signed in: the job waits (no comment, no try counted).
 // Busy guard (game first, rule 1): tools/harness/idle-watchdog.ts busyReasons (job-running, chain-run.lock, main.lock, chains,
 // queue.ts, TS3W.exe) plus hold, night-chain.lock, backlog items, the apex-run marker and process, TS3.exe / Sims3Launcher.exe,
 // the selftest TIMING lock and any running Windows Sandbox (tools/ci/ci-common.ts busyNow). Checked before the run and every
@@ -40,12 +43,12 @@
 // mutant: ["result read through a link", "const rp = e.fs.readPlain(join(out, 'result.json'), RESULT_MAX_BYTES);", "const rp = { text: e.fs.read(join(out, 'result.json')) ?? undefined, why: undefined as string | undefined };"]
 // mutant: ["link mid-run ignored", "if (op) { e.launcher.stop(); return `link:", "if (false) { e.launcher.stop(); return `link:"]
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, closeSync, copyFileSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { absPathOk, branchOk, buildComment, busyNow, ciPaths, type CiPaths, type Config, fetchHeads, type Head, parseConfig, parseHeads, parseResult, type Parsed, type Post, postComment, type Proc, RESULT_MAX_BYTES, type Run, SANDBOX_PROC, SHA, withOwners } from './ci-common.ts';
+import { absPathOk, branchOk, buildComment, busyNow, ciPaths, type CiPaths, type Config, fetchHeads, type Head, parseConfig, parseHeads, parseResult, type Parsed, ciToken, type Post, postComment, type Proc, RESULT_MAX_BYTES, type Run, SANDBOX_PROC, SHA, withOwners } from './ci-common.ts';
 
 export const TREE_MAX_BYTES = 1 << 30;   // an export over 1 GB is refused (the tree is ~250 MB today)
 const MIN = 60000;
@@ -139,14 +142,14 @@ export function wsbXml(maps: Map[], memoryMB: number): string {
   return ['<Configuration>', '  <vGPU>Disable</vGPU>', '  <Networking>Disable</Networking>', '  <AudioInput>Disable</AudioInput>', '  <VideoInput>Disable</VideoInput>',
     '  <PrinterRedirection>Disable</PrinterRedirection>', '  <ClipboardRedirection>Disable</ClipboardRedirection>', '  <ProtectedClient>Enable</ProtectedClient>',
     `  <MemoryInMB>${memoryMB}</MemoryInMB>`, '  <MappedFolders>', ...mf, '  </MappedFolders>',
-    '  <LogonCommand><Command>C:\\ci\\stage\\run.cmd</Command></LogonCommand>', '</Configuration>', ''].join('\r\n');
+    '</Configuration>', ''].join('\r\n');
 }
-// the LogonCommand: fixed text, the only variable is the validated sha. Node and Git come from the read-only tools map; csc is the
-// Windows .NET Framework one inside the Sandbox. The Sandbox shuts itself down at the end.
+// run.cmd (wsb exec -r System runs it): fixed text, the only variable is the validated sha. Node and Git come from the read-only
+// tools map; csc is the Windows .NET Framework one inside the Sandbox. The launcher stops the Sandbox (wsb stop) after it.
 export function runCmd(sha: string): string {
   if (!SHA.test(sha)) throw new Error('bad sha');
   return ['@echo off', 'set "PATH=C:\\ci\\tools\\node;C:\\ci\\tools\\git\\cmd;C:\\ci\\tools\\git\\usr\\bin;%SystemRoot%\\Microsoft.NET\\Framework\\v4.0.30319;%PATH%"',
-    `node C:\\ci\\stage\\sandbox-run.ts --sha ${sha} > C:\\ci\\out\\runner.log 2>&1`, 'shutdown /s /t 5', ''].join('\r\n');
+    `node C:\\ci\\stage\\sandbox-run.ts --sha ${sha} > C:\\ci\\out\\runner.log 2>&1`, ''].join('\r\n');
 }
 
 // ---------- state ----------
@@ -157,7 +160,8 @@ export const loadState = (text: string | null): State => {
 };
 
 // ---------- environment ----------
-export type Launcher = { start: (wsbFile: string) => void; running: () => boolean; stop: () => void };
+// picked: the launcher task took the job (false = desktop user not signed in or task missing: the job waits, nothing is counted)
+export type Launcher = { start: (sha: string) => void; running: () => boolean; stop: () => void; picked?: () => boolean };
 export type Fs = { exists: (p: string) => boolean; read: (p: string) => string | null; write: (p: string, t: string) => void; list: (p: string) => string[]; mkdir: (p: string) => void;
   rm: (p: string) => void; copy: (a: string, b: string) => void;
   walk: (p: string) => Entry[];                                                  // every entry below p, lstat'ed, links not followed
@@ -176,7 +180,7 @@ function cleanup(e: TickEnv, dir: string) {
 }
 
 export type WaitOpts = { out: string; timeoutMs: number; maxOutBytes: number; tickMs: number; startMs: number };
-// 'done' | 'exited' (closed without done.flag) | 'no-start' | 'timeout' | 'outsize' | 'link: <why>' | 'aborted: <why>'
+// 'done' | 'exited' (closed without done.flag) | 'no-start' | 'no-launcher' | 'timeout' | 'outsize' | 'link: <why>' | 'aborted: <why>'
 export async function waitRun(e: TickEnv, o: WaitOpts): Promise<string> {
   const t0 = e.now(); let seen = false;
   for (;;) {
@@ -188,7 +192,7 @@ export async function waitRun(e: TickEnv, o: WaitOpts): Promise<string> {
       return 'done';
     }
     if (seen && !up) return 'exited';
-    if (!seen && e.now() - t0 > o.startMs) { e.launcher.stop(); return 'no-start'; }
+    if (!seen && e.now() - t0 > o.startMs) { const p = e.launcher.picked?.() ?? true; e.launcher.stop(); return p ? 'no-start' : 'no-launcher'; }
     if (e.now() - t0 > o.timeoutMs) { e.launcher.stop(); return 'timeout'; }
     const ents = e.fs.walk(o.out), op = outProblem(ents);
     if (op) { e.launcher.stop(); return `link: ${op}`; }
@@ -270,13 +274,15 @@ async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<strin
   }
   e.fs.copy(join(e.selfDir, 'sandbox-run.ts'), join(stage, 'sandbox-run.ts'));
   e.fs.write(join(stage, 'run.cmd'), cmd);
-  const wsbFile = join(dir, 'run.wsb'); e.fs.write(wsbFile, wsb);
   st.starts = [...recent, now]; save();
   e.log(`start ${h.branch} ${h.sha.slice(0, 12)}`);
-  e.launcher.start(wsbFile);
+  e.launcher.start(h.sha);
   const how = await waitRun(e, { out, timeoutMs: e.cfg.timeoutMin * MIN, maxOutBytes: e.cfg.maxOutMB << 20, tickMs: 15000, startMs: 5 * MIN });
   let msg: string;
-  if (how.startsWith('aborted') || how === 'no-start') {
+  if (how === 'no-launcher') {
+    st.starts = recent; save();
+    msg = `waiting: launcher task did not take the job (desktop user not signed in?); ${h.sha.slice(0, 12)} queued, no comment`;
+  } else if (how.startsWith('aborted') || how === 'no-start') {
     st.infra[h.sha] = (st.infra[h.sha] ?? 0) + (how === 'no-start' ? 1 : 0);
     if (st.infra[h.sha] >= 3) finish('FAIL', buildComment({ sha: h.sha, branch: h.branch, problem: 'Windows Sandbox did not start (3 tries)' }));
     else save();
@@ -305,8 +311,30 @@ export function realPaths(): CiPaths {
   if ('why' in r) { console.error(`refused: ${r.why}`); process.exit(2); }
   return r;
 }
-const SANDBOX_EXE = `${SYS}\\WindowsSandbox.exe`;
-const SANDBOX_IMAGES = ['WindowsSandboxRemoteSession.exe', 'WindowsSandboxClient.exe', 'WindowsSandbox.exe'];
+export const LAUNCH_TASK = 'ts3-ci-launcher';
+// the poller's side of the launcher hand-off: launch/job.json holds the sha only; status.json is the launcher's answer
+export function jobLauncher(ciDir: string, fs: Fs, runTask: () => { code: number; out: string }, log: (s: string) => void, sleepMs: (ms: number) => void): Launcher {
+  const L = join(ciDir, 'launch'), job = join(L, 'job.json'), status = join(L, 'status.json'), stopF = join(L, 'stop');
+  let cur = '';
+  const st = (): { sha?: string; state?: string } => { try { const o = JSON.parse(fs.read(status) ?? ''); return o?.sha === cur ? o : {}; } catch { return {}; } };
+  return {
+    start: sha => {
+      if (!SHA.test(sha)) throw new Error('bad sha');
+      cur = sha; fs.mkdir(L); for (const f of [status, stopF]) if (fs.exists(f)) fs.rm(f);
+      fs.write(job, JSON.stringify({ sha }));
+      const r = runTask(); if (r.code) log(`launcher task not started (${r.code}): ${r.out.trim().slice(0, 160)}`);
+    },
+    picked: () => !!st().state,
+    running: () => { const s = st().state; return s === 'picked' || s === 'running'; },
+    stop: () => {
+      if (st().state === 'picked' || st().state === 'running') {
+        fs.write(stopF, 'stop');
+        for (let i = 0; i < 60 && ['picked', 'running'].includes(st().state ?? ''); i++) sleepMs(2000);
+      }
+      if (fs.exists(job)) fs.rm(job);
+    },
+  };
+}
 export const runReal: Run = (cmd, args, o) => {
   try { return { code: 0, out: execFileSync(cmd, args, { encoding: 'utf8', windowsHide: true, maxBuffer: 256 << 20, cwd: o?.cwd, env: o?.env ? { ...process.env, ...o.env } : undefined, stdio: ['ignore', 'pipe', 'pipe'] }) }; }
   catch (x: any) { return { code: typeof x.status === 'number' ? x.status : 1, out: `${x.stdout ?? ''}${x.stderr ?? ''}${x.message ?? ''}` }; }
@@ -374,13 +402,10 @@ export async function realEnv(dry: boolean, cfgFile: string, paths: CiPaths, loc
     cfg, ciDir: CI_DIR, queueDir: paths.queueDir, mainRoot: paths.mainRoot, selfDir: import.meta.dirname, dry, me,
     now: () => Date.now(), sleep: ms => new Promise(r => setTimeout(r, ms)), procs, harnessBusy: (d, p, n) => busyReasons(d, p, n),
     fs: realFs, run: runReal,
-    launcher: {
-      start: f => { if (!win) throw new Error('Windows only'); spawn(SANDBOX_EXE, [f], { detached: true, stdio: 'ignore' }).unref(); },
-      running: () => procs().some(p => SANDBOX_PROC.test(p.name)),
-      stop: () => { for (const im of SANDBOX_IMAGES) runReal(`${SYS}\\taskkill.exe`, ['/F', '/IM', im]); },
-    },
+    launcher: jobLauncher(CI_DIR, realFs, () => win ? runReal(`${SYS}\\schtasks.exe`, ['/run', '/tn', LAUNCH_TASK]) : { code: 1, out: 'Windows only' }, s => console.log(s),
+      ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)),
     post: postComment,
-    token: () => { const t = readFileSync(cfg.tokenFile, 'utf8').trim(); return t; },
+    token: () => ciToken(),
     log: s => { const line = `${new Date().toISOString().slice(0, 19)}Z ${s}`; console.log(line); if (!dry) { try { mkdirSync(CI_DIR, { recursive: true }); appendFileSync(logFile, line.split('\n')[0] + '\n'); } catch { /* log only */ } } },
     alive: pid => { try { process.kill(pid, 0); return true; } catch (x: any) { return x.code === 'EPERM'; } },
     pid: process.pid,
@@ -427,13 +452,14 @@ export async function selfCheck(): Promise<void> {
   // .wsb and run.cmd
   const base = { src: join(run(sha), 'src'), out: join(run(sha), 'out'), stage: join(run(sha), 'stage'), tools: X('ci-tools'), steamRef: X('refs', 'steam167'), eaRef: X('refs', 'ea169') };
   const w = wsbXml(sandboxMaps(base), 8192);
-  for (const s of ['<Networking>Disable</Networking>', '<vGPU>Disable</vGPU>', '<ClipboardRedirection>Disable</ClipboardRedirection>', '<LogonCommand><Command>C:\\ci\\stage\\run.cmd</Command></LogonCommand>']) assert.ok(w.includes(s), s);
+  for (const s of ['<Networking>Disable</Networking>', '<vGPU>Disable</vGPU>', '<ClipboardRedirection>Disable</ClipboardRedirection>']) assert.ok(w.includes(s), s);
+  assert.ok(!w.includes('LogonCommand'), 'wsb exec runs run.cmd, no LogonCommand');
   assert.equal((w.match(/<ReadOnly>false<\/ReadOnly>/g) ?? []).length, 1, 'one writable map'); assert.equal((w.match(/<MappedFolder>/g) ?? []).length, 6);
   assert.ok(w.includes(`<HostFolder>${base.out}</HostFolder><SandboxFolder>C:\\ci\\out</SandboxFolder><ReadOnly>false</ReadOnly>`));
   assert.ok(w.includes(`<HostFolder>${base.src}</HostFolder><SandboxFolder>C:\\ci\\src</SandboxFolder><ReadOnly>true</ReadOnly>`));
   assert.equal(wsbXml([{ host: 'C:\\a&b<c', guest: 'C:\\ci\\x', ro: true }], 2048).includes('C:\\a&amp;b&lt;c'), true, 'XML-escaped');
   assert.equal(sandboxMaps({ ...base, eaRef: undefined }).length, 5);
-  assert.ok(runCmd(sha).includes(`--sha ${sha} > C:\\ci\\out\\runner.log`) && runCmd(sha).endsWith('shutdown /s /t 5\r\n'));
+  assert.ok(runCmd(sha).includes(`--sha ${sha} > C:\\ci\\out\\runner.log`) && !runCmd(sha).includes('shutdown'));
   assert.throws(() => runCmd('x & calc'), /bad sha/);
   const tok = X('secret', 'token');
   assert.equal(mapsProblem(sandboxMaps(base), tok, CI, plat), null);
@@ -472,7 +498,7 @@ export async function selfCheck(): Promise<void> {
   const finishes = (s: string, result: object, at = 3) => async (ms: number) => { clock += ms; if (sandboxUp && ++ticks === at) { files.set(join(run(s), 'out', 'result.json'), JSON.stringify(result)); files.set(join(run(s), 'out', 'done.flag'), 'done'); sandboxUp = false; } };
   let r = await tick(mkEnv({ sleep: finishes(sha, good) }));
   assert.equal(r, 'done: redemptor/a aaaaaaaaaaaa PASS');
-  assert.deepEqual(started, [join(run(sha), 'run.wsb')]);
+  assert.deepEqual(started, [sha]);
   assert.equal(posted.length, 1); assert.ok(posted[0].startsWith("self-reported by the branch's own run, not a gate") && posted[0].includes('**From Alienware build**') && posted[0].includes('selftest-all: 9 PASS, 0 FAIL'));
   assert.ok(![...files.keys()].some(below(join(CI, 'runs'))), 'run folder deleted');
   assert.ok(!files.has(join(CI, 'tick.lock', 'pid')), 'lock released');
@@ -560,6 +586,21 @@ export async function selfCheck(): Promise<void> {
     assert.equal(posted.length, i === 3 ? 1 : 0, `try ${i}`);
   }
   assert.ok(posted[0].includes('Windows Sandbox did not start (3 tries)'));
+  // the launcher task never takes the job (desktop user signed out): the job waits, no try and no start counted, no comment
+  const sha9 = '0123456789ab'.padEnd(40, '0'), away = { start: () => {}, running: () => false, stop: () => {}, picked: () => false };
+  clock += 61 * MIN; posted.length = 0;
+  for (let i = 0; i < 4; i++) assert.equal(await tick(mkEnv({ heads: () => [{ branch: 'duet/x', sha: sha9, at: 10 }], launcher: away })), 'waiting: launcher task did not take the job (desktop user not signed in?); 0123456789ab queued, no comment');
+  assert.equal(posted.length, 0); assert.equal(stateNow().infra[sha9] ?? 0, 0); assert.ok(!stateNow().done[sha9]);
+  // jobLauncher: job.json holds the sha only, stale status/stop removed, status of another sha ignored, stop waits for the launcher
+  { const jf = new Map<string, string>(), L = join(CI, 'launch'); let ran = 0;
+    const jfs = { ...fakeFs, exists: (p: string) => jf.has(p), read: (p: string) => jf.get(p) ?? null, write: (p: string, t: string) => { jf.set(p, t); }, rm: (p: string) => { jf.delete(p); }, mkdir: () => {} } as Fs;
+    jf.set(join(L, 'stop'), 'x'); jf.set(join(L, 'status.json'), JSON.stringify({ sha: sha2, state: 'running' }));
+    const jl = jobLauncher(CI, jfs, () => { ran++; return { code: 0, out: '' }; }, () => {}, () => { jf.set(join(L, 'status.json'), JSON.stringify({ sha, state: 'done' })); });
+    jl.start(sha); assert.deepEqual([JSON.parse(jf.get(join(L, 'job.json'))!), ran, jf.has(join(L, 'stop')), jl.picked!()], [{ sha }, 1, false, false]);
+    jf.set(join(L, 'status.json'), JSON.stringify({ sha: sha2, state: 'running' })); assert.equal(jl.running(), false, 'other sha');
+    jf.set(join(L, 'status.json'), JSON.stringify({ sha, state: 'running' })); assert.ok(jl.running() && jl.picked!());
+    jl.stop(); assert.ok(jf.has(join(L, 'stop')) && !jf.has(join(L, 'job.json')) && !jl.running());
+    assert.throws(() => jl.start('../x'), /bad sha/); }
   // the dry run starts nothing, writes nothing, posts nothing
   const before = [...files.keys()]; started.length = 0; posted.length = 0; log.length = 0;
   r = await tick(mkEnv({ dry: true, heads: () => [{ branch: 'redemptor/h', sha: '8'.repeat(40), at: 8 }] }));

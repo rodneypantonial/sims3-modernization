@@ -40,7 +40,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { absPathOk, branchOk, busyNow, type Config, fetchHeads, type Head, parseConfig, type Post, postComment, type Proc, type Run, safeLine, SHA } from './ci-common.ts';
+import { absPathOk, branchOk, busyNow, type Config, fetchHeads, type Head, parseConfig, type Post, postComment, type Proc, type Run, safeLine, SHA, ciToken } from './ci-common.ts';
 
 // ---------- request validation ----------
 export const ADDR = /^0x[0-9A-Fa-f]{1,8}$/;
@@ -424,7 +424,7 @@ function realTickEnv(cfg: Config, ciDir: string, queueDir: string, mainRoot: str
     alive: pid => { try { process.kill(pid, 0); return true; } catch { return false; } },
     exists: existsSync, list: p => { try { return readdirSync(p); } catch { return []; } }, mkdir: p => mkdirSync(p, { recursive: true }), rm: p => rmSync(p, { recursive: true, force: true }),
     write: (p, t) => writeFileSync(p, t), read: p => { try { return readFileSync(p, 'utf8'); } catch { return null; } },
-    post: postComment, token: () => readFileSync(cfg.tokenFile, 'utf8').trim(),
+    post: postComment, token: () => ciToken(),
     loadIndex: ed => { const f = cfg.rea?.editions[ed]?.managedIndex; try { return f ? JSON.parse(readFileSync(f, 'utf8')) : null; } catch { return null; } },
     // analyzeHeadless is a .bat: run through cmd.exe with a fixed line. Every part is a config path (absPathOk: no quotes or shell
     // characters) or a plain name; request fields are only in the query file.

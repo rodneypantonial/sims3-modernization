@@ -35,7 +35,7 @@ export type Probe = {
   reg: (name: string) => string;   // `reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v <name>` output
   ps: (expr: string) => string;    // a fixed PowerShell expression's output
   exists: (p: string) => boolean; freeGB: (p: string) => number; nodeVersion: (exe: string) => string;
-  read: (p: string) => string | null; elevated: () => boolean; procs: () => Proc[];
+  read: (p: string) => string | null; token: () => string; elevated: () => boolean; procs: () => Proc[];
   busy: () => string[];            // ci-common busyNow with the real harness files
   queueDir: string; ciDir: string;
 };
@@ -82,8 +82,8 @@ export function preflight(cfg: Config, p: Probe): Line[] {
   const present = ['hold', 'job-running', 'main.lock', 'chain-run.lock', 'night-chain.lock'].filter(f => p.exists(join(p.queueDir, f)));
   const b = p.busy();
   add('OK', 'busy guard', `${b.length ? `busy now: ${b.join('; ')}` : 'idle now'}${present.length ? ` (present: ${present.join(', ')})` : ''}; process list ${p.procs().length} entries`);
-  const tok = p.read(cfg.tokenFile)?.trim() ?? '';
-  add(TOKEN.test(tok) ? 'OK' : 'FAIL', 'token file', TOKEN.test(tok) ? 'fine-grained PAT present (scope: dev repo only, issues read/write, contents read)' : 'missing or not a GitHub PAT');
+  const tok = p.token().trim();
+  add(TOKEN.test(tok) ? 'OK' : 'FAIL', 'token', TOKEN.test(tok) ? 'fine-grained PAT present (scope: dev repo only, issues read/write, contents read)' : 'TS3_CI_TOKEN unset or not a GitHub PAT');
   const probeRun = join(p.ciDir, 'runs', 'preflight');
   const mp = mapsProblem(sandboxMaps({ src: join(probeRun, 'src'), out: join(probeRun, 'out'), stage: join(probeRun, 'stage'), tools: cfg.toolsDir, steamRef: cfg.steamRefDir, eaRef: cfg.eaRefDir }), cfg.tokenFile, p.ciDir);
   add(mp ? 'FAIL' : 'OK', 'Sandbox maps', mp ?? 'five read-only maps, one writable, none reaches the token or probe-out/ci');
@@ -107,7 +107,7 @@ export function selfCheck(): void {
     ...REFS.map(r => join(S, `${r}.dll`)), ...REFS.map(r => join(E, `${r}.dll`))]);
   const probe = (over: Partial<Probe> = {}): Probe => ({
     reg: n => n === 'EditionID' ? '    EditionID    REG_SZ    Professional' : '    CurrentBuild    REG_SZ    26100', ps: e => e === WSB_CHECK ? 'yes\r\n' : 'True\r\n',
-    exists: f => have.has(f), freeGB: () => 120, nodeVersion: () => 'v22.18.0\n', read: () => 'github_pat_' + 'A'.repeat(40), elevated: () => false, procs: () => [],
+    exists: f => have.has(f), freeGB: () => 120, nodeVersion: () => 'v22.18.0\n', read: () => null, token: () => 'github_pat_' + 'A'.repeat(40), elevated: () => false, procs: () => [],
     busy: () => [], queueDir: Q, ciDir: X('r', 'probe-out', 'ci'), ...over });
   const fails = (L: Line[]) => L.filter(l => l.s === 'FAIL').map(l => l.what);
   const ok = preflight(cfg, probe());
@@ -129,7 +129,7 @@ export function selfCheck(): void {
   assert.deepEqual(fails(preflight(cfg, probe({ nodeVersion: () => 'v24.1.0' }))), []);
   assert.deepEqual(fails(preflight(cfg, probe({ exists: f => have.has(f) && f !== join(E, 'UI.dll') }))), ['EA 1.69 reference folder']);
   assert.deepEqual(fails(preflight(cfg, probe({ exists: f => have.has(f) && f !== 'C:\\Windows\\System32\\WindowsSandbox.exe' }))), ['Windows Sandbox feature']);
-  assert.deepEqual(fails(preflight(cfg, probe({ read: () => 'hunter2' }))), ['token file']);
+  assert.deepEqual(fails(preflight(cfg, probe({ token: () => 'hunter2' }))), ['token']);
   assert.deepEqual(fails(preflight({ ...cfg, tokenFile: join(T, 'token') }, probe())), ['Sandbox maps']);
   assert.ok(preflight(cfg, probe({ elevated: () => true })).some(l => l.what === 'user' && l.s === 'WARN'));
   assert.ok(preflight(cfg, probe({ exists: f => have.has(f) && f !== join(T, 'git', 'cmd', 'git.exe') })).some(l => l.what === 'git for the Sandbox' && l.s === 'WARN'));
@@ -155,7 +155,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       reg: n => sh('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', '/v', n]),
       ps: e => sh('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', e]), exists: existsSync,
       freeGB: p => { try { const s = statfsSync(existsSync(p) ? p : MAIN_ROOT); return (s.bavail * s.bsize) / 2 ** 30; } catch { return 0; } },
-      nodeVersion: exe => sh(exe, ['--version']), read: p => { try { return readFileSync(p, 'utf8'); } catch { return null; } },
+      nodeVersion: exe => sh(exe, ['--version']), read: p => { try { return readFileSync(p, 'utf8'); } catch { return null; } }, token: () => process.env.TS3_CI_TOKEN ?? '',
       elevated: () => { try { execFileSync('net', ['session'], { stdio: 'ignore', windowsHide: true }); return true; } catch { return false; } },
       procs: () => procs, queueDir: QUEUE_DIR, ciDir: CI_DIR,
       busy: () => busyNow({ queueDir: QUEUE_DIR, mainRoot: MAIN_ROOT, ciDir: CI_DIR, procs, now: Date.now(), exists: existsSync, read: f => { try { return readFileSync(f, 'utf8'); } catch { return null; } },
