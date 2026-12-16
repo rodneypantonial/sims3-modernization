@@ -87,3 +87,26 @@ Keep-both resolver used: scratchpad kb.cjs (per-hunk modes o/t/b); rewrite if go
 2. Full selftest-all on HEAD (0 FAIL expected), then gate-check --full-timing.
 3. Fix the clouded-sweep-ip repro `soft` key on reflect_call (or the runner).
 4. Rodney: VnRunGate sits on RunInteractionWithoutCleanup (yields) with kCloudedVenues on: keep or move?
+
+## Part 4 (2026-12-16, sweep-ip fix, EA smoke queue, gate) - stopped at the context cap
+- 05b9f915d: repro.ts honours `soft` on clouded_sweep reload steps (49 clouded repros carry it on the CloudedBornCheck status
+  read); "soft" is a known reload key. 8 long waits of clouded-sweep-ip / -travelhome-sv / -travel-during-pageout-sv got
+  progress guards (write audit V). clouding-1215-steam-clouding-1216-main dry-runs exit 0 (the original queue too with
+  --no-preflight; its clouding-1216-steam167 pins are not on this machine).
+- selftest-all on 05b9f915d: 616 PASS, 0 FAIL. Head 23690bce3 changed only repros.json + one queue: the stamp is stale, rerun.
+- 23690bce3: EA smoke queue tools/harness/queues/clouded-sweep-sv-smoke-1216-ea-clouding-1216-main.json (one job
+  sv-sweep-smoke-1208-ea, EA 1.69 pins of the set, gateBranch, rewind off), dry run exit 0. Pushed to dev.
+- Smoke NOT run: chain smoke-cm1216-ea refused "no gate pass for the sha the pinned set was built from".
+  gate-check vs dev/master (stale base, do not use): FAIL selftest (stale stamp), mutation (records missing), build+queues
+  (old 12-05..12-07 queues with missing pins / rewindRequire). Next: `node tools/selftest-all.ts` on 23690bce3, then
+  `node tools/harness/gate-check.ts --branch integration/clouding-1216-main --base 7f7f71150` (from PowerShell), triage only
+  what fails against that base; then `node tools/harness/chain.ts start smoke-cm1216-ea2 --stop-on-fail
+  ".claude/worktrees/merge-clouding-1216-main:tools/harness/queues/clouded-sweep-sv-smoke-1216-ea-clouding-1216-main.json"`
+  from the main checkout (its chain.ts takes no ?--only).
+- Mutants: loop scratchpad/mutloop.cjs (wt-mut at c4ff1a3f5, base 58bc891e3, log scratchpad/mut2.log) still running;
+  BurntTileFloorCore 11/0. Core files with no mutant markers at all (gate FAIL, need markers + run): BoatTripCore,
+  CatchupTimedCore, CloudedAlarmParkCore, CloudedArriveCore, CloudedCareersSettleCore, CloudedCarryCore, CloudedCensusCore
+  (list continues in mut2.log NOMARKERS). repro.ts / repro-loop.ts changed after the loop's base: run their mutants again.
+- PUBLISH BLOCKER: preview/clouding-1216 already exists on the public repo (6bc327af0, 12-15 21:10 UTC, from 87e6d7786).
+  publish-public.ts --branch-only refuses an existing branch. Rodney's OK names that branch: ask him for a new name
+  (e.g. preview/clouding-1216-main) before publishing. Message file draft: scratchpad preview-1216-msg.txt (re-create).
