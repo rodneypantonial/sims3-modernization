@@ -20,7 +20,6 @@
 // mutant: ["backlog ignored", "if (backlog.length)", "if (false)"]
 // mutant: ["windows path allows quotes", "WIN_ABS = /^[A-Za-z]:\\\\(?:[A-Za-z0-9 _.()+-]+\\\\)*[A-Za-z0-9 _.()+-]*$/", "WIN_ABS = /^[A-Za-z]:\\\\.*$/"]
 // mutant: ["branch allows dot-dot", "!b.includes('..')", "true"]
-// mutant: ["foreign unreadable shell ignored", "!sameUser(p.owner, e.me)", "false"]
 // mutant: ["queue folder without owners/ counts idle", "if (!e.exists(join(e.queueDir, 'owners')))", "if (false)"]
 // mutant: ["TS3_QUEUE_DIR not required", "if (!q || !c) return { why:", "if (false) return { why:"]
 // mutant: ["queue dir of a worktree accepted", "if (!fs.isDir(P.join(mainRoot, '.git')))", "if (false)"]
@@ -187,12 +186,12 @@ export function buildComment(o: { sha: string; branch: string; parsed?: Parsed; 
 // owner: "domain\\user" from Win32_Process GetOwner, '' when unknown (filled only for SHELL_IMAGE processes with no command line)
 export type Proc = { pid: number; ppid: number; name: string; cmd: string; start?: string; mppid?: number; owner?: string };
 // TS3W.exe is in harnessBusy (track.ts classify, GAME_EXE); the EA edition runs as these two
-export const OTHER_GAME_EXES = ['ts3.exe', 'sims3launcher.exe'];
+export const OTHER_GAME_EXES = ['ts3w.exe', 'ts3.exe', 'sims3launcher.exe'];
 // wsb CLI (docs/1022 §9b): WindowsSandboxServer.exe stays resident after `wsb stop`, so it is not a run; the VM's vmmemWindowsSandbox is.
 // The launcher (desktop user) also checks `wsb list` before it starts one.
 export const SANDBOX_PROC = /^(WindowsSandbox(Client|RemoteSession)?|vmmemWindowsSandbox|wsb)(\.exe)?$/i;
-// queue.ts, chains and apex-run are found by their command line, which Windows hides for another user's processes unless the reader
-// is an admin; the poller runs as a low-rights user, so such a process it cannot read counts as busy (fail closed)
+// busy = real game work only: TS3W.exe/EA game exes, node running queue/chain/apex-run/night-run.ts, the harness lock files (harnessBusy), our own Sandbox.
+// Another user's processes have unreadable command lines for this low-rights user, so they are judged by image name and lock files only; other-user pwsh is NOT busy.
 export const SHELL_IMAGE = /^(node|bash|sh|powershell|pwsh)(\.exe)?$/i;
 const sameUser = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 export type BusyEnv = {
@@ -200,7 +199,7 @@ export type BusyEnv = {
   exists: (p: string) => boolean; read: (p: string) => string | null; list: (p: string) => string[];
   harnessBusy: (queueDir: string, procs: Proc[], now: number) => string[];   // tools/harness/idle-watchdog.ts busyReasons
   allowedUtcHours?: number[]; ignoreSandbox?: boolean;
-  me?: string;   // "domain\\user" of the poller (whoami); unset = every unreadable shell-like process counts as another user's
+  me?: string;   // "domain\\user" of the poller (whoami); no longer used by the busy rule
 };
 // reasons the machine is busy; empty = free. ignoreSandbox: the abort check during our own Sandbox run
 export function busyNow(e: BusyEnv): string[] {
@@ -217,9 +216,8 @@ export function busyNow(e: BusyEnv): string[] {
   for (const p of e.procs) {
     const n = p.name.toLowerCase();
     if (OTHER_GAME_EXES.includes(n)) r.push(`game ${p.name} pid ${p.pid}`);
-    if (/^node(\.exe)?$/.test(n) && /apex-run\.ts/.test(p.cmd)) r.push(`apex-run pid ${p.pid}`);
+    if (/^node(\.exe)?$/.test(n) && /(apex-run|night-run|queue|chain)\.ts/.test(p.cmd)) r.push(`${/([\w-]+)\.ts/.exec(p.cmd)?.[1] ?? "harness"} pid ${p.pid}`);
     if (!e.ignoreSandbox && SANDBOX_PROC.test(p.name)) r.push(`a Windows Sandbox runs (${p.name})`);
-    if (SHELL_IMAGE.test(p.name) && !p.cmd.trim() && !sameUser(p.owner, e.me)) r.push(`${p.name} pid ${p.pid} of another user (command line unreadable)`);
   }
   if (e.allowedUtcHours?.length && !e.allowedUtcHours.includes(new Date(e.now).getUTCHours())) r.push('outside allowedUtcHours');
   return [...new Set(r)];
@@ -402,12 +400,13 @@ export function selfCheck(): void {
   assert.ok(SANDBOX_PROC.test('WindowsSandbox.exe') && !SANDBOX_PROC.test('WindowsSandboxServer.exe') && SANDBOX_PROC.test('vmmemWindowsSandbox') && !SANDBOX_PROC.test('vmmem') && !SANDBOX_PROC.test('MyWindowsSandboxTool.exe'));
   assert.deepEqual(busyNow(env({ allowedUtcHours: [1, 2] })), ['outside allowedUtcHours']);
   assert.deepEqual(busyNow(env({ allowedUtcHours: [3] })), []);
-  // fail closed: a queue folder this user cannot see is busy; another user's shell-like process with a hidden command line is busy
+  // fail closed: a queue folder this user cannot see is busy. Other-user shells are NOT busy (names + lock files only); real game work is
   assert.deepEqual(busyNow(env({ exists: f => files.has(f) })), ["queue folder unreadable or not the main checkout's (no owners/): treated as busy"]);
   const me = 'PC\\ci-runner', hid = (name: string, owner?: string): Proc => ({ pid: 8, ppid: 1, name, cmd: '', owner });
-  for (const n of ['node.exe', 'bash.exe', 'powershell.exe', 'pwsh.exe', 'sh.exe']) assert.deepEqual(busyNow(env({ me, procs: [hid(n, 'PC\\maint')] })), [`${n} pid 8 of another user (command line unreadable)`], n);
-  assert.deepEqual(busyNow(env({ me, procs: [hid('node.exe', '')] })), ['node.exe pid 8 of another user (command line unreadable)'], 'owner unknown = another user');
-  assert.deepEqual(busyNow(env({ procs: [hid('node.exe', 'PC\\ci-runner')] })), ['node.exe pid 8 of another user (command line unreadable)'], 'me unknown = busy');
+  for (const n of ['node.exe', 'bash.exe', 'powershell.exe', 'pwsh.exe', 'sh.exe']) assert.deepEqual(busyNow(env({ me, procs: [hid(n, 'PC\\maint')] })), [], n + ' of another user: not busy');
+  assert.deepEqual(busyNow(env({ procs: [pr('TS3W.exe')] })), ['game TS3W.exe pid 7']);
+  for (const s of ['queue', 'chain', 'apex-run', 'night-run']) assert.deepEqual(busyNow(env({ procs: [pr('node.exe', 'node tools/harness/' + s + '.ts x')] })), [s + ' pid 7'], s);
+  assert.deepEqual(busyNow(env({ harnessBusy: () => ['main.lock < 30 min'] })), ['main.lock < 30 min']);   // harness lock files (job-running, main.lock, chain-run.lock) come through harnessBusy
   assert.deepEqual(busyNow(env({ me, procs: [hid('node.exe', 'pc\\CI-RUNNER')] })), [], 'own process: not busy');
   assert.deepEqual(busyNow(env({ me, procs: [hid('svchost.exe', 'NT AUTHORITY\\SYSTEM'), { ...hid('node.exe', 'PC\\maint'), cmd: 'node tools/harness/status.ts' }] })), [], 'readable or not shell-like: by command line only');
   // owners of hidden-command-line processes: one fixed script over validated pids

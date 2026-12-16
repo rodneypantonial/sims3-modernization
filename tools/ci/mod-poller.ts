@@ -520,9 +520,8 @@ export async function selfCheck(): Promise<void> {
   started.length = 0;
   assert.match(await tick(mkEnv({ heads: heads3, harnessBusy: () => ['job sb-1'] })), /^busy: job sb-1/); assert.equal(started.length, 0);
   files.set(join(CI, 'off'), ''); assert.match(await tick(mkEnv({ heads: heads3 })), /^off/); files.delete(join(CI, 'off'));
-  // fail closed: a queue folder this user cannot see, or another user's node whose command line is hidden
+  // fail closed: a queue folder this user cannot see
   files.delete(OWNERS); assert.match(await tick(mkEnv({ heads: heads3 })), /^busy: queue folder unreadable/); files.set(OWNERS, R);
-  assert.match(await tick(mkEnv({ heads: heads3, me: 'PC\\ci', procs: () => [{ pid: 5, ppid: 1, name: 'node.exe', cmd: '', owner: 'PC\\maint' }] })), /^busy: node\.exe pid 5 of another user/);
   assert.equal(started.length, 0);
   files.set(join(CI, 'tick.lock', 'pid'), '7'); assert.match(await tick(mkEnv({ heads: heads3, alive: () => true })), /^skip: tick 7/); files.delete(join(CI, 'tick.lock', 'pid'));
   // game work starts mid-run: Sandbox stopped, no comment, sha not done
