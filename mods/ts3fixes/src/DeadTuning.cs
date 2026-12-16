@@ -44,13 +44,12 @@ namespace Ts3Fixes
     //    kTeenPerformanceGainMultiplier is not wired (docs/2024).
     // 4. lunacychance / lunacychancehh [verified, decompiled; s90 same]
     //    BuffLunacy.AddRandomSocial rolls RandomChance01(0.33f) for the solo freak out; kChanceFreakOutSocial (code
-    //    default 0.5) has no reader. Fix: a hook runs EA's body with the tunable in place of the literal. A tuned value
-    //    of 0.33 runs EA's method.
+    //    default 0.5) has no reader. Fix: EA's method runs; while it runs, the first RandomChance01(0.33f) on the sim
+    //    thread rolls the tunable (a scoped hook on RandomUtil.RandomChance01). A tuned value of 0.33 runs EA's as it is.
     public static partial class Fixes
     {
         static readonly FieldInfo sDtnTones = typeof(InteractionInstance).GetField("mAvailableTones", kInstAll);
         static readonly FieldInfo sDtnLunActor = typeof(BuffLunacy).GetField("mActorSim", kInstAll);
-        static readonly MethodInfo sDtnLunReset = typeof(BuffLunacy).GetMethod("ResetRandomSocialAlarm", kInstAll, null, Type.EmptyTypes, null);
         static readonly Type[] kDtnRegisters = { typeof(ConsignmentRegister), typeof(BotShopRegister), typeof(PotionShopConsignmentRegister) };
         static readonly string[] kDtnRegisterFields = { "sSkillVsSaleChanceCurve", "kSaleProbabilitySkillXValues", "kSaleProbabilitySkillYValues", "kSaleProbabilityFrequencyXValues", "kSaleProbabilityFrequencyYValues" };
         static int sDtnConsignSkill, sDtnConsignEa, sDtnStudy, sDtnGenius, sDtnLunacy, sDtnErrors;
@@ -58,8 +57,7 @@ namespace Ts3Fixes
 
         static void ApplyDeadTuning()
         {
-            string miss = (sDtnTones == null ? "InteractionInstance.mAvailableTones " : "") + (sDtnLunActor == null ? "BuffLunacy.mActorSim " : "")
-                + (sDtnLunReset == null ? "BuffLunacy.ResetRandomSocialAlarm " : "");
+            string miss = (sDtnTones == null ? "InteractionInstance.mAvailableTones " : "") + (sDtnLunActor == null ? "BuffLunacy.mActorSim " : "");
             foreach (Type reg in kDtnRegisters)
             {
                 bool all = true;
@@ -71,8 +69,11 @@ namespace Ts3Fixes
             if (sDtnMissing.Length > 0) AppliedLog().Add("deadtuning: not found: " + sDtnMissing);
             if (sDtnTones != null)
                 Patch(typeof(InteractionInstance), "SetMotiveMultiplier", new Type[] { typeof(CommodityKind), typeof(float) }, typeof(DtnMotiveHook), "SetHook", "SetOrig");
-            if (sDtnLunActor != null && sDtnLunReset != null)
+            if (sDtnLunActor != null)
+            {
                 Patch(typeof(BuffLunacy), "AddRandomSocial", Type.EmptyTypes, typeof(DtnLunacyHook), "SocialHook", "SocialOrig");
+                Patch(typeof(RandomUtil), "RandomChance01", new Type[] { typeof(float) }, typeof(DtnChanceHook), "ChanceHook", "ChanceOrig");
+            }
         }
 
         static bool DtnOn(string name, bool player) { return DeadTuningCore.Applies(ShortcutOn(name), ShortcutOn(name + "hh"), player); }
@@ -178,39 +179,50 @@ namespace Ts3Fixes
         }
 
         // ---- 4. lunacychance -----------------------------------------------------------------------------------------
+        // EA's AddRandomSocial always runs. With the fix on it runs armed: the first RandomUtil.RandomChance01 call with
+        // EA's literal 0.33 made on the sim thread while it runs (EA's freak-out roll; the alone-on-the-lot case makes
+        // none) rolls kChanceFreakOutSocial instead, through EA's RandomChance01. Every other call is EA's.
+        static bool sDtnLunArmed;
+        static float sDtnLunChance;
+
         public class DtnLunacyHook
         {
             public void SocialHook()
             {
-                Sim a = null;
                 float k = 0.33f;
                 bool own = false;
                 try
                 {
-                    a = sDtnLunActor.GetValue((object)this) as Sim;
+                    Sim a = sDtnLunActor.GetValue((object)this) as Sim;
                     k = BuffLunacy.kChanceFreakOutSocial;
                     own = a != null && a.LotCurrent != null && a.InteractionQueue != null && DeadTuningCore.LunacyOwnRoll(k) && DtnOn("lunacychance", IsPlayerSim(a));
                 }
                 catch (Exception) { sDtnErrors++; own = false; }
                 if (!own) { SocialOrig(); return; }
-                sDtnLunacy++;
-                // EA's body, kChanceFreakOutSocial in place of 0.33f
-                List<Sim> list = new List<Sim>(a.LotCurrent.GetSims());
-                if (list.Count == 1 || RandomUtil.RandomChance01(k))
-                {
-                    InteractionInstance entry = Sim.LunacyFreakOut.Singleton.CreateInstance(a, a, new InteractionPriority(InteractionPriorityLevel.CriticalNPCBehavior), false, false);
-                    a.InteractionQueue.AddNext(entry);
-                }
-                else if (list.Count > 1)
-                {
-                    Sim other = RandomUtil.GetRandomObjectFromList(list);
-                    int num = 0;
-                    while (a == other && num++ <= 50) other = RandomUtil.GetRandomObjectFromList(list);
-                    Sim.ForceSocial(a, other, RandomUtil.CoinFlip() ? "Lunatic Embrace" : "Lunatic Slap", InteractionPriorityLevel.UserDirected, true);
-                }
-                sDtnLunReset.Invoke((object)this, null);
+                bool was = sDtnLunArmed;
+                float wasK = sDtnLunChance;
+                sDtnLunArmed = true; sDtnLunChance = k;
+                try { SocialOrig(); }
+                finally { sDtnLunArmed = was; sDtnLunChance = wasK; }
             }
             public void SocialOrig() { } // receives BuffLunacy.AddRandomSocial's original header
+        }
+
+        public class DtnChanceHook
+        {
+            public static bool ChanceHook(float chance)
+            {
+                if (sDtnLunArmed)
+                {
+                    try
+                    {
+                        if (DeadTuningCore.LunacyTakeRoll(true, chance, OnWorker())) { sDtnLunArmed = false; chance = sDtnLunChance; sDtnLunacy++; }
+                    }
+                    catch (Exception) { sDtnErrors++; }
+                }
+                return ChanceOrig(chance);
+            }
+            public static bool ChanceOrig(float chance) { return false; } // receives RandomUtil.RandomChance01(float)'s original header
         }
 
         // ---- check (tools/harness/repros.json deadtuning-check) --------------------------------------------------------
@@ -218,7 +230,7 @@ namespace Ts3Fixes
         // direction). "status": one line. consign-skill-days / consign-ea-days: register daily alarms that ran with the skill curve /
         // with EA's curve. consign-term: the skill term of the sale chance at Consignment level 0 and 5 from the consignment
         // register's curve as it is now. study-sets / genius-sets: AcademicPerformance multipliers the fix changed.
-        // lunacy-rolls: Lunacy rolls made with the tunable. The tuned values follow, read now: lunacy-chance, the three
+        // lunacy-rolls: Lunacy freak-out rolls made with the tunable. The tuned values follow, read now: lunacy-chance, the three
         // study bonuses, the Genius IQ multiplier, class-list = entries of EA's class buff list / how many of the three
         // study buffs it holds.
         public static string DeadTuningCheck(string op)
@@ -244,7 +256,7 @@ namespace Ts3Fixes
                 + " lunacy-chance=" + BuffLunacy.kChanceFreakOutSocial.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)
                 + " study-bonus=" + BuffStudiousStudier.kBonusToAcademicPerformanceMotive.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "/" + BuffStudyHolic.kBonusToAcademicPerformanceMotive.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "/" + BuffStudyFatigue.kBonusToAcademicPerformanceMotive.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)
                 + " genius=" + BuffGeniusIQ.PerformanceGainMultiplier.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " class-list=" + list + "/" + listed + " errors=" + sDtnErrors
-                + " hooks=" + (EpSwapCount(typeof(DtnConsignHook)) + EpSwapCount(typeof(DtnMotiveHook)) + EpSwapCount(typeof(DtnLunacyHook))) + "/5"
+                + " hooks=" + (EpSwapCount(typeof(DtnConsignHook)) + EpSwapCount(typeof(DtnMotiveHook)) + EpSwapCount(typeof(DtnLunacyHook)) + EpSwapCount(typeof(DtnChanceHook))) + "/6"
                 + " switches=" + DtnSw("consignskillcurve") + DtnSw("studybuffbonus") + DtnSw("geniusiqboost") + DtnSw("lunacychance")
                 + (sDtnMissing.Length > 0 ? " not-found=" + sDtnMissing.Replace(' ', ',') : "");
         }

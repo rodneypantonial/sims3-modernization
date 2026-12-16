@@ -254351,7 +254351,7 @@
     "fix": "ts3fixes DeadTuning.cs: consignskillcurve, studybuffbonus, geniusiqboost, lunacychance (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own tunables), docs/2024",
     "save": "Baseline-BP",
     "note": "Forced check of fix 1: DeadTuningCheck 'consign' runs the curve step the three daily alarms run and prints each register's skill term at Consignment level 0 / level 5 and its direction. On: rising (EA's skill arrays). With consignskillcurvehh off: falling (EA's curve from the consign-attempts arrays, the bug). The other three fixes are only armed here (their hooks are in the applied log); 'status' prints their hit counts and the tuned values as the game loaded them (lunacy-chance, study-bonus, genius, class-list).",
-    "expect": "on: three registers rising; hh off: three falling; status errors=0 hooks=5/5. 0 script errors.",
+    "expect": "on: three registers rising; hh off: three falling; status errors=0 hooks=6/6. 0 script errors.",
     "steps": [
       {
         "cmd": "patches",
@@ -254434,7 +254434,7 @@
           ]
         },
         "note": "all five hooks in place, no error",
-        "mustMatch": "deadtuning: status consign-skill-days=[0-9]+ .* errors=0 hooks=5/5 switches=11111111"
+        "mustMatch": "deadtuning: status consign-skill-days=[0-9]+ .* errors=0 hooks=6/6 switches=11111111"
       }
     ],
     "cleanup": [
