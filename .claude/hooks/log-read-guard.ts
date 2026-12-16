@@ -220,7 +220,7 @@ function selfCheck() {
     ['read crash report', 'Read', { file_path: 'C:/r/crash-reports/c1.txt' }, false, 'a1'], ['read in worktree', 'Read', { file_path: 'C:/r/.claude/worktrees/w/probe-out/q/a.log' }, false, 'a1'],
     ['read backslash path', 'Read', { file_path: 'C:\\r\\probe-out\\queue\\a.log' }, false, 'main'],
     ['read source ok', 'Read', { file_path: 'C:/r/tools/harness/status.ts' }, true, 'a1'], ['read doc ok', 'Read', { file_path: 'C:/r/docs/index.md' }, true, 'a1'],
-    ['read own .claude log ok', 'Read', { file_path: 'C:/r/.claude/build-1213.log' }, true, 'a1'], ['read request store ok', 'Read', { file_path: 'C:/r/probe-out/log-requests/x.json' }, true, 'a1'],
+    ['read ci tick.log ok', 'Read', { file_path: 'C:/r/probe-out/ci/tick.log' }, true, 'a1'], ['read ci other log stays refused', 'Read', { file_path: 'C:/r/probe-out/ci/runs/x-ts3native.log' }, false, 'a1'], ['read own .claude log ok', 'Read', { file_path: 'C:/r/.claude/build-1213.log' }, true, 'a1'], ['read request store ok', 'Read', { file_path: 'C:/r/probe-out/log-requests/x.json' }, true, 'a1'],
     ['read granted with limit', 'Read', { file_path: 'C:/r/probe-out/q/j-ts3native.log', limit: 150 }, true, 'a1'],
     ['read granted no limit', 'Read', { file_path: 'C:/r/probe-out/q/j-ts3native.log' }, false, 'a1'], ['read granted over limit', 'Read', { file_path: 'C:/r/probe-out/q/j-ts3native.log', limit: 400 }, false, 'a1'],
     ['read granted other agent over 50', 'Read', { file_path: 'C:/r/probe-out/q/j-ts3native.log', limit: 80 }, false, 'a2'],
