@@ -423,17 +423,95 @@ namespace Ts3Fixes
             return null;
         }
 
+        // KEPT COPY (docs/2049 §8, fact request R7-IPF): the rest of EA's Recipe.UseUpIngredientsForOneServing after its
+        // CalculateCost, from his PR. The fixed pick replaces the pick inside EA's CalculateCost / BuildIngredientList;
+        // those run on the autonomy worker (AutShadowChaLists), so they are not swapped, and no input to EA's method makes
+        // its first-match pick give this one. Entered only when FddPick's pick differs from EA's.
+        static bool FodUseUpPicked(Sim sim, Sims3.Gameplay.Inventory fridge, List<Ingredient> toRemoveFromSim, List<Ingredient> toRemoveFromFridge, List<IngredientData> remainingIngredients, int num, ref List<Ingredient> chosenIngredients)
+        {
+            Sims3.Gameplay.Inventory inventory = fridge;
+            Sims3.Gameplay.Inventory inventory2 = sim.Inventory;
+            if (num == int.MinValue)
+            {
+                return false;
+            }
+            foreach (Ingredient item in toRemoveFromSim)
+            {
+                inventory2.RemoveByForce(item);
+            }
+            foreach (Ingredient item2 in toRemoveFromFridge)
+            {
+                inventory.RemoveByForce(item2);
+            }
+            chosenIngredients.AddRange(toRemoveFromSim);
+            chosenIngredients.AddRange(toRemoveFromFridge);
+            if (num > 0)
+            {
+                foreach (IngredientData item3 in remainingIngredients)
+                {
+                    IngredientData data = item3;
+                    if (item3.IsAbstract)
+                    {
+                        data = IngredientData.GetCheapestIngredientOfAbstractType(item3.Key, true);
+                    }
+                    Ingredient ingredient = Ingredient.Create(data, Recipe.kFridgeQualityOfIngredientsPurchased, false, false, PlayerDisclosure.Exposed);
+                    if (ingredient != null)
+                    {
+                        chosenIngredients.Add(ingredient);
+                    }
+                }
+                if (sim.Service is Butler)
+                {
+                    Household household = sim.Household;
+                    if (sim.LotCurrent.Household != null)
+                    {
+                        household = sim.LotCurrent.Household;
+                    }
+                    if (num > household.FamilyFunds)
+                    {
+                        household.UnpaidBills += num;
+                        sim.ShowTNSIfSelectable(Localization.LocalizeString("Gameplay/Objects/CookingObjects/Food:NotEnoughMoneyUnpaidBills", sim, num), StyledNotification.NotificationStyle.kGameMessageNegative, ObjectGuid.InvalidObjectGuid, sim.ObjectId);
+                    }
+                    else
+                    {
+                        household.ModifyFamilyFunds(-num);
+                        Tutorialette.TriggerLesson(Lessons.Groceries, sim);
+                    }
+                }
+                else if (num > sim.FamilyFunds)
+                {
+                    sim.UnpaidBills += num;
+                    sim.ShowTNSIfSelectable(Localization.LocalizeString("Gameplay/Objects/CookingObjects/Food:NotEnoughMoneyUnpaidBills", sim, num), StyledNotification.NotificationStyle.kGameMessageNegative, ObjectGuid.InvalidObjectGuid, sim.ObjectId);
+                }
+                else
+                {
+                    sim.ModifyFunds(-num);
+                    Tutorialette.TriggerLesson(Lessons.Groceries, sim);
+                }
+            }
+            return true;
+        }
+
         public class FodFridgeHook
         {
             public bool UseHook(Sim sim, ref List<Ingredient> chosenIngredients)
             {
-                Household own = null;
+                Household employer = null, own = null;
                 object keep = null;
-                try
+                try { employer = FodButlerEmployer(sim); } catch (Exception) { sFodErrors++; employer = null; }
+                // ingrpickfirst (FoodData.cs): his kept copy of the rest of EA's method, only when the fixed pick differs
+                Sims3.Gameplay.Inventory fridge = null;
+                List<Ingredient> toSim = null, toFridge = null;
+                List<IngredientData> left = null;
+                int cost = 0;
+                bool picked = false;
+                try { picked = FddPickPlan((Recipe)(object)this, sim, employer, out fridge, out toSim, out toFridge, out left, out cost); } catch (Exception) { sFddErrors++; picked = false; }
+                if (picked)
                 {
-                    Household employer = FodButlerEmployer(sim);
-                    if (employer != null) { own = sim.Household; keep = FodFridgeIn(own, employer); }
+                    if (employer != null) sFodFridge++;
+                    return FodUseUpPicked(sim, fridge, toSim, toFridge, left, cost, ref chosenIngredients);
                 }
+                try { if (employer != null) { own = sim.Household; keep = FodFridgeIn(own, employer); } }
                 catch (Exception) { sFodErrors++; keep = null; }
                 if (keep == null) return UseOrig(sim, ref chosenIngredients);
                 sFodFridge++;
