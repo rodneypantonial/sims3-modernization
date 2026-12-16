@@ -6,6 +6,30 @@ namespace Ts3Fixes
     // records are written from the held .nhd copy through EA's writer with only the per-save index fields patched (native
     // clouded-carry.inl), and its catch-up waits for the next page-in after a load, from its own T0. Pure rules here (selftest
     // tools/selftest/cloudedcarry), no game types.
+    // mutant: ["household carried","if (exempt) return kWhyExempt;",""]
+    // mutant: ["travel carried","if (travel) return kWhyTravel;",""]
+    // mutant: ["no cache carried","if (!cacheOk) return kWhyNoCache;",""]
+    // mutant: ["touched carried","if (touched) return kWhyTouched;",""]
+    // mutant: ["off carries","if (!on) return kWhyOff;",""]
+    // mutant: ["never refused","return stillOut && tries >= kRetries;","return false;"]
+    // mutant: ["refused early","tries >= kRetries","tries >= 0"]
+    // mutant: ["travel redone","return !travel && carried > 0 && result != 0;","return carried > 0 && result != 0;"]
+    // mutant: ["ok save redone","carried > 0 && result != 0;","carried > 0;"]
+    // mutant: ["redo writes empty","return stillOut <= 0;","return true;"]
+    // mutant: ["future t0 kept","rowT0 <= saveClock","true"]
+    // mutant: ["uncarried row t0","return carried && lotT0 > 0 ? lotT0 : 0;","return lotT0 > 0 ? lotT0 : 0;"]
+    // mutant: ["partial day counted","(int)((now - t0) / (24 * tph))","(int)((now - t0 + 24 * tph - 1) / (24 * tph))"]
+    // mutant: ["future row ok","return loadClock >= 0 && row > loadClock;","return false;"]
+    // mutant: ["far object near","<= tol * tol;","<= tol * tol * 4;"]
+    // mutant: ["ungrouped carried","if (g < 0 || !heldGroup(g)) return kWhyNoMap;","if (g < 0) return kWhyNoMap;"]
+    // mutant: ["empty lot carried","return i > 0 ? 0 : kWhyNoMap;","return 0;"]
+    // mutant: ["class unchecked","if (cls == null || Hash(cls) != at(kAtClass, i)) return kWhyClass;",""]
+    // mutant: ["Sim carried","if (kind == kHeldSim) return kWhySims;",""]
+    // mutant: ["sleeper carried","if (s == kAsleep) return kWhySleeper;",""]
+    // mutant: ["no stack carried","if (s == kNoStack) return kWhyStack;",""]
+    // mutant: ["null entry asleep","return entries.GetValue(s) == null ? kAwake : kAsleep;","return kAwake;"]
+    // mutant: ["Sim awake entry","return !dead && !sim && taskRead && !asleep;","return !dead && taskRead && !asleep;"]
+    // mutant: ["old native ok","return version >= kIcVersion;","return true;"]
     public static class CloudedCarryCore
     {
         public const int kCarry = 1, kPageIn = 2;
