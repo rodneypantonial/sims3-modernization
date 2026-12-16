@@ -49,7 +49,8 @@ namespace Ts3Fixes
     //    the sun (umbrella, car, shelter); HealthManager's listener rolls the spring allergy each time. The listener skips
     //    an event that finds the Sim in the state of its last event (one dictionary look-up per event).
     // 7. vaccinationfill (on, no hh): VaccinationSessionSituation.BringRandomSimsToSession routes num more NPCs when the
-    //    sick ones did not fill the request, not the rest. EA's body with the second count fixed.
+    //    sick ones did not fill the request, not the rest. EA's method runs; while it runs, its second
+    //    Lot.RouteRandomNPCSimsHere call (a scoped hook) asks for the rest.
     public static partial class Fixes
     {
         const BindingFlags kSfxNested = BindingFlags.Public | BindingFlags.NonPublic;
@@ -67,10 +68,8 @@ namespace Ts3Fixes
         static readonly FieldInfo sSfxBallBuffs = typeof(SnowWaterFight).GetField("kNegativeBuffs", kStaticAll);
         static readonly FieldInfo sSfxBallModTrait = typeof(SnowWaterFight).GetField("kModifierPerNegativeTrait", kStaticAll);
         static readonly FieldInfo sSfxBallModBuff = typeof(SnowWaterFight).GetField("kModifierPerNegativeBuff", kStaticAll);
-        static readonly MethodInfo sSfxVacCount = typeof(VaccinationSessionSituation).GetMethod("GetNumSimsCurrentlyInSession", kInstAll, null, Type.EmptyTypes, null);
         static readonly MethodInfo sSfxVacSick = typeof(VaccinationSessionSituation).GetMethod("BringRandomSickSimTest", kInstAll, null, new Type[] { typeof(Sim), typeof(Lot) }, null);
         static readonly MethodInfo sSfxVacAny = typeof(VaccinationSessionSituation).GetMethod("BringRandomSimTest", kInstAll, null, new Type[] { typeof(Sim), typeof(Lot) }, null);
-        static readonly MethodInfo sSfxVacFail = typeof(VaccinationSessionSituation).GetMethod("OnVaccinateeRouteFail", kInstAll, null, new Type[] { typeof(Sim), typeof(float) }, null);
         static readonly Dictionary<ulong, bool> sSfxIoLast = new Dictionary<ulong, bool>();  // Sim object id -> inside at its last event
         static int sSfxKiss, sSfxLove, sSfxGift, sSfxGiftOpen, sSfxSnowOff, sSfxSnowClear, sSfxBall, sSfxIo, sSfxVac, sSfxErrors;
 
@@ -84,7 +83,7 @@ namespace Ts3Fixes
             if (sSfxGiftBad == null || sSfxGiftAge == null || sSfxGiftTrait == null) m += " GiftPile.k*GiftOdds";
             if (sSfxGiftReady == null || sSfxGiftCurrent == null || sSfxGiftAlarm == null) m += " GiftPile.mSimsReady/mCurrentSim/mStartOpeningAlarm";
             if (sSfxBallTraits == null || sSfxBallBuffs == null || sSfxBallModTrait == null || sSfxBallModBuff == null) m += " SnowWaterFight.kNegative*/kModifierPerNegative*";
-            if (sSfxVacCount == null || sSfxVacSick == null || sSfxVacAny == null || sSfxVacFail == null) m += " VaccinationSessionSituation members";
+            if (sSfxVacSick == null || sSfxVacAny == null) m += " VaccinationSessionSituation.BringRandomSickSimTest/BringRandomSimTest";
             return m.Trim();
         }
 
@@ -101,6 +100,7 @@ namespace Ts3Fixes
             Patch(typeof(SnowWaterFight.SnowWaterFightThrow), "DetermineHitChance", new Type[] { typeof(Sim) }, typeof(SfxBallHook), "HitHook", "HitOrig");
             Patch(typeof(HealthManager), "OnSimInsideOutside", new Type[] { typeof(Sims3.Gameplay.EventSystem.Event) }, typeof(SfxIoHook), "IoHook", "IoOrig");
             Patch(typeof(VaccinationSessionSituation), "BringRandomSimsToSession", new Type[] { typeof(int) }, typeof(SfxVacHook), "BringHook", "BringOrig");
+            Patch(typeof(Lot), "RouteRandomNPCSimsHere", new Type[] { typeof(int), typeof(Lot.RouteRandomNPCSimsToLotTest), typeof(Sims3.Gameplay.Autonomy.Callback) }, typeof(SfxVacRouteHook), "RouteHook", "RouteOrig");
         }
 
         // ---- 1. kissboothpay (called from BPhHook.FundsHook, the one Sim.ModifyFunds hook) ---------------------------------
@@ -336,44 +336,53 @@ namespace Ts3Fixes
         }
 
         // ---- 7. vaccinationfill --------------------------------------------------------------------------------------------
-        // EA's three delegates, bound to the situation; false (EA's method runs) when one cannot be made.
-        static bool SfxVacPrep(VaccinationSessionSituation v, out Lot.RouteRandomNPCSimsToLotTest sick, out Lot.RouteRandomNPCSimsToLotTest any, out Sims3.Gameplay.Autonomy.Callback fail)
-        {
-            sick = null; any = null; fail = null;
-            if (v == null || sSfxVacCount == null || sSfxVacSick == null || sSfxVacAny == null || sSfxVacFail == null || !ShortcutOn("vaccinationfill")) return false;
-            sick = (Lot.RouteRandomNPCSimsToLotTest)Bind(typeof(Lot.RouteRandomNPCSimsToLotTest), v, sSfxVacSick);
-            any = (Lot.RouteRandomNPCSimsToLotTest)Bind(typeof(Lot.RouteRandomNPCSimsToLotTest), v, sSfxVacAny);
-            fail = (Sims3.Gameplay.Autonomy.Callback)Bind(typeof(Sims3.Gameplay.Autonomy.Callback), v, sSfxVacFail);
-            return sick != null && any != null && fail != null;
-        }
+        // EA's BringRandomSimsToSession always runs. While it runs (switch on), the Lot.RouteRandomNPCSimsHere call it
+        // makes with its own BringRandomSimTest (the any-NPC pass) asks for its count less what the pass with its
+        // BringRandomSickSimTest routed (0 when EA made no sick pass). Every other call is EA's.
+        static VaccinationSessionSituation sSfxVacOn;  // the session whose BringRandomSimsToSession runs now, else null
+        static int sSfxVacRouted;                      // NPCs its sick pass routed
 
         public class SfxVacHook
         {
             public void BringHook(int numSimsRequested)
             {
                 VaccinationSessionSituation v = (VaccinationSessionSituation)(object)this;
-                Lot.RouteRandomNPCSimsToLotTest sick = null, any = null;
-                Sims3.Gameplay.Autonomy.Callback fail = null;
-                bool mine = false;
-                try { mine = SfxVacPrep(v, out sick, out any, out fail); } catch (Exception) { sSfxErrors++; mine = false; }
-                if (!mine) { BringOrig(numSimsRequested); return; }
-                // EA's body (VaccinationSessionSituation.cs:625-645); only the second count differs
-                int numSimsCurrentlyInSession = (int)sSfxVacCount.Invoke(v, null);
-                if (numSimsCurrentlyInSession < v.MaxSimsInSessionAtAnyOneTime)
-                {
-                    int num = numSimsRequested;
-                    if (numSimsRequested + numSimsCurrentlyInSession > v.MaxSimsInSessionAtAnyOneTime) num = v.MaxSimsInSessionAtAnyOneTime - numSimsCurrentlyInSession;
-                    int num2 = 0;
-                    if (GameUtils.IsInstalled(ProductVersion.EP8)) num2 = v.Lot.RouteRandomNPCSimsHere(num, sick, fail);
-                    if (num2 != num)
-                    {
-                        int rest = SeasonFix1214Core.VacSecond(num, num2);
-                        if (rest != num) sSfxVac++;
-                        num2 = v.Lot.RouteRandomNPCSimsHere(rest, any, fail);
-                    }
-                }
+                bool on = false;
+                try { on = v != null && sSfxVacSick != null && sSfxVacAny != null && ShortcutOn("vaccinationfill"); } catch (Exception) { sSfxErrors++; on = false; }
+                if (!on) { BringOrig(numSimsRequested); return; }
+                VaccinationSessionSituation was = sSfxVacOn;
+                int wasRouted = sSfxVacRouted;
+                sSfxVacOn = v; sSfxVacRouted = 0;
+                try { BringOrig(numSimsRequested); }
+                finally { sSfxVacOn = was; sSfxVacRouted = wasRouted; }
             }
             public void BringOrig(int numSimsRequested) { } // receives VaccinationSessionSituation.BringRandomSimsToSession's original header
+        }
+
+        // 1 = the session's sick pass, 2 = its any-NPC pass, 0 = any other call (EA's)
+        static int SfxVacPass(Lot.RouteRandomNPCSimsToLotTest test)
+        {
+            VaccinationSessionSituation v = sSfxVacOn;
+            if (v == null || test == null || test.Method == null) return 0;
+            return SeasonFix1214Core.VacPass(ReferenceEquals(test.Target, v), test.Method.Name == sSfxVacSick.Name, test.Method.Name == sSfxVacAny.Name);
+        }
+
+        public class SfxVacRouteHook
+        {
+            public int RouteHook(int numSims, Lot.RouteRandomNPCSimsToLotTest test, Sims3.Gameplay.Autonomy.Callback routeFailedCallback)
+            {
+                int pass = 0, n = numSims;
+                if (sSfxVacOn != null)
+                {
+                    try { pass = SfxVacPass(test); if (pass == 2) n = SeasonFix1214Core.VacSecond(numSims, sSfxVacRouted); }
+                    catch (Exception) { sSfxErrors++; pass = 0; n = numSims; }
+                }
+                if (n != numSims) sSfxVac++;
+                int routed = RouteOrig(n, test, routeFailedCallback);
+                if (pass == 1) sSfxVacRouted = routed;
+                return routed;
+            }
+            public int RouteOrig(int numSims, Lot.RouteRandomNPCSimsToLotTest test, Sims3.Gameplay.Autonomy.Callback routeFailedCallback) { return 0; } // receives Lot.RouteRandomNPCSimsHere's original header
         }
 
         // ---- check ---------------------------------------------------------------------------------------------------------
@@ -386,7 +395,7 @@ namespace Ts3Fixes
             return mf != null && sHooksOn.TryGetValue(mf.MethodHandle.Value, out on) && on.Contains(typeof(BPhHook)) ? 1 : 0;
         }
 
-        // 'status': hooks in place (10 on a full install: 9 here plus BPhHook on Sim.ModifyFunds) and, per fix, how often it
+        // 'status': hooks in place (11 on a full install: 10 here plus BPhHook on Sim.ModifyFunds) and, per fix, how often it
         // acted this session: credits moved to the attendant, love-test rules that fired, gift rolls with scaled shares,
         // empty-list opens skipped, snow days off / flags cleared, hit chances moved, inside/outside events skipped,
         // vaccination calls with the second count cut.
@@ -394,9 +403,9 @@ namespace Ts3Fixes
         {
             if (op != "status") return "seasonfix1214 <status>";
             int hooks = EpSwapCount(typeof(SfxLoveHook)) + EpSwapCount(typeof(SfxGiftHook)) + EpSwapCount(typeof(SfxGiftOpenHook)) + EpSwapCount(typeof(SfxSnowHook))
-                + EpSwapCount(typeof(SfxBallHook)) + EpSwapCount(typeof(SfxIoHook)) + EpSwapCount(typeof(SfxVacHook)) + SfxFundsHook();
+                + EpSwapCount(typeof(SfxBallHook)) + EpSwapCount(typeof(SfxIoHook)) + EpSwapCount(typeof(SfxVacHook)) + EpSwapCount(typeof(SfxVacRouteHook)) + SfxFundsHook();
             string missing = SfxMissing();
-            return "seasonfix1214: status hooks=" + hooks + "/10 kissboothpay=" + sSfxKiss + " lovetesteroccult=" + sSfxLove + " giftodds=" + sSfxGift
+            return "seasonfix1214: status hooks=" + hooks + "/11 kissboothpay=" + sSfxKiss + " lovetesteroccult=" + sSfxLove + " giftodds=" + sSfxGift
                 + " giftpileempty=" + sSfxGiftOpen + " snowdayoff=" + sSfxSnowOff + " snowdayclear=" + sSfxSnowClear + " snowballhitchance=" + sSfxBall
                 + " insideoutsidespam=" + sSfxIo + " vaccinationfill=" + sSfxVac + " errors=" + sSfxErrors + " not-found=" + (missing.Length == 0 ? "none" : missing)
                 + " switches=" + SfxSw("kissboothpay") + SfxSw("lovetesteroccult") + SfxSw("giftodds") + SfxSw("giftpileempty") + SfxSw("snowdayoff")

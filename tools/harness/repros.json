@@ -115997,7 +115997,7 @@
     "fix": "ts3fixes SeasonFix1214.cs: kissboothpay, lovetesteroccult, giftpileempty, snowdayoff, snowballhitchance, insideoutsidespam (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path); giftodds and giftoddshh (default off: design call); vaccinationfill (default on, NPCs only, no hh switch), docs/2045",
     "save": "any world (arm and status check)",
     "note": "SeasonFix1214Check 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step forces a case. The harness does not save.",
-    "expect": "three status lines: hooks=10/10 errors=0 not-found=none; the first ends switches=010100010101010 (giftoddshh is off by default), the second switches=111111111111111, the third (defaults) switches=111100111111111. 0 script errors.",
+    "expect": "three status lines: hooks=11/11 errors=0 not-found=none; the first ends switches=010100010101010 (giftoddshh is off by default), the second switches=111111111111111, the third (defaults) switches=111100111111111. 0 script errors.",
     "steps": [
       {
         "cmd": "patches",
