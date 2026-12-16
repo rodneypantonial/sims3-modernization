@@ -8,7 +8,7 @@ Switches, one pair per fix unless noted: `vampcuretrait`, `curebite`, `zombiefla
 with an `...hh` switch, plus `zombiegohomehh` and `brainfreezechance` (single switches, sections 5 and 6). The base switch
 never acts when a household, selected or unknown-scope Sim is involved; the `hh` switch widens it to them (each is an EA
 bug and the fix keeps EA's own path). Defaults: all on except `curebite` / `curebitehh` and `brainfreezechance`. Code:
-`mods/ts3fixes/src/OccultFix.cs`, rules in `OccultFixCore.cs`, self-check `tools/selftest/occultfix` (31 rows), repro
+`mods/ts3fixes/src/OccultFix.cs`, rules in `OccultFixCore.cs`, self-check `tools/selftest/occultfix` (34 rows), repro
 `occultfix-check`, status op `OccultFixCheck`. No counters, nothing saved, no save format change.
 
 Hooks: every target was grepped in `mods/` first. `OccultManager.RemoveOccultType` is already swapped by `DoorGen.cs`
@@ -68,8 +68,14 @@ Hooks: every target was grepped in `mods/` first. `OccultManager.RemoveOccultTyp
 - `OccultWerewolf.PracticeFight` adds the Werewolf buff without saving or setting the pitch. Its later transformation to
   human writes back the value of an older transformation, or 0 when there never was one.
 - Fix: after EA's `BuffWerewolf.BuffInstanceWerewolf.RemoveEffects` (it runs on every removal of an applied Werewolf
-  buff), the pitch EA saved goes back while the Sim still has EA's 0 and EA did save one. The transformation to human
-  skips only EA's pitch line when the pitch is not 0 (the wolf form never saved one); the rest of EA's body runs as it is.
+  buff), the pitch EA saved goes back while the Sim still has EA's 0 and EA did save one. At the transformation to
+  human, when the pitch is not 0 (the wolf form never saved one), EA's `RemoveWerewolfFormEffects` runs as it is and the
+  hook then writes back the pitch the Sim had before it, when EA's write changed it (`OccultFixCore.PutPitchBack`).
+  Nothing of EA's method is carried. Off, or pitch 0: EA's method alone.
+- Fact request R7-WWV (no decompiling; answer from the game): does the `SimDescription.VoicePitchModifier` setter only
+  store the value, or does it also refresh the voice or the outfit (a second write within the same call would then do
+  that twice)? Why: the old shape skipped EA's write; the new one undoes it, which is the same only if the write has no
+  side effect beyond the stored value.
 - EA's values only: nothing writes a pitch EA did not save.
 - Limit **[inferred]**: a human pitch of exactly 0 cannot be told from the wolf pitch; such a Sim gets EA's behaviour.
 
@@ -122,10 +128,10 @@ Hooks: every target was grepped in `mods/` first. `OccultManager.RemoveOccultTyp
 
 ## 10. Checks
 
-- `node tools/selftest/occultfix/run.ts`: 31 rows (household gate, each rule, EA's rules as mutants).
+- `node tools/selftest/occultfix/run.ts`: 34 rows (household gate, each rule, EA's rules as mutants).
 - Repro `occultfix-check`: switches off, `OccultFixCheck status`, switches on, `status`. Expected: `hooks=12/12 errors=0
   not-found=none` (the 12 include DoorGen.cs's two `OccultManager` swaps).
-- `OccultFixCheck status`: per fix, how often it acted this session (`werewolfvoice=restored/EA-writes-skipped`; the
+- `OccultFixCheck status`: per fix, how often it acted this session (`werewolfvoice=restored/EA-writes-undone`; the
   restored count includes the transformation to human, where EA then writes the same value).
 
 ## 11. Still inferred

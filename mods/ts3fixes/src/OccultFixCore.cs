@@ -27,6 +27,10 @@ namespace Ts3Fixes
         // Fight's) saved none, so the write is skipped.
         public static bool SkipEaPitch(float pitchAtRevert) { return pitchAtRevert != 0f; }
 
+        // After EA's RemoveWerewolfFormEffects (armed by SkipEaPitch): the pitch held before it goes back when EA's write
+        // changed it.
+        public static bool PutPitchBack(bool armed, float before, float after) { return armed && after != before; }
+
         // ---- 5. zombiegohomehh ----
         // The go-home push after zombification is skipped for a selectable or active-household Sim only; every other Sim,
         // a household-less one included, keeps EA's push.
@@ -42,3 +46,5 @@ namespace Ts3Fixes
         public static bool KeepAlarm(bool valid, float minutesLeft, bool own) { return valid && minutesLeft > 0f && own; }
     }
 }
+// mutant: ["EA's wolf-pitch write kept", "public static bool PutPitchBack(bool armed, float before, float after) { return armed && after != before; }", "public static bool PutPitchBack(bool armed, float before, float after) { return false; }"]
+// mutant: ["pitch written back unarmed", "public static bool PutPitchBack(bool armed, float before, float after) { return armed && after != before; }", "public static bool PutPitchBack(bool armed, float before, float after) { return after != before; }"]

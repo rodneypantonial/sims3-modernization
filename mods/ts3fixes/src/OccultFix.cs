@@ -30,8 +30,8 @@ namespace Ts3Fixes
     // 4. werewolfvoice: the transformation to werewolf saves the pitch and sets 0; only the transformation to human puts
     //    it back. A Werewolf buff that ends any other way (The Cure in wolf form, another transformation, travel, reset)
     //    leaves pitch 0, and after Practice Fight's wolf form (no save) EA writes back an old or never-saved value. After
-    //    EA's RemoveEffects the saved pitch goes back while the Sim still has EA's 0; the transformation to human skips
-    //    EA's write when the wolf form never set 0.
+    //    EA's RemoveEffects the saved pitch goes back while the Sim still has EA's 0; when the wolf form never set 0, the
+    //    transformation to human runs EA's method and then puts back the pitch the Sim had before it.
     // 5. zombiegohomehh: BuffTransformationCallback.OnRemovalOfZombification sends every Sim home (Autonomous GoHome),
     //    household Sims included. Skipped for a selectable or active-household Sim; NPCs keep EA's push.
     // 6. brainfreezechance (default OFF): BuffZombieFreeze.OnTimeout reads kPercentChanceZombified /
@@ -198,10 +198,19 @@ namespace Ts3Fixes
                 bool skip = false;
                 try { actor = ((OccultWerewolf.TransformationBase)(object)this).Actor; skip = OccWolfSkipEaPitch(actor); } catch (Exception) { sOccErrors++; skip = false; }
                 if (!skip) { RevertOrig(smc, evt); return; }
-                // EA's body without its pitch line: this wolf form never saved a pitch (Practice Fight's)
-                actor.BuffManager.RemoveElement(BuffNames.Werewolf);
-                actor.BuffManager.AddElement(BuffNames.WhatJustHappened, Origin.FromWerewolfTransformation);
-                sOccVoiceKept++;
+                // EA's method runs; this wolf form never saved a pitch (Practice Fight's), so the pitch the Sim had before
+                // it is put back after EA's write
+                SimDescription d = actor.SimDescription;
+                float before = d.VoicePitchModifier;
+                try { RevertOrig(smc, evt); }
+                finally
+                {
+                    try
+                    {
+                        if (OccultFixCore.PutPitchBack(true, before, d.VoicePitchModifier)) { d.VoicePitchModifier = before; sOccVoiceKept++; }
+                    }
+                    catch (Exception) { sOccErrors++; }
+                }
             }
             public void RevertOrig(StateMachineClient smc, IEvent evt) { } // receives OccultWerewolf.TransformationBase.RemoveWerewolfFormEffects's original body
         }

@@ -46,6 +46,9 @@ static class OccultFixTest
         Check(!OccultFixCore.RestorePitch(0f, float.NaN) && !OccultFixCore.RestorePitch(0f, float.PositiveInfinity), "a broken saved value: nothing written");
         Check(!OccultFixCore.SkipEaPitch(0f), "transformation to human after EA's wolf form: EA's write runs");
         Check(OccultFixCore.SkipEaPitch(0.4f), "transformation to human after Practice Fight's wolf form: EA's write skipped");
+        Check(OccultFixCore.PutPitchBack(true, 0.4f, -0.2f), "after Practice Fight's wolf form: EA's stale write undone, 0.4 back");
+        Check(!OccultFixCore.PutPitchBack(true, 0.4f, 0.4f), "EA wrote the same pitch: nothing to put back");
+        Check(!OccultFixCore.PutPitchBack(false, 0.4f, -0.2f), "not armed (EA's wolf form set 0): EA's write stands");
 
         // 5. zombiegohomehh
         Check(!OccultFixCore.SpareGoHome(true, false, false), "NPC: EA's go-home push");
