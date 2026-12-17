@@ -254,6 +254,16 @@ export function carrySelect(files: string[], changed: string[], src: (f: string)
   for (const f of files) if (!out.has(f) && hit(f)) out.add(f);
   return [...out].sort();
 }
+// docs/1015 §11 scoped TIMING (2026-12-17): a run that runs TIMING (full-timing branch or --timing) reruns only the TIMING checks the
+// diff since the nearest ancestor stamp with TIMING run reaches (pick = carrySelect); the rest carry their PASS from that stamp. undefined =
+// run every TIMING check: no such ancestor, or the diff touches the selftest machinery (selftest-all.ts --full-timing skips this call).
+// mutant: ["machinery diff scoped", "!anc || carryRefusal(changed).length", "!anc"]
+// mutant: ["changed timing check carried", "timing.filter(f => !run.has(f))", "timing"]
+export function timingCarry(timing: string[], anc: { sha: string } | undefined, changed: string[], pick: (fs: string[]) => string[]): { from: string; carried: string[] } | undefined {
+  if (!anc || carryRefusal(changed).length) return undefined;
+  const run = new Set(pick(timing));
+  return { from: anc.sha, carried: timing.filter(f => !run.has(f)) };
+}
 export function treeStamp(root: string): { tree: string; stamp?: { timing?: string; deferred?: string[] } } {
   const { tree, main } = workTree(root);
   try { return { tree, stamp: JSON.parse(readFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), 'utf8')) }; } catch { return { tree }; }
@@ -627,6 +637,11 @@ function selfCheck() {
       ok(sel(['docs/x.md']) === 'tools/a.ts,tools/c.ts', `docs change: the check naming docs/ and the unlistable one rerun: ${sel(['docs/x.md'])}`);
       ok(sel(['tools/lib.ts']) === 'tools/b.ts,tools/c.ts', `an import changed: its importer reruns: ${sel(['tools/lib.ts'])}`);
       ok(sel(['tools/d.ts']) === 'tools/c.ts,tools/d.ts' && sel(['README.md']) === 'tools/c.ts', 'a clock check reruns when its own input changed, carries otherwise');
+      // scoped TIMING: a changed file's TIMING check runs, an unreached one carries; no ancestor or a machinery diff = every TIMING check runs
+      const pick = (ch: string[]) => (fs: string[]) => carrySelect(fs, ch, () => '', f => plans[f]), tc = timingCarry(['tools/b.ts', 'tools/d.ts'], { sha: 'c0ffee' }, ['tools/d.ts'], pick(['tools/d.ts']));
+      ok(tc?.from === 'c0ffee' && tc.carried.join() === 'tools/b.ts', `scoped TIMING: changed d runs, b carried: ${JSON.stringify(tc)}`);
+      ok(timingCarry(['tools/b.ts'], undefined, ['tools/b.ts'], pick([])) === undefined, 'scoped TIMING: no ancestor with TIMING run = full TIMING');
+      ok(timingCarry(['tools/b.ts'], { sha: 'c0ffee' }, ['tools/selftest-lock.ts'], pick(['tools/selftest-lock.ts'])) === undefined, 'scoped TIMING: machinery diff = full TIMING');
     }
   };
   run().then(() => { for (const d of [tmp, tmp2]) rmSync(d, { recursive: true, force: true }); console.log('selftest-lock self-check ok'); }, e => { console.error(e); process.exit(1); });
