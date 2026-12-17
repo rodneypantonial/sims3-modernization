@@ -346,7 +346,7 @@ namespace Ts3Fixes
         // the spot is unseen too.
         static void BrPlaceNearHospital(Sim mom, RabbitHole hospital)
         {
-            if (hospital == null || hospital.RabbitHoleProxy == null || mom.Posture != mom.Standing || !SimUnseen(mom)) return;
+            if (hospital == null || hospital.RabbitHoleProxy == null || mom.Posture != mom.Standing || IsPlayerSim(mom) || !SimUnseen(mom)) return;  // placement: household kept
             Vector3 at = hospital.RabbitHoleProxy.Position;
             if (!UfPosUnseen(at, 10f)) return;
             if (GlobalFunctions.PlaceAtGoodLocation(mom, new World.FindGoodLocationParams(at), false))

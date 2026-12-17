@@ -16,6 +16,9 @@ static class UnseenFbTest
         Check(UnseenFallbackCore.Why(false, false, true, true, true, false, true, true) == UnseenFallbackCore.kNotLive, "not live first");
         Check(UnseenFallbackCore.Why(true, false, true, false, false, true, false, false) == UnseenFallbackCore.kGone, "gone");
         Check(UnseenFallbackCore.Why(true, true, true, false, false, true, false, false) == UnseenFallbackCore.kHousehold, "household / selected");
+        // docs/1024 §1 UfWhyCut: teleport callers (UfWhy) stop at a player Sim, cut callers (UfWhyCut) never; an NPC never
+        Check(UnseenFallbackCore.HouseholdLine(false, true) && !UnseenFallbackCore.HouseholdLine(true, true), "UfWhy household line: teleports keep it, UfWhyCut drops it");
+        Check(!UnseenFallbackCore.HouseholdLine(false, false) && !UnseenFallbackCore.HouseholdLine(true, false), "UfWhy household line: an NPC never stops there");
         Check(UnseenFallbackCore.Why(true, true, false, true, false, true, false, false) == UnseenFallbackCore.kActiveLot, "active lot");
         Check(UnseenFallbackCore.Why(true, true, false, false, true, true, false, false) == UnseenFallbackCore.kOnScreen, "on screen");
         Check(UnseenFallbackCore.Why(true, true, false, false, false, false, false, false) == UnseenFallbackCore.kNearViewers, "near camera or household");
