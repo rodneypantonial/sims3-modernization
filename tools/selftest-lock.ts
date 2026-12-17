@@ -573,6 +573,10 @@ function selfCheck() {
     const ch = changedFiles(tmp, 'main').sort();
     ok(ch.includes('b.txt') && ch.includes('a.txt') && ch.includes('c.txt'), `changedFiles: ${ch}`);
     ok(sharedDir(tmp) === join(resolve(tmp), 'probe-out', 'selftest') || /probe-out.selftest$/.test(sharedDir(tmp)), `sharedDir ${sharedDir(tmp)}`);
+    // two worktrees of one repo (and the main checkout) resolve to the SAME lock dir: lock, heavy slots and single/<name>.json live under it
+    g('worktree', 'add', '-q', join(tmp, 'wt1'), '-b', 'w1'); g('worktree', 'add', '-q', join(tmp, 'wt2'), '-b', 'w2');
+    const sd = [tmp, join(tmp, 'wt1'), join(tmp, 'wt2')].map(r => resolve(sharedDir(r)).toLowerCase());
+    ok(new Set(sd).size === 1, `sharedDir is one path for main + 2 worktrees: ${sd.join(' | ')}`);
     // stamp
     writeStamp(join(tmp, 'st'), { sha: 'abc', branch: 'f', worktree: 'w', mode: 'full', dirty: false, ci: false, pass: 1, fail: 0, timeout: 0, skip: 0, failed: [], durationS: 1, at: 't', selected: 1 });
     ok(JSON.parse(readFileSync(join(tmp, 'st', 'abc.json'), 'utf8')).pass === 1, 'stamp');
