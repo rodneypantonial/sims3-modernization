@@ -52,7 +52,7 @@ export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; b
 export type LotResult = { id: string; hex: string; kind: 'PASS' | 'FAIL' | 'SKIP'; detail: string; na: number; flags: string[]; refused?: string };
 
 const CHECK = 'Ts3Fixes.Fixes.CloudedBornCheck';
-export const hexOf = (id: string) => Number(id).toString(16).toUpperCase().padStart(16, '0');
+export const hexOf = (id: string) => BigInt(id).toString(16).toUpperCase().padStart(16, '0');
 // args.onlyLots (decimal or 0x hex ids): sweep only these of the lots clouded at start; listed lots not clouded then are named, not run
 export function onlyFilter<T extends { id: string }>(clouded: T[], only?: string[]): { lots: T[]; missing: string[] } {
   if (!only) return { lots: clouded, missing: [] };

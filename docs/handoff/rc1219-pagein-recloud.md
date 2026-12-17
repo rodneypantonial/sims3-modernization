@@ -60,3 +60,10 @@ queues rc1219-A-{ip,mf,su} (+ ol, france for bug 2's lane), selftest-all, PLAN l
 - mf / su cause: still [inferred]. A run prints `sliced-pagein: requeued` (row 1), `not queued:` (row 2), `pagein-retry-refused` (row 4); mf/su queues FAIL on any of them plus a counted `rc=-7 census=none` first line.
 - Open: ol / france queues (bug 2) not made; selftest-all --changed and gate-check: see commit message / report.
 - Stopped at context cap: mutant run (`gate-check --run-mutants tools/harness/clouded-sweep.ts`) was cut by an external timeout, no record: rerun it without `timeout`, in the background. `selftest-all --changed` was still running (log `.claude/rc1219-stall-changed.log`, may be false-FAIL from an external timeout 1500). Then gate-check, dry-run recheck (fix-missing rows, mf wait-progress), ol/france queues.
+
+## Agent 4 (2026-12-17), pass 3, no game runs
+- Mutants `clouded-sweep.ts` (no external timeout): 13 killed, 0 survived, recorded (`gate-check --run-mutants`). The earlier `selftest-all --changed` FAIL of `clouded-sweep.ts --self-test` was false: the mutant run swapped the file while it ran; `--self-test` PASS on the clean file.
+- `hexOf` in clouded-sweep.ts uses `BigInt(id)` (Number lost bits of 64-bit lot ids).
+- Queues `rc1219-A-ol.json` and `rc1219-A-france.json` (same generator and fail-on-first-retry rules as ip/mf/su, `gateBranch`, regexCases). Census differs lot-level: ol objects=502/527, france lot 0xB128002ADF784A80 976/1067 (Ingredient poses). The census bug itself (missing objects on re-cloud) is NOT fixed here: needs a run to see which objects go missing; queues only reproduce it.
+- Dry-run all 5: 0 errors. The two fix-missing rows (86c588d27, 2d1ca4fed) did not reappear (stale). `wait-progress` on `clouded-sweep-mf` was real: three waits over 60 s lacked a progress guard; added the same guards as `clouded-sweep-ip` (repros.json).
+- Open: census bug 2 fix, game runs (not run), repin of the build at integration.
