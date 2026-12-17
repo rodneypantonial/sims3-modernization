@@ -52,7 +52,7 @@ export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; b
 export type LotResult = { id: string; hex: string; kind: 'PASS' | 'FAIL' | 'SKIP'; detail: string; na: number; flags: string[]; refused?: string };
 
 const CHECK = 'Ts3Fixes.Fixes.CloudedBornCheck';
-export const hexOf = (id: string) => BigInt(id).toString(16).toUpperCase().padStart(16, '0');
+export const hexOf = (id: string) => Number(id).toString(16).toUpperCase().padStart(16, '0');
 // args.onlyLots (decimal or 0x hex ids): sweep only these of the lots clouded at start; listed lots not clouded then are named, not run
 export function onlyFilter<T extends { id: string }>(clouded: T[], only?: string[]): { lots: T[]; missing: string[] } {
   if (!only) return { lots: clouded, missing: [] };
@@ -718,6 +718,9 @@ async function selfTest() {
 
 if (process.argv.includes('--self-test') && import.meta.main) await selfTest();   // also imported by repro.ts / verdict.ts
 // mutants for gate-check --run-mutants (check: its --self-test)
+// mutant: ["early lot keeps a stale in line","log.slice(out < 0 ? 0 : out).split","log.split"]
+// mutant: ["early lot reads the first in line",".findLast(l => (l.includes(`cloudedborn",".find(l => (l.includes(`cloudedborn"]
+// mutant: ["early lot reads a lag line","hex} `) && !pageInLag(l)) || l.includes(`recloud in","hex} `)) || l.includes(`recloud in"]
 // mutant: ["lot id rounded","BigInt(id).toString(16)","Number(id).toString(16)"]
 // mutant: ["late page-in read as a result","l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l)","l.includes(`cloudedborn: pagein lot=0x${hex} `)"]
 // mutant: ["pose differs passes","/census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l)","/census=equal/.test(l)"]

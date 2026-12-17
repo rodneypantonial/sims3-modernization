@@ -52,3 +52,11 @@ Done:
 Next: cherry-pick 3878fb6b5 f89f6a2a5 47f83ca48 (resolve clouded-sweep.ts: keep latestInLine), reserve the AW34 counter slot
 (ts3-agent-merge), build ts3fixes, builds.json `ts3fixes.rc1219-pagein-recloud-1217`, mutants on latestInLine (`gate-check --record-mutation`),
 queues rc1219-A-{ip,mf,su} (+ ol, france for bug 2's lane), selftest-all, PLAN line, gate-check.
+
+## Agent 3 (2026-12-17), pass 2 done, no game runs
+- Cherry-picked AW34 (3 commits); sweep conflict: kept `latestInLine` for an early lot inside AW34's `waitPageIn(from0, earlyLot)`; `fromSweep` removed. `--self-test` PASS. Mutants (3 new markers) via `gate-check --run-mutants`.
+- Counter slot 9577 (`fixes-9577`): sliced flights requeued after a settle wait (`SpiRequeueLag`). ts3fixes compiled (build-fixes.ts), builds.json `ts3fixes.package.rc1219-pagein-recloud-1217`, lineage `integration` (no repin happened).
+- Queues `tools/harness/queues/rc1219-A-{ip,mf,su}.json` (set clouding-1216-steam167 asi/ini/agent + the new package; gen script `.claude/gen-rc1219q.cjs`, untracked). Dry-run: queue parses; open V rows: `wait-progress` in repro `clouded-sweep-mf` (repros.json, not looked at), `fix-missing` for 2 older ledger fixes (86c588d27, 2d1ca4fed; ancestors of HEAD, so likely a stale-build-time check: rerun after commit), save guard note only.
+- mf / su cause: still [inferred]. A run prints `sliced-pagein: requeued` (row 1), `not queued:` (row 2), `pagein-retry-refused` (row 4); mf/su queues FAIL on any of them plus a counted `rc=-7 census=none` first line.
+- Open: ol / france queues (bug 2) not made; selftest-all --changed and gate-check: see commit message / report.
+- Stopped at context cap: mutant run (`gate-check --run-mutants tools/harness/clouded-sweep.ts`) was cut by an external timeout, no record: rerun it without `timeout`, in the background. `selftest-all --changed` was still running (log `.claude/rc1219-stall-changed.log`, may be false-FAIL from an external timeout 1500). Then gate-check, dry-run recheck (fix-missing rows, mf wait-progress), ol/france queues.
