@@ -2530,6 +2530,17 @@ namespace Ts3Fixes
         public static string EnsureName(int st) { return st == kEnsureReady ? "ready" : st == kEnsurePending ? "pending" : "unbound"; }
         public const int kEnsureLateEvery = 60;   // steps between two looks at the held lots (a save looks at once)
 
+        // rc1219 C2: a born page-in whose objects are all still proxy-less passes CheckReady (CbStarted drops them from nat) and was
+        // judged before EA's start-up made its own objects (SoilAutoPlant plant + seed: rc=-21 short). Before its replay the check
+        // holds while the ensure state is unbound, up to the ceiling; a lot still held then is judged by CbEnsureLate once EA's
+        // ensure ran, after kJudgeLateLooks looks anyway, or at once when a save is writing
+        public static bool CheckHoldUnbound(bool replayed, int passes, int ensureState)
+        {
+            return !replayed && passes < kCheckMaxPasses && ensureState == kEnsureUnbound;
+        }
+        public const int kJudgeLateLooks = 5;
+        public static bool JudgeDue(bool ensured, bool saving, int looks) { return ensured || saving || looks >= kJudgeLateLooks; }
+
         // docs/370 §30: after the world-start replay destroyed the lot's world-builder data objects, the check waits until none is
         // left on the lot (a destroy leaves the lot list a few passes later; rerun3 read `diff extra WorldBuilderDataObject` at
         // passes=6, none at 61); after 2 x kCheckMaxPasses it is checked anyway (fails closed as differs)

@@ -117,3 +117,23 @@ est. minutes, dry-run, selftest-all, gate-check, push to dev.
     status.ts/verdict.ts (log-lines.ts hit its 30/h cap in this pass); if eanullguards was ON, the frame is the mnh path (human, stand-in
     set) and the throw is somewhere else in CreateMotives -> read the human branch past 0x290 (OccultManager null at `simDescription.OccultManager.CreateMotives`
     is the next candidate). Scratch IL dumps were in the session scratchpad only (regenerate with `ilspycmd -il <dll>`, ~3.4M lines, grep).
+
+## Pass 6 (2026-12-17, stopped at the context hook ~120k; code change, WIP)
+- Short-lot fix (task 10, Maywood Glen rc=-21 18/26) in code, NOT yet compiled as the whole Ts3Fixes.dll:
+  - `CloudedCore.CheckHoldUnbound(replayed, passes, ensureState)`: in `CbRunChecks` after `CheckReady`, before the replay, the check
+    holds while `CbEnsureState` is unbound, up to `kCheckMaxPasses` (CbStarted drops proxy-less objects from nat, so CheckReady passed
+    with noscript=all).
+  - `CbFinish` now returns bool and is split: after the `RcIsOut` return, a lot still in `sCbEnsureHeld` (not saving) goes to
+    `sCbJudgeLate` (`judge-late` diag line) and returns false; the judge part is `CbJudge(k, lot, pf0, pf1)` (treasure check on).
+    `CbEnsureLate` judges a deferred lot via `CbJudgeLateRun` (CbJudge + MpQueue + SmLateRun) when `CloudedCore.JudgeDue(ready, now,
+    ++k.LateLooks)`: ensured, a save (`now`), or `kJudgeLateLooks`=5 looks. CbRunChecks skips MpQueue/SmLateRun when not judged.
+    Both world resets clear `sCbJudgeLate`; a gone lot drops it. Re-cloud rows (RcIsOut) and save-time finishes (`sSaveBarrier`) judge at once.
+  - CloudedBornScript.cs BsBind: the `bornscript: lot=... queued` line only when `n > 0` (the lot owns queued pairs).
+  - Selftests: cloudinggates pins for both predicates (10 Eq, 168/168 core mutants still killed; no mutants added yet FOR the two new
+    predicates), bornensure 26/26 (stubs for the late judge, mutant text updated), cloudedmodplaced pin updated (CbFinish->MpQueue in
+    the loop and the late judge). saveguard selftest FAILS `shape: every save of EA asks the guard: both forwarders only run inside the
+    barrier` - not checked whether pre-existing on the tip (454ed3c8ae) or caused here; check first.
+- Next (fresh agent): (1) build Ts3Fixes.dll (repo managed build script) - the split is uncompiled; (2) saveguard FAIL above;
+  (3) mutants for CheckHoldUnbound / JudgeDue in cloudinggates run.ts + wiring pins (hold before replay, judge-late) in bornensure;
+  `gate-check --record-mutation`; (4) docs/51 line (brief text in the C2 task; reserve the I-id via tools/registry.ts) + docs/370 note;
+  (5) task 4 (bp-vacation-saves eanullguards + counters 387/3996/3997) still not started; (6) build/queues/gate wrap.

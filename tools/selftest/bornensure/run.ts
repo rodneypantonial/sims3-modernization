@@ -18,7 +18,9 @@ function cut(f: string, a: string, b: string): string {
   return t.slice(from, to);
 }
 const body = cut('CloudedBorn.cs', '        static int CbStarted(', '        static void CbRunChecks()')
-  + '        static readonly Dictionary<ulong, int> sCslNoReader = new Dictionary<ulong, int>();\n' + cut('CloudedBorn.cs', '        // ---- docs/370 sec. 233: the ensure gate', '        // ---- end of the ensure gate ----');
+  + '        static readonly Dictionary<ulong, int> sCslNoReader = new Dictionary<ulong, int>();\n'
+  + '        class CbCheck { public int LateLooks; }\n        static readonly Dictionary<ulong, CbCheck> sCbJudgeLate = new Dictionary<ulong, CbCheck>();\n        static void CbJudgeLateRun(CbCheck k, Lot lot) { }\n'   // rc1219 C2: the late judge itself is outside the gate block
+  + cut('CloudedBorn.cs', '        // ---- docs/370 sec. 233: the ensure gate', '        // ---- end of the ensure gate ----');
 const libs = ['CloudedCore.cs', 'CloudedSaveGuardCore.cs', 'UnloadDesimCore.cs', 'CloudedSpawnGateCore.cs', 'RecloudCore.cs', 'CloudedIdentityCore.cs'].map(f => join(SRC, f));
 
 function run(code: string, tag: string): 'pass' | 'fail' | 'no-compile' {
@@ -73,7 +75,7 @@ const mutants: [string, string, string][] = [
   ['late step not logged', 'sCbEnsureHeld.Remove(id); DiagLine("cloudedborn: ensure-late lot=0x" + id.ToString("X16") + " at=" + at', 'sCbEnsureHeld.Remove(id); if (false) DiagLine("cloudedborn: ensure-late lot=0x" + id.ToString("X16") + " at=" + at'],
   ['a save waits for the step count', '(!now && ++sCbEnsureTick', '(++sCbEnsureTick'],
   ['every frame', ' % CloudedCore.kEnsureLateEvery != 0', ' % 1 != 0'],
-  ['a gone lot stays held', 'if (lot == null) { sCbEnsureHeld.Remove(id); continue; }', 'if (lot == null) continue;'],
+  ['a gone lot stays held', 'if (lot == null) { sCbEnsureHeld.Remove(id); sCbJudgeLate.Remove(id); continue; }', 'if (lot == null) continue;'],
   ['caches not refreshed after a late step', '{ lot.UpdateCachedValues(true); ', '{ '],
   ['a throw ends the loop', 'catch (Exception x) { DiagLine("cloudedborn: ensure-late lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }', 'catch (InvalidCastException x) { DiagLine(x.Message); }'],
   ['unreadable key taken for an effect', 'catch (Exception) { }   // unreadable', 'catch (Exception) { kt = CloudedCore.kFxType; }   // unreadable'],
