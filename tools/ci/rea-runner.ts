@@ -25,7 +25,7 @@
 // mutant: ["field check off", "if (!cols.every((c, i) => FIELD[spec.cols[i]].test(c)))", "if (false)"]
 // mutant: ["request size cap off", "if (Buffer.byteLength(text) > REQ_MAX_BYTES)", "if (false)"]
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnSyncTree } from '../proctree.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -361,7 +361,7 @@ function realTickEnv(cfg: Config, ciDir: string, queueDir: string, mainRoot: str
       const r = cfg.rea!, p = r.editions[ed]!;
       for (const x of [r.headless, p.project, scriptDir, qf, of]) if (!absPathOk(x)) return { code: 3, out: `path refused: ${x}` };
       const line = `"${r.headless}" "${p.project}" ${p.name} -process ${p.program} -noanalysis -readOnly -scriptPath "${scriptDir}" -postScript Facts.java "${qf}" "${of}"`;
-      const s = spawnSync('cmd.exe', ['/d', '/s', '/c', `"${line}"`], { windowsVerbatimArguments: true, encoding: 'utf8', windowsHide: true, timeout: 15 * 60000, maxBuffer: 64 << 20 });
+      const s = spawnSyncTree('cmd.exe', ['/d', '/s', '/c', `"${line}"`], { verbatim: true, timeout: 15 * 60000, maxBuffer: 64 << 20 });   // the timeout ends cmd's java too
       return { code: s.status ?? 1, out: `${s.stdout ?? ''}${s.stderr ?? ''}` };
     },
   };
