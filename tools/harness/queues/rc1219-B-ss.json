@@ -79,7 +79,6 @@
         "repro": "clouded-sweep-ss"
       },
       "logRequire": {
-        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
         "tuned: kCloudedVenues on: InteractionQueue[.]RunTest patched": 1
       },

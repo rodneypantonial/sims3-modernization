@@ -605,7 +605,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDanceFloorListGuard value="True" />
     <kSwapInvokeDiag value="False" />
     <kBlankTns value="False" />
-    <kPlayWaitGuard value="True" />
+    <kPlayWaitGuard value="False" />
     <kPlayWaitGuardMinMs value="120000" />
     <kPlayWaitGuardStillMs value="60000" />
     <kPlayWaitTestStall value="False" />

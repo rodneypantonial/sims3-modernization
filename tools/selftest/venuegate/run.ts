@@ -112,6 +112,22 @@ if (!r.ok) fail('rules');
 for (const m of shape(gate)) fail(m);
 for (const m of wiring(W)) fail(m);
 
+// RunTest is not inlined at its 2 callers (docs/293 sec. 2, the game's IL transform inlines only six callee shapes; the interpreter has no
+// other inliner [verified: GenerateCode 0xE5DE08-0xE5E3A9]). RunTest's IL (ldarg.1; callvirt IsTargetValid; brfalse.s; ldarg.1; callvirt Test; ret;
+// ldc.i4.0; ret = 17 bytes, branch and two callvirts) is none of them; Fixes.Patch refuses a shape that would move a layout (SwapMovesLayout),
+// so a future change that makes it inlinable shows as REFUSED, never as a silent miss.
+{
+  const il = Buffer.from([0x03, 0x6F, 1, 0, 0, 10, 0x2C, 0x07, 0x03, 0x6F, 2, 0, 0, 10, 0x2A, 0x16, 0x2A]);
+  const n = il.length;
+  const shape = il[0] === 0x2A ? 1 : (n === 6 && il[0] === 0x7E && il[5] === 0x2A) ? 2 : (n === 7 && il[0] === 2 && il[1] === 0x7B && il[6] === 0x2A) ? 3
+    : (n === 8 && il[0] === 2 && il[1] === 3 && il[2] === 0x7D && il[7] === 0x2A) ? 4 : (n === 8 && il[0] === 0xFE && il[1] === 0x13 && il[2] === 0x7E && il[7] === 0x2A) ? 5
+    : (n === 11 && il[0] === 0x7E && il[5] === 0x7B && il[10] === 0x2A) ? 6 : 0;
+  if (shape !== 0) fail('RunTest IL would be inlined (shape ' + shape + ')');
+  const fx = W.fixes;
+  for (const rule of ['if (il[0] == 0x2A) return 1;', 'if (n == 11 && paramCount == 0 && il[0] == 0x7E && il[5] == 0x7B && il[10] == 0x2A) return 6;', 'return InlineShapeMovesLayout(shape, structField) ? shape : 0;'])
+    if (!fx.includes(rule)) fail('Fixes.InlineShape rule changed (RunTest not-inlined proof): ' + rule);
+}
+
 // the refusal line, for the repro's logRequire and the verdict
 const lines = r.text.split(/\r?\n/).filter((l) => l.startsWith('LINE ')).map((l) => l.slice(5));
 // RE_REFUSE is the verdict's own regex (save-stackmap-verdict.ts --gate), tried on the line the C# core writes
