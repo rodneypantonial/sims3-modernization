@@ -287,3 +287,26 @@ those inputs is the next gain (selftest-cache.ts, machinery: its own full run).
   rules `--carry` already trusts. `--full-timing` reruns all of them.
 - A LOCAL_ONLY check that was SKIP on the ancestor counts as PASS when carried (same as `--carry`).
 - A host with no green full TIMING stamp in history (fresh clone, CI) runs full TIMING, as before.
+
+## 12. Traced TIMING inputs (2026-12-18, branch `bugfix/timing-inputs-narrow-1217`, harness tooling only, no game run)
+
+Problem [verified]: every TIMING check imports shared harness hubs, so its static import-chain inputs name whole `docs`/`tools` dirs; a docs-only diff reran 43 of 63 TIMING checks, a one-line harness change 41 (§11 left it so; first design, narrowing top dirs, only got 43/41).
+
+Fix: a traced check's inputs ARE its read set. `node tools/selftest-trace.ts [--only <check>...] [--stale [--dry]] [--self-check]` runs each TIMING check once under the preload
+`tools/selftest-trace-hook.mjs` (fs reads, module loads, git args, node children), under the shared TIMING lock, and saves `tools/selftest-inputs.json`: per check `{ unit, reads: { path: hash } }`
+(code reads carry their blob hash, data and dirs ''). `selftest-cache.ts planInputs` uses unit + reads while `traceValid` (unit hash equal AND every code read's hash equal); otherwise the static
+inputs again (fail closed). `selftest-lock.ts carrySelect` picks a traced check only by a changed read or CORE, not by a path its source names. The json is not CARRY_MACHINERY (entries validate themselves).
+`--stale` retraces only stale or missing entries; ts3-merger runs it after a fold that edits harness code.
+Traced [verified]: 47 of 51 TIMING checks. night-run, queue-wiring-selftest, rewind-smoke and publish-public fail under the hook and keep static inputs.
+Measured (probe, 63 TIMING checks, before = 43 docs-only / 41 code-only): docs-only diff reruns 19, one-line `tools/harness/queue.ts` 18, one `docs/data/builds.json` row 20.
+
+### Static review (§12)
+- A trace only narrows when the entry exists and unit plus code-read hashes match; no entry, edited unit or edited read, broken file -> static inputs.
+- PASS-only entries; the hook never changes a check result.
+- Self-checks: trace (hook, read set), cache (traced valid / unit edited / read edited / broken file), lock (traced check not picked by name). Mutants on selftest-cache.ts: 5/5 killed.
+
+### Pre-mortem (§12)
+- Node children started with a stripped env are not traced; their reads are missed.
+- A data file that lists paths can shift the read set without making the entry stale; bounded by CARRY_DEPTH 3, `--stale` after folds and `--full-timing`.
+- A check that reads a file only on some runs traces one path.
+- 4 checks stay untraced (broad), so they rerun on most diffs.

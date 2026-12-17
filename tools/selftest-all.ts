@@ -352,6 +352,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintainer's agent rules are not published, only orchestrator-guard.ts is
 const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
+  'tools/selftest-trace-hook.mjs': 'preload module of tools/selftest-trace.ts; its --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
   'tools/harness/audit/types.ts': 'type-only plugin contract of tools/harness/test-audit.ts; no code',
   'tools/harness/audit/env.ts': 'audit plugin library; tools/harness/test-audit.ts --self-check exercises it',
@@ -729,7 +730,7 @@ async function main() {
     const ch = execFileSync('git', ['-C', ROOT, 'diff', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean);
     const refused = carryRefusal(ch);
     if (refused.length) { console.log(`FAIL --carry refused: the diff since ${anc.sha.slice(0, 10)} touches the selftest machinery (${refused.join(', ')}); run without --carry; nothing ran`); process.exit(2); }
-    const ix = treeIndex(ROOT), pick = new Set(carrySelect(sel, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q) }; }));
+    const ix = treeIndex(ROOT), pick = new Set(carrySelect(sel, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q), traced: p.traced }; }));
     carry = { from: anc.sha, tree: anc.tree, carried: sel.filter(f => !pick.has(f)), changed: ch.length, depth: (anc.stamp.carryDepth ?? 0) + 1 };
     console.log(`--carry from ${anc.sha.slice(0, 10)} (tree ${anc.tree.slice(0, 10)}, ${anc.stamp.timing === 'run' ? 'TIMING run' : 'TIMING deferred'}): ${ch.length} changed files -> rerun ${pick.size} of ${sel.length} scripts, carry ${carry.carried.length}`);
     sel = sel.filter(f => pick.has(f));
@@ -806,7 +807,7 @@ async function main() {
       const anc = findCarryBase(ROOT, join(workTree(ROOT).main, 'probe-out', 'selftest'), true);
       const ch = anc ? execFileSync('git', ['-C', ROOT, 'diff', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : [];
       const ix = treeIndex(ROOT);
-      const t = timingCarry(timingAll, anc, ch, fs => carrySelect(fs, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q) }; }));
+      const t = timingCarry(timingAll, anc, ch, fs => carrySelect(fs, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q), traced: p.traced }; }));
       if (t) tcarry = { ...t, depth: (anc!.stamp.carryDepth ?? 0) + 1 };
       console.log(t ? `timing: scoped, ${timingAll.length - t.carried.length} of ${timingAll.length} TIMING checks rerun, ${t.carried.length} carried from ${t.from.slice(0, 10)} (${ch.length} changed files; --full-timing runs all)`
         : `timing: full, all ${timingAll.length} TIMING checks (${anc ? 'the diff touches the selftest machinery' : 'no ancestor stamp with TIMING run'})`);

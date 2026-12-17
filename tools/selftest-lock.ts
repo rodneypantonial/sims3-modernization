@@ -219,6 +219,8 @@ export function workTree(root: string): { tree: string; main: string; untracked:
 // docs/1015 N0: a stamp names the tree hashed at the START of the run; a different tree at the end (an edit or commit mid-run) = no stamp
 // mutant: ["mid-run change stamped", "!!start && start !== end", "false"]
 export const treeMoved = (start: string, end: string) => !!start && start !== end;
+// tools/selftest-inputs.json is not machinery (docs/1015 §12): each entry validates itself against the tree (unit + code-read hashes), so
+// a retrace (selftest-trace.ts --stale) does not force a full TIMING run
 export const CARRY_MACHINERY = ['tools/selftest-all.ts', 'tools/selftest-lock.ts', 'tools/harness/gate-check.ts', 'tools/selftest-pure.txt', 'tools/selftest-cache.ts'];
 export const carryRefusal = (changed: string[]) => changed.filter(c => CARRY_MACHINERY.includes(c));
 // a stamp a carry may start from: green, full (not partial), with TIMING run when this run runs TIMING, and at most CARRY_DEPTH-1 carries
@@ -239,15 +241,18 @@ export function findCarryBase(root: string, dir: string, needTiming: boolean, ma
 }
 // Which checks rerun on a carry: the --changed selection (selectChanged) plus every check whose import graph / named repo paths
 // (selftest-cache.ts planInputs) reach a changed path, plus every check whose inputs cannot be listed (bare or computed import, a
-// path on disk but not in git). Clock / machine-state / known-flaky checks carry when their inputs are unchanged: the diff cannot
+// path on disk but not in git). A traced check (docs/1015 §12: inputs = its read trace) is picked only by a changed read or CORE, not by
+// a changed path its source names. Clock / machine-state / known-flaky checks carry when their inputs are unchanged: the diff cannot
 // reach them, and their last PASS ran on this machine.
 // mutant: ["input dir not matched", "c === p || c.startsWith(p + '/')", "c === p"]
 // mutant: ["unlistable inputs carried", "if (pl.never && !CARRY_OK_NEVER.test(pl.never)) return true;", ""]
 export const CARRY_OK_NEVER = /^(known flaky|machine state in|clock in)/;
-export function carrySelect(files: string[], changed: string[], src: (f: string) => string, planOf: (f: string) => { never?: string; inputs: string[] }): string[] {
-  const out = new Set(selectChanged(files, changed, src));
+// mutant: ["traced check picked by name", "!plan(f).traced || CORE.includes(f)", "true"]
+export function carrySelect(files: string[], changed: string[], src: (f: string) => string, planOf: (f: string) => { never?: string; inputs: string[]; traced?: boolean }): string[] {
+  const memo = new Map<string, ReturnType<typeof planOf>>(), plan = (f: string) => { let p = memo.get(f); if (!p) memo.set(f, p = planOf(f)); return p; };
+  const out = new Set(selectChanged(files, changed, src).filter(f => !plan(f).traced || CORE.includes(f)));
   const hit = (f: string) => {
-    const pl = planOf(f);
+    const pl = plan(f);
     if (pl.never && !CARRY_OK_NEVER.test(pl.never)) return true;
     return pl.inputs.some(p => changed.some(c => c === p || c.startsWith(p + '/')));
   };
@@ -628,7 +633,9 @@ function selfCheck() {
     ok(carryable({ pass: 3, fail: 0, timing: 'run' }, true) && carryable({ pass: 3, timing: 'deferred' }, false), 'carryable: green full stamps');
     ok(![{ pass: 3, partial: true }, { pass: 3, timeout: 1 }, { pass: 3, unlisted: 1 }, { pass: 3, pureViolations: 1 }, { pass: 0 }, undefined].some(s => carryable(s, false)), 'carryable: partial / timeout / unlisted / pure violation / empty refused');
     ok(carryable({ pass: 3, carryDepth: 2 }, false) && !carryable({ pass: 3, carryDepth: 3 }, false), 'carryable: a third carry in a row is the last one');
+    ok(carryRefusal(['tools/selftest-inputs.json']).length === 0, 'carryRefusal: a retraced tools/selftest-inputs.json does not force full TIMING (entries validate themselves)');
     ok(carryRefusal(['docs/x.md', 'tools/selftest-pure.txt', 'tools/harness/gate-check.ts']).join() === 'tools/selftest-pure.txt,tools/harness/gate-check.ts' && carryRefusal(['tools/a.ts']).length === 0, 'carry refused only on the selftest machinery');
+    ok(carrySelect(['tools/t.ts', 'tools/u.ts'], ['docs/named-in-src.md'], () => "'docs/named-in-src.md'", f => ({ inputs: [f], traced: f === 'tools/t.ts' })).join() === 'tools/u.ts', 'carrySelect: a traced check is not picked by a path its source names, an untraced one is');
     {
       const plans: Record<string, { never?: string; inputs: string[] }> = {
         'tools/a.ts': { inputs: ['tools/a.ts', 'docs'] }, 'tools/b.ts': { inputs: ['tools/b.ts', 'tools/lib.ts'] },
