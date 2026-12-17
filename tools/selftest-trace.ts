@@ -122,6 +122,7 @@ async function selfCheck() {
     ok(!('docs' in narrow(['docs'], ['docs/a.md', 'docs'], ix)), 'narrow: the top itself read -> broad');
     ok(!('docs' in narrow(['docs'], ['docs/zz.md'], ix)), 'narrow: a path whose git prefix is the top -> broad');
     ok(JSON.stringify(narrow(['docs'], ['docs/sub/zz.md', 'tools/t.mjs'], ix).docs) === '["docs/sub"]', 'narrow: a missing file maps to its git dir');
+    ok(JSON.stringify(narrow(['docs'], ['docsx/q.md'], ix).docs) === '[]', 'narrow: a sibling dir with the same name prefix is not under the top');
     ok(JSON.stringify(narrow(['docs'], ['tools/t.mjs'], ix).docs) === '[]', 'narrow: nothing read under the top -> empty list');
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   console.log('selftest-trace self-check ok');

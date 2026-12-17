@@ -628,6 +628,7 @@ function selfCheck() {
     ok(carryable({ pass: 3, fail: 0, timing: 'run' }, true) && carryable({ pass: 3, timing: 'deferred' }, false), 'carryable: green full stamps');
     ok(![{ pass: 3, partial: true }, { pass: 3, timeout: 1 }, { pass: 3, unlisted: 1 }, { pass: 3, pureViolations: 1 }, { pass: 0 }, undefined].some(s => carryable(s, false)), 'carryable: partial / timeout / unlisted / pure violation / empty refused');
     ok(carryable({ pass: 3, carryDepth: 2 }, false) && !carryable({ pass: 3, carryDepth: 3 }, false), 'carryable: a third carry in a row is the last one');
+    ok(carryRefusal(['tools/selftest-inputs.json']).length === 1, 'carryRefusal: a regenerated tools/selftest-inputs.json forces full TIMING');
     ok(carryRefusal(['docs/x.md', 'tools/selftest-pure.txt', 'tools/harness/gate-check.ts']).join() === 'tools/selftest-pure.txt,tools/harness/gate-check.ts' && carryRefusal(['tools/a.ts']).length === 0, 'carry refused only on the selftest machinery');
     {
       const plans: Record<string, { never?: string; inputs: string[] }> = {
