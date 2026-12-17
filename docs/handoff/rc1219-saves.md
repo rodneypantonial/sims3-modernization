@@ -44,3 +44,28 @@ est. minutes, dry-run, selftest-all, gate-check, push to dev.
 - Task 6: `OwnWait*` code is not on this base (only on other branches), so nothing to fix here; fold first.
 - Tasks 2, 3, 4, 7: not started (need Lenovo EA log from dev PR #3, travelhome/sv-workday evidence, ScriptError xml, PR #1155 diff).
 - Still open for the gate: build + builds.json `managed.rc1219-saves-1217`, docs entry, PLAN line, 3 queues, selftest-all, gate-check, queue dry-run.
+
+## Pass 3 (2026-12-17, stopped at the context hook ~115k; no code change in this pass)
+- Task 2 (EA `sv-mbx-guid` rc=-24 "saved scripts are missing", dev PR #3 comment 7686672038, build d36df9111): cause [verified] by code and history.
+  `ClLoadNowImpl` (clouded.cpp) passed the page-in call and the bind counters `g_clBoundB/N` as arguments of one call; MSVC read the
+  counters first, so a lot was judged by the binds of the lot before (first lot 0 of 0) and got -24. Fixed in d3a8ca1f98 (12-14,
+  page-in call on its own line, case + mutant in clouded-test.h), which is on this base and in ef198c807. Proof on Steam (edition rule):
+  `log-lines.ts --job sv-mbx-guid-1215-0306 --match 'rc=-24|scripts are missing'` = 0 lines; the job's only FAIL is the lot-limit line
+  (task 1, fixed). Its one rc=-21 (0x6C11001ADE9027C0 281/286 census=ok) is the AW27 unbound NPC home, fixed in 4e408d8d5 (on base). No new fix.
+- Task 3 (EA `sv-workday-resave-on` 11 refused page-ins, `objects=3 vanilla=2` on 5 lots): cause [verified in the Steam log of
+  saveload-resave-1214-steam, sv-workday-resave-on-1655]: the third object is a late hidden `Sims3.Gameplay.Objects.Spawners.Spirit`
+  (key 989EF3, hidden=3, parent none) that EA adds after the born census (`parts ... native=3 random=1 late=1 late-objs=[...]`, lot
+  0xF32A0015C37424A0). The id-set judge `ClDeferWhole` + `SgRowExtra` (savedefer3, on base) judge by the saved ids: that log has 0
+  `rc=-21|ids-differ|saved-ids lost|cloudedborn: differs` lines and the job PASSed (12-14 Steam, 80542f54fb). Who creates the Spirit:
+  [inferred] an EA spawner at world start. No new fix.
+- New, open (travelhome-sv-1215, ef198c807, survey row 10): Maywood Glen 0x090800218A79BDF0 (community) pages in short, sliced
+  `rc=-21 objects=18 vanilla=26`, `read-whole why=not-reached`, managed census none (811c9dc5 = empty FNV), `save-guard ... objects=18
+  source=26`. Its mark said `objects=26 random=8` (Ingredient x4, SoilAutoPlant x4 among the classes); the page-in has random=0. [inferred]
+  the 8 missing are exactly the random set (planted ingredients/soil not recreated), so the lot is short by its random objects, not lost
+  data. Next: compare the mark classes with the page-in classes (one `cloudedborn: marked` line vs a census at page-in) and decide
+  whether random-equal applies (memory "random-equal OK") or the page-in must restore them. Log pieces used: 1 of 6 on that log.
+- Task 4 (bp-vacation-saves ScriptError `...09-11-52__9D24D586.xml`) and task 7 (PR #1155 diff, `CbWorldLoaded` on every load) NOT
+  started. Note for task 7: d3a8ca1f98 moved `SgShortReset` out of `SbReset` (which `CbWorldLoaded` reaches) to `CbWorldQuit`.
+- log-lines.ts hit its 30 calls/hour cap (shared); the next agent can use Grep with head_limit on one log (6 pieces).
+- Still open for the gate (unchanged): build + builds.json `managed.rc1219-saves-1217`, docs entry (static review, pre-mortem), 3 queues
+  (rc1219-C-mbxguid, -workday, -bpvacsave) with read-back + regexCases, mutants on changed code, selftest-all, gate-check, dry-run.
