@@ -177,7 +177,7 @@ namespace Ts3Fixes
         {
             Sim s = sSohSim.GetValue(h) as Sim;
             bool live = s != null && !s.HasBeenDestroyed;
-            return OutfitWaitCore.PollAllowed(live, false);  // docs/1024: a throttle applies to every Sim
+            return OutfitWaitCore.PollAllowed(live, false);  // docs/1024: no HouseholdExempt here by design, the minute poll is realistic and applies to every Sim
         }
 
         static int sOwEndLines;

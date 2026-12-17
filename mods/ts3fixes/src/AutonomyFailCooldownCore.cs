@@ -61,6 +61,9 @@ namespace Ts3Fixes
 
         // does the immediate-offer rule (AutonomyFailCooldown.cs header, "Immediate offers") take this head? Autonomous and not
         // Hidden; any Sim's (household too, docs/1024) only with autonomyfailcooldownimm (default off).
+        // mutant: ["npc ignored","!hidden && npcOn","!hidden"]
+        // mutant: ["hidden ignored","autonomous && !hidden","autonomous"]
+        // mutant: ["autonomous ignored","autonomous && !hidden","!hidden"]
         public static bool ImmGate(bool autonomous, bool hidden, bool npcOn) { return autonomous && !hidden && npcOn; }
 
         // How the follow-up head of an immediate offer ended. EA's
@@ -92,6 +95,9 @@ namespace Ts3Fixes
         // What a cooling row does to an offer. household = household, selected or unknown scope: refused as NPCs, counted apart (2026-12-17,
         // docs/1024: a skip applies to all Sims); hhOn is ignored.
         public const int kRefuse = 0, kWould = 1, kRefuseHh = 2, kWouldHh = 3;
+        // mutant: ["hh not refused","if (household) return on ? kRefuseHh : kWouldHh;","if (household) return kWouldHh;"]
+        // mutant: ["hh swapped","return on ? kRefuseHh : kWouldHh;","return on ? kWouldHh : kRefuseHh;"]
+        // mutant: ["npc swapped","return on ? kRefuse : kWould;","return on ? kWould : kRefuse;"]
         public static int Verdict(bool on, bool household, bool hhOn)
         {
             if (household) return on ? kRefuseHh : kWouldHh;  // counted apart, refused as NPCs (docs/1024)

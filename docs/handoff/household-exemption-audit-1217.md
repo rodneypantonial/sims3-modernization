@@ -144,3 +144,8 @@ DoorShareHousehold, NeighbourMemoAll and WaterScanAll are dead: the code no long
 - docs/1024 §2 + static review + managed pre-mortem; fix-ledger row; BirthRoute :221 was a comment-word false positive (reworded).
 - NOT DONE: code removal of dead switches (retire list in docs/1024 §2, do at fold); selftest-all --timing + gate-check rerun.
 - Gate at fe24b16537: selftest-all --timing 588 PASS 0 FAIL; gate FAIL only on mutation: no record for AlarmSib1205Core.cs, AutOffloadCore.cs, AutShadowCore.cs, AutShadowLocalCore.cs, AutonomyFailCooldownCore.cs (+ the rest of the list, 5 shown). Next: `gate-check.ts --run-mutants <file> --check "<its selftest run.ts>"` per file (check the diff per file first; a comment-only change needs the markers present). WARN household OutfitWait.cs:180 (docs/1024 throttle, add exemption comment/pred or justify), WARN side RouteBackoff.cs 20a2c1971f (add 'Side:' line in a commit body).
+
+## Session 8 (2026-12-17, mutation + WARN pass)
+- Mutants (gate-check --run-mutants, markers added to the 5 Core files; selftests unchanged): AlarmSib1205Core 7/7, AutOffloadCore 5/5, AutShadowCore 3/3, AutShadowLocalCore 5/5, AutonomyFailCooldownCore 6/6 killed, 0 survived, records written.
+- OutfitWait.cs:180: no shared predicate on purpose (docs/1024: a poll applies to every Sim, household stays vanilla-equal); line comment now names HouseholdExempt as not used, which the gate's note rule accepts.
+- RouteBackoff.cs @20a2c1971f side WARN: the merge took the p2 line (`if (sim == null) return null;`), which is the final intended form (p1 was the intermediate `Eligible(false,..)`); HEAD equals it. A 'Side:' line only counts in that merge commit's body, which is pushed history, so it stays a WARN (documented in the new commit body).
