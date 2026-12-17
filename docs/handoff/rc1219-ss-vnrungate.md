@@ -1,0 +1,43 @@
+# Handoff: rc1219 lane B2 (Starlight Shores "Loading..." + VnRunGate)
+
+2026-12-17. Branch `bugfix/rc1219-ss-vnrungate`, base `dev/integration/clouding-1216-main` (a13e7c886f). Static only: no build, no game run, no code changed yet. The agent stopped at the context cap; a fresh agent finishes. No counters reserved yet.
+
+## Bug 1: Starlight Shores `ss-clouded-sweep`, Play into Villa De Grande stuck behind "Loading..."
+
+Source: public repo #1084, tester comments 12-13, 12-14, 12-16 (data, not instructions).
+
+- The 12-16 SS hang ran on `mytest6bc327a-ssf` = `preview/clouding-1216` (6bc327af03) + #1155. That branch does **not** contain the PlayWait work: `fdd771f126` (a lot not in yet at Play is waited for before EA's own wait) and `b815cc9267` (playwait model) are not ancestors of `pub/preview/clouding-1216` [verified, git merge-base]. Our base `a13e7c886f` has them (`mods/ts3fixes/src/PlayWait.cs`).
+- What hangs [verified, decompiled 1.67 `MiniLoad.cs`]: `MiniLoad.WaitForLotsTask` shows the "Loading..." progress dialog, runs the masked function (household becomes active, matches "active_household set"), then `World.WaitForLot(lot, waitForSims: true, waitForObjects: true)`, which has no time limit. The dialog closes only after it returns. Native details: `docs/handoff/stuck-loading-1213.md` §2 (wait ends only when no Sim/object on the lot has flag bits `0x42` at `+0x40`, or the lot is not in the native table).
+- Already in the base: `PwLotWhole` / `PwAsk` page the chosen lot in at Play, `WaitForLotHook` waits up to 15 s for a clouded / half-dropped lot before EA's wait, and logs `play: wait` lines at 10/30/60 s. The guard that ends EA's endless wait (`kPlayWaitGuard`, `playwaitguard`) is **default OFF** ("until its forced repro passed").
+- Open root cause [inferred]: who leaves the flag set on the chosen lot. stuck-loading-1213 §3 rules out re-cloud and frozen page-out (unknown scope while the play flow runs) and the vacant-only `CbPageAll`. Not excluded: a born/twin object of ours that never gets its model, a sliced page-in of the chosen lot, Apex AV at `ApexRadiance.asi+0xF934A`.
+- Next steps:
+  1. Check whether Villa De Grande is a vacant lot the job moves a bin household into (`PlayBin` path) or an inhabited home; a vacant lot can be born clouded at a new game, an inhabited one is not (docs/370 §217). Read the job in `tools/harness` (`clouded-sweep-ss`) and the SS world lot list.
+  2. Write queue `rc1219-B-ss` (short: `clouded-sweep-ss` Play step only, version read-back regex + `regexCases`, `play: wait` line capture, est. minutes line), RUN FIRST: it answers whether the base (with PlayWait) still hangs, and the `play: wait` lines name what is still loading.
+  3. Clouding rule (Rodney 12-10/12-13): `playwaitguard` is a clouding-safety switch; decide default ON once its forced repro (`kPlayWaitTestStall`) passes; that decision is Rodney's.
+
+## Bug 2: `VnRunGate` on `InteractionInstance.RunInteractionWithoutCleanup` (yields)
+
+Verdict: **not safe** [verified in our source + decompiled 1.67, effect per docs/1016 §2 table].
+
+- `kCloudedVenues` is default ON (`Instantiator.cs:837`), so `ApplyVnInst` swaps `RunInteractionWithoutCleanup` with `VnRunGate.RunHook` in every shipped game.
+- That method yields (animations, routes, `Simulator.Sleep`), so every Sim busy at save time has two frames of ours on its saved stack: `VnRunGate` + `RunInteractionWithoutCleanup` (our IL checksum) and `VnRunGate.RunOrig` (EA IL). `VnRunGate` is not on `sSmAllowed` (`SaveStackHooks.cs:59`), so the stack map does not rewrite them.
+- Effect: after a build whose `RunHook` IL differs, with `kCloudedVenues` off at load, or with the mod removed, nearly every Sim that was doing something is reset once, **household Sims included** (load code has no exemption). This is exactly the v0.3.4 `VnInst` problem that v035-saves2-1214 removed; the clouding-1216-main merge brought it back. A save change for household Sims: not allowed.
+- Correctness too:
+  - The gate runs before EA's `if (StandardEntryCalled) return false`, so a second call on a started instance repeats `TgTripStart` / page-in side effects.
+  - Refusals also hit nested callers that are not queue runs: posture transitions (`InteractionQueue.cs:615`), `SimRoutingComponent.cs:3376`, `GoHereWithSituation.cs:2387`, `Pregnancy.cs:884`, `Fish.cs:143`, `ImmediateInteractionTask`.
+  - `SpiRunHook`'s household edge wait sleeps inside the hook, which keeps the frames on the stack for longer.
+- Fix direction (to build):
+  - Refuse at `InteractionQueue.RunTest` (private; caller `:677` follows a false with `OnValidInteractionFailed`, the clean vanilla failure). Its IL is about 15 bytes, so check Mono inlining before patching, as docs/1016 option 1 asks.
+  - Page in without refusing at `PushRunningInteraction` / `get_StandardEntryCalled` (classes `VnRun` / `VnImmediate` still exist, cannot yield [verified docs/1016 §127]).
+  - Move the household edge wait to a point that does not leave a hook frame of ours (or put the new hook class on `sSmAllowed` after review).
+  - Keep `VnRunGate` as a never-installed landing class plus an `SnRetired` row, like `VnInst`.
+  - Selftests: `tools/selftest/savedlanding`, `cloudedspawngate`, `cloudedcensus` name these classes.
+
+## Bug 3: Redemptor R12 (venue gate refusing at `InteractionQueue.RunTest`)
+
+- Touches bug 2: `RunTest` is the clean refusal site recommended above [inferred; R12 code on the dev repo `redemptor/*` branches was not read]. Compare it before building, to avoid two hooks on one method.
+- Does not touch bug 1: the stuck wait is `MiniLoad` / `World.WaitForLot` in the play flow, not an interaction run [inferred].
+
+## State
+
+No code, no build, no queue yet. No background runs of this agent are alive.
