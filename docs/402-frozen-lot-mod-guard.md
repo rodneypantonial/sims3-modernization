@@ -271,3 +271,26 @@ From one M world run (queue `clouded-modguard-m-1210`, then the 1208v world swee
    while no born lot existed are `unknown`.
 6. **`Inventory.RemoveInternal` is private**: matched by name + 5 argument types; a missing match logs `tuned: cloudedmodguard on: <hook> MISSING`
    (forbidden in the G queue).
+
+## 10. rc1219 lane A2: own Dispose cascade, unit-out unresolved tokens (2026-12-17, branch `bugfix/rc1219-recloud-census`)
+
+**OL (Loel's Lounge, census differs 502/527)** [verified in code; the run itself inferred]: `Plant.Dispose` during our own frozen drop queues
+`Seed.Destroy()` / `soil.Destroy()`; the script tick runs them after `RcSliceTick` left `sMgOwn`, lot still in drop phase, so the guard saw
+own=false, by=ea, `caller=?` and wrote an E5 tombstone. `MgTombPageIn` then destroyed the live seed again after the first page-in; an
+invalid-data plant is destroyed with its soil and fruit. Fix `ModGuardCore.OwnCascade` (counter 9578): an id the drop noted as a kid
+(`sFpoOwn`) destroyed under an owner's Dispose gets no tombstone. Same switches (ON). 67/67 mutants. Which of `ValidateDataDrivenObjects` /
+`Plant.ImportContent` fires at the second page-in is [inferred]. france 976/1067 is the same first class (Ingredient) [inferred, no log].
+
+**IP unresolved=280|448** (6 lots, ref 3A7A0055411FA3A0, build clouding-1216-steam167 job ip-clouded-sweep-1215) [verified in the job log]:
+the `unresolved-kinds` lines say `object:448` / `object:280` and every named id is census-named by the same houseboat unit lot
+`0x3A7A005540D45ED0` (`out-lot=`), which was re-clouded out (page-written, `unit=4`) and stayed out while the other six lots paged in. It is
+not a Sim and not a houseboat that moved: it is a unit lot of the sweep whose own seed ran while the six lots were already out. Cause [verified
+in code]: `RcSeed` removes a paged lot's own objects from the shared by-ref map `sRcTokObject` (the drop's outside check must not count them), so
+an earlier lot's token for those ids has no live object (the unit is out) and no by-ref entry: null, counted, page-in FAIL. Whether the six lots
+refer to those objects or only hold the seed's one-token-per-outside-object record is [inferred] (the seed writes a token for every outside object).
+Fix: the seed moves the entry to `sRcTokPruned` (not seen by the outside check); `RcResolve` order live, by-ref, pruned (`RecloudCore.TokenSource`),
+the map goes with the others. A page-in against a unit that is out thus resolves to the page-out instance, as the by-ref map does for a lot that is in.
+Selftest: 4 cases + 3 core mutants + 3 wiring pins (recloud run.ts 187/187, 41 wiring). Pre-mortem: the pruned instance is destroyed when read (same
+as by-ref); a lot that really references a unit object keeps a dead reference until that unit pages in [inferred, pre-existing design]; the maps
+stay until idle (`TokensIdle`). Queues `rc1219-A-ol`, `-france`, `-ipref`: one clouded sweep job each (page in, re-cloud, page in per lot; no
+repro does two reclouds per lot, the 1215 failure needed one), FAIL on census differs, `unresolved-kinds` in the log (logForbid) or unresolved>0.

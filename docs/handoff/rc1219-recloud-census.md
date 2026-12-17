@@ -57,3 +57,10 @@ Build: `build/ts3fixes.package` sha256 198A0ADA8A0DD47E6D2467F4C2C60BAD7C6B46F62
 france 976/1067: no local log; same pattern predicted (first diff Ingredient = plant seeds) [inferred], fixed by the same change.
 ip `unresolved=280|448` houseboat 3A7A0055411FA3A0: not read (needs the log: `RcUnresolvedLog`, `unresolved-kinds` line, CloudedRecloud.cs:2069). Open.
 Still to do: builds.json register, 3 queues (rc1219-A-ol / -france / -ipref; clone the ol sweep job of tools/harness/queues/archive/clouded-worlds-sweeps-ipaool-1208u.json, FAIL on census differ after 2 reclouds), docs/402 note + docs/51 entry (inferred step 3), `selftest-all --changed`, gate-check, mutation record.
+
+## Pass 3 (2026-12-17): ip unresolved cause + fix, build, queues
+- ip `unresolved=280|448` [verified in log]: all `unresolved-kinds` are `object:N`; every named id is census-named by houseboat unit lot `0x3A7A005540D45ED0` (re-clouded out, stayed out). Cause [verified in code]: `RcSeed` prunes the paged lot's own ids from `sRcTokObject`. Not a Sim, not a moving houseboat. Whether the lots reference those objects is [inferred] (docs/51 I-402-8).
+- Fix: `RecloudCore.TokenSource` + `sRcTokPruned` (CloudedRecloud.cs seed / `RcResolve` / `RcDropTokens`). Selftest recloud 187/187 mutants, 41 wiring.
+- Build `ts3fixes.package.rc1219-a2` sha256 6e922a80a28f2b50ba23ff384d524195b826eddf73c05bf35abd67fbf9d17c44 (contains OwnCascade + pruned map), registered lineage clouding, `--no-repin` (set has only the fixes package; asi/ini are clouding-1216-steam167). Merger: the fix needs folding into the integration build; queued branches without it: all.
+- Queues `tools/harness/queues/rc1219-A-ol|france|ipref.json` (1 sweep job each, logForbid unresolved-kinds + regexCases, version read-backs from the 1216 asi). Dry-run: ol OK; france/ipref dry-run see log of the commit. france needs its world travel step first (repro note) [not verified]. No two-recloud repro exists; the sweep cycle is one out/in per lot.
+- Not run: no game. Gate: see PLAN row.
