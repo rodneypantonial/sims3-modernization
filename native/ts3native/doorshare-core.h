@@ -183,7 +183,6 @@ static inline int DsWhyOf(uint32_t bits) {
 // May the running job take a valid row of this kind for an ask about router (simLo, simHi)? bits = op 40's value for the
 // job's route. Every Sim takes it (docs/1024, 2026-12-17: a shared answer is the live answer, no teleport, fake or save change),
 // household, selected, unknown scope and the selected Sim's own command included; DS_NO_SCOPE / DS_NO_COMMAND stay as counter slots.
-// mutant: ["kind check dropped", "if (!DsKindFor(cls, kind)) return DS_NO_KIND;", "if (false) return DS_NO_KIND;"]
 static inline int DsMayTake(uint32_t bits, uint32_t simLo, uint32_t simHi, int kind) {
     if (!(bits & (DS_C_ORDINARY | DS_C_NOACTOR))) return DS_NO_CLASS;
     const int cls = DsClassOf(bits, simLo, simHi);

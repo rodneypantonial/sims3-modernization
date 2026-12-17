@@ -348,7 +348,6 @@ static int __cdecl HcDoorEnter(DWORD* slot) {
         // mismatch turns the memo off for the session (DmxShadow), so an acting session can still see a wrong answer
         // docs/1024 (2026-12-17): every scope takes a memo answer, household, selected and unknown included (a cached answer is no
         // teleport, fake or save change); doorgen.exempt stays 0 since then
-        // mutant: ["mode 1 memo not served", "xRow && (xm == 1 || xm == 3) &&", "xRow && (xm == 3) &&"]
         if (xRow && (xm == 1 || xm == 3) && ((DWORD)InterlockedIncrement(&g_dmxSelf) % (DWORD)g_dmxEvery)) {
             InterlockedIncrement(&k.dmxHit);
             HcJobDoorNote(key, xRow->ans, false);

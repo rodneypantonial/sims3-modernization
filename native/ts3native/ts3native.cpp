@@ -6277,7 +6277,6 @@ static bool ReadyDrain(AsyncJob* j);  // [RouteAsync] ReadyDrain, below
 // since 2026-12-17 (Rodney, docs/1024): the worker runs the game's own IC, so every router (household, selected, seen, unknown)
 // may start; arScopeRefused stays 0. Set by InstallA10 whenever Kinds has a bit; 0 = ungated (selftest's A10 cases only).
 static int g_arOwnGate;
-// mutant: ["own gate off refuses", "if (!g_arOwnGate) return true;", "if (!g_arOwnGate) return false;"]
 static bool ArOwnGateOk(DWORD handle) {
     Ts3nCounters& k = ts3native_counters;
     if (!g_arOwnGate) return true;

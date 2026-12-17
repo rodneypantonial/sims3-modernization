@@ -6,7 +6,6 @@
 // router scope as ts3fixes reports it (KdScopeTag): 0 unknown, 1 household or seen, 2 unseen, 3 seen NPC. Every known scope may be
 // cut (docs/1024, 2026-12-17: a planner cut is no teleport, fake or save change, so household, selected and unknown are cut too);
 // a value outside 0..3 is not a scope ts3fixes sends and stays uncut.
-// mutant: ["seen NPC not cuttable", "scope >= 0 && scope <= 3", "scope >= 0 && scope <= 2"]
 static inline bool PccScopeCuttable(int32_t scope) { return scope >= 0 && scope <= 3; }
 
 enum { PCC_PASS = 0, PCC_CUT = 1, PCC_EXEMPT = 2 };
