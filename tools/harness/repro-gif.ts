@@ -107,6 +107,22 @@ function selfCheck() {
   }
   const re = new RegExp(DEFAULT_LABEL);
   assert(re.exec('12:00:00 stove-wall: arm 1 bin 1 route FAILED')?.[1] === 'stove-wall: arm 1 bin 1 route FAILED', 'default label');
+  // No ffmpeg on GitHub's ubuntu runner (CI set): the soft failures still checked, the recorder + GIF part needs ffmpeg and is
+  // skipped there. On a dev machine a missing ffmpeg stays a failure: repro GIFs need it.
+  // mutant: ["ffmpeg never found", "try { execFileSync('ffmpeg', ['-version'], { windowsHide: true, stdio: 'ignore' }); return true; } catch { return false; }", "return false;"]
+  const hasFfmpeg = (() => { try { execFileSync('ffmpeg', ['-version'], { windowsHide: true, stdio: 'ignore' }); return true; } catch { return false; } })();
+  if (!hasFfmpeg) {
+    assert(process.env.CI, 'ffmpeg not on PATH (repro GIFs need it; only CI skips this part)');
+    const e = mkdtempSync(join(tmpdir(), 'repro-gif-'));
+    try {
+      assert(stitch(join(e, 'empty-none'), join(e, 'x.gif')).startsWith('GIF failed'), 'missing dir fails soft');
+      assert(stitch(e, join(e, 'x.gif')) === 'no frames, no GIF', 'empty dir: no GIF');
+      writeFileSync(join(e, '0001.jpg'), 'not a jpg'); writeFileSync(join(e, '0001.txt'), 'label');
+      assert(stitch(e, join(e, 'x.gif'), 'no-such-ffmpeg').startsWith('GIF failed'), 'missing ffmpeg fails soft');
+    } finally { rmSync(e, { recursive: true, force: true }); }
+    console.log('repro-gif self-check: OK (recorder + GIF part skipped: ffmpeg not on PATH)');
+    return Promise.resolve();
+  }
   const d = mkdtempSync(join(tmpdir(), 'repro-gif-'));
   try {
     // fake game: recorder takes 5 frames from ffmpeg testsrc jpgs, labels follow the fed lines, stitch makes a GIF

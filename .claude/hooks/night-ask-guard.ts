@@ -10,6 +10,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const REASON = "Night/idle: don't ask. Pick the recommended option, put the next chain in probe-out/queue/backlog/, and log the decision to probe-out/queue/morning-decisions.md.";
+// mutant: ["night starts after 21", "h >= 21", "h > 21"]
+// mutant: ["night ends after 8", "h < 8", "h <= 8"]
+// mutant: ["build lock counts as busy", "busy().some(r => r !== 'main.lock')", "busy().length > 0"]
+// mutant: ["busy machine ignored", "|| busy().some(r => r !== 'main.lock')", ""]
 export const phtHour = (now: Date) => (now.getUTCHours() + 8) % 24;
 export const isNight = (now: Date) => { const h = phtHour(now); return h >= 21 || h < 8; };
 // busy: reasons from idle-watchdog.ts busyReasons (a build lock alone is not a running chain)
