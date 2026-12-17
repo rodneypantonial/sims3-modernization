@@ -73,8 +73,12 @@ if (!between(born, 'static void CbFirst(Lot lot, string why)', 'static void CbSc
 if (!sl.includes('if (!Sims3.SimIFace.Objects.IsValid(g) || GameObject.GetObject<Sim>(g) != null) continue;   // never a Sim')) fail('freeze: never a Sim');
 if (!sl.includes('if (v == 0 || (pre != null && pre.ContainsKey(v))) continue;')) fail('freeze: only the page-in\'s new objects');
 // household: never refused (IsPlayerSim: selected + unknown scope = player, not lifted by HouseholdToo)
-const q = between(sl, 'static bool SpiQueueHook(', 'static bool SpiOwnsDest(');
-if (!q.includes('bool p = IsPlayerSim(a);') || !q.includes('CloudedSlicedCore.QueueAct(p, SpiLoading(id), SpiEtaOn(), p && CbIndex(id) >= 0);') || !q.includes('if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++;')) fail('queue refusal: NPCs only, Loading lots only (QueueAct, tools/selftest/cloudinggates)');
+// R12: the NPC refusal at the queue insert is the venue gate's (VgInsert, tools/selftest/venuegate: NPCs only, Loading lots, 6024 kept);
+// SpiQueueWant keeps the household ETA want and never refuses
+const q = between(sl, 'static void SpiQueueWant(', 'static bool SpiOwnsDest(');
+if (!q.includes('bool p = IsPlayerSim(a);') || !q.includes('CloudedSlicedCore.QueueAct(p, SpiLoading(id), SpiEtaOn(), p && CbIndex(id) >= 0);') || !q.includes('if (act == CloudedSlicedCore.kActWait)') || /return (true|false);/.test(q)) fail('queue: household ETA want only (QueueAct, tools/selftest/cloudinggates), no refusal');
+const vg = src('CloudedVenueGate.cs');
+if (!vg.includes('f.Loading = forced == 2 || SpiOn() && SpiLoading(vl.LotId);') || !vg.includes('if (why == VenueGateCore.kWhyLoading) c[6024]++;')) fail('queue refusal of an NPC onto a Loading lot: the venue gate, counter 6024');
 const r = between(sl, 'static bool SpiRunHook(', 'static void SpiRouteHook(');
 if (!r.includes('CloudedSlicedCore.RunAct(IsPlayerSim(a), SpiLoading(lot.LotId), SpiEtaOn());') || !r.includes('if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++;') || !r.includes('if (act == CloudedSlicedCore.kActWait) SpiWaitLoaded(a, lot.LotId, "run", -1);')) fail('run: NPC refused on a Loading lot, household waits');
 if (!between(sl, 'static void SpiRouteHook(', 'static void SpiWaitLoaded(').includes('!IsPlayerSim(s)) return;')) fail('route hook: household only');
@@ -82,7 +86,7 @@ const w = between(sl, 'static void SpiWaitLoaded(', 'public static string Sliced
 if (w.includes('Cancel(') || w.includes('SetPosition') || w.includes('Teleport') || w.includes('return false')) fail('the edge wait never cancels, moves or refuses the Sim');
 if (!w.includes('SpiActivate(id, "ceiling"); break;') || !w.includes('if (st == 3) { SpiBeforeSync(id); SpiActivate(id, "hard-cap"); break; }')) fail('edge wait: past the cap the Sim goes on (never stranded)');
 const vn = src('CloudedVenues.cs');
-if (!vn.includes('if (SpiQueueHook(entry, vl)) return false;') || !vn.includes('if (!SpiRunHook(ii, vl)) return false;') || !vn.includes('born && SpiOwnsDest(lot), ')) fail('venue hooks: queue / run / dest wiring');
+if (!vn.includes('if (VgInsert(entry, vl)) return false; RcSliceFlushLot(vl, "queue"); SpiQueueWant(entry, vl);') || !vn.includes('if (!SpiRunHook(ii, vl)) return false;') || !vn.includes('born && SpiOwnsDest(lot), ')) fail('venue hooks: queue / run / dest wiring');
 if (!between(src('BlockedUse.cs'), 'public bool RouteHook(Route r)', 'public bool RouteOrig(').includes('SpiRouteHook(OwnerSim, r);')) fail('DoRoute hook: SpiRouteHook before the walk');
 if (!between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'RcStage("census').includes('SpiRecloudRefusal(id)')) fail('RcOut: sliced refusal');
 // P4 interface (docs/384 §12.2)

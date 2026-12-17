@@ -438,6 +438,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedDestroyGate value="True" />
     <kCloudedEpVenueRecloud value="True" />
     <kCloudedVenueRouteHook value="True" />
+    <kCloudedVenueRunGate value="False" />
     <kCloudedRhqLength value="True" />
     <kCloudedTombs value="True" />
     <kCloudedTombKeys value="True" />

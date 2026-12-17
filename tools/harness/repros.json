@@ -187978,6 +187978,196 @@
     }
   },
   {
+    "id": "venue-gate-save",
+    "bug": "R12 (docs/370 section 237 PROPOSED): the base venue gate VnRunGate hooks InteractionInstance.RunInteractionWithoutCleanup, which yields, so its frame is on saved Sim stacks (docs/1016) and a save loaded without our mod resets those Sims",
+    "fix": "ts3fixes CloudedVenueGate.cs: the refusal moved to InteractionQueue.RunTest (VnTestGate, before Run) and the queue insert (VgInsert); the page-in and flush to PushRunningInteraction / get_StandardEntryCalled (VnRun, VnImmediate, non-yielding); VnRunGate only with kCloudedVenueRunGate (default off)",
+    "save": "Baseline-SV",
+    "memory": false,
+    "note": "Written 2026-12-15, never run. Shortcut: the harness op venuegate frozen forces one refusal of one NPC visit at the test stage (VgForced, any community lot; nothing else is forced), then the game saves at once. Verdict: node tools/harness/save-stackmap-verdict.ts --gate <ts3native.log> (pick arm). For the removal half load VenueGate-pick without our mod as in docs/1017 (save_census reset_other / reset_household against the unmodded load of the same save). Negative control: venue-gate-save-fallback.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackdump": true,
+          "savestackmap": false
+        },
+        "waitS": 1,
+        "note": "the dump of the saved stacks (SaveStackDump.cs), off by default; savestackmap off so the frames are as the save writes them"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "some Sims busy in real interactions before the visit"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuegate frozen"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^cloudedborn: venuegate armed why=frozen simid=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} queued=True$",
+        "note": "one NPC (no household, selected, unknown-scope or linked Sim) gets EA VisitCommunityLot to a community lot it is not on; its next RunTest of that visit is refused as frozen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuegate-poll"
+          ]
+        },
+        "mustMatch": "^cloudedborn: venuegate-poll ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "venuegate-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^cloudedborn: venuegate-poll refused=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "the forced visit was never refused in 60 s (the NPC never reached RunTest of it: the last answer names the Sim and lot)"
+        },
+        "note": "wait for the refusal (venue-gate: refuse stage=test why=frozen line in ts3fixes.log)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "VenueGate-pick"
+        },
+        "waitS": 60,
+        "note": "the save right after it: its stacks are dumped to ts3native.log (savestackdump lines)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackdump": false
+        },
+        "waitS": 1,
+        "note": "switch back"
+      }
+    ],
+    "expect": "ts3fixes.log: venue-gate: refuse stage=test why=frozen for the armed Sim before the save; ts3native.log: savestackdump lines; save-stackmap-verdict.ts --gate PASS (no VnRunGate, VnInst, VnRun or VnImmediate frame on any saved stack, no venue gate frame on the refused Sim's stack)",
+    "regexCases": {
+      "^cloudedborn: venuegate armed why=frozen simid=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} queued=True$": {
+        "match": [
+          "cloudedborn: venuegate armed why=frozen simid=0x0908001F824947A0 lot=0x6C11001C113080A0 queued=True"
+        ],
+        "noMatch": [
+          "cloudedborn: venuegate armed why=frozen simid=0x0908001F824947A0 lot=0x6C11001C113080A0 queued=False",
+          "cloudedborn: venuegate off (needs kCloudedVenues and cloudedborn on, kCloudedVenueRunGate off)"
+        ]
+      },
+      "^cloudedborn: venuegate-poll refused=[1-9][0-9]* ": {
+        "match": [
+          "cloudedborn: venuegate-poll refused=1 armed=False simid=0x0908001F824947A0 lot=0x6C11001C113080A0"
+        ],
+        "noMatch": [
+          "cloudedborn: venuegate-poll refused=0 armed=True simid=0x0908001F824947A0 lot=0x6C11001C113080A0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "venue-gate-save-fallback",
+    "bug": "R12 (docs/370 section 237 PROPOSED): the base venue gate VnRunGate hooks InteractionInstance.RunInteractionWithoutCleanup, which yields, so its frame is on saved Sim stacks (docs/1016) and a save loaded without our mod resets those Sims",
+    "fix": "negative control of venue-gate-save: the package built with kCloudedVenueRunGate on (build-fixes.ts --on kCloudedVenueRunGate) installs the base gate VnRunGate in place of VnTestGate",
+    "save": "Baseline-SV",
+    "memory": false,
+    "note": "Written 2026-12-15, never run. Needs the package built with --on kCloudedVenueRunGate (the switch is read once at ApplyTuned; reflect_set cannot change the installed hook). One NPC visit with no force keeps a venue interaction running at the save. Verdict: node tools/harness/save-stackmap-verdict.ts --gate <ts3native.log> --arm fallback: PASS = the dump shows a VnRunGate frame, so the dump can see the frame the pick removes.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackdump": true,
+          "savestackmap": false
+        },
+        "waitS": 1,
+        "note": "the dump of the saved stacks (SaveStackDump.cs), off by default; savestackmap off so the frames are as the save writes them"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "some Sims busy in real interactions before the visit"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuegate visit"
+          ]
+        },
+        "waitS": 20,
+        "mustMatch": "^cloudedborn: venuegate visit simid=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} queued=True fallback=True$",
+        "note": "the same visit as the pick arm, nothing forced; fallback=True proves the switch is on in this package"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "VenueGate-fallback"
+        },
+        "waitS": 60,
+        "note": "the save right after it: its stacks are dumped to ts3native.log (savestackdump lines)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savestackdump": false
+        },
+        "waitS": 1,
+        "note": "switch back"
+      }
+    ],
+    "expect": "ts3native.log: savestackdump lines with a Ts3Fixes.Fixes+VnRunGate frame on at least one stack; save-stackmap-verdict.ts --gate --arm fallback PASS",
+    "regexCases": {
+      "^cloudedborn: venuegate visit simid=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} queued=True fallback=True$": {
+        "match": [
+          "cloudedborn: venuegate visit simid=0x0908001F824947A0 lot=0x6C11001C113080A0 queued=True fallback=True"
+        ],
+        "noMatch": [
+          "cloudedborn: venuegate visit simid=0x0908001F824947A0 lot=0x6C11001C113080A0 queued=True fallback=False"
+        ]
+      }
+    }
+  },
+  {
     "id": "clouded-day-sv",
     "bug": "docs/370 §43 lever 1: tagged venues born; destination page-in hooks (H1-H10) page a venue in before EA reads it",
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
