@@ -27,6 +27,11 @@ import { carrySelect, timingHits } from './selftest-lock.ts';
 export const CACHE_VERSION = 1;   // bump when selftest-all.ts changes what PASS means
 const MUT = process.env.SELFTEST_CACHE_MUTANT ?? '';   // self-check mutants only
 export const MUTANTS = ['key-skips-unit', 'reuse-fail', 'never-ignored', 'trace-ignores-unit', 'trace-ignores-code'];
+// mutant: ["key-skips-unit","if (MUT === 'key-skips-unit')","if (true)"]
+// mutant: ["reuse-fail","(e.status === 'PASS' || MUT === 'reuse-fail')","true"]
+// mutant: ["never-ignored","fx.never.find(w => !(MUT === 'never-ignored' && /^(clock|machine)/.test(w)))","fx.never.find(w => !/^(clock|machine)/.test(w))"]
+// mutant: ["trace-ignores-unit","if (e.unit !== hashOf(ix, unitOf(f))","if (false"]
+// mutant: ["trace-ignores-code","Object.entries(e.reads).every(","[].every("]
 // known flaky (Windows counters, process toys, timing builds): always run
 export const FLAKY = new Set(['tools/harness/machine-load.ts', 'tools/harness/night-run.ts', 'tools/harness/rewind-census.ts', 'tools/harness/rewind-smoke.ts', 'tools/selftest/kitbench/run.ts', 'tools/proctree.ts']);
 const CODE = /\.(ts|mts|cts|js|mjs|cjs|cs)$/, NODE = /\.(ts|mts|cts|js|mjs|cjs)$/;
