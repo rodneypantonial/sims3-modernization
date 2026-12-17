@@ -1,4 +1,4 @@
-# 1026 rc1219 U1: queued take-out wait counts unheld time only
+# 1028 rc1219 U1: queued take-out wait counts unheld time only
 
 Branch `bugfix/rc1219-lotlimit-wait`. Full cause, fix and queue: `docs/handoff/rc1219-lotlimit-wait.md`. Built, selftest `recloud` green, NOT RUN in game.
 
