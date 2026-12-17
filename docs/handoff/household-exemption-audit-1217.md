@@ -68,3 +68,23 @@ None of mine besides possibly the g4d classifier (read-only, writes scratchpad o
 - c3 6dd5dd46f5: 58 rows done, selftest --changed 27 PASS 0 FAIL. Needs UfWhyCut: RouteBackoff:629/903. ask: OutfitWaitSaved:70/72 (gone-owner + saved alarm), PutDownPlace:105 (safe placement = teleport?). Reclass KEEP StairDup82:170 (+:115), stairreset. CHECK: SimRefsDeadSim occult-pass drop writes mOwningSim on household descriptions (save path? likely revert), OneOffGuards:57, PartnerPull:166.
 - c4 b2c8c06c49: rows done StrayLeave, WildLotSkip, VenueIntensity, TrashOutsideFallback, StaleLevel, VhomeFadeWalk x3, VenuePickTime, TendSkip, StandWait(Locked), Unstuck:189, ViewLenient:174, WindowReachMemo, VehicleLeaks :208/:333(ask applied: household taxi released)/:466; selftest --changed 21 PASS 0 FAIL. Needs UfWhyCut (+SafeUfWhy): rows 31-41 UnseenBoatLand/OutfitDefer/OutfitNoSpin. Not reached: UnseenTraffic:197/238, UnseenViewers:207/407. Dead *hh switches: stalelevelhh tendskiphh tendcliphh standwaitfixhh standwaitlockedhh unstuckhh viewlenienthh windowreachmemohh; counters 4176 4238 8222 unused.
 - All 5 builders + 3 classifiers finished; no live agents of session 2.
+
+## Session 3 (2026-12-17, stopped at ~110k context)
+Orchestrator decisions (record in docs/1024 §4; Rodney may override): goalhhexempt goes from cuts/deadlines (kept only
+where a cut ends in a teleport or fake); unknown scope loses the deadline exemption; the selected Sim's own command is
+NOT exempt from door sharing (plandeadline.cpp:108 area, doorshare-core.h:191 DS_NO_COMMAND: remove); c3's
+SimRefsDeadSim.cs change writing mOwningSim on household descriptions is save-changing: revert it; c4 VehicleLeaks.cs:333
+(household taxi release): keep only if statically proven it cannot remove a vehicle the player owns/uses, else revert;
+review open rows NextPlan.cs:144/265/286, NpcPop.cs:130/257. No sub-agents: work sequentially.
+- DONE: ufwhy finished (e8f7662d34: goalhhexempt off cutWhy/kdWhy, BirthRoute :221 rows, StuckJobs83 rhexitunseen +
+  tipsnpcend drop player arg, IaFailMemo.Eligible removed, UnseenSkip selected/hh rows; ts3fixes builds; selftest
+  --changed 28 PASS; mutants HouseholdLine 6/6 killed -> record with gate-check --record-mutation
+  mods/ts3fixes/src/UnseenFallbackCore.cs --killed 6). Merged into the lane (6f0a584517). BirthRouteChecks.cs left
+  (pure function still valid; text says "household").
+- Dead switches for the merger (add to list): rhskiphhunseen, bookskiphhunseen, slidehanghh, goalhhexempt (teleport only now).
+- NEXT: native (no code yet; plan in docs/handoff/hh-audit-1217-native.md on its branch). KdExempt (plandeadline.cpp:115)
+  must cut unknown scope too: `kdExMode == 1 && !j->uf && (j->kdScope == 2 ...)` -> exempt only scope 3 (seen NPC)
+  and seen (op 10?) per decision; check selftest.cpp Kd asserts. Then c1, c3 (revert SimRefsDeadSim), c4 (VehicleLeaks
+  :333 proof), group-2 rows, docs/1024 table, docs/51 §854, index, PLAN, Dalexlol flips, version bump, selftest-all,
+  gate-check, push, worktree cleanup (ufwhy worktree can be removed now with cleanup.ts --branch bugfix/hh-audit-1217-ufwhy).
+- Helper: scratchpad rep.py (CRLF-safe exact replace: `python rep.py <file> <pairs.py>`).
