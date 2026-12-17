@@ -208,3 +208,7 @@ namespace Ts3Fixes
 // mutant: ["route wait ignores the cap","return leftMs > etaMs && waitedMs < kEdgeCapMs;","return leftMs > etaMs;"]
 // mutant: ["read slice may do zero records","return doneInSlice == 0 || elapsedUs < budgetUs;","return elapsedUs < budgetUs;"]
 // mutant: ["read pass 1 skipped","if (--c.Next < 0) { c.Pass++;","if (--c.Next < 0) { c.Pass += 2;"]
+// mutant: ["requeue ignores a queued flight","return settling && stillClouded && !queued; }","return settling && stillClouded; }"]
+// mutant: ["requeue of a lot no longer clouded","return settling && stillClouded && !queued; }","return settling && !queued; }"]
+// mutant: ["save-guard hold named as wait","if (sgHold) return \"save-guard-hold\";","if (sgHold) return \"save-guard-wait\";"]
+// mutant: ["stuck drop checked before save-guard","if (sgWait) return \"save-guard-wait\";","if (dropStuck) return \"recloud-drop-stuck\";"]
