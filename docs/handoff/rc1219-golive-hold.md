@@ -101,3 +101,8 @@ The context hook stopped this pass too; read only this section and the files nam
 - `selftest-all --changed`: 311 PASS, 0 FAIL (stamped). Build rebuilt from 4761c62d46; `ts3fixes.rc1219-golive-hold-1217` re-registered in builds.json, sha256 d0619bd7fccb... (was 80991eb2...), lineage rc1219-golive-hold. Queues rc1219-B-bp and rc1219-B-bpfar pin by build name, so no queue edit was needed; dry-run fails only on the three unstaged clouding-1216-main asi / ini / agent pins (expected).
 - Mutation recorded: CloudedPlayPickCore.cs killed 14, survived 0.
 - Bugs 2 and 3 and queue `rc1219-B-ss` (named in Pass 5 "STILL TO DO") belong to lane `bugfix/rc1219-ss-vnrungate` (B2), not this lane (B1). Nothing left here but the merger staging the clouding-1216-main set.
+
+## Stopped 12-17 night
+- Head 9aa01c37c8 (pushed). UNCOMMITTED in worktree: builds.json entry renamed to `ts3fixes.package.rc1219-golive-hold-1217` (queues pin that name; was `ts3fixes.rc1219-golive-hold-1217`), regexCases entry for "cloudedborn: play pick threw" added to rc1219-B-bp / rc1219-B-bpfar. game-copy/ts3fixes.package.rc1219-golive-hold-1217 overwritten with build/ts3fixes.package (sha d0619bd7..., was stale 80991eb2).
+- Gate (`--base dev/integration/clouding-1216-main`, run ~7 min, `--json` stdout lands in file only at end) FAIL rows: selftest (no stamp for tree 2aa5c2cfe5), mutation (tools/selftest-all.ts, tools/setup/build-fixes.ts: one-line edits, no records), docs (fix-ledger.jsonl not touched), build+queues (unregistered pin: fixed above, regexCases: fixed above, dry-run not re-verified).
+- Next: re-run dry-run of both queues; `node tools/selftest-all.ts` once; record mutation (or justify) for the two tools files; add fix-ledger row; commit, push dev; gate --base again.

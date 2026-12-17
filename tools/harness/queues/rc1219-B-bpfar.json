@@ -6,6 +6,10 @@
  "repin": false,
  "agentPackage": "game-copy/ts3agent.package.clouding-1216-main-steam167",
  "regexCases": {
+  "cloudedborn: play pick threw": {
+   "match": ["ts3fixes: cloudedborn: play pick threw NullReferenceException: x"],
+   "noMatch": ["cloudedborn: play pick lot=0x00000000000000AB born=1 paged=1 made=4 left=0"]
+  },
   "^(ts3fixes: )?cloudedborn: play pick lot=0x[0-9A-F]{16} born=[01] paged=1 made=\\d+ left=0$": {
    "match": [
     "cloudedborn: play pick lot=0x00000000000000AB born=1 paged=1 made=4 left=0",
