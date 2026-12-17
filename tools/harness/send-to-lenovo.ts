@@ -48,7 +48,7 @@ function main(a: string[]) {
   const all = (k: string) => a.flatMap((x, i) => (x === k && a[i + 1] ? [a[i + 1]] : []));
   const one = (k: string) => all(k).pop(), job = one('--job'), why = one('--why'), files = all('--file');
   if ((!job && !files.length) || !why || why.length < 10) { console.error('usage: --job <name> [--root <worktree>] | --file <path>...  [--name <label>]  --why "<reason, 10+ chars>"  [--big]'); process.exit(1); }
-  const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
+  const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true }).trim();
   const ctx: Ctx = { roots: [realpathSync(dirname(common))], home: homedir() };
   const cfg = JSON.parse(readFileSync(resolve(import.meta.dirname, 'log-guard.config.json'), 'utf8')), drop = String(cfg.lenovoDrop ?? '');
   if (!drop || !existsSync(drop)) { console.error('exchange drop folder missing (config lenovoDrop); nothing sent'); process.exit(3); }

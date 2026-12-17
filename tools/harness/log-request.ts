@@ -41,7 +41,7 @@ export const activeGrant = (reqs: Req[], file: string, agent: string, now: Date)
   reqs.find(r => r.status === 'approved' && r.file === file && (r.agent === agent || r.agent === 'any') && r.expires && new Date(r.expires) > now);
 
 export function storeDir(): string {
-  const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
+  const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true }).trim();
   return resolve(dirname(common), 'probe-out', 'log-requests');
 }
 export function loadAll(dir = storeDir()): Req[] {
