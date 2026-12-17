@@ -82,3 +82,11 @@ Left (next agent), not done:
 - The earlier st-ssvn.log run (pid 33640) did not finish: `TIMEOUT: selftest-all ran longer than --max-hours 1` while waiting for the shared selftest lock (its one FAIL, night-plan --self-check, passed alone = load flake).
 - Reran `node tools/selftest-all.ts --changed` on head 09dd89aa4a: 311 PASS, 0 FAIL (one MARGIN note: keepkinds 41.3 s of 60 s).
 - `gate-check --branch bugfix/rc1219-ss-vnrungate --json` was started after that; it queues on the shared heavy selftest lock behind the other rc1219 gate-checks, output file `$TEMP/gate-b2.json` (ends with `done`). Result not read yet: next agent reads it, nothing else open for this lane.
+
+## Stopped 12-17 night
+- Head 37bc93caab. Gate NOT run yet. Next: check selftest stamp vs tree, one `node tools/selftest-all.ts`, then `node <main>/tools/harness/gate-check.ts --branch bugfix/rc1219-ss-vnrungate --base dev/integration/clouding-1216-main --json > file 2> err` in background (output arrives only at the end). Watch row: bp-publicroom-lastlots-rerun1-1206 pins ts3agent.package.clouded-integ-1205c13-p1 without gateBranch (fix with gateBranch or repin). Expect B1-like gaps: builds.json name must be `ts3fixes.package.<set>` as queues pin it, regexCases for new log lines, fix-ledger row.
+
+## Gate rerun prep (2026-12-17 night, fifth agent)
+- B2.json FAIL rows: selftest (stamp was keyed to a dirty tree: uncommitted handoff edit during the run), mutation (6 files, no record), docs (fix-ledger not touched), test-audit (no saveMatrix job pins a lane build).
+- Fixed: fix-ledger row added; queue rc1219-B-ss job `ss-save-matrix-rc1219` (saveMatrix shipped, NOT RUN, dry-run rc=0). Clean tree committed before the selftest-all rerun.
+- Mutants + gate rerun follow once the shared gate chain is idle.
