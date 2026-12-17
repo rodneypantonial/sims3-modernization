@@ -804,7 +804,7 @@ namespace Ts3Fixes
                 start = Vector3.Invalid; goal = Vector3.Invalid;
                 IScriptProxy f = Follower;
                 Sims3.Gameplay.Actors.Sim sim = f != null ? f.Target as Sims3.Gameplay.Actors.Sim : null;
-                if (sim == null || !IaFailMemo.Eligible(sim.IsSelectable, sim.Household != null, sim.Household == Household.ActiveHousehold)) return null;
+                if (sim == null || !IaFailMemo.Eligible(false, sim.Household != null, false)) return null;
                 start = kind >= 2 ? from : sim.Position;
                 goal = GetApproximateOriginalDestination();
                 return sim;
