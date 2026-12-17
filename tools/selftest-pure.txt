@@ -607,3 +607,4 @@ tools/ci/preflight.ts PURE-TRAP
 tools/ci/rea-runner.ts PURE-TRAP
 tools/ci/sandbox-run.ts PURE-TRAP
 tools/usage-meter.ts TIMING
+tools/gen-retired-modules.ts PURE
