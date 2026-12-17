@@ -322,15 +322,6 @@
       ]
     },
     {
-      "file": ".claude/settings.json",
-      "replace": [
-        [
-          ",\\r?\\n      \\{\\r?\\n        \"matcher\": \"AskUserQuestion\",[^]*?\\r?\\n      \\}(?=\\r?\\n    \\])",
-          ""
-        ]
-      ]
-    },
-    {
       "file": ".claude/hooks/orchestrator-guard.ts",
       "replace": [
         [
