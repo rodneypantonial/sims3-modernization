@@ -13,7 +13,7 @@ Read first: AGENTS.md, docs/67 (crash triage), docs/539 (crash causes, incl. §1
 - Every crash counts as ours until proven otherwise. "Not ours" needs log proof (stack frames, counters, a run without our code). Verify our fix before naming a third-party cause.
 - Map addresses with the docs/index.md map and REA/Ghidra on `game-copy` copies; mark claims [verified] / [inferred], log new ones in docs/51.
 - Known patterns: EA package-lock deadlock at world load (sim + main under `TS3W.exe!Lock_Acquire`, managed top `UIManager_GetSaveGameMetadataImpl`): EA bug, harness retries; JIT faults: `[MonoJit] FaultRecover` counters (frRecovered / frPassed).
-- Next step, in order: a detector/log line that names the cause on the next hit (keep every earlier detector), a stress repro that stops at the first hit, then a fix behind a switch (household / selected-Sim / unknown-scope exempt). Rare crash fixes go ON only when seen + reproduced + fix works.
+- Next step, in order: a detector/log line that names the cause on the next hit (keep every earlier detector), a stress repro that stops at the first hit, then a fix behind a switch (household / selected-Sim / unknown-scope exempt only if it teleports, fakes or changes save data). Rare crash fixes go ON only when seen + reproduced + fix works.
 
 ## Rules
 - Do NOT run the game while a chain or job runs (`node tools/harness/track.ts status`); never focus the game window.
