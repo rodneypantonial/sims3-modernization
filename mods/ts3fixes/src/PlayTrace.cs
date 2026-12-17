@@ -232,6 +232,7 @@ namespace Ts3Fixes
             {
                 DiagLine("play: Play pressed (existing family), lot " + lotId + ", live " + GameStates.IsLiveState + ", holds " + UfHolds().Count);
                 PwLotWhole(lotId);
+                PlayPickPageIn(lotId);   // CloudedPlayPick.cs: the lot whole and every resident made before EA activates a Sim
                 try { PlayExistingOrig(lotId); DiagLine("play: PlayExisting returned"); }
                 catch (Exception e) { DiagLine("play: PlayExisting threw " + e.GetType().Name + ": " + e.Message); throw; }
             }
