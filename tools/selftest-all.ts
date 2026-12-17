@@ -352,6 +352,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintainer's agent rules are not published, only orchestrator-guard.ts is
 const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
+  'tools/selftest-trace-hook.mjs': 'preload module of tools/selftest-trace.ts; its --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
   'tools/harness/audit/types.ts': 'type-only plugin contract of tools/harness/test-audit.ts; no code',
   'tools/harness/audit/env.ts': 'audit plugin library; tools/harness/test-audit.ts --self-check exercises it',

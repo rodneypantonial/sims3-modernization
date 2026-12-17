@@ -49,3 +49,23 @@ No background runs left alive.
 2. Build the `selftest-inputs.json` reader in planInputs + self-check + mutants; record with gate-check `--record-mutation`.
 3. Run the generator, then probe.ts for after counts; docs/1015 §11 (or new §12) with before/after; PLAN.md line.
 4. Then task steps 3-5 above.
+
+## Session 2 (2026-12-17): built, not yet gated (context cap again)
+Built [verified by self-checks]:
+- `tools/selftest-trace-hook.mjs` (preload, from the prototype; NO_SELF_CHECK entry in selftest-all.ts) and `tools/selftest-trace.ts`
+  (generator, TIMING in selftest-pure.txt): `node tools/selftest-trace.ts [--only <check>...] [--stale] [--self-check]`. Runs each TIMING
+  check (selftest-all --list + classOf, TIMEOUT_S scripts heavy) with the hook, one at a time under the shared TIMING lock; PASS only;
+  `narrow()` = per top: top read itself -> broad, path not in git -> longest git prefix (== top -> broad), listed dir covers its files.
+  Self-check: hook records fs sync/promises/readdir, module load, git args, `HEAD:path`, node child; narrow rules.
+- `selftest-cache.ts`: `unitOf`, `INPUTS_FILE`, `narrowOf` (entry valid only while unit hash equal; a top whose listed path is gone
+  stays whole), `planInputs(..., traced = true)`; narrowed paths added unscanned; a path first added unscanned still scans on a later
+  scanning add. Self-check: narrowed, traced=false, unit edited, listed path gone, broken file. Mutants 5/5 killed (incl.
+  `narrow-ignores-unit`, `narrow-missing-path`): record with gate-check `--record-mutation tools/selftest-cache.ts --killed 5`.
+- `CARRY_MACHINERY` += `tools/selftest-inputs.json` (a regenerated file forces full TIMING).
+Freshness decision: per-entry unit hash (fail closed) + `--stale`; the merger reruns the generator after a fold that edits harness
+hubs (doc this in docs/1015 §12 + ts3-merger.md). Known hole (pre-mortem): an edited import (unit unchanged) that starts reading a new
+doc carries a stale PASS, bounded by CARRY_DEPTH 3 / `--full-timing`; node children started with an env lacking NODE_OPTIONS are not traced.
+Open: generator run result (tools/selftest-inputs.json, uncommitted if absent), probe after-counts
+(`node docs/handoff/timing-inputs-narrow-1217/probe.ts.txt` copied to scratch as .ts, `<root>`), mutation of selftest-trace.ts narrow(),
+docs/1015 §12 (static review + pre-mortem), PLAN.md line, fix-ledger line, docs/index.md 1015 line, lane selftest-all, gate-check,
+merge, master selftest-all, push.

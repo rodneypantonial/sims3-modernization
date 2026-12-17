@@ -219,7 +219,7 @@ export function workTree(root: string): { tree: string; main: string; untracked:
 // docs/1015 N0: a stamp names the tree hashed at the START of the run; a different tree at the end (an edit or commit mid-run) = no stamp
 // mutant: ["mid-run change stamped", "!!start && start !== end", "false"]
 export const treeMoved = (start: string, end: string) => !!start && start !== end;
-export const CARRY_MACHINERY = ['tools/selftest-all.ts', 'tools/selftest-lock.ts', 'tools/harness/gate-check.ts', 'tools/selftest-pure.txt', 'tools/selftest-cache.ts'];
+export const CARRY_MACHINERY = ['tools/selftest-all.ts', 'tools/selftest-lock.ts', 'tools/harness/gate-check.ts', 'tools/selftest-pure.txt', 'tools/selftest-cache.ts', 'tools/selftest-inputs.json'];
 export const carryRefusal = (changed: string[]) => changed.filter(c => CARRY_MACHINERY.includes(c));
 // a stamp a carry may start from: green, full (not partial), with TIMING run when this run runs TIMING, and at most CARRY_DEPTH-1 carries
 // deep (docs/1015 §6: a chain of carries ends in a fresh full run)

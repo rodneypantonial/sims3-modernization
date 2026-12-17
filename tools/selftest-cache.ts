@@ -26,7 +26,7 @@ import { timingHits } from './selftest-lock.ts';
 
 export const CACHE_VERSION = 1;   // bump when selftest-all.ts changes what PASS means
 const MUT = process.env.SELFTEST_CACHE_MUTANT ?? '';   // self-check mutants only
-export const MUTANTS = ['key-skips-unit', 'reuse-fail', 'never-ignored'];
+export const MUTANTS = ['key-skips-unit', 'reuse-fail', 'never-ignored', 'narrow-ignores-unit', 'narrow-missing-path'];
 // known flaky (Windows counters, process toys, timing builds): always run
 export const FLAKY = new Set(['tools/harness/machine-load.ts', 'tools/harness/night-run.ts', 'tools/harness/rewind-census.ts', 'tools/harness/rewind-smoke.ts', 'tools/selftest/kitbench/run.ts', 'tools/proctree.ts']);
 const CODE = /\.(ts|mts|cts|js|mjs|cjs|cs)$/, NODE = /\.(ts|mts|cts|js|mjs|cjs)$/;
@@ -60,7 +60,7 @@ const hashOf = (ix: TreeIdx, p: string) => ix.blob.get(p) ?? ix.trees.get(p.repl
 export type Plan = { never?: string; inputs: [string, string][] };   // [path, hash], sorted
 type Facts = { never: string[]; adds: [string, boolean][]; churn: string[] };
 // per-file facts depend only on the file and the index, so they are shared by every check of a run
-const memo = new WeakMap<TreeIdx, { facts: Map<string, Facts>; dirs: Map<string, string[]>; tops: string[]; bare: [string, RegExp][]; tokens: RegExp }>();
+const memo = new WeakMap<TreeIdx, { facts: Map<string, Facts>; dirs: Map<string, string[]>; tops: string[]; bare: [string, RegExp][]; tokens: RegExp; traced?: Record<string, { unit: string; tops: Record<string, string[]> }> | null }>();
 function view(ix: TreeIdx) {
   let v = memo.get(ix);
   if (!v) {
@@ -128,14 +128,31 @@ function factsOf(root: string, p: string, ix: TreeIdx, read: (p: string) => stri
   }
   return fx;
 }
-// Inputs of one check. unit = the files that are the check itself (tools/selftest/<n>/ = the dir)
-export function planInputs(root: string, f: string, ix: TreeIdx, read = (p: string) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return undefined; } }): Plan {
+// unit = the files that are the check itself (tools/selftest/<n>/ = the dir)
+export const unitOf = (f: string) => /^(tools\/selftest\/[^/]+)\/run\.ts$/.exec(f)?.[1] ?? f;
+// Traced inputs (docs/1015 §12, tools/selftest-trace.ts): a whole top-level dir is replaced by the paths the check's traced PASS run read
+// under it, only while the entry's unit hash is the unit's hash now and every listed path is still in git; else the whole dir (fail closed).
+export const INPUTS_FILE = 'tools/selftest-inputs.json';
+function narrowOf(f: string, ix: TreeIdx, read: (p: string) => string | undefined): Record<string, string[]> | undefined {
+  const v = view(ix);
+  if (v.traced === undefined) { try { v.traced = JSON.parse(read(INPUTS_FILE) ?? 'null'); } catch { v.traced = null; } }
+  const e = v.traced?.[f];
+  if (!e || (e.unit !== hashOf(ix, unitOf(f)) && MUT !== 'narrow-ignores-unit')) return undefined;
+  return Object.fromEntries(Object.entries(e.tops as Record<string, string[]>).filter(([, l]) => MUT === 'narrow-missing-path' || l.every(p => hashOf(ix, p))));
+}
+// Inputs of one check. traced = false: the static inputs only (selftest-trace.ts reads which top-level dirs to narrow)
+export function planInputs(root: string, f: string, ix: TreeIdx, read = (p: string) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return undefined; } }, traced = true): Plan {
   const m = /^(tools\/selftest\/[^/]+)\/run\.ts$/.exec(f), v = view(ix);
-  const inc = new Set<string>(), churn = new Set<string>(), queue: string[] = [], scanned = new Set<string>();
+  const inc = new Set<string>(), churn = new Set<string>(), queue: string[] = [], scanned = new Set<string>(), done = new Set<string>(), scanReq = new Set<string>();
   let never: string | undefined = FLAKY.has(f) ? 'known flaky' : undefined;
+  const nw = traced ? narrowOf(f, ix, read) : undefined;
   const addPath = (p: string, scan: boolean) => {
-    if (inc.has(p)) return; inc.add(p);
+    if (done.has(p) || scanReq.has(p) || (!scan && inc.has(p))) return;   // a path first added unscanned still scans on a later scanning add
+    // a narrowed top: its traced paths, not scanned (the trace already holds what they led the check to read)
+    if (nw?.[p]) { done.add(p); for (const q of nw[p]) addPath(q, false); return; }
+    inc.add(p);
     if (!scan) return;
+    scanReq.add(p);
     if (ix.blob.has(p)) queue.push(p);
     // shortcut: a whole dir scans only its node scripts (could be spawned), not its C# or data; named files are scanned whole
     else if (ix.trees.has(p)) {
@@ -255,6 +272,18 @@ async function selfCheck() {
     ok(!readdirSync(dir).some(n => n.endsWith('.tmp')), 'no temp file left');
     writeFileSync(join(dir, `.${k4}.999.tmp`), '{"check":"tools/a.ts"'); writeFileSync(join(dir, `${k3}.json`), '{"check":"tools/a.ts","key":"');
     ok(!lookup(dir, 'tools/a.ts', k4) && !lookup(dir, 'tools/a.ts', k3), 'a half-written (killed) entry is never reused');
+    // traced inputs (docs/1015 §12): a whole top-level dir -> the traced paths, while the unit is unchanged and every listed path exists
+    const nSrc = "const all = 'docs';\nconst x = /mods\\//;\n", has = (f: string, q: string) => plan(f).inputs.some(([p]) => p === q);
+    w('tools/n.ts', nSrc);
+    ok(has('tools/n.ts', 'docs') && has('tools/n.ts', 'mods'), 'n: bare docs + mods = whole dirs without a trace entry');
+    w(INPUTS_FILE, JSON.stringify({ 'tools/n.ts': { unit: treeIndex(tmp).blob.get('tools/n.ts'), tops: { docs: ['docs/other.md'], mods: ['mods/m/src/Core.cs'] } } }));
+    ok(has('tools/n.ts', 'docs/other.md') && has('tools/n.ts', 'mods/m/src/Core.cs') && !has('tools/n.ts', 'docs') && !has('tools/n.ts', 'mods'), `n: traced paths replace the whole dirs: ${JSON.stringify(plan('tools/n.ts'))}`);
+    ok(planInputs(tmp, 'tools/n.ts', treeIndex(tmp), undefined, false).inputs.some(([p]) => p === 'docs'), 'traced=false: static inputs only');
+    w('tools/n.ts', nSrc + '// edit\n');
+    ok(has('tools/n.ts', 'docs') && has('tools/n.ts', 'mods'), 'n: unit edited since the trace -> whole dirs again');
+    w('tools/n.ts', nSrc); rmSync(join(tmp, 'docs/other.md'));
+    ok(has('tools/n.ts', 'docs') && !has('tools/n.ts', 'docs/other.md') && has('tools/n.ts', 'mods/m/src/Core.cs') && !has('tools/n.ts', 'mods'), 'n: a listed path gone -> that dir whole again, the other stays narrowed');
+    w(INPUTS_FILE, '{ broken'); ok(has('tools/n.ts', 'docs'), 'n: unreadable inputs file -> whole dirs');
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   console.log('selftest-cache self-check ok');
 }
