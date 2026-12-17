@@ -232,8 +232,12 @@ namespace Ts3Fixes
             {
                 DiagLine("play: Play pressed (existing family), lot " + lotId + ", live " + GameStates.IsLiveState + ", holds " + UfHolds().Count);
                 PwLotWhole(lotId);
-                try { PlayExistingOrig(lotId); DiagLine("play: PlayExisting returned"); }
-                catch (Exception e) { DiagLine("play: PlayExisting threw " + e.GetType().Name + ": " + e.Message); throw; }
+                // CloudedPlayPick.cs: the lot whole and every resident made before EA activates a Sim (a deferred page-in: later, in a task)
+                PlayPickPageIn(lotId, delegate
+                {
+                    try { PlayExistingOrig(lotId); DiagLine("play: PlayExisting returned"); }
+                    catch (Exception e) { DiagLine("play: PlayExisting threw " + e.GetType().Name + ": " + e.Message); throw; }
+                });
             }
             public void PlayExistingOrig(ulong lotId) { }
             public void PlayBinHook(Sims3.UI.GameEntry.IExportBinContents bin, ulong lotId, bool buyFurnished)

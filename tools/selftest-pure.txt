@@ -715,3 +715,4 @@ tools/selftest/playwait/run.ts
 tools/selftest/savewiring/run.ts
 # savemark-1214 (keep_save self-test compares file mtimes with Date.now): not PURE
 tools/harness/scratch-files.ts TIMING
+tools/selftest/playpick/run.ts PURE
