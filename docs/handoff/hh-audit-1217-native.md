@@ -23,3 +23,27 @@ Builder hit its context cap after reading; NO code edited yet. Rows: the native 
 
 ## Untouched rows: all 15.
 Build: native/ts3native/build.cmd <WT>/build/native, then selftest.exe (timing asserts may flake: rerun once).
+
+## Session 2 (2026-12-17, stopped at ~110k context): 5 of 9 REMOVE rows edited, NOT BUILT yet
+Lane head f9647bff9e (ufwhy) merged in (22b71d5e43). Edited (uncompiled, untested):
+- doorshare-core.h DsMayTake(bits, simLo, simHi, kind): scope/household params, DS_NO_SCOPE and DS_NO_COMMAND lines gone
+  (enum slots kept for the counter layout); doorshare.cpp hhOk gone, DoorShareHousehold dead (read + logged only);
+  doorshare-host-test.cpp HhExempt stub gone; doorshare-test.h :106-114 + :194-205 rewritten (hits 2 at 500 scope 0,
+  hits 3 at 600 scope 1 + DS_C_COMMAND; later absolute hit counts unchanged).
+- hostcalls.cpp DoorMemoX: npc var + doorgen.exempt increment gone; asklent-test.h :294-330 rewritten (all 5 scopes hit,
+  stale case forces the re-ask with g_dmxSelf = g_dmxEvery - 1).
+- fglprof.cpp :413 memo answers without HhExempt; g_fglMemoHhTest + its 2 stub-test lines gone; log text trimmed.
+- plancand-rule.h PccScopeCuttable = scope 0..3; plancand-test.h :14-17 updated.
+- NOTE: sed -i turned fglprof.cpp / fglprof-stub-test.h line endings to LF (git diff is small; fine for MSVC).
+
+## Still to do (in order)
+1. routespeed.cpp NmScopeOk -> drop the scope test (keep g_nmAll var or remove; :185 read, :202 log text, comment :30-33);
+   routespeed-test.h :121-125 expect a served answer (nmScopeMiss unchanged, g_nmFakeRuns stays 7).
+2. worldpre.cpp WxScopeOk :168-173 -> true; worldpre-test.h :294-305 expect table taken for scope 0/1.
+3. ts3native.cpp ArOwnGateOk (~:6298): `if (KdScopePeek(handle) != 3) return true;` style per plan above (only seen-NPC
+   refusal stays?) - re-read; selftest.cpp ~1289-1335 asserts.
+4. plandeadline.cpp:118 KdExempt: orchestrator decision = unknown scope (0) loses the exemption:
+   `kdExMode == 1 && !j->uf && (j->kdScope == 1 || j->kdScope == 3)`; fix comment :108-113; check selftest Kd asserts.
+5. build: native/ts3native/build.cmd <WT>/build/native; run selftest.exe (+ doorshare host test); fix asserts.
+6. mutants on changed code only -> gate-check --record-mutation; version bump with read-back regex + regexCases;
+   builds.json; docs/1024 rows; commit, push dev, merge into bugfix/household-exemption-audit-1217, push lane.
