@@ -269,6 +269,9 @@ export const HYGIENE: Hygiene[] = [
   // mutant: ["sleep-loop back to warn", "id: 'sleep-loop', rule: 64, kind: 'refuse'", "id: 'sleep-loop', rule: 64, kind: 'warn'"]
   { id: 'sleep-long', rule: 64, kind: 'refuse', re: /\b(?:sleep\s+|Start-Sleep(?:\s+-(?:s\w*|Seconds))?\s+)(?:6[1-9]|[7-9]\d|\d{3,})(?![\d.])|\bsleep\s+\d+[mhd]\b/i,
     msg: 'hygiene 64: no sleep over 60 s (its sleep.exe outlives the agent). Allowed: one-off pause `sleep <=60` (`Start-Sleep -s <=60`); to wait for something, ONE background `node tools/harness/waitfor.ts <kind> ... --timeout <t> --label <x>`, e.g. `waitfor.ts file <path>`, `waitfor.ts pid-exit <pid>`, `waitfor.ts chain-end <name>`, `waitfor.ts log <file> <re> --timeout 30m`; or run the long command itself with run_in_background. Escape (logged to probe-out/hook-overrides.log): prefix TS3_HOOK_ALLOW=<id>:<reason>' },
+  // cmd-style waits: `waitfor /t N sig` and `timeout /t N` (N over 60 or -1 = forever); tools/harness/waitfor.ts is not matched (needs whitespace after waitfor)
+  { id: 'sleep-cmd', rule: 64, kind: 'refuse', re: /\bwaitfor(?:\.exe)?\s+(?:\S+\s+)*?\/t\s+(?:-1|6[1-9]|[7-9]\d|\d{3,})(?![\d.])|\btimeout(?:\.exe)?\s+(?:\/nobreak\s+)?\/t\s+(?:-1|6[1-9]|[7-9]\d|\d{3,})(?![\d.])/i,
+    msg: 'hygiene 64: no waitfor /t or timeout /t over 60 s (the waiter outlives the agent). Allowed: <=60 s; to wait for something, ONE background `node tools/harness/waitfor.ts <kind> ... --timeout <T>`' },
   // a sleep inside a loop body: bash do ... done, PowerShell while/until/for/foreach/do { ... Start-Sleep }
   // mutant: ["loop body not required", "\\bdo\\b(?:(?!\\bdone\\b)[\\s\\S])*?", "[\\s\\S]*"]
   { id: 'sleep-loop', rule: 64, kind: 'refuse', re: /\b(?:while|until|for)\b[^\n]*?\bdo\b(?:(?!\bdone\b)[\s\S])*?\b(?:sleep|Start-Sleep)\b|\b(?:while|until|for|foreach|do)\b[^{\n]*\{(?:[^{}]|\{[^{}]*\})*\bStart-Sleep\b/i,
@@ -660,7 +663,7 @@ function selfCheck(): number {
     ['node tools/harness/fold-queue.ts tools/harness/queues/a.json --out b.json', null], ['node tools/harness/queue-merge.ts a.json b.json', null],
     ['grep -n budget tools/harness/queue.ts | head', null], ['sed -n 1,20p tools/harness/queue.ts | cut -c1-80', null], ['wc -l queue.ts chain.ts', null],
     ['git diff -- tools/harness/queue.ts tools/harness/chain.ts', null], ['git add tools/harness/queue.ts docs/x.md', null], ['cat tools/harness/queue.ts', null],
-    ['sleep 61', 'sleep-long'], ['sleep 300', 'sleep-long'], ['sleep 2m', 'sleep-long'], ['Start-Sleep -Seconds 120', 'sleep-long'], ['Start-Sleep 90', 'sleep-long'],
+    ['sleep 61', 'sleep-long'], ['waitfor /t 120 sig', 'sleep-cmd'], ['waitfor sig /t 300', 'sleep-cmd'], ['cmd /c timeout /t 120', 'sleep-cmd'], ['timeout /t -1', 'sleep-cmd'], ['timeout /nobreak /t 90', 'sleep-cmd'], ['timeout /t 30', null], ['waitfor /t 60 sig', null], ['node tools/harness/waitfor.ts file x --timeout 5m', null], ['sleep 300', 'sleep-long'], ['sleep 2m', 'sleep-long'], ['Start-Sleep -Seconds 120', 'sleep-long'], ['Start-Sleep 90', 'sleep-long'],
     ['sleep 60', null], ['sleep 30', null], ['sleep 5', null], ['sleep 1.5', null], ['Start-Sleep -Seconds 30', null], ['Start-Sleep -s 45', null], ['Start-Sleep -Milliseconds 500', null],
     ['bash probe-out/queue/chain-x.sh', null], ['bash tools/build-all.sh', null], ['node tools/harness/waitfor.ts chain-end x --timeout 3h --label c', null],
     ['node tools/harness/waitfor.ts file C:/x/done.txt --timeout 30m', null], ['node tools/harness/waitfor.ts pid-exit 123 --timeout 1h', null],
@@ -742,6 +745,7 @@ function selfCheck(): number {
 }
 
 if (process.argv.includes('--self-check')) process.exit(selfCheck());
+else if (process.argv.slice(2).some(x => x.startsWith('-'))) { process.stderr.write(`orchestrator-guard: unknown flag ${process.argv.slice(2).join(' ')} (only --self-check; the hook itself takes JSON on stdin)\n`); process.exit(2); }
 else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   try {
     out(decide(JSON.parse(readFileSync(0, 'utf8')), realCtx()));
