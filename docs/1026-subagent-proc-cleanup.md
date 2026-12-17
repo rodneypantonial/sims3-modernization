@@ -38,10 +38,10 @@ So the hook cannot see which stop is final. It asks the agent once, in code, and
 |---|---|
 | `agent-procs.ts` | `killTree`, `alive` from proctree.ts; process list from reap-watchers.ts `listProcs` |
 | `reap-watchers.ts killTree(pid, ps)` (own taskkill + own POSIX walk) | folded: calls proctree `killTree`; `pidAlive` is proctree `alive` |
-| `deadsim-stress.ts` raw `taskkill /T /F` | folded: proctree `killTree` |
 | chain.ts, queue.ts, apex-run.ts, gate-check.ts, selftest-all.ts, rea-runner.ts | already proctree (12-12, 12-17) |
 
 Left as is, with reason:
+- `deadsim-stress.ts` raw `taskkill /T /F` of its drip process: the file has no mutants, so any edit fails the gate's mutation row until a game-only tool gets some; eight unmerged branches also change it.
 - `reap-watchers.ts killPid` (one pid, no tree, on purpose: an orphan watcher has no children worth a tree kill).
 - `taskkill /IM TS3W.exe` and other by-image kills (queue.ts, cycle.ts, game-exe.ts, night-plan.ts, night-run.ts, mod-poller.ts): a kill by image name, not a tree kill by pid.
 - `idle-watchdog.ts` self-check `taskkill /T /F`: the test simulates Task Scheduler's own kill.

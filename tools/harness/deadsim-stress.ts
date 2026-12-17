@@ -19,7 +19,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, closeSync, mkdirSync, openSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { killTree } from '../proctree.ts';
 import assert from 'node:assert/strict';
 
 export const UNDER_TEST = ['errortrapsims', 'errortraplookup', 'errortrapctl', 'celebritydeadsim', 'ghostreactdeadsim', 'dreamnodedeadsim', 'overwatchdeadsim', 'outfitwaitsaved'];
@@ -138,7 +137,7 @@ async function stress(doneMs: number) {
   appendFileSync(outFile, `${tag} done\n`);
   const t0 = Date.now();
   while (py.exitCode === null && Date.now() - t0 < 60000) await sleep(1000);
-  if (py.exitCode === null) { log('drip did not stop within 60 s: killed'); killTree(py.pid!); }
+  if (py.exitCode === null) { log('drip did not stop within 60 s: killed'); spawnSync('taskkill', ['/T', '/F', '/PID', String(py.pid)], { windowsHide: true }); }
   await ag('set_speed', { speed: 'pause' });
 }
 
