@@ -48,6 +48,11 @@ namespace Ts3Fixes
         // out of its inventory and off its slot itself, and a flush there would page the lot in again (sv-clouded-alarmcarry-1209)
         public static bool Dying(ulong dying, ulong a, ulong b) { return dying != 0 && (a == dying || b == dying); }
 
+        // E5: a destroy our own frozen drop caused through an owner's Dispose (Plant.Dispose -> Seed / soil Destroy, run at the next ScriptTick,
+        // after the drop's own-window) is part of the drop, never an outside destroy: no tombstone, else the page-in destroys the live seed again
+        // and the plant fails IsDataValid at the next recloud (docs/402 sec. 9). noted = the id is a kid noted by the drop (sFpoOwn); onStack = an owner's Dispose is on the stack.
+        public static bool OwnCascade(bool noted, bool onStack) { return noted && onStack; }
+
         public static string ActName(int act) { return act == kCancel ? "cancel" : act == kFlush ? "flush" : act == kTombstone ? "tombstone" : "vanilla"; }
         public static string PhaseName(int ph) { return ph == kPhF ? "F" : ph == kPhD ? "D" : ph == kPhW ? "W" : "-"; }
         public static string WhoName(int w) { return w == kWhoMod ? "mod" : w == kWhoEa ? "ea" : "unknown"; }

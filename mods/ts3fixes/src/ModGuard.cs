@@ -203,6 +203,8 @@ namespace Ts3Fixes
             if (sFpoId == 0 || id == 0 || g is Sim) return false;
             try
             {
+                List<Type> own;
+                if (sFpoOwn.TryGetValue(id, out own) && ModGuardCore.OwnCascade(true, FpoDisposeOnStack(own))) { PatchCounters()[9578]++; return false; }   // 9578: cascade of our own drop, vanilla destroy, no tombstone
                 Lot l = MgLotOf(g);
                 if (!MgIsFrozen(l)) return false;
                 ulong lotId = l.LotId;

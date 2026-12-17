@@ -219,6 +219,9 @@ const MUTATIONS: [string, string, string][] = [
   ['AW33 limit lot: bad digit read as 0', 'if (d < 0) return false;', 'if (d < 0) d = 0;'],
   ['AW25 token maps dropped while a drop is in flight', 'return lotsOut == 0 && !dropInFlight; }', 'return lotsOut == 0; }'],
   ['AW25 token maps dropped while a lot is out', 'return lotsOut == 0 && !dropInFlight; }', 'return !dropInFlight; }'],
+  ['rc1219 A2 pruned map ignored', 'return live ? 1 : inMap ? 2 : inPruned ? 3 : 0; }', 'return live ? 1 : inMap ? 2 : 0; }'],
+  ['rc1219 A2 pruned before the by-ref map', 'return live ? 1 : inMap ? 2 : inPruned ? 3 : 0; }', 'return live ? 1 : inPruned ? 3 : inMap ? 2 : 0; }'],
+  ['rc1219 A2 live object loses to the map', 'return live ? 1 : inMap ? 2 : inPruned ? 3 : 0; }', 'return inMap ? 2 : live ? 1 : inPruned ? 3 : 0; }'],
 ];
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
@@ -351,6 +354,9 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
 {
   const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
   const W2: [string, string, string, string][] = [
+    ['rc1219 A2 the seed keeps the id it prunes from the by-ref map', 'CloudedRecloud.cs', '{ sRcTokPruned[o.ObjectId.Value] = pruned; sRcTokObject.Remove(o.ObjectId.Value); }', '{ sRcTokObject.Remove(o.ObjectId.Value); }'],
+    ['rc1219 A2 an object token falls back to the pruned map', 'CloudedRecloud.cs', 'case 3: RcMarshaler.sByRef++; return wasPruned;', 'case 3: return null;'],
+    ['rc1219 A2 the pruned map goes with the others', 'CloudedRecloud.cs', 'sRcTokLot = sRcTokPruned = null; }', 'sRcTokLot = null; }'],
     ['1209 only the RcStep end defers the static scan', 'CloudedRecloud.cs', 'r = RcSliceEnd(s, true);', 'r = RcSliceEnd(s, false);'],
     ['AW25 the token maps go only when idle (out set and drop in flight)', 'CloudedRecloud.cs', 'if (RecloudCore.TokensIdle(sRcLots.Count, sRcSlice != null)) { RcDropTokens(); return; }', 'RcDropTokens(); return;'],
     ['AW25 RcFinish drops the token maps only when idle', 'CloudedRecloud.cs', 'RcDropTokensIdle();   // nothing out and no drop in flight', 'RcDropTokens();   // nothing out and no drop in flight'],

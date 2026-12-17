@@ -172,6 +172,11 @@ static class RecloudTest
         Chk(!RecloudCore.TokensIdle(0, true), "a sliced drop in flight (its lot not yet in the out set): the maps stay");
         Chk(!RecloudCore.TokensIdle(1, false), "a lot still out: the maps stay");
         Chk(!RecloudCore.TokensIdle(2, true), "lots out and a drop in flight: the maps stay");
+        // ---- rc1219 A2: an id pruned by a later lot's seed still resolves for an earlier lot's token (IP sweep 1215 unresolved=280|448) ----
+        Chk(RecloudCore.TokenSource(true, true, true) == 1, "the live object wins");
+        Chk(RecloudCore.TokenSource(false, true, true) == 2, "no live object: the by-ref map before the pruned one");
+        Chk(RecloudCore.TokenSource(false, false, true) == 3, "pruned by a later lot's seed (that unit still out): the pruned instance");
+        Chk(RecloudCore.TokenSource(false, false, false) == 0, "named by nothing: unresolved");
         // ---- page-set rule ----
         World w = Lot();
         Dictionary<ulong, RecloudCore.PageNode> nodes = w.Nodes();

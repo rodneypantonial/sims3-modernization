@@ -75,6 +75,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   const f: string[] = [];
   const need = (ok: boolean, m: string) => { if (!ok) f.push(m); };
   const mg = s['ModGuard.cs'], fp = s['CloudedFrozenPageOut.cs'], rc = s['CloudedRecloud.cs'], inst = s['Instantiator.cs'];
+  need(/sFpoOwn\.TryGetValue\(id, out own\) && ModGuardCore\.OwnCascade\(true, FpoDisposeOnStack\(own\)\)\) \{ PatchCounters\(\)\[9578\]\+\+; return false; \}[^\n]*\n\s*Lot l = MgLotOf\(g\);/.test(mg), 'E5 skips our own Dispose cascade before the guard');
   need(inst.includes('[Tunable] public static bool kCloudedModGuardLog = true;'), 'M switch defaults on');
   need(inst.includes('[Tunable] public static bool kCloudedModGuardG1 = true;'), 'G1 switch defaults ON (fold 1208z: all clouding ON)');
   need(inst.includes('[Tunable] public static bool kCloudedModGuardG2 = true;'), 'G2 switch defaults ON (fold 1208z: all clouding ON)');
@@ -158,6 +159,8 @@ if (MUTATE) {
     ['nothing dying matches null', 'dying != 0 && (a', '(a'],
     ['everything passes while one dies', 'dying != 0 && (a == dying || b == dying)', 'dying != 0'],
     ['caller is the destroy', ' && !f.EndsWith(".Destroy", StringComparison.Ordinal)', ''],
+    ['own cascade ignores noted', 'return noted && onStack;', 'return onStack;'],
+    ['own cascade ignores owner Dispose', 'return noted && onStack;', 'return noted;'],
     ['own writes guarded', 'if (own) return kVanilla;', ''],
     ['W guarded', 'if (phase != kPhF && phase != kPhD) return kVanilla;', 'if (phase == kPhNone) return kVanilla;'],
     ['G2 ignores its switch', 'if (!g2) return kVanilla;', ''],
@@ -194,6 +197,7 @@ if (MUTATE) {
     ['ModGuard.cs', 'hooks patched with G1 off', 'if (!Instantiator.kCloudedModGuardG1) return;', ''],
     ['ModGuard.cs', 'M without the frozen switch', 'Instantiator.kCloudedModGuardLog && Instantiator.kCloudedFrozenPageOut;', 'Instantiator.kCloudedModGuardLog;'],
     ['ModGuard.cs', 'M for any lot', 'if (!MgLogOn() || !FpoFrozen(id)) return;', 'if (!MgLogOn()) return;'],
+    ['ModGuard.cs', 'own cascade tombstoned', 'ModGuardCore.OwnCascade(true, FpoDisposeOnStack(own))', 'false'],
     ['ModGuard.cs', 'own writes not passed', '(sFpoRunning && !sMgTestOuter) || sMgOwn > 0, player)', 'false, player)'],
     ['ModGuard.cs', 'actor never household', 'bool player = actor != null && IsPlayerSim(actor);', 'bool player = false;'],
     ['ModGuard.cs', 'F cancel missing', 'c[kMg + 6]++; FpoFCancel(lotId, why); }', 'c[kMg + 6]++; }'],

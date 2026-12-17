@@ -571,6 +571,12 @@ namespace Ts3Fixes
         // that lot's page-in then read unresolved. Token bookkeeping only (no Sim is touched; re-cloud never takes a household lot).
         public static bool TokensIdle(int lotsOut, bool dropInFlight) { return lotsOut == 0 && !dropInFlight; }
 
+        // rc1219 A2 (Isla Paradiso sweep 1215: unresolved=280|448, every id census-named by a houseboat unit lot that stayed out): a later
+        // lot's seed removes its own paged objects from the shared by-ref map (the drop's outside check must not count them). An earlier
+        // lot that comes back while that unit is still out then read those ids as unresolved. The pruned instances are kept in a second map;
+        // the order of an id's answer: live object, by-ref map, pruned map (0 = unresolved, 1 live, 2 map, 3 pruned).
+        public static int TokenSource(bool live, bool inMap, bool inPruned) { return live ? 1 : inMap ? 2 : inPruned ? 3 : 0; }
+
         // ---- reflection walk steps (CloudedRecloud RcReach / RcDangling; pure, offline-tested) ----
 
         public static bool Leaf(object v)

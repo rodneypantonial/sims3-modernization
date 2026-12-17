@@ -107,7 +107,7 @@ namespace Ts3Fixes
         static bool sRcDamaged;   // sticky: a step left the world in an unknown state; every later out is refused
         static int sRcNative = -1;
         // page-out references by token key (strong refs while a page is out; dropped with the last re-clouded lot or the world)
-        static Dictionary<ulong, object> sRcTokObject, sRcTokSim, sRcTokDesc, sRcTokHh, sRcTokLot;
+        static Dictionary<ulong, object> sRcTokObject, sRcTokSim, sRcTokDesc, sRcTokHh, sRcTokLot, sRcTokPruned;   // Pruned: RecloudCore.TokenSource
         static Dictionary<object, RcToken> sRcStatics;
         static FieldInfo sRcItemsField, sRcExitSlot;
 
@@ -150,7 +150,7 @@ namespace Ts3Fixes
             try { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(id)); return g != null && !g.HasBeenDestroyed; } catch (Exception) { return false; }
         }
 
-        static void RcDropTokens() { sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = null; }
+        static void RcDropTokens() { sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = sRcTokPruned = null; }
         // AW25: a sliced drop's lot is in sRcLots only from its drop end; its seed already filled the maps (RecloudCore.TokensIdle)
         static void RcDropTokensIdle()
         {
@@ -1311,8 +1311,14 @@ namespace Ts3Fixes
                     }
             }
             if (live != null) return live;
-            object was;
-            if (byRef != null && byRef.TryGetValue(id, out was) && was != null) { RcMarshaler.sByRef++; return was; }
+            object was = null, wasPruned = null;
+            bool inMap = byRef != null && byRef.TryGetValue(id, out was) && was != null;
+            bool inPruned = kind == RecloudCore.kTokObject && sRcTokPruned != null && sRcTokPruned.TryGetValue(id, out wasPruned) && wasPruned != null;
+            switch (RecloudCore.TokenSource(false, inMap, inPruned))
+            {
+                case 2: RcMarshaler.sByRef++; return was;
+                case 3: RcMarshaler.sByRef++; return wasPruned;
+            }
             return null;
         }
 
@@ -1347,7 +1353,7 @@ namespace Ts3Fixes
             if (sRcTokObject == null)
             {
                 sRcTokObject = new Dictionary<ulong, object>(); sRcTokSim = new Dictionary<ulong, object>(); sRcTokDesc = new Dictionary<ulong, object>();
-                sRcTokHh = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>();
+                sRcTokHh = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>(); sRcTokPruned = new Dictionary<ulong, object>();
             }
             string statics = RcBuildStatics();
             bool proved = false;
@@ -1360,7 +1366,8 @@ namespace Ts3Fixes
                 if (!RecloudCore.Token(kind))   // the lot vector is the page; everything else is a token
                 {
                     // an earlier lot's token for this page's object goes: the drop must not count its own objects as outside ones
-                    sRcTokObject.Remove(o.ObjectId.Value);
+                    object pruned;
+                    if (sRcTokObject.TryGetValue(o.ObjectId.Value, out pruned)) { sRcTokPruned[o.ObjectId.Value] = pruned; sRcTokObject.Remove(o.ObjectId.Value); }   // rc1219 A2: an earlier lot's token still resolves
                     Sim ps = o as Sim; if (ps != null && ps.SimDescription != null) sRcTokSim.Remove(ps.SimDescription.SimDescriptionId);
                     continue;
                 }
