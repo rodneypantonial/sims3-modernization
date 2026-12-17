@@ -58,3 +58,10 @@ None of mine besides possibly the g4d classifier (read-only, writes scratchpad o
   topictestnull, traitremovenull, partycleanupnull); list the bugfix rows with reason. (e) selftest-all, native
   selftest, gate-check (ignore retired-module-cleanup mutant-left row), push dev, no merge. Clean sub-worktrees with
   `node tools/harness/cleanup.ts worktrees --apply --branch <b>` after merging them.
+
+## Sub-builder results (session 2 end)
+- native 8e3c8ed9d2: no code, plan in hh-audit-1217-native/docs/handoff/hh-audit-1217-native.md; depends on ufwhy (scope via KdScopeOp); 3 ask rows.
+- ufwhy 446df2314b: UfWhyCut + ~half rows; rest + review points in hh-audit-1217-ufwhy/docs/handoff/hh-audit-1217-ufwhy.md; open: goalhhexempt on cutWhy; counter [1049] removed (integrator cleans registry/queues).
+- c1 c162426ded: rows 1,2,5,8-19 done (AlarmSib1205, AutonomyFailCooldown, AutOffload:1601, AutShadow/Local); needs UfWhyCut rows 3,4,6,7; rows 20-43 not started; dead switches alarmteardown2hh, autonomyfailcooldownhh; counter [1364] unused; fix-repro-check.ts:103 text. Risk: AFC household shares SocialInteractionA cooldown row.
+- group2 classes: scratchpad class2t00..02.tsv done (5 TODO: NextPlan:144/265/286, NpcPop:130/257); ask rows FarObj:156/364, FarHold:92, FridgeFf:68/86, HorseshoeSolo:158, JobYieldRoad:60.
+- c3, c4: still running at session end; check their branch log.
