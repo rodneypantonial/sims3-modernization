@@ -60,14 +60,14 @@ export const TOKEN = /^(?:github_pat_|ghp_)[A-Za-z0-9_]{20,250}$/;
 export type ReaEdition = { project: string; name: string; program: string; managedIndex?: string };
 export type Config = {
   repo: string; pr: number; git: string; steamRefDir: string; eaRefDir?: string; toolsDir: string; tokenFile: string;
-  runsPerHour: number; timeoutMin: number; maxOutMB: number; memoryMB: number; allowedUtcHours?: number[];
+  runsPerHour: number; timeoutMin: number; maxOutMB: number; memoryMB: number; testRequestMaxMin?: number; allowedUtcHours?: number[];
   rea?: { headless: string; editions: Partial<Record<'steam167' | 'ea169' | 'retail167', ReaEdition>> };
 };
 const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 export function parseConfig(text: string, platform = process.platform): Config {
   const o = JSON.parse(text), bad: string[] = [];
   const path = (k: string, v: unknown, need = true) => { if (v === undefined && !need) return; if (typeof v !== 'string' || !absPathOk(v, platform)) bad.push(`${k}: absolute path without special characters`); };
-  const allowed = ['repo', 'pr', 'git', 'steamRefDir', 'eaRefDir', 'toolsDir', 'tokenFile', 'runsPerHour', 'timeoutMin', 'maxOutMB', 'memoryMB', 'allowedUtcHours', 'rea'];
+  const allowed = ['repo', 'pr', 'git', 'steamRefDir', 'eaRefDir', 'toolsDir', 'tokenFile', 'runsPerHour', 'timeoutMin', 'maxOutMB', 'memoryMB', 'testRequestMaxMin', 'allowedUtcHours', 'rea'];
   for (const k of Object.keys(o)) if (!allowed.includes(k)) bad.push(`unknown key ${k}`);
   if (typeof o.repo !== 'string' || !REPO.test(o.repo)) bad.push('repo: owner/name');
   if (!int(o.pr, 1, 1e7)) bad.push('pr: a PR number');
@@ -78,6 +78,8 @@ export function parseConfig(text: string, platform = process.platform): Config {
   if (!int(o.timeoutMin, 5, 30)) bad.push('timeoutMin: 5-30 (rule 2: hard timeout 30 min)');
   if (!int(o.maxOutMB, 16, 4096)) bad.push('maxOutMB: 16-4096');
   if (!int(o.memoryMB, 2048, 32768)) bad.push('memoryMB: 2048-32768');
+  o.testRequestMaxMin ??= 180;
+  if (!int(o.testRequestMaxMin, 15, 1440)) bad.push('testRequestMaxMin: 15-1440 (estimated minutes a staged game test request may take)');
   if (o.allowedUtcHours !== undefined && !(Array.isArray(o.allowedUtcHours) && o.allowedUtcHours.length <= 24 && o.allowedUtcHours.every((h: unknown) => int(h, 0, 23)))) bad.push('allowedUtcHours: hours 0-23');
   if (o.rea !== undefined) {
     path('rea.headless', o.rea?.headless);

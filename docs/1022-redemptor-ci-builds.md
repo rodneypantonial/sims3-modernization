@@ -119,3 +119,28 @@ The R7 probes (dev PR #3) showed the Store Windows Sandbox cannot start from the
 - **No LogonCommand, no `shutdown` in run.cmd;** busy check: `WindowsSandboxServer.exe` (resident after `wsb stop`) no longer counts, `vmmemWindowsSandbox` does; the launcher checks `wsb list`.
 - **Token:** `TS3_CI_TOKEN` in the environment only (`ci-common ciToken`), set by the task wrapper from a DPAPI blob of the CI user (`C:\ts3ci\secret\token.dpapi`); `tokenFile` in config.json now names that blob so no map can reach it.
 - **duet/\*:** Claude Duet's `duet/<topic>` branches are built like `redemptor/*` (fetch refspec, branch pattern); results go to the same PR comment.
+
+## 10. Game test requests (Rodney's decision 2026-12-17, branch `feature/ci-test-requests-1217`)
+Redemptor writes game test queues, the Alienware only runs them, on the real game (never in the Sandbox), and **only after Rodney's explicit OK for each request**. Nothing in the poller enqueues anything.
+
+### For contributors (a short recipe)
+1. Put the queue in your branch as `ci/test-request.json`: the same format `tools/harness/queue.ts` reads (a list of jobs, or `{ "jobs": [...] }`; see the header of `tools/harness/queue.ts`).
+2. Allowed: one `run` kind per job, `repro` (an id in master's `tools/harness/repros.json`), `profile` with `repro`/`repros` (same rule), or `script` (a `tools/harness/*.ts` that exists on master). `save` is `menu` or a world some queue on master already uses. `asi` is `tested` or `none` (CI builds no `ts3native.asi`). No `fixesBuild`, `fixesPackage`, `iniBase`, `agentPackage`, `d3d9Dll`, `defaultIni`, `optionsIni`, `s3ppIni`: approval pins the `ts3fixes.package` built from your commit for you. At most 20 jobs and 256 KB; estimated total time at most `testRequestMaxMin` (config key, default 180 min).
+3. Push. When the CI build of that exact commit PASSes, the poller checks the file (the rules above, then master's `queue.ts --dry-run` and `test-audit.ts --at write`) and posts on dev PR #3 either "Test request staged ... waiting for Rodney's OK" or a "rejected" list with reasons. Fix the file and push again (a new commit is built and checked again).
+4. Rodney approves or rejects; you get a note on PR #3 either way. An approved request runs after our own queued work (idle-watchdog backlog item `90-ci-<id>.sh`), pinned to the commit that was checked, even if the branch moved on.
+
+### Poller side (`tools/ci/test-request.ts`, hooked in `mod-poller.ts` after a PASS)
+- Reads `ci/test-request.json` from the mirror at the built sha (`git cat-file -s` / `git show`, never from the Sandbox output), validates, and writes `probe-out/ci/test-requests/pending/<branch-slug>-<sha12>.json` (invalid: `rejected/` with `validation.reasons`). Fields: `id, branch, sha, author, artifact, queue, validation, estMin, createdAt`.
+- `artifact`: the Sandbox keeps no package (only its sha256 goes into `result.json`, §4), so `artifact.kind` is `rebuild-on-approve`: `approve` rebuilds `ts3fixes.package` from the pinned sha with `tools/setup/build-fixes.ts` against the Steam reference assemblies. The package is not byte-reproducible (docs/TESTING.md Build verification), so only the commit is the pin. CI builds no `ts3native.asi`; queues use the master `tested` asi. **Open:** a request that needs a branch-built asi cannot run this way.
+- The tree is checked (`treeCheck`: no links, portable paths, size) before the approve-time export. Approve builds branch code on the host (outside the Sandbox) after Rodney's OK; this is the same trust the queue itself already needs.
+- **Notification:** the poller runs as `ts3ci` and cannot show a desktop toast. It writes `launch/notify.json` (`{"text"}` only) and starts the existing `ts3-ci-launcher` task (desktop user), which shows a Windows toast (`Windows.UI.Notifications`, text via an environment variable, never in the script), fallback `msg.exe *`: "TS3 CI: test request from <branch> @<sha8> waiting for your OK (<est> min)". The launcher re-checks the file every 3 s while a build runs. `node tools/ci/test-request.ts notify-selfcheck` prints what would be shown (dry run, no toast). The launcher change needs the installed copy in `C:\ts3ci\home` updated (maintainer step).
+- Config: `testRequestMaxMin` (15-1440, default 180) in `probe-out/ci/config.json`.
+
+### Rodney's side
+```
+node tools/ci/test-request.ts list                      # id, branch, est min, job count, age
+node tools/ci/test-request.ts approve <id> --dry-run    # shows the plan, changes nothing
+node tools/ci/test-request.ts approve <id>              # builds the package, writes the queue, drops the backlog chain, posts the PR note
+node tools/ci/test-request.ts reject <id> [reason]      # moves to rejected/, posts the PR note
+```
+Needs `TS3_CI_DIR`/`TS3_QUEUE_DIR` like `mod-poller.ts`; the PR note needs `TS3_CI_TOKEN` in that shell (else the note is printed as not posted). `approve` warns when the branch head moved but keeps the sha pinned. It writes the queue to `probe-out/ci/test-requests/approved/queues/ci-<id>.json` (each job gets `fixesPackage` = the built package, plus `pinReason`), the request to `approved/<id>.json`, and `probe-out/queue/backlog/90-ci-<id>.sh` (Apex bin state like the other chains; `chain.ts start ci-<id>`), registered with `idle-watchdog.ts queue ... --nn 90`: the watchdog starts it when the machine is idle, after lower-NN backlog items.
