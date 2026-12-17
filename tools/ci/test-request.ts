@@ -61,7 +61,7 @@ export const PROFILE_KEYS = ['minutes', 'seed', 'repro', 'repros', 'ab', 'abOnFi
 const REPRO_ITEM_KEYS = ['id', 'minutes', 'fixesRequire', 'hitchTasks', 'nativeRequire', 'frameLead'];
 const PIN_KEYS = ['fixesBuild', 'fixesPackage', 'iniBase', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'];
 
-// the one estimator: tools/harness/queue-merge.ts re-exports it as estMin (this module is light, queue-merge pulls apply-queue)
+// same estimator as tools/harness/queue-merge.ts estMin (kept as a copy: queue-merge is a public file and must not import tools/ci, which the public strip removes)
 export const estMinOf = (j: any): number => {
   const m = /\[est (\d+(?:\.\d+)?) min\]/.exec(j?.note ?? ''), p = j?.run?.profile;
   if (m) return +m[1];

@@ -26,7 +26,6 @@ import { basename, resolve } from 'node:path';
 // mutant: ["merge apply ignored","if (apply) {","if (false) {"]
 // mutant: ["merged suffix dropped",".replace(/-merged$/, '') + '-merged')",".replace(/-merged$/, ''))"]
 import { finish, freshPath, writeNew } from './apply-queue.ts';
-import { estMinOf } from '../ci/test-request.ts';
 
 const LOAD_MIN = 3; // queue.ts REPRO_LOAD_MIN: load + world ready before a window
 const HH = 'Experimental.HouseholdToo', DEPTH = 'Interp.Depth128';
@@ -61,7 +60,12 @@ const items = (j: Job): Job[] => {
     ...(r.hitchTasks ?? p.hitchTasks ? { hitchTasks: r.hitchTasks ?? p.hitchTasks } : {}), ...(r.frameLead ?? p.frameLead ? { frameLead: r.frameLead ?? p.frameLead } : {}) });
   return (p.repros ?? [p.repro]).map((r: any) => own(typeof r === 'string' ? { id: r } : r));
 };
-export const estMin: (j: Job) => number = estMinOf; // one estimator, shared with tools/ci/test-request.ts (its +3 load minutes equal LOAD_MIN here)
+export const estMin = (j: Job): number => {
+  const m = /\[est (\d+(?:\.\d+)?) min\]/.exec(j.note ?? ''), p = j.run?.profile;
+  if (m) return +m[1];
+  if (p) return (p.repros ? p.repros.reduce((s: number, r: any) => s + Number((typeof r === 'object' && r.minutes) || p.minutes), 0) : Number(p.minutes)) + LOAD_MIN;
+  return Number(j.timeoutMin ?? 60);
+};
 const csvUnion = (xs: (string | undefined)[]) => [...new Set(xs.flatMap(x => (x ?? '').split(',').map(s => s.trim()).filter(Boolean)))].join(',');
 const joinCases = (maps: (Record<string, any> | undefined)[]) => {
   const out: Record<string, { match: string[]; noMatch: string[] }> = {};
