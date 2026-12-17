@@ -8,6 +8,12 @@
         ]
       },
       {
+        "matcher": "Bash|PowerShell|Read|Grep|Write|Edit|mcp__plugin_context-mode_context-mode__ctx_execute|mcp__plugin_context-mode_context-mode__ctx_execute_file|mcp__plugin_context-mode_context-mode__ctx_batch_execute|mcp__plugin_context-mode_context-mode__ctx_index",
+        "hooks": [
+          { "type": "command", "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/log-read-guard.ts\"", "timeout": 10 }
+        ]
+      },
+      {
         "matcher": "AskUserQuestion",
         "hooks": [
           { "type": "command", "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/night-ask-guard.ts\"", "timeout": 30 }
