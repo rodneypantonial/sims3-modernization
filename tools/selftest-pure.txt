@@ -569,6 +569,7 @@ tools/harness/log-lines.ts TIMING
 tools/harness/log-request.ts TIMING
 tools/harness/send-to-lenovo.ts
 .claude/hooks/log-read-guard.ts
+.claude/hooks/auto-handoff.ts SLOW
 tools/usage-latest.ts TIMING
 tools/pet-idle-clips.ts
 tools/selftest/houseboathelmend/run.ts
