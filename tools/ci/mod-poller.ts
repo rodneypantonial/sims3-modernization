@@ -346,7 +346,7 @@ export function jobLauncher(ciDir: string, fs: Fs, runTask: () => { code: number
   };
 }
 export const runReal: Run = (cmd, args, o) => {
-  try { return { code: 0, out: execFileSync(cmd, args, { encoding: 'utf8', windowsHide: true, maxBuffer: 256 << 20, cwd: o?.cwd, env: o?.env ? { ...process.env, ...o.env } : undefined, stdio: ['ignore', 'pipe', 'pipe'] }) }; }
+  try { return { code: 0, out: execFileSync(cmd, args, { encoding: 'utf8', windowsHide: true, maxBuffer: 256 << 20, cwd: o?.cwd, timeout: o?.timeoutMs, env: o?.env ? { ...process.env, ...o.env } : undefined, stdio: ['ignore', 'pipe', 'pipe'] }) }; }
   catch (x: any) { return { code: typeof x.status === 'number' ? x.status : 1, out: `${x.stdout ?? ''}${x.stderr ?? ''}${x.message ?? ''}` }; }
 };
 // every entry below root, lstat'ed; a readdir entry type that is a link (libuv: any reparse point) or anything that is neither a plain
