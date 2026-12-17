@@ -96,3 +96,8 @@ The context hook stopped this pass too; read only this section and the files nam
 - Selftest playpick: wiring checks for the yielding task / no CbNowUs / play-once; 14/14 mutants killed (core unchanged). Compiles (`tools/setup/build-fixes.ts`, TS3_REF_DIR=main game-copy/assemblies).
 - $TEMP/st2.log: 311 PASS, 0 FAIL; no householdexempt flag: sites.json unchanged.
 - STILL TO DO (next agent): `node tools/selftest-all.ts --changed`; rebuild to `build/` and re-register `ts3fixes.rc1219-golive-hold-1217` (`builds.ts register --lineage rc1219-golive-hold`, sha changes); `gate-check --record-mutation mods/ts3fixes/src/CloudedPlayPickCore.cs --killed 14`; `gate-check --branch bugfix/rc1219-golive-hold --json`; bugs 2 and 3, queue `rc1219-B-ss`.
+
+## Pass 6 (2026-12-17, gate pass)
+- `selftest-all --changed`: 311 PASS, 0 FAIL (stamped). Build rebuilt from 4761c62d46; `ts3fixes.rc1219-golive-hold-1217` re-registered in builds.json, sha256 d0619bd7fccb... (was 80991eb2...), lineage rc1219-golive-hold. Queues rc1219-B-bp and rc1219-B-bpfar pin by build name, so no queue edit was needed; dry-run fails only on the three unstaged clouding-1216-main asi / ini / agent pins (expected).
+- Mutation recorded: CloudedPlayPickCore.cs killed 14, survived 0.
+- Bugs 2 and 3 and queue `rc1219-B-ss` (named in Pass 5 "STILL TO DO") belong to lane `bugfix/rc1219-ss-vnrungate` (B2), not this lane (B1). Nothing left here but the merger staging the clouding-1216-main set.
