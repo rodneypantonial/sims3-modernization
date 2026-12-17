@@ -560,3 +560,8 @@ tools/selftest-cache.ts TIMING
 tools/harness/apply-queue.ts SLOW
 tools/harness/audit/split.ts
 tools/harness/audit/input-exists.ts SLOW
+tools/harness/log-lines.ts TIMING
+tools/harness/log-request.ts TIMING
+tools/harness/send-to-lenovo.ts
+.claude/hooks/log-read-guard.ts
+tools/usage-latest.ts TIMING
