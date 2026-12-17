@@ -56,18 +56,23 @@ namespace Ts3Fixes
                         + ", " + (sSrCeleb != null && sSrWaiting != null ? "celebrity ok" : "celebrity fields differ, off")
                         + ", " + (sSrOccults != null ? "occults ok" : "occult list differs, off"));
                 }
-                // docs/1024: an EA bug fix, so every Sim, household and selected included
+                // household rule (CLAUDE.md): no active household = unknown scope for every Sim, so the whole pass waits
+                Household act = Household.ActiveHousehold;
+                if (act == null) return;
+                IActor sel = PlumbBob.SelectedActor;
                 int[] c = PatchCounters();
                 foreach (Sim s in new List<Sim>(LotManager.Actors))
                 {
-                    if (s == null || s.HasBeenDestroyed) continue;
+                    if (IsPlayerSim(s)) continue;  // null, destroyed, household, selected or unknown
                     try { SimRefsDeadSimOne(s, c); }
                     catch (Exception e) { PassThrewOnce(ref sSrThrew, "simrefsdeadsim", e); }  // one bad Sim skips only itself
                 }
                 if (sSrOccults == null) return;
                 foreach (SimDescription sd in Household.EverySimDescription())
                 {
-                    if (sd == null || sd.OccultManager == null) continue;
+                    // player households (active or played before) skipped, and the selected Sim's description
+                    if (sd == null || sd.OccultManager == null || sd.Household == act || HouseholdPlayed(sd.Household)
+                        || (sel != null && sd.CreatedSim == sel)) continue;
                     try { SimRefsOccultOne(sd, c); }
                     catch (Exception e) { PassThrewOnce(ref sSrThrew, "simrefsdeadsim", e); }
                 }
