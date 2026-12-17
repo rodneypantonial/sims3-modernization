@@ -167,3 +167,6 @@ est. minutes, dry-run, selftest-all, gate-check, push to dev.
 3. `node tools/harness/gate-check.ts --record-mutation mods/ts3fixes/src/CloudedCore.cs --killed N [--survived N --equivalent a,b]` unless run-mutants records it.
 4. `node tools/selftest-all.ts --timing --max-hours 3` (full) then `node tools/harness/gate-check.ts --branch bugfix/rc1219-saves --json`. Known pre-existing: householdexempt anchor (see above).
 5. On PASS: push `refs/notes/gates` to dev (`git push dev refs/notes/gates` with the token helper).
+
+### Pass 9 addendum: direct timing run of the 36 CloudedCore/CbFinish/CbJudge selftests
+All pass except `recloud` (our breakage: the mutant pin for the CloudedBorn.cs try/catch did not know `judged = CbFinish`; fixed, rc 0, 187/187 mutants caught) and `householdexempt` (PRE-EXISTING anchor, not unique at base a13e7c886f).

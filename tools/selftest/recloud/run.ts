@@ -348,7 +348,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ["1213 the entry has the dropped ids for the handle gate", 'CloudedRecloud.cs', "r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);", ""],
     ["1213 what a drop that threw left standing is a half loaded lot", 'CloudedRecloud.cs', "CloudedIc.KeptOn(s.Id)) > 0 && !sSgPartial.ContainsKey(s.Id)) sSgPartial[s.Id] = 1;", "CloudedIc.KeptOn(s.Id)) > 0) { }"],
     ["1213 a save check that threw is judged", 'CloudedRecloud.cs', "try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends)", "CbFinish(k, lot); if (s.Ends)"],
-    ["1213 a check that threw is judged", 'CloudedBorn.cs', "try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }", "CbFinish(k, lot);"],
+    ["1213 a check that threw is judged", 'CloudedBorn.cs', "try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }", "judged = CbFinish(k, lot);"],
     ['1209 the one-call and flush ends scan at once', 'CloudedRecloud.cs', 'static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, false); }', 'static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, true); }'],
     ['1209 the end passes defer to the scan', 'CloudedRecloud.cs', 'CiStaticAfterDrop(s.Lot, vector, defer);', 'CiStaticAfterDrop(s.Lot, vector, false);'],
     ['1209 the stage line is logged with the deferral flag', 'CloudedRecloud.cs', 'RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, defer && sCiScan != null,', 'RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, false,'],
