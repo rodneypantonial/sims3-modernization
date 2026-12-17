@@ -2515,7 +2515,7 @@ namespace Ts3Fixes
             if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrLost = false; }   // a fresh lot (not a retry)
             sEvrDue = 0;
             sEvrRunning = next; PatchCounters()[kEvrHanded]++;
-            sRcJob = sEvrJob = "recloud:0x" + next.ToString("X16"); sRcJobAnswer = null;
+            RcBegin(sEvrJob = "recloud:0x" + next.ToString("X16"));   // rc1219: its own retry clock
         }
         // <<< docs/405 §10
 

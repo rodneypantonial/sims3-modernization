@@ -115,7 +115,7 @@ namespace Ts3Fixes
             if (LotManager.GetLot(next) == null) { sScRefused++; return; }
             if (!sScFirst.ContainsKey(next)) sScFirst[next] = CbNowUs();
             sScRunning = next;
-            sRcJob = "recloud:0x" + next.ToString("X16"); sRcJobAnswer = null;
+            RcBegin("recloud:0x" + next.ToString("X16"));   // rc1219: its own retry clock
         }
 
         // harness ops (CloudedBornCheck): savecomplete-hold / -go / -status

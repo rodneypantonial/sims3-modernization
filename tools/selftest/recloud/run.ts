@@ -211,6 +211,10 @@ const MUTATIONS: [string, string, string][] = [
   ['withoutids: keeps the boat', '|| !ids.ContainsKey(id);', '|| ids.ContainsKey(id);'],
   ['AW25 token maps dropped while a drop is in flight', 'return lotsOut == 0 && !dropInFlight; }', 'return lotsOut == 0; }'],
   ['AW25 token maps dropped while a lot is out', 'return lotsOut == 0 && !dropInFlight; }', 'return !dropInFlight; }'],
+  // rc1219: dropping the IndexOf(',') guard is an equivalent mutant (a comma never parses as hex); the guard only states the intent
+  ['rc1219 JobLot: an unparsable id or other op is a lot', 'out id) ? id : 0UL; }', 'out id) ? id : 1UL; }'],
+  ['rc1219 JobLot: a single lot is not named', 'out id) ? id : 0UL; }', 'out id) ? 0UL : 0UL; }'],
+  ['rc1219 JobLot: any recloud op names a lot', 'op.StartsWith("recloud:0x", StringComparison.Ordinal)', 'op.StartsWith("recloud", StringComparison.Ordinal)'],
 ];
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
@@ -376,8 +380,16 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209f catch-up pick skips a lot the re-cloud refuses', 'CloudedCatchUp.cs', '&& !CxRefused(l) && !(noSpawner', '&& true && !(noSpawner'],
     ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) : null;', 'return false;'],
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
+    ['rc1219 harness begin restarts the retry clock', 'CloudedRecloud.cs', '                RcBegin(op);', ''],
+    ['rc1219 trigger begin restarts the retry clock', 'CloudedRecloudTrigger.cs', 'RcBegin("recloud:0x" + id.ToString("X16"));', ''],
+    ['rc1219 ep-venue begin restarts the retry clock', 'CloudedBorn.cs', 'RcBegin(sEvrJob = "recloud:0x" + next.ToString("X16"));', ''],
+    ['rc1219 save-complete begin restarts the retry clock', 'CloudedSaveAll.cs', 'RcBegin("recloud:0x" + next.ToString("X16"));', ''],
+    ['rc1219 RcBegin restarts the clock', 'CloudedRecloud.cs', 'static void RcBegin(string job) { sRcNpcT0 = CbNowUs(); sRcNpcPick = 0; sRcJob = job;', ''],
+    ['rc1219 the limit line names the job lot', 'CloudedRecloud.cs', 'LimitHit("queued-take-out", RecloudCore.JobLot(op),', ''],
   ];
   let w2bad = 0;
+  for (const f of ['CloudedBorn.cs', 'CloudedSaveAll.cs', 'CloudedRecloudTrigger.cs', 'CloudedRecloud.cs'])   // rc1219: a job started outside RcBegin keeps a stale retry clock
+    if (/sRcJob = (sEvrJob = )?"recloud/.test(src(f))) { console.log(`FAIL wiring: rc1219 ${f} starts a recloud job outside RcBegin`); w2bad++; }
   for (const [name, f, must, mut] of W2) {
     const norm = (x: string) => x.split(String.fromCharCode(13)).join('');
     if (!norm(src(f)).includes(norm(must))) { console.log(`FAIL wiring: ${name}`); w2bad++; }

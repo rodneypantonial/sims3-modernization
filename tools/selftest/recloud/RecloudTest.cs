@@ -549,6 +549,11 @@ static class RecloudTest
         Chk(RecloudCore.RetryGapUs(0) == RecloudCore.kRetryGapMinUs, "first retry after the minimum gap, not the next frame");
         Chk(RecloudCore.RetryGapUs(4000000L) == 500000L, "gap grows with the wait (4 s waited: 0.5 s)");
         Chk(RecloudCore.RetryGapUs(59000000L) == RecloudCore.kRetryGapMaxUs, "gap capped at 1 s (a Sim gone is seen within 1 s)");
+        // rc1219: the queued-take-out limit line names the job's lot
+        Chk(RecloudCore.JobLot("recloud:0x6C11001BA64BDAF0") == 0x6C11001BA64BDAF0UL, "a single-lot job names its lot");
+        Chk(RecloudCore.JobLot("recloud:0x0000000000000010,0x0000000000000020") == 0UL, "a lot list names no lot");
+        Chk(RecloudCore.JobLot("recloud-npc") == 0UL && RecloudCore.JobLot("recloud") == 0UL && RecloudCore.JobLot(null) == 0UL, "an NPC, any-lot or no job names no lot");
+        Chk(RecloudCore.JobLot("recloud:0xZZ") == 0UL, "an unparsable id names no lot");
         // rerun-open-1209: picking ops keep their pick across retries; explicit lists and units do not pick
         Chk(RecloudCore.PickKept("recloud"), "bare recloud keeps its pick (olfxjig 1209: Bennett Obi faded 4x)");
         Chk(RecloudCore.PickKept("recloud-npc"), "recloud-npc keeps its pick (bp-tpgate-refuse 1208k)");
