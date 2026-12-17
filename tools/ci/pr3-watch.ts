@@ -6,6 +6,11 @@
 // State: probe-out/ci/pr3-watch-state.json. First run without state seeds to the newest comment, prints nothing.
 // --since <ISO> prints matches from that time on and leaves the state file alone.
 // --install is Windows only (Task Scheduler): copies this file to C:\ts3ci\pr3-watch, task ts3-pr3-watch at logon + every 30 min, hidden, user level.
+// mutant: ["own post not excluded", "return !isOwnPost(body, host) && relevantRe(host).test(body);", "return relevantRe(host).test(body);"]
+// mutant: ["host name not escaped", "[esc(h), ...(HOST_ALIASES[h] ?? [])]", "[h, ...(HOST_ALIASES[h] ?? [])]"]
+// mutant: ["host check allows spaces", "/^[a-z0-9][a-z0-9-]{0,30}$/i", "/^.*$/i"]
+// mutant: ["alias list ignored", "...(HOST_ALIASES[h] ?? [])", "...[]"]
+// mutant: ["text not cut to 160", ".slice(0, 160)", ".slice(0, 1600)"]
 import { execFileSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
