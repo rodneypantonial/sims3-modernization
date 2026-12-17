@@ -32,3 +32,23 @@ Deliver: fixes behind existing clouding switches (default ON), selftests + mutan
 3. Read Duet's diff and decide on the mf / su stall; read the CbPageIn settle-wait path.
 4. Census: find the missing objects (france Ingredient, ol 502/527).
 5. Repro queues rc1219-A-{ip,mf,su,ol,france}, then dry-run, `selftest-all`, `gate-check --branch bugfix/rc1219-pagein-recloud`.
+
+## Agent 2 (2026-12-17), stopped at the context cap
+Done:
+- ip false FAIL [verified, logs]: the sweep's `recloud-in:08F30052956C2AB0` answered `started 0` (ts3native.log 6923, `recloud: in asked 1 started 0`),
+  so the lot took the early path; play's `recloud in ... census=equal ... pose=equal` (6298) comes before the sweep's first ask (6320, lot 1).
+  Fix in `tools/harness/clouded-sweep.ts`: an early lot is judged by `latestInLine` (its latest pagein / recloud-in line in the whole job log,
+  after its latest `recloud out`), `fromSweep` dropped; 4 self-test asserts; `--self-test` PASS. Not yet: mutants, selftest-all, PLAN line.
+- rc=-21 + `create-fail-msg-on-fiber object=0x3A7A0056CCCF5F10 live=0 report=0` [verified, code + docs/384 §15.1]: not a bug. EA's create
+  0x939B60 refuses one record (live=0: not a live id clash), EA's missing-object message runs on the fiber; native count 195 vs row 196 gives
+  rc=-21 (ClPageInEnd), the managed census decides and says equal 196/196 (same pattern as Sacred Spleen / Fort Gnome since 12-05).
+- mf / su: no local log (Dalexlol only; issue #1084 comments carry only the FAIL rows, no native lines). Duet AW34 (duet/aw34-museum-pagein
+  3878fb6b5, f89f6a2a5, 47f83ca48; merged on dev only in d6d0b9bec) is NOT in this branch's base.
+  - AW34 row 1 [verified, code]: `CbPageIn` CloudedBorn.cs:1773 SettleWait returns false with no line; the sliced flight's entry left
+    `sSpiQueue` at SpiStart, so a held fill never asks again. Row 3 [verified]: CloudedSliced.cs:390 drops a lot with a stuck re-cloud drop silently.
+  - AW34 row 6 overlaps our ip fix (it moves fromSweep before the CbIndex reads); ours does not depend on ordering. Take AW34's managed
+    rows 1-3 + 7 (state line); drop its row 6 in favour of `latestInLine` when merging (conflict in clouded-sweep.ts expected).
+  - Which row hit mf / su is still [inferred]: needs AW34's `requeued` / `not queued` / `recloud: instate` lines from a run.
+Next: cherry-pick 3878fb6b5 f89f6a2a5 47f83ca48 (resolve clouded-sweep.ts: keep latestInLine), reserve the AW34 counter slot
+(ts3-agent-merge), build ts3fixes, builds.json `ts3fixes.rc1219-pagein-recloud-1217`, mutants on latestInLine (`gate-check --record-mutation`),
+queues rc1219-A-{ip,mf,su} (+ ol, france for bug 2's lane), selftest-all, PLAN line, gate-check.

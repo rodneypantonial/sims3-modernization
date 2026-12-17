@@ -68,6 +68,12 @@ export const capNote = (log: string) => /ts3fixes: cloudedborn lines capped at \
 export const pageInLag = (l: string) => / rc=-7 /.test(l) && /census=none\b/.test(l);
 export const pageInFinalLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l));
 export const recloudInLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`recloud in lot=0x${hex} `));
+// an early lot (play paged it in before the sweep asked, maybe before the sweep's start: ip 12-15 lot 0x08F30052956C2AB0): its
+// latest page-in line in the whole job's log, after its latest "recloud out" (an older in line before that is a stale one)
+export const latestInLine = (log: string, hex: string) => {
+  const out = log.lastIndexOf(`recloud out lot=0x${hex} `);
+  return log.slice(out < 0 ? 0 : out).split(/\r?\n/).findLast(l => (l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l)) || l.includes(`recloud in lot=0x${hex} `));
+};
 export const badLines = (log: string, hex: string) => log.split(/\r?\n/).filter(l => l.includes(`0x${hex}`) && BAD_RE.test(l));
 // "recloud in" PASS: census and pose equal, nothing nulled / dangling / unresolved / incomplete / no problem
 export const recloudInOk = (l: string) => /census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l);
@@ -218,7 +224,6 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   // the preload ring keeps lots near the household in and refuses their re-cloud while they stay near: off for the sweep (own repros test it)
   const ring = (op: string) => d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedPreloadCheck', args: [op] });
   await ring('off');
-  const fromSweep = d.logEnd();
   const scriptErrs = () => d.scriptErrors?.() ?? 0;
   let i = 0;
   const work = [...todo], retried = new Set<string>();   // a transient refusal re-queues its lot once at the end
@@ -267,7 +272,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
         early = true;
       }
       // a lot re-clouded before the sweep (the repro's own recloud step) answers with the "recloud in" line, never "pagein" (CbFinish -> RcFinish)
-      const l1 = isRetry ? 'retry' : await waitLine(early ? fromSweep : from, log => pageInFinalLine(log, hex) ?? recloudInLine(log, hex), pageInMs);
+      const l1 = isRetry ? 'retry' : (early ? await waitLine(0, log => latestInLine(log, hex), pageInMs) : await waitLine(from, log => pageInFinalLine(log, hex) ?? recloudInLine(log, hex), pageInMs));
       if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s${capNote(d.logSince(0))}`);
       if (!pageInOk(l1) && !(recloudInLine(l1, hex) && recloudInOk(l1))) return mk('FAIL', `page-in ${one(l1.slice(Math.max(0, l1.search(/pagein|recloud in/))), 300)}`);
       }
@@ -359,6 +364,13 @@ async function selfTest() {
   assert.ok(pageInOk(pin) && pageInLine(pin, '00000000000000FF') === pin);
   assert.ok(!pageInOk(pin.replace('census=equal', 'census=differs')) && !pageInOk(pin.replace('rc=0', 'rc=-7')));
   // EA fold china-quit-stone 12-10: a lagging first try (real line) is not the verdict; the retry's line is
+  { // ip 12-15: play's recloud in line before the sweep's start is the early lot's answer; a stale in line before a later out is not
+    const h = '08F30052956C2AB0', inL = 'ts3fixes: recloud in lot=0x' + h + ' census=equal objects=196/196 pose=equal';
+    assert.equal(latestInLine('a\n' + inL + '\nb', h), inL);
+    assert.equal(latestInLine(inL + '\nts3fixes: recloud out lot=0x' + h + ' objects=196', h), undefined);
+    assert.equal(latestInLine('ts3fixes: cloudedborn: pagein lot=0x' + h + ' why=recloud-in rc=-7 ms=0.4 objects=-1 census=none', h), undefined);
+    assert.equal(latestInLine('ts3fixes: recloud in lot=0x' + h + ' census=differs\n' + inL, h), inL);
+  }
   const lag = 'ts3fixes: cloudedborn: pagein lot=0xADE50029638144F0 why=recloud-in rc=-7 ms=0.4 objects=-1 vanilla=949 worth=0 vanilla-worth=393488 census=none';
   const retry = 'ts3fixes: cloudedborn: pagein lot=0xADE50029638144F0 why=must-load: near a household Sim rc=0 ms=0.5 passes=61 objects=949 vanilla=949 random=0 worth=393488 vanilla-worth=393488 census=equal';
   assert.ok(pageInLag(lag) && !pageInLag(retry) && !pageInLag(pin));
