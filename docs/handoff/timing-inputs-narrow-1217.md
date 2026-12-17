@@ -69,3 +69,8 @@ Open: generator run result (tools/selftest-inputs.json, uncommitted if absent), 
 (`node docs/handoff/timing-inputs-narrow-1217/probe.ts.txt` copied to scratch as .ts, `<root>`), mutation of selftest-trace.ts narrow(),
 docs/1015 §12 (static review + pre-mortem), PLAN.md line, fix-ledger line, docs/index.md 1015 line, lane selftest-all, gate-check,
 merge, master selftest-all, push.
+Generator run (session 2): started, 2 checks traced in several minutes (orchestrator-guard: `.claude` broad, 7 tops narrowed;
+agent-merge.cjs: 8 tops narrowed), then stopped at the context cap (no process left). It now saves after every check, so a
+killed run keeps its entries. Next agent: start it first, in the background, from the worktree:
+`timeout 10800 node tools/selftest-trace.ts > <scratch>/gen.log 2>&1` (waits on the shared TIMING lock per check; slow when other runs
+hold it). Then probe after-counts, docs, gate, merge as listed above.

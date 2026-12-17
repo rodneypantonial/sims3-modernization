@@ -61,6 +61,7 @@ async function generate(root: string, only: string[]) {
   const checks = timingChecks(root), ix = treeIndex(root), scratch = mkdtempSync(join(tmpdir(), 'selftest-trace-'));
   const todo = only.length ? only : [...checks.keys()];
   let n = 0;
+  const save = () => writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(db).sort()), null, 1) + '\n');   // after every check: a killed run keeps what it traced
   try {
     for (const c of todo) {
       const args = checks.get(c); if (!args) { console.log(`skip ${c}: not a TIMING self-check`); continue; }
@@ -78,9 +79,10 @@ async function generate(root: string, only: string[]) {
       const nt = narrow(tops, traced, ix);
       db[c] = { unit: ix.blob.get(unitOf(c)) ?? ix.trees.get(unitOf(c)) ?? '', tops: nt };
       console.log(`ok ${c}: narrowed ${Object.keys(nt).join(',') || '-'}; broad ${tops.filter(t => !nt[t]).join(',') || '-'}`);
+      save();
     }
   } finally { rmSync(scratch, { recursive: true, force: true }); }
-  writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(db).sort()), null, 1) + '\n');
+  save();
   console.log(`wrote ${file}: ${Object.keys(db).length} entries`);
 }
 
