@@ -13,8 +13,7 @@ Branch `bugfix/household-exemption-audit-1217` (worktree `.claude/worktrees/hous
 
 ## Not classified yet
 - `group2a.txt`, `group2b.txt` (56 files, FridgeShare.cs..NpcPop.cs; partial rows in `class2done.tsv`).
-- `group4d.txt` (13 files, UserDiag..WildLotSkip; an agent was running on it, output would be scratchpad `class4d.tsv`,
-  likely lost: rerun).
+- `group4d.txt`: DONE, `class4d.tsv` (REMOVE 12, KEEP 2, NA 31, TEST 3; WakePark.cs:114/117 needs the UfWhy variant).
 
 ## Design point found by every group [verified by 4 agents]
 `UfWhyBody` (`mods/ts3fixes/src/UnseenFallback.cs:244`) returns kHousehold for every player Sim and feeds both
