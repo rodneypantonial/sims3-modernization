@@ -1,0 +1,956 @@
+{
+ ".claude/hooks/orchestrator-guard.ts": {
+  "unit": "695ac4aeda3b2cd44fc0b9b0d34a03729051e267",
+  "tops": {
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": []
+  }
+ },
+ "tools/agent-merge.cjs": {
+  "unit": "742e08c33e25d43aaeaa49433ea2ab2622706b4d",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/agent-merge.cjs",
+    "tools/registry.ts"
+   ]
+  }
+ },
+ "tools/counter-slots.ts": {
+  "unit": "101ee477b5cd51e7baa0fc506fc11607493d4f8c",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/counter-slots.ts",
+    "tools/pr-preflight.ts",
+    "tools/registry.ts"
+   ]
+  }
+ },
+ "tools/harness/apex-run.ts": {
+  "unit": "204fedf0a64bf4b78b90937a30cf512d2fc359cd",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/builds.ts",
+    "tools/dbpf.ts",
+    "tools/dump-locks.ts",
+    "tools/extract-assemblies.ts",
+    "tools/harness/apex-run.ts",
+    "tools/harness/audit/env.ts",
+    "tools/harness/audit/input-exists.ts",
+    "tools/harness/backup-docs.ts",
+    "tools/harness/chain-resume.ts",
+    "tools/harness/cleanup.ts",
+    "tools/harness/dump-stacks.ts",
+    "tools/harness/extra-asi.ts",
+    "tools/harness/game-alive.ts",
+    "tools/harness/game-exe.ts",
+    "tools/harness/hold.ts",
+    "tools/harness/mods-restore.ts",
+    "tools/harness/player-baseline.ts",
+    "tools/harness/rewind",
+    "tools/harness/rewind-smoke.ts",
+    "tools/harness/track.ts",
+    "tools/harness/vanilla.ts",
+    "tools/merge-driver.ts",
+    "tools/proctree.ts",
+    "tools/selftest-lock.ts",
+    "tools/worktree-clean.ts"
+   ]
+  }
+ },
+ "tools/harness/chain-resume.ts": {
+  "unit": "48332232b5fc64affb3fb91b55a7c8e6823d1989",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/chain-resume.ts",
+    "tools/harness/hold.ts"
+   ]
+  }
+ },
+ "tools/harness/cleanup.ts": {
+  "unit": "e10c174751f0af9ad073aedffd8f36f1178e4a72",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "release": [],
+   "tools": [
+    "tools/dump-locks.ts",
+    "tools/harness/audit/env.ts",
+    "tools/harness/audit/input-exists.ts",
+    "tools/harness/backup-docs.ts",
+    "tools/harness/chain-resume.ts",
+    "tools/harness/cleanup.ts",
+    "tools/harness/dump-stacks.ts",
+    "tools/harness/game-exe.ts",
+    "tools/harness/hold.ts",
+    "tools/harness/mods-restore.ts",
+    "tools/harness/player-baseline.ts",
+    "tools/harness/rewind",
+    "tools/harness/rewind-smoke.ts",
+    "tools/harness/track.ts",
+    "tools/merge-driver.ts",
+    "tools/proctree.ts",
+    "tools/selftest-lock.ts",
+    "tools/worktree-clean.ts"
+   ]
+  }
+ },
+ "tools/harness/fixes-require.ts": {
+  "unit": "008e2cbbadefa86e59448e9fc3f7b7d8825e3da7",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/fixes-require.ts",
+    "tools/harness/repros.json"
+   ]
+  }
+ },
+ "tools/harness/fold-queue.ts": {
+  "unit": "68b41cd0a33aab930314a25661000f2672dede8e",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/apply-queue.ts",
+    "tools/harness/fold-queue.ts",
+    "tools/harness/game-exe.ts",
+    "tools/harness/queue-rewind.ts",
+    "tools/harness/rewind",
+    "tools/harness/rewind-smoke.ts",
+    "tools/harness/snapshot-worlds.ts",
+    "tools/proctree.ts"
+   ]
+  }
+ },
+ "tools/harness/game-alive.ts": {
+  "unit": "c4555b8c54d2185a74c9151323c61cffc44b3f07",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [
+    "mods/ts3agent/src/plugin/Handlers/HarnessHandlers.cs"
+   ],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/dump-locks.ts",
+    "tools/harness/cycle.ts",
+    "tools/harness/dump-stacks.ts",
+    "tools/harness/game-alive.ts",
+    "tools/harness/game-exe.ts",
+    "tools/harness/new-save.ts",
+    "tools/harness/repro.ts",
+    "tools/harness/save-matrix.ts",
+    "tools/harness/story-fuzzer.ts",
+    "tools/harness/travel-trip.ts",
+    "tools/harness/vanilla-steps.ts"
+   ]
+  }
+ },
+ "tools/harness/gate-check.ts": {
+  "unit": "e978a29fd1b05c4d9d3daaf4f4ad677c540fcc0b",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/apply-queue.ts",
+    "tools/harness/audit",
+    "tools/harness/clouded-sweep.ts",
+    "tools/harness/dryrun-memo.ts",
+    "tools/harness/fold-queue.ts",
+    "tools/harness/freeze-report.ts",
+    "tools/harness/game-exe.ts",
+    "tools/harness/gate-check.ts",
+    "tools/harness/hitch-ab.ts",
+    "tools/harness/hitch-attr-report.ts",
+    "tools/harness/hold.ts",
+    "tools/harness/machine-load.ts",
+    "tools/harness/pin.ts",
+    "tools/harness/player-baseline.ts",
+    "tools/harness/queue-merge.ts",
+    "tools/harness/queue-rewind.ts",
+    "tools/harness/reach-check.ts",
+    "tools/harness/reap-watchers.ts",
+    "tools/harness/repin.ts",
+    "tools/harness/repro-loop.ts",
+    "tools/harness/rewind",
+    "tools/harness/rewind-smoke.ts",
+    "tools/harness/route-phases-report.ts",
+    "tools/harness/run-mutants.ts",
+    "tools/harness/run-verdict.ts",
+    "tools/harness/sample-split.ts",
+    "tools/harness/sim-budget-report.ts",
+    "tools/harness/snapshot-worlds.ts",
+    "tools/harness/stall-split.ts",
+    "tools/harness/stories/personas.json",
+    "tools/harness/story-day.ts",
+    "tools/harness/story-households.ts",
+    "tools/harness/story-report.ts",
+    "tools/harness/test-audit.ts",
+    "tools/harness/verdict.ts",
+    "tools/harness/walk-target.ts",
+    "tools/harness/worst-hitches.ts",
+    "tools/proctree.ts",
+    "tools/selftest-lock.ts"
+   ]
+  }
+ },
+ "tools/harness/idle-watchdog.ts": {
+  "unit": "e3b0556c3ba119a344640e32c131a456c3e7c74a",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/chain-resume.ts",
+    "tools/harness/game-exe.ts",
+    "tools/harness/hold.ts",
+    "tools/harness/idle-watchdog.ts",
+    "tools/harness/mods-restore.ts",
+    "tools/harness/reap-watchers.ts",
+    "tools/harness/track.ts",
+    "tools/proctree.ts"
+   ]
+  }
+ },
+ "tools/harness/log-lines.ts": {
+  "unit": "4647e96d3b9281bdf91f1c0ac63f295c79d0f456",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/log-lines.ts"
+   ]
+  }
+ },
+ "tools/harness/log-request.ts": {
+  "unit": "13c8bd94ed0d138560d4f46074aedc0f93af628c",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/log-guard.config.json",
+    "tools/harness/log-request.ts",
+    "tools/usage-latest.ts"
+   ]
+  }
+ },
+ "tools/harness/machine-load.ts": {
+  "unit": "ba7991d3f98a92b4c627f8fc4ea95a6c47166ce3",
+  "tops": {
+   "native": [],
+   "tools": [
+    "tools/harness/game-exe.ts",
+    "tools/harness/machine-load.ts",
+    "tools/harness/pin.ts"
+   ]
+  }
+ },
+ "tools/harness/proven-fixes.ts": {
+  "unit": "7e7b5ec1c07c0d00faca1a1d364567479ffb2dd7",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [
+    "mods/ts3fixes/src/Fixes.cs",
+    "mods/ts3fixes/src/Instantiator.cs"
+   ],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/proven-fixes.ts",
+    "tools/harness/sets/proven-fixes.txt"
+   ]
+  }
+ },
+ "tools/harness/queue-rewind.ts": {
+  "unit": "ff615e8c22bf6cd07221755748d3d7032a849ac3",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/game-exe.ts",
+    "tools/harness/queue-rewind.ts",
+    "tools/harness/rewind",
+    "tools/harness/rewind-smoke.ts",
+    "tools/proctree.ts"
+   ]
+  }
+ },
+ "tools/harness/queue.ts": {
+  "unit": "6a219b0f5f0d6019a7ebd201e10986dd6aae292f",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [
+    "docs/data/builds.json"
+   ],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/builds.ts",
+    "tools/callsite-db.ts",
+    "tools/dbpf.ts",
+    "tools/default-branch.ts",
+    "tools/dump-locks.ts",
+    "tools/extract-assemblies.ts",
+    "tools/harness/age-report.ts",
+    "tools/harness/arm-ms.ts",
+    "tools/harness/atlas-set.ts",
+    "tools/harness/audit/env.ts",
+    "tools/harness/audit/input-exists.ts",
+    "tools/harness/backup-docs.ts",
+    "tools/harness/chain-resume.ts",
+    "tools/harness/cleanup.ts",
+    "tools/harness/clouded-sweep.ts",
+    "tools/harness/dogfood.json",
+    "tools/harness/dump-stacks.ts",
+    "tools/harness/extra-asi.ts",
+    "tools/harness/fixes-require.ts",
+    "tools/harness/focus-game.ts",
+    "tools/harness/frame-lead.ts",
+    "tools/harness/freeze-report.ts",
+    "tools/harness/game-alive.ts",
+    "tools/harness/game-exe.ts",
+    "tools/harness/hitch-ab.ts",
+    "tools/harness/hitch-attr-report.ts",
+    "tools/harness/hitch-tasks.ts",
+    "tools/harness/hold.ts",
+    "tools/harness/known-causes.ts",
+    "tools/harness/known-script-errors.ts",
+    "tools/harness/load-split.ts",
+    "tools/harness/machine-load.ts",
+    "tools/harness/mem-at-load.ts",
+    "tools/harness/mods-restore.ts",
+    "tools/harness/mono-ledger-report.ts",
+    "tools/harness/native-switches.ts",
+    "tools/harness/new-save.ts",
+    "tools/harness/pin.ts",
+    "tools/harness/player-baseline.ts",
+    "tools/harness/preflight.ts",
+    "tools/harness/propagate.ts",
+    "tools/harness/queue-rewind.ts",
+    "tools/harness/queue.ts",
+    "tools/harness/queues/overwatch-loop2.json",
+    "tools/harness/queues/rare-scenarios-2.json",
+    "tools/harness/queues/rare-scenarios.json",
+    "tools/harness/queues/release-validate.json",
+    "tools/harness/queues/rewind-games-smoke-1116.json",
+    "tools/harness/queues/story-days.json",
+    "tools/harness/queues/v027-baseline-true.json",
+    "tools/harness/queues/vanilla-matrix.json",
+    "tools/harness/queues/verify.json",
+    "tools/harness/reach-check.ts",
+    "tools/harness/regex-intersect.ts",
+    "tools/harness/repin.ts",
+    "tools/harness/repro-gif.ts",
+    "tools/harness/repro-loop.ts",
+    "tools/harness/repros.json",
+    "tools/harness/rewind",
+    "tools/harness/rewind-refusals.ts",
+    "tools/harness/rewind-smoke.ts",
+    "tools/harness/route-phases-report.ts",
+    "tools/harness/routing-failfast.ts",
+    "tools/harness/run-verdict.ts",
+    "tools/harness/sample-split.ts",
+    "tools/harness/save-stats.ts",
+    "tools/harness/session-reuse.ts",
+    "tools/harness/sim-budget-report.ts",
+    "tools/harness/skip-fixed.ts",
+    "tools/harness/stall-split.ts",
+    "tools/harness/stories/personas.json",
+    "tools/harness/story-day.ts",
+    "tools/harness/story-households.ts",
+    "tools/harness/story-report.ts",
+    "tools/harness/track.ts",
+    "tools/harness/travel-trip.ts",
+    "tools/harness/vanilla-steps.ts",
+    "tools/harness/vanilla.ts",
+    "tools/harness/walk-target.ts",
+    "tools/harness/world-coverage.ts",
+    "tools/harness/worst-hitches.ts",
+    "tools/indirect-live-vs-static.ts",
+    "tools/mem-report.ts",
+    "tools/merge-driver.ts",
+    "tools/mod-set.ts",
+    "tools/mts-zip.ts",
+    "tools/proctree.ts",
+    "tools/publish-public.ts",
+    "tools/release-defaults-check.ts",
+    "tools/release-features.ts",
+    "tools/release/atlas-kit.ts",
+    "tools/selftest-lock.ts",
+    "tools/setup/fixes.json",
+    "tools/usage-latest.ts",
+    "tools/worktree-clean.ts"
+   ]
+  }
+ },
+ "tools/harness/quit-cycle.ts": {
+  "unit": "a4fcfc5b24e7de9517310346c365be0405b2c632",
+  "tops": {
+   "native": [],
+   "tools": [
+    "tools/harness/game-exe.ts",
+    "tools/harness/quit-cycle.ts"
+   ]
+  }
+ },
+ "tools/harness/reap-watchers.ts": {
+  "unit": "10a1ceb9644d2c06a374449bb6f88ef8cfb09267",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/hold.ts",
+    "tools/harness/reap-watchers.ts",
+    "tools/proctree.ts"
+   ]
+  }
+ },
+ "tools/harness/repro-gif.ts": {
+  "unit": "55a179eda6d583b6a0665aca9b404c3fdb087098",
+  "tops": {
+   "tools": [
+    "tools/harness/repro-gif.ts"
+   ]
+  }
+ },
+ "tools/harness/run-mutants.ts": {
+  "unit": "a7c3bfbcd50f38520780bf71cfcaa4db81d52f6f",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/hold.ts",
+    "tools/harness/reap-watchers.ts",
+    "tools/harness/run-mutants.ts",
+    "tools/proctree.ts",
+    "tools/selftest-lock.ts"
+   ]
+  }
+ },
+ "tools/harness/story-fuzzer.ts": {
+  "unit": "6329e9c7b228ab8ce2b0e994386f4dd5fd44270a",
+  "tops": {
+   "release": [],
+   "tools": [
+    "tools/harness/realism.ts",
+    "tools/harness/repro-loop.ts",
+    "tools/harness/stories/categories.json",
+    "tools/harness/stories/households",
+    "tools/harness/stories/personas.json",
+    "tools/harness/stories/templates",
+    "tools/harness/stories/worlds",
+    "tools/harness/story-census.ts",
+    "tools/harness/story-day.ts",
+    "tools/harness/story-fuzzer.ts",
+    "tools/harness/story-households.ts",
+    "tools/harness/story-lint.ts"
+   ]
+  }
+ },
+ "tools/harness/test-audit.ts": {
+  "unit": "c399bda534479640145b00a0a12877e55a4c6fa2",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [
+    "docs/data/builds.json"
+   ],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/agent-merge.cjs",
+    "tools/autshadow-il-hashes.ts",
+    "tools/builds.ts",
+    "tools/callsite-db.ts",
+    "tools/check-docs-code.ts",
+    "tools/check-log-paths.ts",
+    "tools/clouded-asm-behaviour.ts",
+    "tools/gen-retired-modules.ts",
+    "tools/harness/apply-queue.ts",
+    "tools/harness/audit",
+    "tools/harness/chain.ts",
+    "tools/harness/cleanup.ts",
+    "tools/harness/clouded-sweep.ts",
+    "tools/harness/dryrun-memo.ts",
+    "tools/harness/dump-stacks.ts",
+    "tools/harness/fix-repro-check.ts",
+    "tools/harness/fixes-require.ts",
+    "tools/harness/fold-queue.ts",
+    "tools/harness/freeze-report.ts",
+    "tools/harness/game-exe.ts",
+    "tools/harness/gate-check.ts",
+    "tools/harness/hitch-ab.ts",
+    "tools/harness/hitch-attr-report.ts",
+    "tools/harness/hold.ts",
+    "tools/harness/idle-watchdog.ts",
+    "tools/harness/interaction-sweep-report.ts",
+    "tools/harness/known-script-errors.ts",
+    "tools/harness/log-sinks.ts",
+    "tools/harness/machine-load.ts",
+    "tools/harness/night-plan.ts",
+    "tools/harness/pin.ts",
+    "tools/harness/player-baseline.ts",
+    "tools/harness/preflight.ts",
+    "tools/harness/proven-fixes.ts",
+    "tools/harness/queue-merge.ts",
+    "tools/harness/queue-rewind.ts",
+    "tools/harness/queue-wiring-selftest.ts",
+    "tools/harness/queue.ts",
+    "tools/harness/queues",
+    "tools/harness/reach-check.ts",
+    "tools/harness/realism.ts",
+    "tools/harness/reap-watchers.ts",
+    "tools/harness/repin.ts",
+    "tools/harness/repro-loop.ts",
+    "tools/harness/rewind",
+    "tools/harness/rewind-smoke.ts",
+    "tools/harness/route-phases-report.ts",
+    "tools/harness/run-verdict.ts",
+    "tools/harness/sample-split.ts",
+    "tools/harness/save-removal-verdict.ts",
+    "tools/harness/select-guard.ts",
+    "tools/harness/sim-budget-report.ts",
+    "tools/harness/snapshot-worlds.ts",
+    "tools/harness/stall-split.ts",
+    "tools/harness/stories/personas.json",
+    "tools/harness/story-day.ts",
+    "tools/harness/story-households.ts",
+    "tools/harness/story-report.ts",
+    "tools/harness/test-audit.ts",
+    "tools/harness/track.ts",
+    "tools/harness/triage-diff.ts",
+    "tools/harness/verdict.ts",
+    "tools/harness/waitfor.ts",
+    "tools/harness/walk-target.ts",
+    "tools/harness/worst-hitches.ts",
+    "tools/hook-sites.ts",
+    "tools/pr-preflight.ts",
+    "tools/proctree.ts",
+    "tools/publish-public.ts",
+    "tools/release-defaults-check.ts",
+    "tools/selftest-all.ts",
+    "tools/selftest/cloudedhouseboats/run.ts",
+    "tools/selftest/cloudedidentity/run.ts",
+    "tools/selftest/cloudedtimestatue/run.ts",
+    "tools/selftest/cloudedworldtypes/run.ts",
+    "tools/selftest/contribfix1210/run.ts",
+    "tools/selftest/lanewaitspot/run.ts",
+    "tools/selftest/makebedboth/run.ts",
+    "tools/selftest/maptag/run.ts",
+    "tools/selftest/menumaven/run.ts",
+    "tools/selftest/minihomelot/run.ts",
+    "tools/selftest/mopclaim/run.ts",
+    "tools/selftest/nearestlot/run.ts",
+    "tools/selftest/nextplan/run.ts",
+    "tools/selftest/nostart/run.ts",
+    "tools/selftest/npcdriverpool/run.ts",
+    "tools/selftest/nullservice/run.ts",
+    "tools/selftest/objfailmemo/run.ts",
+    "tools/selftest/optionsnoopapply/run.ts",
+    "tools/selftest/overwatchnotice/run.ts",
+    "tools/selftest/owelevidle/run.ts",
+    "tools/selftest/ownbugs/run.ts",
+    "tools/selftest/owprobe/run.ts",
+    "tools/selftest/paparazzicooldown/run.ts",
+    "tools/selftest/partnerpull/run.ts",
+    "tools/selftest/perfjobmissedlistener/run.ts",
+    "tools/selftest/petarrivepoint/run.ts",
+    "tools/selftest/petlonghome/run.ts",
+    "tools/selftest/petrelax/run.ts",
+    "tools/selftest/petstartleskip/run.ts",
+    "tools/selftest/photosession/run.ts",
+    "tools/selftest/preplancb/run.ts",
+    "tools/selftest/recloud/run.ts",
+    "tools/selftest/rhhousehold/run.ts",
+    "tools/selftest/rhlive/run.ts",
+    "tools/selftest/rhquery/run.ts",
+    "tools/selftest/typecache/run.ts",
+    "tools/selftest/unloaddesim/run.ts",
+    "tools/swap-stack-audit.ts"
+   ]
+  }
+ },
+ "tools/harness/track.ts": {
+  "unit": "cf5fdd44c33679abd4ecf16d6f78d5426544d465",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/harness/chain-resume.ts",
+    "tools/harness/game-exe.ts",
+    "tools/harness/hold.ts",
+    "tools/harness/mods-restore.ts",
+    "tools/harness/track.ts"
+   ]
+  }
+ },
+ "tools/jit-corpus.ts": {
+  "unit": "5f45d9c85f1314b1b06792257bac30a18998af3f",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [
+    "native/monohost/JitCorpus.cs",
+    "native/monohost/monohost-jit.cpp"
+   ],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/jit-corpus.ts"
+   ]
+  }
+ },
+ "tools/model/p5-lock-model.ts": {
+  "unit": "37ae1c5ddc5286baca4f062189bb3c9786c95c0a",
+  "tops": {
+   "docs": [],
+   "release": []
+  }
+ },
+ "tools/mts-helper/cli/chrome.ts": {
+  "unit": "e029530649fcdae633a1ab25c58cd8dc05babaa1",
+  "tops": {
+   "tools": [
+    "tools/mts-helper/cli/chrome.ts"
+   ]
+  }
+ },
+ "tools/mts-helper/cli/mts.ts": {
+  "unit": "e202d9d6eca99581f284da5733e84c9494ec50f1",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/mts-helper/cli/chrome.ts",
+    "tools/mts-helper/cli/handoff.ts",
+    "tools/mts-helper/cli/mts.ts",
+    "tools/mts-helper/ext/src/sel.ts",
+    "tools/mts-helper/listing.example.json"
+   ]
+  }
+ },
+ "tools/proctree.ts": {
+  "unit": "ac7037ea91bad289b5b5cbf39c8dc4ccfd9eca1c",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/proctree.ts"
+   ]
+  }
+ },
+ "tools/publish-public.ts": {
+  "unit": "90adb8f553ebd9831145f0d5a1cf1b3df1309bd9",
+  "tops": {
+   ".claude": [
+    ".claude/hooks/orchestrator-guard.ts",
+    ".claude/settings.json",
+    ".claude/skills/ts3-layout-repro/SKILL.md"
+   ],
+   ".github": [
+    ".github/workflows/build.yml"
+   ],
+   "docs": [
+    "docs/1006-process-leaks.md",
+    "docs/200-cc-build-edit-town-stress.md",
+    "docs/355-far-boundary-and-golive-contract.md",
+    "docs/TESTING.md",
+    "docs/index-by-area.md",
+    "docs/index.md"
+   ],
+   "mods": [],
+   "native": [
+    "native/ts3native/ts3native.ini"
+   ],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/check-docs-code.ts",
+    "tools/default-branch.ts",
+    "tools/harness/profile-world.ts",
+    "tools/harness/queue.ts",
+    "tools/harness/queues/layout-repro-smoke.json",
+    "tools/harness/queues/modtime-master-smoke-1120.json",
+    "tools/harness/queues/stove-wall-player.json",
+    "tools/harness/queues/stove-wall.json",
+    "tools/harness/realism.ts",
+    "tools/harness/repros.json",
+    "tools/mts-zip.ts",
+    "tools/public-strip.json",
+    "tools/publish-public.ts",
+    "tools/release-defaults-check.ts",
+    "tools/release-features.ts",
+    "tools/selftest-all.ts",
+    "tools/selftest-pure.txt",
+    "tools/selftest/reprostep/run.ts",
+    "tools/setup/build-fixes.ts"
+   ]
+  }
+ },
+ "tools/registry.ts": {
+  "unit": "8b8db37c9d666d7545477d55f1b788c9271110f7",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [
+    "docs/registry.md"
+   ],
+   "mods": [],
+   "out-master": [],
+   "tools": [
+    "tools/registry.ts"
+   ]
+  }
+ },
+ "tools/release/natural-hits.ts": {
+  "unit": "ea16f82b08e8e2ae2b15f08cee65a1e5217fc047",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/release/natural-hits.ts"
+   ]
+  }
+ },
+ "tools/release/release-combine.ts": {
+  "unit": "8d22c44e5a03eb1a0fdfc5b1e836ff1b23d6ef2a",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/release/release-combine.ts"
+   ]
+  }
+ },
+ "tools/selftest-all.ts": {
+  "unit": "935e378872ff4d1d8f9df2d21de3b89dc848b4c9",
+  "tops": {
+   ".claude": [
+    ".claude/hooks"
+   ],
+   ".github": [],
+   "docs": [
+    "docs/registry.md"
+   ],
+   "out-master": []
+  }
+ },
+ "tools/selftest-cache.ts": {
+  "unit": "541645e5ff25c9a8cb90fbf6bc7b10636885591f",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/selftest-cache.ts",
+    "tools/selftest-lock.ts"
+   ]
+  }
+ },
+ "tools/selftest-lock.ts": {
+  "unit": "17606b402ee15c72888c1169730e23bd428176a3",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/selftest-lock.ts"
+   ]
+  }
+ },
+ "tools/selftest-trace.ts": {
+  "unit": "6908ec84d54c63083120031ed686d291d1a4e538",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/selftest-cache.ts",
+    "tools/selftest-lock.ts",
+    "tools/selftest-trace.ts"
+   ]
+  }
+ },
+ "tools/selftest/autlive/run.ts": {
+  "unit": "3c235e6ea9674054b7917ed43cc209ad8eac8856",
+  "tops": {
+   "native": []
+  }
+ },
+ "tools/selftest/kitbench/run.ts": {
+  "unit": "8ca1d12debcfe3f6affb4d4dee8d94a124580b5f",
+  "tops": {
+   "docs": [],
+   "mods": [
+    "mods/ts3agent/src/loader/Dispatcher.cs",
+    "mods/ts3agent/src/loader/Json.cs",
+    "mods/ts3agent/src/loader/Mailbox.cs"
+   ]
+  }
+ },
+ "tools/selftest/recloud/run.ts": {
+  "unit": "38fa056bda3551503da62e65e76a0d013237246d",
+  "tops": {
+   "native": []
+  }
+ },
+ "tools/usage-latest.ts": {
+  "unit": "fa5992f40ef33c30f72691374202ac6fa52c3a98",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/usage-latest.ts"
+   ]
+  }
+ },
+ "tools/usage-meter.ts": {
+  "unit": "6feb078c125746a0b047a183e14b7df185be593c",
+  "tops": {
+   ".claude": [],
+   ".github": [],
+   "docs": [],
+   "mods": [],
+   "native": [],
+   "out-master": [],
+   "release": [],
+   "tools": [
+    "tools/usage-meter.ts"
+   ]
+  }
+ }
+}
