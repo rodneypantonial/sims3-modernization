@@ -544,8 +544,9 @@ async function main() {
   }
   if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] [--full-timing] | --max-hours H (default 3, 0 = off) | --run-mutants <file> | --record-mutation <file> --killed N (hand-entered) | --self-check'); process.exit(2); }
   { // one gate-check per branch at a time: a second start is refused and names its holder
-    const hrs = parseMaxHours(v['max-hours']), busy = claimSingle(sharedDir(root), `gate-check-${v.branch}`, { maxAgeMs: hrs > 0 ? (hrs + 1) * 3_600_000 : undefined });
+    const hrs = parseMaxHours(v['max-hours']), busy = claimSingle(sharedDir(root), `gate-check-${v.branch}`, { maxAgeMs: hrs > 0 ? (hrs + 1) * 3_600_000 : undefined, cmd: process.argv.slice(1).join(' ') + (process.env.GATE_LOG ? ` [log ${process.env.GATE_LOG}]` : '') });
     if (busy) { console.error(`gate-check: ${v.branch} already has a gate-check running (pid ${busy.holder.pid} since ${busy.holder.start}: ${busy.holder.cmd ?? '?'}). Wait for it or read its output; not starting a second one.`); process.exit(4); }
+    guardExit(releaseAll);   // released on any exit, also a crash before the dry-runners arm it
   }
   const base = v.base ?? 'master';
   const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
