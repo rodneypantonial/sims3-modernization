@@ -89,6 +89,7 @@ Off: create `<CI_DIR>\off` (any content), or disable the scheduled task. `mod-po
 - Check: `node tools/ci/pr3-watch.ts --status` (task state, last run and result, last log line).
 - Monitor (main agent; re-arm when it ends, Monitor caps at 30 min): `node tools/harness/watch.ts probe-out/ci/pr3-watch.log --match "PR3" --timeout 1790`
 - Uninstall: `node tools/ci/pr3-watch.ts --uninstall` (state and log stay).
+- Static review (PR #3 watcher, 2026-12-17): read-only polling of the dev repo comments, writes only its own output and state under `probe-out/ci/`; no game, save or ini touch; the scheduled task runs at user level; the main-session Monitor allowance in the orchestrator guard covers only that output. Pre-mortem: a stuck task or a rate limit shows as a stale last line in `--status`, never as a wrong verdict.
 
 ## 7. Open questions
 1. Can Sandbox start from a scheduled task under a separate, non-interactive low-rights user? `[inferred]` maybe not; fallback `wsb` CLI or logged-on only.
