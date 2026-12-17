@@ -76,6 +76,29 @@ export function runningIn(dir: string, wt: string, alive = pidAlive, now = Date.
   return '';
 }
 
+// One live run per name (gate-check per branch; 2026-12-17: 3 gate-checks of one branch ran at once and queued 3x the dry-runs). File
+// <dir>/single/<name>.json {pid,start,cmd}; created with 'wx'. A holder is live when its pid lives AND its start is younger than maxAgeMs
+// (a recycled pid is older than the run's own --max-hours); a dead or too old holder is taken over. null = claimed (released by releaseAll).
+// shortcut: no OS process start-time compare, the age bound covers pid reuse; upgrade if runs may outlive maxAgeMs.
+// mutant: ["dead holder blocks", "if (h && h.pid !== pid && alive(h.pid) && now", "if (h && h.pid !== pid && now"]
+// mutant: ["stale holder never expires", "now - Date.parse(h.start) < maxAgeMs", "true"]
+export function claimSingle(dir: string, name: string, o: { maxAgeMs?: number; alive?: (pid: number) => boolean; now?: number; pid?: number; cmd?: string } = {}): { holder: { pid: number; start: string; cmd?: string } } | null {
+  const f = join(dir, 'single', `${name.replace(/[^\w.-]+/g, '__')}.json`), pid = o.pid ?? process.pid, alive = o.alive ?? pidAlive, now = o.now ?? Date.now(), maxAgeMs = o.maxAgeMs ?? 86_400_000;
+  mkdirSync(dirname(f), { recursive: true });
+  for (let i = 0; i < 3; i++) {
+    try { writeFileSync(f, JSON.stringify({ pid, start: new Date(now).toISOString(), cmd: o.cmd ?? process.argv.slice(1).join(' ') }), { flag: 'wx' }); }
+    catch (e: any) {
+      if (e.code !== 'EEXIST' && e.code !== 'EPERM' && e.code !== 'EBUSY') throw e;
+      const h = readLock(f) as any;
+      if (h && h.pid !== pid && alive(h.pid) && now - Date.parse(h.start) < maxAgeMs) return { holder: h };
+      rmSync(f, { force: true }); continue;   // stale (dead pid, recycled pid, unreadable): take over
+    }
+    const rel = () => { held.delete(rel); try { if (readLock(f)?.pid === pid) rmSync(f, { force: true }); } catch { /* gone */ } };
+    held.add(rel); return null;
+  }
+  return null;
+}
+
 // Machine-wide cap on heavy workers (gate-check dry-run workers of every gate-check at once; 2026-12-12): at most TS3_HEAVY_SLOTS (default 4)
 // hold a slot in <shared dir>/heavy; a waiter is one sleeping process polling once a second. Dead holders' slots are reclaimed (take).
 export const HEAVY_SLOTS = Math.max(1, Math.floor(Number(process.env.TS3_HEAVY_SLOTS)) || 4);
@@ -371,6 +394,18 @@ function selfCheck() {
   const tmp = mkdtempSync(join(tmpdir(), 'selftest-lock-')), tmp2 = mkdtempSync(join(tmpdir(), 'selftest-lock2-'));
   const run = async () => {
     const f = join(tmp, 'sub', 'lock'), none = () => {};
+    // claimSingle: one live holder per name
+    {
+      const d = join(tmp, 'single'), t0 = Date.now(), live = () => true, dead = () => false;
+      ok(claimSingle(d, 'b/x', { pid: 1001, alive: live, now: t0 }) === null, 'first claim wins');
+      ok(claimSingle(d, 'b/x', { pid: 1002, alive: live, now: t0 + 1000 })?.holder.pid === 1001, 'second claim is refused with the holder');
+      ok(claimSingle(d, 'b/y', { pid: 1002, alive: live, now: t0 }) === null, 'another name is free');
+      ok(claimSingle(d, 'b/x', { pid: 1003, alive: dead, now: t0 + 1000 }) === null, 'dead holder is taken over');
+      ok(claimSingle(d, 'b/x', { pid: 1004, alive: live, now: t0 + 2000 })?.holder.pid === 1003, 'the takeover is the holder now');
+      ok(claimSingle(d, 'b/x', { pid: 1005, alive: live, now: t0 + 2000 + 86_400_001, maxAgeMs: 86_400_000 }) === null, 'a holder older than maxAgeMs (recycled pid) is taken over');
+      writeFileSync(join(d, 'single', 'b__x.json'), '{bad'); ok(claimSingle(d, 'b/x', { pid: 1006, alive: live, now: t0 }) === null, 'unreadable holder is taken over');
+      rmSync(d, { recursive: true, force: true });
+    }
     // acquire + release
     const rel = await acquireLock({ file: f, worktree: 'a', timeoutMs: 1000, log: none });
     ok(readLock(f)?.pid === process.pid && readLock(f)?.worktree === 'a', 'lock written');

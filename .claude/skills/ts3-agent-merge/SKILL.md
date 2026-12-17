@@ -11,7 +11,7 @@ node tools/registry.ts reserve fixes <n-slots> --by <who> --what <text>    # ts3
 node tools/registry.ts reserve ledger --for "<topic>"                     # next docs/51 `## N.` section, before writing one
 ```
 
-Gate first (every input branch; exit 2 = refuse and report): `node tools/harness/gate-check.ts --branch <branch> --base <master or fold head>`.
+Gate first (every input branch; exit 2 = refuse and report): `node tools/harness/gate-check.ts --branch <branch> --base <master or fold head>`. Exit 4 = a gate-check for that branch already runs (stderr names holder pid/start/command, plus `[log <path>]` if started with env `GATE_LOG`): do not restart it, wait for it and read its output.
 
 Merge an agent branch into master:
 ```
