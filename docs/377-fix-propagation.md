@@ -11,7 +11,7 @@ On 2026-12-05 a whole chain failed again on bugs that were already fixed: its la
 `docs/data/fix-ledger.jsonl` holds one row per fix: `{at, branch, commit, kind: game|harness|setup, scope, note}`.
 
 - **Who writes it:** triage agents call `node tools/harness/propagate.ts add <branch> --kind <k> --scope <s> [--commit <c>] [--note <t>]`. The row goes into the main checkout's ledger. `--commit` pins the fix commit; it defaults to the branch tip. Pin it when the branch tip is a lane-only repin commit.
-- **Scope:** a fix applies to a line when its scope is `all`, or when a comma-separated token is part of the queue name or the worktree's branch name. For example, `clouded` matches `clouded-integ-1205b` and `clouded-npchome-1205`.
+- **Scope:** a fix applies to a line when its scope is `all`, or when a comma-separated token is part of the queue name or the worktree's branch name. For example, `clouded` matches `clouded-integ-1205b` and `clouded-npchome-1205`. A `release/*` branch is the exception: it takes a fix only when a token is the full branch name (`release/v035`), because every commit there ends the gate stamp and changes the tested product.
 - **Merge order:** fixes merge in ledger order.
 
 ## Run

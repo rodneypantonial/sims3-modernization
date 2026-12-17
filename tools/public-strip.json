@@ -1,15 +1,62 @@
 {
-  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Atlas docs, queues and results are public since 2026-12-03 (Rodney); Atlas binaries and kits stay off (publish-public.ts refuses .asi/.zip/... tree files). banned also stops OpenBarrio name rows copied from the local game-copy/names list (provenance tags), since OpenBarrio names stay local.",
+  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Rules with \"match\" cover every queue, so a new queue with a recordGif key or note needs no rule of its own. Atlas docs, queues and results are public since 2026-12-03 (Rodney); Atlas binaries and kits stay off (publish-public.ts refuses .asi/.zip/... tree files). banned also stops OpenBarrio name rows copied from the local game-copy/names list (provenance tags), since OpenBarrio names stay local. The anim_* rules: the same, names that reached two docs by hand. Redemptor dev CI (docs/1022: .github/workflows/dev-native.yml, tools/ci, tools/ghidra/Facts.java) runs only on the private dev repo and stays off the public tree (2026-12-16).",
   "remove": [
     "tools/harness/repro-gif.ts",
     ".claude/skills/ts3-repro-gif",
     "tools/public-strip.json",
-    ".claude/hooks/night-ask-guard.ts"
+    "tools/public-strip-preview.json",
+    ".claude/hooks/night-ask-guard.ts",
+    ".github/workflows/dev-native.yml",
+    "tools/ci",
+    "tools/ghidra/Facts.java",
+    "docs/1022-redemptor-ci-builds.md"
   ],
   "removeMatch": [
     "^(native/ts3native/out-[^/]+|out-master)/"
   ],
-  "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|sims3-modernization(-dev|[(]-dev)",
+  "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|\\banim_[bm][0-9]{2}_|sims3-modernization(-dev|[(]-dev)",
+  "guard": {
+    "text": [
+      [
+        "private e-mail address",
+        "rodney@pantonial\\.dev"
+      ],
+      [
+        "private e-mail domain",
+        "@pantonial\\.dev"
+      ],
+      [
+        "private dev repo",
+        "rodneypantonial\\/sims3-modernization-dev"
+      ],
+      [
+        "private dev repo name",
+        "\\bsims3-modernization-dev\\b"
+      ],
+      [
+        "session link",
+        "claude\\.ai/code/session_"
+      ],
+      [
+        "session link",
+        "Claude-Session:"
+      ]
+    ],
+    "paths": [
+      [
+        "private handoff folder",
+        "^docs/handoff/"
+      ],
+      [
+        "probe output",
+        "^probe-out/"
+      ],
+      [
+        "agent scratch folder",
+        "^\\.claude/(?!skills/|agents/|commands/)"
+      ]
+    ]
+  },
   "edits": [
     {
       "file": "tools/harness/queues/modtime-master-smoke-1120.json",
@@ -181,6 +228,95 @@
         ],
         [
           "^tools/mts-helper/.*\\r?\\n",
+          ""
+        ],
+        [
+          "^[.]claude/hooks/night-ask-guard[.]ts SLOW\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "match": "^(PLAN[.]md|docs/data/fix-ledger[.]jsonl)$",
+      "replace": [
+        [
+          "public-strip-repro-gif-1212",
+          "public-strip-1212"
+        ]
+      ]
+    },
+    {
+      "match": "^docs/handoff/.*[.]md$",
+      "replace": [
+        [
+          "repro-gif|recordGif",
+          "(held-back tool)"
+        ]
+      ]
+    },
+    {
+      "file": ".claude/settings.json",
+      "replace": [
+        [
+          ",\\r?\\n      \\{\\r?\\n        \"matcher\": \"AskUserQuestion\",[^]*?\\r?\\n      \\}(?=\\r?\\n    \\])",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "tools/selftest-all.ts",
+      "replace": [
+        [
+          "^ *'[.]claude/hooks/night-ask-guard[.]ts': \\['--self-check'\\],\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "tools/selftest/reprostep/run.ts",
+      "replace": [
+        [
+          ", 'gifStep'",
+          ""
+        ],
+        [
+          "^for \\(const cmd of \\['gif_begin'.*\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "match": "^(tools/harness/propagate[.]ts|docs/377-fix-propagation[.]md)$",
+      "replace": [
+        [
+          "Claude-Session:",
+          "Session:"
+        ]
+      ]
+    },
+    {
+      "file": "tools/selftest-pure.txt",
+      "replace": [
+        [
+          "^tools/ci/.*\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "docs/index.md",
+      "replace": [
+        [
+          "^- `docs/1022-redemptor-ci-builds\\.md`.*\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "docs/index-by-area.md",
+      "replace": [
+        [
+          "^- \\[1022-redemptor-ci-builds\\].*\\r?\\n",
           ""
         ]
       ]
