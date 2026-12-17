@@ -322,15 +322,6 @@
       ]
     },
     {
-      "file": "docs/handoff/merge-harness-batch-1212.md",
-      "replace": [
-        [
-          "public-strip-repro-gif-1212",
-          "public-strip-1212"
-        ]
-      ]
-    },
-    {
       "file": ".claude/settings.json",
       "replace": [
         [
