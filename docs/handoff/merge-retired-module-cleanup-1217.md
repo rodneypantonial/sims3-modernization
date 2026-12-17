@@ -16,3 +16,7 @@ Worktree `.claude/worktrees/merge-retired-module-cleanup-1217`, branch `merge/re
 
 ## Running processes
 None.
+
+## Update (second session, 12-17 ~17:30 PHT)
+Done: build set rmc1217 (game-copy/*.rmc1217: asi, -retail167, -ea169 [built by hand with /DTS3A_TABLE], ini, ts3fixes-steam167, ts3agent-steam167; ini and agent rows added to builds.json by script, builds.ts add refuses files for those kinds), builds.ts check OK, register rmc1217 --lineage integration (no queue repinned: all skipped), commit 7b7ad9c76e pushed to dev (token helper needed). selftest-all --timing: 590 PASS 0 FAIL. gate-check --full-timing: all rows PASS (mutants re-run for gen-retired-modules.ts, 8 killed) except mutant-left: open journal probe-out/mutation/inflight/5bd12086f0a1d45849013e4925cc54e9f285ecc9.json from the rc1219-saves worktree (CloudedCore.cs, another agent, file still changing at 17:30; not ours, untouched).
+Left: when that journal is gone (their --run-mutants run finished or repaired), rerun gate-check --branch merge/retired-module-cleanup-1217 --base master --full-timing (needs this commit pushed), then steps 3-4 of To do, and registry release doc-1017.
