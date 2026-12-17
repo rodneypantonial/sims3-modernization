@@ -30,6 +30,7 @@ import { summarize } from './machine-load.ts';
 import { classify, jsonlRows } from './run-verdict.ts';
 import { GAME_EXE } from './game-exe.ts';
 import { argv, runsQueue } from './proc-role.ts';
+import { readUsageFile, usageLine } from '../usage-latest.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const DEFS = join(import.meta.dirname, 'queues');
@@ -314,6 +315,7 @@ function selfCheck() {
 if (import.meta.main) {
   const args = process.argv.slice(2), opt = (k: string) => { const i = args.indexOf(k); return i < 0 ? undefined : args.splice(i, 2)[1]; };
   if (args.includes('--self-check')) { selfCheck(); process.exit(0); }
+  try { const r = readUsageFile(); console.log(usageLine(r.u, Date.now(), r.warn)); } catch { /* never fail on usage */ }
   const roots = [ROOT]; for (let r; (r = opt('--root')); ) roots.push(resolve(r));
   const apexAll = () => [...new Set([...allRoots(), ...roots])].flatMap(apexDirs);
   const ai = args.indexOf('--apex');

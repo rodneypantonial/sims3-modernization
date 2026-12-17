@@ -14513,6 +14513,16 @@
       "what": "far refusal counters (FarSimWho kFwho, 23 slots) + far search needs-a-page-in + re-cloud reslot failed, moved off buffgridtick/buffgridreuse 9283-9289 and readyowndone 6036 at the clouding-1216-main merge",
       "at": "2026-12-15T21:58:27.742Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\merge-clouding-1216-main"
+    },
+    {
+      "id": "doc-1023",
+      "kind": "doc",
+      "from": 1023,
+      "to": 1023,
+      "by": "fable-plan-1217",
+      "what": "usage, build and test plan 12-17",
+      "at": "2026-12-17T06:10:24.127Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

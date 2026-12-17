@@ -12,7 +12,8 @@
     "docs/1022-redemptor-ci-builds.md"
   ],
   "removeMatch": [
-    "^(native/ts3native/out-[^/]+|out-master)/"
+    "^(native/ts3native/out-[^/]+|out-master)/",
+    "^tools/ci/"
   ],
   "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|\\banim_[bm][0-9]{2}_",
   "guard": {
@@ -289,7 +290,15 @@
       "file": "tools/selftest-pure.txt",
       "replace": [
         [
-          "^tools/ci/.*\\r?\\n",
+          "^tools/harness/repro-gif\\.ts TIMING\\r?\\n",
+          ""
+        ],
+        [
+          "^tools/mts-helper/.*\\r?\\n",
+          ""
+        ],
+        [
+          "^[.]claude/hooks/night-ask-guard[.]ts SLOW\\r?\\n",
           ""
         ]
       ]
@@ -356,6 +365,27 @@
         [
           "anim_m98_impl_HandleEffect",
           "0x5835C0"
+        ],
+        [
+          "public-strip-repro-gif-1212",
+          "public-strip-1212"
+        ],
+        [
+          "repro-gif|recordGif",
+          "(held-back tool)"
+        ]
+      ]
+    },
+    {
+      "file": ".claude/hooks/orchestrator-guard.ts",
+      "replace": [
+        [
+          "sims3-modernization-dev\\b",
+          "sims3-modernization-private"
+        ],
+        [
+          "sims3-modernization[(]-dev[)][?]",
+          "sims3-modernization(-private)?"
         ]
       ]
     }

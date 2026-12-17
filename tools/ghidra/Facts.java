@@ -10,7 +10,7 @@
 //   callees <0xaddr>              R calleeEntry  calleeName
 //   function-bounds <0xaddr>      R entry  end  size  name
 //   string-refs <text>            R stringAddr  from  function  functionEntry     (defined strings containing the text, case-sensitive)
-//   bytes-hash <0xaddr> <len>     R addr  len  fnv1a32
+//   bytes-hash <0xaddr> <len>     R addr  len  fnv1a32   (len 16..4096; E "length out of range" otherwise)
 // Headless: -process TS3W.exe -noanalysis -readOnly -scriptPath tools/ghidra -postScript Facts.java <queryFile> <outFile>
 // @category Sims3
 import ghidra.app.script.GhidraScript;
@@ -109,6 +109,8 @@ public class Facts extends GhidraScript {
                         case "bytes-hash": {
                             Address at = addrOf(p[2]);
                             int len = Integer.parseInt(p[3]);
+                            // the runner already holds len to 16..4096 and refuses overlapping windows (docs/1022 §5); this is the second fence
+                            if (len < 16 || len > 4096) { out.println("E\t" + n + "\tlength out of range"); continue; }
                             byte[] b = getBytes(at, len);
                             int h = 0x811c9dc5;
                             for (byte x : b) { h ^= (x & 0xff); h *= 0x01000193; }

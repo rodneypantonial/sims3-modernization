@@ -16,6 +16,7 @@ tools/autonomy-allow-local.ts
 tools/autonomy-cold-paths.ts
 tools/autshadow-il-hashes.ts
 tools/binder-bodies.ts
+tools/claude-tools.ts
 tools/cc-count-report.ts
 tools/cc-mesh-scan.ts
 tools/check-docs-code.ts
@@ -661,6 +662,12 @@ tools/selftest-trace.ts TIMING
 tools/harness/apply-queue.ts SLOW
 tools/harness/audit/split.ts
 tools/harness/audit/input-exists.ts SLOW
+tools/harness/log-lines.ts TIMING
+tools/harness/log-request.ts TIMING
+tools/harness/send-to-lenovo.ts
+.claude/hooks/log-read-guard.ts
+.claude/hooks/auto-handoff.ts SLOW
+tools/usage-latest.ts TIMING
 tools/pet-idle-clips.ts
 tools/selftest/houseboathelmend/run.ts
 tools/selftest/levelpin/run.ts
@@ -695,6 +702,7 @@ tools/ci/mod-poller.ts PURE-TRAP
 tools/ci/native-result.ts PURE-TRAP
 tools/ci/preflight.ts PURE-TRAP
 tools/ci/rea-runner.ts PURE-TRAP
+tools/ci/sandbox-launcher.ts PURE-TRAP
 tools/ci/sandbox-run.ts PURE-TRAP
 tools/selftest/farsimsearch/run.ts PURE
 tools/selftest/recloudtrigger/run.ts PURE
@@ -718,3 +726,12 @@ tools/selftest/savewiring/run.ts
 # savemark-1214 (keep_save self-test compares file mtimes with Date.now): not PURE
 tools/harness/scratch-files.ts TIMING
 tools/selftest/playpick/run.ts PURE
+tools/usage-meter.ts TIMING
+tools/gen-retired-modules.ts PURE
+tools/ci/test-request.ts PURE-TRAP
+tools/ci/claims.ts PURE
+.claude/hooks/pr3-news.ts PURE
+tools/ci/pr3-watch.ts PURE
+.claude/hooks/pr3-news.ts TIMING
+tools/ci/pr3-watch.ts TIMING
+.claude/hooks/agent-procs.ts TIMING
