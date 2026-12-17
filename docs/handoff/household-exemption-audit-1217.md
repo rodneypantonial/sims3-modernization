@@ -88,3 +88,17 @@ review open rows NextPlan.cs:144/265/286, NpcPop.cs:130/257. No sub-agents: work
   :333 proof), group-2 rows, docs/1024 table, docs/51 §854, index, PLAN, Dalexlol flips, version bump, selftest-all,
   gate-check, push, worktree cleanup (ufwhy worktree can be removed now with cleanup.ts --branch bugfix/hh-audit-1217-ufwhy).
 - Helper: scratchpad rep.py (CRLF-safe exact replace: `python rep.py <file> <pairs.py>`).
+
+## Session 4 (2026-12-17, managed c1/c3/c4, stopped at context cap)
+- Lane head f9647bff9e merged into c1 (2b4a076506), c3, c4; c3 conflict RouteBackoff.cs: took the lane side
+  (IaFailMemo.Eligible removed). All three pushed to dev. NOT yet merged into the lane.
+- c3 33366d4402: SimRefsDeadSim.cs reverted to lane base (save-changing); RouteBackoff routableasync + unseenrelax
+  on UfWhyCut; ask rows KEEP no code: PutDownPlace:105 (child.SetPosition = teleport class), OutfitWaitSaved:70/72
+  (destroys a persisted alarm task = save). StairDup82 :115/:170 KEEP; dead switch stairwaitendhh. build OK,
+  selftest --changed 34 PASS. OneOffGuards:57, OutfitWait:266, PartnerPull:166 kept as c3 did (crash guard / real
+  EA outfit switch / kKeepPlayer still keeps player orders).
+- c4 848a4c546b: VehicleLeaks :333 household taxi release REVERTED (VlWho excludes the leaving Sim, so "still using"
+  not proven). build OK; selftest --changed not rerun after the revert (one-line revert to base).
+- OPEN: c1 rows 20-43 (+ rows 3,4,6,7 on UfWhyCut); c4 UnseenTraffic:197/238, UnseenViewers:207/407, rows 31-41
+  (UnseenBoatLand/OutfitDefer/OutfitNoSpin on UfWhyCut + SafeUfWhy); merge c1/c3/c4 into the lane (fetch first,
+  native agent merges too); mutants: none run (no new logic, no selftest covers the changed sites).
