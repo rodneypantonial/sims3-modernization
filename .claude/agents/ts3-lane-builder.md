@@ -46,6 +46,7 @@ Per task: built / queued / skipped (why); switches + defaults; builds + hashes; 
 Never start background `sleep N` / poll / `tail -f | grep` shells to wait (24 leaked `sleep 299` shells on 12-09). Run the long command itself with run_in_background and wait for its completion notification; at most one bounded wait on your own task. Stop any watcher you started before your final report.
 
 ## Quality gate (every build lane; AGENTS.md "Build lane quality gate", enforced by `node tools/harness/gate-check.ts --branch <b> --json`)
+Exit 4 from gate-check = one for this branch already runs: do not restart it, wait and read the holder (stderr names pid and command). Locks (timing lock, heavy slots, per-branch single-instance claim) are ONE set of files in the main checkout's probe-out/selftest, shared by every worktree, so two worktrees never run timing checks or the same branch's gate at once. Run it from the main checkout's tools so a lane branched before a tooling fix still gets it: `node <main checkout>/tools/harness/gate-check.ts --branch <lane>` (it reads the commit and dry-runs in the lane's own worktree).
 1. Tests: selftests with code and mutation coverage for new logic; record the mutant result with `gate-check.ts --record-mutation <file> --killed N [--survived N --equivalent a,b]`.
 2. Static review of the diff against the design doc ("static review" entry in the doc).
 3. A "pre-mortem" list in the doc.

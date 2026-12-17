@@ -16,6 +16,7 @@ tools/autonomy-allow-local.ts
 tools/autonomy-cold-paths.ts
 tools/autshadow-il-hashes.ts
 tools/binder-bodies.ts
+tools/claude-tools.ts
 tools/cc-count-report.ts
 tools/cc-mesh-scan.ts
 tools/check-docs-code.ts
