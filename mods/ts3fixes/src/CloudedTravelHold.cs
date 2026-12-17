@@ -23,6 +23,8 @@
 // mutant: ["giving up is silent", "round == 1 || wait < 0", "round == 1"]
 // mutant: ["a lot without scripts does not hold the trip", "SgOut().Count > 0 || sSgNoScript.Count > 0 || ", "SgOut().Count > 0 || "]
 // mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
+// mutant: ["a trip refused by EA is silent", "\"refused \" + BoardRefusal(sims, world)", "\"refused\""]
+// mutant: ["a throw in the boarding check is swallowed", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); throw; }", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); }"]
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
@@ -216,10 +218,51 @@ namespace Ts3Fixes
                 if (move || !ThOn()) return BoardOrig(household, sims, world, move);   // the town move was saved and judged before
                 if (!ThWaitTry("travel")) return false;
                 SaveFreeze("travel");   // no lot leaves again before the travel save
+                ThLog("board after hold " + BoardState(household, sims));   // rc1219: the trips that never left (docs/handoff/rc1219-travel-saves.md)
                 bool go = false;
                 try { go = BoardOrig(household, sims, world, move); }
+                catch (Exception x) { ThLog("board threw " + x.GetType().Name + ": " + x.Message); throw; }
                 finally { if (!go) SaveThaw(); }
+                ThLog("board " + (go ? "ok" : "refused " + BoardRefusal(sims, world)) + " " + BoardState(household, sims));
                 return go;
+            }
+
+            // per traveller: Sim gone, Household is the travelling one, CreatedSim is this Sim, the interaction now running; logging only
+            static string BoardState(Household household, List<Sim> sims)
+            {
+                try
+                {
+                    string s = "sims=" + (sims == null ? -1 : sims.Count);
+                    if (sims != null)
+                        foreach (Sim sim in sims)
+                        {
+                            if (sim == null || sim.HasBeenDestroyed) { s += " [gone]"; continue; }
+                            Sims3.Gameplay.Interactions.InteractionInstance cur = sim.CurrentInteraction;
+                            s += " [hh=" + (sim.Household == household ? 1 : 0) + " cs=" + (sim.SimDescription != null && sim.SimDescription.CreatedSim == sim ? 1 : 0)
+                                + " act=" + (sim.Household != null && sim.Household == Household.ActiveHousehold ? 1 : 0) + " ia=" + (cur == null ? "none" : cur.GetType().Name) + "]";
+                        }
+                    return s;
+                }
+                catch (Exception x) { return "state threw " + x.GetType().Name; }
+            }
+
+            // TravelUtil.CheckForReasonsToFailTravel is private: the first EA reason (localized text, cut) or the household check
+            static string BoardRefusal(List<Sim> sims, WorldName world)
+            {
+                try
+                {
+                    System.Reflection.MethodInfo m = typeof(TravelUtil).GetMethod("CheckForReasonsToFailTravel", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static, null,
+                        new Type[] { typeof(SimDescription), typeof(WorldName), typeof(bool) }, null);
+                    if (m == null || sims == null) return "no reason readable";
+                    foreach (Sim sim in sims)
+                    {
+                        if (sim == null || sim.HasBeenDestroyed) return "a traveller is gone";
+                        string why = (string)m.Invoke(null, new object[] { sim.SimDescription, world, false });
+                        if (!string.IsNullOrEmpty(why)) return "reason=" + (why.Length > 80 ? why.Substring(0, 80) : why);
+                    }
+                    return "no EA reason: a traveller is not in the travelling household";
+                }
+                catch (Exception x) { return "reason threw " + x.GetType().Name; }
             }
             public static bool BoardOrig(Household household, List<Sim> sims, WorldName world, bool move) { return false; }   // TravelUtil.FinalBoardingCall
 

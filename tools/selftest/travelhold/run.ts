@@ -36,6 +36,7 @@ const shape: [string, boolean][] = [
   ['a throw never lets the trip home go with a lot out', /catch \(Exception x\) \{ ThHomeOff\(\); ThLog\("STUCK travel home threw "[^\n]*return; \}[^\n]*\n\s*HomeOrig\(\);/.test(th)],
   ['reset at world quit', /static void SbReset\(\) \{[^\n]*ThReset\(\);/.test(sb)],
   ['a lot without its saved scripts runs the hold (SgOutRefuse never refuses the hold for it) and is counted as left', /static bool ThWork\(\)\s*\{\s*return [^\n]*\|\| sSgNoScript\.Count > 0 \|\|/.test(th) && /static int ThLeft\(\) \{ try \{ return [^\n]*\+ sSgNoScript\.Count \+/.test(th)],
+  ['the trip logs its state after the hold and EA\'s answer, a throw is logged and rethrown', /ThLog\("board after hold " \+ BoardState\(household, sims\)\);[^]*?catch \(Exception x\) \{ ThLog\("board threw "[^\n]*throw; \}\n\s*finally \{ if \(!go\) SaveThaw\(\); \}\n\s*ThLog\("board " \+ \(go \? "ok" : "refused " \+ BoardRefusal\(sims, world\)\)/.test(th)],
   ['no wall clock limit in the hold', !/kSaveRetry|>= ?\d{4,}/.test(th)],
 ];
 const bad = shape.filter(s => !s[1]);
