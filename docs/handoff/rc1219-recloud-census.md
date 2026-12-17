@@ -74,4 +74,4 @@ Still to do: builds.json register, 3 queues (rc1219-A-ol / -france / -ipref; clo
 - Not done: master merge, game runs.
 
 ## Stopped 12-17 night
-Head 081c9bbccd (committed, clean). Lenovo gaps closed: fix-ledger row, plus doc 1027 (pre-mortem, static review) and PLAN row; ModGuardCore.cs mutation 67/0 recorded earlier. Not done: selftest-all on this tree, gate-check --base, push. Next: one `node tools/selftest-all.ts`, then gate-check as in the U1 handoff.
+Head 081c9bbccd (committed, clean). Lenovo gaps closed: fix-ledger row, plus doc 1029 (pre-mortem, static review) and PLAN row; ModGuardCore.cs mutation 67/0 recorded earlier. Not done: selftest-all on this tree, gate-check --base, push. Next: one `node tools/selftest-all.ts`, then gate-check as in the U1 handoff.
