@@ -8,7 +8,7 @@
 // request, any edition) is refused unless it is the very same window, and at most HASH_PER_DAY new windows per UTC day
 // (rea-state.json keeps the windows; one hash per byte ever, so no sliding window can rebuild bytes one at a time).
 // Native queries run tools/ghidra/Facts.java (one headless run per request and edition, read-only project); il-* read the
-// managed call-graph index of tools/managed-callgraph.ts build. One "From Alienware build: REA facts" comment per request
+// managed call-graph index of tools/managed-callgraph.ts build. One "From <host> build: REA facts" comment per request
 // (id + content hash), same busy guard and off switch as the poller. Runs outside the Sandbox: its inputs are validated parameters
 // passed through a file (never a command line), and the script it runs comes from this install, not from the branch.
 //   node tools/ci/rea-runner.ts tick                 one pending request at most
@@ -40,7 +40,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { absPathOk, branchOk, busyNow, type Config, fetchHeads, type Head, parseConfig, type Post, postComment, type Proc, type Run, safeLine, SHA, ciToken } from './ci-common.ts';
+import { absPathOk, branchOk, busyNow, type Config, fetchHeads, hostOf, prefixOk, type Head, parseConfig, type Post, postComment, type Proc, type Run, safeLine, SHA, ciToken } from './ci-common.ts';
 
 // ---------- request validation ----------
 export const ADDR = /^0x[0-9A-Fa-f]{1,8}$/;
@@ -200,8 +200,8 @@ export function answer(req: Request, e: ReaEnv, refused = new Map<number, string
   for (const a of res) if (a.rows.length && a.rows.some(r => codeLike(r.join('  ')))) { a.status = 'redacted'; a.rows = []; a.note = REDACTED; }
   return res;
 }
-export function renderComment(req: Request, ans: Answer[], at: { sha: string; branch: string }): string {
-  const L = [`**From Alienware build: REA facts \`${req.id}\`**`, '', `request at \`${at.sha.slice(0, 12)}\` on \`${safeLine(at.branch, 100)}\`; facts only (addresses, names, counts, signatures, hashes)`];
+export function renderComment(req: Request, ans: Answer[], at: { sha: string; branch: string }, host = 'unnamed'): string {
+  const L = [`**From ${host} build: REA facts \`${req.id}\`**`, '', `request at \`${at.sha.slice(0, 12)}\` on \`${safeLine(at.branch, 100)}\`; facts only (addresses, names, counts, signatures, hashes)`];
   ans.forEach((a, i) => {
     const head = `${i + 1}. \`${a.q.type} ${a.q.args.join(' ')}\` (${a.q.edition})`;
     if (a.status !== 'ok') { L.push('', `${head}: ${a.status === 'empty' ? 'no results' : a.note ?? a.status}`); return; }
@@ -255,12 +255,12 @@ async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<strin
   let st: { done: Record<string, { at: number; posted: boolean }>; hash?: HashState }; try { st = JSON.parse(e.read(stFile) ?? '{"done":{}}'); } catch { st = { done: {} }; }
   if (typeof st !== 'object' || st === null || typeof st.done !== 'object' || st.done === null) st = { done: {} };
   const mirror = join(e.ciDir, 'mirror.git');
-  const heads = e.heads ? e.heads() : fetchHeads(e.run, e.cfg.git, mirror, e.cfg.repo, e.token(), e.exists);
+  const heads = (e.heads ? e.heads() : fetchHeads(e.run, e.cfg.git, mirror, e.cfg.repo, e.token(), e.exists)).filter(h => prefixOk(e.cfg, h.branch));
   const todo = pendingRequests(e.run, e.cfg.git, mirror, heads, st.done);
   if (!todo.length) return say('rea idle: no new requests');
   const p = todo[0], v = validateRequest(p.text, p.id);
   let body: string;
-  if (!v.ok) body = `**From Alienware build: REA facts \`${p.id}\`**\n\nrequest at \`${p.head.sha.slice(0, 12)}\` refused: ${safeLine(v.why, 200)}`;
+  if (!v.ok) body = `**From ${hostOf(e.cfg)} build: REA facts \`${p.id}\`**\n\nrequest at \`${p.head.sha.slice(0, 12)}\` refused: ${safeLine(v.why, 200)}`;
   else {
     const workDir = join(e.ciDir, 'rea', p.key);
     if (!resolve(workDir).startsWith(resolve(e.ciDir))) throw new Error('work dir outside probe-out/ci');
@@ -268,7 +268,7 @@ async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<strin
     // the hash gate's windows and count are saved before Ghidra runs, so a failed post never frees a window
     const gate = hashGate(v.req, st.hash, e.now());
     st.hash = gate.next; e.write(stFile, JSON.stringify(st, null, 1));
-    try { body = renderComment(v.req, answer(v.req, { ...e, workDir }, gate.refused), p.head); } finally { e.rm(workDir); }
+    try { body = renderComment(v.req, answer(v.req, { ...e, workDir }, gate.refused), p.head, hostOf(e.cfg)); } finally { e.rm(workDir); }
   }
   const r = await e.post(e.cfg.repo, e.cfg.pr, body, e.token()).catch(() => ({ ok: false, status: 0 }));
   if (!r.ok) return say(`rea: comment for ${p.id} not posted (HTTP ${r.status}); retried next tick`);
@@ -371,7 +371,7 @@ export async function selfCheck(): Promise<void> {
   const bad = answer({ id: 'r', queries: [{ type: 'callers', edition: 'steam167', args: ['0x4E69D0'] }] }, { ...env, headless: () => ({ code: 1, out: 'x' }) });
   assert.deepEqual([bad[0].status, bad[0].note], ['error', 'Ghidra headless exit 1']);
   const body = renderComment(req, ans, { sha: 'a'.repeat(40), branch: 'redemptor/x' });
-  assert.ok(body.startsWith('**From Alienware build: REA facts `r1`**') && body.includes('1. `callers 0x4E69D0` (steam167): 1 row(s)') && body.includes('0x00401000  FUN_00401000  2') && body.includes('needs Lenovo'));
+  assert.ok(body.startsWith('**From unnamed build: REA facts `r1`**') && body.includes('1. `callers 0x4E69D0` (steam167): 1 row(s)') && body.includes('0x00401000  FUN_00401000  2') && body.includes('needs Lenovo'));
   assert.equal((body.match(/```/g) ?? []).length % 2, 0);
   // pending requests from git output, then a whole tick with fakes
   const sha = 'a'.repeat(40), reqText = q({});
