@@ -95,7 +95,7 @@ namespace Ts3Fixes
         // What a cooling row does to an offer. household = household, selected or unknown scope: refused as NPCs, counted apart (2026-12-17,
         // docs/1024: a skip applies to all Sims); hhOn is ignored.
         public const int kRefuse = 0, kWould = 1, kRefuseHh = 2, kWouldHh = 3;
-        // mutant: ["hh not refused","if (household) return on ? kRefuseHh : kWouldHh;","if (household) return kWouldHh;"]
+        // mutant: ["hh not refused","household) return on ? kRefuseHh : kWouldHh;","household) return kWouldHh;"]
         // mutant: ["hh swapped","return on ? kRefuseHh : kWouldHh;","return on ? kWouldHh : kRefuseHh;"]
         // mutant: ["npc swapped","return on ? kRefuse : kWould;","return on ? kWould : kRefuse;"]
         public static int Verdict(bool on, bool household, bool hhOn)
