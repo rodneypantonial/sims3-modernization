@@ -330,8 +330,7 @@ namespace Ts3Fixes
             bool hh, other;
             VlWho(v, s, out hh, out other);
             string act;
-            // docs/1024: a household Sim's leaked throwaway is released too; the inventory branch (household data) stays NPC-only
-            if ((IsPlayerSim(s) && !VlThrowaway(v)) || hh || other) { c[2208]++; act = "kept (household, selected or live Sim with it)"; }
+            if (IsPlayerSim(s) || hh || other) { c[2208]++; act = "kept (household, selected or live Sim with it)"; }
             else if (VlThrowaway(v)) { VlRelease(v); c[2206]++; act = "released"; }
             else if (VlNpcGenerated(v) && !s.HasBeenDestroyed && s.Inventory != null)
             {
