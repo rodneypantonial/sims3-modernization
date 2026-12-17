@@ -93,7 +93,7 @@ export function killUnder(dir: string): number {
 }
 
 // ---------------------------------------------------------------- self-check
-const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
+export const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 async function gone(pids: number[], ms = 8000) { for (let t = 0; t < ms; t += 100) { if (!pids.some(alive)) return true; await sleep(100); } return false; }
 
