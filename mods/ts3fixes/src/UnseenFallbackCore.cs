@@ -95,8 +95,6 @@ namespace Ts3Fixes
         readonly Dictionary<string, E> mRows = new Dictionary<string, E>();
         readonly Dictionary<ulong, int> mSims = new Dictionary<ulong, int>();
         public int Count { get { return mRows.Count; } }
-        // household, selected and no-household (unknown scope) Sims are never remembered or answered
-        public static bool Eligible(bool selectable, bool hasHousehold, bool inActiveHousehold) { return !selectable && hasHousehold && !inActiveHousehold; }
         // a failed plan with an empty path, made for an interaction, to a goal on a lot (one failed street spot must not block every street spot)
         public static bool Remembers(bool failed, float pathM, string interaction, ulong goalLot) { return failed && !(pathM > 0f) && !string.IsNullOrEmpty(interaction) && goalLot != 0UL; }
         static string Key(ulong sim, string interaction, ulong startLot, ulong goalLot, ulong opts) { return sim + ":" + interaction + ":" + startLot + ":" + goalLot + ":" + opts; }

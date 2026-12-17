@@ -218,7 +218,7 @@ namespace Ts3Fixes
                 c[2471]++;
                 return true;
             }
-            bool npc = IsNpcSim(mom);
+            bool npc = IsNpcSim(mom);  // docs/1024 §4: only the placement near the hospital (teleport) keeps household moms out
             BrState st;
             if (!sBr.TryGetValue(id, out st))
             {
@@ -226,7 +226,7 @@ namespace Ts3Fixes
                 sBr[id] = st = new BrState();
             }
             long now = SimClock.CurrentTicks;
-            if (npc && st.Attempts > 0)
+            if (st.Attempts > 0)
             {
                 long wait = SimClock.ConvertToTicks(BirthRetryWaitMin(true, true, st.Attempts), TimeUnit.Minutes);
                 long left = st.Last + wait - now;
@@ -243,8 +243,8 @@ namespace Ts3Fixes
                 c[2472]++;
             }
             List<RabbitHole> hospitals = RabbitHole.GetRabbitHolesOfType(RabbitHoleType.Hospital);
-            int kind = BirthKind(true, npc, st.Attempts, st.LastKind, BrHomeOk(mom), hospitals.Count > 0);
-            if (npc && mom.LotHome == null && kind != 2)
+            int kind = BirthKind(true, true, st.Attempts, st.LastKind, BrHomeOk(mom), hospitals.Count > 0);
+            if (mom.LotHome == null && kind != 2)
             {
                 if (!BrQueueHospital(p, mom, hospitals)) { orig(); sBrOrigRan = true; }  // no hospital: EA's code
                 else c[2441]++;

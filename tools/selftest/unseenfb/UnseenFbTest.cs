@@ -402,7 +402,6 @@ static class UnseenFbTest
         {
             object ro; int rms;
             Check(IaFailMemo.Remembers(true, 0f, "RunAround", 9UL) && !IaFailMemo.Remembers(true, 0f, null, 9UL) && !IaFailMemo.Remembers(true, 3f, "RunAround", 9UL) && !IaFailMemo.Remembers(false, 0f, "RunAround", 9UL) && !IaFailMemo.Remembers(true, 0f, "RunAround", 0UL), "iafailmemo: failed, empty path, with an interaction, on a lot (not the street)");
-            Check(IaFailMemo.Eligible(false, true, false) && !IaFailMemo.Eligible(true, true, false) && !IaFailMemo.Eligible(false, false, false) && !IaFailMemo.Eligible(false, true, true), "iafailmemo: townies only");
             IaFailMemo ia = new IaFailMemo();
             ia.Remember(7, "RunAround", 0x22UL, 0x3A7A005540D45F10UL, 5, 1000, 40, "fail-B");
             Check(ia.HasSim(7) && ia.Answer(7, "RunAround", 0x22UL, 0x3A7A005540D45F10UL, 5, 1000 + IaFailMemo.kWindowMs, out ro, out rms) && (string)ro == "fail-B" && rms == 40, "iafailmemo: same Sim, interaction, start lot, goal lot and options answer inside the window");
