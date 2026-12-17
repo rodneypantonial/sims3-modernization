@@ -385,6 +385,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['rc1219 ep-venue begin restarts the retry clock', 'CloudedBorn.cs', 'RcBegin(sEvrJob = "recloud:0x" + next.ToString("X16"));', ''],
     ['rc1219 save-complete begin restarts the retry clock', 'CloudedSaveAll.cs', 'RcBegin("recloud:0x" + next.ToString("X16"));', ''],
     ['rc1219 RcBegin restarts the clock', 'CloudedRecloud.cs', 'static void RcBegin(string job) { sRcNpcT0 = CbNowUs(); sRcNpcPick = 0; sRcJob = job;', ''],
+    ['rc1219 npc-digest mark is logged (queue regex reads the log)', 'CloudedSaveLoad.cs', 'DiagLine(mk); return mk;', ''],
     ['rc1219 the limit line names the job lot', 'CloudedRecloud.cs', 'LimitHit("queued-take-out", RecloudCore.JobLot(op),', ''],
   ];
   let w2bad = 0;

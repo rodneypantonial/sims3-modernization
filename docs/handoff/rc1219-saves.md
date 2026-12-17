@@ -36,3 +36,11 @@ travelhome `cloudedborn: differs ... rc=-21` row); 4 bp-vacation-saves new Scrip
 Reserve counters only if a new one is added (task 1 adds none). builds.json `managed.rc1219-saves-1217`, docs entry (static review,
 pre-mortem), PLAN line, queues rc1219-C-mbxguid (EA), rc1219-C-workday, rc1219-C-bpvacsave with version read-back + regexCases +
 est. minutes, dry-run, selftest-all, gate-check, push to dev.
+
+## Pass 2 (2026-12-17)
+- Task 1 selftest green (recloud run.ts rc=0, 41 wiring pins + 49 pinned, RecloudCore mutants killed 3, survived 0; JobLot comma mutant equivalent, removed).
+- bp-savematrix ms=155287 line: queue `clouding-1215-steam`, job `bp-savematrix-1215-steam` (matrix-ts3native.log); [verified] the limit line follows a `recloud begun` of the same job, so a second job owner (ep-venue or save-complete queue) started after it; the RcBegin fix covers both. Not further split without raw logs.
+- Task 5 FIXED [verified]: npchome ts3native.log holds only `npc-digest homes 24 equal 24 differs 0`. The mark path returned its line to the step reply without `DiagLine`, so the log-count regex `npc-digest marked homes [1-9][0-9]*$` never matched. Fix: `DiagLine(mk)` in `CslNpcDigest` mark (CloudedSaveLoad.cs); pin in recloud run.ts. No regex change (regexCases already exist in the queues).
+- Task 6: `OwnWait*` code is not on this base (only on other branches), so nothing to fix here; fold first.
+- Tasks 2, 3, 4, 7: not started (need Lenovo EA log from dev PR #3, travelhome/sv-workday evidence, ScriptError xml, PR #1155 diff).
+- Still open for the gate: build + builds.json `managed.rc1219-saves-1217`, docs entry, PLAN line, 3 queues, selftest-all, gate-check, queue dry-run.
