@@ -3,7 +3,7 @@
   "note": "EA 1.69, correctness only, NOT RUN, needs a free game slot; saves only under Repro-* names. ts3fixes rc1219-saves-1217 on the clouding-1216-main native pair (native unchanged). sv-mbx-guid: the guid of the defer list changed, its save mark kept (no ensure-late hold). est 25 min.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouding-1216-main-ea169",
+  "agentPackage": "game-copy/ts3agent.package.rc1219-fold-1218-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -2390,10 +2390,10 @@
         "pkglock: Mode 0, idle closes run 4, deferred 0"
       ]
     },
-    "^ts3native 0\\.36\\.368-cm1216 ": {
+    "^ts3native 0\\.36\\.369-rc1219m ": {
       "match": [
-        "ts3native 0.36.368-cm1216 loaded",
-        "ts3native 0.36.368-cm1216 2026-12-17 20:15:03"
+        "ts3native 0.36.369-rc1219m loaded",
+        "ts3native 0.36.369-rc1219m 2026-12-17 20:15:03"
       ],
       "noMatch": [
         "ts3native 0.36.366-savemark1214b loaded",
@@ -2745,9 +2745,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/clouding-1216-main-ea169-r2/ts3native.asi",
-      "iniBase": "game-copy/clouding-1216-main-ea169-r2/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-ea169",
+      "asi": "game-copy/rc1219-fold-1218-ea169/ts3native.asi",
+      "iniBase": "game-copy/rc1219-fold-1218-ea169/ts3native.ini",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2779,7 +2779,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "^ts3native 0\\.36\\.368-cm1216 ": 1,
+        "^ts3native 0\\.36\\.369-rc1219m ": 1,
         "clouded: saveload defer-list-written lots=[1-9]": 1,
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,

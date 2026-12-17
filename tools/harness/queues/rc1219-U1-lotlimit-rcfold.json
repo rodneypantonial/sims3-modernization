@@ -3,7 +3,7 @@
   "note": "rc1219 U1 (correctness, no timing): the queued take-out wait counted pause/save hold time (ms 193000-208278 over the 60000 limit). Fix: RecloudCore.UnheldT0 gives the held time back (cap 600 s) + AW33 RcHand. sv + bp jobs of clouding-1215-steam on the fixed ts3fixes package; native asi/ini unchanged. FAIL (harness NEVER_LOG, queue.ts) on any lot-limit queued-take-out line.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouding-1216-main-steam167",
+  "agentPackage": "game-copy/ts3agent.package.rc1219-fold-1218-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -2723,9 +2723,9 @@
         "saved-ids lost=0 source=3"
       ]
     },
-    "^ts3native 0\\.36\\.368-cm1216 ": {
+    "^ts3native 0\\.36\\.369-rc1219m ": {
       "match": [
-        "ts3native 0.36.368-cm1216 loaded"
+        "ts3native 0.36.369-rc1219m loaded"
       ],
       "noMatch": [
         "ts3native 0.36.366-cc1216 loaded",
@@ -2741,9 +2741,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.clouding-1216-main",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2800,7 +2800,7 @@
         "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$": 1,
         "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$": 1,
         "clouded: saveload in lot=0x[0-9A-F]{16} bound (\\d{3,}) of \\1 save indexes": 1,
-        "^ts3native 0\\.36\\.368-cm1216 ": 1
+        "^ts3native 0\\.36\\.369-rc1219m ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -2863,9 +2863,9 @@
     {
       "id": "bp-savematrix-1217-u1",
       "note": "[rc1219 U1] [est 45 to 60 min] Full save matrix in release mode on Baseline-BP-Spring (docs/TESTING.md). Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error. Saves and pauses during a take-out wait: the 60 s queued-take-out wait counts only unheld time; FAIL on any lot-limit queued-take-out line.",
-      "asi": "game-copy/ts3native.asi.clouding-1216-main",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -2882,7 +2882,7 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
-        "^ts3native 0\\.36\\.368-cm1216 ": 1
+        "^ts3native 0\\.36\\.369-rc1219m ": 1
       },
       "ini": {
         "Clouded.Born": 1,
@@ -2895,9 +2895,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.clouding-1216-main",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2936,7 +2936,7 @@
         "cloudedsaveload: load-now lots [1-9]\\d* failed 0": 1,
         "clouded: saveload in lot=0x[0-9A-F]{16} bound ([1-9]\\d*) of \\1 save indexes": 1,
         "clouded: saveload defer-match NO": 1,
-        "^ts3native 0\\.36\\.368-cm1216 ": 1
+        "^ts3native 0\\.36\\.369-rc1219m ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

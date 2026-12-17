@@ -3,7 +3,7 @@
   "note": "Steam 1.67, correctness only, NOT RUN, needs a free game slot; saves only under Repro-* names. ts3fixes rc1219-saves-1217 on the clouding-1216-main native pair (native unchanged). workday resave off/on A/B: RcBegin job-owner fix (no lot-limit queued-take-out line), npc-digest mark DiagLine. est 35 min.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouding-1216-main-steam167",
+  "agentPackage": "game-copy/ts3agent.package.rc1219-fold-1218-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -2390,10 +2390,10 @@
         "pkglock: Mode 0, idle closes run 4, deferred 0"
       ]
     },
-    "^ts3native 0\\.36\\.368-cm1216 ": {
+    "^ts3native 0\\.36\\.369-rc1219m ": {
       "match": [
-        "ts3native 0.36.368-cm1216 loaded",
-        "ts3native 0.36.368-cm1216 2026-12-17 20:15:03"
+        "ts3native 0.36.369-rc1219m loaded",
+        "ts3native 0.36.369-rc1219m 2026-12-17 20:15:03"
       ],
       "noMatch": [
         "ts3native 0.36.366-savemark1214b loaded",
@@ -2743,9 +2743,9 @@
     {
       "id": "sv-workday-resave-off",
       "note": "[est 13 min, not measured] W job C: the same steps with clouding off (control). Short lots only as a note.",
-      "asi": "game-copy/ts3native.asi.clouding-1216-main",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
@@ -2771,7 +2771,7 @@
       },
       "logRequire": {
         "^SKIP clouded: born version 1 Born=0 ": 1,
-        "^ts3native 0\\.36\\.368-cm1216 ": 1
+        "^ts3native 0\\.36\\.369-rc1219m ": 1
       },
       "logForbid": {
         "A serious error has occurred": 0,
@@ -2786,9 +2786,9 @@
     {
       "id": "sv-workday-resave-on",
       "note": "[est 15 min, not measured] W job B (branch test/workday-repro-ea-1213): clouding on, three saves of Baseline-SV each loaded again. Short lots in the saves are a note for the report, not a verdict; whether the saves load is the repro verdict. rc=-21 and the merge line are forbidden.",
-      "asi": "game-copy/ts3native.asi.clouding-1216-main",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
@@ -2820,7 +2820,7 @@
         "clouded: saveload defer list .* lots=[1-9]": 1,
         "clouded: saveload defer-match yes ": 1,
         "cloudedsaveload: hold lots [1-9]\\d* objects [1-9]": 1,
-        "^ts3native 0\\.36\\.368-cm1216 ": 1
+        "^ts3native 0\\.36\\.369-rc1219m ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

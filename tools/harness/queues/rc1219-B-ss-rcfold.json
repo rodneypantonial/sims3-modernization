@@ -81,9 +81,9 @@
         "cloudableLots"
       ],
       "note": "RUN FIRST (rc1219 lane B2). Starlight Shores clouded-sweep-ss Play step on the build with PlayWait + R12 venue gate: does the Play still hang behind Loading..., and which `play: wait` lines (10/30/60 s) name what still loads. Read the lines, do not fail on them (events-not-fired rule). Forced repro (kPlayWaitTestStall, stuck-loading-1213 sec. 7 job B) is NOT in this queue yet: no repro job exists; guard default ON stays unproven until it passes.",
-      "asi": "game-copy/ts3native.asi.clouding-1216-main",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -123,9 +123,9 @@
         "cloudableLots"
       ],
       "note": "TEST ONLY forced repro (job B, NOT RUN): the lot wait answer is withheld (kPlayWaitTestStall), kPlayWaitGuard ON in this variant package only; the guard must end the wait and the world must continue.",
-      "asi": "game-copy/ts3native.asi.clouding-1216-main",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-stall",
+      "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-stall",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -163,9 +163,9 @@
     {
       "id": "ss-save-matrix-rc1219",
       "note": "[save matrix, no cheats] SaveStackHooks.cs changed (swap-stack audit rows, swapdelegates) on the rc1219 B2 build: shipped-mode case set on one world (bp-rel-matrix, ~11 min). NOT RUN; correctness queue, runs after the Play jobs.",
-      "asi": "game-copy/ts3native.asi.clouding-1216-main",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "ini": {

@@ -3,7 +3,7 @@
   "note": "RC 12-19 C1 pass 2, NOT RUN. needs quiet machine: no (correctness only). Splittable with Lenovo (one job per queue). Build ts3fixes.rc1219-travel-saves-1217.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouding-1216-main-steam167",
+  "agentPackage": "game-copy/ts3agent.package.rc1219-fold-1218-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -2743,9 +2743,9 @@
         "ts3fixes: travel-hold: board threw X: y"
       ]
     },
-    "^ts3native 0\\.36\\.368-cm1216 ": {
+    "^ts3native 0\\.36\\.369-rc1219m ": {
       "match": [
-        "ts3native 0.36.368-cm1216 loaded"
+        "ts3native 0.36.369-rc1219m loaded"
       ],
       "noMatch": [
         "ts3native 0.36.366-cc1216 loaded",
@@ -2758,9 +2758,9 @@
   "jobs": [
     {
       "id": "rc1219-C-travelpageout",
-      "asi": "game-copy/ts3native.asi.clouding-1216-main",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1217-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
